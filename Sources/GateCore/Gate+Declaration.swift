@@ -17,7 +17,16 @@ extension Gate {
 
         /// A method without a resolved body must keep the machine's rollback copy.
         /// If a method is reached in several contexts, all of them must be safe.
-        package var inPlaceSteps: Set<String> {
+        package var inPlaceSteps: Set<String> { stepsInPlace(picking: false) }
+
+        /// Methods that make a choice (`#oneOf`) and otherwise run in place: every choice and every refusal comes before
+        /// the first write. A running model takes one in place and, when a run is refused, tries the next value, since
+        /// the refused run wrote nothing (`_pickInPlace`).
+        package var pickingSteps: Set<String> { stepsInPlace(picking: true) }
+
+        /// The methods whose every action runs in place: with `picking`, those of them that make a choice; without, those
+        /// that make none.
+        private func stepsInPlace(picking: Bool) -> Set<String> {
             guard let model = model ?? shapeModel else { return [] }
             let methods = Dictionary(grouping: model.actions, by: { $0.name.unescapedSwift })
             // A model with outputs starts each step by emptying the step's requests. That slot is the machine's, not
@@ -53,27 +62,13 @@ extension Gate {
                 return true
             }
             return Set(methods.compactMap { name, actions in
-                actions.allSatisfy { action in
-                    var written = false
-                    return StmtReader.canRunInPlace(authored(action.body)) && asksBeforeWriting(authored(action.body), &written)
-                } ? name : nil
-            })
-        }
-
-        /// Methods that make a choice (`#oneOf`) and otherwise run in place: every choice and every refusal comes before
-        /// the first write. A running model takes one in place and, when a run is refused, tries the next value, since
-        /// the refused run wrote nothing (`_pickInPlace`).
-        package var pickingSteps: Set<String> {
-            guard let model = model ?? shapeModel else { return [] }
-            let methods = Dictionary(grouping: model.actions, by: { $0.name.unescapedSwift })
-            let requests = Set(model.fields.indices.filter { model.fields[$0].storage == .effects }.map(FieldID.init))
-            func authored(_ body: [Stmt]) -> [Stmt] {
-                guard case .assign(let field, _, _)? = body.first, requests.contains(field) else { return body }
-                return Array(body.dropFirst())
-            }
-            return Set(methods.compactMap { name, actions in
-                actions.contains { StmtReader.picks($0.body) }
-                    && actions.allSatisfy { StmtReader.canRunInPlace(authored($0.body), allowingPicks: true) } ? name : nil
+                actions.contains { StmtReader.picks($0.body) } == picking
+                    && actions.allSatisfy { action in
+                        var written = false
+                        let body = authored(action.body)
+                        return StmtReader.canRunInPlace(body, allowingPicks: picking, strict: self.model == nil)
+                            && asksBeforeWriting(body, &written)
+                    } ? name : nil
             })
         }
 

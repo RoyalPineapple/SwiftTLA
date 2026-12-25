@@ -187,6 +187,17 @@ struct HashCollisionCounter {
     @TLAName("BelowTwo") @Invariant var belowTwo: Bool { value < 2 }
 }
 
+/// Counts through more values than an 8-bit fingerprint can tell apart, so a narrowed fingerprint merges states.
+@TLAModel
+struct WideCounter {
+    private(set) var value = 0
+
+    @TLAName("Advance") @Action mutating func advance() throws {
+        try #when(value < 2_047)
+        value += 1
+    }
+}
+
 /// `#choose(from:) { }` is TLA+ `CHOOSE`: it must give the member TLC gives, whatever order the Swift set stores its
 /// members in. TLC chooses the first satisfying member in its own value order, so over {2, 3, 5, 9} with `> 2` that
 /// is 3.

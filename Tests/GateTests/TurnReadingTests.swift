@@ -52,14 +52,14 @@ struct TurnReadingTests {
         #expect(turns.map(\.assertions.count) == [0, 1])
     }
 
-    @Test("A helper with a typed throws is refused with its reason")
+    @Test("A helper may name the error it throws")
     func typedThrowsHelper() {
         let found = check("""
             @Process private static func run() async throws { try await a() }
-            @Step private mutating func a() throws { try bump() }
-            private mutating func bump() throws(Never) { count += 1 }
+            @Step private mutating func a() throws(Refusal) { try bump() }
+            private mutating func bump() throws(Refusal) { try #when(count < 3); count += 1 }
             """).diagnostics.map(\.message)
-        #expect(found.contains("A helper says no with `try #when`: write `throws(Refusal)`."), "\(found)")
+        #expect(found.isEmpty, "\(found)")
     }
 
     @Test("`break` with statements after it on its path is refused where it is written")
@@ -219,6 +219,30 @@ struct TurnReadingTests {
         #expect(checked.model == nil)
         #expect(checked.shapeModel != nil)
         #expect(checked.inPlaceSteps == ["bump", "toggle"])
+    }
+
+    @Test("Two calls on other files' types read as one placeholder, so neither proves the other: a late test is not in place")
+    func placeholdersProveNothing() throws {
+        let source = """
+            @TLAModel struct M {
+                private(set) var count = 0
+                @Action mutating func go() throws {
+                    try #when(Rules.a(count))
+                    count += 1
+                    try #when(Rules.b(count))
+                }
+                @Action mutating func branch() throws {
+                    if Rules.a(count) {
+                        count += 1
+                        try #when(Rules.b(count))
+                    }
+                }
+            }
+            """
+        let model = try #require(Parser.parse(source: source).statements.first?.item.as(StructDeclSyntax.self))
+        let checked = Gate.check(declaration: model)
+        #expect(checked.shapeModel != nil)
+        #expect(checked.inPlaceSteps.isEmpty)
     }
 
     @Test("A step that picks before its first write runs in place, trying the next value; one that writes first does not")

@@ -1,7 +1,7 @@
 # Find a double booking in Ticket Office
 
-Start with the same [model](../Demo/ApplePlatformDemo/Sources/TicketBooking/TicketOffice.swift)
-and [purchase actor](../Demo/ApplePlatformDemo/Sources/TicketBooking/TicketPurchaseSession.swift)
+Start with the same [model](../Demo/Models/Sources/TicketBooking/TicketOffice.swift)
+and [purchase actor](../Demo/Models/Sources/TicketBooking/TicketPurchaseSession.swift)
 used by the macOS example. This walkthrough runs them in a blank Swift package.
 For your first SwiftTLA model, read the [authoring guide](AuthoringGuide.md), then [Getting started](GettingStarted.md).
 
@@ -17,12 +17,12 @@ revision=$(git rev-parse HEAD)
 client=$(mktemp -d)
 mkdir -p "$client/Sources/TicketOfficeWalkthrough" "$client/Tests/TicketOfficeWalkthroughTests"
 git archive "$revision" LICENSE \
-  Demo/ApplePlatformDemo/Sources/TicketBooking/TicketOffice.swift \
-  Demo/ApplePlatformDemo/Sources/TicketBooking/TicketPurchaseSession.swift \
-  Demo/ApplePlatformDemo/Sources/TicketBooking/TicketOfficeDemo.swift \
+  Demo/Models/Sources/TicketBooking/TicketOffice.swift \
+  Demo/Models/Sources/TicketBooking/TicketPurchaseSession.swift \
+  Demo/Models/Sources/TicketBooking/TicketOfficeDemo.swift \
   Tests/Fixtures/TicketOfficeWalkthrough/DoubleBookingWalkthrough.swift |
   tar -x -C "$client"
-mv "$client"/Demo/ApplePlatformDemo/Sources/TicketBooking/*.swift \
+mv "$client"/Demo/Models/Sources/TicketBooking/*.swift \
    "$client/Sources/TicketOfficeWalkthrough/"
 mv "$client"/Tests/Fixtures/TicketOfficeWalkthrough/*.swift \
    "$client/Tests/TicketOfficeWalkthroughTests/"
@@ -98,7 +98,7 @@ again.
 
 ## Next
 
-Open the [macOS Ticket Office app](../Demo/ApplePlatformDemo/README.md#ticket-office)
+Open the [macOS Ticket Office app](../Demo/Models/README.md#ticket-office)
 to drive the same actor through the UI. For different models, try
 [Camera](SwiftTLAInPractice.md#camera), [Sorted Merge](SwiftTLAInPractice.md#sorted-merge), or
 [Dijkstra](SwiftTLAInPractice.md#dijkstra).

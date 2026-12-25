@@ -1012,7 +1012,7 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
         self.searchIdentity = searchIdentity
         self.stateComparison = stateComparison
         viewOmittedSnapshots = searchIdentity == .view && identityEvidence?.omittedSnapshots == true
-        fingerprintOmittedSnapshots = stateComparison == .fingerprint64 && identityEvidence?.omittedSnapshots == true
+        fingerprintOmittedSnapshots = stateComparison == .fingerprint64 && identityEvidence?.fingerprintCollided == true
         self.checkingContextAccess = checkingContextAccess
         arrivals = capture.arrivals
         var violations = capture.violations

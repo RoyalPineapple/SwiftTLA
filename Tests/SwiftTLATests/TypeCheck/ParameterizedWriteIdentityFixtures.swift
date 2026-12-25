@@ -28,14 +28,6 @@ struct ParameterizedWrites {
         x = y + delta
     }
 
-    @Action mutating func disabled(@In(9223372036854775806...9223372036854775807) delta: Int) throws {
-        try #when(false)
-        x = 1
-        x = 1
-        y = x
-        x = y + delta
-    }
-
     @Action mutating func branch(@In(1...2) delta: Int) {
         if delta == 1 {
             x = 1

@@ -127,7 +127,10 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
             if context.linkedStepRecorder != nil {
                 for index in taken.indices { taken[index].inside = number }
             }
-            if !taken.isEmpty && !layout.exempt.contains(number) { busy = true }
+            // A turn that is no step (`SystemScheduling.isMove`), such as one waiting with `.pending`, keeps no one busy.
+            if !layout.exempt.contains(number), taken.contains(where: {
+                SystemScheduling.isMove(changed: $0.machine.snapshot != snapshot, said: !$0.outputs.isEmpty)
+            }) { busy = true }
             inside += taken
         }
         return (inside, busy)
@@ -347,7 +350,11 @@ extension SystemMachine: LiveMachine {
             guard !inputOnly else { throw LinkedDoorError.cannotSend(String(describing: Spec.Model.self)) }
             return try steps(checking: &context).filter { $0.action == action }.map { (machine: $0.machine, requests: $0.outputs) }
         }
-        guard try !quiet || !insideSteps(checking: &context).busy else { return [] }
+        // Busy is decided over every outcome of the inside steps, with no random pick: one pick that is no step would
+        // let the input in while another pick keeps the model running.
+        if quiet, try ChoicePicker.$current.withValue(nil, operation: { try insideSteps(checking: &context).busy }) {
+            return []
+        }
         return try sent.flatMap { try sending($0, onto: snapshot.queues, as: action, checking: &context) }
             .map { (machine: $0.machine, requests: $0.outputs) }
     }
@@ -383,6 +390,8 @@ protocol ScheduledSystem {
     var layout: SystemStepLayout { get }
     /// Whether the system's wires and step numbering are the same in every state.
     static var hasFixedShape: Bool { get }
+    /// Whether the system has an input: an action of its own or of a member that it passes through.
+    static var declaresInput: Bool { get }
 }
 
 extension SystemMachine {
@@ -395,4 +404,6 @@ private let fixedSystemShapes = Locked<[ObjectIdentifier: any Sendable]>([:])
 /// Marks a system type whose shape changes with its copies, so it is built in each state.
 private struct Changing: Sendable {}
 
-extension SystemMachine: ScheduledSystem {}
+extension SystemMachine: ScheduledSystem {
+    static var declaresInput: Bool { Spec.passthroughs.contains { $0.input != nil } }
+}

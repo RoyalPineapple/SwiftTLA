@@ -158,17 +158,3 @@ public struct FormalPublicActionContract: Sendable {
               actual: detail, nextSafeAction: "Use checkPublicActions() for a native-only result.")
     }
 }
-
-public struct RenderedPublicActionCheck: Sendable {
-    public let name: String
-    public let bundle: TLAModuleBundle
-    public let invariant: String
-    public let postcondition: String
-
-    package init(name: String, bundle: TLAModuleBundle, invariant: String, postcondition: String) {
-        self.name = name
-        self.bundle = bundle
-        self.invariant = invariant
-        self.postcondition = postcondition
-    }
-}

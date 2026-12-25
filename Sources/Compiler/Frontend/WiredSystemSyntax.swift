@@ -132,13 +132,13 @@ package enum WiredSystemSyntax {
                 && members.allSatisfy { !$0.isLinked && !$0.requiresLink }
         }
         /// Whether the model is one model of the one model protocol as a holder of linked members: every member is a
-        /// single `@Linked` model with an `@Outputs(of:)` method or a link its holder gives it, the model has no
+        /// `@Linked` model, or a dictionary of `@Linked` copies, with an `@Outputs(of:)` method, or a link its holder
+        /// gives it, the model has no
         /// configuration, and each step is the author's method on the struct (`SwiftBackend.linkedHolderSource`).
         package var holdsOnlyLinked: Bool {
             own != nil && configuration.isEmpty && !(members.isEmpty && requirements.isEmpty)
                 && members.allSatisfy { member in
-                    member.isLinked && !member.isCopies && !member.requiresLink
-                        && handlers.contains { $0.memberHandle == member.handle }
+                    member.isLinked && !member.requiresLink && handlers.contains { $0.memberHandle == member.handle }
                 }
                 && requirements.allSatisfy { $0.isLinked && !$0.isCopies }
                 // Its process's turns run on its own machine loaded from the struct.

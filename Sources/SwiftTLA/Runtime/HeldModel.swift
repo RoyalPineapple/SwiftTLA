@@ -82,7 +82,8 @@ public func _runHeld<Machine: _HeldRunning>(
     var silent: (since: Machine, steps: Int)?
     running: while true {
         // At the budget the run stops before taking another step, so the steps it took stand and no more.
-        if !SystemScheduling.continuesRun(taken: taken) {
+        // Only an app's run comes here (it has a picker), and every app run stops at the step guard.
+        if !SystemScheduling.continuesRun(taken: taken, guarded: true) {
             if Machine._heldIsQuiet(model) { break }
             machine = last ?? Machine._heldMachine(model)
             throw MachineRunError.stillRunning(steps: taken)
