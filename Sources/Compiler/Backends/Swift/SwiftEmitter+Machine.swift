@@ -343,20 +343,6 @@ extension SwiftEmitter {
         for (api, method) in model.inputActions {
             let name = api.swiftIdentifier
             let bindings = api.bindings.filter(\.isPublic)
-            if returnsValue(method.name) {
-                let parameters = try bindings.enumerated().map { position, binding in
-                    let type = try swiftType(bindingType(binding.binder))
-                    let label = method.labels[position].map { "`\($0)`" } ?? "_"
-                    return "\(label) _a\(position): \(type)"
-                }
-                let arguments = bindings.enumerated().map { "\($1.argumentPrefix)_a\($0)" }
-                let payload = arguments.isEmpty ? "" : "(" + arguments.joined(separator: ", ") + ")"
-                calls.append("""
-                public static func _LinkedRequest_\(method.name)(\(parameters.joined(separator: ", "))) -> Action {
-                    .\(name)\(payload)
-                }
-                """)
-            }
             guard !bindings.isEmpty else {
                 entries.append("public var \(name): SwiftTLA.SystemAction<Action> { .init(Action.\(name)) }")
                 continue
@@ -399,6 +385,29 @@ extension SwiftEmitter {
         }
         \(calls.joined(separator: "\n"))
         """
+    }
+
+    /// A caller's request for each action that answers, on the model's struct, whether or not the model has members:
+    /// the action of its `Machine`, which for a model with members is the own action under its own name.
+    func linkedRequestMembers() throws -> [String] {
+        try model.inputActions.compactMap { api, method -> String? in
+            guard returnsValue(method.name) else { return nil }
+            let bindings = api.bindings.filter(\.isPublic)
+            let parameters = try bindings.enumerated().map { position, binding in
+                let type = try swiftType(bindingType(binding.binder))
+                let label = method.labels[position].map { "`\($0)`" } ?? "_"
+                return "\(label) _a\(position): \(type)"
+            }
+            let arguments = bindings.enumerated().map { "\($1.argumentPrefix)_a\($0)" }
+            let action = ".\(api.swiftIdentifier)" + (arguments.isEmpty ? "" : "(" + arguments.joined(separator: ", ") + ")")
+            let request = model.surface.isOwnPart
+                ? ".`\(WiredSystemSyntax.inputCaseName(method.name))`(\(SwiftBackend.ownMachineName).Action\(action))" : action
+            return """
+                public static func _LinkedRequest_\(method.name)(\(parameters.joined(separator: ", "))) -> Machine.Action {
+                    \(request)
+                }
+                """
+        }
     }
 
     private var inputGuard: String {
@@ -1923,7 +1932,6 @@ extension SwiftEmitter {
         // asks the same `@In` membership as the visitor first: the app takes no input the check would refuse.
         var admitCases: [String] = []
         var replyCases: [String] = []
-        var resultTypes: [String] = []
         var formalCases: [String] = []
         var candidateEnumeration: [String] = []
         // Whether a candidate loop reads an `@In` domain from the author's struct.
@@ -1985,12 +1993,7 @@ extension SwiftEmitter {
             let visitorStart = "_execution\(visitorArguments)\(configurationArguments), model: _loaded"
             let returns = authoredMethod(of: action.id).map { returnsValue($0.name) } == true
             let visit = hasReplies && !returns ? "{ try visit($0, nil) }" : "visit"
-            if let method = authoredMethod(of: action.id)?.name, let type = model.surface.authoredStruct?.actions[method]?.resultType {
-                resultTypes.append("public typealias _LinkedResult_\(method) = \(type)")
-                if let present = model.surface.authoredStruct?.actions[method]?.presentType {
-                    resultTypes.append("public typealias _LinkedPresent_\(method) = \(present)")
-                }
-                resultTypes.append("public static var _LinkedOperation_\(method): String { \(String(reflecting: formalName)) }")
+            if let method = authoredMethod(of: action.id)?.name, model.surface.authoredStruct?.actions[method]?.resultType != nil {
                 replyCases.append("if case .\(api.swiftIdentifier) = action { return true }")
             }
             visitorCases.append("""
@@ -2029,7 +2032,6 @@ extension SwiftEmitter {
             _recordReply?(reply)
         """ : "failures = try _visitSuccessors(for: action, \(walkedModel)checking: &context) { execution in"
         let replyTransport = hasReplies && model.isSystemMember ? """
-        \(resultTypes.joined(separator: "\n"))
         public static var _hasReplies: Bool { true }
         public static func _hasReply(_ action: Action) -> Bool {
             \(replyCases.joined(separator: "\n"))

@@ -122,13 +122,6 @@ struct ComposedShapeTests {
         }
     }
 
-    /// A shape whose Swift the macro refuses has no composer graph either: its line says so, so that the report has
-    /// one line for each of the 195 shapes.
-    @Test(arguments: refusedShapes)
-    func refusedShape(_ shape: RefusedShape) {
-        Self.record("\(shape.name) refused \(shape.gap)")
-    }
-
     /// The shape's outcome, with a line on standard error saying what it found, which the parent puts in the report.
     static func outcome(of name: String) throws -> CInt {
         let shape = try #require(composedShapes.first { $0.name == name }, "no shape \(name)")

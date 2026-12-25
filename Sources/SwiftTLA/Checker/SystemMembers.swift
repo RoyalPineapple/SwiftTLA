@@ -1516,6 +1516,8 @@ public struct SystemPassthrough<Spec: SystemSpecification>: Sendable {
         let arguments: @Sendable (SystemMemberState, Spec.Action) throws -> [TLAValue]?
         /// The same without a state, for a message sent to the system through a `@Linked` door. Nil for another action.
         let sentArguments: @Sendable (Spec.Action) throws -> [TLAValue]?
+        /// Whether a caller awaits the member's answer to the system's action; false for another action.
+        let hasReply: @Sendable (Spec.Action) -> Bool
     }
 
     let member: Int
@@ -1544,7 +1546,8 @@ public struct SystemPassthrough<Spec: SystemSpecification>: Sendable {
             guard selected(action) != nil else { return nil }
             return try boxSteps(Spec.self, states, configuration, box: member, Machine.self, for: own)
         }, candidates: { _ in [system] }, memberAction: selected, arguments: Self.arguments(Machine.self, selected),
-            sentArguments: { action in try selected(action).map { try Machine._systemFormalCall(for: $0).arguments } })
+            sentArguments: { action in try selected(action).map { try Machine._systemFormalCall(for: $0).arguments } },
+            hasReply: { action in selected(action).map(Machine._hasReply) ?? false })
     }
 
     /// Passes the action with arguments of the member at `member` through as the system's actions `action(_:)`: one
@@ -1572,7 +1575,8 @@ public struct SystemPassthrough<Spec: SystemSpecification>: Sendable {
         }, candidates: { state in
             try candidates(state.machine(as: Machine.self)).map(action)
         }, memberAction: selected, arguments: Self.arguments(Machine.self, selected),
-            sentArguments: { action in try selected(action).map { try Machine._systemFormalCall(for: $0).arguments } })
+            sentArguments: { action in try selected(action).map { try Machine._systemFormalCall(for: $0).arguments } },
+            hasReply: { action in selected(action).map(Machine._hasReply) ?? false })
     }
 
     /// Passes the effect written `written` of the box at `member` through as the system's effect `name`.

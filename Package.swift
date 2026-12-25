@@ -93,7 +93,7 @@ let package = Package(
         // Every way of composing models (scripts/composition-shapes.py): its graph is TLC's, or it is a listed gap.
         .testTarget(name: "CompositionShapeTests", dependencies: ["SwiftTLA", "SwiftTLAMacros", "SwiftTLACompiler",
             .product(name: "SwiftParser", package: "swift-syntax"), .product(name: "SwiftSyntax", package: "swift-syntax")],
-            path: "Tests/CompositionShapeTests", exclude: ["Refused", "shapes.json"], swiftSettings: settings,
+            path: "Tests/CompositionShapeTests", exclude: ["shapes.json"], swiftSettings: settings,
             plugins: [.plugin(name: "SwiftTLAGate")]),
         // The checker's composer of linked models, held to TLC's graphs of the linked shapes, with conformances
         // written by hand as the macro will write them.
