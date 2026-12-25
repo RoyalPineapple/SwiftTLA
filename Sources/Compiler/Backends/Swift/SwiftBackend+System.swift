@@ -758,7 +758,21 @@ extension SwiftBackend {
     /// on its own machine loaded from the struct, each message it sends through a door going to whoever runs the step; its
     /// links' messages are not its turns, but steps of their own (`SystemSpecification._ownedTurns`).
     static func ownedLinkedHolderTurns(_ system: WiredSystemSyntax.System) -> String {
-        guard system.holdsOnlyLinked, system.members.allSatisfy(\.isLinked) else { return "" }
+        guard system.holdsOnlyLinked else { return "" }
+        let owned = system.members.filter { !$0.isLinked }
+        if !owned.isEmpty {
+            // Its owned members are dictionaries of copies: it lists and takes its turns itself (`heldTurnList`).
+            guard owned.allSatisfy(\.isCopies) else { return "" }
+            return """
+                @_documentation(visibility: internal)
+                public static func _ownedTurns(of _model: Model) -> [SwiftTLA._OwnedTurn]? { _model._swiftTLAHeldTurnList }
+                @_documentation(visibility: internal)
+                public static func _ownedTake(_ _turn: SwiftTLA._OwnedTurn, on _model: inout Model)
+                    -> SwiftTLA.TLAValue.BooleanLiteralType? {
+                    _model._swiftTLAHeldTake(_turn)
+                }
+                """
+        }
         let process = system.own?.hasProcess == true
         return """
             @_documentation(visibility: internal)
@@ -1338,11 +1352,17 @@ extension SwiftBackend {
         var formals: [String] = []
         var names: [String] = []
         var wiring: [String] = []
+        var saidByAction: [String] = []
         for action in own.actions {
             let input = name(WiredSystemSyntax.inputCaseName(action))
             applies.append("case .\(input)(let _own): _sent = SwiftTLA._LinkedHolding.step(&self) { "
                 + "try _SwiftTLASystem.perform(_own, on: &$0) }")
-            if let method = methods[action] { sends.append("if case ._action(.\(input)) = _input { return \(slots(count.most(in: method))) }") }
+            if let method = methods[action] {
+                let most = count.most(in: method)
+                sends.append("if case ._action(.\(input)) = _input { return \(slots(most)) }")
+                // What it says to its holder: an owning holder counts its room with it (`_ownedSaid(by:action:)`).
+                saidByAction.append("case \(String(reflecting: action)): \(most[0])")
+            }
         }
         for member in links {
             let role = name(member.handle), type = member.typeName
@@ -1550,6 +1570,12 @@ extension SwiftBackend {
             @_documentation(visibility: internal)
             public static var _strong: SwiftTLA.TLAValue.BooleanLiteralType { false }
             @_documentation(visibility: internal)
+            public static func _mostSaid(byAction _name: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.TLAValue.IntegerLiteralType? {
+                switch _name {
+                \((saidByAction + ["default: nil"]).joined(separator: "\n"))
+                }
+            }
+            @_documentation(visibility: internal)
             public static func _sends(_ _input: _Input) -> SwiftTLA.LinkSlots {
                 \(sends.joined(separator: "\n"))
                 return \(nothing)
@@ -1691,7 +1717,7 @@ extension SwiftBackend {
             sends.append("case .\(role)\(most.contains("_turn") ? "(let _turn)" : ""): \(most)")
             names.append("case .\(role)(let _turn): \"\(member.handle).\\(_turn)\"")
         }
-        return """
+        return heldTurnList(owned, hasTurns: hasTurns) + """
             @_documentation(visibility: internal)
             public enum _Turn: Equatable, Sendable {
                 \(cases.joined(separator: "\n"))
@@ -1726,6 +1752,53 @@ extension SwiftBackend {
                 \(names.joined(separator: "\n"))
                 }
             }
+            """
+    }
+}
+
+extension SwiftBackend {
+    /// Held by another model as an owned member, a holder of linked members whose owned members are all dictionaries of
+    /// copies lists its turns as owned turns, its own process's box 0 and each dictionary's box from 1, and takes them in
+    /// place, each copy's turn through the dictionary's property so that its `@Outputs(of:)` method hears the copy
+    /// (`ownedLinkedHolderTurns`). Empty for any other.
+    static func heldTurnList(_ owned: [WiredSystemSyntax.System.Member], hasTurns: Bool) -> String {
+        guard !owned.isEmpty, owned.allSatisfy(\.isCopies) else { return "" }
+        func name(_ identifier: String) -> String { "`" + identifier + "`" }
+        let visits = owned.enumerated().map { offset, member in
+            "SwiftTLA._visitOwnedCopyTurns(\(member.typeName).Machine.self, self.\(name("_" + member.handle)), box: \(offset + 1), "
+                + "number: &_number) { (_turn) throws(Never) in _list.append(_turn) }"
+        }
+        let takes = owned.enumerated().map { offset, member in
+            "case \(offset + 1): return try SwiftTLA._takeOwnedCopyTurn(\(member.typeName).Machine.self, _turn, on: &self.\(name(member.handle)))"
+        }
+        let said = owned.enumerated().map { offset, member in "case \(offset + 1): _sends(.\(name(member.handle))(_turn))[0]" }
+        return """
+            @_documentation(visibility: internal)
+            public var _swiftTLAHeldTurnList: [SwiftTLA._OwnedTurn] {
+                var _list: [SwiftTLA._OwnedTurn] = \(hasTurns ? "OwnMachine._heldTurns.map(SwiftTLA._OwnedTurn._own)" : "[]")
+                var _number = _list.count + 1
+                \(visits.joined(separator: "\n"))
+                return _list
+            }
+            @_documentation(visibility: internal)
+            public mutating func _swiftTLAHeldTake(_ _turn: SwiftTLA._OwnedTurn) -> SwiftTLA.TLAValue.BooleanLiteralType? {
+                do {
+                    switch _turn.box {
+                    \(hasTurns ? "case 0: return OwnMachine._heldTake(_turn.turn, on: &self)" : "")
+                    \((takes + ["default: return false"]).joined(separator: "\n"))
+                    }
+                } catch {
+                    return false
+                }
+            }
+            @_documentation(visibility: internal)
+            public static func _heldTurnSaid(_ _turn: SwiftTLA._OwnedTurn) -> Swift.Int? {
+                switch _turn.box {
+                \(hasTurns ? "case 0: _sends(._own(_turn.turn))[0]" : "")
+                \((said + ["default: nil"]).joined(separator: "\n"))
+                }
+            }
+
             """
     }
 }

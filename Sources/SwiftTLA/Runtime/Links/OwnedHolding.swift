@@ -414,6 +414,7 @@ public func _ownedTurnSaid<Member>(_: Member.Type, _ turn: _OwnedTurn) -> Int {
 
 private func _turnSaid<Model: _LinkedModel>(_: Model.Type, _ turn: _OwnedTurn) -> Int {
     // A member that holds owned members names its own turn (`inner`); any other numbers it.
+    if let inner = turn.inner.first, let said = Model._heldTurnSaid(inner) { return said }
     if let inner = turn.inner.first as? Model._Turn { return Model._sends(inner)[0] }
     if let number = turn.turn as? Model._Turn { return Model._sends(number)[0] }
     return _unboundedSaid
