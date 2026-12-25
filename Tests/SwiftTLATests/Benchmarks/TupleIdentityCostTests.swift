@@ -25,11 +25,12 @@ struct TupleIdentityCostTests {
     func tupleViewsUseFormalProbeKeys() throws {
         let members = try generatedMemberSources(of: "TupleViewIdentityModel", in: "TupleIdentityCostFixtures.swift")
         let scenario = members.values.sorted().joined(separator: "\n")
-        // The validator needs concrete Hashable witnesses for both the field and the computed view.
+        // The validator needs concrete Hashable witnesses for both the field and the computed view. One identity
+        // closure per view serves both the search and the capture, so each key is built in one place.
         for index in 0..<2 {
             let key = "__SwiftTLAViewKey\(index)"
             #expect(scenario.contains("struct \(key): Hashable, Sendable"))
-            #expect(scenario.ranges(of: "\(key)(formal: SwiftTLA._NativeViewKey(").count == 2)
+            #expect(scenario.ranges(of: "\(key)(formal: SwiftTLA._NativeViewKey(").count == 1)
         }
         #expect(scenario.contains("value: identity.formal.value"))
     }

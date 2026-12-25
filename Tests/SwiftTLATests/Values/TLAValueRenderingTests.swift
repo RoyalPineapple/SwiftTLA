@@ -140,7 +140,7 @@ private struct SpellingValues {
                            3_000_000_007, -3_000_000_007, Int.max, Int.min, 2_000_000_000_000_000_000]
     static let strings = ["", "a", "say \"hi\"", "back\\slash", "line\nbreak", "tab\tcr\r", "feed\u{0C}", "caf\u{E9}",
                           "bell\u{07}", "__SwiftTLA_UTF8_V1__41", "__tla_fn_0", "{x}", "[] ->"]
-    static let names = ["a", "z", "x1", "Symbol", "__tla_fn_0", "__tla_fn_1", "M!x", "bad name", "TRUE", "1a", ""]
+    static let names = ["a", "z", "x1", "Symbol", "__tla_fn_0", "__tla_fn_1", "M!x", "bad name", "TRUE", "1a", "", "DOMAIN", "CASE", "WF_", "_"]
 
     mutating func value(depth: Int) -> TLAValue {
         let kind = next(depth > 0 ? 8 : 4)
