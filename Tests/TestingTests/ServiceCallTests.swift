@@ -121,4 +121,20 @@ struct ServiceCallTests {
         let model = try await actor.model
         #expect(model.last == 2 && model.seen.count == 2)
     }
+
+    @Test("A request's argument that traps crashes the check, at the step where Swift traps")
+    func trappingArgument() async throws {
+        var report: SwiftTLATesting.CheckReport?
+        try await withKnownIssue {
+            report = try await #check(TrappingRequestArgument.self)
+        } matching: { issue in
+            issue.comments.contains { $0.rawValue.hasPrefix("TrappingRequestArgument crashed in action visit") }
+        }
+        guard case .crashed(let crash) = report?.outcome else {
+            Issue.record("expected a crash, got \(String(describing: report?.outcome))")
+            return
+        }
+        #expect(crash.during == "action visit", "\(String(describing: report))")
+        #expect(report?.trace?.steps.last?.state["visits"] == "1", "\(String(describing: report))")
+    }
 }

@@ -158,6 +158,19 @@ struct LibraryVisit {
     @Invariant var notBoth: Bool { !(found && missed) }
 }
 
+/// A request whose argument divides by zero on the second visit: Swift traps there, so a check and TLC must too.
+@TLAModel
+struct TrappingRequestArgument {
+    protocol Logbook: Sendable { func note(share: Int) }
+    @Service var logbook: any Logbook
+    private(set) var visits = 0
+    @Action mutating func visit() throws {
+        try #when(visits < 2)
+        visits += 1
+        logbook.note(share: 10 / (2 - visits))
+    }
+}
+
 /// A model holding one whose requests are answered in place: the member asks inside the holder's step, and the app's one
 /// gateway, passed to the holder, answers.
 @TLAModel

@@ -310,7 +310,7 @@ struct StmtReader {
             else { throw expressions.refuse(item, "A local is `let name = value` in the subset; a model changes only its own properties.") }
             var expected: ModelType?
             if let annotation = binding.typeAnnotation { expected = try TypeReader(expressions: expressions).read(annotation.type) }
-            if let pick = try choice(value, as: name, expecting: expected, &scope) { return [pick.statement] }
+            if let pick = try choice(value, as: name, expecting: expected, &scope) { return pick.statements }
             if let made = try memberValue(value, &scope) {
                 guard expected == nil || made.value.type == expected else {
                     throw expressions.refuse(value, "This action returns \(made.value.type), not \(expected.map { "\($0)" } ?? "").")
@@ -357,8 +357,7 @@ struct StmtReader {
             guard request.reply == nil else {
                 throw expressions.refuse(call, "Keep the service's reply with `let reply = \(call.trimmedDescription)`.")
             }
-            try requestArguments(call, request, &scope)
-            return [.request(nil, nil, at)]
+            return try requestArguments(call, request, &scope) + [.request(nil, nil, at)]
         }
         if let call = expression.as(FunctionCallExprSyntax.self), let body = try mutation(call, &scope) { return body }
         if let call = expression.as(FunctionCallExprSyntax.self), let output = try expressions.output(call, &scope) {
@@ -470,7 +469,7 @@ struct StmtReader {
     /// request in a check. The arguments go to the service; the check does not read them.
     private func request(
         _ value: ExprSyntax, as name: String, expecting type: ModelType?, _ scope: inout Scope
-    ) throws(Refusal) -> (statement: Stmt, value: Expr)? {
+    ) throws(Refusal) -> (statements: [Stmt], value: Expr)? {
         guard let call = value.as(FunctionCallExprSyntax.self),
               let request = Gate.InPlaceRequest.request(call, in: expressions.requests) else { return nil }
         guard request.reply != nil else {
@@ -479,7 +478,7 @@ struct StmtReader {
         guard let replies = request.replies else {
             throw expressions.refuse(call, "A check cannot list this request's replies.")
         }
-        try requestArguments(call, request, &scope)
+        let arguments = try requestArguments(call, request, &scope)
         var parser = Parser(replies)
         let literal = ExprSyntax.parse(from: &parser)
         let values = try expressions.read(literal, &scope, expecting: type.map(ModelType.array))
@@ -488,14 +487,16 @@ struct StmtReader {
         }
         let at = expressions.span(value)
         let id = scope.bind(name, element, at: at)
-        return (.request(id, values, at), .local(id, element, at: at))
+        return (arguments + [.request(id, values, at)], .local(id, element, at: at))
     }
 
     /// A request's arguments are values the service reads: each is an expression of the model, read as any other, so
-    /// it writes nothing and runs no code of the step's.
+    /// it writes nothing and runs no code of the step's. Each is bound to a local before the request, so that an
+    /// argument that traps, such as `10 / (2 - n)`, traps in the check and the export as it does in Swift.
     private func requestArguments(
         _ call: FunctionCallExprSyntax, _ request: Gate.InPlaceRequest, _ scope: inout Scope
-    ) throws(Refusal) {
+    ) throws(Refusal) -> [Stmt] {
+        var arguments: [Stmt] = []
         if let closure = call.trailingClosure {
             throw expressions.refuse(closure, "A request's arguments are values: the service cannot run the step's code.")
         }
@@ -510,8 +511,11 @@ struct StmtReader {
             let expected = try parameter.map { (type: TypeSyntax) throws(Refusal) -> ModelType in
                 try TypeReader(expressions: expressions).read(type)
             }
-            _ = try expressions.read(argument.expression, &scope, expecting: expected)
+            let value = try expressions.read(argument.expression, &scope, expecting: expected)
+            let at = expressions.span(argument.expression)
+            arguments.append(.local(scope.bind("argument", value.type, at: at), value, at))
         }
+        return arguments
     }
 
     /// Whether `node` holds a part that runs only on some paths: `? :`, an `if` or `switch` value, or the right side
@@ -531,7 +535,7 @@ struct StmtReader {
         if let macro = node.as(MacroExpansionExprSyntax.self), macro.macroName.text == Vocabulary.oneOf, scope.picked[macro.id] == nil,
            let pick = try choice(ExprSyntax(macro), as: "_", expecting: nil, &scope) {
             scope.picked[macro.id] = pick.value
-            return [pick.statement]
+            return pick.statements
         }
         var result: [Stmt] = []
         for child in node.children(viewMode: .sourceAccurate) { result += try nestedChoices(in: child, &scope) }
@@ -540,7 +544,7 @@ struct StmtReader {
 
     private func choice(
         _ value: ExprSyntax, as name: String, expecting type: ModelType?, _ scope: inout Scope
-    ) throws(Refusal) -> (statement: Stmt, value: Expr)? {
+    ) throws(Refusal) -> (statements: [Stmt], value: Expr)? {
         if let made = try request(value, as: name, expecting: type, &scope) { return made }
         let attempt = value.as(TryExprSyntax.self)
         guard attempt?.questionOrExclamationMark == nil,
@@ -555,7 +559,7 @@ struct StmtReader {
         }
         let at = expressions.span(value)
         let id = scope.bind(name, element, at: at)
-        return (.pick(id, values, at), .local(id, element, at: at))
+        return ([.pick(id, values, at)], .local(id, element, at: at))
     }
 
     private func branch(_ node: IfExprSyntax, _ scope: inout Scope) throws(Refusal) -> [Stmt] {
@@ -582,7 +586,7 @@ struct StmtReader {
             let test = if let pick { pick.value } else { try expressions.read(condition, &scope, expecting: .bool) }
             guard test.type == .bool else { throw expressions.refuse(condition, "A condition must give a Bool.") }
             let then = try conditions(tests.dropFirst(), body, otherwise, &scope)
-            return (pick.map { [$0.statement] } ?? []) + [.branch(test, then: then, else: otherwise, at)]
+            return (pick.map(\.statements) ?? []) + [.branch(test, then: then, else: otherwise, at)]
         case .optionalBinding(let binding):
             // `if let x = optional { ... }`: test for a value, then name it inside the arm.
             let pattern = binding.pattern.as(IdentifierPatternSyntax.self)
@@ -600,7 +604,7 @@ struct StmtReader {
                     return [.local(id, value, at)] + (try conditions(tests.dropFirst(), body, otherwise, &inner))
                 }
                 let test = try Expr.apply(.not, [empty], at: at)
-                return (pick.map { [$0.statement] } ?? []) + [.branch(test, then: then, else: otherwise, at)]
+                return (pick.map(\.statements) ?? []) + [.branch(test, then: then, else: otherwise, at)]
             } catch let error as Expr.Malformed {
                 throw expressions.refuse(binding, "This does not type-check in the subset: \(error.description).")
             } catch let error as Refusal {
