@@ -111,3 +111,39 @@ struct OS_Hall {
     }
     @Invariant var flipsFollowLamp: Bool { flips == (light.presses + 1) / 2 }
 }
+
+/// A member that counts to two in its own process.
+@TLAModel
+struct OS_Counter {
+    private(set) var count = 0
+    @Process private static func run() async throws {
+        while try await bump() {}
+    }
+    @Step private mutating func bump() -> Bool {
+        if count == 2 { return false }
+        count += 1
+        return true
+    }
+}
+
+/// The holder's own process reads the member twice while the member counts on its own, and an outside input can come
+/// at any time, also while the holder's own process can still run: only a member's turn holds outside inputs back,
+/// as in TLC's export. TLC: 39 states, 46 steps.
+@Fair @TLAModel
+struct OS_Reader {
+    @Owned private(set) var counter = OS_Counter()
+    private(set) var first = -1
+    private(set) var second = -1
+    private(set) var marked = false
+    @Process private static func run() async throws {
+        try await lookFirst()
+        try await lookSecond()
+    }
+    @Step private mutating func lookFirst() { first = counter.count }
+    @Step private mutating func lookSecond() { second = counter.count }
+    @Action mutating func mark() throws {
+        try #when(!marked)
+        marked = true
+    }
+    @Invariant var ordered: Bool { second == -1 || second >= first }
+}
