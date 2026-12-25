@@ -331,7 +331,7 @@ struct PathSearch {
     private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch step {
         case .action(let action):
-            return SwiftTLA._authoredIsEnabled(action)
+            return SwiftTLA._authoredIsEnabled(action, in: self)
         }
     }
 
@@ -457,14 +457,14 @@ struct PathSearch {
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "walker")!, value: SwiftTLA._nativeFormalInt(state.walker)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "path")!, value: try PathSearch.Machine._nativeFormalValue1(state.path))])
         }
-        public static func _formalInteractions(_ interactions: [Expect]) throws -> [SwiftTLA.FormalPublicActionContract] {
-            try Expect._formalContracts(interactions, project: Self.__swifttlaInteractionProjection, call: Self._formalCall(for:))
+        public static func _interactionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
+            try Self.__swifttlaInteractionProjection(state)
         }
-        public static func _checkInteractions(_ interactions: [Expect], configuration: SwiftTLA.EmptyModelConfiguration)
-            throws -> [SwiftTLA.PublicActionResult] {
-            Expect._checkAll(interactions) {
-                try Self.makeMachine($0)
-            }
+        public static func _interactionCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
+            try Self._formalCall(for: action)
+        }
+        public static func _interactionMachine(_ state: State, configuration: SwiftTLA.EmptyModelConfiguration) throws -> Self {
+            try Self.makeMachine(state)
         }
         public struct CheckingRegisters: Sendable {
         }
@@ -1141,6 +1141,14 @@ struct PathSearch {
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
         }
+        /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
+        @_documentation(visibility: internal)
+        public static func _admits(_ _input: Action, on _model: PathSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            if case .find(graph: let ___binder_4_1_16_0_4_0_1_0_s0_0, from: let ___binder_4_1_16_0_4_0_1_1_s0_1, to: let ___binder_4_1_16_0_4_0_1_2_s0_2, within: let ___binder_4_1_16_0_4_0_1_3_s0_3) = _input {
+                return true && true && true && true
+            }
+            return true
+        }
         public func successors(for action: Action) throws -> [Self] {
             try SwiftTLA._nativeMap(_successors(for: action)) { execution in
                 return Self(execution: execution)
@@ -1291,7 +1299,8 @@ struct PathSearch {
         public var _liveState: State {
             state
         }
-        private static func _isInput(_ action: Action) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        @_documentation(visibility: internal)
+        public static func _isInput(_ action: Action) -> SwiftTLA.TLAValue.BooleanLiteralType {
             switch action {
             case .find:
                 return true
@@ -1499,8 +1508,8 @@ struct PathSearch {
         public static var refinementProperties: [Property] {
             []
         }
-        public func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property> = Set(Property.allCases)) throws -> [Property: RefinementFailure<Snapshot, Action>] {
-            return [:]
+        public func _visitRefinements(checking: Set<Property> = Set(Property.allCases), _ visitor: some SwiftTLA._RefinementVisitor<Self>) throws {
+
         }
         public func satisfies(_ invariant: Invariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
@@ -1795,6 +1804,9 @@ struct PathSearch {
             }
             let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
                 if case .find(let _0, let _1, let _2, let _3) = _input {
+                guard _admits(_input, on: _model) else {
+                    return false
+                }
                 try SwiftTLA._authoredStep(_model.`find`(graph: _0, from: _1, to: _2, within: _3))
                 return true
             }
@@ -2178,7 +2190,7 @@ struct PathSearch {
         #else
         let _build = "release"
         #endif
-        return ("ddec46ff4ab3da89530bbb00fa8a31c520c6fa917d244669b2d990f110c71d51", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("ecb729f176468905a134be8d45511dfcb1373e0eaa50eee916b7d690750dc7de", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

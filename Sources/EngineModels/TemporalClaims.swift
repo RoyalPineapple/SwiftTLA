@@ -7,6 +7,9 @@ import SwiftTLADeclarations
 @TLAShared
 package enum TemporalKind: String, CaseIterable, Hashable, Sendable {
     case always, eventually, alwaysEventually, eventuallyAlways, leadsTo, eventuallyIfEver, conjunction, conditional
+    /// A fairness promise a behavior must keep, as a refinement's abstract model asks: `holds` is where its action
+    /// is not enabled, `steps` the moves that take it.
+    case weakFairness, strongFairness
 }
 
 @TLAShared
@@ -46,10 +49,12 @@ package struct TemporalPart: Hashable, Sendable {
     package let parts: [Int]
 }
 
-/// A temporal claim: its parts, the whole claim first. `brokenOutside`: an arrival the graph does not keep (a state
-/// constraint or a view turned it away) already broke the claim's `always` part.
+/// A temporal claim: its parts, the whole claim first. `settled`: a result known before the graph is judged, `none`
+/// otherwise: violated when an arrival the graph does not keep (a state constraint or a view turned it away) broke
+/// the claim's `always` part, unavailable when the claim can't be judged (a refinement whose abstract model's
+/// configuration or assumptions don't hold).
 @TLAShared
 package struct TemporalClaim: Hashable, Sendable {
     package let parts: [TemporalPart]
-    package let brokenOutside: Bool
+    package let settled: TemporalStatus
 }

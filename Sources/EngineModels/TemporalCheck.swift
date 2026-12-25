@@ -51,7 +51,7 @@ struct TemporalCheck {
     private(set) var promises = Fairness(strong: [], takes: [], enabled: [])
     private(set) var claims = 0
     private(set) var number = 0
-    private(set) var current = TemporalClaim(parts: [], brokenOutside: false)
+    private(set) var current = TemporalClaim(parts: [], settled: .none)
     /// The states of the fair groups of the whole graph: where a fair behavior can end up.
     private(set) var fairHomes: Set<Int> = []
     /// For each part judged so far, the states of the fair groups a behavior that breaks it could loop in; empty for
@@ -70,6 +70,8 @@ struct TemporalCheck {
     private(set) var group: Set<Int> = []
     private(set) var stops: [Int] = []
     private(set) var moves: [Int] = []
+    /// The moves the loop being searched or written may take.
+    private(set) var loopKeep: [Bool] = []
 
     /// Only the holder asks, after exploring went through every state.
     @Action mutating func check(@In([StateGraph(count: 1, offsets: [0, 0], targets: [], initial: [1]),
@@ -93,25 +95,27 @@ struct TemporalCheck {
             && fairness.enabled.count == graph.count * fairness.strong.count)
         promises = fairness
         phase = .behaviors
-        loops.search(graph: stuttering(), fairness: stutteringPromises(), within: everywhere(), meeting: everywhere())
+        loopKeep = everyMove()
+        loops.search(graph: stuttering(keeping: loopKeep), fairness: stutteringPromises(keeping: loopKeep),
+                     within: everywhere(), meeting: everywhere())
     }
 
     /// The parts of the claim asked about.
     @Action mutating func answered(@In([
         TemporalClaim(parts: [TemporalPart(kind: .eventually, holds: StateSet(members: [false, true]),
                                            trigger: StateSet(members: [false, false]), steps: [], parts: [])],
-                      brokenOutside: false),
+                      settled: .none),
         TemporalClaim(parts: [TemporalPart(kind: .always, holds: StateSet(members: [true, true]),
                                            trigger: StateSet(members: [false, false]), steps: [true, false], parts: [])],
-                      brokenOutside: false),
+                      settled: .none),
         TemporalClaim(parts: [TemporalPart(kind: .conjunction, holds: StateSet(members: [true, true]),
                                            trigger: StateSet(members: [false, false]), steps: [], parts: [1]),
                               TemporalPart(kind: .leadsTo, holds: StateSet(members: [false, true]),
                                            trigger: StateSet(members: [true, false]), steps: [], parts: [])],
-                      brokenOutside: false),
+                      settled: .none),
         TemporalClaim(parts: [TemporalPart(kind: .eventually, holds: StateSet(members: [false]),
                                            trigger: StateSet(members: [false]), steps: [], parts: [])],
-                      brokenOutside: true)
+                      settled: .violated)
     ]) claim: TemporalClaim) throws {
         try #when(phase == .claim && Self.fits(claim, graph: graph))
         current = claim
@@ -161,9 +165,9 @@ struct TemporalCheck {
         if later.isEmpty {
             homes.append(contentsOf: Array(repeating: Set<Int>(), count: current.parts.count - homes.count))
             homeGroups.append(contentsOf: Array(repeating: [StateSet](), count: current.parts.count - homeGroups.count))
-            if current.brokenOutside || status(of: 0, rounds: current.parts.count) != .violated {
+            if current.settled != .none || status(of: 0, rounds: current.parts.count) != .violated {
                 outputs.verdict(claim: ClaimID(number: number),
-                                status: current.brokenOutside ? .violated : status(of: 0, rounds: current.parts.count),
+                                status: current.settled != .none ? current.settled : status(of: 0, rounds: current.parts.count),
                                 trace: Trace(path: [], loop: []))
                 nextClaim()
             } else {
@@ -172,7 +176,9 @@ struct TemporalCheck {
         } else {
             homes.append(contentsOf: Array(repeating: Set<Int>(), count: later[0] - homes.count))
             homeGroups.append(contentsOf: Array(repeating: [StateSet](), count: later[0] - homeGroups.count))
-            loops.search(graph: stuttering(), fairness: stutteringPromises(), within: loopRegion(later[0]),
+            loopKeep = movesLeft(later[0])
+            loops.search(graph: stuttering(keeping: loopKeep), fairness: stutteringPromises(keeping: loopKeep),
+                         within: loopRegion(later[0]),
                          meeting: StateSet(members: (1..<graph.count + 1).map { state in !holds(later[0], state) }))
         }
     }
@@ -238,7 +244,8 @@ struct TemporalCheck {
                 if stops.isEmpty {
                     finishTrace(Trace(path: path, loop: loop.isEmpty ? [path[path.count - 1]] : loop))
                 } else {
-                    paths.find(graph: graph, from: states([loop.isEmpty ? path[path.count - 1] : loop[loop.count - 1]]),
+                    paths.find(graph: trimmed(loopKeep),
+                               from: states([loop.isEmpty ? path[path.count - 1] : loop[loop.count - 1]]),
                                to: states([stops[0]]), within: states(group))
                 }
             }
@@ -247,6 +254,7 @@ struct TemporalCheck {
 
     /// Lays out the loop from `home`, in the fair group that holds it, and sets out for its first stop.
     private mutating func planLoop(_ part: Int, home: Int) {
+        loopKeep = movesLeft(part)
         let groups = Self.lassoShape(current.parts[part].kind) == .none ? fairGroups : homeGroups[part]
         let held = groups.filter { candidate in candidate.members[home - 1] }
         group = Set((1..<graph.count + 1).filter { state in held[0].members[state - 1] })
@@ -258,7 +266,7 @@ struct TemporalCheck {
             .map { promise in resting(promise) }
         stops = meet + kept.map { edge in source(of: edge) } + rests + [home]
         moves = meet.map { _ in 0 } + kept.map { edge in graph.targets[edge] } + rests.map { _ in 0 } + [0]
-        paths.find(graph: graph, from: states([home]), to: states([stops[0]]), within: states(group))
+        paths.find(graph: trimmed(loopKeep), from: states([home]), to: states([stops[0]]), within: states(group))
     }
 
     /// Reports the broken claim and its behavior, and waits for the holder to have the behavior confirmed.
@@ -321,7 +329,7 @@ struct TemporalCheck {
 
     /// The edge stays in the loop's group and takes the promise's action.
     func keeps(_ edge: Int, _ promise: Int) -> Bool {
-        group.contains(source(of: edge)) && group.contains(graph.targets[edge])
+        loopKeep[edge] && group.contains(source(of: edge)) && group.contains(graph.targets[edge])
             && promises.takes[edge * promises.strong.count + promise]
     }
 
@@ -354,6 +362,8 @@ struct TemporalCheck {
                 && claim.parts[part].parts.allSatisfy { inner in inner > part && inner < claim.parts.count }
                 && (claim.parts[part].kind != .conditional || claim.parts[part].parts.count == 2)
                 && (claim.parts[part].kind != .always || claim.parts[part].steps.count == graph.targets.count)
+                && (claim.parts[part].kind != .weakFairness || claim.parts[part].steps.count == graph.targets.count)
+                && (claim.parts[part].kind != .strongFairness || claim.parts[part].steps.count == graph.targets.count)
         }
     }
 
@@ -380,7 +390,9 @@ struct TemporalCheck {
                 : (kind == TemporalKind.eventuallyAlways ? TemporalLassoShape.visitsNegative
                     : (kind == TemporalKind.leadsTo ? TemporalLassoShape.afterTrigger
                         : (kind == TemporalKind.eventuallyIfEver ? TemporalLassoShape.triggeredThroughout
-                            : TemporalLassoShape.none))))
+                            : (kind == TemporalKind.weakFairness ? TemporalLassoShape.negativeCycle
+                                : (kind == TemporalKind.strongFairness ? TemporalLassoShape.visitsNegative
+                                    : TemporalLassoShape.none))))))
     }
 
     static func fairnessShape(isStrong: Bool) -> TemporalLassoShape {
@@ -412,21 +424,47 @@ struct TemporalCheck {
     /// Every state, as a set.
     func everywhere() -> StateSet { StateSet(members: Array(repeating: true, count: graph.count)) }
 
-    /// The graph with a stutter move from every state to itself after its own moves: a behavior may stop moving.
-    func stuttering() -> StateGraph {
-        StateGraph(count: graph.count, offsets: (0..<graph.count + 1).map { state in graph.offsets[state] + state },
+    func everyMove() -> [Bool] { Array(repeating: true, count: graph.targets.count) }
+
+    /// The moves a behavior that breaks the part may loop on: all of them, but for a fairness part, none that keeps
+    /// its promise.
+    func movesLeft(_ part: Int) -> [Bool] {
+        current.parts[part].kind == .weakFairness || current.parts[part].kind == .strongFairness
+            ? current.parts[part].steps.map { takes in !takes } : everyMove()
+    }
+
+    /// The graph with only the moves in `keep`.
+    func trimmed(_ keep: [Bool]) -> StateGraph {
+        StateGraph(count: graph.count,
+                   offsets: (0..<graph.count + 1).map { state in (0..<graph.offsets[state]).filter { edge in keep[edge] }.count },
+                   targets: (0..<graph.targets.count).filter { edge in keep[edge] }.map { edge in graph.targets[edge] },
+                   initial: graph.initial)
+    }
+
+    /// The graph with only the moves in `keep`, and a stutter move from every state to itself after them: a behavior
+    /// may stop moving.
+    func stuttering(keeping keep: [Bool]) -> StateGraph {
+        StateGraph(count: graph.count,
+                   offsets: (0..<graph.count + 1).map { state in
+                       (0..<graph.offsets[state]).filter { edge in keep[edge] }.count + state
+                   },
                    targets: (1..<graph.count + 1).flatMap { state in
-                       (graph.offsets[state - 1]..<graph.offsets[state]).map { edge in graph.targets[edge] } + [state]
+                       (graph.offsets[state - 1]..<graph.offsets[state]).filter { edge in keep[edge] }
+                           .map { edge in graph.targets[edge] } + [state]
                    },
                    initial: graph.initial)
     }
 
-    /// The promises over `stuttering`: a stutter move takes no promise's action.
-    func stutteringPromises() -> Fairness {
+    /// The promises over `stuttering(keeping:)`: a stutter move takes no promise's action.
+    func stutteringPromises(keeping keep: [Bool]) -> Fairness {
         Fairness(strong: promises.strong,
                  takes: (1..<graph.count + 1).flatMap { state in
-                     (graph.offsets[state - 1] * promises.strong.count..<graph.offsets[state] * promises.strong.count)
-                         .map { slot in promises.takes[slot] } + Array(repeating: false, count: promises.strong.count)
+                     (graph.offsets[state - 1]..<graph.offsets[state]).filter { edge in keep[edge] }
+                         .flatMap { edge in
+                             (0..<promises.strong.count).map { promise in
+                                 promises.takes[edge * promises.strong.count + promise]
+                             }
+                         } + Array(repeating: false, count: promises.strong.count)
                  },
                  enabled: promises.enabled)
     }

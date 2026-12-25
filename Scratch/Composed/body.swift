@@ -191,7 +191,10 @@ struct ComposedRun<Machine: StateMachine> {
             try checkDeadlock && machine._isStopped(hasSuccessor: hasSuccessor)
         }
         let conditions = try initial.first?.temporalProperties(checking: properties) ?? [:]
-        let temporalOrder = Machine.Property.allCases.filter { conditions[$0] != nil }
+        // Refinement claims are judged with the temporal claims, from the facts the model's mapping gives.
+        let refinementClaims = Set(Machine.refinementProperties).intersection(properties)
+        let temporalOrder = Machine.Property.allCases.filter { conditions[$0] != nil || refinementClaims.contains($0) }
+        var refinements: [Machine.Property: Result<RefinementFacts<Machine>.Claim, any Error>] = [:]
         let temporalClaims = temporalOrder.count
         let promises = try fairness ?? initial.first?.fairnessConditions() ?? []
         // Moves in graph order, by the action that made them.
@@ -377,12 +380,47 @@ struct ComposedRun<Machine: StateMachine> {
                         }
                     }
                 }
+                if !refinementClaims.isEmpty {
+                    let facts = RefinementFacts<Machine>(
+                        states: stored.map(\.snapshot), initial: graph.initial.map { $0 - 1 },
+                        moves: (1..<graph.count + 1).flatMap { source in
+                            (graph.offsets[source - 1]..<graph.offsets[source]).map { edge in
+                                (source: source - 1, target: graph.targets[edge] - 1)
+                            }
+                        })
+                    try stored[0]._visitRefinements(checking: refinementClaims, facts)
+                    refinements = facts.claims
+                }
                 try send(.promised(fairness: Fairness(strong: promises.map(\.isStrong), takes: takes, enabled: enabled)))
             case .temporalClaim(let number):
                 let property = temporalOrder[number.number - 1]
-                var list: [TemporalPart] = []
-                _ = try parts(of: conditions[property]!, over: explored, into: &list)
-                try send(.answered(claim: TemporalClaim(parts: list, brokenOutside: brokenOutside.contains(property))))
+                let none = StateSet(members: stored.map { _ in false })
+                let all = StateSet(members: stored.map { _ in true })
+                switch refinements[property] {
+                case .success(let facts):
+                    // Every behavior maps to one of the abstract model: an `always` part for its starts and steps, and
+                    // a fairness part for each of its promises.
+                    let promises = facts.promises.map { promise in
+                        TemporalPart(kind: promise.strong ? .strongFairness : .weakFairness,
+                                     holds: StateSet(members: promise.enabled.map { !$0 }), trigger: none,
+                                     steps: promise.takes, parts: [])
+                    }
+                    let steps = TemporalPart(kind: .always, holds: StateSet(members: facts.starts), trigger: none,
+                                             steps: facts.steps, parts: [])
+                    try send(.answered(claim: TemporalClaim(
+                        parts: [TemporalPart(kind: .conjunction, holds: all, trigger: none, steps: [],
+                                             parts: Array(1..<promises.count + 2)), steps] + promises,
+                        settled: .none)))
+                case .failure:
+                    try send(.answered(claim: TemporalClaim(
+                        parts: [TemporalPart(kind: .conjunction, holds: all, trigger: none, steps: [], parts: [])],
+                        settled: .unavailable)))
+                case nil:
+                    var list: [TemporalPart] = []
+                    _ = try parts(of: conditions[property]!, over: explored, into: &list)
+                    try send(.answered(claim: TemporalClaim(parts: list,
+                                                            settled: brokenOutside.contains(property) ? .violated : .none)))
+                }
             case .temporalVerdict(let claim, let status, let trace):
                 temporal[temporalOrder[claim.number - 1]] = status
                 if status == .violated && !trace.path.isEmpty {

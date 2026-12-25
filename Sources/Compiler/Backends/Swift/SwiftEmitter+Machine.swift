@@ -1917,7 +1917,7 @@ extension SwiftEmitter {
             let label = ".\(api.swiftIdentifier)" + (pattern.isEmpty ? "" : "(\(pattern.joined(separator: ", ")))")
             if !pattern.isEmpty {
                 let checks = try action.bindings.filter { api[$0.binder].isPublic }.map { binding in
-                    try authoredDomain(binding, of: action, loaded: "_model").membership(binder(binding.binder))
+                    try authoredDomain(binding, of: action, loaded: "_model").membership.map { $0(binder(binding.binder)) } ?? "true"
                 }
                 admitCases.append("if case \(label) = _input { return \(checks.joined(separator: " && ")) }")
             }

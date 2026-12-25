@@ -108,18 +108,18 @@ struct Checker {
     @Action mutating func answered(@In([
         TemporalClaim(parts: [TemporalPart(kind: .eventually, holds: StateSet(members: [false, true]),
                                            trigger: StateSet(members: [false, false]), steps: [], parts: [])],
-                      brokenOutside: false),
+                      settled: .none),
         TemporalClaim(parts: [TemporalPart(kind: .always, holds: StateSet(members: [true, true]),
                                            trigger: StateSet(members: [false, false]), steps: [true, false], parts: [])],
-                      brokenOutside: false),
+                      settled: .none),
         TemporalClaim(parts: [TemporalPart(kind: .conjunction, holds: StateSet(members: [true, true]),
                                            trigger: StateSet(members: [false, false]), steps: [], parts: [1]),
                               TemporalPart(kind: .leadsTo, holds: StateSet(members: [false, true]),
                                            trigger: StateSet(members: [true, false]), steps: [], parts: [])],
-                      brokenOutside: false),
+                      settled: .none),
         TemporalClaim(parts: [TemporalPart(kind: .eventually, holds: StateSet(members: [false]),
                                            trigger: StateSet(members: [false]), steps: [], parts: [])],
-                      brokenOutside: true)
+                      settled: .violated)
     ]) claim: TemporalClaim) throws {
         try temporal.answered(claim: claim)
     }

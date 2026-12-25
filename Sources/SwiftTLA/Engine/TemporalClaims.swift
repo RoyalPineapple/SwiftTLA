@@ -4,8 +4,11 @@
 // They match `TemporalPolicy`'s, which today's checker uses until the switch.
 package enum TemporalKind: String, CaseIterable, Hashable, Sendable {
     case always, eventually, alwaysEventually, eventuallyAlways, leadsTo, eventuallyIfEver, conjunction, conditional
+    /// A fairness promise a behavior must keep, as a refinement's abstract model asks: `holds` is where its action
+    /// is not enabled, `steps` the moves that take it.
+    case weakFairness, strongFairness
 
-    package static let _tlaSource: Swift.String = "enum TemporalKind: String, CaseIterable, Hashable, Sendable {\n    case always, eventually, alwaysEventually, eventuallyAlways, leadsTo, eventuallyIfEver, conjunction, conditional\n}"
+    package static let _tlaSource: Swift.String = "enum TemporalKind: String, CaseIterable, Hashable, Sendable {\n    case always, eventually, alwaysEventually, eventuallyAlways, leadsTo, eventuallyIfEver, conjunction, conditional\n    case weakFairness, strongFairness\n}"
 
     private var _formalSetIndex: SwiftTLA._NativeMachineOperations.CaseIndex {
         switch self {
@@ -25,6 +28,10 @@ package enum TemporalKind: String, CaseIterable, Hashable, Sendable {
             return 6
         case .conditional:
             return 7
+        case .weakFairness:
+            return 8
+        case .strongFairness:
+            return 9
         }
     }
 
@@ -45,7 +52,7 @@ package enum TemporalKind: String, CaseIterable, Hashable, Sendable {
     }
 
     private static let _formalHashInputs: [SwiftTLA._FormalHash.Input] =
-        SwiftTLA._FormalHash.inputs(of: [.always, .eventually, .alwaysEventually, .eventuallyAlways, .leadsTo, .eventuallyIfEver, .conjunction, .conditional] as [Self])
+        SwiftTLA._FormalHash.inputs(of: [.always, .eventually, .alwaysEventually, .eventuallyAlways, .leadsTo, .eventuallyIfEver, .conjunction, .conditional, .weakFairness, .strongFairness] as [Self])
 
     public static func _formalHash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
         SwiftTLA._FormalHash.combine(Self._formalHashInputs[value._formalSetIndex], into: &hasher)
@@ -56,7 +63,7 @@ package enum TemporalKind: String, CaseIterable, Hashable, Sendable {
     }
 
     public static var finiteValues: [Self] {
-        [.always, .eventually, .alwaysEventually, .eventuallyAlways, .leadsTo, .eventuallyIfEver, .conjunction, .conditional]
+        [.always, .eventually, .alwaysEventually, .eventuallyAlways, .leadsTo, .eventuallyIfEver, .conjunction, .conditional, .weakFairness, .strongFairness]
     }
 }
 package enum TemporalPlan: String, CaseIterable, Hashable, Sendable {
@@ -330,16 +337,18 @@ package struct TemporalPart: Hashable, Sendable {
     }
 }
 
-/// A temporal claim: its parts, the whole claim first. `brokenOutside`: an arrival the graph does not keep (a state
-/// constraint or a view turned it away) already broke the claim's `always` part.
+/// A temporal claim: its parts, the whole claim first. `settled`: a result known before the graph is judged, `none`
+/// otherwise: violated when an arrival the graph does not keep (a state constraint or a view turned it away) broke
+/// the claim's `always` part, unavailable when the claim can't be judged (a refinement whose abstract model's
+/// configuration or assumptions don't hold).
 package struct TemporalClaim: Hashable, Sendable {
     package let parts: [TemporalPart]
-    package let brokenOutside: Bool
+    package let settled: TemporalStatus
 
-    package static let _tlaSource: Swift.String = "struct TemporalClaim: Hashable, Sendable {\n    package let parts: [TemporalPart]\n    package let brokenOutside: Bool\n}"
+    package static let _tlaSource: Swift.String = "struct TemporalClaim: Hashable, Sendable {\n    package let parts: [TemporalPart]\n    package let settled: TemporalStatus\n}"
 
-    package static func expression(`parts` _field0: some SwiftTLA.TypedExpression<[TemporalPart]>, `brokenOutside` _field1: some SwiftTLA.TypedExpression<Bool>) -> SwiftTLA.Expr<Self> {
-        SwiftTLA.Expr(.recordLiteral(.init(orderedFields: [.init(name: "parts", value: _field0.stateExpr), .init(name: "brokenOutside", value: _field1.stateExpr)])))
+    package static func expression(`parts` _field0: some SwiftTLA.TypedExpression<[TemporalPart]>, `settled` _field1: some SwiftTLA.TypedExpression<TemporalStatus>) -> SwiftTLA.Expr<Self> {
+        SwiftTLA.Expr(.recordLiteral(.init(orderedFields: [.init(name: "parts", value: _field0.stateExpr), .init(name: "settled", value: _field1.stateExpr)])))
     }
 }
 
@@ -524,12 +533,12 @@ extension TemporalPart: SwiftTLA.TLALinked {
 
 extension TemporalClaim: SwiftTLA._GeneratedRecordValue {
     package static func _formallyEqual(_ lhs: Self, _ rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-    SwiftTLA._formalValuesEqual(lhs.`parts`, rhs.`parts`) && SwiftTLA._formalValuesEqual(lhs.`brokenOutside`, rhs.`brokenOutside`)
+    SwiftTLA._formalValuesEqual(lhs.`parts`, rhs.`parts`) && SwiftTLA._formalValuesEqual(lhs.`settled`, rhs.`settled`)
     }
     package static func _formalHash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
-        SwiftTLA._FormalHash.record(namesWord: 0xdee0a97868c4c42e, into: &hasher)
-    SwiftTLA._combineFormalHash(value.`brokenOutside`, into: &hasher)
+        SwiftTLA._FormalHash.record(namesWord: 0x5c1d77554bdcebac, into: &hasher)
     SwiftTLA._combineFormalHash(value.`parts`, into: &hasher)
+    SwiftTLA._combineFormalHash(value.`settled`, into: &hasher)
     }
     package static func equal(_ lhs: Self, _ rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
         _formallyEqual(lhs, rhs)
@@ -538,43 +547,43 @@ extension TemporalClaim: SwiftTLA._GeneratedRecordValue {
         _formalHash(value, into: &hasher)
     }
     package static var _formalKind: SwiftTLA._FormalKind {
-        .record(namesWord: 0xdee0a97868c4c42e)
+        .record(namesWord: 0x5c1d77554bdcebac)
     }
     package static func _formalRecordFieldName(_ keyPath: PartialKeyPath<Self>) -> String? {
         if keyPath == \Self.`parts` {
         return "parts"
     }
-    if keyPath == \Self.`brokenOutside` {
-        return "brokenOutside"
+    if keyPath == \Self.`settled` {
+        return "settled"
     }
         return nil
     }
     package static var defaultValue: Self {
-        Self(parts: Self._formalRecordDefault(for: \Self.`parts`), brokenOutside: Self._formalRecordDefault(for: \Self.`brokenOutside`))
+        Self(parts: Self._formalRecordDefault(for: \Self.`parts`), settled: Self._formalRecordDefault(for: \Self.`settled`))
     }
     package static var formalValueShape: SwiftTLA.FormalValueShape {
-        .record([.init(name: "parts", shape: Self._formalRecordShape(for: \Self.`parts`)), .init(name: "brokenOutside", shape: Self._formalRecordShape(for: \Self.`brokenOutside`))])
+        .record([.init(name: "parts", shape: Self._formalRecordShape(for: \Self.`parts`)), .init(name: "settled", shape: Self._formalRecordShape(for: \Self.`settled`))])
     }
     package var tlaValue: SwiftTLA.TLAValue {
-        .record(SwiftTLA.TLARecord([.init("parts", self.`parts`.tlaValue), .init("brokenOutside", self.`brokenOutside`.tlaValue)]))
+        .record(SwiftTLA.TLARecord([.init("parts", self.`parts`.tlaValue), .init("settled", self.`settled`.tlaValue)]))
     }
     package init?(formalValue: SwiftTLA.TLAValue) {
         guard case .record(let record) = formalValue,
     record.fields.count == 2,
-    record.fields[0].name.utf8.elementsEqual("brokenOutside".utf8),
-    record.fields[1].name.utf8.elementsEqual("parts".utf8),
+    record.fields[0].name.utf8.elementsEqual("parts".utf8),
+    record.fields[1].name.utf8.elementsEqual("settled".utf8),
     let raw0 = record.value(named: "parts"), let value0 = Self._formalRecordValue(raw0, for: \Self.`parts`),
-    let raw1 = record.value(named: "brokenOutside"), let value1 = Self._formalRecordValue(raw1, for: \Self.`brokenOutside`) else {
+    let raw1 = record.value(named: "settled"), let value1 = Self._formalRecordValue(raw1, for: \Self.`settled`) else {
         return nil
     }
-        self.init(parts: value0, brokenOutside: value1)
+        self.init(parts: value0, settled: value1)
     }
     package static func == (lhs: Self, rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
-        lhs.`parts` == rhs.`parts` && lhs.`brokenOutside` == rhs.`brokenOutside`
+        lhs.`parts` == rhs.`parts` && lhs.`settled` == rhs.`settled`
     }
     package func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
         hasher.combine(`parts`)
-    hasher.combine(`brokenOutside`)
+    hasher.combine(`settled`)
     }
 }
 

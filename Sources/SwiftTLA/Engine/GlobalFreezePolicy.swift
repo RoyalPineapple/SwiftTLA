@@ -21,11 +21,11 @@
 /// - `changed[field]` tells whether the destination field differs from the source field.
 /// - `containsGoal[field]` tells whether the destination field contains the requested value.
 ///
-/// `frozenBefore` determines whether a field's first hit predates the candidate level. Only then must the field stay equal to its source value.
-/// `permits` applies that rule to every field. The adapter compares every required frozen field before it evaluates new first hits.
-/// A rejected candidate cannot cause another field to freeze. If the candidate passes, `recordedHits` records the new levels of fields that first contain the goal.
+/// `FreezeRules.frozenBefore` determines whether a field's first hit predates the candidate level. Only then must the field stay
+/// equal to its source value. `FreezeRules.permits` applies that rule to every field. The adapter compares every required frozen field before it evaluates new first hits.
+/// A rejected candidate cannot cause another field to freeze. If the candidate passes, `FreezeRules.recordedHits` records the new levels of fields that first contain the goal.
 ///
-/// The product calls these generated helpers directly. The stateful `decide` action applies them to the same observations and produces `admitted` and `result`.
+/// The product, and the composed Checker's `Explore`, call these rules directly. The stateful `decide` action applies them to the same observations and produces `admitted` and `result`.
 ///
 /// ## What the invariants check
 ///
@@ -48,28 +48,10 @@ package struct GlobalFreezePolicy {
             && firstHits.allSatisfy { hit in hit >= 0 && hit <= successorLevel }
     }
 
-    static func frozenBefore(hit: Int, level: Int) -> Bool {
-        hit != 0 && hit < level
-    }
-
-    static func needsGoalObservation(hit: Int) -> Bool { hit == 0 }
-
-    static func permits(firstHits: [Int], changed: [Bool], level: Int) -> Bool {
-        (0..<firstHits.count).allSatisfy { field in
-            !Self.frozenBefore(hit: firstHits[field], level: level) || !changed[field]
-        }
-    }
-
-    static func recordedHits(firstHits: [Int], containsGoal: [Bool], level: Int) -> [Int] {
-        (0..<firstHits.count).map { field in
-            Self.needsGoalObservation(hit: firstHits[field]) && containsGoal[field] ? level : firstHits[field]
-        }
-    }
-
     mutating func decide() throws {
         try SwiftTLA._when(!finished, "!finished does not hold")
-        admitted = Self.permits(firstHits: firstHits, changed: changed, level: successorLevel)
-        result = admitted ? Self.recordedHits(firstHits: firstHits, containsGoal: containsGoal, level: successorLevel) : firstHits
+        admitted = FreezeRules.permits(firstHits: firstHits, changed: changed, level: successorLevel)
+        result = admitted ? FreezeRules.recordedHits(firstHits: firstHits, containsGoal: containsGoal, level: successorLevel) : firstHits
         finished = true
     }
 
@@ -105,30 +87,6 @@ package struct GlobalFreezePolicy {
         package var admitted: Bool = false
         package var result: [Int] = []
         package var finished: Bool = false
-        public func satisfies(_ invariant: Invariant, configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _value = GlobalFreezePolicy(_swiftTLALoading: self, configuration: configuration)
-            return invariant._read(_value)
-        }
-        func satisfiesAll(configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _value = GlobalFreezePolicy(_swiftTLALoading: self, configuration: configuration)
-            var _all = true
-            if !Machine._readInvariant0(_value) {
-                _all = false
-            }
-            if !Machine._readInvariant1(_value) {
-                _all = false
-            }
-            if !Machine._readInvariant2(_value) {
-                _all = false
-            }
-            if !Machine._readInvariant3(_value) {
-                _all = false
-            }
-            if !Machine._readInvariant4(_value) {
-                _all = false
-            }
-            return _all
-        }
 
         public init(admitted: Bool = false, result: [Int] = [], finished: Bool = false) {
             self.admitted = admitted
@@ -197,7 +155,7 @@ package struct GlobalFreezePolicy {
         public typealias Action = GlobalFreezePolicy.Action
         public typealias Configuration = GlobalFreezePolicy.Configuration
         fileprivate static var _configurationIdentity: String {
-            "0d9e72c1547bf2ae43741163e7da4bb18409138afc2cf1ba8ac7a10c67f4776a"
+            "5f3b88c37f53e504bf53687d10810831a665ece4ff1ac1757acbbe4d1a555782"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`firstHits`: .init(swiftName: "firstHits", formalName: "firstHits"),
@@ -248,21 +206,23 @@ package struct GlobalFreezePolicy {
                 .terminates: "terminates"]
         }
         public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
-
-            return SwiftTLA.ValueSymmetryModelFacts(enums: [], texts: ["decide"])
+            guard let record = GlobalFreezePolicy._swiftTLAValueSymmetry else {
+                return .unknown
+            }
+            return record.facts(properties: Self.formalPropertyNames, swiftNames: Self.claimSwiftNames, settings: try configuration.formalParameters())
         }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
-            [.admissibleExactlyWhenFrozenFieldsMatch: .init(file: "GlobalFreezePolicy.swift", line: 79, column: 5, endLine: 83, endColumn: 6, fileID: "SwiftTLA/GlobalFreezePolicy.swift"),
-                .eachFieldRetainsOneHitLevel: .init(file: "GlobalFreezePolicy.swift", line: 85, column: 5, endLine: 87, endColumn: 6, fileID: "SwiftTLA/GlobalFreezePolicy.swift"),
-                .rejectedMoveRecordsNoHits: .init(file: "GlobalFreezePolicy.swift", line: 89, column: 5, endLine: 91, endColumn: 6, fileID: "SwiftTLA/GlobalFreezePolicy.swift"),
-                .existingHitsNeverChange: .init(file: "GlobalFreezePolicy.swift", line: 93, column: 5, endLine: 97, endColumn: 6, fileID: "SwiftTLA/GlobalFreezePolicy.swift"),
-                .admittedMoveRecordsExactlyNewHits: .init(file: "GlobalFreezePolicy.swift", line: 99, column: 5, endLine: 103, endColumn: 6, fileID: "SwiftTLA/GlobalFreezePolicy.swift")]
+            [.admissibleExactlyWhenFrozenFieldsMatch: .init(file: "GlobalFreezePolicy.swift", line: 61, column: 5, endLine: 65, endColumn: 6, fileID: "SwiftTLA/GlobalFreezePolicy.swift"),
+                .eachFieldRetainsOneHitLevel: .init(file: "GlobalFreezePolicy.swift", line: 67, column: 5, endLine: 69, endColumn: 6, fileID: "SwiftTLA/GlobalFreezePolicy.swift"),
+                .rejectedMoveRecordsNoHits: .init(file: "GlobalFreezePolicy.swift", line: 71, column: 5, endLine: 73, endColumn: 6, fileID: "SwiftTLA/GlobalFreezePolicy.swift"),
+                .existingHitsNeverChange: .init(file: "GlobalFreezePolicy.swift", line: 75, column: 5, endLine: 79, endColumn: 6, fileID: "SwiftTLA/GlobalFreezePolicy.swift"),
+                .admittedMoveRecordsExactlyNewHits: .init(file: "GlobalFreezePolicy.swift", line: 81, column: 5, endLine: 85, endColumn: 6, fileID: "SwiftTLA/GlobalFreezePolicy.swift")]
         }
         public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
             "GlobalFreezePolicy"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "0d9e72c1547bf2ae43741163e7da4bb18409138afc2cf1ba8ac7a10c67f4776a"
+            "5f3b88c37f53e504bf53687d10810831a665ece4ff1ac1757acbbe4d1a555782"
         }
         public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -317,30 +277,7 @@ package struct GlobalFreezePolicy {
         public struct Snapshot: Hashable, Sendable {
             public let state: State
 
-            public func satisfies(_ invariant: Invariant, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _value = try Machine._authoredModel(self, configuration: configuration)
-            return invariant._read(_value)
-            }
-            func satisfiesAll(configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                let _value = try Machine._authoredModel(self, configuration: configuration)
-                var _all = true
-                if !Machine._readInvariant0(_value) {
-                    _all = false
-                }
-                if !Machine._readInvariant1(_value) {
-                    _all = false
-                }
-                if !Machine._readInvariant2(_value) {
-                    _all = false
-                }
-                if !Machine._readInvariant3(_value) {
-                    _all = false
-                }
-                if !Machine._readInvariant4(_value) {
-                    _all = false
-                }
-                return _all
-            }
+
         }
         private var _execution: Snapshot
         private init(execution: Snapshot, configuration: Configuration) {
@@ -380,7 +317,7 @@ package struct GlobalFreezePolicy {
             return true
         }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
-            ["decide": .init(file: "GlobalFreezePolicy.swift", line: 72, column: 5, endLine: 77, endColumn: 6, fileID: "SwiftTLA/GlobalFreezePolicy.swift")]
+            ["decide": .init(file: "GlobalFreezePolicy.swift", line: 54, column: 5, endLine: 59, endColumn: 6, fileID: "SwiftTLA/GlobalFreezePolicy.swift")]
         }
         private static func _initialStates(_selectedInitial: State? = nil, configuration: Configuration) throws -> SwiftTLA.InitialEvaluationOutcomes<Snapshot> {
             var result: [Snapshot] = []
@@ -712,40 +649,25 @@ package struct GlobalFreezePolicy {
             checking context: inout CheckingContext<CheckingRegisters>) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             true
         }
-        fileprivate static func _readInvariant0(_ _model: GlobalFreezePolicy) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`admissibleExactlyWhenFrozenFieldsMatch`
-        }
         private static func _invariant0(in state: Snapshot, model _model: GlobalFreezePolicy,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return Self._readInvariant0(_model)
-        }
-        fileprivate static func _readInvariant1(_ _model: GlobalFreezePolicy) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`eachFieldRetainsOneHitLevel`
+            return _model.`admissibleExactlyWhenFrozenFieldsMatch`
         }
         private static func _invariant1(in state: Snapshot, model _model: GlobalFreezePolicy,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return Self._readInvariant1(_model)
-        }
-        fileprivate static func _readInvariant2(_ _model: GlobalFreezePolicy) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`rejectedMoveRecordsNoHits`
+            return _model.`eachFieldRetainsOneHitLevel`
         }
         private static func _invariant2(in state: Snapshot, model _model: GlobalFreezePolicy,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return Self._readInvariant2(_model)
-        }
-        fileprivate static func _readInvariant3(_ _model: GlobalFreezePolicy) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`existingHitsNeverChange`
+            return _model.`rejectedMoveRecordsNoHits`
         }
         private static func _invariant3(in state: Snapshot, model _model: GlobalFreezePolicy,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return Self._readInvariant3(_model)
-        }
-        fileprivate static func _readInvariant4(_ _model: GlobalFreezePolicy) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`admittedMoveRecordsExactlyNewHits`
+            return _model.`existingHitsNeverChange`
         }
         private static func _invariant4(in state: Snapshot, model _model: GlobalFreezePolicy,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return Self._readInvariant4(_model)
+            return _model.`admittedMoveRecordsExactlyNewHits`
         }
         public static var invariantProperties: [Property] {
             [.admissibleExactlyWhenFrozenFieldsMatch, .eachFieldRetainsOneHitLevel, .rejectedMoveRecordsNoHits, .existingHitsNeverChange, .admittedMoveRecordsExactlyNewHits]
@@ -815,7 +737,7 @@ package struct GlobalFreezePolicy {
         public func _visitRefinements(checking: Set<Property> = Set(Property.allCases), _ visitor: some SwiftTLA._RefinementVisitor<Self>) throws {
 
         }
-        public func satisfies(_ invariant: Invariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        public func satisfies(_ invariant: MachineInvariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
         }
         var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
@@ -939,16 +861,6 @@ package struct GlobalFreezePolicy {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout GlobalFreezePolicy) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
-            if case .decide = _input {
-                try SwiftTLA._authoredStep(_model.`decide`())
-                return true
-            }
-            return nil
-            }
-            if let _ran {
-                return _ran
-            }
             return _heldStep(&_model) {
                 try $0._systemSteps(for: _input)
             }
@@ -1001,155 +913,28 @@ package struct GlobalFreezePolicy {
         }
     }
 
-    public struct Invariant: Sendable {
+    public struct MachineInvariant: Sendable {
         fileprivate let _property: Machine.Property
-        fileprivate let _read: @Sendable (GlobalFreezePolicy) -> SwiftTLA.TLAValue.BooleanLiteralType
-        private init(_ property: Machine.Property, read: @escaping @Sendable (GlobalFreezePolicy) -> SwiftTLA.TLAValue.BooleanLiteralType) {
+
+        private init(_ property: Machine.Property) {
             self._property = property
-            self._read = read
+
         }
         static var `admissibleExactlyWhenFrozenFieldsMatch`: Self {
-            Self(.admissibleExactlyWhenFrozenFieldsMatch, read: {
-                    Machine._readInvariant0($0)
-                })
+            Self(.admissibleExactlyWhenFrozenFieldsMatch)
         }
         static var `eachFieldRetainsOneHitLevel`: Self {
-            Self(.eachFieldRetainsOneHitLevel, read: {
-                    Machine._readInvariant1($0)
-                })
+            Self(.eachFieldRetainsOneHitLevel)
         }
         static var `rejectedMoveRecordsNoHits`: Self {
-            Self(.rejectedMoveRecordsNoHits, read: {
-                    Machine._readInvariant2($0)
-                })
+            Self(.rejectedMoveRecordsNoHits)
         }
         static var `existingHitsNeverChange`: Self {
-            Self(.existingHitsNeverChange, read: {
-                    Machine._readInvariant3($0)
-                })
+            Self(.existingHitsNeverChange)
         }
         static var `admittedMoveRecordsExactlyNewHits`: Self {
-            Self(.admittedMoveRecordsExactlyNewHits, read: {
-                    Machine._readInvariant4($0)
-                })
+            Self(.admittedMoveRecordsExactlyNewHits)
         }
-    }
-
-    public func satisfies(_ invariant: Invariant) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = self
-        return invariant._read(_value)
-    }
-
-    var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
-        let _value = self
-        var _all = true
-        if !Machine._readInvariant0(_value) {
-            _all = false
-        }
-        if !Machine._readInvariant1(_value) {
-            _all = false
-        }
-        if !Machine._readInvariant2(_value) {
-            _all = false
-        }
-        if !Machine._readInvariant3(_value) {
-            _all = false
-        }
-        if !Machine._readInvariant4(_value) {
-            _all = false
-        }
-        return _all
-    }
-
-    public typealias _Input = Machine.Action
-
-    public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
-
-    public typealias _Said = Never
-
-    public static var _strong: SwiftTLA.TLAValue.BooleanLiteralType {
-        false
-    }
-
-    public var _said: [_Said] {
-        get {
-            []
-        }
-        // A model without an `@Outputs` enum says nothing.
-        set {
-        }
-    }
-
-    public func _turns<_E: Error>(_ _visit: (_Turn) throws(_E) -> Void) throws(_E) {
-        for _turn in Machine._heldTurns {
-            try _visit(_turn)
-        }
-    }
-
-    public static func _sends(_ _turn: _Turn) -> SwiftTLA.LinkSlots {
-        switch _turn {
-        default:
-            SwiftTLA.LinkSlots([0])
-        }
-    }
-
-    public static func _sends(_ _input: _Input) -> SwiftTLA.LinkSlots {
-        if case .`decide` = _input {
-            return SwiftTLA.LinkSlots([0])
-        }
-        return SwiftTLA.LinkSlots([0])
-    }
-
-    public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType {
-    }
-
-    public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        Machine._heldTake(_turn, on: &self)
-    }
-
-    public mutating func _apply(_ _input: _Input) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        Machine._heldApply(_input, on: &self)
-    }
-
-    public var _linkedKey: Swift.AnyHashable {
-        Swift.AnyHashable(Machine._heldMachine(self).snapshot)
-    }
-
-    public var _linkedFormal: SwiftTLA.TLAValue {
-        let _machine = Machine._heldMachine(self)
-        return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot))
-    }
-
-    public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable {
-        Swift.AnyHashable(_input)
-    }
-
-    public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
-        SwiftTLA._LinkedFormal.message(try? Machine._systemFormalCall(for: _input))
-    }
-
-    public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
-        (try? Machine._systemFormalCall(for: _input).name) ?? "\(_input)"
-    }
-
-    public static func _linkedName(_ _turn: _Turn) -> SwiftTLA.TLAValue.StringLiteralType {
-        switch _turn {
-        default:
-            "\(_turn)"
-        }
-    }
-
-    public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
-    }
-
-    public static func _linkedInput(_ _action: Machine.Action) -> _Input {
-        _action
-    }
-
-    public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
-    }
-
-    public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
     }
 
     static func _swiftTLAProject<_Source, _Result, _Storage>(
@@ -1171,7 +956,7 @@ package struct GlobalFreezePolicy {
         #else
         let _build = "release"
         #endif
-        return ("3108579fb82030275a523a1f71ab2cb6297bef4d0a527d2eaaccf72cf915123f", _build, [])
+        return ("fc58e9b6f1d08f79cc8098031e09cb7d0323271a655903f17100c72204eaa94a", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1188,18 +973,18 @@ package struct GlobalFreezePolicy {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("GlobalFreezePolicy.swift:GlobalFreezePolicy:105dd87993d21386")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("GlobalFreezePolicy.swift:GlobalFreezePolicy:a8983caf63baad3c")
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
         let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
-        return records["GlobalFreezePolicy.swift:GlobalFreezePolicy:105dd87993d21386"]
+        return records["GlobalFreezePolicy.swift:GlobalFreezePolicy:a8983caf63baad3c"]
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
-        ("GlobalFreezePolicy", "105dd87993d21386")
+        ("GlobalFreezePolicy", "a8983caf63baad3c")
     }
 }
 
@@ -1222,7 +1007,4 @@ extension GlobalFreezePolicy {
         self.`changed` = _swiftTLAConfiguration.`changed`
         self.`containsGoal` = _swiftTLAConfiguration.`containsGoal`
     }
-}
-
-extension GlobalFreezePolicy: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }
