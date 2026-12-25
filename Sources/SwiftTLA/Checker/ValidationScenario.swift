@@ -245,11 +245,6 @@ public struct AssumptionEvaluation: Sendable {
         }
     }
 
-    public init(satisfied: Bool, evaluatedValues: [TLAValue]) {
-        self.satisfied = satisfied
-        self.prints = evaluatedValues.map(AssumptionPrint.value)
-    }
-
     public init(satisfied: Bool, prints: [AssumptionPrint<TLAValue>]) {
         self.satisfied = satisfied
         self.prints = prints

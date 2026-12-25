@@ -245,13 +245,13 @@ extension ParserSession {
         let offset = property.declaration.positionAfterSkippingLeadingTrivia.utf8Offset
         let name = property.name
         func predicateBody() throws(SourceParseDiagnostic) -> PredicateBody<StateExpr> {
-            if property.claimIndex != nil, model.checkedModel != nil, model.hasMachine || property.role != .assumption {
+            if property.claimIndex != nil, model.checkedModel != nil {
                 let swift = property.check.name.unescapedSwift
                 let identity = GeneratedSwiftDigest.hash(type: swift, declaration: property.body, members: [], dependencies: [:])
                 return .getter(swift: swift, formal: name, identity: identity)
             }
-            // The declaration may still need a sibling. A stateless assumption
-            // also needs its expression to capture printed values in order.
+            // The declaration may still need a sibling. Its expression then gives only the claim's dependencies, and an
+            // unresolved stateless assumption may still print through `TLCComparison`.
             recordsEvaluations = property.role == .assumption && !model.hasMachine
             defer { recordsEvaluations = false }
             guard property.role == .actionConstraint else {
