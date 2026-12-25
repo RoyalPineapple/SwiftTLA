@@ -990,7 +990,10 @@ struct ProcessReader {
             // A turn that reads a service's answer holds that answer as it starts: the app keeps the answer until a
             // turn takes it, so a turn that said no would say no to the same answer on every try, where the check
             // would try the other answers. Past the turn's own position test, reading the answer counts as a write.
-            let answers = Set(shape.sites.compactMap { $0.service ? $0.local.map { kept($0).field.index } : nil })
+            // A typed error the service threw and the process caught is an answer too.
+            let answers = Set(shape.sites.flatMap { site in
+                site.service ? [site.local, site.caughtLocal].compactMap { $0.map { kept($0).field.index } } : []
+            })
             let readsAnswer = !answers.isEmpty && body.contains { statement in
                 statement.expressions.contains { !$0.readFields.isDisjoint(with: answers) }
             }
