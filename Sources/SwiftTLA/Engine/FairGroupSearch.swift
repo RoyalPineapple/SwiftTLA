@@ -1736,6 +1736,29 @@ struct FairGroupSearch {
     }
 
     @_documentation(visibility: internal)
+    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
+        ([SwiftTLA._LinkedClaim("fairAndWaitingGroupsNeverOverlap", .invariant, holds: {
+                        $0.`fairAndWaitingGroupsNeverOverlap`
+                    }),
+                SwiftTLA._LinkedClaim("fairGroupsAreFair", .invariant, holds: {
+                        $0.`fairGroupsAreFair`
+                    }),
+                SwiftTLA._LinkedClaim("everyStateIsJudged", .invariant, holds: {
+                        $0.`everyStateIsJudged`
+                    }),
+                SwiftTLA._LinkedClaim("retriesShrink", .invariant, holds: {
+                        $0.`retriesShrink`
+                    })] as [SwiftTLA._LinkedClaim<Self>])
+        + SwiftTLA._ownedMemberClaims(\Self.`splitter`, named: "splitter")
+        + SwiftTLA._ownedMemberClaims(\Self.`judge`, named: "judge")
+    }
+
+    @_documentation(visibility: internal)
+    public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
+        SwiftTLA._ownedMemberFinished(self.`splitter`) && SwiftTLA._ownedMemberFinished(self.`judge`)
+    }
+
+    @_documentation(visibility: internal)
     public typealias _Input = Machine.Action
 
     @_documentation(visibility: internal)
@@ -1920,7 +1943,7 @@ struct FairGroupSearch {
         #else
         let _build = "release"
         #endif
-        return ("7e6ddf3c2eff5dc219b8da938df302ddbebf2ee7d758123cde37a3a3c30a73ce", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("d465e9aad05f10c6e0cbf0a64339e6fefe83c3547de331fd169553168d6f4e8e", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -1848,6 +1848,20 @@ struct ClaimReview {
     }
 
     @_documentation(visibility: internal)
+    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
+        ([SwiftTLA._LinkedClaim("exactlyOneReview", .invariant, holds: {
+                        $0.`exactlyOneReview`
+                    })] as [SwiftTLA._LinkedClaim<Self>])
+        + SwiftTLA._ownedMemberClaims(\Self.`inspection`, named: "inspection")
+        + SwiftTLA._ownedMemberClaims(\Self.`resolution`, named: "resolution")
+    }
+
+    @_documentation(visibility: internal)
+    public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
+        SwiftTLA._ownedMemberFinished(self.`inspection`) && SwiftTLA._ownedMemberFinished(self.`resolution`)
+    }
+
+    @_documentation(visibility: internal)
     public typealias _Input = Machine.Action
 
     @_documentation(visibility: internal)
@@ -2079,7 +2093,7 @@ struct ClaimReview {
         #else
         let _build = "release"
         #endif
-        return ("21c2420db7796d61ddd9fa47639145d4e3d41cd3494a1f29a1787eb526b94300", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self, ClaimResolution.self])
+        return ("e56f6f74ccdd2ae4a318a285fcd5ef7a8062384a6b8334612b9a4e304edeace0", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self, ClaimResolution.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
