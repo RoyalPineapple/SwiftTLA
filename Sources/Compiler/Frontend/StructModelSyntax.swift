@@ -358,6 +358,9 @@ package struct StructModelSyntax {
         guard let declared = model.memberBlock.members.lazy.compactMap({ $0.decl.as(ProtocolDeclSyntax.self) })
             .first(where: { $0.name.text == property.requirement }) else { return "" }
         var witnesses: [String] = []
+        // Requests whose reply is drawn from an argument, as the connected gateway is asked them: through a check of
+        // the reply. Empty when no request draws its reply from an argument.
+        var checkedWitnesses: [String] = []
         for requirement in declared.memberBlock.members.compactMap({ $0.decl.as(FunctionDeclSyntax.self) }) {
             let body: String
             if let request = requests[requirement.name.text] {
@@ -366,16 +369,52 @@ package struct StructModelSyntax {
                     let name = (parameter.secondName ?? parameter.firstName).text
                     return parameter.firstName.tokenKind == .wildcard ? name : "\(parameter.firstName.text): \(name)"
                 }.joined(separator: ", ")
-                let checked = request.replies.map { "SwiftTLA._inPlaceRequest(\($0))" } ?? "SwiftTLA._inPlaceRequest()"
+                let parameters = requirement.signature.parameterClause.parameters.map { ($0.secondName ?? $0.firstName).text }
+                let handed = request.repliesFromArgument.map { parameters[$0] }
+                let checked = handed.map { "SwiftTLA._inPlaceRequest(Array(\($0)))" }
+                    ?? request.replies.map { "SwiftTLA._inPlaceRequest(\($0))" } ?? "SwiftTLA._inPlaceRequest()"
+                // A reply drawn from an argument must be one of the values handed: any other stops the app.
+                let asked = "_gateway.\(requirement.name.text)(\(arguments))"
+                let named = String(reflecting: property.requirement + "." + requirement.name.text)
+                let answer = handed.map { "SwiftTLA._inPlaceReply(\(asked), from: \($0), asked: \(named))" } ?? asked
                 body = "if let _gateway = SwiftTLA._inPlaceGateway((any \(property.requirement)).self) { "
-                    + "return _gateway.\(requirement.name.text)(\(arguments)) }; return \(checked)"
+                    + "return \(answer) }; return \(checked)"
+                if handed != nil {
+                    let signature = requirement.signature.trimmedDescription
+                    checkedWitnesses.append("    func \(requirement.name.text)\(signature) { let _gateway = gateway; return \(answer) }")
+                }
             } else {
                 // Typed as `Never`, so a requirement that returns nothing needs no value either.
                 body = "let _: Never = SwiftTLA._serviceProperty()"
             }
             witnesses.append("    func \(requirement.name.text)\(requirement.signature.trimmedDescription) { \(body) }")
         }
-        return """
+        // The app's gateway answers a reply drawn from an argument through a wrapper that checks it; it answers every
+        // other request directly.
+        var checking = ""
+        if !checkedWitnesses.isEmpty {
+            for requirement in declared.memberBlock.members.compactMap({ $0.decl.as(FunctionDeclSyntax.self) })
+            where !checkedWitnesses.contains(where: { $0.hasPrefix("    func \(requirement.name.text)(") }) {
+                let arguments = requirement.signature.parameterClause.parameters.map { parameter in
+                    let name = (parameter.secondName ?? parameter.firstName).text
+                    return parameter.firstName.tokenKind == .wildcard ? name : "\(parameter.firstName.text): \(name)"
+                }.joined(separator: ", ")
+                let effects = requirement.signature.effectSpecifiers
+                let call = (effects?.throwsClause == nil ? "" : "try ") + (effects?.asyncSpecifier == nil ? "" : "await ")
+                checkedWitnesses.append("    func \(requirement.name.text)\(requirement.signature.trimmedDescription) { "
+                    + "\(call)gateway.\(requirement.name.text)(\(arguments)) }")
+            }
+            checking = """
+                /// The app's gateway for `\(property.name)`, asked so that a reply drawn from an argument is one of the
+                /// values handed.
+                struct _SwiftTLAChecked_\(property.name): \(property.requirement) {
+                    let gateway: any \(property.requirement)
+                \(checkedWitnesses.joined(separator: "\n"))
+                }
+
+                """
+        }
+        return checking + """
             /// The app's gateway for `\(property.name)`, set by the machine that runs the model; until then, what a check
             /// answers. It is not part of the state.
             \(access)var _swiftTLAGateway_\(property.name): any \(property.requirement) = _SwiftTLAChoices_\(property.name)()
@@ -630,7 +669,12 @@ package struct StructModelSyntax {
             source += """
                 /// Connects the model to the app's gateway: each `@Service` property's requests answered in place go to it.
                 \(access)mutating func _swiftTLAConnect(_ gateway: any Services) {
-                \(properties.map { "    _swiftTLAGateway_\($0.name) = gateway" }.joined(separator: "\n"))
+                \(properties.map { property in
+                    // A property with a reply drawn from an argument asks the gateway through the check of that reply.
+                    let checks = requests[property.name]?.values.contains { $0.repliesFromArgument != nil } == true
+                    return "    _swiftTLAGateway_\(property.name) = "
+                        + (checks ? "_SwiftTLAChecked_\(property.name)(gateway: gateway)" : "gateway")
+                }.joined(separator: "\n"))
                 }
 
                 """
@@ -839,13 +883,20 @@ private final class InPlaceRequestRewriter: SyntaxRewriter {
         let kept = node.filter { item in
             let expression = item.item.as(ExprSyntax.self) ?? item.item.as(ExpressionStmtSyntax.self)?.expression
             guard let expression, let request = request(expression) else { return true }
-            return request.replies != nil
+            return request.reply != nil
         }
         return super.visit(kept)
     }
 
     override func visit(_ node: FunctionCallExprSyntax) -> ExprSyntax {
-        guard let request = Gate.InPlaceRequest.request(node, in: requests), let replies = request.replies else {
+        guard let request = Gate.InPlaceRequest.request(node, in: requests) else { return super.visit(node) }
+        let replies: String
+        if let source = request.repliesFromArgument, node.arguments.count > source {
+            // A reply drawn from an argument is any of the values handed, in their order.
+            replies = Array(node.arguments)[source].expression.trimmedDescription
+        } else if let listed = request.replies {
+            replies = listed
+        } else {
             return super.visit(node)
         }
         return ExprSyntax("try #oneOf(\(raw: replies))").with(\.leadingTrivia, node.leadingTrivia)

@@ -288,6 +288,19 @@ public func _inPlaceRequest<Reply: Sendable>(_ replies: [Reply]) -> Reply {
     return reply
 }
 
+/// A reply drawn from the values handed to the request (`func next(of ready: [Int]) -> Int`), as the app's gateway gave
+/// it. A check tried each handed value and no other, so a reply outside them stops the app: the model would go where no
+/// check went.
+@_documentation(visibility: internal)
+public func _inPlaceReply<Handed: Collection>(_ reply: Handed.Element, from handed: Handed, asked request: String)
+    -> Handed.Element where Handed.Element: Equatable {
+    guard handed.contains(reply) else {
+        preconditionFailure("The gateway replied \(reply) to `\(request)`, which is not one of the values it was handed, "
+            + "\(Array(handed)): a value the check never tried.")
+    }
+    return reply
+}
+
 /// A request answered in place that replies with nothing, in a check: it changes nothing the check sees.
 @_documentation(visibility: internal)
 public func _inPlaceRequest() {

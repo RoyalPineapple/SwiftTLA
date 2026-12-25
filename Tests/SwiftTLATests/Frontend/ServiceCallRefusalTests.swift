@@ -97,7 +97,7 @@ struct ServiceCallRefusalTests {
         #expect(found.contains { $0.hasPrefix("Write a @Service property as `@Service var name: any Protocol`") }, "\(found)")
     }
 
-    @Test("a model that holds members and makes service calls is refused")
+    @Test("a model that holds members and awaits a service is refused")
     func holdsMembers() {
         let found = messages("""
             @Service var payments: any PaymentProcessor
@@ -107,8 +107,8 @@ struct ServiceCallRefusalTests {
             }
             @Step private mutating func finish(_ receipt: Receipt) { paid = receipt == .approved }
             """, holding: "@Owned private(set) var light = Light()")
-        #expect(found.contains("A model that holds members can't make service calls yet. Make the service call in a model "
-            + "that holds no members and runs on its own actor."), "\(found)")
+        #expect(found.contains("A model that holds members can't await a service yet. Answer its requests inside the "
+            + "step (a requirement without `async`), or await it in a model that holds no members."), "\(found)")
     }
 
     @Test("a service method that throws an untyped error is refused, with typed throws suggested")

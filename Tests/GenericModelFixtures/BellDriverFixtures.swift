@@ -19,8 +19,9 @@ struct Bell {
 }
 
 /// The runtime's driver for one `Bell`, as a SwiftTLA model (the approved runtime design's `Driver`, its smallest case):
-/// the bell, its inbox and one step that runs either the delivery of the inbox's front or the bell's own work. The
-/// check tries every pick; the app picks oldest first, by the `Scheduler` engine model, which is checked alone.
+/// the bell, its inbox and one step that runs either the delivery of the inbox's front or the bell's own work. Its
+/// scheduler picks which: the check tries every ready turn; the app asks its gateway, whose order the `Scheduler`
+/// engine model checks alone.
 @TLAModel
 struct BellDriver {
     /// What the app sends the bell.
@@ -28,6 +29,13 @@ struct BellDriver {
         case ring
     }
 
+    /// Picks which of the ready turns runs next: the app's is the `Scheduler` rule, oldest first. A check tries every
+    /// turn it could pick.
+    protocol TurnOrder: Sendable {
+        func next(of ready: [Int]) -> Int
+    }
+
+    @Service var scheduler: any TurnOrder
     @Owned private(set) var bell = Bell()
     @Owned private(set) var inbox = Mailbox<Message>(capacity: 1)
 
@@ -35,18 +43,17 @@ struct BellDriver {
         try inbox.put(message)
     }
 
-    /// One step of the actor: 1 delivers the inbox's front to the bell, 2 runs the bell's own work.
+    /// One step of the actor: 1 delivers the inbox's front to the bell, 2 runs the bell's own work. The scheduler picks
+    /// one of the turns that can run; each branch tests again what its calls need, so nothing says no after the pick.
     @Fair @Action mutating func step() throws {
         let canDeliver = !inbox.messages.isEmpty && bell.rings < 2
         let canWork = bell.faded < bell.rings
         try #when(canDeliver || canWork)
-        let turn = try #oneOf((canDeliver ? [1] : []) + (canWork ? [2] : []))
-        if turn == 1 {
-            // Tested again here, at the top of the branch, so the take below is known not to say no after the ring.
-            try #when(!inbox.messages.isEmpty)
+        let turn = scheduler.next(of: (canDeliver ? [1] : []) + (canWork ? [2] : []))
+        if turn == 1 && !inbox.messages.isEmpty && bell.rings < 2 {
             try bell.ring()
             try inbox.take()
-        } else {
+        } else if bell.faded < bell.rings {
             try bell.fade()
         }
     }
