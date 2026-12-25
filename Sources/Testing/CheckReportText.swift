@@ -9,7 +9,6 @@ import SwiftTLA
 enum CheckReportText {
     static func render(_ report: CheckReport, verbose: Bool) -> String {
         var sections = [headline(report)]
-        if let notice = report.gateNotice { sections.append(notice) }
         sections.append(lines("Checked", [
             "Claims: " + list(report.claimsChecked.map { "\($0) \(text(report.claims[$0] ?? .undetermined))" }),
             "Left out: " + list(report.claimsLeftOut),

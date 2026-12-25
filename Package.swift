@@ -86,11 +86,15 @@ let package = Package(
         .plugin(name: "SwiftTLAGate", capability: .buildTool(), dependencies: ["swifttla-export"], path: "Plugins/Gate"),
         .target(name: "GateRecordFixtures", dependencies: ["SwiftTLA", "SwiftTLAMacros"],
             path: "Tests/GateRecordFixtures", swiftSettings: settings, plugins: [.plugin(name: "SwiftTLAGate")]),
+        // The models SwiftTLATestingTests checks, in a target the gate reads whole: `#check` needs the gate record
+        // of a model with members.
+        .target(name: "CheckFixtures", dependencies: ["SwiftTLA", "SwiftTLAMacros"],
+            path: "Tests/CheckFixtures", swiftSettings: settings, plugins: [.plugin(name: "SwiftTLAGate")]),
         // Every way of composing models (scripts/composition-shapes.py): its graph is TLC's, or it is a listed gap.
         .testTarget(name: "CompositionShapeTests", dependencies: ["SwiftTLA", "SwiftTLAMacros", "SwiftTLACompiler"],
             path: "Tests/CompositionShapeTests", exclude: ["Refused", "shapes.json"], swiftSettings: settings),
         .testTarget(name: "SwiftTLATestingTests", dependencies: [
-            "GateRecordFixtures", "ParityModels",
+            "CheckFixtures", "GateRecordFixtures", "ParityModels",
             // Compare a native class table with the export of the same directed model.
             "UpstreamParity", "SwiftTLAGateCore", "SwiftTLACheckedModel", "SwiftTLAExport",
             "SwiftTLATesting", "SwiftTLA", "SwiftTLAMacros", "SwiftTLAModelPluginMacro",

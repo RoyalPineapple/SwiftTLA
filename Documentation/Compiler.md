@@ -163,7 +163,7 @@ that answer to change the caller's business state. A required linked role
 binds to its actual service, even through forwarding members. One-way sends
 and directed requests share that service's physical inbox. The binding layout
 uses an existing output wire or allocates a reply wire for awaited calls. In the
-[Inventory example](../Tests/TestingTests/DirectedCallsFixtures.swift), a
+[Inventory example](../Tests/CheckFixtures/DirectedCallsFixtures.swift), a
 failed reservation sets `answered` to true and `reserved` to false together. With two
 one-shot callers, [the schedule test](../Tests/TestingTests/DirectedScheduleTests.swift)
 expects 31 states, 44 labeled edges and 38 complete schedules.
@@ -229,7 +229,7 @@ The compiler also runs some engine machines (dependency order, strongly connecte
 
 ## Diagnostics
 
-`CompilationDiagnostic` reports a model error with a path into the model and, where one is known, a source offset. `SourceParseDiagnostic` reports a parse error with a source range. Gate diagnostics use the file and UTF-8 range of the source expression or declaration. A missing plugin record appears in `report.gateNotice` and lets the test continue.
+`CompilationDiagnostic` reports a model error with a path into the model and, where one is known, a source offset. `SourceParseDiagnostic` reports a parse error with a source range. Gate diagnostics use the file and UTF-8 range of the source expression or declaration. A missing or stale plugin record stops `#check`: it records an issue that shows the `plugins:` line to add, and gives no report.
 
 ## Entry points
 
