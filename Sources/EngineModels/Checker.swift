@@ -53,7 +53,7 @@ struct Checker {
     @Owned private(set) var explore: Explore
     @Owned private(set) var paths = PathSearch()
     @Owned private(set) var replay = Replay()
-    @Owned private(set) var temporal = TemporalCheck()
+    @Owned private(set) var temporal: TemporalCheck
     /// The temporal claim whose behavior is being replayed, zero while none is.
     private(set) var temporalBroken = 0
     /// After exploring: the graph, what was found, whether every state was explored, the findings still to trace
@@ -63,6 +63,12 @@ struct Checker {
     private(set) var searchedAll = false
     private(set) var tracing: [Int] = []
     private(set) var leadTrace = Trace(path: [], loop: [])
+    /// The temporal claims' answers for the verdict: the first broken one's behavior, and whether any was left
+    /// undecided, or said nothing because no fair behavior exists.
+    private(set) var temporalTrace = Trace(path: [], loop: [])
+    private(set) var temporalBrokeAny = false
+    private(set) var temporalOpen = false
+    private(set) var temporalVacuous = false
 
     init(budget: Int, goals: Int, invariants: Int, usesView: Bool, frozenFields: Int, shorterStops: Bool,
          temporalClaims: Int) {
@@ -75,6 +81,7 @@ struct Checker {
         self.temporalClaims = temporalClaims
         explore = Explore(budget: budget, goals: goals, invariants: invariants, usesView: usesView,
                           frozenFields: frozenFields, shorterStops: shorterStops)
+        temporal = TemporalCheck(projected: usesView)
     }
 
     @Action mutating func start() throws { try explore.start() }
@@ -187,13 +194,32 @@ struct Checker {
         traceNext()
     }
 
-    /// The verdict: broken with the lead's trace when anything was found, else held or stopped at the budget.
+    /// The verdict: broken with the lead's trace when the search found anything, else with the first broken
+    /// temporal claim's behavior; undecided when the search stopped at the budget or a temporal claim stayed open;
+    /// else held.
     private mutating func conclude() {
         outputs.verdict(verdict: findings.lead > 0 || findings.leadStop > 0 ? .broken(trace: leadTrace)
-                            : (searchedAll ? .holds : .undecided(reason: .stateLimit)),
+                            : (!searchedAll ? .undecided(reason: .stateLimit)
+                                : (temporalBrokeAny ? .broken(trace: temporalTrace)
+                                    : (temporalOpen ? .undecided(reason: .temporalClaimsUnchecked)
+                                        : (temporalVacuous ? .undecided(reason: .noFairBehavior) : .holds)))),
                         goals: GoalReport(reached: GoalSet(members: (0..<goals).map { goal in
                             goal < explore.reached.members.count && explore.reached.members[goal]
                         }), searchedAll: searchedAll))
+    }
+
+    /// Keeps what a temporal claim's answer means for the verdict.
+    private mutating func noteTemporal(_ status: TemporalStatus, trace: Trace) {
+        if status == .violated && !temporalBrokeAny {
+            temporalBrokeAny = true
+            temporalTrace = trace
+        }
+        if status == .unavailable || status == .none {
+            temporalOpen = true
+        }
+        if status == .vacuous {
+            temporalVacuous = true
+        }
     }
 
     @Outputs(of: \Self.paths)
@@ -211,6 +237,7 @@ struct Checker {
         case .diverged: outputs.checkerBug()
         case .confirmed(let trace):
             if temporalBroken > 0 {
+                noteTemporal(.violated, trace: trace)
                 outputs.temporalVerdict(claim: ClaimID(number: temporalBroken), status: .violated, trace: trace)
                 temporalBroken = 0
                 temporal.reported()
@@ -227,6 +254,7 @@ struct Checker {
         case .claim(let number): outputs.temporalClaim(number: number)
         case .verdict(let claim, let status, let trace):
             if trace.path.isEmpty {
+                noteTemporal(status, trace: trace)
                 outputs.temporalVerdict(claim: claim, status: status, trace: trace)
             } else {
                 temporalBroken = claim.number

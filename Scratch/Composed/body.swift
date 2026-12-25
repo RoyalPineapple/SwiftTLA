@@ -470,6 +470,9 @@ struct ComposedRun<Machine: StateMachine> {
                 try send(.stepped(taken: try stored[from.number - 1].successors().contains {
                     $0.machine.snapshot == target
                 }))
+            case .verdict(.broken, _) where findings!.lead == 0 && findings!.leadStop == 0:
+                // Nothing the search found: a temporal claim broke, and carries its own behavior.
+                verdict = "temporal broken"
             case .verdict(.broken, _) where findings!.lead == 0:
                 verdict = "deadlock"
                 trace = stopTraces[findings!.leadStop]!

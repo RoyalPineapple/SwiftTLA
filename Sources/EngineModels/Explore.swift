@@ -72,6 +72,11 @@ struct Explore {
     private(set) var stopLeads = false
     private(set) var shorterStop = 0
     private(set) var window = 0
+    /// The budget ran out while the arrival was reviewed: the search ends once the arrival's claims are recorded.
+    private(set) var limited = false
+    /// The budget ran out inside the first finding's level: nothing more is admitted, and the rest of the level is
+    /// still asked whether it stops, as today's checker does.
+    private(set) var full = false
 
     init(budget: Int, goals: Int, invariants: Int, usesView: Bool, frozenFields: Int, shorterStops: Bool) {
         self.budget = budget
@@ -103,6 +108,7 @@ struct Explore {
         let level = exploration.level + 1
         let frozen = successor && !FreezeRules.permits(firstHits: hits, changed: changed.members, level: level)
         try arrival.arrive(frozen: frozen, permitted: permitted)
+        reportLimit()
         moved = successor
         if successor && !frozen {
             firstHits = FreezeRules.recordedHits(firstHits: hits, containsGoal: containsGoal.members, level: level)
@@ -115,16 +121,19 @@ struct Explore {
 
     @Action mutating func constraint(@In([false, true]) holds: Bool) throws {
         try arrival.constraint(holds: holds)
+        reportLimit()
     }
 
     /// `seen`: the state the arrival is, or zero for a new one. Only a state already found can be seen again.
     @Action mutating func identity(@In(0...3) seen: Int, @In([false, true]) moved: Bool) throws {
         try #when(seen <= exploration.discovered)
         try arrival.identity(state: seen, moved: moved)
+        reportLimit()
     }
 
     @Action mutating func probed() throws {
         try arrival.probed()
+        reportLimit()
     }
 
     /// The goals the arrival meets. Each one is reached from now on, whatever happens to the arrival.
@@ -132,6 +141,7 @@ struct Explore {
         try #when(found.members.count == goals)
         try arrival.observedGoal(found: found.members.contains(true))
         reached = GoalSet(members: (0..<goals).map { goal in met.members[goal] || found.members[goal] })
+        reportLimit()
     }
 
     /// Each goal, and whether some arrival has met it.
@@ -142,16 +152,27 @@ struct Explore {
     /// The invariants the arrival breaks. The first arrival to break an invariant is a finding.
     @Action mutating func safety(@In([InvariantSet(members: [false]), InvariantSet(members: [true])]) broken: InvariantSet) throws {
         try #when(broken.members.count == invariants)
+        let from = source
+        let expanding = phase == .expanding
         try arrival.safety(violation: broken.members.contains(true))
         if breaksNew(broken) {
-            sources.append(source)
+            sources.append(from)
             firstBreaks = (0..<invariants).map { claim in
                 firstBreak(claim) != 0 || !broken.members[claim] ? firstBreak(claim) : sources.count
             }
-            if sources.count == 1 && shorterStops && phase == .expanding {
+            if sources.count == 1 && shorterStops && expanding {
                 window = exploration.layerEnd
             }
             outputs.found(number: sources.count)
+        }
+        reportLimit()
+    }
+
+    /// Ends the search at the budget, once the arrival that found it full has been reviewed whole.
+    private mutating func reportLimit() {
+        if limited {
+            limited = false
+            outputs.stateLimit(graph: graph, findings: findings)
         }
     }
 
@@ -212,6 +233,16 @@ struct Explore {
     }
 
     private mutating func expandNext() {
+        if full && exploration.head >= window {
+            exploration.successorOverBudget()
+            phase = .done
+            outputs.stateLimit(graph: graph, findings: findings)
+        } else {
+            expandOn()
+        }
+    }
+
+    private mutating func expandOn() {
         if exploration.head == exploration.layerEnd && exploration.head < exploration.discovered {
             exploration.startLayer()
         }
@@ -245,10 +276,14 @@ struct Explore {
             if !initialArrival { targets.append(state) }
             outputs.retained()
         case .admit:
-            if exploration.discovered >= budget {
+            if exploration.discovered >= budget && !initialArrival && exploration.head <= window {
+                // Inside the first finding's level: the arrival is not kept, and the level goes on.
+                full = true
+                outputs.skipped()
+            } else if exploration.discovered >= budget {
                 if initialArrival { exploration.initialOverBudget() } else { exploration.successorOverBudget() }
                 phase = .done
-                outputs.stateLimit(graph: graph, findings: findings)
+                limited = true
             } else {
                 if initialArrival { exploration.admitInitial() } else { exploration.discoverSuccessor() }
                 let admitted = exploration.discovered

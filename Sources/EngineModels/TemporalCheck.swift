@@ -43,6 +43,10 @@ struct TemporalCheck {
         case toLoop, fromStart, around
     }
 
+    /// The graph is the check's view of the states, not the states themselves: a view or symmetry can hide a move
+    /// or a state that breaks a claim, so a claim found to hold says nothing, as in today's checker.
+    let projected: Bool
+
     @Owned private(set) var loops = FairLoopSearch()
     @Owned private(set) var paths = PathSearch()
 
@@ -148,6 +152,16 @@ struct TemporalCheck {
         }
     }
 
+    init(projected: Bool) {
+        self.projected = projected
+    }
+
+    /// What a status says once the graph's view is taken into account: under a view only a broken claim is decided.
+    func reportable(_ status: TemporalStatus) -> TemporalStatus {
+        projected && (status == TemporalStatus.satisfied || status == TemporalStatus.vacuous)
+            ? TemporalStatus.unavailable : status
+    }
+
     private mutating func nextClaim() {
         if number == claims {
             phase = .idle
@@ -167,7 +181,8 @@ struct TemporalCheck {
             homeGroups.append(contentsOf: Array(repeating: [StateSet](), count: current.parts.count - homeGroups.count))
             if current.settled != .none || status(of: 0, rounds: current.parts.count) != .violated {
                 outputs.verdict(claim: ClaimID(number: number),
-                                status: current.settled != .none ? current.settled : status(of: 0, rounds: current.parts.count),
+                                status: reportable(current.settled != .none ? current.settled
+                                                       : status(of: 0, rounds: current.parts.count)),
                                 trace: Trace(path: [], loop: []))
                 nextClaim()
             } else {

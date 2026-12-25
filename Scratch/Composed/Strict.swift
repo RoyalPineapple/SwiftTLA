@@ -102,7 +102,9 @@ func composedTable<Machine: StateMachine>(_ machines: [Machine], checking: Model
     // Exploring goes on past what it finds: an invariant no finding broke held if every state was explored.
     let invariantVerdict: (String) -> String = { violated.contains($0) ? "violated" : searchedAll ? "held" : "undecided" }
     let deadlock = (run.findings?.stop ?? 0) != 0 ? "present" : searchedAll ? "absent" : "undecided"
-    if run.verdict == "holds" { (table.states, table.edges) = (run.stored.count, run.edges) }
+    if searchedAll && run.findings?.lead == 0 && run.findings?.leadStop == 0 {
+        (table.states, table.edges) = (run.stored.count, run.edges)
+    }
     let goals = Machine.reachabilityProperties
     for property in checking.properties {
         let claim = name(property, of: Machine.self)
@@ -509,6 +511,35 @@ struct PlantedSwappedLights {
     @Invariant var fewerThanTwo: Bool { on.count < 2 }
 }
 
+/// The answers the composed Checker gives where today's checker, which ends at its first finding, leaves a claim
+/// undecided, each one checked outside both checkers: TLC with `-continue` on the exported module (one run per
+/// temporal claim, constants as in the scenario), or by hand for the scratch models. An extra answer not listed here,
+/// and not in the case's hand-worked table, is a difference.
+let confirmedElsewhere: [String: [String: String]] = [
+    // By hand (body.swift's scratch models).
+    "ComposedCountToThree": ["deadlock": "absent"],
+    "ComposedStuckCounter": ["withinTwo": "held"],
+    "ComposedActionConstrained": ["deadlock": "absent"],
+    "ComposedManyStarts": ["deadlock": "present"],
+    "ComposedGrid": ["inside": "held"],
+    // TLC -continue.
+    "ConfiguredCounter/deadlocksAtFour": ["Bounded": "held", "OrderedCopy": "held", "__pcal_assert_0": "held"],
+    "ConstantStateClaims/Enabled": ["absentWitness": "unreached", "deadlock": "absent", "trueInvariant": "held"],
+    "ConstantStateClaims/Disabled": ["absentWitness": "unreached", "configuredWitness": "unreached",
+                                     "deadlock": "absent", "trueInvariant": "held"],
+    "LabelledPropertyClaims/All": ["always": "held", "deadlock": "absent", "eventually": "violated",
+                                   "recurring": "held", "response": "held", "stable": "held"],
+    "ParameterizedAtomicSteps/Empty": ["__step_assert_select_0": "held", "__step_assert_transfer_0": "held",
+                                       "ordered": "held"],
+    "ConfiguredDictionaryValues/Empty": ["hasCapacity": "held", "sameKey": "held", "total": "held"],
+    "ConfiguredDictionaryValues/typedEmpty": ["hasCapacity": "held", "sameKey": "held", "total": "held"],
+    "RefinementScenarioCounter/unitSteps": ["UnitSteps": "held", "bounded": "held"],
+    "RefinementScenarioCounter/skippedStep": ["UnitSteps": "violated", "bounded": "held"],
+    "ParameterizedRefinementCounter/limitOne": ["Refines": "held"],
+    "ParameterizedRefinementCounter/limitTwo": ["Refines": "held"],
+    "SelectedChecksModel/All": ["Safe": "held", "StaysZero": "violated", "deadlock": "present"],
+]
+
 /// Counts the strict comparison's outcomes. A model matches only when both checkers decide every claim the same way;
 /// agreeing on "undecided" is not a match.
 struct StrictTally {
@@ -541,8 +572,16 @@ struct StrictTally {
         let more = today.claims.filter { $0.value == "undecided" && agreed.claims[$0.key] != "undecided" }
             .map(\.key).sorted()
         for claim in more { agreed.claims[claim] = "undecided" }
+        // Each extra answer must be one TLC or the hand-worked table gave; any other is a difference.
+        let unconfirmed = more.filter { claim in
+            (composedExpected ?? expected)?.claims[claim] != composed.claims[claim]
+                && confirmedElsewhere[name]?[claim] != composed.claims[claim]
+        }
         let mark: String
-        if !todayOK || !composedOK || agreed != today {
+        if !unconfirmed.isEmpty {
+            differ += 1
+            mark = "DIFFERS (no TLC or hand answer for \(unconfirmed.map { "\($0)=\(composed.claims[$0]!)" }.joined(separator: ", ")))"
+        } else if !todayOK || !composedOK || agreed != today {
             differ += 1
             mark = "DIFFERS"
         } else if !composed.undecided.isEmpty {
@@ -712,6 +751,50 @@ enum PlantedCases {
         try compare("PlantedAlwaysExcluded", [try PlantedAlwaysExcluded.Machine.makeMachine()], checkDeadlock: false,
                     expected: ClaimTable(claims: ["belowThree": "violated"], states: 3),
                     describe: { "\($0.state.count)" })
+        // The review's smallest witnesses for the mutants the cases above miss (PlantedLiveness.swift).
+        try live("PlantedTriggerAtStart", try PlantedTriggerAtStart.Machine.makeMachine(),
+                 expected: ["zeroLeadsToOne": "violated"])
+        try live("PlantedTriggerLater", try PlantedTriggerLater.Machine.makeMachine(),
+                 expected: ["oneLeadsToTwo": "violated"])
+        try live("PlantedSwapForEver", try PlantedSwapForEver.Machine.makeMachine(),
+                 expected: ["settlesAtOne": "violated"])
+        try live("PlantedStrongRetry", try PlantedStrongRetry.Machine.makeMachine(), expected: ["finishes": "violated"])
+        try live("PlantedSelfLoopTake", try PlantedSelfLoopTake.Machine.makeMachine(), expected: ["reachesZero": "held"])
+        // Under a view a liveness or `always` claim is never held: the view's graph can hide what breaks it.
+        try viewed("PlantedViewSpin", CheckRequest<PlantedViewSpin.Machine>("spin", checking: [.reaches], deadlock: nil,
+                                                                           view: "phaseOnly"),
+                   expected: ClaimTable(claims: ["reaches": "undecided"]), describe: { "\($0.state.phase)" })
+        try viewed("PlantedViewHidden", CheckRequest<PlantedViewHidden.Machine>("hidden", checking: [.staysLow],
+                                                                               deadlock: nil, view: "nothing"),
+                   expected: ClaimTable(claims: ["staysLow": "undecided"]), describe: { "\($0.state.junk)" })
+        // The budget: a finding on the arrival past it is kept (R1), and a budget inside the first finding's level
+        // still asks the level whether it stops (R2). Today's checker ends at its first finding.
+        try compare("PlantedBreakPastLimit", [try PlantedBreakPastLimit.Machine.makeMachine()], budget: 1,
+                    checkDeadlock: false, expected: ClaimTable(claims: ["belowOne": "violated"], trace: ["0", "1"]),
+                    describe: { "\($0.state.value)" })
+        let stopStarts = try PlantedStopPastLimit.Machine.initialMachines()
+        var stopPhases: [PlantedStopPastLimit.Machine.Snapshot: Int] = [:]
+        var stopFrontier = stopStarts
+        while let machine = stopFrontier.popLast() {
+            guard stopPhases[machine.snapshot] == nil else { continue }
+            stopPhases[machine.snapshot] = try machine._systemModel().job.phase
+            stopFrontier += try machine.successors().map(\.machine)
+        }
+        for budget in [6, 1_000] {
+            // Today's checker ends at the first finding, so it leaves the invariant undecided.
+            try compare("PlantedStopPastLimit/\(budget)", stopStarts, budget: budget,
+                        expected: ClaimTable(claims: ["neverThree": "undecided", "deadlock": "present"],
+                                             trace: ["0", "5"]),
+                        composedExpected: ClaimTable(claims: ["neverThree": "violated", "deadlock": "present"],
+                                                     trace: ["0", "5"]),
+                        describe: { stopPhases[$0].map { "\($0)" } ?? "?" })
+        }
+        // Refinement with fairness on the abstract side (RefinementFairness.swift); TLC agrees on each.
+        try live("RefinedFinish", try RefinedFinish.Machine.makeMachine(), expected: ["refines": "held"])
+        try live("RefinedFinishUnfair", try RefinedFinishUnfair.Machine.makeMachine(), expected: ["refines": "violated"])
+        try live("RefinedFinishFair", try RefinedFinishFair.Machine.makeMachine(), expected: ["refines": "held"])
+        try live("RefinedStrongByWeak", try RefinedStrongByWeak.Machine.makeMachine(), expected: ["refines": "violated"])
+        try live("RefinedStrongByStrong", try RefinedStrongByStrong.Machine.makeMachine(), expected: ["refines": "held"])
         try compare("PlantedUnreachedGoal", [try PlantedUnreachedGoal.Machine.makeMachine()], checkDeadlock: false,
                     expected: ClaimTable(claims: ["seven": "unreached"], states: 4, edges: 3),
                     describe: { "\($0.state.count)" })
