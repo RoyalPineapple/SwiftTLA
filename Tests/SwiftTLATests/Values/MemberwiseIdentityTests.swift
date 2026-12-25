@@ -18,3 +18,4 @@ struct MemberwiseIdentityTests {
         #expect(Set([RawSpot.at(n: 0), .at(n: 1), .nowhere, .at(n: 0)]).count == 3)
     }
 }
+

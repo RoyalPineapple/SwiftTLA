@@ -402,6 +402,10 @@ import Testing
             "An extension that gives `P` `Keyed`, which brings `RawRepresentable`, can compare its values by something other than their fields: declare the conformance on the type itself.", "Keyed"),
         ("enum N { struct P { let x: Int } }\nextension N.P: OptionSet {}",
             "An extension that gives `N.P` `OptionSet` can compare its values by something other than their fields: declare the conformance on the type itself.", "OptionSet"),
+        ("struct P { let x: Int }\nextension P: Strideable {}",
+            "An extension that gives `P` `Strideable` can compare its values by something other than their fields: declare the conformance on the type itself.", "Strideable"),
+        ("struct P { let x: Int }\nextension P: @retroactive Identifiable {}",
+            "An extension that gives `P` `@retroactive Identifiable`, which brings `Identifiable`, can compare its values by something other than their fields: declare the conformance on the type itself.", "@retroactive Identifiable"),
         ("struct P { let x: Int\n    var rawValue: Int { 0 } }",
             "`P` has a hand-written `rawValue`; remove it and let Swift synthesize it.", "rawValue"),
         ("struct P { let x: Int\n    var `rawValue`: Int { 0 } }",
@@ -431,6 +435,14 @@ import Testing
                     + "fields: declare the conformance on the type itself."
             ])
         }
+    }
+
+    /// Conformances that bring no identity can still be added in an extension, directly or through the module's own names.
+    @Test func aConformanceWithoutIdentityIsAccepted() {
+        let source = "protocol Shown: CustomStringConvertible {}\ntypealias Safe = Sendable & Shown\n"
+            + "@TLAModel struct M {\n    struct P: Hashable { let x: Int }\n    private(set) var a = 0\n    @Action mutating func f() { a = 1 }\n}\n"
+            + "extension M.P: Safe, @unchecked Sendable { var description: String { \"P\" } }\n"
+        #expect(Gate.check(source: source, file: "M.swift").diagnostics.isEmpty)
     }
 
     /// Swift writes the raw value of an enum declared with a raw type, so nothing hand-written stands in for the cases.

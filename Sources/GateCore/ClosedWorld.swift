@@ -30,12 +30,13 @@ struct ClosedWorld {
     /// What Swift writes itself for a value type; a hand-written one may disagree with the mathematics.
     /// `_rawHashValue(seed:)` is the hash `Set` and `Dictionary` read.
     static let synthesized: Set<String> = ["==", "<", "hash", "_rawHashValue", "hashValue", "allCases", "~="]
-    /// Standard protocols that bring an `==` of their own, or a hash, that need not read the fields: `RawRepresentable`
-    /// compares raw values, and the numeric ones compare whatever their requirements say.
-    static let identityProtocols: Set<String> = [
-        "Equatable", "Hashable", "Comparable", "RawRepresentable", "OptionSet", "SetAlgebra", "Strideable", "AdditiveArithmetic",
-        "Numeric", "SignedNumeric", "BinaryInteger", "FixedWidthInteger", "SignedInteger", "UnsignedInteger", "FloatingPoint",
-        "BinaryFloatingPoint", "SIMD", "StringProtocol"
+    /// The conformances an extension may add: none of them brings an `==` or a hash. Any other can, and not only through a
+    /// member named `==`: `RawRepresentable`, `Strideable`, `OptionSet` and the protocols that refine them compare by
+    /// their own requirements, and Swift picks that default over the macro's memberwise `==` when `Equatable` comes
+    /// from the same extension. A protocol of the module is allowed when everything it refines is.
+    static let identityFreeConformances: Set<String> = [
+        "Sendable", "CustomStringConvertible", "CustomDebugStringConvertible", "Encodable", "Decodable", "Codable",
+        "Copyable", "Escapable", "BitwiseCopyable"
     ]
     /// Members that stand in for the fields when a standard protocol compares or hashes a value.
     static let identityProperties: Set<String> = ["hashValue", "allCases", "rawValue", "_rawValue"]
@@ -195,19 +196,25 @@ struct ClosedWorld {
         return nil
     }
 
-    /// The standard protocol with its own identity that `type` names, through backticks, `Swift.`, compositions, the
-    /// module's aliases and the protocols the module refines.
-    private func identityProtocol(in type: Syntax, _ seen: Set<String> = []) -> String? {
-        for token in type.tokens(viewMode: .sourceAccurate) {
-            guard case .identifier = token.tokenKind else { continue }
-            let name = token.spelling
-            if Self.identityProtocols.contains(name) { return name }
-            guard !seen.contains(name) else { continue }
-            for target in moduleNames[name] ?? [] {
-                if let reached = identityProtocol(in: Syntax(target), seen.union([name])) { return reached }
-            }
+    /// The first conformance in `type` that is not known to be free of identity, through attributes, `Swift.`,
+    /// compositions, the module's aliases and the protocols the module declares.
+    private func conformanceWithIdentity(in type: TypeSyntax, _ seen: Set<String> = []) -> String? {
+        if let attributed = type.as(AttributedTypeSyntax.self) { return conformanceWithIdentity(in: attributed.baseType, seen) }
+        if type.is(SuppressedTypeSyntax.self) { return nil }
+        if let composition = type.as(CompositionTypeSyntax.self) {
+            return composition.elements.lazy.compactMap { conformanceWithIdentity(in: $0.type, seen) }.first
         }
-        return nil
+        let name: String
+        if let plain = type.as(IdentifierTypeSyntax.self) {
+            name = plain.name.spelling
+        } else if let member = type.as(MemberTypeSyntax.self), member.baseType.as(IdentifierTypeSyntax.self)?.name.spelling == "Swift" {
+            name = member.name.spelling
+        } else {
+            return type.trimmedDescription
+        }
+        if Self.identityFreeConformances.contains(name) { return nil }
+        guard !seen.contains(name), let targets = moduleNames[name] else { return name }
+        return targets.lazy.compactMap { conformanceWithIdentity(in: $0, seen.union([name])) }.first
     }
 
     private mutating func scan(_ node: some SyntaxProtocol, inExtension: Bool) {
@@ -260,10 +267,11 @@ struct ClosedWorld {
                 refuse(extended.extendedType, "An extension names the type it extends, in the subset.")
             } else {
                 for inherited in extended.inheritanceClause?.inheritedTypes ?? [] {
-                    guard let reached = identityProtocol(in: Syntax(inherited.type)) else { continue }
-                    let through = reached == inherited.type.trimmedDescription.filter { $0 != "`" } ? "" : ", which brings `\(reached)`,"
-                    refuse(inherited.type, "An extension that gives `\(name)` `\(inherited.type.trimmedDescription)`\(through) can "
-                        + "compare its values by something other than their fields: declare the conformance on the type itself.")
+                    guard let reached = conformanceWithIdentity(in: inherited.type) else { continue }
+                    let written = inherited.type.trimmedDescription
+                    let through = reached == written.filter { $0 != "`" } ? "" : ", which brings `\(reached)`,"
+                    refuse(inherited.type, "An extension that gives `\(name)` `\(written)`\(through) can compare its values by "
+                        + "something other than their fields: declare the conformance on the type itself.")
                 }
                 members(of: extended.memberBlock, owner: name)
             }

@@ -66,9 +66,9 @@ struct SignatureInOtherOrder: Hashable, Sendable, FormalCollectionElement {
 /// A record and a payload enum given `RawRepresentable` in an extension. The protocol's own `==` and hash read only
 /// `rawValue`, the same for every value, so a check that used them would merge every state into one.
 @_TLARecordValue
-struct RawPoint: Sendable { let x: Int }
+struct RawPoint: Hashable, Sendable { let x: Int }
 
-extension RawPoint: Hashable, RawRepresentable {
+extension RawPoint: RawRepresentable {
     var rawValue: Int { 0 }
     init?(rawValue: Int) { nil }
 }
