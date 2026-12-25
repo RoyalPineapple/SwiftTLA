@@ -388,6 +388,26 @@ import Testing
             "`M` has a hand-written `==`; remove it and let Swift synthesize it.", "=="),
         ("enum Light: CaseIterable { case red, green\n    static var allCases: [Light] { [.red] } }",
             "`Light` has a hand-written `allCases`; remove it and let Swift synthesize it.", "allCases"),
+        ("struct P { let x: Int }\nextension P: Hashable {}",
+            "An extension that gives `P` `Hashable` can compare its values by something other than their fields: declare the conformance on the type itself.", "Hashable"),
+        ("struct P { let x: Int }\nextension P: `RawRepresentable` { init?(rawValue: Int) { nil } }",
+            "An extension that gives `P` ``RawRepresentable`` can compare its values by something other than their fields: declare the conformance on the type itself.", "`RawRepresentable`"),
+        ("struct P { let x: Int }\nextension P: Swift.Equatable {}",
+            "An extension that gives `P` `Swift.Equatable`, which brings `Equatable`, can compare its values by something other than their fields: declare the conformance on the type itself.", "Swift.Equatable"),
+        ("struct P { let x: Int }\nextension P: Sendable & Hashable {}",
+            "An extension that gives `P` `Sendable & Hashable`, which brings `Hashable`, can compare its values by something other than their fields: declare the conformance on the type itself.", "Sendable & Hashable"),
+        ("typealias Same = Sendable & Equatable\nstruct P { let x: Int }\nextension P: Same {}",
+            "An extension that gives `P` `Same`, which brings `Equatable`, can compare its values by something other than their fields: declare the conformance on the type itself.", "Same"),
+        ("protocol Keyed: RawRepresentable where RawValue == Int {}\nstruct P { let x: Int }\nextension P: Keyed {}",
+            "An extension that gives `P` `Keyed`, which brings `RawRepresentable`, can compare its values by something other than their fields: declare the conformance on the type itself.", "Keyed"),
+        ("enum N { struct P { let x: Int } }\nextension N.P: OptionSet {}",
+            "An extension that gives `N.P` `OptionSet` can compare its values by something other than their fields: declare the conformance on the type itself.", "OptionSet"),
+        ("struct P { let x: Int\n    var rawValue: Int { 0 } }",
+            "`P` has a hand-written `rawValue`; remove it and let Swift synthesize it.", "rawValue"),
+        ("struct P { let x: Int\n    var `rawValue`: Int { 0 } }",
+            "`P` has a hand-written `rawValue`; remove it and let Swift synthesize it.", "`rawValue`"),
+        ("protocol Keyed {}\nextension Keyed { var rawValue: Int { 0 } }",
+            "`Keyed` has a hand-written `rawValue`; remove it and let Swift synthesize it.", "rawValue"),
         ("import Foundation", "A file with a model imports only SwiftTLA: `Foundation` can give standard words another meaning.", "Foundation"),
     ] as [(String, String, String)])
     func aFileThatRedefinesAStandardWordIsRefused(declaration: String, message: String, place: String) throws {
@@ -398,6 +418,26 @@ import Testing
         #expect(diagnostic.message == message)
         let bytes = Array(source.utf8)[diagnostic.span.utf8]
         #expect(String(decoding: bytes, as: UTF8.self) == place)
+    }
+
+    /// An alias or a protocol in another file of the module can carry an identity into an extension.
+    @Test func aConformanceFromAnotherFileIsRefused() throws {
+        let model = "@TLAModel struct M {\n    private(set) var a = 0\n    @Action mutating func f() { a = 1 }\n}\n"
+        for names in ["typealias Same = Hashable", "protocol Same: Hashable {}"] {
+            let result = Gate.check(sources: [("Names.swift", names), ("M.swift", "struct P { let x: Int }\nextension P: Same {}\n" + model)])
+            #expect(result.models.isEmpty)
+            #expect(result.diagnostics.map(\.message) == [
+                "An extension that gives `P` `Same`, which brings `Hashable`, can compare its values by something other than their "
+                    + "fields: declare the conformance on the type itself."
+            ])
+        }
+    }
+
+    /// Swift writes the raw value of an enum declared with a raw type, so nothing hand-written stands in for the cases.
+    @Test func anEnumWithARawTypeIsAccepted() {
+        let source = "@TLAModel struct M {\n    enum Light: Int, CaseIterable { case red, green }\n"
+            + "    private(set) var a = Light.red\n    @Action mutating func f() { a = .green }\n}\n"
+        #expect(Gate.check(source: source, file: "M.swift").diagnostics.isEmpty)
     }
 
     @Test func aReversedRangeIsACrashTheExportAsksAbout() throws {

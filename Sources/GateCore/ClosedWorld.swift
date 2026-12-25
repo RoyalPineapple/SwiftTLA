@@ -30,6 +30,15 @@ struct ClosedWorld {
     /// What Swift writes itself for a value type; a hand-written one may disagree with the mathematics.
     /// `_rawHashValue(seed:)` is the hash `Set` and `Dictionary` read.
     static let synthesized: Set<String> = ["==", "<", "hash", "_rawHashValue", "hashValue", "allCases", "~="]
+    /// Standard protocols that bring an `==` of their own, or a hash, that need not read the fields: `RawRepresentable`
+    /// compares raw values, and the numeric ones compare whatever their requirements say.
+    static let identityProtocols: Set<String> = [
+        "Equatable", "Hashable", "Comparable", "RawRepresentable", "OptionSet", "SetAlgebra", "Strideable", "AdditiveArithmetic",
+        "Numeric", "SignedNumeric", "BinaryInteger", "FixedWidthInteger", "SignedInteger", "UnsignedInteger", "FloatingPoint",
+        "BinaryFloatingPoint", "SIMD", "StringProtocol"
+    ]
+    /// Members that stand in for the fields when a standard protocol compares or hashes a value.
+    static let identityProperties: Set<String> = ["hashValue", "allCases", "rawValue", "_rawValue"]
     static let modules: Set<String> = ["SwiftTLA", "SwiftTLATesting", "SwiftTLAMacros", "SwiftTLADeclarations", "SwiftTLAStandardLibraries"]
 
     let file: String
@@ -49,6 +58,16 @@ struct ClosedWorld {
 
     /// Every `typealias` of the file by its bare name, wherever it is written.
     private(set) var aliases: [String: TypeSyntax] = [:]
+    /// What each name of the module stands for: an alias's type, or the protocols a protocol refines. Another file's
+    /// alias or protocol can carry a conformance into an extension of this file.
+    var moduleNames: [String: [TypeSyntax]] = [:]
+
+    /// The names in `tree` that can stand for other types: its aliases and its protocols.
+    static func names(in tree: SourceFileSyntax) -> [String: [TypeSyntax]] {
+        let all = Declarations(viewMode: .sourceAccurate)
+        all.walk(tree)
+        return all.names
+    }
 
     private final class Declarations: SyntaxVisitor {
         var models: [AttributeSyntax] = []
@@ -65,8 +84,14 @@ struct ClosedWorld {
         }
 
         var found: [String: TypeSyntax] = [:]
+        var names: [String: [TypeSyntax]] = [:]
         override func visit(_ node: TypeAliasDeclSyntax) -> SyntaxVisitorContinueKind {
             found[node.name.text] = node.initializer.value
+            names[node.name.spelling, default: []].append(node.initializer.value)
+            return .visitChildren
+        }
+        override func visit(_ node: ProtocolDeclSyntax) -> SyntaxVisitorContinueKind {
+            names[node.name.spelling, default: []] += node.inheritanceClause?.inheritedTypes.map(\.type) ?? []
             return .visitChildren
         }
     }
@@ -76,6 +101,7 @@ struct ClosedWorld {
         all.modelNames = modelNames
         all.walk(tree)
         aliases = all.found
+        if moduleNames.isEmpty { moduleNames = all.names }
         // Every model in a successful module check needs a record. Never silently omit a
         // declaration the top-level reader cannot see, including one hidden by #if.
         for mark in all.models {
@@ -169,6 +195,21 @@ struct ClosedWorld {
         return nil
     }
 
+    /// The standard protocol with its own identity that `type` names, through backticks, `Swift.`, compositions, the
+    /// module's aliases and the protocols the module refines.
+    private func identityProtocol(in type: Syntax, _ seen: Set<String> = []) -> String? {
+        for token in type.tokens(viewMode: .sourceAccurate) {
+            guard case .identifier = token.tokenKind else { continue }
+            let name = token.spelling
+            if Self.identityProtocols.contains(name) { return name }
+            guard !seen.contains(name) else { continue }
+            for target in moduleNames[name] ?? [] {
+                if let reached = identityProtocol(in: Syntax(target), seen.union([name])) { return reached }
+            }
+        }
+        return nil
+    }
+
     private mutating func scan(_ node: some SyntaxProtocol, inExtension: Bool) {
         if let conditional = node.as(IfConfigDeclSyntax.self) {
             // Which branch is compiled is decided elsewhere, so every branch is read.
@@ -218,6 +259,12 @@ struct ClosedWorld {
             } else if !named {
                 refuse(extended.extendedType, "An extension names the type it extends, in the subset.")
             } else {
+                for inherited in extended.inheritanceClause?.inheritedTypes ?? [] {
+                    guard let reached = identityProtocol(in: Syntax(inherited.type)) else { continue }
+                    let through = reached == inherited.type.trimmedDescription.filter { $0 != "`" } ? "" : ", which brings `\(reached)`,"
+                    refuse(inherited.type, "An extension that gives `\(name)` `\(inherited.type.trimmedDescription)`\(through) can "
+                        + "compare its values by something other than their fields: declare the conformance on the type itself.")
+                }
                 members(of: extended.memberBlock, owner: name)
             }
         } else if let type = node.as(StructDeclSyntax.self) {
@@ -273,8 +320,9 @@ struct ClosedWorld {
             } else if let variable = member.decl.as(VariableDeclSyntax.self) {
                 for binding in variable.bindings {
                     guard let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier else { continue }
-                    guard ["hashValue", "allCases"].contains(name.spelling) else { continue }
-                    refuse(name, Self.handWritten(owner: owner, member: name.spelling))
+                    let spelled = name.spelling
+                    guard Self.identityProperties.contains(spelled) else { continue }
+                    refuse(name, Self.handWritten(owner: owner, member: spelled))
                 }
             } else {
                 scan(member.decl, inExtension: true)

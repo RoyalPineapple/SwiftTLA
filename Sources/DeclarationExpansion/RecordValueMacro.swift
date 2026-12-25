@@ -29,12 +29,10 @@ extension RecordValueExpansion {
     }
 
     /// The machine stores records in Swift `Set` and `Dictionary`, so their Swift equality must be their TLA+
-    /// equality: field by field. Declaring the `Hashable` witnesses here, as Swift would synthesize them, makes a
-    /// hand-written `==` or `hash(into:)` anywhere in the module an invalid redeclaration rather than a
-    /// silent change to the model's identity.
-    static func memberwiseIdentity(of record: StructDeclSyntax, fields: [String], access: String) -> String {
-        let inherited = SourceDeclarationTypes.inheritedTypeNames(in: record.inheritanceClause)
-        guard inherited.contains("Hashable") else { return "" }
+    /// equality: field by field. Declaring the witnesses here, as Swift would synthesize them, makes a hand-written
+    /// `==` or `hash(into:)` anywhere in the module an invalid redeclaration, and wins over any default a protocol
+    /// brings (`RawRepresentable` compares raw values), whether the type declares `Hashable` itself or not.
+    static func memberwiseIdentity(fields: [String], access: String) -> String {
         let equal = fields.isEmpty ? "true" : fields.map { "lhs.`\($0)` == rhs.`\($0)`" }.joined(separator: " && ")
         let combine = fields.map { "hasher.combine(`\($0)`)" }.joined(separator: "\n")
         return """
@@ -98,7 +96,7 @@ extension RecordValueExpansion {
         return [try ExtensionDeclSyntax("""
         extension \(type): SwiftTLA._GeneratedRecordValue {
             \(raw: nativeRecordValueMembers(fields: fields, access: access))
-            \(raw: memberwiseIdentity(of: record, fields: fields, access: access))
+            \(raw: memberwiseIdentity(fields: fields, access: access))
         }
         """)]
     }
