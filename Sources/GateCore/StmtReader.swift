@@ -132,10 +132,36 @@ struct StmtReader {
         /// writes its holder's field as a whole record with one property replaced, and its place is that property.
         var written: Set<[Int]> = []
         var tested: [Expr] = []
+        /// What each local was bound to, for a request whose reply is drawn from one.
+        var locals: [LocalID: Expr] = [:]
         /// No test proves another (`canRunInPlace(_:strict:)`).
         var strict = false
         /// The `#when(false)` a process turn's `return .pending` reads as: a wait, not a refusal, so it may follow a write.
         var waits: Set<SourceSpan> = []
+
+        /// Whether a test made earlier still holds: nothing wrote a field it reads since. A local never changes.
+        func stillHolds(_ test: Expr) -> Bool {
+            Self.places(read: test).allSatisfy { read in written.allSatisfy { !$0.starts(with: read) && !read.starts(with: $0) } }
+        }
+
+        /// Whether a test made earlier, which still holds, says `values` has a value in it: `try #when(!values.isEmpty)`.
+        func provesNotEmpty(_ values: Expr) -> Bool {
+            if case .arrayLiteral(let members) = values.kind { return !members.isEmpty }
+            if case .setLiteral(let members) = values.kind { return !members.isEmpty }
+            return tested.contains { test in
+                guard stillHolds(test), case .apply(.not, let parts) = test.kind, parts.count == 1 else { return false }
+                switch parts[0].kind {
+                case .apply(.equal, let sides) where sides.count == 2:
+                    guard case .apply(.arrayCount, let counted) = sides[0].kind, counted.count == 1,
+                          case .int(0) = sides[1].kind else { return false }
+                    return StmtReader.sameTest(counted[0], values)
+                case .apply(.setIsEmpty, let set) where set.count == 1:
+                    return StmtReader.sameTest(set[0], values)
+                default:
+                    return false
+                }
+            }
+        }
 
         func proves(_ test: Expr) -> Bool {
             !strict && test.calledHelpers.isEmpty && !Self.readsLocal(test)
@@ -267,6 +293,14 @@ struct StmtReader {
         defer { progress.asked = asked }
         for statement in body {
             switch statement {
+            case .request(_, let values?, let at):
+                // A reply drawn from the values handed has none to give when they are empty: the step would say no
+                // after the app asked. A test before the request must say they are not.
+                if case .local(let handed) = values.kind, let given = progress.locals[handed], !progress.provesNotEmpty(given) {
+                    return Refusal(message: "The values handed to this request can be empty, and then it has no reply. "
+                        + "Test that they are not with `try #when(!values.isEmpty)` before the request.", span: at)
+                }
+                asked = true
             case .request: asked = true
             case .when(let test, _) where !asked: progress.tested.append(test)
             case .when(let test, _) where progress.proves(test): continue
@@ -287,7 +321,8 @@ struct StmtReader {
                 asked = inYes.asked || inNo.asked
                 progress.written = inYes.written.union(inNo.written)
             case .assign, .send: progress.write(statement)
-            case .pick, .local, .assertion: break
+            case .local(let id, let value, _): progress.locals[id] = value
+            case .pick, .assertion: break
             }
         }
         return nil

@@ -48,8 +48,9 @@ struct BellDriver {
     @Fair @Action mutating func step() throws {
         let canDeliver = !inbox.messages.isEmpty && bell.rings < 2
         let canWork = bell.faded < bell.rings
-        try #when(canDeliver || canWork)
-        let turn = scheduler.next(of: (canDeliver ? [1] : []) + (canWork ? [2] : []))
+        let ready = (canDeliver ? [1] : []) + (canWork ? [2] : [])
+        try #when(!ready.isEmpty)
+        let turn = scheduler.next(of: ready)
         if turn == 1 && !inbox.messages.isEmpty && bell.rings < 2 {
             try bell.ring()
             try inbox.take()

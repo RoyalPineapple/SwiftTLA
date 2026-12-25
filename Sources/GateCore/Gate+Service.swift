@@ -76,7 +76,7 @@ extension Gate {
             else { continue }
             guard let property = ServiceProperty(variable), variable.bindings.first?.initializer == nil else {
                 throw HeaderError(message: "Write a @Service property as `@Service var name: any Protocol`, with a protocol the "
-                    + "model declares and no value: the app's gateway answers its calls.", source: variable)
+                    + "model declares or the library's `TurnOrder`, and no value: the app's gateway answers its calls.", source: variable)
             }
             // A holder's own requests answered in place run in its own steps, like its members'. One awaited by a
             // process would need the holder's machine to wait, which it cannot yet.

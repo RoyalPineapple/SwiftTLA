@@ -150,6 +150,14 @@ public enum Gate {
         // `typealias BellDriver = Driver<FadingBell>` names a model for a generic model's model parameters.
         var aliases: [(file: String, alias: TypeAliasDeclSyntax)] = []
         for (file, tree) in trees {
+            // A model names the library's service protocols without declaring them, so a protocol of the module with
+            // one of their names would be taken for the library's.
+            for declared in tree.statements.compactMap({ $0.item.as(ProtocolDeclSyntax.self) })
+            where libraryServices[declared.name.text] != nil {
+                let message = "`\(declared.name.text)` is the name of the library's service protocol. Give yours another "
+                    + "name, or declare it inside the model that uses it."
+                diagnostics.append(Diagnostic(ExprReader(file: file).refuse(declared.name, message), locations[file]))
+            }
             aliases += tree.statements.compactMap { $0.item.as(TypeAliasDeclSyntax.self) }.map { (file, $0) }
             shared += tree.statements.compactMap { $0.item.as(EnumDeclSyntax.self) }
             let structs = tree.statements.compactMap { $0.item.as(StructDeclSyntax.self) }

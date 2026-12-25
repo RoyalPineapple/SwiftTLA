@@ -100,6 +100,56 @@ struct InPlaceRequestGateTests {
         #expect(library.contains(declared), "\(declared)")
     }
 
+    @Test("a reply drawn from values that can be empty is refused, unless a test before the request says they are not",
+          arguments: [
+              ("let turn = order.next(of: last == 0 ? [Int]() : [1])", false),
+              ("let turn = order.next(of: pool)", false),
+              ("try #when(!pool.isEmpty)\n        let turn = order.next(of: pool)", true),
+              ("let ready = last == 0 ? [Int]() : [1]\n        try #when(!ready.isEmpty)\n        let turn = order.next(of: ready)", true)
+          ])
+    func emptyHanded(request: String, accepted: Bool) {
+        let source = """
+            import SwiftTLA
+            import SwiftTLAMacros
+
+            @TLAModel
+            struct Turns {
+                @Service var order: any TurnOrder
+                private(set) var pool: [Int] = []
+                private(set) var last = 0
+                @Action mutating func step() throws {
+                    \(request)
+                    last = turn
+                }
+            }
+            """
+        let found = Gate.check(source: source, file: "Turns.swift").diagnostics.map(\.message)
+        if accepted {
+            #expect(found.isEmpty, "\(found)")
+        } else {
+            #expect(found.contains { $0.contains("can be empty, and then it has no reply") }, "\(found)")
+        }
+    }
+
+    @Test("a protocol of the module named TurnOrder is refused, since a model would take it for the library's")
+    func moduleTurnOrder() {
+        let source = """
+            import SwiftTLA
+            import SwiftTLAMacros
+
+            protocol TurnOrder: Sendable { func next(of ready: [Int]) -> Int }
+
+            @TLAModel
+            struct Turns {
+                @Service var order: any TurnOrder
+                private(set) var last = 0
+                @Action mutating func step() throws { last = order.next(of: [1]) }
+            }
+            """
+        let found = Gate.check(source: source, file: "Turns.swift").diagnostics.map(\.message)
+        #expect(found.contains { $0.contains("is the name of the library's service protocol") }, "\(found)")
+    }
+
     @Test("a model's own protocol named TurnOrder is its own, not the library's")
     func ownTurnOrder() throws {
         let parsed = Parser.parse(source: """
