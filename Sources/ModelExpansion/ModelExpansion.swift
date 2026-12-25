@@ -750,9 +750,8 @@ extension ModelExpansion {
         }
         let says = declaresOutputs(model)
         let storage = model.as(StructDeclSyntax.self).map { Gate.NativeStorage($0, checked: checked) }
-        let answers = SwiftBackend.authorAnswers(
-            of: model, positions: storage?.positions.map { ($0.storage, $0.family != nil) } ?? [],
-            keyFields: (storage?.state ?? []) + (storage?.settings ?? []))
+        let authored = SwiftBackend.authorAnswers(
+            of: model, positions: storage?.positions.map { ($0.storage, $0.family != nil) } ?? [])
         let said = says ? """
             public var _said: [_Said] {
                 get { _swiftTLAOutputs._said }
@@ -835,7 +834,7 @@ extension ModelExpansion {
             }
             """,
             "public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {}"
-        ] + answers + [
+        ] + authored + [
             // How a holder hands this model its messages and takes its outputs (`_LinkWiring.link`).
             "public static func _linkedInput(_ _action: Machine.Action) -> _Input { _action }"
         ]

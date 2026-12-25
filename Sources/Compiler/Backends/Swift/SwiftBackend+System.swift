@@ -1500,9 +1500,8 @@ extension SwiftBackend {
             public static func _linkedOutput(_ _said: _Said) -> Swift.Never? { nil }
             public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {}
             """
-        let ownStorage = Gate.NativeStorage(own.view, checked: Gate.check(declaration: own.view))
-        // A holder of linked members has no process of its own: its members' values are the composer's, not its key's.
-        let answers = authorAnswers(of: host, positions: [], keyFields: ownStorage.state + ownStorage.settings)
+        // A holder of linked members has no process of its own.
+        let answers = authorAnswers(of: host, positions: [])
         return """
             \(answers.joined(separator: "\n"))
             @_documentation(visibility: internal)

@@ -4,23 +4,18 @@ import enum SwiftTLAGateCore.Gate
 
 extension SwiftBackend {
     /// The members of `_LinkedComposable` that answer what the checker asks about the author's model, written on the
-    /// author's struct from its own declaration: its claims (`_linkedClaims`), whether its processes have finished
-    /// (`_finished`) and its state as a key (`_linkedKey`). Each reads the struct's own stored fields and `Bool`
-    /// properties, so none needs a machine.
+    /// author's struct from its own declaration: its claims (`_linkedClaims`) and whether its processes have finished
+    /// (`_finished`). Each reads the struct's own stored fields and `Bool` properties, so none needs a machine. Its key
+    /// is the struct itself (`_HeldKey`).
     ///
     /// - Parameters:
     ///   - positions: where each process stands (`_swiftTLAPosition…`), and whether it is a family's dictionary.
-    ///   - keyFields: the struct's stored fields that make up its state, settings included. What a step said is not
-    ///     among them: the composer takes it out before it keys the value.
     package static func authorAnswers(
-        of model: some DeclGroupSyntax, positions: [(storage: String, family: Bool)], keyFields: [String]
+        of model: some DeclGroupSyntax, positions: [(storage: String, family: Bool)]
     ) -> [String] {
         let finished = positions.isEmpty ? "true" : positions.map { position in
             position.family ? "\(position.storage).values.allSatisfy { $0 == .finished }" : "\(position.storage) == .finished"
         }.joined(separator: " && ")
-        let fields = keyFields.map { "`" + $0 + "`" } + positions.map(\.storage)
-        let key = fields.isEmpty ? "Swift.AnyHashable(0)"
-            : "Swift.AnyHashable([\(fields.map { "Swift.AnyHashable(self.\($0))" }.joined(separator: ", "))] as [Swift.AnyHashable])"
         return [
             """
             @_documentation(visibility: internal)
@@ -31,10 +26,6 @@ extension SwiftBackend {
             """
             @_documentation(visibility: internal)
             public var _finished: SwiftTLA.TLAValue.BooleanLiteralType { \(finished) }
-            """,
-            """
-            @_documentation(visibility: internal)
-            public var _linkedKey: Swift.AnyHashable { \(key) }
             """
         ]
     }
