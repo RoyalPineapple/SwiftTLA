@@ -23,6 +23,11 @@ private func checkedDeclaration(
     return try #require(matches.first)
 }
 
+/// The gate's messages for a model it must refuse, such as one that says no after a write.
+func gateRefusals(source: String, file: String = "Model.swift") -> [String] {
+    Gate.check(source: source, file: file).diagnostics.map(\.message)
+}
+
 /// Formal turn controls use the same checked file as the native model.
 struct CheckedTurn {
     let checked: Model

@@ -1,4 +1,4 @@
-import SwiftTLA
+@_spi(Checking) import SwiftTLA
 import SwiftTLATesting
 import Testing
 

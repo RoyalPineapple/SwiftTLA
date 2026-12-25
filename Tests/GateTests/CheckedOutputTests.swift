@@ -52,10 +52,19 @@ extension CheckedOutputTests {
     }
 
     @Test func anActionCannotReadArrivingRequests() {
+        let input = Self.source.replacingOccurrences(of: "sent = true", with: "sent = lastOutputs.isEmpty")
+        let result = Gate.check(source: input, file: "Sender.swift")
+        #expect(result.models.isEmpty)
+        #expect(result.diagnostics.map(\.message) == [
+            "`lastOutputs` is what the move into this state said, which only the checker knows. Read it only in an @Invariant."
+        ])
+    }
+
+    @Test func theOldArrivalSpellingNamesTheNewOne() {
         let input = Self.source.replacingOccurrences(of: "sent = true", with: "sent = outputs.stop().wasOnlyRequest")
         let result = Gate.check(source: input, file: "Sender.swift")
         #expect(result.models.isEmpty)
-        #expect(result.diagnostics.map(\.message) == ["Read `wasOnlyRequest` in a state claim."])
+        #expect(result.diagnostics.map(\.message).first?.contains("lastOutputs == [.name(...)]") == true)
     }
 
     @Test func rejectsUnknownPayloadAtDeclaration() throws {

@@ -122,8 +122,8 @@ struct TurnReadingTests {
     }
     #endif
 
-    @Test("A step that asserts, itself or through a helper, never runs in place")
-    func assertingStepsRunOnACopy() throws {
+    @Test("A step that asserts, itself or through a helper, runs in place")
+    func assertingStepsRunInPlace() throws {
         let source = """
             @TLAModel struct M {
                 private(set) var log: [Int] = []
@@ -147,7 +147,98 @@ struct TurnReadingTests {
         let model = try #require(Parser.parse(source: source).statements.first?.item.as(StructDeclSyntax.self))
         let checked = Gate.check(declaration: model)
         #expect(checked.diagnostics.isEmpty, "\(checked.diagnostics)")
-        #expect(checked.inPlaceSteps == ["plain"])
+        #expect(checked.inPlaceSteps == ["write", "check", "plain"])
+    }
+
+    @Test("A step that asks isEnabled before its first write runs in place; asking after one is a compile error")
+    func enablednessAsksBeforeWriting() throws {
+        let source = """
+            @TLAModel struct M {
+                private(set) var opened = false
+                private(set) var count = 0
+                @Action mutating func open() throws {
+                    try #when(!opened)
+                    opened = true
+                }
+                @Action mutating func early() throws {
+                    try #when(!isEnabled(.action(.open)) && count < 3)
+                    count += 1
+                }
+            }
+            """
+        let model = try #require(Parser.parse(source: source).statements.first?.item.as(StructDeclSyntax.self))
+        let checked = Gate.check(declaration: model)
+        #expect(checked.diagnostics.isEmpty, "\(checked.diagnostics)")
+        #expect(checked.inPlaceSteps == ["open", "early"])
+    }
+
+    @Test("A tried call on a type another file declares may refuse, so the model's shape stays unread")
+    func triedHelperCallLeavesTheShapeUnread() throws {
+        let source = """
+            @TLAModel struct M {
+                private(set) var count = 0
+                private(set) var open = false
+                @Action mutating func bump() throws {
+                    try #when(!Rules.full(count) && Rules.allows(count, open: open))
+                    count = open ? Rules.next(count) : count + 1
+                }
+                @Action mutating func toggle() {
+                    open = Rules.flip(open) ? !open : open
+                }
+                @Action mutating func risky() throws {
+                    try Rules.check(count)
+                    count += 1
+                }
+            }
+            """
+        let model = try #require(Parser.parse(source: source).statements.first?.item.as(StructDeclSyntax.self))
+        let checked = Gate.check(declaration: model)
+        // The one-declaration read can't see `Rules`, so it has no model; the module gate checks the real one.
+        #expect(checked.model == nil)
+        // A placeholder of the expected type stands for each untried call; a tried one may refuse, so it stays unread.
+        #expect(checked.shapeModel == nil)
+    }
+
+    @Test("A step that calls a type another file declares runs in place when every such call is untried")
+    func untriedHelperCallsKeepTheShape() throws {
+        let source = """
+            @TLAModel struct M {
+                private(set) var count = 0
+                private(set) var open = false
+                @Action mutating func bump() throws {
+                    try #when(!Rules.full(count) && Rules.allows(count, open: open))
+                    count = Rules.wraps(count) ? 0 : count + 1
+                }
+                @Action mutating func toggle() {
+                    open = Rules.flip(open) ? !open : open
+                }
+            }
+            """
+        let model = try #require(Parser.parse(source: source).statements.first?.item.as(StructDeclSyntax.self))
+        let checked = Gate.check(declaration: model)
+        #expect(checked.model == nil)
+        #expect(checked.shapeModel != nil)
+        #expect(checked.inPlaceSteps == ["bump", "toggle"])
+    }
+
+    @Test("Two calls on other files' types read as one placeholder, so neither proves the other: a late test is not in place")
+    func placeholdersProveNothing() throws {
+        let source = """
+            @TLAModel struct M {
+                private(set) var count = 0
+                private(set) var limit = 3
+                @Action mutating func branch() throws {
+                    count += 1
+                    if Rules.a(limit) {
+                        try #when(Rules.b(limit))
+                    }
+                }
+            }
+            """
+        let model = try #require(Parser.parse(source: source).statements.first?.item.as(StructDeclSyntax.self))
+        let checked = Gate.check(declaration: model)
+        #expect(checked.shapeModel != nil)
+        #expect(checked.inPlaceSteps.isEmpty)
     }
 
     @Test("The copy of a step with a raw identifier keeps its backticks")

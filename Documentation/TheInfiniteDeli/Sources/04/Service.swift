@@ -12,10 +12,10 @@ import Testing
     for _ in 1...10 {
         try await street.send(.walkIn(id: MemberID<Customer>(), wants: .reuben, attention: Int.random(in: 0...1)))
     }
-    var called = 0
-    while called < 10 {
+    while events.withLock({ $0.count }) < 10 {
         try await street.settle()
-        if (try? await street.send(.nextPlease)) != nil { called += 1 }
+        _ = try? await street.send(.nextPlease)
+        _ = try? await street.send(.handOver)
     }
     try await street.settle()
     let fed = events.withLock { $0.filter { $0 == .fed(item: .reuben) }.count }

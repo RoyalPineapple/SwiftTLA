@@ -23,10 +23,11 @@
 /// A machine the library can run as an actor: a machine an application sends to, which says which inputs it takes
 /// now. `@TLAModel` gives the conformance to every model with an input; a model with members (`SystemMachine`) has it
 /// from the library.
-public protocol ActorMachine: LiveMachine where Action: Sendable {
-    /// What the app passes to start the actor so the model's service calls get replies: `any Model.Services` for a
-    /// model with `@Service` properties, `NoServices` for any other. Swift offers the initializers without
-    /// `services:` only for `NoServices`, so a model with services can't start without a gateway.
+public protocol ActorMachine: LiveMachine where Action: Sendable, Output: Sendable {
+    /// What the app passes to start the actor so the model's service calls get replies: `any Model.Services`, where a
+    /// model's `Services` covers its own `@Service` properties and those of its `@Owned` members. For a model that needs
+    /// none it is `any Sendable` (`NoServices`): Swift offers the initializers without `services:` only then, so a model
+    /// with services, its own or a member's, can't start without a gateway.
     associatedtype Gateway: Sendable = NoServices
     /// Whether `action` has a successor now.
     func isEnabled(_ action: Action) throws -> Bool
@@ -42,8 +43,8 @@ extension ActorMachine {
     }
 }
 
-/// The gateway of a model that makes no service calls: there is none to pass.
-public enum NoServices: Sendable {}
+/// The gateway of a model that makes no service calls, itself or through a member: there is none to pass.
+public typealias NoServices = any Sendable
 
 /// A machine with no configuration: it starts from its declared state, or one of its initial states.
 public protocol UnconfiguredActorMachine: ActorMachine, PublicDispatchMachine {
@@ -130,7 +131,7 @@ public actor MachineActor<Machine: ActorMachine> {
          using generator: some RandomNumberGenerator = SystemRandomNumberGenerator(),
          observer: (@Sendable (CommittedStep<Machine>) -> Void)? = nil, handler: Handler?) async throws {
         var generator = generator
-        let shared = SharedMachine(machine, picker: ChoicePicker(using: &generator), observer: observer)
+        let shared = SharedMachine(machine, picker: ChoicePicker(using: &generator), gateway: gateway, observer: observer)
         self.shared = shared
         self.handler = handler
         self.gateway = gateway
@@ -186,6 +187,18 @@ public actor MachineActor<Machine: ActorMachine> {
         var run = MachineRun<Machine>(picking: shared.picker, services: shared.services)
         var committed = 0
         defer { askServices() }
+        // A model without `@Linked` members takes the whole run on its own struct, under the lock (`_runHeld`).
+        if let held = shared.runHeld(input, by: self) {
+            committed = held.committed
+            do {
+                for step in held.steps { try deliver(step.outputs, after: step.after) }
+                if let failure = held.failure { throw failure }
+            } catch {
+                guard LiveExecution.stopsAfterFailure(committed: committed) else { throw error }
+                throw shared.stop(error)
+            }
+            return
+        }
         do {
             while let (outputs, after) = try shared.step(&run, input: committed == 0 ? input : nil, by: self) {
                 committed += 1
@@ -326,17 +339,19 @@ final class SharedMachine<Machine: ActorMachine>: Sendable {
     }
 
     private let state: Locked<State>
-    /// The service calls of every actor that takes this machine's steps.
-    let services = ServiceCalls()
+    /// The service calls of every actor that takes this machine's steps, with the app's gateway.
+    let services: ServiceCalls
 
     /// Where every step of the actor and its members' actors gets its random picks.
     let picker: ChoicePicker
     /// Told each committed step, under the lock, right after it is published. Nil: nobody reads the run.
     private let observer: (@Sendable (CommittedStep<Machine>) -> Void)?
 
-    init(_ machine: Machine, picker: ChoicePicker, observer: (@Sendable (CommittedStep<Machine>) -> Void)? = nil) {
+    init(_ machine: Machine, picker: ChoicePicker, gateway: (any Sendable)? = nil,
+         observer: (@Sendable (CommittedStep<Machine>) -> Void)? = nil) {
         state = Locked(State(machine: machine))
         self.picker = picker
+        services = ServiceCalls(gateway: gateway)
         self.observer = observer
     }
 
@@ -367,7 +382,8 @@ final class SharedMachine<Machine: ActorMachine>: Sendable {
             let before = observer == nil ? nil : state.machine.snapshot
             let outcome: MachineRun<Machine>.Outcome
             if let input {
-                outcome = try run.input(input, to: state.machine)
+                // A member's request answered in place, inside the input's step, asks the run's gateway.
+                outcome = try ServiceCalls.$current.withValue(services) { try run.input(input, to: state.machine) }
                 state.machine = outcome.machine
             } else {
                 guard let next = try run.take(&state.machine) else { return nil }
@@ -393,6 +409,48 @@ final class SharedMachine<Machine: ActorMachine>: Sendable {
         run = taken.run
         for drainer in taken.woken { Task { await drainer.drain() } }
         return (try taken.outcome.requests.map(Machine._liveOutput), taken.outcome.machine)
+    }
+
+    /// A run `runHeld` took: it passes from under the lock to the actor that asked for it, and nowhere else.
+    struct HeldRun: Sendable {
+        let steps: [(outputs: [Machine.Output], after: Machine)]
+        let committed: Int
+        let failure: (any Error)?
+    }
+
+    /// Takes the input and the inside steps after it on the model's own struct, under the lock, when the model has no
+    /// linked member and the input runs in place (`LiveMachine._liveRunHeld`). Nil, with nothing changed, otherwise; else
+    /// each step's outputs with the machine after it, the steps taken and the error that ended the run, if any.
+    func runHeld(_ input: Machine.Action?, by taker: some SharedMachineDrainer) -> HeldRun? {
+        let taker = ObjectIdentifier(taker)
+        return state.withLock { state -> HeldRun? in
+            // Only the actor that holds the machine is told about its steps: nobody else needs waking.
+            guard state.stopReason == nil, state.members.isEmpty,
+                  state.parent.map({ ObjectIdentifier($0) == taker }) ?? true else { return nil }
+            defer { state.updateActors(self) }
+            var steps: [(outputs: [Machine.Output], after: Machine)] = []
+            var committed = 0
+            // A run someone watches hands over every step, also one that said nothing, so that each is told.
+            var before = observer == nil ? nil : state.machine.snapshot
+            do {
+                // A request answered in place asks the gateway the run carries.
+                let ran = try ChoicePicker.$current.withValue(picker) {
+                    try ServiceCalls.$current.withValue(services) {
+                        try state.machine._liveRunHeld(input, everyStep: observer != nil, committed: &committed) { outputs, after in
+                            steps.append((outputs, after))
+                            if let observer, let from = before {
+                                let to = after.snapshot
+                                observer(CommittedStep(input: steps.count == 1 ? input : nil, before: from, after: to))
+                                before = to
+                            }
+                        }
+                    }
+                }
+                return ran ? HeldRun(steps: steps, committed: committed, failure: nil) : nil
+            } catch {
+                return HeldRun(steps: steps, committed: committed, failure: error)
+            }
+        }
     }
 
     /// Asks `drainers` to drain, as `step` asks after it publishes a step.
@@ -488,6 +546,7 @@ extension MachineActor where Machine: GeneratedModelMachine {
 /// (`settle()` waits for all of them).
 extension SystemMachine: ActorMachine {
     public typealias Actor = MachineActor<Self>
+    public typealias Gateway = Spec.Gateway
 
     public func _acceptsArguments(_ action: Action) throws -> Bool {
         try withSentIDs(action) { try inputCandidates().contains(action) }
@@ -511,14 +570,27 @@ extension MachineActor {
     /// Makes the actor of a model with members and no configuration, with `handler` for its outputs (nil: the model
     /// has none, or the application does not read them).
     public init<Spec: SystemSpecification>(_ handler: Handler? = nil) async throws
-        where Machine == SystemMachine<Spec>, Spec.Configuration == EmptyModelConfiguration {
+        where Machine == SystemMachine<Spec>, Spec.Configuration == EmptyModelConfiguration, Spec.Gateway == NoServices {
         try await self.init(machine: Machine.makeMachine(), handler: handler)
     }
 
     /// Makes the actor of a model with members and a configuration.
     public init<Spec: SystemSpecification>(configuration: Spec.Configuration, _ handler: Handler? = nil) async throws
-        where Machine == SystemMachine<Spec> {
+        where Machine == SystemMachine<Spec>, Spec.Gateway == NoServices {
         try await self.init(machine: Machine.makeMachine(configuration: configuration), handler: handler)
+    }
+
+    /// Makes the actor of a model with members whose own part or members ask services. `services` is the app's one
+    /// gateway: every member's requests go to it.
+    public init<Spec: SystemSpecification>(services: Spec.Gateway, _ handler: Handler? = nil) async throws
+        where Machine == SystemMachine<Spec>, Spec.Configuration == EmptyModelConfiguration {
+        try await self.init(machine: Machine.makeMachine(), gateway: services, handler: handler)
+    }
+
+    /// Makes the actor of a model with members and a configuration, with the app's one gateway.
+    public init<Spec: SystemSpecification>(configuration: Spec.Configuration, services: Spec.Gateway,
+                                           _ handler: Handler? = nil) async throws where Machine == SystemMachine<Spec> {
+        try await self.init(machine: Machine.makeMachine(configuration: configuration), gateway: services, handler: handler)
     }
 }
 

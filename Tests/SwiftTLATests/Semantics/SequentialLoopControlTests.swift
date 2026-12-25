@@ -38,62 +38,38 @@ struct SequentialLoopControlTests {
         #expect(terminal.target == exit.target)
     }
 
-    @Test("A disabled loop step retains only failures reached before its guard")
-    func retainsOverflowBeforeDisabledGuard() throws {
-        let assignment = "value += 9_223_372_036_854_775_807"
-        let disabled = "try #when(false)"
+    /// A guard after a write is a compile error; a guard first leaves nothing to report.
+    @Test("A loop step refuses before its first write, so a disabled step reports no failure")
+    func refusesBeforeTheFirstWrite() throws {
+        func source(_ body: String) -> String {
+            """
+            @TLAModel
+            struct GuardedLoopOverflow {
+                private(set) var value = 1
+                private(set) var unread = 0
 
-        for captureFirst in [true, false] {
-            let first = captureFirst ? assignment : disabled
-            let second = captureFirst ? disabled : assignment
-            // Pending returns to the same turn; completion exits it. These are the two
-            // continuations of the original conditional loop.
-            let source = """
-                @TLAModel
-                struct GuardedLoopOverflow {
-                    private(set) var value = 1
-                    private(set) var unread = 0
+                @TLAName("loop") @Process private static func run() async throws { try await advance() }
 
-                    @TLAName("loop") @Process private static func run() async throws { try await advance() }
-
-                    @Step private mutating func advance() throws -> Progress<Void> {
-                        if value < 2 {
-                            unread = 7
-                            \(first)
-                            \(second)
-                            return .pending
-                        } else {
-                            return .completed()
-                        }
+                @Step private mutating func advance() throws -> Progress<Void> {
+                    if value < 2 {
+                        \(body)
+                        return .pending
+                    } else {
+                        return .completed()
                     }
                 }
-                """
-            let turn = try CheckedTurn(source: source, declaration: "GuardedLoopOverflow")
-            let checks = turn.exported.checks
-            #expect(turn.bundle.cfg.contains("INVARIANT TypeOK"))
-            #expect(turn.bundle.cfg.contains("INVARIANT advance_defined") == captureFirst)
-            #expect(checks.actionFailure.count == (captureFirst ? 1 : 0))
-            #expect(checks.actionSites.count == (captureFirst ? 1 : 0))
-            #expect(checks.actionBefore.count == (captureFirst ? 1 : 0))
-            let safe = try turn.safety("advance")
-            guard captureFirst else {
-                #expect(safe == "TRUE")
-                continue
             }
-            try #require(turn.bundle.usesConfiguredInt64)
-            let word = ConfiguredInt64.literal
-            let selected = "__SwiftIntLess(value, \(word(2)))"
-            let overflow = "__SwiftIntCanAdd(value, \(word(Int.max)))"
-            let predicate = try turn.definition(safe)
-            #expect(predicate == "position = \"advance\" => (\(selected) => \(overflow))")
-            let action = try turn.definition(turn.action("advance"))
-            #expect(action.hasPrefix("IF \(safe) THEN"))
-            let sites = try turn.definition(turn.sites("advance"))
-            #expect(sites.contains("branch |-> <<0>>, site |-> 1, target |-> 0"))
-            #expect(sites.contains("before |-> <<[binding |-> 0, target |-> 1]>>"))
-            #expect(try turn.definition(turn.before("advance")) == "<<\(word(7))>>")
-            let payload = try turn.definition(turn.failure("advance"))
-            #expect(payload == "<<\"integerOverflow.addition\", <<value, \(word(Int.max))>>>>")
+            """
         }
+        let late = source("unread = 7\n value += 9_223_372_036_854_775_807\n try #when(false)")
+        #expect(gateRefusals(source: late).contains { $0.hasPrefix("`try #when` comes before the first assignment") })
+
+        let turn = try CheckedTurn(source: source("try #when(false)\n unread = 7\n value += 9_223_372_036_854_775_807"),
+            declaration: "GuardedLoopOverflow")
+        let checks = turn.exported.checks
+        #expect(turn.bundle.cfg.contains("INVARIANT TypeOK"))
+        #expect(!turn.bundle.cfg.contains("INVARIANT advance_defined"))
+        #expect(checks.actionFailure.isEmpty && checks.actionSites.isEmpty && checks.actionBefore.isEmpty)
+        #expect(try turn.safety("advance") == "TRUE")
     }
 }

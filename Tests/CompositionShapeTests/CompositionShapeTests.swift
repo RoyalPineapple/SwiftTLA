@@ -1,5 +1,5 @@
 import Foundation
-@testable import SwiftTLA
+@_spi(Checking) @testable import SwiftTLA
 import SwiftTLACompiler
 import Testing
 
@@ -7,8 +7,6 @@ import Testing
 /// state for state and edge for edge. A shape with a gap must still fail in the listed way, so a fix that closes a gap
 /// fails this test until the gap is removed from scripts/composition-shapes.py.
 enum Gap: Sendable {
-    /// The macro refuses a member that has its own process and an owned member of its own.
-    case ownProcessBesideOwnedMember
     /// A process awaits an action that returns a value of a model that holds members; the generated Swift does not
     /// type-check. Held by the list only: this test cannot see a compile error.
     case awaitedActionOfModelWithMembers
@@ -120,28 +118,15 @@ struct CompositionShapeTests {
         case .gateRefusesCopiesThatHoldMembers:
             #expect(held == nil, "the gate accepts \(shape.name) now: remove its gap")
             _ = try shape.graph(shape.copies)
-        case .ownProcessBesideOwnedMember, .awaitedActionOfModelWithMembers:
+        case .awaitedActionOfModelWithMembers:
             Issue.record("\(shape.name) compiles: remove its gap")
         }
     }
 
-    /// The macro refuses the member these shapes hold. Its compiler names the cause for the member with its own process;
-    /// a refused awaited action fails later, in Swift's type check of the generated code, which this test cannot run,
-    /// so those shapes are held by the list alone.
+    /// A refused awaited action fails in Swift's type check of the generated code, which this test cannot run, so these
+    /// shapes are held by the list alone.
     @Test(arguments: refusedShapes)
-    func refusedShape(_ shape: RefusedShape) throws {
-        let source = try String(contentsOf: ShapeFiles.refused.appendingPathComponent(shape.name + ".swift"), encoding: .utf8)
-        guard shape.gap == .ownProcessBesideOwnedMember else {
-            #expect(shape.gap == .awaitedActionOfModelWithMembers, "\(shape.name) is refused for an unlisted reason")
-            return
-        }
-        let member = try #require(source.split(separator: "struct ").map { String($0.prefix { $0 != " " }) }
-            .first { $0.hasPrefix("M_") })
-        #expect(throws: (any Error).self, "\(shape.name): the macro accepts \(member) now: remove its gap") {
-            do { _ = try CompiledModel(source: source, declarationNamed: member) } catch {
-                #expect(String(describing: error).contains("cannot yet give its own process"), "\(shape.name): \(error)")
-                throw error
-            }
-        }
+    func refusedShape(_ shape: RefusedShape) {
+        #expect(shape.gap == .awaitedActionOfModelWithMembers, "\(shape.name) is refused for an unlisted reason")
     }
 }

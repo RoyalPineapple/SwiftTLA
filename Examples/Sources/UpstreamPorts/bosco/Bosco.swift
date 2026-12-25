@@ -53,7 +53,6 @@ package struct BoscoModel {
         let available = sent.union(byzantineVotes).subtracting(previous)
         let arrivals = try #oneOf(Set.all(subsetsOf: available))
         let inbox = previous.union(arrivals)
-        received[process] = inbox
         // A delivery can also advance the protocol by one step.
         if try #oneOf([true, false]) {
             let current = phase[process]
@@ -80,6 +79,7 @@ package struct BoscoModel {
                 }
             }
         }
+        received[process] = inbox
     }
 
     @TLAName("TypeOK") @Invariant var typeOK: Bool {

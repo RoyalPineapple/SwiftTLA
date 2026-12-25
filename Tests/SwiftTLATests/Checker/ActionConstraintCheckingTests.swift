@@ -1,7 +1,7 @@
 import SwiftTLACheckedModel
 import SwiftTLAExport
 import Testing
-@testable import SwiftTLA
+@_spi(Checking) @testable import SwiftTLA
 
 @Suite("Action-constrained checking")
 struct ActionConstraintCheckingTests {

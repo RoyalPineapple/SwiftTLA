@@ -217,20 +217,18 @@ def shapes():
 # Why a shape does not work yet. Each gap names the cause; see shapes.json.
 def gap(s):
     member = s["p"] + s["i"] + s["k"]
-    if s["p"] == "P" and s["i"] == "O":
-        return "ownProcessBesideOwnedMember"          # macro refuses: WiredSystemSyntax own part
     if s["kind"] == "AW":
         return None if member in ("NNN", "PNN") else "awaitedActionOfModelWithMembers"  # generated code fails to type-check
     if s["count"] == "C":
         if s["mark"] == "O" and (s["i"] != "N" or s["k"] != "N"):
             return "copiesThatHoldMembers"            # runtime throws copiesNotBuilt
         if s["mark"] == "L" and s["i"] != "N":
-            return "gateRefusesCopiesThatHoldMembers" if member == "NOS" else "copiesThatHoldMembers"
+            return "gateRefusesCopiesThatHoldMembers" if member in ("NOS", "POS", "POA") else "copiesThatHoldMembers"
     return None
 
 # Shapes whose Swift does not compile: kept as text for the compile-time refusal test.
 def compiles(s):
-    return gap(s) not in ("ownProcessBesideOwnedMember", "awaitedActionOfModelWithMembers")
+    return gap(s) != "awaitedActionOfModelWithMembers"
 
 def copies_key(s):
     """The path `#check(copies:)` names the copies by: `ms`, or `p.ms` for copies the wrapped member holds."""

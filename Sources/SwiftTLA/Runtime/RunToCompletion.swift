@@ -56,7 +56,7 @@ public func _takeMemberTurnInPlace(_ step: () throws -> Void) throws -> Bool {
     do {
         try step()
         return true
-    } catch is Refused {
+    } catch let error where _isRefusal(error) {
         return false
     }
 }

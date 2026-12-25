@@ -681,7 +681,7 @@ Fairness says what can’t be ignored forever. An action with no mark can be ign
 | Mark | Means | TLA+ |
 | --- | --- | --- |
 | `@Fair` | If it stays enabled, it eventually occurs | `WF` (weak fairness) |
-| `@Fair(.strong)` | If it becomes enabled again and again, it eventually occurs | `SF` (strong fairness) |
+| `@Fair(.strong)` | If it becomes enabled again and again, it eventually occurs (not for a step that sends to another model; see below) | `SF` (strong fairness) |
 | `@Unfair` | This step of a process can wait forever | Left out of the process’s promise |
 
 Rules
@@ -692,7 +692,8 @@ Rules
 - In a process family, each member gets its own promise: one for each member. `@Unfair` on a step leaves that step out, the classic case being a non-critical section where a process may wander off forever. `@Unfair` goes only on a step.
 - On an action with parameters, plain `@Fair` is one promise for the whole action: if `deliver` stays possible, some `deliver` happens. That could be `deliver(to: 1)` every time while `deliver(to: 2)` waits forever. `@Fair(.each)` makes a separate promise foreach value in the parameter’s domain, so every recipient that can be delivered to eventually is. Use it when each argument stands for someone who must not be starved.
 - A mark covers one action, step or process. To promise something about a group, like “one of `send` or `retry` keeps happening”, declare a `@Fairness` property on the model that lists them.
-- Wires need no fairness annotation: every queued delivery is fair, and the runtime owns that promise.
+- Wires need no fairness annotation. Each linked model runs on its own actor, and its steps, deliveries included, are weakly fair: a step that stays possible runs. This rests on the executor giving every actor with work a turn. The runtime assumes that and does not check it.
+- `@Fair(.strong)` holds only for a step whose chance to run depends on its own model. A step that sends to another model’s mailbox, with `$member.send` or an awaited linked call, also waits for room there, and another sender can take that room each time it frees. So that step is only weakly fair, and the compiler refuses `@Fair(.strong)` on it. Sending your own outputs to your holder is fine.
 - When a liveness claim fails because an action stays possible and is never taken, the report names that action and suggests `@Fair`.
 
 Example

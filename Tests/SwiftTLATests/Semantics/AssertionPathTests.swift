@@ -26,25 +26,26 @@ struct AssertionPathTests {
         }
     }
 
-    @Test("A run to completion takes an asserting step on a copy and stops before the false assertion")
-    func runToCompletionStopsBeforeTheAssertion() async {
-        await #expect(processExitsWith: .success) {
+    @Test("A run to completion takes an asserting step in place and stops the program at the false assertion")
+    func runToCompletionStopsAtTheAssertion() async {
+        await #expect(processExitsWith: .failure) {
             var machine = try InPlaceAssertion.Machine.makeMachine()
-            do {
-                _ = try machine.runToCompletion(maximumSteps: 4)
-                preconditionFailure("expected the run to stop")
-            } catch RunToCompletionError.deadlock(let location) {
-                precondition(location == "write")
-            }
-            precondition(machine.state.log.isEmpty)
+            _ = try? machine.runToCompletion(maximumSteps: 4)
         }
+    }
+
+    @Test("A run to completion takes an asserting step whose assertion holds in place, to its end")
+    func runToCompletionPassesATrueAssertion() async throws {
+        var machine = try TrueAssertion.Machine.makeMachine()
+        _ = try machine.runToCompletion(maximumSteps: 4)
+        #expect(machine.state.log == [1])
     }
     #endif
 
-    @Test("A step that asserts never runs in place")
-    func assertingStepRunsOnACopy() throws {
+    @Test("A step that asserts runs in place")
+    func assertingStepRunsInPlace() throws {
         let report = try compiledFixture(InPlaceAssertion.self, in: fixtures).executionReport
-        #expect(report.actions.first { $0.name == "write" }?.run == .send)
+        #expect(report.actions.first { $0.name == "write" }?.run == .authoredInPlace)
     }
 
     /// `CheckedOutputTLCTests.assertionPathsHaveTheMachinesEdges` holds TLC's graph of the export to these edges.
