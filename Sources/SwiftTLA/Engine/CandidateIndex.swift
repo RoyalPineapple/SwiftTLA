@@ -1506,7 +1506,8 @@ package struct CandidateIndex {
                 return false
             }
             let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
-            guard let _next = try? _step.member._systemModel() else {
+            guard let _next = try? _step.member._systemModel()
+            else {
                 return false
             }
             for _request in _step.requests {
@@ -1684,7 +1685,7 @@ package struct CandidateIndex {
     }
 
     public static var _swiftTLAMostOutputs_append: SwiftTLA.TLAValue.IntegerLiteralType {
-        1
+        0
     }
 
     public static var _swiftTLAMostOutputs_rebuild: SwiftTLA.TLAValue.IntegerLiteralType {
@@ -1827,7 +1828,7 @@ package struct CandidateIndex {
         #else
         let _build = "release"
         #endif
-        return ("570b25173de5ef41a12e9cd11358fc4f1ad9f5b078f16d8fe13df954d37b585b", _build, [])
+        return ("5f49510e33bfac7e7210c65ee208d8d0515925fb66fed45431316fd61abb553d", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

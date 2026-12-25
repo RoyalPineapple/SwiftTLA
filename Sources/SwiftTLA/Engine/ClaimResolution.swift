@@ -986,7 +986,8 @@ struct ClaimResolution {
                 return false
             }
             let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
-            guard var _next = try? _step.member._systemModel() else {
+            guard var _next = try? _step.member._systemModel()
+            else {
                 return false
             }
             _next._swiftTLAOutputs = _model._swiftTLAOutputs
@@ -1011,6 +1012,14 @@ struct ClaimResolution {
     }
 
     public typealias Effects = OutputRequests.Declaration
+
+    public static var _swiftTLAMostOutputs_start: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_resolve: SwiftTLA.TLAValue.IntegerLiteralType {
+        1
+    }
 
     static func _swiftTLAProject<_Source, _Result>(
         _ _carry: @escaping (_Source) -> Machine.Snapshot._Carried, stopOnViolation _field0: @escaping (_Source) throws -> SwiftTLA.TLAValue.BooleanLiteralType, stopOnReachability _field1: @escaping (_Source) throws -> SwiftTLA.TLAValue.BooleanLiteralType, pending _field2: @escaping (_Source) throws -> SwiftTLA.TLAValue.BooleanLiteralType,
@@ -1063,7 +1072,7 @@ struct ClaimResolution {
         #else
         let _build = "release"
         #endif
-        return ("b6151924772a7dc0ad936a82fea73d030bec985fa3248d3edd752608b8e4ffd3", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("bddf7fd9071dc1f0187fcfe8d3c4871b57e8b804a91ec6aa97272feeb94b8c6b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
