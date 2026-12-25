@@ -2,6 +2,20 @@ import SwiftTLA
 import SwiftTLACheckedModel
 import SwiftTLAExport
 
+package struct RenderedPublicActionCheck: Sendable {
+    package let name: String
+    package let bundle: TLAModuleBundle
+    package let invariant: String
+    package let postcondition: String
+
+    package init(name: String, bundle: TLAModuleBundle, invariant: String, postcondition: String) {
+        self.name = name
+        self.bundle = bundle
+        self.invariant = invariant
+        self.postcondition = postcondition
+    }
+}
+
 extension CheckedGraphSpecification {
     static func publicActions(
         _ contracts: [FormalPublicActionContract], model: Model, exported: ExportedModule, actions: [RenderedAction],

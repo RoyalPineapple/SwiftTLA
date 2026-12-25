@@ -119,13 +119,13 @@ Treat string-keyed and otherwise untyped data as a guarded boundary.
 
 ## Compiler Passes and Validation
 
-The reader in `Sources/GateCore` checks SwiftTLA declarations. `Sources/CheckedModel` holds the resolved semantics. The macro and standalone engine generator share Swift generation. `Sources/TLAExport` owns TLA+ modules, configuration and the name mappings used for comparisons. See [the compiler guide](Documentation/Compiler.md) for the passes still used by native generation. Keep a missing plugin record visible as a warning at `#check`.
+The reader in `Sources/GateCore` checks SwiftTLA declarations. `Sources/CheckedModel` holds the resolved semantics. The macro and standalone engine generator share Swift generation. `Sources/TLAExport` owns TLA+ modules, configuration and the name mappings used for comparisons. See [the compiler guide](Documentation/Compiler.md) for the passes still used by native generation. A missing or stale plugin record fails `#check` at its call, with the `plugins:` line to add: only the gate reads the whole module.
 
 - A compiler pass (parser, lowerer, type checker, renderer, emitter) is a pure function: `func pass(Input) throws -> Output`. This applies to new passes and to any pass a change touches.
 - A pass has no shared mutable session and no fields set from outside. It returns or throws its errors; it does not store them for a caller to read.
 - Nothing in a pass's output comes from source offsets, clocks, UUIDs or object identity. Compiling the same model twice gives byte-identical output.
 - A pass has no side-channel output for tooling: no receipts, captures or encoded comments.
-- Validation depends on the compiler; the compiler never depends on validation. Product code has no flag, hook or type that exists only for a check.
+- Validation depends on the compiler; the compiler never depends on validation. Product code has no flag, hook or type that exists only for a check. Exception: the checker's door, behind `@_spi(Checking)`, may carry what the checker and the testing module need to read a running model, such as each committed step.
 - A check compares meaning against an independent witness (a hand-written expectation, the reference interpreter, TLC, plain Swift arithmetic). Do not add a check that compares the compiler's output with a second copy of the same generator, or with its own text.
 - No check may reject a valid model in a user's build.
 - Runtime and checker components that are state machines are candidates for a SwiftTLA model checked by TLC, with the implementation tested against the model step for step. Do not force a compiler pass into state-machine form.

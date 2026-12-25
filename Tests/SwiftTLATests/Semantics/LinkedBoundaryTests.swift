@@ -88,7 +88,7 @@ extension LinkedBoundaryTests {
 
     /// ThreeLevels as the gate reads it, after `edit` changes its file, and its relay's eleven rows in four classes.
     private func threeLevels(_ edit: (String) -> String = { $0 }) throws -> (model: Model, rows: [LinkedEncoding.Row]) {
-        let directory = packageRoot().appendingPathComponent("Tests/TestingTests")
+        let directory = packageRoot().appendingPathComponent("Tests/CheckFixtures")
         let sources = try ["LinkedReductionFixtures.swift", "LinkedOwnershipFixtures.swift"].map { name in
             let file = directory.appendingPathComponent(name)
             let source = try String(contentsOf: file, encoding: .utf8)

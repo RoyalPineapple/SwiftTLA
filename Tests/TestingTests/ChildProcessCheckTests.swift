@@ -1,3 +1,4 @@
+@testable import CheckFixtures
 import SwiftTLATesting
 import Testing
 
@@ -72,6 +73,20 @@ struct ChildProcessCheckTests {
         } matching: { issue in
             issue.error is CheckReportUnavailable
                 || issue.comments.contains { $0.rawValue.contains("`value` is not a claim of DividingCounter") }
+        }
+    }
+
+    @Test("#check throws only CheckReportUnavailable, which a catch reads without a cast")
+    func checkThrowsItsOneError() async {
+        await withKnownIssue {
+            do throws(CheckReportUnavailable) {
+                _ = try await #check(DividingCounter.self, claims: \.value)
+            } catch {
+                let unavailable: CheckReportUnavailable = error
+                #expect(unavailable.model == "DividingCounter")
+            }
+        } matching: { issue in
+            issue.comments.contains { $0.rawValue.contains("`value` is not a claim of DividingCounter") }
         }
     }
 

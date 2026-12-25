@@ -1,3 +1,4 @@
+@testable import CheckFixtures
 import SwiftTLA
 import SwiftTLATesting
 import Testing
@@ -80,8 +81,17 @@ struct LinkedOwnershipTests {
 extension LinkedOwnershipTests {
     @Test("The owner explores the retry cycle alongside an independent reduced leaf")
     func cycle() async throws {
-        let report = try await #check(RetryAndCount.self, claims: \.counted, \.oneRequest)
-        let full = try await #check(RetryAndCount.self, claims: \.counted, \.oneRequest, maximumStates: 500)
+        // The client and server retry for ever, so the built-in claim "every input leads to idle" fails; the claims
+        // this test compares still hold.
+        var checked: (report: SwiftTLATesting.CheckReport, full: SwiftTLATesting.CheckReport)?
+        try await withKnownIssue {
+            checked = (try await #check(RetryAndCount.self, claims: \.counted, \.oneRequest),
+                       try await #check(RetryAndCount.self, claims: \.counted, \.oneRequest, maximumStates: 500))
+        } matching: { issue in
+            issue.comments.contains { $0.rawValue.hasPrefix("RetryAndCount never goes idle") }
+        }
+        let (report, full) = try #require(checked)
+        #expect(report.outcome == SwiftTLATesting.CheckReport.Outcome.neverIdle)
         #expect(report.linkedRoles?.last?.name == "counter")
         #expect(report.linkedRoles?.last?.classes == 3)
         #expect(report.claims == full.claims)

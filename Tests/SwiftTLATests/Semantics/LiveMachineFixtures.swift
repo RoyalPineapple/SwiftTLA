@@ -143,3 +143,280 @@ struct ReasonDeli {
 
     @Invariant var collectedWereMade: Bool { collected.isSubset(of: made) }
 }
+
+/// A process that waits with `.pending` until the app's input arrives, as the authoring guide writes "wait until".
+@TLAModel
+struct PendingHandoff {
+    fileprivate(set) var ready = false
+    fileprivate(set) var taken = false
+
+    @Action mutating func offer() throws {
+        try #when(!ready)
+        ready = true
+    }
+
+    @Process private static func consumer() async throws {
+        try await take()
+    }
+
+    @Step private mutating func take() -> Progress<Void> {
+        guard ready else { return .pending }
+        taken = true
+        return .completed()
+    }
+}
+
+/// A counter the app starts, whose process then counts round for ever.
+@TLAModel
+struct RunawayCounter {
+    fileprivate(set) var started = false
+    fileprivate(set) var turn = 0
+
+    @Action mutating func start() throws {
+        try #when(!started)
+        started = true
+    }
+
+    @Process private static func run() async throws {
+        while true { try await count() }
+    }
+
+    @Step private mutating func count() throws {
+        try #when(started)
+        turn = turn == 2 ? 0 : turn + 1
+    }
+}
+
+/// A process that waits with a step returning `true` while it must wait: such a turn changes nothing, so it is no step.
+@TLAModel
+struct BusyWaiter {
+    private(set) var ready = false
+    private(set) var served = 0
+
+    @Action mutating func arm() throws {
+        try #when(!ready)
+        ready = true
+    }
+
+    @Process private static func run() async throws {
+        while true {
+            while try await waiting() {}
+            try await serve()
+        }
+    }
+
+    @Step private mutating func waiting() -> Bool {
+        !ready
+    }
+
+    @Step private mutating func serve() {
+        ready = false
+        served = served == 0 ? 1 : 0
+    }
+}
+
+/// The waiter held as an `@Owned` member: its waiting keeps no one busy, so the holder takes its input.
+@TLAModel
+struct WaiterHost {
+    @Owned private(set) var waiter = BusyWaiter()
+    private(set) var pokes = 0
+
+    @Action mutating func poke() throws {
+        try #when(pokes == 0)
+        pokes = 1
+    }
+}
+
+/// A member with two processes: one ticks until the other stops it, so the round robin stops after two turns.
+@TLAModel
+struct CopyTicker {
+    private(set) var stopped = false
+    private(set) var tocks = 0
+
+    @Process private static func ticking() async throws {
+        while true { try await tick() }
+    }
+
+    @Step private mutating func tick() throws {
+        try #when(!stopped)
+        tocks = tocks == 0 ? 1 : 0
+    }
+
+    @Process private static func stopper() async throws {
+        while true { try await stop() }
+    }
+
+    @Step private mutating func stop() throws {
+        try #when(!stopped)
+        stopped = true
+    }
+}
+
+/// Copies of the ticker, added by the app's input: each input starts a new run with its own number of turns.
+@TLAModel
+struct TickerRoom {
+    @Owned private(set) var tickers: [MemberID<CopyTicker>: CopyTicker] = [:]
+
+    @Action mutating func add(_ id: MemberID<CopyTicker>) throws {
+        try #when(tickers[id] == nil)
+        tickers[id] = CopyTicker()
+    }
+}
+
+/// A pump whose input changes nothing: it still declares an input, so its actor's start is judged.
+@TLAModel
+struct PingPump {
+    private(set) var strokes = 0
+
+    @Action mutating func ping() throws {}
+
+    @Process private static func run() async throws {
+        while true { try await stroke() }
+    }
+
+    @Step private mutating func stroke() {
+        strokes = strokes == 2 ? 0 : strokes + 1
+    }
+}
+
+/// A process whose steps leave the constraint: the check cannot see where its run goes.
+@TLAModel
+struct ConstraintStop {
+    private(set) var count = 0
+    private(set) var pokes = 0
+
+    @Action mutating func poke() throws {
+        try #when(pokes == 0)
+        pokes = 1
+    }
+
+    @Process private static func run() async throws {
+        while true { try await increment() }
+    }
+
+    @Step private mutating func increment() throws {
+        try #when(count < 3)
+        count += 1
+    }
+
+    @Constraint var small: Bool { count < 3 }
+}
+
+/// A process that waits with a step whose random pick may change nothing.
+@TLAModel
+struct MixedOnce {
+    private(set) var level = 0
+
+    @Process private static func run() async throws {
+        while try await maybe() {}
+    }
+
+    @Step private mutating func maybe() throws -> Bool {
+        let flip = try #oneOf([false, true])
+        if flip { level = 1 }
+        return !flip
+    }
+}
+
+/// Its holder takes `poke` only once the member is done: in the check, `early` is never set.
+@TLAModel
+struct MixedOnceGate {
+    @Owned private(set) var loop = MixedOnce()
+    private(set) var pokes = 0
+    private(set) var early = false
+
+    @Action mutating func poke() throws {
+        try #when(pokes == 0)
+        pokes = 1
+        early = loop.level == 0
+    }
+
+    @Invariant var neverEarly: Bool { !early }
+}
+
+/// A waiter armed by an input, then waiting with a turn that changes nothing.
+@TLAModel
+struct GatedWaiter {
+    private(set) var armed = false
+    private(set) var ready = false
+
+    @Action mutating func arm() throws {
+        try #when(!armed)
+        armed = true
+    }
+
+    @Process private static func run() async throws {
+        while true {
+            while try await waiting() {}
+            try await serve()
+        }
+    }
+
+    @Step private mutating func waiting() throws -> Bool {
+        try #when(armed)
+        return !ready
+    }
+
+    @Step private mutating func serve() {
+        armed = false
+        ready = false
+    }
+}
+
+/// Its holder arms it: the holder's own run takes the member's waiting turn in place.
+@TLAModel
+struct GatedHost {
+    @Owned private(set) var waiter = GatedWaiter()
+    private(set) var pokes = 0
+
+    @Action mutating func poke() throws {
+        try #when(pokes == 0)
+        pokes = 1
+        try waiter.arm()
+    }
+}
+
+/// A waiter that, once armed, counts without a word past a third of the step guard, then waits with a turn that
+/// changes nothing: its runs end, and the long quiet stretch must not stop a send.
+@TLAModel
+struct SlowWaiter {
+    private(set) var armed = false
+    private(set) var ready = false
+    private(set) var count = 0
+
+    @Action mutating func arm() throws {
+        try #when(!armed)
+        armed = true
+    }
+
+    @Process private static func run() async throws {
+        while try await counting() {}
+        while try await waiting() {}
+    }
+
+    @Step private mutating func counting() throws -> Bool {
+        try #when(armed)
+        if count < 33_000 {
+            count += 1
+            return true
+        }
+        return false
+    }
+
+    @Step private mutating func waiting() -> Bool {
+        !ready
+    }
+}
+
+/// Its holder arms it, so the long count and the wait are taken in place by the holder's own run.
+@TLAModel
+struct SlowHost {
+    @Owned private(set) var waiter = SlowWaiter()
+    private(set) var pokes = 0
+
+    @Action mutating func poke() throws {
+        try #when(pokes == 0)
+        pokes = 1
+        try waiter.arm()
+    }
+}

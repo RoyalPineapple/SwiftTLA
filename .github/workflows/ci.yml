@@ -1,8 +1,9 @@
 name: CI
 
 # Static checks, the product's tests and the external consumers, on Linux, on every pull request and on
-# every push to main. The macOS apps (Demo/MacApps) build on main and on pull requests that are ready for
-# review; a draft skips them, and swift-tests counts that as not passed. exported-tla.yml also runs on
+# every push to main. A draft pull request runs only the cheap checks (documentation, lint, compiling and
+# running authored Swift, the engine machines): the test suites, the demo and isolation clients, and the macOS
+# apps (Demo/MacApps) start when it is marked ready, and swift-tests counts a skipped one as not passed. exported-tla.yml also runs on
 # both. There are no schedules.
 # Upstream example comparisons, port tests and the scenario suite run only when this workflow
 # is dispatched with upstream_examples.
@@ -11,7 +12,7 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
-    # ready_for_review starts the macOS job, which a draft skips.
+    # ready_for_review starts the jobs a draft skips.
     types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
     inputs:
@@ -50,7 +51,10 @@ permissions:
   actions: read
 
 env:
-  SWIFT_TLA_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+  # The commit every job checks out and tests. On a pull request this is the merge with main, the same commit the
+  # workflow file comes from, so a layout change on main never meets an older tree, and CI tests what would land.
+  # A manual run (the only kind with remote clients) tests the branch's own commit.
+  SWIFT_TLA_SHA: ${{ github.sha }}
 
 jobs:
   changes:
@@ -124,7 +128,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ env.SWIFT_TLA_SHA }}
       - name: Lint Sources against the committed baseline
         run: |
           set -euo pipefail
@@ -161,12 +165,35 @@ jobs:
         working-directory: Tests/Fixtures/ExternalConsumerContracts
         run: swift run -j 3 GeneratedTypedSurface
 
+  # The Infinite Deli is a package of its own, so no other job builds it. Every chapter's models, checks
+  # and actor runs are tests there. Its whole-deli checks take minutes each in a debug build, so it runs
+  # beside the other Ubuntu jobs rather than after them.
+  infinite-deli:
+    name: Build The Infinite Deli and run its chapter tests
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.prose_only != 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.SWIFT_TLA_SHA }}
+      - name: Build The Infinite Deli and run its chapter tests
+        working-directory: Documentation/TheInfiniteDeli
+        run: |
+          set -euo pipefail
+          swift --version
+          swift build --build-tests -j 3
+          swift test --skip-build 2>&1 | tee "$RUNNER_TEMP/infinite-deli.log"
+          grep -Eq 'Test run with [1-9][0-9]* tests? .*passed' "$RUNNER_TEMP/infinite-deli.log"
+
   # Everything a client of SwiftTLA writes is portable, so the demo models and the external Swift 6 client
   # build and pass their tests here. Only Demo/MacApps needs a Mac.
   portable-clients:
     name: Run the demo models and the isolation clients on Ubuntu
+    # A draft pull request skips this job; marking it ready runs it, and swift-tests fails until a run has passed it.
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.prose_only != 'true' }}
+    if: ${{ !cancelled() && needs.changes.outputs.prose_only != 'true' && !(github.event_name == 'pull_request' && github.event.pull_request.draft) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -183,7 +210,7 @@ jobs:
           git config --global http.https://github.com/.extraheader \
             "AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)"
       - name: Run the demo models' tests on Linux
-        working-directory: Demo/ApplePlatformDemo
+        working-directory: Demo/Models
         run: |
           set -euo pipefail
           swift --version
@@ -303,8 +330,9 @@ jobs:
           retention-days: 14
 
   swift-test-suites:
+    # A draft pull request skips this job; marking it ready runs it, and swift-tests fails until a run has passed it.
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.prose_only != 'true' }}
+    if: ${{ !cancelled() && needs.changes.outputs.prose_only != 'true' && !(github.event_name == 'pull_request' && github.event.pull_request.draft) }}
     strategy:
       fail-fast: false
       matrix:
@@ -487,8 +515,9 @@ jobs:
     # suite the rest of the tests starve the thread pool its linked runs settle on, so its time limits measured the
     # queue, not the runtime. swift-tests requires this job.
     name: LinkedRunTests (alone, one test at a time)
+    # A draft pull request skips this job; marking it ready runs it, and swift-tests fails until a run has passed it.
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.prose_only != 'true' }}
+    if: ${{ !cancelled() && needs.changes.outputs.prose_only != 'true' && !(github.event_name == 'pull_request' && github.event.pull_request.draft) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
@@ -538,7 +567,7 @@ jobs:
 
   swift-tests:
     name: swift-tests
-    needs: [changes, documentation, swiftlint, swift-test-suites, linked-run-tests, engine-machines, portable-spec, portable-clients, apple-platform-examples]
+    needs: [changes, documentation, swiftlint, swift-test-suites, linked-run-tests, engine-machines, portable-spec, infinite-deli, portable-clients, apple-platform-examples]
     if: ${{ always() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -552,6 +581,7 @@ jobs:
           RESULTS: ${{ toJSON(needs.*.result) }}
           SUITES: ${{ needs.swift-test-suites.result }}
           PORTABLE: ${{ needs.portable-spec.result }}
+          DELI: ${{ needs.infinite-deli.result }}
           CLIENTS: ${{ needs.portable-clients.result }}
           APPLE: ${{ needs.apple-platform-examples.result }}
           ENGINE: ${{ needs.engine-machines.result }}
@@ -564,15 +594,20 @@ jobs:
           test "$LINT" = success
           # A prose-only pull request skips these jobs; any other run must pass all of them.
           if [ "$PROSE_ONLY" = true ]; then expected=skipped; else expected=success; fi
+          # A draft skips these jobs, and a skipped one never passes here: the run that starts when the pull request
+          # is marked ready must pass them.
+          if [ "$PROSE_ONLY" != true ]; then
+            for result in "$SUITES" "$CLIENTS" "$APPLE" "$LINKED"; do
+              if [ "$result" = skipped ]; then
+                echo "A draft runs only the cheap checks. Mark the pull request ready for review to run the test suites."
+                exit 1
+              fi
+            done
+          fi
           test "$SUITES" = "$expected"
           test "$PORTABLE" = "$expected"
+          test "$DELI" = "$expected"
           test "$CLIENTS" = "$expected"
-          # A draft skips the macOS job, and a skipped macOS job never passes here: the run that starts when the
-          # pull request is marked ready must pass it.
-          if [ "$PROSE_ONLY" != true ] && [ "$APPLE" = skipped ]; then
-            echo "The macOS apps have not been built yet. Mark the pull request ready for review to build them."
-            exit 1
-          fi
           test "$APPLE" = "$expected"
           test "$ENGINE" = "$expected"
           test "$LINKED" = "$expected"

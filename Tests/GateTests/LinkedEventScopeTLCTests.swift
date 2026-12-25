@@ -6,7 +6,7 @@ import Testing
 
 struct LinkedEventScopeTLCTests {
     private static let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-        .appendingPathComponent("TestingTests/LinkedEventScopeFixtures.swift")
+        .appendingPathComponent("CheckFixtures/LinkedEventScopeFixtures.swift")
 
     static func checked(replacing original: String = "", with mutant: String = "") throws -> Gate.Result {
         let source = try String(contentsOf: fixture, encoding: .utf8)

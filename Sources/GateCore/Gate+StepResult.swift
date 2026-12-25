@@ -2,10 +2,10 @@ import struct SwiftTLACheckedModel.Model
 import SwiftSyntax
 
 extension Gate {
-    /// The macro sees the same signatures after plain `throws` has been stripped.
+    /// Whether `method` throws in a way a model may: not at all, `throws`, or `throws(SomeError)`. Never `rethrows`.
     static func hasPlainThrows(_ method: FunctionDeclSyntax) -> Bool {
         guard let clause = method.signature.effectSpecifiers?.throwsClause else { return true }
-        return clause.type == nil && clause.throwsSpecifier.tokenKind == .keyword(.throws)
+        return clause.throwsSpecifier.tokenKind == .keyword(.throws)
     }
 
     enum AwaitedMethod { case step, procedure }
@@ -13,7 +13,7 @@ extension Gate {
     static func awaitedBody(_ method: FunctionDeclSyntax, as kind: AwaitedMethod) throws(HeaderError) -> CodeBlockSyntax {
         let isAsync = method.signature.effectSpecifiers?.asyncSpecifier != nil
         if let clause = method.signature.effectSpecifiers?.throwsClause, !hasPlainThrows(method) {
-            throw HeaderError(message: "Use plain `throws` on a step or procedure that can throw.", source: clause)
+            throw HeaderError(message: "Write `throws` or `throws(SomeError)` on a step or procedure that can throw.", source: clause)
         }
         guard let body = method.body, isAsync == (kind == .procedure),
               method.genericParameterClause == nil, method.genericWhereClause == nil,

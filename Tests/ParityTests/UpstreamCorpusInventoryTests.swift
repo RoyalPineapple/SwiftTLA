@@ -121,25 +121,6 @@ struct UpstreamCorpusInventoryTests {
         .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         .appendingPathComponent("Examples/Verification/UpstreamExamples")
 
-    private func publishedInputs(for declaration: FiniteGraphManifest.Case, in fixtures: URL) throws -> (module: String, cfg: String) {
-        guard declaration.id == "ewd687a-counters" else { return (declaration.module, declaration.configuration) }
-
-        // Stock TLC needs the finite connectivity operator. Only this override may extend the published inputs.
-        let module = "dijkstra-scholten/MCEWD687a.tla"
-        let cfg = "dijkstra-scholten/MCEWD687a.cfg"
-        try #require(declaration.imports.contains(module))
-        let wrapper = try String(contentsOf: fixtures.appendingPathComponent(declaration.module), encoding: .utf8)
-        let statements = wrapper.split(whereSeparator: \.isNewline).filter { !$0.hasPrefix("\\*") }.map(String.init)
-        #expect(statements == [
-            "---- MODULE MCEWD687aStock ----", "EXTENDS MCEWD687a",
-            "MCConnected(m, n, G) == ConnectionsIn(G)[m, n]", String(repeating: "=", count: 77)
-        ])
-        let original = try Data(contentsOf: fixtures.appendingPathComponent(cfg))
-        let executed = try Data(contentsOf: fixtures.appendingPathComponent(declaration.configuration))
-        #expect(executed == original + Data("\nCONSTANT AreConnectedIn <- [Graphs] MCConnected\n".utf8))
-        return (module, cfg)
-    }
-
     @Test("coverage points at repository files that exist, except in records pinned to an earlier revision")
     func coveragePathsExist() throws {
         let root = directory.deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
@@ -304,10 +285,16 @@ struct UpstreamCorpusInventoryTests {
                     #expect(FileManager.default.fileExists(atPath: root.appendingPathComponent(implementation.file).path))
                     let declaration = try #require(manifest.cases.first { $0.id == implementation.caseID })
                     #expect(declaration.scenario == implementation.scenario)
+                    // A case that leaves upstream checks uncompared can't be a public match of that configuration.
+                    if configuration.status == "hosted match" {
+                        #expect(declaration.notCoveredChecks.isEmpty,
+                            "\(configuration.configuration) leaves \(declaration.notCoveredChecks) uncompared")
+                    }
                     #expect(declaration.sourceInput?.path == "tlaplus/Examples@\(inventory.revision)/\(configuration.module)")
                     let fixtures = root.appendingPathComponent("Verification/FiniteGraph/fixtures")
-                    let published = try publishedInputs(for: declaration, in: fixtures)
-                    for (upstream, fixture) in [(configuration.module, published.module), (configuration.configuration, published.cfg)] {
+                    let published = [(configuration.module, declaration.module),
+                                     (configuration.configuration, declaration.configuration)]
+                    for (upstream, fixture) in published {
                         let pin = try #require(source.files.first { $0.path == upstream })
                         let data = try Data(contentsOf: fixtures.appendingPathComponent(fixture))
                         let blob = Data("blob \(data.count)\0".utf8) + data

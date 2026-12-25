@@ -8,7 +8,7 @@ extension CheckedOutputTLCTests {
     /// checker to the same counts.
     @Test func modelsWithServicesHaveTheStatesTLCFinds() throws {
         let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-            .appendingPathComponent("TestingTests")
+            .appendingPathComponent("CheckFixtures")
         let expected: [(String, file: String, states: Int, edges: Int)] = [
             ("ServicePayment", "ServiceCallFixtures.swift", 11, 14),
             ("ServiceLock", "ServiceCallFixtures.swift", 4, 4),

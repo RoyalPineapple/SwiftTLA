@@ -1,3 +1,4 @@
+@testable import CheckFixtures
 @testable import SwiftTLA
 import SwiftTLATesting
 import Testing
@@ -67,4 +68,27 @@ struct ServiceCallTests {
         #expect(ServicePayment.Machine.Gateway.self == (any ServicePayment.Services).self)
         #expect(makesServiceCalls(ServicePayment.Machine.self))
     }
+
+    struct SaysNo: NarrowedReply.Services {
+        func ask() async -> NarrowedReply.Answer { .no }
+    }
+
+    @Test("A check tries every case the reply's enum declares, whatever a hand-written `allCases` says")
+    func checkTriesEveryDeclaredCase() async throws {
+        let report = try await #check(NarrowedReply.self)
+        #expect(report.claims["canHearNo"] == .reached, "\(report)")
+    }
+
+    @Test("So the app may take any declared case: the gateway's `.no` is a reply the check tried")
+    func appTakesADeclaredCase() async throws {
+        let actor = try await NarrowedReply.Machine.Actor(services: SaysNo())
+        for _ in 0..<1_000 where try await !actor.model.heardNo { await Task.yield() }
+        #expect(try await actor.model.heardNo)
+    }
+}
+
+/// The hand-written `allCases` of `NarrowedReply.Answer` (Tests/CheckFixtures/ServiceCallFixtures.swift), outside the
+/// gate-recorded target that declares the model, where the gate would refuse it.
+extension NarrowedReply.Answer {
+    static var allCases: [Self] { [.yes] }
 }
