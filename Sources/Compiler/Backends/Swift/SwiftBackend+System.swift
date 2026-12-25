@@ -1269,8 +1269,11 @@ extension SwiftBackend {
             // through it, so each must be one it can read.
             @_documentation(visibility: internal)
             public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
-                \(system.members.map { "_wiring.owned(self.`\($0.handle)`, role: \(String(reflecting: $0.handle))) { $1(&$0.`\($0.handle)`) }" }
-                    .joined(separator: "\n"))
+                \(system.members.map { member in
+                    // Owned copies: the model lists each copy's turns itself.
+                    "_wiring.owned(self.`\(member.handle)`, role: \(String(reflecting: member.handle)))"
+                        + (member.isCopies ? "" : " { $1(&$0.`\(member.handle)`) }")
+                }.joined(separator: "\n"))
             }
             @_documentation(visibility: internal)
             public static func _linkedInput(_ _action: Machine.Action) -> _Input { _action }

@@ -548,7 +548,10 @@ package enum WiredSystemSyntax {
         if let copiesOf {
             var result = try copies(variable, model: copiesOf.trimmedDescription, name: name, role: role)
             var previous: [String: String]?
-            for construction in Gate.linkedConstructors(in: system, copies: name) {
+            // Owned copies are built by assignment (`ms[id] = M(svc: \Self.$svc)`), linked copies by `$ms.insert(...)`.
+            let constructions = role.isLinked ? Gate.linkedConstructors(in: system, copies: name)
+                : Gate.ownedCopyConstructors(in: system, copies: name)
+            for construction in constructions {
                 var links: [String: String] = [:]
                 var references: [System.Binding] = []
                 for argument in construction.arguments {
