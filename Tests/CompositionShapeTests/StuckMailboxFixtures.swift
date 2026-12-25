@@ -49,3 +49,21 @@ struct DrainedDesk {
         }
     }
 }
+
+/// Every `done` is answered with another ring, and an input that changes nothing else can always run: the two
+/// mailboxes still wait on each other for good once both are full.
+@TLAModel
+struct EchoForeverDesk {
+    @Linked var bell = EchoBell()
+    private(set) var tocks = false
+    @Action mutating func tick() { tocks.toggle() }
+    @Action mutating func poke() throws {
+        try $bell.send(.ring)
+    }
+    @Outputs(of: \Self.$bell)
+    private mutating func bellSaid(_ output: EchoBell.Output) throws {
+        switch output {
+        case .done: try $bell.send(.ring)
+        }
+    }
+}

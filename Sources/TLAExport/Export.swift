@@ -344,6 +344,7 @@ extension Model {
         // behind it. The room check is left out of each take: a full queue waits, it does not refuse.
         var takers: [TLA] = []
         var waiting: [TLA] = []
+        var singleQueues: [Int: TLA] = [:]
         for (index, take) in takes.enumerated() {
             var queue = translate.current(take.field.index)
             var type = fields[take.field.index].type
@@ -363,6 +364,7 @@ extension Model {
             let enabled = TLA.prefix(.enabled, .call(names.takes[index], arguments))
             let accepts = TLA.infix(.or, .infix(.equal, queue, .tuple([])), enabled)
             takers.append(domain.map { .quantified(.forAll, names.position, in: $0, accepts) } ?? accepts)
+            if domain == nil { singleQueues[index] = queue }
             let holds = TLA.infix(.notEqual, queue, .tuple([]))
             waiting.append(domain.map { .quantified(.exists, names.position, in: $0, holds) } ?? holds)
         }
@@ -375,7 +377,19 @@ extension Model {
         if !waiting.isEmpty {
             // On one line: `a \/ b => ENABLED (s \/ t)`.
             func any(_ terms: [TLA]) -> TLA { terms.dropFirst().reduce(terms.first ?? .bool(false)) { .infix(.or, $0, $1) } }
-            let stuck = TLA.infix(.implies, any(waiting), .prefix(.enabled, any(stepsByIndex.compactMap { $0 })))
+            let quiet = TLA.infix(.implies, any(waiting), .prefix(.enabled, any(stepsByIndex.compactMap { $0 })))
+            func queue(_ field: FieldID, _ path: [Int]) throws(ExportDefect) -> TLA {
+                var queue = translate.current(field.index)
+                var type = fields[field.index].type
+                for position in path {
+                    guard case .record(let declared) = type else { throw ExportDefect("a room need's path leaves the records") }
+                    queue = .reading(queue, declared.fields[position].name)
+                    type = declared.fields[position].type
+                }
+                return queue
+            }
+            let circle = try stuckCircle(queues: singleQueues, queue: queue, names: names, declarations: &declarations)
+            let stuck = circle.map { TLA.infix(.and, quiet, $0) } ?? quiet
             declarations.append(.define(names.stuck, as: stuck))
             checks.invariants.append(names.stuck)
         }
@@ -565,6 +579,63 @@ extension Model {
         if bulleted { return .conjunction(conjuncts) }
         guard let first = conjuncts.first else { return .bool(true) }
         return conjuncts.dropFirst().reduce(first) { .infix(.and, $0, $1) }
+    }
+}
+
+extension Model {
+    /// `NoStuckMailbox`'s circle (a ruling of "Prove our checks are sound", 25 Dec 2026): the takes whose front waits
+    /// for good. A front waits when its step can take it but a single queue it needs room in lacks that room; it waits
+    /// for good when a queue it waits on waits for good too, since a queue drains only through its front. Round 0 is
+    /// every waiting take; each round keeps the takes that wait on one still kept. After as many rounds as there are
+    /// takes nothing more drops, and the claim asks that none is left. Nil when no take needs room.
+    func stuckCircle(queues: [Int: TLA], queue: (FieldID, [Int]) throws(ExportDefect) -> TLA, names: Names,
+                     declarations: inout [TLADeclaration]) throws(ExportDefect) -> TLA? {
+        guard !names.stuckRounds.isEmpty,
+              takes.indices.contains(where: { queues[$0] != nil && !takes[$0].roomNeeds.isEmpty }) else { return nil }
+        let length = TLAName(known: "Len")
+        // On one line: a bulleted list inside the set's predicate would be placed by column.
+        func any(_ terms: [TLA]) -> TLA { terms.dropFirst().reduce(terms.first ?? .bool(false)) { .infix(.or, $0, $1) } }
+        func all(_ terms: [TLA]) -> TLA { terms.dropFirst().reduce(terms.first ?? .bool(true)) { .infix(.and, $0, $1) } }
+        let number = names.position
+        // Each wait of take `index`: the room it lacks, and the take of the queue it waits on.
+        func waits(_ index: Int) throws(ExportDefect) -> [(lacks: TLA, on: Int)] {
+            var found: [(lacks: TLA, on: Int)] = []
+            for need in takes[index].roomNeeds {
+                guard let on = takes.indices.first(where: { takes[$0].field == need.field && takes[$0].path == need.path
+                    && queues[$0] != nil }) else { continue }
+                let held = TLA.call(length, [try queue(need.field, need.path)])
+                let left = need.taken == 0 ? held : TLA.infix(.minus, held, .int(need.taken))
+                let room = TLA.infix(.or, .infix(.equal, left, .int(0)),
+                                     .infix(.lessOrEqual, .infix(.plus, left, .int(need.most)), .int(need.capacity)))
+                found.append((.prefix(.not, room), on))
+            }
+            return found
+        }
+        let numbers = TLA.infix(.range, .int(1), .int(takes.count))
+        func round(_ keep: (Int) throws(ExportDefect) -> TLA?, from domain: TLA) throws(ExportDefect) -> TLA {
+            var cases: [TLA] = []
+            for index in takes.indices {
+                guard let kept = try keep(index) else { continue }
+                cases.append(.infix(.and, .infix(.equal, .name(number), .int(index + 1)), kept))
+            }
+            return .filter(number, in: domain, any(cases))
+        }
+        let first = try round({ (index: Int) throws(ExportDefect) -> TLA? in
+            guard let front = queues[index] else { return nil }
+            let lacks = try waits(index).map(\.lacks)
+            guard !lacks.isEmpty else { return nil }
+            return all([.infix(.notEqual, front, .tuple([])), .prefix(.enabled, .call(names.takes[index], [])), any(lacks)])
+        }, from: numbers)
+        declarations.append(.define(names.stuckRounds[0], as: first))
+        for next in names.stuckRounds.indices.dropFirst() {
+            let previous = TLA.name(names.stuckRounds[next - 1])
+            let kept = try round({ (index: Int) throws(ExportDefect) -> TLA? in
+                let on = try waits(index).map { TLA.infix(.and, $0.lacks, .infix(.isIn, .int($0.on + 1), previous)) }
+                return on.isEmpty ? nil : any(on)
+            }, from: previous)
+            declarations.append(.define(names.stuckRounds[next], as: kept))
+        }
+        return .infix(.equal, .name(names.stuckRounds[names.stuckRounds.count - 1]), .set([]))
     }
 }
 

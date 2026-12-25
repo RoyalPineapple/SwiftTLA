@@ -22,6 +22,11 @@ struct StuckMailboxTests {
         #expect(try Self.stuck(CircleDesk._SwiftTLASystem.self))
     }
 
+    /// An input that can always run hides nothing: before, TLC's claim asked only that some step could run.
+    @Test func circleBesideAnInputIsStuck() throws {
+        #expect(try Self.stuck(EchoForeverDesk._SwiftTLASystem.self))
+    }
+
     @Test func drainedMailboxesAreNotStuck() throws {
         #expect(try !Self.stuck(DrainedDesk._SwiftTLASystem.self))
         #expect(try !Self.stuck(UnevenDesk._SwiftTLASystem.self))
