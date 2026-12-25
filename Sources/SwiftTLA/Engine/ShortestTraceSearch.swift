@@ -1587,17 +1587,31 @@ package struct ShortestTraceSearch {
             let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
             _execution = next
         }
-        /// Takes `action` as one step and nothing more: the step a check takes and a trace records. An
-        /// application sends an input with `send(_:)`, which takes the inside steps after it too.
+        /// Takes `action` as one step and nothing more. A `#oneOf` with several values takes one at random, as
+        /// `send(_:)` does; `send(_:)` also takes the inside steps after an input.
         public mutating func step(_ action: Action) throws {
+            try SwiftTLA._pickingChoices {
+                try _step(action)
+            }
+        }
+        /// Takes `action` as `step(_:)` does, with `generator` as the source of its random picks.
+        public mutating func step(_ action: Action, using generator: inout some SwiftTLA._NativeRandomNumberGenerator)
+            throws {
+            try SwiftTLA._pickingChoices(using: &generator) {
+                try _step(action)
+            }
+        }
+        /// The step a check takes and a trace records: a step with several outcomes takes the pick of the run it
+        /// is part of, and throws `ambiguousAction` in a check.
+        public mutating func _step(_ action: Action) throws {
             try _applySelected(action)
         }
-        /// Takes the algorithm's one possible step again and again until the algorithm terminates, and
-        /// returns the number of steps taken. Each step is the step `send` takes, so the final state is
-        /// the state that sending the same actions one at a time reaches.
+        /// Takes the algorithm's next step again and again until the algorithm terminates, and returns the
+        /// number of steps taken. Each step is the step `step(_:)` takes: a `#oneOf` with several values
+        /// takes one at random.
         ///
-        /// Throws `SwiftTLA.RunToCompletionError` when more than one step is possible, when no step is
-        /// possible before the end, or when `maximumSteps` steps did not reach the end. Throws
+        /// Throws `SwiftTLA.RunToCompletionError` when no step is possible before the end, or when
+        /// `maximumSteps` steps did not reach the end. Throws
         /// `CancellationError` when the current task, or the task whose preparation lane runs it, is cancelled;
         /// the method asks once in every `SwiftTLA._RunToCompletion.cancellationInterval` steps, starting with
         /// the first.
@@ -1692,7 +1706,7 @@ package struct ShortestTraceSearch {
                 throw SwiftTLA.GeneratedMachineError.noMatchingSuccessor(reason: "\(action) is a step inside the model, not an input")
             }
             var next = self
-            try next.step(action)
+            try next._step(action)
             return [(machine: next, requests: [])]
         }
         @_documentation(visibility: internal)
@@ -2623,7 +2637,7 @@ package struct ShortestTraceSearch {
         #else
         let _build = "release"
         #endif
-        return ("af523e09b60f442d808594e776868cccae0a8981ba3138b17332494186d6504b", _build, [])
+        return ("089e9053cab2262b8272816026591cce80c89c1fbf421bd2810ace978feacb1b", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

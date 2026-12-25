@@ -98,6 +98,8 @@ public final class LinkSystem: Sendable {
 /// mutating call on a struct the actor holds (`LinkedCore.pass`): a step is the author's method on the model in place.
 public final actor LinkedActor<Model: _LinkedModel> {
     @usableFromInline var core: LinkedCore<Model>
+    /// A step that makes a choice picks at random, as in any application's run (`_pickInPlace`).
+    @usableFromInline let picker = _applicationPicker()
     /// The model now.
     public var model: Model { core.model }
     /// What mailboxes and other actors wake this one by.
@@ -146,7 +148,7 @@ public final actor LinkedActor<Model: _LinkedModel> {
     @inlinable func drain() async {
         while true {
             let seen = waker.pending.load()
-            core.pass()
+            _picking(with: picker) { core.pass() }
             var index = 0
             while index < core.woken.list.count {
                 let next = core.woken.list[index]
@@ -162,7 +164,7 @@ public final actor LinkedActor<Model: _LinkedModel> {
     /// went to sleep.
     @inlinable func once() async -> Bool {
         let seen = waker.pending.load()
-        core.pass()
+        _picking(with: picker) { core.pass() }
         // The pass is over, so the actor may suspend: hand off to each actor it woke, in the order first woken.
         var index = 0
         while index < core.woken.list.count {

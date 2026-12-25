@@ -241,6 +241,60 @@ struct TurnReadingTests {
         #expect(checked.inPlaceSteps.isEmpty)
     }
 
+    @Test("A step that picks before its first write runs in place, trying the next value; one that writes first does not")
+    func pickingStepsRunInPlace() throws {
+        let source = """
+            @TLAModel struct M {
+                private(set) var value = 0
+                private(set) var blocked = 2
+                @Action mutating func roll() throws {
+                    let next = try #oneOf(1...3)
+                    try #when(next != blocked)
+                    value = next
+                }
+                @Action mutating func branch() throws {
+                    if try #oneOf([true, false]) {
+                        try #when(blocked == 0)
+                        value = 1
+                    } else {
+                        value = 2
+                    }
+                }
+                @Action mutating func late() throws {
+                    value += 1
+                    let next = try #oneOf(1...3)
+                    value = next
+                }
+                @Action mutating func plain() { value = 0 }
+            }
+            """
+        let model = try #require(Parser.parse(source: source).statements.first?.item.as(StructDeclSyntax.self))
+        let checked = Gate.check(declaration: model)
+        #expect(checked.diagnostics.isEmpty, "\(checked.diagnostics)")
+        #expect(checked.pickingSteps == ["roll", "branch"])
+        #expect(checked.inPlaceSteps == ["plain"])
+    }
+
+    @Test("A holder's step that picks and calls a member another file declares picks in place, never plainly in place")
+    func holderPickingStepCallsAMember() throws {
+        let source = """
+            @TLAModel struct Hall {
+                @Owned private(set) var doors = Doors()
+                @Action mutating func enter() throws {
+                    if try #oneOf([true, false]) {
+                        try doors.first()
+                    } else {
+                        try doors.second()
+                    }
+                }
+                @Action mutating func knock() throws { try doors.first() }
+            }
+            """
+        let model = try #require(Parser.parse(source: source).statements.first?.item.as(StructDeclSyntax.self))
+        let checked = Gate.check(declaration: model)
+        #expect(!checked.inPlaceSteps.contains("enter"))
+    }
+
     @Test("The copy of a step with a raw identifier keeps its backticks")
     func rawIdentifierCopy() throws {
         let source = """

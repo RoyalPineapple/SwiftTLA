@@ -176,12 +176,29 @@ final class ChoicePicker: Sendable {
     }
 
     private let generator: Locked<SplitMix64>
+    /// False for `never`: the scope's steps take no pick.
+    @usableFromInline let picks: Bool
 
     /// The picker of the run an application is taking in the current task, if any.
     @TaskLocal @usableFromInline static var current: ChoicePicker?
 
-    init(using source: inout some RandomNumberGenerator) {
-        generator = Locked(SplitMix64(state: source.next()))
+    /// A scope whose steps never pick: the checker's own runs, and the engine models a check runs. A step with several
+    /// outcomes there throws `GeneratedMachineError.ambiguousAction`, so a check gives the same report every time.
+    @usableFromInline static let never = ChoicePicker(state: 0, picks: false)
+
+    convenience init(using source: inout some RandomNumberGenerator) {
+        self.init(state: source.next(), picks: true)
+    }
+
+    private init(state: UInt64, picks: Bool) {
+        generator = Locked(SplitMix64(state: state))
+        self.picks = picks
+    }
+
+    /// The picker a step in this scope takes its choices from: none in a check or under `never`.
+    @usableFromInline static var picking: ChoicePicker? {
+        guard let current, current.picks else { return nil }
+        return current
     }
 
     /// The indices `0..<count` in a random order.
@@ -194,6 +211,42 @@ final class ChoicePicker: Sendable {
     func index(below count: Int) -> Int {
         generator.withLock { .random(in: 0..<count, using: &$0) }
     }
+}
+
+/// Runs `body`, the public `step(_:)` of a generated machine or a system, so that a step with several outcomes takes one
+/// at random, drawn from the system generator. In a scope that already says how to pick, such as `send(_:using:)` or
+/// the checker's `never`, that scope's word holds.
+@_documentation(visibility: internal)
+public func _pickingChoices<Result>(_ body: () throws -> Result) rethrows -> Result {
+    guard ChoicePicker.current == nil else { return try body() }
+    var generator = SystemRandomNumberGenerator()
+    return try ChoicePicker.$current.withValue(ChoicePicker(using: &generator), operation: body)
+}
+
+/// Runs `body`, the `step(_:using:)` of a generated machine or a system, with its picks drawn from `generator`.
+@_documentation(visibility: internal)
+public func _pickingChoices<Result>(using generator: inout some RandomNumberGenerator,
+                                    _ body: () throws -> Result) rethrows -> Result {
+    try ChoicePicker.$current.withValue(ChoicePicker(using: &generator), operation: body)
+}
+
+/// A picker for an application's run that was given no generator: a linked actor's.
+@usableFromInline
+func _applicationPicker() -> ChoicePicker {
+    var generator = SystemRandomNumberGenerator()
+    return ChoicePicker(using: &generator)
+}
+
+/// Runs `body`, a linked actor's pass, so that its steps pick with `picker`, as an application's run does.
+@usableFromInline
+func _picking<Result>(with picker: ChoicePicker, _ body: () throws -> Result) rethrows -> Result {
+    try ChoicePicker.$current.withValue(picker, operation: body)
+}
+
+/// Runs `body` so that no step in it picks: a step with several outcomes throws `ambiguousAction`. The checker runs the
+/// machines it drives this way.
+func withoutPicking<Result>(_ body: () throws -> Result) rethrows -> Result {
+    try ChoicePicker.$current.withValue(ChoicePicker.never, operation: body)
 }
 
 /// Materializes a product by applying the odometer's decisions. The consumer supplies the actual typed values.

@@ -67,30 +67,37 @@ struct SequentialRunToCompletionTests {
         #expect(run.snapshot == stepped.snapshot)
     }
 
-    @Test("two arms that can both run stop the run at their step and keep the state before it")
-    func stopsAtTwoArms() throws {
-        var machine = try SequentialTwoArmStep.Machine.makeMachine()
-        var stepped = machine
+    @Test("two arms that can both run: the run picks one and finishes")
+    func picksBetweenTwoArms() throws {
+        let start = try SequentialTwoArmStep.Machine.makeMachine()
+        var stepped = start
         try stepped.step(.prepare)
-        #expect(throws: RunToCompletionError.ambiguousStep(location: "fork", enabledActions: ["fork"])) {
+        let arms = Set(try stepped.successors(for: .fork).map(\.state.value))
+        #expect(arms.count == 2)
+        var ends: Set<Int> = []
+        for _ in 0..<64 {
+            var machine = start
             _ = try machine.runToCompletion(maximumSteps: 10)
+            ends.insert(machine.state.value)
         }
-        #expect(machine.state.value == 1)
-        #expect(machine.snapshot == stepped.snapshot)
-        #expect(try stepped.successors(for: .fork).count == 2)
+        #expect(ends == arms)
     }
 
-    @Test("a choice over two members stops the run at its step and keeps the state before it")
-    func stopsAtTwoMembers() throws {
-        var machine = try SequentialTwoMemberChoice.Machine.makeMachine()
-        var stepped = machine
+    @Test("a choice over two members: the run picks one and finishes")
+    func picksBetweenTwoMembers() throws {
+        let start = try SequentialTwoMemberChoice.Machine.makeMachine()
+        var stepped = start
         try stepped.step(.prepare)
-        #expect(throws: RunToCompletionError.ambiguousStep(location: "pick", enabledActions: ["pick"])) {
+        let members = Set(try stepped.successors(for: .pick).map(\.state.value))
+        #expect(members.count == 2)
+        var ends: Set<Int> = []
+        for _ in 0..<64 {
+            var machine = start
             _ = try machine.runToCompletion(maximumSteps: 10)
+            #expect(members.contains(machine.state.value))
+            ends.insert(machine.state.value)
         }
-        #expect(machine.state.value == 1)
-        #expect(machine.snapshot == stepped.snapshot)
-        #expect(try stepped.successors(for: .pick).count == 2)
+        #expect(ends == members)
     }
 
     @Test("a step that cannot run before the end stops the run and keeps the state before it")
@@ -264,10 +271,11 @@ struct SequentialRunToCompletionTests {
 
     @Test("the report of a model of the author's methods says which steps the run takes in place")
     func reportsAuthoredRunSteps() throws {
-        // `pick` chooses with `try #oneOf` before it writes, so it can have two outcomes: the run sends it.
+        // `pick` chooses with `try #oneOf` before it writes: the run takes it in place, trying the next value after a
+        // refused one.
         let between = try compiledFixture(SequentialSendBetweenInlineSteps.self, in: fixtures).executionReport
         #expect(runStep("grow", in: between) == .authoredInPlace)
-        #expect(runStep("pick", in: between) == .send)
+        #expect(runStep("pick", in: between) == .authoredInPlace)
         #expect(runStep("mark", in: between) == .authoredInPlace)
         #expect(runStep("finish", in: between) == .authoredInPlace)
         // `wait` refuses only in its first statement, before it writes.
@@ -275,7 +283,7 @@ struct SequentialRunToCompletionTests {
         #expect(runStep("wait", in: blocked) == .authoredInPlace)
         let arms = try compiledFixture(SequentialTwoArmStep.self, in: fixtures).executionReport
         #expect(runStep("prepare", in: arms) == .authoredInPlace)
-        #expect(runStep("fork", in: arms) == .send)
+        #expect(runStep("fork", in: arms) == .authoredInPlace)
 
         // Without a run, no action has a run step.
         let plain = try compiledFixture(InPlaceSetSteps.self, in: "InPlaceCollectionStepFixtures.swift").executionReport

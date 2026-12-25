@@ -94,10 +94,26 @@ extension SystemMachine {
                                         missing: .noInitialState, using: &generator)
     }
 
-    /// Takes the step `action` and nothing more, as a trace records it. It must have exactly one outcome. An
-    /// application sends an input with `send(_:)`, which takes the inside steps after it too.
+    /// Takes the step `action` and nothing more. Several outcomes take one at random, as `send(_:)` does; `send(_:)`
+    /// also takes the inside steps after an input.
     public mutating func step(_ action: Action) throws {
-        self = try MachineRun<Self>.only(turnOutcomes(action, inputOnly: false)).machine
+        try _pickingChoices { try _step(action) }
+    }
+
+    /// Takes the step `action` as `step(_:)` does, with `generator` as the source of its random picks.
+    public mutating func step(_ action: Action, using generator: inout some RandomNumberGenerator) throws {
+        try _pickingChoices(using: &generator) { try _step(action) }
+    }
+
+    /// The step a check takes and a trace records: several outcomes take the pick of the run it is part of, and
+    /// throw `ambiguousAction` in a check.
+    public mutating func _step(_ action: Action) throws {
+        let outcomes = try turnOutcomes(action, inputOnly: false)
+        if outcomes.count > 1, let picker = ChoicePicker.picking {
+            self = outcomes[picker.index(below: outcomes.count)].machine
+        } else {
+            self = try MachineRun<Self>.only(outcomes).machine
+        }
     }
 
     public func isEnabled(_ action: Action) throws -> Bool {

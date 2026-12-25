@@ -10,7 +10,7 @@
 func forEachSuccessor<Model>(
     of state: Model, _ body: (inout Model) throws -> Void, _ visit: (Model) throws -> Void
 ) throws {
-    let picker = ChoicePicker.current
+    let picker = ChoicePicker.picking
     let script = ChoiceScript(picker: picker)
     try ChoiceScript.$current.withValue(script) {
         // A new script starts at the first run: no choices yet.
@@ -22,7 +22,7 @@ func forEachSuccessor<Model>(
                     try body(&copy)
                 } else {
                     // A step the author's method takes inside this one, such as a member's, is not the application's.
-                    try ChoicePicker.$current.withValue(nil) { try body(&copy) }
+                    try ChoicePicker.$current.withValue(ChoicePicker.never) { try body(&copy) }
                 }
             } catch let refusal as Refused {
                 RefusalReasons.note(refusal.reason)
@@ -59,4 +59,51 @@ public func _authoredDomain<Domain: Sequence>(_ domain: Domain) -> [Domain.Eleme
     members.removeAll { !seen.insert($0).inserted }
     knownFormalValueOrder(of: Domain.Element.self).sort(&members)
     return members
+}
+
+/// Runs `step`, an author's method that makes a choice, on the author's struct in place, as a running model takes it:
+/// each `#oneOf` takes its values in a random order, and a run that is refused is followed by a run with the next
+/// value, as `forEachSuccessor` does on copies. A refused run wrote nothing, because the compiler sends a step here
+/// only when every choice and every refusal comes before its first write. When every run is refused, the last refusal
+/// is thrown.
+///
+/// Inside a run that already enumerates choices (a check, which tries every value: `forEachSuccessor`, `everyPick`; or
+/// a holder's step that picks), `step` runs once, on that run's values. With neither a picker nor a script `step` runs
+/// once as it is: a step that reaches a member may pick or may not, and one that does pick stops at its `#oneOf`, so no
+/// caller takes a step that picks that way.
+@_documentation(visibility: internal)
+@inlinable
+public func _pickInPlace<Result>(_ step: () throws -> Result) throws -> Result {
+    guard ChoiceScript.current == nil, let picker = ChoicePicker.picking else { return try step() }
+    let script = ChoiceScript(picker: picker)
+    return try ChoiceScript.$current.withValue(script) {
+        // When every value is refused, the refusal said is the same whatever order the values were tried in.
+        var first: Refused?
+        while true {
+            do {
+                // A step the author's method takes inside this one, such as a member's, is not the application's.
+                return try ChoicePicker.$current.withValue(ChoicePicker.never) { try step() }
+            } catch let refusal as Refused {
+                RefusalReasons.note(refusal.reason)
+                if first.map({ refusal.description < $0.description }) ?? true { first = refusal }
+                guard script.advance() else { throw first ?? refusal }
+            }
+        }
+    }
+}
+
+/// Each outcome of `run` over every combination of the choices it makes, in the check's order: `run` takes one step on a
+/// fresh copy and gives nil when the step is refused. A step that picks in place (`_pickInPlace`) takes the values of
+/// the current run of this script, so the checker sees every pick without a machine around the step.
+func everyPick<Outcome>(_ run: () -> Outcome?) -> [Outcome] {
+    let script = ChoiceScript()
+    return ChoiceScript.$current.withValue(script) {
+        ChoicePicker.$current.withValue(ChoicePicker.never) {
+            var outcomes: [Outcome] = []
+            repeat {
+                if let outcome = run() { outcomes.append(outcome) }
+            } while script.advance()
+            return outcomes
+        }
+    }
 }

@@ -119,7 +119,8 @@ struct LinkedMember {
     /// can differ from value to value (a holder of copies has turns for each copy it holds).
     let turns: (AnyHashable) -> [LinkedTurn]
     let ports: [LinkedLead]
-    let apply: (AnyHashable, AnyHashable) -> Taken?
+    /// Every outcome of the input on the value, one for each pick of its `#oneOf`s; empty when it is refused.
+    let apply: (AnyHashable, AnyHashable) -> [Taken]
     let sendsOfInput: (AnyHashable) -> LinkSlots
     let formal: (AnyHashable) -> TLAValue
     let inputFormal: (AnyHashable) -> TLAValue
@@ -148,18 +149,23 @@ struct LinkedMember {
             guard let model = value.base as? Model else { preconditionFailure("A member's value is of its own type.") }
             return model._turnList.map { turn in
                 LinkedTurn(name: "\(turn)", sends: Model._sends(turn)) {
-                    var model = model
-                    guard model._take(turn) else { return nil }
-                    return taken(&model, most: Model._sends(turn))
+                    everyPick {
+                        var model = model
+                        guard model._take(turn) else { return nil }
+                        return taken(&model, most: Model._sends(turn))
+                    }
                 }
             }
         }
         apply = { value, input in
-            guard var model = value.base as? Model, let input = input.base as? Model._Input else {
+            guard let model = value.base as? Model, let input = input.base as? Model._Input else {
                 preconditionFailure("A message is routed to a member of another type.")
             }
-            guard model._apply(input) else { return nil }
-            return taken(&model, most: Model._sends(input))
+            return everyPick {
+                var model = model
+                guard model._apply(input) else { return nil }
+                return taken(&model, most: Model._sends(input))
+            }
         }
         func typed<Value>(_ value: AnyHashable) -> Value {
             guard let typed = value.base as? Value else { preconditionFailure("A value of a member is of its own type.") }
@@ -178,8 +184,8 @@ struct LinkedTurn {
     let name: String
     /// The most the turn sends on each of the member's links.
     let sends: LinkSlots
-    /// Takes the turn on a copy of the value. Nil: the turn can't run.
-    let take: () -> LinkedMember.Taken?
+    /// Takes the turn on a copy of the value, once for each pick of its `#oneOf`s. Empty: the turn can't run.
+    let take: () -> [LinkedMember.Taken]
 }
 
 /// A state of a composition: each member's value, and each mailbox's messages, oldest first.
@@ -287,35 +293,40 @@ struct LinkedComposition {
         var busy = Set<Int>()
         for number in state.values.indices where state.values[number] != LinkedCopyNumbering.absent {
             for turn in member(number).turns(state.values[number]) {
-                guard roomy(state, member: number, sends: turn.sends, popping: nil), let taken = turn.take(),
-                      let next = after(state, member: number, taken, popping: nil) else { continue }
+                guard roomy(state, member: number, sends: turn.sends, popping: nil) else { continue }
+                let nexts = turn.take().compactMap { after(state, member: number, $0, popping: nil) }
+                guard !nexts.isEmpty else { continue }
                 busy.insert(number)
-                result.append((label(path(of: number), turn.name), next))
+                for next in nexts { result.append((label(path(of: number), turn.name), next)) }
             }
         }
         func waiting(_ number: Int) -> Bool { member(number).waitsForIdle && busy.contains(number) }
         let top = members[0]
         for input in inputs where !waiting(0) {
-            guard roomy(state, member: 0, sends: top.sendsOfInput(input), popping: nil),
-                  let taken = top.apply(state.values[0], input),
-                  let next = after(state, member: 0, taken, popping: nil) else { continue }
-            result.append((top.inputName(input), next))
+            guard roomy(state, member: 0, sends: top.sendsOfInput(input), popping: nil) else { continue }
+            for taken in top.apply(state.values[0], input) {
+                guard let next = after(state, member: 0, taken, popping: nil) else { continue }
+                result.append((top.inputName(input), next))
+            }
         }
         for (box, queue) in state.queues.enumerated() {
             guard let front = queue.first, !waiting(front.receiver) else { continue }
             let receiver = member(front.receiver)
             guard roomy(state, member: front.receiver, sends: receiver.sendsOfInput(front.input), popping: box)
             else { continue }
-            guard let taken = receiver.apply(state.values[front.receiver], front.input) else {
+            let outcomes = receiver.apply(state.values[front.receiver], front.input)
+            guard !outcomes.isEmpty else {
                 refused.append(box)
                 continue
             }
-            guard let next = after(state, member: front.receiver, taken, popping: box) else { continue }
             let owner = box / 2 + 1
             let step = box % 2 == 0
                 ? label(path(of: owner), "receive")
                 : label(declarer(of: owner, member(owner).holder ?? 0), member(owner).outputsHandler ?? "receive")
-            result.append((step, next))
+            for taken in outcomes {
+                guard let next = after(state, member: front.receiver, taken, popping: box) else { continue }
+                result.append((step, next))
+            }
         }
         return result
     }

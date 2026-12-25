@@ -149,7 +149,7 @@ struct MachineRun<Machine: LiveMachine> {
     /// The input `action` as one step from `machine`. When it has no outcome, the error says why.
     func input(_ action: Machine.Action, to machine: Machine) throws -> Outcome {
         let (outcomes, reason) = try RefusalReasons.collecting {
-            try ChoicePicker.$current.withValue(picker) { try machine._liveInputOutcomes(action) }
+            try ChoicePicker.$current.withValue(picker ?? ChoicePicker.never) { try machine._liveInputOutcomes(action) }
         }
         return try pick(outcomes, missing: .noMatchingSuccessor(reason: reason))
     }
@@ -206,7 +206,7 @@ struct MachineRun<Machine: LiveMachine> {
             // Every outcome is asked for, with no random pick, so the pick is made among the turns that are steps:
             // a pick that is no step would end the run where another pick goes on.
             if asked[number] == nil {
-                asked[number] = try ChoicePicker.$current.withValue(nil) { try Self.moves(of: machine, step: number + 1) }
+                asked[number] = try ChoicePicker.$current.withValue(ChoicePicker.never) { try Self.moves(of: machine, step: number + 1) }
             }
             // A turn that changes nothing and says nothing is no step: the check sees no move there either.
             let outcomes = (asked[number]?[member] ?? []).filter { !$0.requests.isEmpty || $0.machine.snapshot != machine.snapshot }
@@ -238,7 +238,7 @@ struct MachineRun<Machine: LiveMachine> {
         var asked: [Int: [[Outcome]]] = [:]
         for number in 0..<count {
             services.reading(number + 1)
-            asked[number] = try ChoicePicker.$current.withValue(nil) { try Self.moves(of: machine, step: number + 1) }
+            asked[number] = try ChoicePicker.$current.withValue(ChoicePicker.never) { try Self.moves(of: machine, step: number + 1) }
         }
         let counts = (0..<count).map { asked[$0]?.count ?? 0 }
         if fixed { populationCounts = counts }
@@ -267,7 +267,10 @@ struct MachineRun<Machine: LiveMachine> {
            }) { return }
         var direct: DirectRunOutcome?
         if let input, held.isEmpty {
-            direct = try machine._liveRunDirectly(input, guarded: guarded, committed: &committed, deliver: deliver).outcome
+            // Its own steps and its members' turns that pick take the run's picker (`_pickInPlace`).
+            direct = try ChoicePicker.$current.withValue(picker ?? ChoicePicker.never) {
+                try machine._liveRunDirectly(input, guarded: guarded, committed: &committed, deliver: deliver).outcome
+            }
         }
         switch (input, direct) {
         case (_, .finished?):
