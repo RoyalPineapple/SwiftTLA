@@ -350,6 +350,11 @@ extension SystemMachine: LiveMachine {
             .map { (machine: $0.machine, requests: $0.outputs) }
     }
 
+    /// Whether the input `action` would have an outcome from this state if the model were quiet, while it is busy.
+    public func _liveInputWaitsForQuiet(_ action: Action) throws -> Bool {
+        try !turnOutcomes(action, inputOnly: true, quiet: false).isEmpty
+    }
+
     public mutating func _liveTakeInPlace(_ number: Int) throws -> Bool? {
         try takeInPlace(number)
     }

@@ -16,6 +16,19 @@ struct QuietMemberTests {
     }
 
     /// The in-place step stops at the waiting turn, which leaves the waiter where it stood.
+    /// A send the model refuses for its own reason, not only because the member's startup steps can still run, is
+    /// refused with the machine as it was: the startup steps wait for an input the model takes.
+    @Test func refusedSendLeavesTheStartupPending() throws {
+        var machine = try StartupStore.Machine.makeMachine()
+        let start = machine.snapshot
+        #expect(throws: GeneratedMachineError.self) { try machine.send(.take) }
+        #expect(machine.snapshot == start)
+        try machine.send(.unlock)
+        #expect(machine.snapshot != start)
+        try machine.send(.take)
+        #expect(throws: GeneratedMachineError.self) { try machine.send(.take) }
+    }
+
     @Test func inPlaceRunEnds() {
         var model = SlowHost()
         var steps = 0
