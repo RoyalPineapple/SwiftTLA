@@ -3416,6 +3416,23 @@ struct Explore {
     }
 
     @_documentation(visibility: internal)
+    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
+        ([SwiftTLA._LinkedClaim("endsWithTheExploration", .invariant, holds: {
+                        $0.`endsWithTheExploration`
+                    }),
+                SwiftTLA._LinkedClaim("reviewsOnlyArrivals", .invariant, holds: {
+                        $0.`reviewsOnlyArrivals`
+                    })] as [SwiftTLA._LinkedClaim<Self>])
+        + SwiftTLA._ownedMemberClaims(\Self.`exploration`, named: "exploration")
+        + SwiftTLA._ownedMemberClaims(\Self.`arrival`, named: "arrival")
+    }
+
+    @_documentation(visibility: internal)
+    public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
+        SwiftTLA._ownedMemberFinished(self.`exploration`) && SwiftTLA._ownedMemberFinished(self.`arrival`)
+    }
+
+    @_documentation(visibility: internal)
     public typealias _Input = Machine.Action
 
     @_documentation(visibility: internal)
@@ -3717,7 +3734,7 @@ struct Explore {
         #else
         let _build = "release"
         #endif
-        return ("c32d97a73ea5e2e9059cfe5afb9bcd66d9922e75b7f0bdf6a343a42288f5541e", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
+        return ("829e7e27da38e804e55a24dccb6a91a9f172b527003ea5c4329c0dd9651deff2", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

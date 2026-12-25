@@ -4263,6 +4263,20 @@ struct Checker {
     }
 
     @_documentation(visibility: internal)
+    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
+        ([] as [SwiftTLA._LinkedClaim<Self>])
+        + SwiftTLA._ownedMemberClaims(\Self.`explore`, named: "explore")
+        + SwiftTLA._ownedMemberClaims(\Self.`paths`, named: "paths")
+        + SwiftTLA._ownedMemberClaims(\Self.`replay`, named: "replay")
+        + SwiftTLA._ownedMemberClaims(\Self.`temporal`, named: "temporal")
+    }
+
+    @_documentation(visibility: internal)
+    public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
+        SwiftTLA._ownedMemberFinished(self.`explore`) && SwiftTLA._ownedMemberFinished(self.`paths`) && SwiftTLA._ownedMemberFinished(self.`replay`) && SwiftTLA._ownedMemberFinished(self.`temporal`)
+    }
+
+    @_documentation(visibility: internal)
     public typealias _Input = Machine.Action
 
     @_documentation(visibility: internal)
@@ -4634,7 +4648,7 @@ struct Checker {
         #else
         let _build = "release"
         #endif
-        return ("65d4dbba7f81668bec1d9f14c49b40879b10e86c28942d9e9a7d24d553a14c7b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalCheck.self])
+        return ("017f0d7be26998c8fd4ab05382a42baaf940973a341d73366a8e3edc695c9b61", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalCheck.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

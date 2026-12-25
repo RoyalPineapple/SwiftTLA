@@ -3326,6 +3326,23 @@ struct TemporalCheck {
     }
 
     @_documentation(visibility: internal)
+    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
+        ([SwiftTLA._LinkedClaim("claimsInOrder", .invariant, holds: {
+                        $0.`claimsInOrder`
+                    }),
+                SwiftTLA._LinkedClaim("loopsOnlyForLiveness", .invariant, holds: {
+                        $0.`loopsOnlyForLiveness`
+                    })] as [SwiftTLA._LinkedClaim<Self>])
+        + SwiftTLA._ownedMemberClaims(\Self.`loops`, named: "loops")
+        + SwiftTLA._ownedMemberClaims(\Self.`paths`, named: "paths")
+    }
+
+    @_documentation(visibility: internal)
+    public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
+        SwiftTLA._ownedMemberFinished(self.`loops`) && SwiftTLA._ownedMemberFinished(self.`paths`)
+    }
+
+    @_documentation(visibility: internal)
     public typealias _Input = Machine.Action
 
     @_documentation(visibility: internal)
@@ -3595,7 +3612,7 @@ struct TemporalCheck {
         #else
         let _build = "release"
         #endif
-        return ("189428e5f1714aca10959c8eaa148b8c2576613a5916c1296c62056b4af86627", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairLoopSearch.self, PathSearch.self])
+        return ("d0794cf34ed9a6c8b71ecd4a862a4afb4c3989de26fcca4e57a6aa9790e90ddb", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairLoopSearch.self, PathSearch.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

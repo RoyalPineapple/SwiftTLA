@@ -2724,6 +2724,28 @@ struct ArrivalReview {
     }
 
     @_documentation(visibility: internal)
+    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
+        ([SwiftTLA._LinkedClaim("admitsOnlyNewIncludedStates", .invariant, holds: {
+                        $0.`admitsOnlyNewIncludedStates`
+                    }),
+                SwiftTLA._LinkedClaim("retainsOnlyKnownStates", .invariant, holds: {
+                        $0.`retainsOnlyKnownStates`
+                    }),
+                SwiftTLA._LinkedClaim("reviewsOnlyInClaims", .invariant, holds: {
+                        $0.`reviewsOnlyInClaims`
+                    }),
+                SwiftTLA._LinkedClaim("probesOnlyWithAView", .invariant, holds: {
+                        $0.`probesOnlyWithAView`
+                    })] as [SwiftTLA._LinkedClaim<Self>])
+        + SwiftTLA._ownedMemberClaims(\Self.`review`, named: "review")
+    }
+
+    @_documentation(visibility: internal)
+    public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
+        SwiftTLA._ownedMemberFinished(self.`review`)
+    }
+
+    @_documentation(visibility: internal)
     public typealias _Input = Machine.Action
 
     @_documentation(visibility: internal)
@@ -2974,7 +2996,7 @@ struct ArrivalReview {
         #else
         let _build = "release"
         #endif
-        return ("d5b995f51631c1106dd8d7c9c7711e9a03e37fa13371886d5fa2a9c45383f6a2", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
+        return ("9566a8a4eea12ae9e681dde8add5b634c219f0745430f9ade997881c5e39d94d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

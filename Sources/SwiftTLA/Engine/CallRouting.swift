@@ -1494,6 +1494,38 @@ struct CallRouting {
     }
 
     @_documentation(visibility: internal)
+    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
+        ([SwiftTLA._LinkedClaim("firstWaitsForItsCall", .invariant, holds: {
+                        $0.`firstWaitsForItsCall`
+                    }),
+                SwiftTLA._LinkedClaim("secondWaitsForItsCall", .invariant, holds: {
+                        $0.`secondWaitsForItsCall`
+                    }),
+                SwiftTLA._LinkedClaim("firstGetsItsResult", .invariant, holds: {
+                        $0.`firstGetsItsResult`
+                    }),
+                SwiftTLA._LinkedClaim("secondGetsItsResult", .invariant, holds: {
+                        $0.`secondGetsItsResult`
+                    }),
+                SwiftTLA._LinkedClaim("onlyOneWinner", .invariant, holds: {
+                        $0.`onlyOneWinner`
+                    }),
+                SwiftTLA._LinkedClaim("bounded", .invariant, holds: {
+                        $0.`bounded`
+                    }),
+                SwiftTLA._LinkedClaim("retiredInFlight", .reachable, holds: {
+                        $0.`retiredInFlight`
+                    })] as [SwiftTLA._LinkedClaim<Self>])
+        + SwiftTLA._ownedMemberClaims(\Self.`first`, named: "first")
+        + SwiftTLA._ownedMemberClaims(\Self.`second`, named: "second")
+    }
+
+    @_documentation(visibility: internal)
+    public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
+        SwiftTLA._ownedMemberFinished(self.`first`) && SwiftTLA._ownedMemberFinished(self.`second`)
+    }
+
+    @_documentation(visibility: internal)
     public typealias _Input = Machine.Action
 
     @_documentation(visibility: internal)
@@ -1682,7 +1714,7 @@ struct CallRouting {
         #else
         let _build = "release"
         #endif
-        return ("4d80da4723954794bdc16f6824adba13ef21c30d887c2ceff326e25ff8752a58", _build, [CallSlot.self, CallSlot.self])
+        return ("ab868ebdbb9d09a99bedf6e7eac9e0c41c3367404988f513b912bd82934e064a", _build, [CallSlot.self, CallSlot.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
