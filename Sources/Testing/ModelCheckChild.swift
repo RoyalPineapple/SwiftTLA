@@ -567,6 +567,35 @@ private func tracedSearch<Machine: StateMachine>(
     }
 }
 
+/// Runs the author's `@Assumption` getters of an assumption-only model, writes the `CheckReport` on standard output and
+/// ends the process. Before each getter runs it writes which one, so a trap in it is reported as a crash in that
+/// assumption. `#check` calls it inside the child.
+@_documentation(visibility: internal)
+public func _runAssumptionsInChild(
+    named model: String, assumptions names: [String], _ evaluate: @escaping @Sendable () throws -> AssumptionEvaluation
+) -> Never {
+    do {
+        try TraceEvent.setup(CheckSetup(claims: names, claimsLeftOut: [], constraints: [], fairness: nil).json()).write()
+        let evaluation = try AssumptionPrints.$willEvaluate.withValue({ TraceEvent.assumption($0).write() }) {
+            try evaluate()
+        }
+        // The assumptions run in order until one is false; the ones after it did not run.
+        let ran = evaluation.assumptionsEvaluated
+        let failed = evaluation.satisfied ? nil : ran - 1
+        let claims = Dictionary(uniqueKeysWithValues: names.enumerated().map { index, name in
+            (name, index >= ran ? CheckReport.ClaimResult.undetermined : index == failed ? .violated : .held)
+        })
+        let outcome: CheckReport.Outcome = failed.map { .violated(names[$0]) } ?? .held
+        let report = CheckReport(model: model, outcome: outcome, claims: claims, claimsLeftOut: [], constraintsApplied: [],
+                                 fairnessAssumed: [], maximumStates: 0, distinctStates: 0, transitions: 0, depth: 0,
+                                 trace: nil, witnesses: [:])
+        try writeUnbuffered(ReportOutput.text(report), to: 1)
+        finishChild(.reported)
+    } catch {
+        finishChild(.failed, message: "\(model) could not be checked: \(error)")
+    }
+}
+
 /// What the traced child knows of the check before it searches: the claims it checks and leaves out, the constraints,
 /// and the fairness once the starting states are built.
 struct CheckSetup: Codable, Equatable {

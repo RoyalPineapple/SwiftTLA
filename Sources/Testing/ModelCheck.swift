@@ -83,6 +83,19 @@ public macro check<Model: SystemMemberModel, Spec: SystemSpecification>(
 ) -> CheckReport = #externalMacro(module: "SwiftTLAModelPluginMacro", type: "CheckMacro")
     where Model.Machine == SystemMachine<Spec>
 
+/// Checks an assumption-only model: one with settings and `@Assumption` properties but no state or steps. The check
+/// runs the author's own getters, in declaration order, with the configuration given, as the app's Swift would run
+/// them. An assumption that is false fails the check; a Swift trap in one, such as a range whose lower bound is above
+/// its upper bound, is a crash in that assumption. Without a configuration the model has none.
+@discardableResult @freestanding(expression)
+public macro check<Model: AssumptionModel>(_ model: Model.Type) -> CheckReport =
+    #externalMacro(module: "SwiftTLAModelPluginMacro", type: "AssumptionCheckMacro")
+
+/// Checks an assumption-only model with one configuration. See `#check(_:)` for an assumption-only model.
+@discardableResult @freestanding(expression)
+public macro check<Model: AssumptionModel>(_ model: Model.Type, configuration: Model.Configuration) -> CheckReport =
+    #externalMacro(module: "SwiftTLAModelPluginMacro", type: "AssumptionCheckMacro")
+
 /// Hands the report on. `#check` wraps its expansion in this call, so a test that only wants the check to pass can
 /// write `try await #check(Model.self)` without using the report.
 @_documentation(visibility: internal)

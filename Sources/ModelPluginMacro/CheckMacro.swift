@@ -141,7 +141,7 @@ public struct CheckMacro: ExpressionMacro {
     }
 
     /// The `#check` itself, so that an issue points at the line the author wrote and not into this expansion.
-    private static func location(of node: some FreestandingMacroExpansionSyntax, in context: some MacroExpansionContext) -> String {
+    static func location(of node: some FreestandingMacroExpansionSyntax, in context: some MacroExpansionContext) -> String {
         guard let id = context.location(of: node, at: .afterLeadingTrivia, filePathMode: .fileID),
               let path = context.location(of: node, at: .afterLeadingTrivia, filePathMode: .filePath) else {
             return "fileID: #fileID, filePath: #filePath, line: #line, column: #column"
@@ -153,4 +153,44 @@ public struct CheckMacro: ExpressionMacro {
 struct CheckMacroError: Error, CustomStringConvertible {
     let description: String
     init(_ description: String) { self.description = description }
+}
+
+/// `#check(Model.self)` for an assumption-only model: the child process runs the author's `@Assumption` getters and
+/// writes their report. When it dies by a signal, a second child runs them again and names each before it runs, so the
+/// crash report says which assumption trapped.
+public struct AssumptionCheckMacro: ExpressionMacro {
+    public static func expansion(
+        of node: some FreestandingMacroExpansionSyntax, in context: some MacroExpansionContext
+    ) throws -> ExprSyntax {
+        guard let first = node.arguments.first, first.label == nil,
+              let metatype = first.expression.as(MemberAccessExprSyntax.self),
+              metatype.declName.baseName.text == "self", let base = metatype.base else {
+            throw CheckMacroError("Name the model as `Model.self`: the child process can name a type but not a value.")
+        }
+        let model = base.trimmedDescription
+        let configuration = node.arguments.dropFirst().first.map { "configuration: " + $0.expression.trimmedDescription } ?? ""
+        let name = StringLiteralExprSyntax(content: model).description
+        let place = CheckMacro.location(of: node, in: context)
+        let child = "SwiftTLATesting._runAssumptionsInChild(named: \(name), assumptions: \(model)._assumptionNames) "
+            + "{ try \(model).evaluateAssumptions(\(configuration)) }"
+        let source = """
+            SwiftTLATesting._checkReport({ () async throws(SwiftTLATesting.CheckReportUnavailable) -> SwiftTLATesting.CheckReport in
+                #if os(macOS) || os(Linux)
+                return try await SwiftTLATesting._checkModel(named: \(name), failing: [], maximumStates: 0, location: .init(\(place)),
+                    gateRecorded: \(model)._swiftTLAGateRecorded, checking: {
+                    await #expect(processExitsWith: .failure, observing: [\\.standardOutputContent, \\.standardErrorContent]) {
+                        \(child)
+                    }
+                }, recovering: { nil }, tracing: {
+                    await #expect(processExitsWith: .failure, observing: [\\.standardErrorContent]) {
+                        \(child)
+                    }
+                })
+                #else
+                return try SwiftTLATesting._recordUnsupportedModelCheck(named: \(name), \(place))
+                #endif
+            }())
+            """
+        return "\(raw: source)"
+    }
 }

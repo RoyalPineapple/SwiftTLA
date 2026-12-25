@@ -129,15 +129,12 @@ struct NativeClaimBindingTests {
         #expect(throws: CompilationDiagnostic.self) { try generated(reordered) }
     }
 
-    @Test func statelessAssumptionsStillHaveLoweredExpressions() throws {
+    @Test func statelessAssumptionsBindTheirGetters() throws {
         let declaration = try fixtureDeclaration(of: "EvenCapacity", in: "StructCheckingClauseFixtures.swift")
         let model = try ModelSourceCompiler.parseForExpansion(declaration).model
         let assumptions = model.program.behavior.assumptions
         try #require(assumptions.count == 2)
-        for clause in assumptions {
-            let query = try #require(clause.loweredQuery)
-            #expect(query.expression.resultType == .bool)
-        }
+        #expect(assumptions.allSatisfy { $0.loweredQuery == nil })
         var emitter = SwiftEmitter(model: model)
         let source = try emitter.assumptionMembers().map(\.description).joined(separator: "\n")
         #expect(source.contains("evaluateAssumptions"))

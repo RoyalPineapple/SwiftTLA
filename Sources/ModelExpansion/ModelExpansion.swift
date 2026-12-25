@@ -598,17 +598,18 @@ extension ModelExpansion {
         guard let declaration = try? AuthoredSwiftSource.complete(original),
               (try? ModelSourceCompiler.requireStructAuthoring(declaration)) != nil else { return [] }
         let systemMember = protocols.contains { $0.trimmedDescription.split(separator: ".").last == "SystemMemberModel" }
+        let assumptionModel = protocols.contains { $0.trimmedDescription.split(separator: ".").last == "AssumptionModel" }
         return try expandModelExtensions(attachedTo: declaration, providingExtensionsOf: type, conforming: !protocols.isEmpty,
-            systemMember: systemMember)
+            systemMember: systemMember, assumptionModel: assumptionModel)
     }
 
     /// The model's conformance, when `conforming` (Swift asks for none the type already has), and the initializer the
     /// machine loads a state into the author's struct with. `systemMember` says that the macro declares the conformance
     /// `SystemMemberModel`, which a model that a system can hold then gets: a macro of a plugin that does not declare
-    /// it gives none.
+    /// it gives none. `assumptionModel` says the same of `AssumptionModel`, which an assumption-only model gets.
     package static func expandModelExtensions(
         attachedTo declaration: some DeclGroupSyntax, providingExtensionsOf type: some TypeSyntaxProtocol,
-        conforming: Bool = true, systemMember: Bool = false
+        conforming: Bool = true, systemMember: Bool = false, assumptionModel: Bool = false
     ) throws -> [ExtensionDeclSyntax] {
         // A wired model is a member of other models: its machine is its `Interleaving`. Its own part's machine loads
         // the author's struct like a model's of `@Action` steps.
@@ -651,11 +652,33 @@ extension ModelExpansion {
         let checked = Gate.check(declaration: model)
         guard checked.diagnostics.isEmpty else { return [] }
         let storage = Gate.NativeStorage(model, checked: checked)
-        guard storage.hasMachine else { return [] }
+        guard storage.hasMachine else { return try assumptionExtensions(of: model, type: type, conforming: assumptionModel) }
         let extensions = [try loadingExtension(of: type, members: [loadingInitializer(storage)])]
         guard conforming else { return extensions }
         let member = systemMember && !ModelSourceCompiler.isParameterlessRefinementTarget(model) ? ", SwiftTLA.SystemMemberModel" : ""
         return [try ExtensionDeclSyntax("extension \(type): SwiftTLA.ModelDefinition\(raw: member) {}")] + extensions
+    }
+
+    /// An assumption-only model: its conformance, and the initializer its check loads the author's struct with from a
+    /// configuration, setting each field from the generated configuration without running the author's `init`.
+    private static func assumptionExtensions(
+        of model: StructDeclSyntax, type: some TypeSyntaxProtocol, conforming: Bool
+    ) throws -> [ExtensionDeclSyntax] {
+        let assumption = Gate.CheckingRole.assumption.rawValue
+        let assumes = model.memberBlock.members.contains { member in
+            member.decl.as(VariableDeclSyntax.self)?.attributes.contains {
+                $0.as(AttributeSyntax.self)?.attributeName.trimmedDescription.split(separator: ".").last.map(String.init) == assumption
+            } == true
+        }
+        guard assumes else { return [] }
+        let settings = model.memberBlock.members.compactMap(Gate.StoredProperty.init).filter(\.setting)
+        let assignments = settings.map { "self.`\($0.name)` = try SwiftTLA._assumedSetting(_swiftTLAConfiguration.`\($0.name)`)" }
+        let loader = settings.isEmpty
+            ? "fileprivate init(_swiftTLAAssuming _: Void) {}"
+            : "fileprivate init(_swiftTLAAssuming _swiftTLAConfiguration: Configuration) throws {\n"
+                + assignments.joined(separator: "\n") + "\n}"
+        let conformance = conforming ? [try ExtensionDeclSyntax("extension \(type): SwiftTLA.AssumptionModel {}")] : []
+        return conformance + [try loadingExtension(of: type, members: [loader])]
     }
 
     /// The extension of the author's struct with the loading initializer and the methods that return each `@In` domain.
