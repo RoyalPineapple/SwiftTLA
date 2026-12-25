@@ -4,8 +4,8 @@ import SwiftTLAMacros
 /// Two lamps, and the author's own `==` looks at the first alone.
 @TLAModel
 struct HalfComparedLamps {
-    var hall = false
-    var porch = false
+    private(set) var hall = false
+    private(set) var porch = false
 
     @Action mutating func flipHall() { hall = !hall }
     @Action mutating func flipPorch() { porch = !porch }

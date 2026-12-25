@@ -9,11 +9,11 @@ import Testing
 struct StructStateComparisonTests {
     @Test("a small model, a model with outputs and the largest single engine model")
     func compare() throws {
-        try row("PublicActionVerdict", try PublicActionVerdict.Machine.makeMachine(), runs: 2_000,
+        try row("PublicActionVerdict", try SwiftTLAEngineModels.PublicActionVerdict.Machine.makeMachine(), runs: 2_000,
                 model: { try $0._systemModel() }, successors: { try $0.successors() }, key: { AnyHashable($0.snapshot) })
-        try row("ClaimResolution", try ClaimResolution.Machine.makeMachine(), runs: 2_000,
+        try row("ClaimResolution", try SwiftTLAEngineModels.ClaimResolution.Machine.makeMachine(), runs: 2_000,
                 model: { try $0._systemModel() }, successors: { try $0.successors() }, key: { AnyHashable($0.snapshot) })
-        try row("ExplorationControl", try ExplorationControl.Machine.makeMachine(configuration: .init(budget: 3)), runs: 20,
+        try row("ExplorationControl", try SwiftTLAEngineModels.ExplorationControl.Machine.makeMachine(configuration: SwiftTLAEngineModels.ExplorationControl.Configuration(budget: 3)), runs: 20,
                 model: { try $0._systemModel() }, successors: { try $0.successors() }, key: { AnyHashable($0.snapshot) })
     }
 
