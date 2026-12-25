@@ -7,14 +7,20 @@ import SwiftTLAMacros
 
 @TLAName("DieHarder") @TLAModel
 package struct DieHarderModel {
-    @TLAName("Jug") package let jugs: Set<String>
+    /// The jugs of the published configurations and the port's three-jug check, spelled as upstream's strings.
+    package enum Jug: String, CaseIterable, Sendable {
+        case j1, j2, cup, flask, pot
+        case small = "small_OF_JUG", big = "big_OF_JUG"
+    }
+
+    @TLAName("Jug") package let jugs: Set<Jug>
     @TLAName("Capacity")
-    package let capacities: TotalMap<String, Int>
+    package let capacities: TotalMap<Jug, Int>
     @TLAName("Goal") package let goal: Int
 
-    private(set) package var contents: TotalMap<String, Int>
+    private(set) package var contents: TotalMap<Jug, Int>
 
-    init(jugs: Set<String>, capacities: TotalMap<String, Int>, goal: Int) {
+    init(jugs: Set<Jug>, capacities: TotalMap<Jug, Int>, goal: Int) {
         self.jugs = jugs
         self.capacities = capacities
         self.goal = goal
@@ -25,15 +31,15 @@ package struct DieHarderModel {
         Set(capacities.keys) == jugs && goal >= 0 && jugs.allSatisfy { jug in capacities[jug] > 0 }
     }
 
-    @TLAName("FillJug") @Action mutating func fillJug(@In(\Self.jugs) j: String) {
+    @TLAName("FillJug") @Action mutating func fillJug(@In(\Self.jugs) j: Jug) {
         contents[j] = capacities[j]
     }
 
-    @TLAName("EmptyJug") @Action mutating func emptyJug(@In(\Self.jugs) j: String) {
+    @TLAName("EmptyJug") @Action mutating func emptyJug(@In(\Self.jugs) j: Jug) {
         contents[j] = 0
     }
 
-    @TLAName("JugToJug") @Action mutating func jugToJug(@In(\Self.jugs) j: String, @In(\Self.jugs) k: String) throws {
+    @TLAName("JugToJug") @Action mutating func jugToJug(@In(\Self.jugs) j: Jug, @In(\Self.jugs) k: Jug) throws {
         try #when(j != k)
         if contents[j] < capacities[k] - contents[k] {
             let amountPoured = contents[j]
