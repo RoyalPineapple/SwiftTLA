@@ -38,14 +38,18 @@ struct _ModelRun<Model: _LinkedModel, Machine: LiveMachine> {
     var model: Model
 
     /// Whether no turn of the model can move now: each is tried on a copy. A turn that writes a collection answers that
-    /// it ran without comparing (`memberInPlaceTurn`), so a turn that ran is a move only when it said something or the
-    /// stored state differs.
+    /// it ran without comparing (`memberInPlaceTurn`), so a turn that ran is a move only when it read a reply, said
+    /// something or the stored state differs.
     func isQuiet(_ turns: [Model._Turn], store: (Model) throws -> Machine) throws -> Bool {
+        // A turn tried on a copy reads a reply under no turn's number, so taking another turn never uses it up.
+        let services = ServiceCalls.current
+        services?.reading(0)
         var here: Machine.Snapshot?
         for turn in turns {
+            let read = services?.answersRead
             var copy = model
             guard copy._take(turn) else { continue }
-            if !copy._said.isEmpty { return false }
+            if !copy._said.isEmpty || services?.answersRead != read { return false }
             let now = try here ?? store(model).snapshot
             here = now
             if try store(copy).snapshot != now { return false }
