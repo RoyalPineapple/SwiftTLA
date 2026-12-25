@@ -178,6 +178,12 @@ final class ServiceCalls: Sendable {
     @TaskLocal static var current: ServiceCalls?
 
     private let state = Locked(State())
+    /// The app's gateway, for the requests a step asks in place. Nil in a check and for a model with no services.
+    let gateway: (any Sendable)?
+
+    init(gateway: (any Sendable)? = nil) {
+        self.gateway = gateway
+    }
 
     func answer<Answer: Sendable>(site: String, _ call: @escaping @Sendable (any Sendable) async -> Answer) throws -> Answer {
         try state.withLock { state in
@@ -246,4 +252,46 @@ extension CheckableModel {
     /// service calls are built.
     @_documentation(visibility: internal)
     public typealias _SwiftTLAHoldable = Void
+
+    /// The services a model asks, itself and through its members. A model with `@Service` properties or members
+    /// declares its own; any other needs none.
+    public typealias Services = Sendable
+}
+
+// A request answered in place: a requirement of the service's protocol without `async`.
+//
+//     protocol Library: Sendable { func isOpen() -> Bool }
+//     @Service var library: any Library
+//     @Action mutating func visit() { if library.isOpen() { visits += 1 } }
+//
+// The step calls it as Swift calls any method, and the reply is part of the same step. A check reads the call as a
+// choice of every reply, as `#oneOf` is. An app's gateway answers it directly, on the model's own field for it.
+
+/// The gateway of the run taking a step, as the model's `Services`: what a struct loaded for the run connects to, and
+/// what a request answered in place asks when its struct was rebuilt during the run. Nil in a check.
+@_documentation(visibility: internal)
+public func _inPlaceGateway<Services>(_: Services.Type) -> Services? {
+    ServiceCalls.current?.gateway as? Services
+}
+
+/// A request answered in place, in a check: any of `replies`, each a successor of the step.
+@_documentation(visibility: internal)
+public func _inPlaceRequest<Reply: Sendable>(_ replies: [Reply]) -> Reply {
+    guard let script = ChoiceScript.current, script.picker == nil else {
+        // An app runs the request on its gateway; a reply picked at random would be one the service never gave.
+        preconditionFailure("A request answered in place runs on the app's gateway, and this model has none here.")
+    }
+    // `replies` lists the cases of the reply's type, so it is never empty, and the choice never refuses.
+    guard let reply = try? script.choose(from: replies) else {
+        preconditionFailure("A request answered in place has a reply to give.")
+    }
+    return reply
+}
+
+/// A request answered in place that replies with nothing, in a check: it changes nothing the check sees.
+@_documentation(visibility: internal)
+public func _inPlaceRequest() {
+    guard ChoiceScript.current?.picker == nil else {
+        preconditionFailure("A request answered in place runs on the app's gateway, and this model has none here.")
+    }
 }

@@ -492,12 +492,13 @@ extension SwiftEmitter {
             return InPlaceTurn(method: name, turn: turn, picks: picks, pends: pends, stutter: .still)
         }
         // A turn that writes is compared field by field: only plain values, since keeping a collection's old value
-        // would copy its buffer on the write. Any other turn that may stutter runs on a copy, which the run compares.
+        // would copy its buffer on the write. A turn that writes a collection still runs in place and counts as a step:
+        // a run that only stutters on it reaches the step guard, whose quiet test compares the whole state.
         guard let written = authored.writtenFields[name] else { return nil }
         var fields: [String] = []
         for label in written.sorted() {
-            guard authored.emptyValues[label] == nil,
-                  let field = model.api.variables.first(where: { $0.argumentLabel == label }) else { return nil }
+            guard let field = model.api.variables.first(where: { $0.argumentLabel == label }) else { return nil }
+            guard authored.emptyValues[label] == nil else { return InPlaceTurn(method: name, turn: turn, picks: picks) }
             fields.append(field.swiftIdentifier)
         }
         return InPlaceTurn(method: name, turn: turn, picks: picks, pends: pends, stutter: .compare(fields))

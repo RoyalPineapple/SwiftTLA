@@ -23,6 +23,7 @@ struct ServiceGraphTests {
             ("ServiceLock", try count(ServiceLock.Machine.makeMachine()), 4, 4),
             ("FailingPayment", try count(FailingPayment.Machine.makeMachine()), 12, 16),
             ("FailingRefund", try count(FailingRefund.Machine.makeMachine()), 43, 78),
+            ("LibraryVisit", try count(LibraryVisit.Machine.makeMachine()), 7, 10),
         ]
         for (name, counted, states, edges) in found {
             let got = try #require(counted, "\(name)")

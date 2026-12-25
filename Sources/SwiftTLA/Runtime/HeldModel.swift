@@ -37,12 +37,24 @@ public func _runOnModel<Machine: LiveMachine, Author>(
 struct _ModelRun<Model: _LinkedModel, Machine: LiveMachine> {
     var model: Model
 
-    /// Whether no turn of the model can run now: each is tried on a copy.
-    func isQuiet(_ turns: [Model._Turn]) -> Bool {
-        !turns.contains { turn in
+    /// Whether no turn of the model can move now: each is tried on a copy. A turn that writes a collection answers that
+    /// it ran without comparing (`memberInPlaceTurn`), so a turn that ran is a move only when it read a reply, said
+    /// something or the stored state differs.
+    func isQuiet(_ turns: [Model._Turn], store: (Model) throws -> Machine) throws -> Bool {
+        // A turn tried on a copy reads a reply under no turn's number, so taking another turn never uses it up.
+        let services = ServiceCalls.current
+        services?.reading(0)
+        var here: Machine.Snapshot?
+        for turn in turns {
+            let read = services?.answersRead
             var copy = model
-            return copy._take(turn)
+            guard copy._take(turn) else { continue }
+            if !copy._said.isEmpty || services?.answersRead != read { return false }
+            let now = try here ?? store(model).snapshot
+            here = now
+            if try store(copy).snapshot != now { return false }
         }
+        return true
     }
 
     mutating func run(_ machine: inout Machine, input: Model._Input?, everyStep: Bool, guarded: Bool, committed: inout Int,
@@ -99,7 +111,7 @@ struct _ModelRun<Model: _LinkedModel, Machine: LiveMachine> {
             running: while true {
                 // At the budget the run stops before taking another step, so the steps it took stand and no more.
                 if !SystemScheduling.continuesRun(taken: taken, guarded: guarded) {
-                    if isQuiet(turns) { return }
+                    if try isQuiet(turns, store: store) { return }
                     machine = try last ?? store(model)
                     throw MachineRunError.stillRunning(steps: taken)
                 }
@@ -124,7 +136,7 @@ struct _ModelRun<Model: _LinkedModel, Machine: LiveMachine> {
         if let input {
             // A holder takes an input only once its members are idle (`_inputsWaitForIdle`), as at its start: its turns
             // run first, until none can, and the input after them, as the check also allows.
-            if Model._inputsWaitForIdle, !isQuiet(turns) { try runTurns() }
+            if Model._inputsWaitForIdle, try !isQuiet(turns, store: store) { try runTurns() }
             guard try taking({ $0._apply(input) }) else {
                 // An input that says no stores nothing: the struct it may have written before a member said no is
                 // dropped, never stored or undone (such a step is a compile error). The machine stays at the last

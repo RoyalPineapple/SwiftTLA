@@ -1850,6 +1850,23 @@ struct BipartiteMatching {
             _at = _turn ? _ControlLocation.location1 : _ControlLocation.location4
             _model._swiftTLAPosition = Self._authoredPosition(_at)
             return true
+            case 2:
+                guard case .location1 = _at else {
+                return false
+            }
+                var _model = try Self._authoredModel(_execution, configuration: configuration)
+                _execution = Snapshot(state: State(partner: [], owner: [], seen: [], from: [], via: [], cursor: [], root: _model.root, current: _model.current, candidate: _model.candidate, walker: _model.walker, gift: _model.gift, failed: _model.failed), _value_pc_12: _at)
+                defer {
+                _execution = Snapshot(state: State(partner: _model.partner, owner: _model.owner, seen: _model.seen, from: _model.from, via: _model.via, cursor: _model.cursor, root: _model.root, current: _model.current, candidate: _model.candidate, walker: _model.walker, gift: _model.gift, failed: _model.failed), _value_pc_12: _at)
+            }
+                var _turn = false
+            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`scan`())
+                }) else {
+                return false
+            }
+            _at = _turn ? _ControlLocation.location1 : _ControlLocation.location2
+                _model._swiftTLAPosition = Self._authoredPosition(_at)
+                return true
             case 3:
                 guard case .location2 = _at else {
                 return false
@@ -1865,6 +1882,23 @@ struct BipartiteMatching {
                 return false
             }
             _at = _turn ? _ControlLocation.location3 : _ControlLocation.location4
+                _model._swiftTLAPosition = Self._authoredPosition(_at)
+                return true
+            case 4:
+                guard case .location3 = _at else {
+                return false
+            }
+                var _model = try Self._authoredModel(_execution, configuration: configuration)
+                _execution = Snapshot(state: State(partner: [], owner: [], seen: [], from: [], via: [], cursor: [], root: _model.root, current: _model.current, candidate: _model.candidate, walker: _model.walker, gift: _model.gift, failed: _model.failed), _value_pc_12: _at)
+                defer {
+                _execution = Snapshot(state: State(partner: _model.partner, owner: _model.owner, seen: _model.seen, from: _model.from, via: _model.via, cursor: _model.cursor, root: _model.root, current: _model.current, candidate: _model.candidate, walker: _model.walker, gift: _model.gift, failed: _model.failed), _value_pc_12: _at)
+            }
+                var _turn = false
+            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`augment`())
+                }) else {
+                return false
+            }
+            _at = _turn ? _ControlLocation.location3 : _ControlLocation.location0
                 _model._swiftTLAPosition = Self._authoredPosition(_at)
                 return true
             default:
@@ -1888,6 +1922,19 @@ struct BipartiteMatching {
             _at = _turn ? _ControlLocation.location1 : _ControlLocation.location4
             _model._swiftTLAPosition = Self._authoredPosition(_at)
             return true
+            case 2:
+                guard _model._swiftTLAPosition == Self._authoredPosition(.location1) else {
+                    return false
+                }
+                var _at = _ControlLocation.location1
+                var _turn = false
+            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`scan`())
+                }) else {
+                return false
+            }
+            _at = _turn ? _ControlLocation.location1 : _ControlLocation.location2
+                _model._swiftTLAPosition = Self._authoredPosition(_at)
+                return true
             case 3:
                 guard _model._swiftTLAPosition == Self._authoredPosition(.location2) else {
                     return false
@@ -1899,6 +1946,19 @@ struct BipartiteMatching {
                 return false
             }
             _at = _turn ? _ControlLocation.location3 : _ControlLocation.location4
+                _model._swiftTLAPosition = Self._authoredPosition(_at)
+                return true
+            case 4:
+                guard _model._swiftTLAPosition == Self._authoredPosition(.location3) else {
+                    return false
+                }
+                var _at = _ControlLocation.location3
+                var _turn = false
+            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`augment`())
+                }) else {
+                return false
+            }
+            _at = _turn ? _ControlLocation.location3 : _ControlLocation.location0
                 _model._swiftTLAPosition = Self._authoredPosition(_at)
                 return true
             default:
@@ -2140,7 +2200,7 @@ struct BipartiteMatching {
         #else
         let _build = "release"
         #endif
-        return ("1936ba1dbb8321ed454c7079082fce8ce8ba163ac5e660b6ff24242dc54ca60c", _build, [])
+        return ("0f4a74206ef2990325f31ba7e5d170d6a48d69c82c4c3a24a2df1d2b37775f0a", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

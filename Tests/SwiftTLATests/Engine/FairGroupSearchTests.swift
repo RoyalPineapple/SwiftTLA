@@ -157,7 +157,8 @@ struct FairGroupSearchTests {
                             #expect(copies.first?.requests.isEmpty == true)
                             #expect(copies.first?.machine.snapshot == held.snapshot)
                         case false?:
-                            #expect(copies.isEmpty)
+                            // Refused, or stuttered: no checked step moves.
+                            #expect(copies.allSatisfy { $0.requests.isEmpty && $0.machine.snapshot == machine.snapshot })
                             #expect(held.snapshot == machine.snapshot)
                         case nil:
                             break

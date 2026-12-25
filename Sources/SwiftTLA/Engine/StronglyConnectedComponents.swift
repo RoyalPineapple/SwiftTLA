@@ -1844,6 +1844,23 @@ package struct StronglyConnectedComponents {
             _at = _turn ? _ControlLocation.location1 : _ControlLocation.location2
             _model._swiftTLAPosition = Self._authoredPosition(_at)
             return true
+            case 2:
+                guard case .location1 = _at else {
+                return false
+            }
+                var _model = try Self._authoredModel(_execution, configuration: configuration)
+                _execution = Snapshot(state: State(index: [], lowlink: [], component: [], parent: [], cursor: [], stack: [], top: _model.top, discovered: _model.discovered, components: _model.components, root: _model.root, current: _model.current, candidate: _model.candidate), _value_pc_12: _at)
+                defer {
+                _execution = Snapshot(state: State(index: _model.index, lowlink: _model.lowlink, component: _model.component, parent: _model.parent, cursor: _model.cursor, stack: _model.stack, top: _model.top, discovered: _model.discovered, components: _model.components, root: _model.root, current: _model.current, candidate: _model.candidate), _value_pc_12: _at)
+            }
+                var _turn = false
+            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`walk`())
+                }) else {
+                return false
+            }
+            _at = _turn ? _ControlLocation.location1 : _ControlLocation.location0
+                _model._swiftTLAPosition = Self._authoredPosition(_at)
+                return true
             default:
                 return nil
             }
@@ -1865,6 +1882,19 @@ package struct StronglyConnectedComponents {
             _at = _turn ? _ControlLocation.location1 : _ControlLocation.location2
             _model._swiftTLAPosition = Self._authoredPosition(_at)
             return true
+            case 2:
+                guard _model._swiftTLAPosition == Self._authoredPosition(.location1) else {
+                    return false
+                }
+                var _at = _ControlLocation.location1
+                var _turn = false
+            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`walk`())
+                }) else {
+                return false
+            }
+            _at = _turn ? _ControlLocation.location1 : _ControlLocation.location0
+                _model._swiftTLAPosition = Self._authoredPosition(_at)
+                return true
             default:
                 return nil
             }
@@ -2159,7 +2189,7 @@ package struct StronglyConnectedComponents {
         #else
         let _build = "release"
         #endif
-        return ("9342b64aa1e9aa5839d8a2647ca2720389a74e4328a0544e312488fec4af1775", _build, [])
+        return ("358abb7fa68cc1a61e7416c3c14b7f805e5db79864b4de4830256a842dccd90a", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

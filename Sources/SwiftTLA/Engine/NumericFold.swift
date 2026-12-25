@@ -1307,8 +1307,8 @@ package struct NumericFold {
         public mutating func _systemTakeInPlace(_ number: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType? {
             var _at = _execution._value_pc_5
             switch number {
-            case 2:
-            guard case .location1 = _at else {
+            case 1:
+            guard case .location0 = _at else {
                 return false
             }
             var _model = try Self._authoredModel(_execution, configuration: configuration)
@@ -1316,7 +1316,24 @@ package struct NumericFold {
             defer {
                 _execution = Snapshot(state: State(negative: _model.negative, nonnegative: _model.nonnegative, total: _model.total, accumulated: _model.accumulated, overflow: _model.overflow), _value_pc_5: _at)
             }
-            let _was0 = _model.accumulated
+            var _turn = false
+            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`cancel`())
+                }) else {
+                return false
+            }
+            _at = _turn ? _ControlLocation.location0 : _ControlLocation.location1
+            _model._swiftTLAPosition = Self._authoredPosition(_at)
+            return true
+            case 2:
+                guard case .location1 = _at else {
+                return false
+            }
+                var _model = try Self._authoredModel(_execution, configuration: configuration)
+                _execution = Snapshot(state: State(negative: [], nonnegative: [], total: _model.total, accumulated: _model.accumulated, overflow: _model.overflow), _value_pc_5: _at)
+                defer {
+                _execution = Snapshot(state: State(negative: _model.negative, nonnegative: _model.nonnegative, total: _model.total, accumulated: _model.accumulated, overflow: _model.overflow), _value_pc_5: _at)
+            }
+                let _was0 = _model.accumulated
             let _was1 = _model.overflow
             let _was2 = _model.total
             var _turn = false
@@ -1328,8 +1345,8 @@ package struct NumericFold {
             if case .location1 = _at, _model.accumulated == _was0, _model.overflow == _was1, _model.total == _was2 {
                 return false
             }
-            _model._swiftTLAPosition = Self._authoredPosition(_at)
-            return true
+                _model._swiftTLAPosition = Self._authoredPosition(_at)
+                return true
             default:
                 return nil
             }
@@ -1338,12 +1355,25 @@ package struct NumericFold {
         public static func _authoredTurn(_ number: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout NumericFold)
             throws -> SwiftTLA.TLAValue.BooleanLiteralType? {
             switch number {
-            case 2:
-            guard _model._swiftTLAPosition == Self._authoredPosition(.location1) else {
+            case 1:
+            guard _model._swiftTLAPosition == Self._authoredPosition(.location0) else {
                 return false
             }
-            var _at = _ControlLocation.location1
-            let _was0 = _model.accumulated
+            var _at = _ControlLocation.location0
+            var _turn = false
+            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`cancel`())
+                }) else {
+                return false
+            }
+            _at = _turn ? _ControlLocation.location0 : _ControlLocation.location1
+            _model._swiftTLAPosition = Self._authoredPosition(_at)
+            return true
+            case 2:
+                guard _model._swiftTLAPosition == Self._authoredPosition(.location1) else {
+                    return false
+                }
+                var _at = _ControlLocation.location1
+                let _was0 = _model.accumulated
             let _was1 = _model.overflow
             let _was2 = _model.total
             var _turn = false
@@ -1355,8 +1385,8 @@ package struct NumericFold {
             if case .location1 = _at, _model.accumulated == _was0, _model.overflow == _was1, _model.total == _was2 {
                 return false
             }
-            _model._swiftTLAPosition = Self._authoredPosition(_at)
-            return true
+                _model._swiftTLAPosition = Self._authoredPosition(_at)
+                return true
             default:
                 return nil
             }
@@ -1567,7 +1597,7 @@ package struct NumericFold {
         #else
         let _build = "release"
         #endif
-        return ("8521d2f204b8799b51622de4298c032ad1e71db505fea11866b88321968b66a6", _build, [])
+        return ("b12f6f7bb5408b3c9d212232e54bed76f24814ac5efb3fe07a5ea73d8710e5a3", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

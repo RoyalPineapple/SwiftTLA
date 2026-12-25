@@ -49,7 +49,7 @@ extension SwiftEmitter {
     func inPlaceInputs() -> [String] {
         let inPlace = model.surface.authoredStruct?.inPlaceSteps ?? []
         let picking = model.surface.authoredStruct?.pickingSteps ?? []
-        guard !inPlace.isEmpty || !picking.isEmpty, model.authoredHeader?.serviceNeeds.isEmpty != false else { return [] }
+        guard !inPlace.isEmpty || !picking.isEmpty, model.authoredHeader?.awaitsServices != true else { return [] }
         return model.api.actions.compactMap { action -> String? in
             guard let method = authoredMethod(of: action.compiledAction), method.turn == nil,
                   inPlace.contains(method.name) || picking.contains(method.name) else { return nil }
@@ -118,16 +118,24 @@ extension SwiftEmitter {
                 """
         }
         let keeps = model.effectsType == nil ? "" : "_next._swiftTLAOutputs = _model._swiftTLAOutputs\n"
-        // The run loop drives the struct through the one model protocol (`_runOnModel`); a struct that is not one runs
-        // the other way.
-        let running = model.api.actions.isEmpty || model.authoredHeader?.serviceNeeds.isEmpty == false ? "" : """
+        // The run loop drives the struct through the one model protocol (`_runOnModel`), a model that awaits a service
+        // too: its turns read their answers from the run's `ServiceCalls`. The struct a run loads asks the app's gateway
+        // for its requests answered in place, which the run carries too.
+        let loaded = model.authoredHeader?.servicesAnswerInPlace == true ? """
+            try { () throws -> \(type) in
+                var _model = try _systemModel()
+                if let _gateway = SwiftTLA._inPlaceGateway((any \(type).Services).self) { _model._swiftTLAConnect(_gateway) }
+                return _model
+            }()
+            """ : "try _systemModel()"
+        let running = model.api.actions.isEmpty ? "" : """
             @_documentation(visibility: internal)
             public mutating func _liveRunOnModel(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                                  guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                                  committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                                  deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                 try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, guarded: _guarded, committed: &_committed,
-                                         loaded: try _systemModel(), store: { Self._heldMachine($0) }, deliver: _deliver)
+                                         loaded: \(loaded), store: { Self._heldMachine($0) }, deliver: _deliver)
             }
             """
         return """

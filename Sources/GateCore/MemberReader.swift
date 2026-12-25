@@ -306,13 +306,29 @@ extension StmtReader {
         guard held.copies == nil else {
             throw expressions.refuse(call, "Call a copy's action through its id: `\(held.name)[id]?.\(Self.method(of: call))()`.")
         }
-        return try invoke(call, access, on: held, &scope)
+        return try invoke(call, access, on: held, &scope).statements
+    }
+
+    /// `let id = try ledger.admit(arrival)`: an owned member's action that returns a value, carried into the holder's
+    /// step, then its value, read in the holder's scope after the member's body. Nil when `value` is not such a call.
+    func memberValue(_ value: ExprSyntax, _ scope: inout Scope) throws(Refusal) -> (statements: [Stmt], value: Expr)? {
+        var expression = value
+        if let attempt = expression.as(TryExprSyntax.self), attempt.questionOrExclamationMark == nil { expression = attempt.expression }
+        guard let call = expression.as(FunctionCallExprSyntax.self), let access = call.calledExpression.as(MemberAccessExprSyntax.self),
+              let held = held(call, scope), held.copies == nil, held.queues == nil,
+              let (action, _) = held.member.input(named: access.declName.baseName.text) else { return nil }
+        guard action.result != nil else {
+            throw expressions.refuse(call, "`\(access.declName.baseName.text)` returns nothing: call it as a statement.")
+        }
+        let made = try invoke(call, access, on: held, &scope)
+        guard let result = made.value else { return nil }
+        return (made.statements, result)
     }
 
     /// The caller evaluates every argument in its own scope. The callee's
     /// parameter names must not shadow the next argument or a later statement.
     private func invoke(_ call: FunctionCallExprSyntax, _ access: MemberAccessExprSyntax, on held: Held,
-                        _ scope: inout Scope) throws(Refusal) -> [Stmt] {
+                        _ scope: inout Scope) throws(Refusal) -> (statements: [Stmt], value: Expr?) {
         let method = access.declName.baseName.text
         guard let (action, labels) = held.member.input(named: method) else {
             throw expressions.refuse(access.declName, "`\(method)` is not an `@Action` of `\(held.member.model.name.swift)`.")
@@ -336,7 +352,9 @@ extension StmtReader {
             statements.append(.local(id, value, at))
             arguments.append(id)
         }
-        return statements + (try carry(action, of: held, arguments: arguments, &scope))
+        // A value the action returns is read after its body, in its own scope, carried into the holder's.
+        let carried = try carry(action, of: held, arguments: arguments, returning: action.result.map { [$0] } ?? [], &scope)
+        return (statements + carried.statements, carried.values.first)
     }
 
     /// A new id starts with two empty queues. An insertion for a live id leaves both queues alone.
@@ -439,7 +457,7 @@ extension StmtReader {
                 }
                 return [.local(id, key, at)] + wait + [.branch(present, then: sent, else: [], at)]
             }
-            let body = try invoke(call, access, on: held, &inner)
+            let body = try invoke(call, access, on: held, &inner).statements
             let present: Expr
             do throws(Expr.Malformed) {
                 let whole = Expr.field(held.field, held.fieldType, at: at)
@@ -749,6 +767,7 @@ extension StmtReader {
             case .assertion(let test, let at): result.append(.assertion(test.moved(move), at))
             case .when(let test, let at): result.append(.when(test.moved(move), at))
             case .pick(let id, let values, let at): result.append(.pick(move.local(id), values.moved(move), at))
+            case .request(let id, let values, let at): result.append(.request(id.map(move.local), values?.moved(move), at))
             case .local(let id, let value, let at): result.append(.local(move.local(id), value.moved(move), at))
             case .send(let role, let message, let at):
                 guard let door = held.bindings[role] else {
@@ -957,6 +976,9 @@ extension Stmt {
             case .local(let id, let value, _), .pick(let id, let value, _):
                 result.append(id)
                 expression(value)
+            case .request(let id, let replies, _):
+                if let id { result.append(id) }
+                replies.map(expression)
             case .branch(let test, let then, let otherwise, _):
                 expression(test)
                 result += locals(in: then) + locals(in: otherwise)
@@ -974,7 +996,7 @@ extension Stmt {
             switch statement {
             case .assign(let field, _, _): result.insert(field)
             case .branch(_, let then, let otherwise, _): result.formUnion(assigned(in: then).union(assigned(in: otherwise)))
-            case .when, .assertion, .local, .pick, .send: break
+            case .when, .assertion, .local, .pick, .request, .send: break
             }
         }
         return result
