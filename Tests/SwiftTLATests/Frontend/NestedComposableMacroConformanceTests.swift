@@ -98,7 +98,7 @@ struct NestedComposableMacroConformanceTests {
         let build = try buildExternalConsumer("InvalidModelStoredState")
 
         #expect(build.status != 0)
-        #expect(build.output.contains("unregistered Swift type MutableReferenceState"))
+        #expect(build.output.contains("`MutableReferenceState` is not declared inside this model"))
     }
 
     @Test("@TLAName on a model rejects a dynamic module name")
