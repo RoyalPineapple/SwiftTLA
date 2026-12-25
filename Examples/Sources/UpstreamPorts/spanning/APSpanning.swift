@@ -10,21 +10,27 @@ package struct APSpanningModel {
         case send, report, idle
     }
 
-    package struct Message: Hashable, Sendable {
-        package let sender: String
-        package let receiver: String
+    /// A process: upstream's Apalache strings, including its `NoPrnt` value, and the port's own checks.
+    package enum Process: String, CaseIterable, Sendable {
+        case p1 = "p1_OF_PROC", p2 = "p2_OF_PROC", p3 = "p3_OF_PROC", noParent = "noprnt_OF_PROC"
+        case east, west, hub, left, right, unset
     }
 
-    @TLAName("Proc") package let processes: Set<String>
-    @TLAName("NoPrnt") package let noParent: String
-    package let root: String
-    package let neighbors: TotalMap<String, Set<String>>
+    package struct Message: Hashable, Sendable {
+        package let sender: Process
+        package let receiver: Process
+    }
 
-    @TLAName("prnt") private(set) package var parent: TotalMap<String, String>
-    @TLAName("rpt") private(set) package var reported: TotalMap<String, Bool>
+    @TLAName("Proc") package let processes: Set<Process>
+    @TLAName("NoPrnt") package let noParent: Process
+    package let root: Process
+    package let neighbors: TotalMap<Process, Set<Process>>
+
+    @TLAName("prnt") private(set) package var parent: TotalMap<Process, Process>
+    @TLAName("rpt") private(set) package var reported: TotalMap<Process, Bool>
     @TLAName("msg") private(set) package var messages: Set<Message> = []
 
-    init(processes: Set<String>, noParent: String, root: String, neighbors: TotalMap<String, Set<String>>) {
+    init(processes: Set<Process>, noParent: Process, root: Process, neighbors: TotalMap<Process, Set<Process>>) {
         self.processes = processes
         self.noParent = noParent
         self.root = root

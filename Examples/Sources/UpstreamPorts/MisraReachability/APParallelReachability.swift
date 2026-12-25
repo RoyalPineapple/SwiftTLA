@@ -5,28 +5,37 @@ import SwiftTLAMacros
 
 @TLAName("APParReach") @TLAModel
 package struct APParallelReachabilityModel {
-    @TLAName("Nodes") package let nodes: Set<String>
-    @TLAName("Procs") package let workers: Set<String>
-    @TLAName("Root") package let root: String
+    /// A graph node: upstream's Apalache strings, and the port's two-node check.
+    package enum Node: String, CaseIterable, Sendable {
+        case n1 = "n1_OF_NODE", n2 = "n2_OF_NODE", n3 = "n3_OF_NODE"
+        case start, end
+    }
+    /// A worker: upstream's Apalache strings, and the port's one-worker check.
+    package enum Worker: String, CaseIterable, Sendable {
+        case p1 = "p1_OF_PROC", p2 = "p2_OF_PROC"
+        case worker
+    }
+
+    @TLAName("Nodes") package let nodes: Set<Node>
+    @TLAName("Procs") package let workers: Set<Worker>
+    @TLAName("Root") package let root: Node
     @TLAName("Succ")
-    package let successors: TotalMap<String, Set<String>>
+    package let successors: TotalMap<Node, Set<Node>>
 
-    private(set) package var marked: Set<String> = []
-    @TLAName("vroot") private(set) package var frontier: Set<String>
-    @TLAName("u") private(set) package var current: TotalMap<String, String>
-    @TLAName("toVroot") private(set) package var pending: TotalMap<String, Set<String>>
+    private(set) package var marked: Set<Node> = []
+    @TLAName("vroot") private(set) package var frontier: Set<Node>
+    @TLAName("u") private(set) package var current: TotalMap<Worker, Node>
+    @TLAName("toVroot") private(set) package var pending: TotalMap<Worker, Set<Node>>
 
-    init(nodes: Set<String>, workers: Set<String>, root: String, successors: TotalMap<String, Set<String>>) {
+    init(nodes: Set<Node>, workers: Set<Worker>, root: Node, successors: TotalMap<Node, Set<Node>>) {
         self.nodes = nodes
         self.workers = workers
         self.root = root
         self.successors = successors
         frontier = Set([root])
         current = TotalMap(keys: workers, repeating: root)
-        pending = TotalMap(keys: workers, repeating: Set<String>())
+        pending = TotalMap(keys: workers, repeating: Set<Node>())
     }
-
-    var allFinished: Bool { workers.allSatisfy { worker in position[worker] == .finished } }
 
     @Assumption var validPopulation: Bool { nodes.contains(root) && !workers.isEmpty }
     @Assumption var validSuccessors: Bool {
@@ -34,7 +43,7 @@ package struct APParallelReachabilityModel {
     }
 
     @TLAName("p") @Process
-    private static func p(@In(\Self.workers) id: String) async throws {
+    private static func p(@In(\Self.workers) id: Worker) async throws {
         while try await claimFrontierNode(id) {
             if try await markOrRemoveNode(id) {
                 try await publishNextSuccessor(id)
@@ -42,7 +51,7 @@ package struct APParallelReachabilityModel {
         }
     }
 
-    @TLAName("a") @Step private mutating func claimFrontierNode(_ id: String) throws -> Bool {
+    @TLAName("a") @Step private mutating func claimFrontierNode(_ id: Worker) throws -> Bool {
         if frontier.isEmpty {
             return false
         } else {
@@ -53,7 +62,7 @@ package struct APParallelReachabilityModel {
         }
     }
 
-    @TLAName("b") @Step private mutating func markOrRemoveNode(_ id: String) -> Bool {
+    @TLAName("b") @Step private mutating func markOrRemoveNode(_ id: Worker) -> Bool {
         let node = current[id]
         if marked.contains(node) {
             frontier.remove(node)
@@ -65,7 +74,7 @@ package struct APParallelReachabilityModel {
         }
     }
 
-    @TLAName("c") @Step private mutating func publishNextSuccessor(_ id: String) throws -> Progress<Void> {
+    @TLAName("c") @Step private mutating func publishNextSuccessor(_ id: Worker) throws -> Progress<Void> {
         let outstanding = pending[id]
         if outstanding.isEmpty {
             return .completed()

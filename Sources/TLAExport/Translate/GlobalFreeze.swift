@@ -28,8 +28,8 @@ extension Translator {
         for (index, field) in selection.fields.enumerated() {
             guard let position = model.fields.firstIndex(where: { $0.name.swift == field.source }),
                   names.fields[position].text == field.formal,
-                  let map = model.fields[position].type.mapTypes, map.key == .string, map.value == .int else {
-                throw ExportDefect("Expected a [String: Int] or TotalMap<String, Int> state field for global freeze")
+                  let map = model.fields[position].type.mapTypes, map.value == .int else {
+                throw ExportDefect("Expected a dictionary or TotalMap state field with Int values for global freeze")
             }
             let slot = TLA.int(index + 2)
             declarations.append(.assume(.call(set, [slot, .int(0)])))

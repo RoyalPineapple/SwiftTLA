@@ -131,7 +131,7 @@ struct TypedFormalAssemblyTests {
 
     @Test("A substitution spelling with trailing trivia is not one expression")
     func rejectsOpaqueSubstitutionTrivia() {
-        #expect(throws: TLASyntaxAssemblyError.self) { try TLAExpressionSource.parsed("1 \\* keep  spacing") }
+        #expect(ExprSyntax.parsed("1 \\* keep  spacing") == nil)
     }
 
     @Test("External CFG directives retain trivia between typed directives")

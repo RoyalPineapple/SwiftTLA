@@ -80,6 +80,9 @@ struct DeliTests {
         #expect(report.outcome == .violated("lineEmpties"))
         let last = try #require(report.trace?.steps.last?.state)
         #expect(last["nextTicket"] != last["nowServing"])
+        // `serve` stays possible while the customer waits and is never taken: the report says to mark it fair.
+        #expect(report.trace?.alwaysPossible.contains("serve") == true)
+        #expect(report.description.contains("`serve` stays possible here and is never taken. If it is sure to happen, mark it `@Fair`."))
     }
 
     @Test("when the counter never ignores a waiting customer, nobody waits forever")
