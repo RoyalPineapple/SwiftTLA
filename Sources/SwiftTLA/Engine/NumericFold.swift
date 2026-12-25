@@ -267,7 +267,7 @@ package struct NumericFold {
         try SwiftTLA._when(_swiftTLAPosition == .finished, "The process has not finished")
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning, SwiftTLA._HeldFields {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning {
         public typealias State = NumericFold.State
         public typealias Action = NumericFold.Action
         public typealias Configuration = NumericFold.Configuration
@@ -1390,10 +1390,6 @@ package struct NumericFold {
             false
         }
         @_documentation(visibility: internal)
-        public func _heldSame(as _other: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            _execution == _other._execution
-        }
-        @_documentation(visibility: internal)
         public mutating func _liveRunHeld(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                           committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                           deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1586,7 +1582,7 @@ package struct NumericFold {
         #else
         let _build = "release"
         #endif
-        return ("37fb9d5f4426ff2233f3ad7d02fc7dad6152c54c4b2438e41041f4e0159cfbad", _build, [])
+        return ("cc99c07c28cf75ddb9ebb45349fa259266d8e0e41a560d177636bda3694a4f59", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

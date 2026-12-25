@@ -227,7 +227,7 @@ package struct LinkedPartition {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning, SwiftTLA._HeldFields {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning {
         public typealias State = LinkedPartition.State
         public typealias Action = LinkedPartition.Action
         public typealias Configuration = LinkedPartition.Configuration
@@ -1047,10 +1047,6 @@ package struct LinkedPartition {
             false
         }
         @_documentation(visibility: internal)
-        public func _heldSame(as _other: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            _execution == _other._execution
-        }
-        @_documentation(visibility: internal)
         public mutating func _liveRunHeld(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                           committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                           deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1483,7 +1479,7 @@ package struct LinkedPartition {
         #else
         let _build = "release"
         #endif
-        return ("240dc3aff0c5f52e472b1e01906e460eceb60b2363c78abc9a50f76eb11d1599", _build, [])
+        return ("7a44974bd6fb3b3d6ca37eb41e0c32f3b98abf7cd8ae4e35880076c52eaef7cb", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

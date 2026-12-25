@@ -270,7 +270,7 @@ package struct WitnessSelection {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning, SwiftTLA._HeldFields {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning {
         public typealias State = WitnessSelection.State
         public typealias Action = WitnessSelection.Action
         public typealias Configuration = WitnessSelection.Configuration
@@ -1059,10 +1059,6 @@ package struct WitnessSelection {
             false
         }
         @_documentation(visibility: internal)
-        public func _heldSame(as _other: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            _execution == _other._execution
-        }
-        @_documentation(visibility: internal)
         public mutating func _liveRunHeld(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                           committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                           deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1317,7 +1313,7 @@ package struct WitnessSelection {
         #else
         let _build = "release"
         #endif
-        return ("4bbb759af468a59b237e5a6590b12ea41fa2bbd6c2001ad79843150296f92626", _build, [])
+        return ("55b070fb5ecc72bee7e0fe984879130cb8cc343c9f4ca269fd27351ad3cc699d", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

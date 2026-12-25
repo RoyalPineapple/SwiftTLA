@@ -185,7 +185,7 @@ struct ClaimResolution {
     /// actions (`_systemRequesting`). A trace names the holder's method that took each output by it.
     var _swiftTLARequester: SwiftTLA.TLAValue.IntegerLiteralType = 0
 
-    public struct Machine: SwiftTLA.PublicDispatchMachine, SwiftTLA.UnconfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.UnconfiguredSystemMemberMachine, SwiftTLA._HeldRunning, SwiftTLA._HeldFields {
+    public struct Machine: SwiftTLA.PublicDispatchMachine, SwiftTLA.UnconfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.UnconfiguredSystemMemberMachine, SwiftTLA._HeldRunning {
         public typealias State = ClaimResolution.State
         public typealias Action = ClaimResolution.Action
         public typealias Effects = ClaimResolution.Effects
@@ -934,10 +934,6 @@ struct ClaimResolution {
             !_model._swiftTLAOutputs._said.isEmpty
         }
         @_documentation(visibility: internal)
-        public func _heldSame(as _other: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            _execution == _other._execution
-        }
-        @_documentation(visibility: internal)
         public mutating func _liveRunHeld(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                           committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                           deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1075,7 +1071,7 @@ struct ClaimResolution {
         #else
         let _build = "release"
         #endif
-        return ("dbdcb10c1a59ba91e8cc35ef8686ebb051b978a177d760f0e2a7c086bcbc6d71", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("9c0eb76a6f97b84c1379dd438257ab7a41ba6f3318b69af53b861d0aaa577e77", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

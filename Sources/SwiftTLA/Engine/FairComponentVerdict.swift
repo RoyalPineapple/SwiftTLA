@@ -377,7 +377,7 @@ package struct FairComponentVerdict {
         try SwiftTLA._when(_swiftTLAPosition == .finished, "The process has not finished")
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning, SwiftTLA._HeldFields {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning {
         public typealias State = FairComponentVerdict.State
         public typealias Action = FairComponentVerdict.Action
         public typealias Configuration = FairComponentVerdict.Configuration
@@ -1607,10 +1607,6 @@ package struct FairComponentVerdict {
             false
         }
         @_documentation(visibility: internal)
-        public func _heldSame(as _other: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            _execution == _other._execution
-        }
-        @_documentation(visibility: internal)
         public mutating func _liveRunHeld(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                           committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                           deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1863,7 +1859,7 @@ package struct FairComponentVerdict {
         #else
         let _build = "release"
         #endif
-        return ("1c8700285a545ae003a1a9f2bf73b7947f167ac0c3150e1664b88e2b86376c89", _build, [])
+        return ("b0a7438d88d9d271ade2ec1a335596cbc62f95e65c51242b85660b2336733d27", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

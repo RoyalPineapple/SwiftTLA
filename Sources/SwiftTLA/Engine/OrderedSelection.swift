@@ -181,7 +181,7 @@ package struct OrderedSelection {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning, SwiftTLA._HeldFields {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning {
         public typealias State = OrderedSelection.State
         public typealias Action = OrderedSelection.Action
         public typealias Configuration = OrderedSelection.Configuration
@@ -891,10 +891,6 @@ package struct OrderedSelection {
             false
         }
         @_documentation(visibility: internal)
-        public func _heldSame(as _other: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            _execution == _other._execution
-        }
-        @_documentation(visibility: internal)
         public mutating func _liveRunHeld(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                           committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                           deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1121,7 +1117,7 @@ package struct OrderedSelection {
         #else
         let _build = "release"
         #endif
-        return ("d099392ecf86b2f5138bb41c8ba29a0740a3e45fa104e7393a75ea85d5d0974c", _build, [])
+        return ("540b0f1c8e77a68214c4f57357df0e40367565a1e9d8fa6a0ff1ac032d14a1db", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -431,7 +431,7 @@ struct BipartiteMatching {
         try SwiftTLA._when(_swiftTLAPosition == .finished, "The process has not finished")
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning, SwiftTLA._HeldFields {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning {
         public typealias State = BipartiteMatching.State
         public typealias Action = BipartiteMatching.Action
         public typealias Configuration = BipartiteMatching.Configuration
@@ -1976,10 +1976,6 @@ struct BipartiteMatching {
             false
         }
         @_documentation(visibility: internal)
-        public func _heldSame(as _other: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            _execution == _other._execution
-        }
-        @_documentation(visibility: internal)
         public mutating func _liveRunHeld(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                           committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                           deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -2201,7 +2197,7 @@ struct BipartiteMatching {
         #else
         let _build = "release"
         #endif
-        return ("0a09bf470c8132e795ffa196d21111b478e225b7818db60c20b8a432cc56a3bc", _build, [])
+        return ("13748fdbd1dbd4a7bb0874359efe746519c8f41e83635212c98b26594c744cb2", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

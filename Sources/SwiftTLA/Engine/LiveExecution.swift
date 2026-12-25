@@ -399,7 +399,7 @@ package struct LiveExecution {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning, SwiftTLA._HeldFields {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning {
         public typealias State = LiveExecution.State
         public typealias Action = LiveExecution.Action
         public typealias Configuration = LiveExecution.Configuration
@@ -1336,10 +1336,6 @@ package struct LiveExecution {
             false
         }
         @_documentation(visibility: internal)
-        public func _heldSame(as _other: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            _execution == _other._execution
-        }
-        @_documentation(visibility: internal)
         public mutating func _liveRunHeld(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                           committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                           deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1661,7 +1657,7 @@ package struct LiveExecution {
         #else
         let _build = "release"
         #endif
-        return ("2ecd2239ea183845a2ad9369690cf6f1764c467f8f9f758e89ea2556eaa78f80", _build, [])
+        return ("1fb55f44ddf0f8cc1bccedfa1b36f203bcc2d3d81a627f8a5929107a11c854c8", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

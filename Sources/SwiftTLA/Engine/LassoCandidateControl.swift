@@ -424,7 +424,7 @@ package struct LassoCandidateControl {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning, SwiftTLA._HeldFields {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning {
         public typealias State = LassoCandidateControl.State
         public typealias Action = LassoCandidateControl.Action
         public typealias Configuration = LassoCandidateControl.Configuration
@@ -1728,10 +1728,6 @@ package struct LassoCandidateControl {
             false
         }
         @_documentation(visibility: internal)
-        public func _heldSame(as _other: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            _execution == _other._execution
-        }
-        @_documentation(visibility: internal)
         public mutating func _liveRunHeld(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                           committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                           deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -2119,7 +2115,7 @@ package struct LassoCandidateControl {
         #else
         let _build = "release"
         #endif
-        return ("8569e706c207d2acc1a339fc4c606c7b6b86b84e25d29fd71e7001cdcd1a2db2", _build, [])
+        return ("99267e733e9d160ac8227ebd649f60b92153cd346cd9fa5b83de0059fff7936e", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

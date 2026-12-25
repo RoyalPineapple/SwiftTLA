@@ -681,7 +681,7 @@ package struct FairCycleSearch {
         try SwiftTLA._when(_swiftTLAPosition == .finished, "The process has not finished")
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning, SwiftTLA._HeldFields {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning {
         public typealias State = FairCycleSearch.State
         public typealias Action = FairCycleSearch.Action
         public typealias Configuration = FairCycleSearch.Configuration
@@ -2473,10 +2473,6 @@ package struct FairCycleSearch {
             false
         }
         @_documentation(visibility: internal)
-        public func _heldSame(as _other: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            _execution == _other._execution
-        }
-        @_documentation(visibility: internal)
         public mutating func _liveRunHeld(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                           committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                           deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -2786,7 +2782,7 @@ package struct FairCycleSearch {
         #else
         let _build = "release"
         #endif
-        return ("e45a8eae8e3b063e099fb7b890953d153426290dfa1e5f7f0dd4f09d5e3f136a", _build, [])
+        return ("1ee8b313fc47ef17ab49372de36a8bbb8487edb65062b6dfddb2cbf5830425ca", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

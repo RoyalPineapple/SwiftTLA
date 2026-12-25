@@ -192,7 +192,7 @@ package struct GlobalFreezePolicy {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning, SwiftTLA._HeldFields {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning {
         public typealias State = GlobalFreezePolicy.State
         public typealias Action = GlobalFreezePolicy.Action
         public typealias Configuration = GlobalFreezePolicy.Configuration
@@ -926,10 +926,6 @@ package struct GlobalFreezePolicy {
             false
         }
         @_documentation(visibility: internal)
-        public func _heldSame(as _other: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            _execution == _other._execution
-        }
-        @_documentation(visibility: internal)
         public mutating func _liveRunHeld(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                           committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                           deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1181,7 +1177,7 @@ package struct GlobalFreezePolicy {
         #else
         let _build = "release"
         #endif
-        return ("a2cd039366d7651d0a08ed1bc0e176d1c7787f327dc8a838368acb7edba8e7c1", _build, [])
+        return ("c7b12bb33a295eb051ba016818bee7c2753e119331682c35f3721a89728e714f", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -387,7 +387,7 @@ package struct DependencyOrder {
         try SwiftTLA._when(_swiftTLAPosition == .finished, "The process has not finished")
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning, SwiftTLA._HeldFields {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning {
         public typealias State = DependencyOrder.State
         public typealias Action = DependencyOrder.Action
         public typealias Configuration = DependencyOrder.Configuration
@@ -1856,10 +1856,6 @@ package struct DependencyOrder {
             false
         }
         @_documentation(visibility: internal)
-        public func _heldSame(as _other: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            _execution == _other._execution
-        }
-        @_documentation(visibility: internal)
         public mutating func _liveRunHeld(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                           committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                           deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -2084,7 +2080,7 @@ package struct DependencyOrder {
         #else
         let _build = "release"
         #endif
-        return ("9fe921465ca8d88d36f65d69497731294f098e03a4cdb3ec5ef72f587c0ab540", _build, [])
+        return ("861bfadf7c132df46901ea772ad9a556be24c59e90367fbbe9d36297d91d9983", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

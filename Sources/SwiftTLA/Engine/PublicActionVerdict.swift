@@ -237,7 +237,7 @@ package struct PublicActionVerdict {
         }
     }
 
-    public struct Machine: SwiftTLA.PublicDispatchMachine, SwiftTLA.UnconfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.UnconfiguredSystemMemberMachine, SwiftTLA._HeldRunning, SwiftTLA._HeldFields {
+    public struct Machine: SwiftTLA.PublicDispatchMachine, SwiftTLA.UnconfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.UnconfiguredSystemMemberMachine, SwiftTLA._HeldRunning {
         public typealias State = PublicActionVerdict.State
         public typealias Action = PublicActionVerdict.Action
         public enum Property: Hashable, CaseIterable, Sendable {
@@ -1061,10 +1061,6 @@ package struct PublicActionVerdict {
             false
         }
         @_documentation(visibility: internal)
-        public func _heldSame(as _other: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            _execution == _other._execution
-        }
-        @_documentation(visibility: internal)
         public mutating func _liveRunHeld(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                           committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                           deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1395,7 +1391,7 @@ package struct PublicActionVerdict {
         #else
         let _build = "release"
         #endif
-        return ("3a3baea73ab2cdbca3b9f0e62903e04344f164ae7236dc7a7868952c5fce564b", _build, [])
+        return ("a897f3956d2d6b66cf0effd1975473a031ca985b70897f315078f30826b02b11", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

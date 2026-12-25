@@ -364,7 +364,7 @@ package struct TemporalEvidence {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning, SwiftTLA._HeldFields {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning {
         public typealias State = TemporalEvidence.State
         public typealias Action = TemporalEvidence.Action
         public typealias Configuration = TemporalEvidence.Configuration
@@ -1206,10 +1206,6 @@ package struct TemporalEvidence {
             false
         }
         @_documentation(visibility: internal)
-        public func _heldSame(as _other: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            _execution == _other._execution
-        }
-        @_documentation(visibility: internal)
         public mutating func _liveRunHeld(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                           committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                           deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1571,7 +1567,7 @@ package struct TemporalEvidence {
         #else
         let _build = "release"
         #endif
-        return ("b06f54499221a0af965fe8d46f521ced317847bb258845fd7ed192432e8011bf", _build, [])
+        return ("f58f45dbb94d277ea032da299b00788a4d903c3cf4427a3bf5ec4ccc64e69d07", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

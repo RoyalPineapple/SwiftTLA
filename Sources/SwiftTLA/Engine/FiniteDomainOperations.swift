@@ -417,7 +417,7 @@ package struct FiniteDomainOperations {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning, SwiftTLA._HeldFields {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning {
         public typealias State = FiniteDomainOperations.State
         public typealias Action = FiniteDomainOperations.Action
         public typealias Configuration = FiniteDomainOperations.Configuration
@@ -1421,10 +1421,6 @@ package struct FiniteDomainOperations {
             false
         }
         @_documentation(visibility: internal)
-        public func _heldSame(as _other: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            _execution == _other._execution
-        }
-        @_documentation(visibility: internal)
         public mutating func _liveRunHeld(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                           committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                           deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1780,7 +1776,7 @@ package struct FiniteDomainOperations {
         #else
         let _build = "release"
         #endif
-        return ("bcfbef4cf573bdf6fef301cae63b2ef544701a66c4aa805e09ae17f8c7e5d1dc", _build, [])
+        return ("624922e0714743e0c758a07c19d670f2949e65a370e140041d2047fad17222c3", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
