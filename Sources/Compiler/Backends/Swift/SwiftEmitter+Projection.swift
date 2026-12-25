@@ -84,9 +84,12 @@ extension SwiftEmitter {
     ) throws -> [DeclSyntax] {
         guard model.isSystemMember, heldStored() != nil else { return [] }
         let counter = authoredProcesses.count == 1 ? counter(of: 0)?.id : nil
+        let kept = keptFields() ?? []
         func read(_ id: VariableID, _ model: String) throws -> String {
             if let field = stateMemberNames[id] { return try nativeStateValue(id, from: "\(model).\(field)") }
             if id == counter { return "Self._authoredLocation(\(model)._swiftTLAPosition)" }
+            // A value the process keeps between its turns is stored on the struct in the machine's representation.
+            if let stored = kept.first(where: { $0.variable == id }) { return "\(model).\(stored.property)" }
             return self.model.effectsType == nil ? "[SwiftTLA.TransitionEffectObservation]()"
                 : "\(model)._swiftTLAOutputs._said.map(type(of: \(model)._swiftTLAOutputs)._observation)"
         }
