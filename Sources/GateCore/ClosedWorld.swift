@@ -103,6 +103,10 @@ struct ClosedWorld {
         all.walk(tree)
         aliases = all.found
         if moduleNames.isEmpty { moduleNames = all.names }
+        importsUnreadModule = tree.statements.contains { item in
+            guard let path = item.item.as(ImportDeclSyntax.self)?.path.first?.name.text else { return false }
+            return path != "Swift" && !Self.modules.contains(path) && !libraries.contains(path)
+        }
         // Every model in a successful module check needs a record. Never silently omit a
         // declaration the top-level reader cannot see, including one hidden by #if.
         for mark in all.models {
@@ -196,25 +200,85 @@ struct ClosedWorld {
         return nil
     }
 
-    /// The first conformance in `type` that is not known to be free of identity, through attributes, `Swift.`,
-    /// compositions, the module's aliases and the protocols the module declares.
+    /// The first conformance in `type` that is not known to be free of identity, through attributes, compositions, the
+    /// module's aliases and the protocols the module declares. A name the module declares means that declaration, even
+    /// one spelled like an allowed protocol; an allowed name stands for the standard protocol only where nothing else
+    /// can declare it: written `Swift.Name`, or in a file that imports no module the gate does not read.
     private func conformanceWithIdentity(in type: TypeSyntax, _ seen: Set<String> = []) -> String? {
         if let attributed = type.as(AttributedTypeSyntax.self) { return conformanceWithIdentity(in: attributed.baseType, seen) }
         if type.is(SuppressedTypeSyntax.self) { return nil }
         if let composition = type.as(CompositionTypeSyntax.self) {
             return composition.elements.lazy.compactMap { conformanceWithIdentity(in: $0.type, seen) }.first
         }
-        let name: String
-        if let plain = type.as(IdentifierTypeSyntax.self) {
-            name = plain.name.spelling
-        } else if let member = type.as(MemberTypeSyntax.self), member.baseType.as(IdentifierTypeSyntax.self)?.name.spelling == "Swift" {
-            name = member.name.spelling
-        } else {
-            return type.trimmedDescription
+        if let member = type.as(MemberTypeSyntax.self), member.baseType.as(IdentifierTypeSyntax.self)?.name.spelling == "Swift" {
+            let name = member.name.spelling
+            return Self.identityFreeConformances.contains(name) ? nil : name
         }
-        if Self.identityFreeConformances.contains(name) { return nil }
-        guard !seen.contains(name), let targets = moduleNames[name] else { return name }
-        return targets.lazy.compactMap { conformanceWithIdentity(in: $0, seen.union([name])) }.first
+        guard let name = type.as(IdentifierTypeSyntax.self)?.name.spelling else { return type.trimmedDescription }
+        if let targets = moduleNames[name] {
+            guard !seen.contains(name) else { return name }
+            return targets.lazy.compactMap { conformanceWithIdentity(in: $0, seen.union([name])) }.first
+        }
+        return Self.identityFreeConformances.contains(name) && !importsUnreadModule ? nil : name
+    }
+
+    /// Whether the file imports a module whose declarations the gate does not read, which can declare any name.
+    private var importsUnreadModule = false
+
+    /// The value types whose values a check compares: what the module's models name, and what those types name in
+    /// turn. `nil` reads every type so.
+    var compared: Set<String>?
+
+    /// The names the module's models reach: every name written in a model, and every name written in a type, protocol or
+    /// extension that a reached name declares. Reading names, not types, can only reach more than the check compares.
+    static func compared(in trees: [SourceFileSyntax], modelNames: Set<String>) -> Set<String> {
+        final class Types: SyntaxVisitor {
+            var models: [Syntax] = []
+            var declared: [String: [Syntax]] = [:]
+            var modelNames: Set<String> = []
+            override func visit(_ node: StructDeclSyntax) -> SyntaxVisitorContinueKind {
+                if Gate.modelAttribute(in: node, names: modelNames) != nil { models.append(Syntax(node)) }
+                declared[node.name.spelling, default: []].append(Syntax(node))
+                return .visitChildren
+            }
+            override func visit(_ node: EnumDeclSyntax) -> SyntaxVisitorContinueKind {
+                declared[node.name.spelling, default: []].append(Syntax(node))
+                return .visitChildren
+            }
+            override func visit(_ node: ProtocolDeclSyntax) -> SyntaxVisitorContinueKind {
+                declared[node.name.spelling, default: []].append(Syntax(node))
+                return .visitChildren
+            }
+            override func visit(_ node: TypeAliasDeclSyntax) -> SyntaxVisitorContinueKind {
+                declared[node.name.spelling, default: []].append(Syntax(node))
+                return .visitChildren
+            }
+            override func visit(_ node: ExtensionDeclSyntax) -> SyntaxVisitorContinueKind {
+                let type = node.extendedType
+                let last = type.as(MemberTypeSyntax.self)?.name.spelling ?? type.as(IdentifierTypeSyntax.self)?.name.spelling
+                if let last { declared[last, default: []].append(Syntax(node)) }
+                return .visitChildren
+            }
+        }
+        let types = Types(viewMode: .sourceAccurate)
+        types.modelNames = modelNames
+        for tree in trees { types.walk(tree) }
+        var reached: Set<String> = []
+        var waiting = types.models
+        while let next = waiting.popLast() {
+            for token in next.tokens(viewMode: .sourceAccurate) {
+                guard case .identifier = token.tokenKind, reached.insert(token.spelling).inserted else { continue }
+                waiting += types.declared[token.spelling] ?? []
+            }
+        }
+        return reached
+    }
+
+    /// Whether the check can compare values of the type `name` (the last part of a qualified name).
+    private func isCompared(_ name: String) -> Bool {
+        guard let compared else { return true }
+        let last = name.split(separator: ".").last.map { String($0).filter { $0 != "`" } } ?? name
+        return compared.contains(last)
     }
 
     private mutating func scan(_ node: some SyntaxProtocol, inExtension: Bool) {
@@ -266,7 +330,7 @@ struct ClosedWorld {
             } else if !named {
                 refuse(extended.extendedType, "An extension names the type it extends, in the subset.")
             } else {
-                for inherited in extended.inheritanceClause?.inheritedTypes ?? [] {
+                for inherited in extended.inheritanceClause?.inheritedTypes ?? [] where isCompared(name) {
                     guard let reached = conformanceWithIdentity(in: inherited.type) else { continue }
                     let written = inherited.type.trimmedDescription
                     let through = reached == written.filter { $0 != "`" } ? "" : ", which brings `\(reached)`,"
@@ -329,7 +393,9 @@ struct ClosedWorld {
                 for binding in variable.bindings {
                     guard let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier else { continue }
                     let spelled = name.spelling
-                    guard Self.identityProperties.contains(spelled) else { continue }
+                    // A raw value is ordinary Swift on a type the check never compares.
+                    guard Self.identityProperties.contains(spelled),
+                          !["rawValue", "_rawValue"].contains(spelled) || isCompared(owner) else { continue }
                     refuse(name, Self.handWritten(owner: owner, member: spelled))
                 }
             } else {
