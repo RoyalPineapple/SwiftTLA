@@ -1446,10 +1446,11 @@ extension SwiftBackend {
         let mostAnyTurn = turnMethods.compactMap { $0.flatMap { methods[$0] } }.map(count.most(in:))
             .reduce(into: Array(repeating: .known(0), count: links.count + 1)) { $0 = LinkedSendCount.larger($0, $1) }
         let turnSends = turnMethods.enumerated().map { turn in
-            var most = turn.element.flatMap { methods[$0] }.map(count.most(in:)) ?? mostAnyTurn
-            // A turn that awaits an answer sends its request on the link.
-            if let call = plan?.turns.indices.contains(turn.offset) == true ? plan?.turns[turn.offset].call : nil,
-               let port = links.firstIndex(where: { $0.handle == call.role }) {
+            let call = plan?.turns.indices.contains(turn.offset) == true ? plan?.turns[turn.offset].call : nil
+            // A turn that awaits an answer and runs no method of the author's sends only its request, on the link.
+            let none = Array(repeating: LinkedSendCount.Count.known(0), count: links.count + 1)
+            var most = turn.element.flatMap { methods[$0] }.map(count.most(in:)) ?? (call == nil ? mostAnyTurn : none)
+            if let call, let port = links.firstIndex(where: { $0.handle == call.role }) {
                 most[port + 1] += .known(1)
             }
             return "case \(turn.offset + 1): \(slots(most))"
