@@ -28,6 +28,24 @@ struct OneModelProtocolTests {
         .init(WO_OC_PON._SwiftTLASystem.self, "WO_OC_PON", { WO_OC_PON() }, copies: ["p.ms": 2], inPlace: true),
         .init(WL_OC_NON._SwiftTLASystem.self, "WL_OC_NON", { WL_OC_NON() }, copies: ["p.ms": 2], inPlace: true),
         .init(WL_OC_PON._SwiftTLASystem.self, "WL_OC_PON", { WL_OC_PON() }, copies: ["p.ms": 2], inPlace: true),
+        // Copies that hold a linked member of their own: each copy's member, with its mailboxes, is in the copy's
+        // record, as the export writes it.
+        .init(T_OC_NLN._SwiftTLASystem.self, "T_OC_NLN", { T_OC_NLN() }, copies: ["ms": 2], inPlace: true),
+        .init(T_OC_PLN._SwiftTLASystem.self, "T_OC_PLN", { T_OC_PLN() }, copies: ["ms": 2], inPlace: true),
+        .init(WO_OC_NLN._SwiftTLASystem.self, "WO_OC_NLN", { WO_OC_NLN() }, copies: ["p.ms": 2], inPlace: true),
+        .init(WO_OC_PLN._SwiftTLASystem.self, "WO_OC_PLN", { WO_OC_PLN() }, copies: ["p.ms": 2], inPlace: true),
+        .init(WL_OC_NLN._SwiftTLASystem.self, "WL_OC_NLN", { WL_OC_NLN() }, copies: ["p.ms": 2], inPlace: true),
+        .init(WL_OC_PLN._SwiftTLASystem.self, "WL_OC_PLN", { WL_OC_PLN() }, copies: ["p.ms": 2], inPlace: true),
+        // The copies are also given their holder's link `svc`, and a copy's process may await its answer.
+        .init(T_OC_NLS._SwiftTLASystem.self, "T_OC_NLS", { T_OC_NLS() }, copies: ["ms": 2], inPlace: true),
+        .init(T_OC_PLS._SwiftTLASystem.self, "T_OC_PLS", { T_OC_PLS() }, copies: ["ms": 2], inPlace: true),
+        .init(T_OC_PLA._SwiftTLASystem.self, "T_OC_PLA", { T_OC_PLA() }, copies: ["ms": 2], inPlace: true),
+        .init(WO_OC_NLS._SwiftTLASystem.self, "WO_OC_NLS", { WO_OC_NLS() }, copies: ["p.ms": 2], inPlace: true),
+        .init(WO_OC_PLS._SwiftTLASystem.self, "WO_OC_PLS", { WO_OC_PLS() }, copies: ["p.ms": 2], inPlace: true),
+        .init(WO_OC_PLA._SwiftTLASystem.self, "WO_OC_PLA", { WO_OC_PLA() }, copies: ["p.ms": 2], inPlace: true),
+        .init(WL_OC_NLS._SwiftTLASystem.self, "WL_OC_NLS", { WL_OC_NLS() }, copies: ["p.ms": 2], inPlace: true),
+        .init(WL_OC_PLS._SwiftTLASystem.self, "WL_OC_PLS", { WL_OC_PLS() }, copies: ["p.ms": 2], inPlace: true),
+        .init(WL_OC_PLA._SwiftTLASystem.self, "WL_OC_PLA", { WL_OC_PLA() }, copies: ["p.ms": 2], inPlace: true),
         // Holders of one linked member. Not yet: a member that holds an owned member and a given link (NOS, POS,
         // POA), or that awaits its given link's answer (PNA, PLA).
         .init(T_L1_NNN._SwiftTLASystem.self, "T_L1_NNN"),

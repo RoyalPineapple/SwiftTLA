@@ -101,6 +101,9 @@ public struct _LinkWiring<Holder: _LinkedComposable> {
         let asks: (Holder._Said) -> (message: AnyHashable, address: LinkedReturnAddress)?
         /// What the holder's owned member sent on this link through its door (`$m.send`), as the member's message.
         let door: (TransitionEffectObservation) -> AnyHashable
+        /// For a link to a member that declares no links or owned members of its own, and awaits nothing: the member
+        /// alone, as each owned copy of a model declares its own (`owned(_:role:access:)` for copies).
+        var alone: LinkedAlone?
     }
 
     /// An owned member that declares links of its own: adds them, held by the holder whose number it is given, and
@@ -140,7 +143,11 @@ public struct _LinkWiring<Holder: _LinkedComposable> {
             carries: { said in
                 carries(said).map(Member._linkedInput).map { AnyHashable(LinkedKeyed($0, key: Member._linkedKey($0))) }
             },
-            asks: Self.asking(Member.self, asks), door: Self.door(Member.self)))
+            asks: Self.asking(Member.self, asks), door: Self.door(Member.self),
+            alone: LinkedAlone(member, role: role, capacity: capacity, handler: handler) { output in
+                let input = delivers(output)
+                return AnyHashable(LinkedKeyed(input, key: Holder._linkedKey(input)))
+            }))
     }
 
     /// A message sent through a door to a `Member`, as the member's message.
@@ -327,10 +334,21 @@ public struct _LinkWiring<Holder: _LinkedComposable> {
                     }
                     return result
                 },
-                door: { request in
-                    let name = request.baseName
-                    return doors.first { LinkedDoorSend.effectName($0.role) == name }.map { $0.message(request) }
-                        ?? inner.lazy.compactMap { $0.door(request) }.first
+                door: { request, holder in
+                    var found: LinkedMessage?
+                    // A copy's door message is its copy's (`owned(_:role:given:access:)` for copies).
+                    if request.copy == nil {
+                        let name = request.output.baseName
+                        found = doors.first { LinkedDoorSend.effectName($0.role) == name }.map { $0.message(request.output) }
+                    }
+                    if found == nil, !inner.isEmpty {
+                        var holder = holder
+                        access(&holder) { member in
+                            let member = member
+                            found = inner.lazy.compactMap { $0.door(request, member) }.first
+                        }
+                    }
+                    return found
                 },
                 drain: { holder in
                     var result: [LinkedMessage] = []
@@ -348,11 +366,48 @@ public struct _LinkWiring<Holder: _LinkedComposable> {
         })
     }
 
-    /// Owned copies of a model the composer can read: the holder lists each copy's turns itself.
+    /// `@Owned` copies, `role`, of a model the composer can read: the holder lists each copy's turns itself. `access`
+    /// runs a body on the dictionary inside the holder, through its property, so what a copy says reaches the holder's
+    /// `@Outputs(of:)` method with the copy's id.
+    ///
+    /// A copy that declares links to members of its own has its own of each: the composer adds each copy's member,
+    /// keyed by the copy's id and the link's role, from the step that inserts the copy (`LinkedCopyFamily.owned`), and
+    /// the export writes it and its mailboxes in the copy's record. What a copy sends through its doors in a step of
+    /// the holder names the copy (`_endOwnedCopiesAccess`); what its member says goes back to the copy inside the holder.
+    ///
+    /// `given` names, for each link a copy is given (`M(svc: \Self.$svc)`), the holder's link that it is.
     public mutating func owned<Member: _LinkedComposable>(
-        _: [MemberID<Member>: Member], role _: String, given _: [String: String] = [:],
-        access _: @escaping (inout Holder, (inout [MemberID<Member>: Member]) -> Void) -> Void
-    ) {}
+        _: [MemberID<Member>: Member], role: String, given bindings: [String: String] = [:],
+        access: @escaping (inout Holder, (inout [MemberID<Member>: Member]) -> Void) -> Void
+    ) {
+        owned.append(Owned { composition, holder, links, view, unread in
+            var given: [String: Int] = [:]
+            for (label, target) in bindings {
+                guard let number = links[target] else {
+                    unread.append(role)
+                    return nil
+                }
+                given[label] = number
+            }
+            let read: (AnyHashable) -> Holder = { stored in
+                guard let keyed = view(stored).base as? LinkedKeyed<Holder> else {
+                    preconditionFailure("A holder's value is of its own type.")
+                }
+                return keyed.value
+            }
+            return composition.ownedCopies(Member.self, role: role, holder: holder, given: given, read: read) { holder in
+                var holder = holder
+                var copies: [MemberID<Member>: Member] = [:]
+                access(&holder) { copies = $0 }
+                return copies
+            } access: { holder, id, body in
+                access(&holder) { copies in
+                    guard copies[id] != nil else { return }
+                    body(&copies[id]!)
+                }
+            }
+        })
+    }
 
     /// An `@Owned` member the composer cannot read yet.
     public mutating func owned<Member>(
@@ -634,8 +689,9 @@ extension LinkedMember {
             let ran = _AuthoredEffectLog.$current.withValue(log) { step(&model) }
             if let error = log.takeFailure() { _failInPlaceStep(error) }
             guard ran else { return nil }
+            let after = model
             let doors = log.takeRequests().map { request in
-                guard let message = owned.lazy.compactMap({ $0.door(request.output) }).first else {
+                guard let message = owned.lazy.compactMap({ $0.door(request, after) }).first else {
                     preconditionFailure("An owned member sends only on its own links.")
                 }
                 return message
@@ -701,8 +757,9 @@ struct LinkedOwnedLinks<Holder> {
     let takes: (AnyHashable) -> Bool
     /// Takes such a message inside the holder's value: what the member then sent on its links, or nil when it refused.
     let deliver: (inout Holder, AnyHashable) -> [LinkedMessage]?
-    /// A message the owned member sent through a door on one of its links in a step of the holder; nil for another's.
-    let door: (TransitionEffectObservation) -> LinkedMessage?
+    /// A message the owned member sent through a door on one of its links in a step of the holder, which left the
+    /// holder as given; nil for another's.
+    let door: (_AuthoredRequest, Holder) -> LinkedMessage?
     /// What the owned member, and its own owned members, said on their links in a step of the holder, such as a
     /// request their process awaits: taken out of the holder's value.
     let drain: (inout Holder) -> [LinkedMessage]

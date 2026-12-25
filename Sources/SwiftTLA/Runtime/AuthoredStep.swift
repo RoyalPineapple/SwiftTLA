@@ -32,6 +32,31 @@ public func _authoredStep(_ step: Void) throws {}
 struct _AuthoredRequest: Sendable {
     let requester: Int
     let output: TransitionEffectObservation
+    /// The owned copy that sent the request through a door of its own, when it was sent from inside a dictionary of
+    /// owned copies (`_endOwnedCopiesAccess`).
+    var copy: _CopySender?
+
+    init(requester: Int, output: TransitionEffectObservation, copy: _CopySender? = nil) {
+        self.requester = requester
+        self.output = output
+        self.copy = copy
+    }
+}
+
+/// An owned copy, by its model and the number of its id, as the sender of a request.
+struct _CopySender: Hashable, Sendable {
+    let model: ObjectIdentifier
+    let number: Int
+
+    init<Member>(_ id: MemberID<Member>) {
+        model = ObjectIdentifier(Member.self)
+        number = id.number
+    }
+
+    /// The copy's id, when it is a copy of `Member`.
+    func id<Member>(of _: Member.Type) -> MemberID<Member>? {
+        model == ObjectIdentifier(Member.self) ? MemberID(number: number) : nil
+    }
 }
 
 /// The requests the author's method made through `effects` during one run, in order.
@@ -49,6 +74,35 @@ final class _AuthoredEffectLog: Sendable {
     }
 
     func append(_ request: _AuthoredRequest) { pending.withLock { $0.append(request) } }
+
+    /// The accesses to dictionaries of owned copies that are open, innermost last (`_beginOwnedCopiesAccess`).
+    private let accesses = Locked<[_OwnedCopiesAccess]>([])
+
+    func open(_ access: _OwnedCopiesAccess) { accesses.withLock { $0.append(access) } }
+
+    /// Closes the innermost open access to a dictionary of copies of `model`, and any left open inside it by an access
+    /// that threw.
+    func close(_ model: ObjectIdentifier) -> _OwnedCopiesAccess? {
+        accesses.withLock { open in
+            guard let at = open.lastIndex(where: { $0.model == model }) else { return nil }
+            defer { open.removeSubrange(at...) }
+            return open[at]
+        }
+    }
+
+    /// Names `copy` as the sender of each door message since the log held `start` requests that names none yet.
+    func attribute(since start: Int, to copy: (_AuthoredRequest) -> _CopySender?) {
+        let requests = pending.withLock { $0 }
+        let named = requests.indices.dropFirst(start).compactMap { index -> (Int, _CopySender)? in
+            guard requests[index].copy == nil, LinkedDoorSend.isDoorMessage(requests[index].output),
+                  let sender = copy(requests[index]) else { return nil }
+            return (index, sender)
+        }
+        guard !named.isEmpty else { return }
+        pending.withLock { requests in
+            for (index, sender) in named { requests[index].copy = sender }
+        }
+    }
 
     var count: Int { pending.withLock { $0.count } }
 

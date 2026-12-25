@@ -228,6 +228,20 @@ package struct LinkedSendCount {
             return Self.adding(most(ofOutputOf: role, path: path).map { $0.times(outputs) },
                                given(to: role, type: member.type, action: action, arguments: call.arguments.count))
         }
+        // `ms[id]?.ring()`, `ms[id]!.ring()`: a call into one copy of the owned copies `ms`.
+        if let access = call.calledExpression.as(MemberAccessExprSyntax.self), var base = access.base {
+            while true {
+                if let chain = base.as(OptionalChainingExprSyntax.self) { base = chain.expression; continue }
+                if let force = base.as(ForceUnwrapExprSyntax.self) { base = force.expression; continue }
+                break
+            }
+            if let subscriptCall = base.as(SubscriptCallExprSyntax.self),
+               let target = subscriptCall.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text,
+               let member = owned[target] {
+                let outputs = "\(member.type)._swiftTLAMostOutputs_\(access.declName.baseName.text)"
+                return most(ofOutputOf: target).map { $0.times(outputs) }
+            }
+        }
         if let name = call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text,
            let helper = helpers[name], path.depth < 16 {
             return most(in: helper.body?.statements, path: path.deeper)

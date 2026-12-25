@@ -41,6 +41,9 @@ public protocol _LinkedModel: Sendable {
     /// The most one call of the action written `name` says to the model's holder, when the holder calls it in place
     /// on its owned member; nil when not known, which bounds nothing (`_ownedSaid`).
     static func _mostSaid(byAction name: String) -> Int?
+    /// The most the turn `turn` says to the model's holder, for a model whose holder lists its turns as owned turns
+    /// (`SystemMemberMachine._ownedTurns`) other than its own `_Turn`s; nil when it does not name them so.
+    static func _heldTurnSaid(_ turn: _OwnedTurn) -> Int?
 
     /// What the step in progress emitted, oldest first. Empty between steps: whoever ran the step takes it out
     /// before the next one.
@@ -75,6 +78,9 @@ extension _LinkedModel {
 
     /// A model whose macro counts nothing for its actions.
     @inlinable public static func _mostSaid(byAction _: String) -> Int? { nil }
+
+    /// A model whose holder lists its own `_Turn`s.
+    @inlinable public static func _heldTurnSaid(_: _OwnedTurn) -> Int? { nil }
 
     /// The value's turns now, in reading order, as a list.
     @inlinable public var _turnList: [_Turn] {

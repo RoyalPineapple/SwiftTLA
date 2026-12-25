@@ -184,6 +184,10 @@ public struct _OwnedTurn: Hashable, Sendable, CustomStringConvertible {
     }
 
     public var description: String { String(number) }
+
+    /// Turn `turn` of a model's own process, box 0, numbered as its own machine numbers it.
+    @_documentation(visibility: internal)
+    public static func _own(_ turn: Int) -> Self { Self(number: turn, box: 0, turn: turn) }
 }
 
 /// Lists the turns of the member `model`, box `box` of its holder (`copy`: the id number of a copy), numbering them from
@@ -253,7 +257,62 @@ public func _takeOwnedCopyTurn<Machine: SystemMemberMachine>(
     guard let number = turn.copy else { return nil }
     let id = MemberID<Machine.SystemModel>(number: number)
     guard copies[id] != nil else { return false }
-    return try _takeOwnedTurn(Machine.self, turn, on: &copies[id]!)
+    return try _attributingToOwnedCopy(id) { try _takeOwnedTurn(Machine.self, turn, on: &copies[id]!) }
+}
+
+/// Runs `body`, a step of the owned copy `id` alone, and names the copy as the sender of each message it sent through
+/// a door of its own (`_AuthoredRequest.copy`), for whoever runs the step.
+@_documentation(visibility: internal)
+public func _attributingToOwnedCopy<Member, Result>(_ id: MemberID<Member>, _ body: () throws -> Result) rethrows -> Result {
+    guard let log = _AuthoredEffectLog.current else { return try body() }
+    let start = log.count
+    defer { log.attribute(since: start) { _ in _CopySender(id) } }
+    return try body()
+}
+
+/// An access to a dictionary of owned copies inside a step of their holder (`_beginOwnedCopiesAccess`): where the
+/// step's requests stood, and the copies' marks as the access gave them.
+struct _OwnedCopiesAccess: Sendable {
+    let model: ObjectIdentifier
+    let start: Int
+    /// The mark of the dictionary: copy `place` among the ids in order is marked `SystemRequestMarks.mark(base, box: place)`.
+    let base: Int
+    let ids: [Int]
+
+    /// The place of the copy whose door made a request marked `mark`: a copy's doors mark below the copy's own mark.
+    func place(of mark: Int) -> Int? {
+        let radix = SystemRequestMarks.radix
+        var rest = mark / radix
+        while rest > 0 {
+            let place = rest % radix - 1
+            if rest / radix == base, ids.indices.contains(place) { return place }
+            rest /= radix
+        }
+        return nil
+    }
+}
+
+/// Opens an access to the owned copies `copies`, which the holder's property marked from `base` just before
+/// (`_systemRequestingCopies`), in a step run with a log of its requests: `_endOwnedCopiesAccess` names the copy that
+/// sent each message through a door of its own during the access.
+@_documentation(visibility: internal)
+public func _beginOwnedCopiesAccess<Member>(_ copies: [MemberID<Member>: Member], base: Int) {
+    guard let log = _AuthoredEffectLog.current else { return }
+    log.open(_OwnedCopiesAccess(model: ObjectIdentifier(Member.self), start: log.count, base: base,
+                                ids: _sortedCopyIDs(copies.keys).map(\.number)))
+}
+
+/// Closes the access `_beginOwnedCopiesAccess` opened: each message sent through a door during it is the copy's whose
+/// mark it carries, or, unmarked, the one copy the access inserted.
+@_documentation(visibility: internal)
+public func _endOwnedCopiesAccess<Member>(_ copies: [MemberID<Member>: Member]) {
+    guard let log = _AuthoredEffectLog.current, let access = log.close(ObjectIdentifier(Member.self)) else { return }
+    let before = Set(access.ids)
+    let added = copies.keys.filter { !before.contains($0.number) }
+    log.attribute(since: access.start) { request in
+        access.place(of: request.requester).map { _CopySender(MemberID<Member>(number: access.ids[$0])) }
+            ?? (added.count == 1 ? _CopySender(added[0]) : nil)
+    }
 }
 
 /// The state of the owned member `member`, as it tells its states apart (`_LinkedComposable._linkedKey`): read from
@@ -300,6 +359,7 @@ private func _turnSaid<Model: _LinkedModel>(_: Model.Type, _ turn: _OwnedTurn) -
     // A holder of links takes its own turn (`member`); a member that holds owned members names its own turn (`inner`);
     // any other numbers it.
     if let member = turn.member { return _memberSends(member, of: Model.self)[0] }
+    if let inner = turn.inner.first, let said = Model._heldTurnSaid(inner) { return said }
     if let inner = turn.inner.first as? Model._Turn { return Model._sends(inner)[0] }
     if let number = turn.turn as? Model._Turn { return Model._sends(number)[0] }
     return _unboundedSaid

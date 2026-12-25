@@ -146,10 +146,8 @@ package enum WiredSystemSyntax {
             own != nil && configuration.isEmpty && !(members.isEmpty && requirements.isEmpty)
                 && members.allSatisfy { member in
                     // A linked member, or dictionary of linked copies, needs a method for what it says; an owned member
-                    // lives inside it and needs no link of its own.
-                    !member.requiresLink && (member.isLinked
-                        ? handlers.contains { $0.memberHandle == member.handle }
-                        : !member.isCopies)
+                    // lives inside it and needs no link of its own, and owned copies are given the links they name.
+                    !member.requiresLink && (!member.isLinked || handlers.contains { $0.memberHandle == member.handle })
                 }
                 // An owned member sends on a link the model gives it under its own name for it: each name stands for
                 // one of the model's links.
