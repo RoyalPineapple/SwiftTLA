@@ -1,8 +1,10 @@
 import SwiftTLA
 
 package func nativeRecordValueMembers(fields: [String], access: String) -> String {
-    let defaults = fields.map { "\($0): Self._formalRecordDefault(for: \\Self.`\($0)`)" }.joined(separator: ", ")
-    let shapes = fields.map { ".init(name: \(String(reflecting: $0)), shape: Self._formalRecordShape(for: \\Self.`\($0)`))" }.joined(separator: ", ")
+    // A key path to a field named `Type` or `Protocol` reads as the metatype, even in backticks; `.self` first names the field.
+    func keyPath(_ field: String) -> String { ["Type", "Protocol"].contains(field) ? "\\Self.self.`\(field)`" : "\\Self.`\(field)`" }
+    let defaults = fields.map { "\($0): Self._formalRecordDefault(for: \(keyPath($0)))" }.joined(separator: ", ")
+    let shapes = fields.map { ".init(name: \(String(reflecting: $0)), shape: Self._formalRecordShape(for: \(keyPath($0))))" }.joined(separator: ", ")
     let values = fields.map { ".init(\(String(reflecting: $0)), self.`\($0)`.tlaValue)" }.joined(separator: ", ")
     let formalOrder = fields.sorted { $0.utf8.lexicographicallyPrecedes($1.utf8) }
     // Record field names use exact spelling, in the same order as TLARecord.
@@ -11,12 +13,12 @@ package func nativeRecordValueMembers(fields: [String], access: String) -> Strin
     }
     let decoded = fields.enumerated().map { index, field in
         "let raw\(index) = record.value(named: \(String(reflecting: field))), "
-            + "let value\(index) = Self._formalRecordValue(raw\(index), for: \\Self.`\(field)`)"
+            + "let value\(index) = Self._formalRecordValue(raw\(index), for: \(keyPath(field)))"
     }
     let guards = (["case .record(let record) = formalValue"] + names + decoded).joined(separator: ",\n")
     let arguments = fields.enumerated().map { "\($0.element): value\($0.offset)" }.joined(separator: ", ")
     let fieldNames = fields.map {
-        "if keyPath == \\Self.`\($0)` { return \(String(reflecting: $0)) }"
+        "if keyPath == \(keyPath($0)) { return \(String(reflecting: $0)) }"
     }.joined(separator: "\n")
     // Formal identity field by field, through each field type's own formal identity.
     let equalities = fields.map { "SwiftTLA._formalValuesEqual(lhs.`\($0)`, rhs.`\($0)`)" }

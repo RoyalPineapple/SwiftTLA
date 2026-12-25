@@ -43,6 +43,46 @@ struct SymmetryGateTests {
         }
     }
 
+    /// The soundness review's two models: each picks the least of the members, by name, and the owner it misses
+    /// is a violation for one member only. Under `SYMMETRY` TLC reported no error for both.
+    @Test(arguments: [
+        "pick = [#choose(from: Self.members) { _ in true }]",
+        "pick = least"
+    ])
+    func aSymmetryIsRefusedWhenAChoicePicksTheLeastOfItsValues(_ step: String) throws {
+        let map = step == "pick = least"
+        let least = """
+            private var least: TotalMap<Member, Bool> {
+                    #choose(from: TotalMap<Member, Bool>.all(from: Self.members, to: Self.flags)) { m in Self.members.contains { m[$0] } }
+                }
+            """
+        let result = Gate.check(source: """
+            @TLAModel struct ChooseSym {
+                enum Member: CaseIterable { case b, a }
+                private static let members = Set<Member>([.a, .b])
+                private static let flags = Set<Bool>([false, true])
+                @Symmetry var memberSymmetry: Set<Member> { Set(Member.allCases) }
+                private(set) var owner: Member = #anyOf(Member.allCases)
+                private(set) var started = false
+                private(set) var pick: \(map ? "TotalMap<Member, Bool> = TotalMap(repeating: false)" : "Set<Member> = []")
+                \(map ? least : "")
+                @Action mutating func choose() throws {
+                    try #when(!started)
+                    started = true
+                    \(step)
+                }
+                @Invariant var ownerCheck: Bool { !started || \(map ? "!pick[owner]" : "pick.contains(owner)") }
+            }
+            """, file: "ChooseSym.swift")
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        let exported = try #require(result.models.first).exported()
+        let symmetry = try #require(TLAName("memberSymmetry"))
+        #expect(throws: ExportedConfiguration.SelectionError.orderedChoiceSymmetry(symmetry)) {
+            try exported.checks.selecting([], checkDeadlock: false, symmetry: symmetry)
+        }
+        #expect(throws: Never.self) { try exported.checks.selecting([], checkDeadlock: false) }
+    }
+
     @Test func primitiveSettingsCanDefinePermutationsButCannotReduceTLCStates() throws {
         let result = Gate.check(source: """
             @TLAModel struct Product {

@@ -504,6 +504,12 @@ extension Model {
             for name in excluded { checks.claims.removeValue(forKey: name) }
             checks.temporalPartitions = [:]
         }
+        for (index, symmetry) in symmetries.enumerated() where symmetry.domains.contains(where: { domain in
+            guard case .set(.enumeration(let family)) = domain.type else { return false }
+            return translate.orderedFamilies.contains(family)
+        }) {
+            checks.orderedChoiceSymmetries.insert(names.symmetries[index])
+        }
         let module: TLAModule
         do {
             module = try TLAModule(name: names.module, extending: extending, declarations, wordDefinitions: translate.words?.definitionSyntax() ?? [])
