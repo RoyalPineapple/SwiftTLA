@@ -56,7 +56,7 @@ struct DrainedDesk {
 struct EchoForeverDesk {
     @Linked var bell = EchoBell()
     private(set) var tocks = false
-    @Action mutating func tick() { tocks.toggle() }
+    @Action mutating func tick() { tocks = !tocks }
     @Action mutating func poke() throws {
         try $bell.send(.ring)
     }
