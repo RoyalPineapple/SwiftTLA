@@ -131,10 +131,6 @@ extension SwiftEmitter {
                 \(model.effectsType == nil ? "false" : "!_model._swiftTLAOutputs._said.isEmpty")
             }
             @_documentation(visibility: internal)
-            public func _heldSame(as _other: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-                _execution == _other._execution
-            }
-            @_documentation(visibility: internal)
             public mutating func _liveRunHeld(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                               committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                               deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {

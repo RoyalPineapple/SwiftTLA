@@ -9,9 +9,7 @@
 /// struct and calls `_heldTake` once for each choice a `#oneOf` can make (`forEachSuccessor`), so the machine it
 /// checks is the machine that runs. A running app's `#oneOf` picks at random (`ChoicePicker`), set once for the run.
 @_documentation(visibility: internal)
-public protocol _HeldMachine {
-    /// The author's struct.
-    associatedtype HeldModel
+public protocol _HeldMachine: _HeldFields {
     /// One input: an `@Action` with its arguments.
     associatedtype Action
 
@@ -41,8 +39,6 @@ public protocol _HeldRunning: _HeldMachine, LiveMachine {
     static func _heldTakeOutputs(_ model: inout HeldModel) -> [Output]
     /// Whether `model` said something since its outputs were last taken.
     static func _heldSaid(_ model: HeldModel) -> Bool
-    /// Whether this machine and `other` are at the same state.
-    func _heldSame(as other: Self) -> Bool
 }
 
 /// The run loop on the author's struct: the input, if any, as one step in place, then the inside steps round robin, as
@@ -79,7 +75,7 @@ public func _runHeld<Machine: _HeldRunning>(
     // tell what a step changed without a copy, so the run looks only when steps keep saying nothing: once a whole
     // round of them leaves the state as it was, it stops there. Steps that change the state and change it back stop
     // there too: the app may do less than the check allows.
-    var silent: (since: Machine, steps: Int)?
+    var silent: (since: _HeldKey<Machine>, steps: Int)?
     running: while true {
         // At the budget the run stops before taking another step, so the steps it took stand and no more.
         // Only an app's run comes here (it has a picker), and every app run stops at the step guard.
@@ -96,11 +92,11 @@ public func _runHeld<Machine: _HeldRunning>(
             if try publish() {
                 silent = nil
             } else if let round = silent, round.steps >= turns.count {
-                let now = Machine._heldMachine(model)
-                if now._heldSame(as: round.since) { break running }
+                let now = _HeldKey<Machine>(model)
+                if now == round.since { break running }
                 silent = (now, 1)
             } else {
-                silent = silent.map { ($0.since, $0.steps + 1) } ?? (Machine._heldMachine(model), 1)
+                silent = silent.map { ($0.since, $0.steps + 1) } ?? (_HeldKey<Machine>(model), 1)
             }
             continue running
         }
