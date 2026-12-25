@@ -1140,7 +1140,7 @@ public enum MachineValidator {
                                 for scope in fairness.indices where !fairnessEnabledness[scope][source]
                                     && fairness[scope].matches(action) {
                                     fairnessEnabledness[scope][source] = try fairness[scope].changes?(
-                                        machine.snapshot, successor.snapshot) ?? (machine.snapshot != successor.snapshot)
+                                        machine.snapshot, successor.snapshot) ?? Machine._moves(from: machine.snapshot, to: successor.snapshot)
                                 }
                             } catch { fairnessFailure = error }
                         }
