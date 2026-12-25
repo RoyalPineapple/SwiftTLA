@@ -426,9 +426,18 @@ final class SharedMachine<Machine: ActorMachine>: Sendable {
             defer { state.updateActors(self) }
             var steps: [(outputs: [Machine.Output], after: Machine)] = []
             var committed = 0
+            // A run someone watches hands over every step, also one that said nothing, so that each is told.
+            var before = observer == nil ? nil : state.machine.snapshot
             do {
                 let ran = try ChoicePicker.$current.withValue(picker) {
-                    try state.machine._liveRunHeld(input, everyStep: false, committed: &committed) { steps.append(($0, $1)) }
+                    try state.machine._liveRunHeld(input, everyStep: observer != nil, committed: &committed) { outputs, after in
+                        steps.append((outputs, after))
+                        if let observer, let from = before {
+                            let to = after.snapshot
+                            observer(CommittedStep(input: steps.count == 1 ? input : nil, before: from, after: to))
+                            before = to
+                        }
+                    }
                 }
                 return ran ? HeldRun(steps: steps, committed: committed, failure: nil) : nil
             } catch {
