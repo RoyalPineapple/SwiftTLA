@@ -11,7 +11,7 @@ Tested copies of these models are in `Tests/SwiftTLATests/Semantics`
 (`WiredSystemFixtures.swift`, `NestedWiredModelFixtures.swift`,
 `OwnStateModelFixtures.swift`, `ProcessMemberModelFixtures.swift`,
 `LinkedMemberFixtures.swift`, `PendingDeliveriesAndIdleFixtures.swift` and
-`MemberCopiesFixtures.swift`) and `Tests/TestingTests/ChildProcessCheckFixtures.swift`,
+`MemberCopiesFixtures.swift`) and `Tests/CheckFixtures/ChildProcessCheckFixtures.swift`,
 each with a `…Tests.swift` file beside it.
 
 ## Owned and linked members
@@ -458,7 +458,7 @@ flight. A receiver that refuses the message at the front of its queue fails
 The trace marks where a repeating behavior starts and includes the step back
 to that state.
 
-In [BrokenDoorbell](../Tests/TestingTests/ComposedCounterexampleFixtures.swift),
+In [BrokenDoorbell](../Tests/CheckFixtures/ComposedCounterexampleFixtures.swift),
 the chime counts a ring twice. The counterexample shows where the extra
 count appeared. Each turn links to the Swift declarations that ran.
 
@@ -519,7 +519,7 @@ into the model that holds it, named after the member (`door_chime_receive`).
 A member's temporal claim is a property of the model that holds it, over the
 model's own runs and named after the member: the kitchen's
 `everyTicketIsCalled` is `kitchen_everyTicketIsCalled` in the till's module
-(`Tests/TestingTests/MemberTemporalFixtures.swift`).
+(`Tests/CheckFixtures/MemberTemporalFixtures.swift`).
 
 Copies of an owned member (`[MemberID<Light>: Light]`) are a function from the
 ids the model holds to each copy's record. The ids come from a constant set of
@@ -562,7 +562,7 @@ for edge (`Tests/Fixtures/ComposedGraphs`).
 ## Sharing a service
 
 Declare the service once and supply a reference to each client. The
-[Store example](../Tests/TestingTests/DirectedCallsFixtures.swift) contains
+[Store example](../Tests/CheckFixtures/DirectedCallsFixtures.swift) contains
 both clients and the service. Put [the check](../Tests/TestingTests/DirectedCallsTests.swift)
 in a separate test file. Pass the file containing the models to
 `swifttla-export`. The exporter checks imports and rejects `import Testing`

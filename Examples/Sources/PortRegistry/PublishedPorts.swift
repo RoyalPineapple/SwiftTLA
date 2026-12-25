@@ -24,6 +24,8 @@ package func publishedPorts() -> PortCatalog {
     let nanoView: [String: PortCatalog.TupleRecord] = ["View": .init(fields: ["ledgers", "received"])]
     let nanoLedgers: [String: PortCatalog.UntaggedVariant] = [
         "View": .init(at: [.field("ledgers"), .values, .values], cases: [.record: "signed", .named("NoBlockVal"): "absent"])]
+    // Upstream's board squares are <<x, y>> tuples; the port's are Position records.
+    let board: [String: PortCatalog.TupleRecord] = ["board": .init(in: [.set, .set], fields: ["x", "y"])]
     let slush = PortCatalog.ProcessCounter(ids: ["ClientRequest": "ClientRequest"])
     // Upstream's writers and readers share the labels Advance and Access; the port waits at its next step's name.
     // Upstream leaves an unwritten slot NULL and a written one its bare sequence number.
@@ -31,6 +33,57 @@ package func publishedPorts() -> PortCatalog {
         "ringbuffer": .init(at: [.field("slots"), .values], cases: [.named("NULL"): "empty", .integer: "written"])]
     let disruptor = PortCatalog.ProcessCounter(labels: ["Writer": ["Advance": "BeginWrite", "Access": "EndWrite"],
                                                         "Reader": ["Advance": "BeginRead", "Access": "EndRead"]])
+    // The port's tagged case: `[tag |-> name]`, or `[tag |-> name, values |-> <<v>>]` with its one payload.
+    func tagged(_ tag: String, _ payload: TLAValue...) -> TLAValue {
+        payload.isEmpty ? .record(["tag": .string(tag)]) : .record(["tag": .string(tag), "values": .tuple(payload)])
+    }
+    // Upstream types every prepared message "Prepared" and tells the senders apart by the message's other field;
+    // the port names the case for the sender's role, such as HolderPrepared. Each published configuration has three
+    // participants in each role.
+    func prepared(_ roles: [(field: String, tag: String, member: String)]) -> [String: [TLAValue: TLAValue]] {
+        var renamed: [TLAValue: TLAValue] = [:]
+        for role in roles {
+            for index in 1...3 {
+                let sender = TLAValue.constant("\(role.member)\(index)")
+                renamed[.record(["type": "Prepared", role.field: sender])] = .record(["type": .string(role.tag), role.field: sender])
+            }
+        }
+        return ["msgs": renamed]
+    }
+    let issuance = prepared([("vh", "HolderPrepared", "holder"), ("vi", "IssuerPrepared", "issuer")])
+    let redemption = prepared([("vh", "HolderPrepared", "holder"), ("vc", "CollectorPrepared", "collector")])
+    let transfer = prepared([("vsh", "SourcePrepared", "src"), ("vdh", "DestinationPrepared", "dst")])
+    // Upstream records each snapshot as <<holders, announcers>>; the port as a record.
+    let snapshots: [String: PortCatalog.TupleRecord] = ["snapshots": .init(in: [.sequence], fields: ["holders", "announcers"])]
+    // Upstream leaves a person's location a bare floor number or the model value of the car they ride; the port
+    // tags which.
+    let riders: [String: PortCatalog.UntaggedVariant] = [
+        "PersonState": .init(at: [.values, .field("location")], cases: [.integer: "floor", .modelValue: "car"])]
+    // Upstream's btree `args` is NIL, <<k>> for a read or <<k, v>> for a write; the port tags each form, and names the
+    // write's key and value.
+    func arguments(empty: TLAValue, unset: String, keys: [TLAValue], values: [TLAValue]) -> [TLAValue: TLAValue] {
+        var forms: [TLAValue: TLAValue] = [empty: tagged(unset)]
+        for key in keys {
+            forms[.tuple([key])] = tagged("key", key)
+            for value in values { forms[.tuple([key, value])] = .record(["tag": "entry", "key": key, "value": value]) }
+        }
+        return forms
+    }
+    func tagging(_ values: [TLAValue], as tag: String) -> [TLAValue: TLAValue] {
+        Dictionary(uniqueKeysWithValues: values.map { ($0, tagged(tag, $0)) })
+    }
+    // Upstream MCbtree keeps a link to a node as the node's number or the model value nil, and an `op` or `ret` as a
+    // bare word string, such as "get", or a model value, such as nil or missing; the port tags each.
+    let link: [PortCatalog.UntaggedVariant.Kind: String] = [.named("nil"): "noNode", .integer: "node"]
+    let replies = tagging(["get", "insert", "update", "ok", "error"], as: "word")
+        .merging(tagging(["nil", "missing", "x", "y", "z"].map(TLAValue.constant), as: "atom")) { $1 }
+    // Upstream keeps a parent as the node's name or NoNode; the port tags which.
+    let parents = tagging(["a", "b", "c"], as: "node").merging([.constant("NoNode"): tagged("NoNode")]) { $1 }
+    // Upstream keeps a colour as a bare string or Faded, and the meeting place as MeetingPlaceEmpty or the waiting
+    // creature's number; the port tags each colour and place, and names the waiting creature.
+    let colours = tagging(["blue", "red", "yellow"], as: "colored").merging([.constant("Faded"): tagged("faded")]) { $1 }
+    let places = Dictionary(uniqueKeysWithValues: (1...4).map { (TLAValue.int($0), TLAValue.record(["tag": "waiting", "creature": .int($0)])) })
+        .merging([.constant("MeetingPlaceEmpty"): tagged("vacant")]) { $1 }
     return PortCatalog(modelDirectory: directory, models: models, assumptions: assumptions,
         refinements: ["RandomAccessFileModel": "braf/RandomAccessFile.swift"],
         sources: .init(module: "UpstreamPorts", digests: SwiftTLAGateRecord()._inputs_UpstreamPorts, shared: ["PortModel.swift"],
@@ -46,22 +99,59 @@ package func publishedPorts() -> PortCatalog {
                           "game-of-life-0": ["grid": .init(in: [.domain], fields: ["column", "row"])],
                           "mc-internal-memory": interface, "mc-live-internal-memory": interface,
                           "mc-write-through-cache": memoryQueue,
-                          "nano-small": nanoView, "nano-medium": nanoView, "nano-large": nanoView],
+                          "sliding-puzzles": board, "sliding-puzzles-animation": board,
+                          "nano-small": nanoView, "nano-medium": nanoView, "nano-large": nanoView,
+                          "bcastbyz-bcastbyz": broadcasts, "bcastbyz-bcastbyznobcast": broadcasts,
+                          "stale-shrink": snapshots, "stale-shrink-v3-cascade": snapshots,
+                          "stale-shrink-v6-too-short": snapshots, "stale-shrink-v6-wait-2x": snapshots,
+                          // Upstream queues each message as <<bit, value>>; the port as a record.
+                          "mc-alternating-bit": ["msgQ": .init(in: [.sequence], fields: ["bit", "value"])],
+                          // Upstream records each tree edge as <<source, target>>; the port as a record.
+                          "tlc-test-graphs": ["T": .init(in: [.sequence], fields: ["source", "target"])],
+                          // Upstream keys `childOf` and `valOf` by <<node, key>>; the port by a record.
+                          "btree-bounded": ["childOf": .init(in: [.domain], fields: ["node", "key"]),
+                                            "valOf": .init(in: [.domain], fields: ["node", "key"])],
+                          // Upstream keeps each creature as <<colour, meetings>>; the port as a record.
+                          "chameneos-0": ["chameneoses": .init(in: [.sequence], fields: ["color", "meetings"])]],
         referenceConstants: ["ap-acp-sb": ["yes", "no", "undecided", "commit", "abort", "waiting", "notsent"]],
         referenceVariants: ["disruptor-spmc": slots, "disruptor-mpmc": slots, "disruptor-mpmc-liveliness": slots,
                             "mc-internal-memory": buffers, "mc-live-internal-memory": buffers,
                             "mc-write-through-cache": buffers,
-                            "nano-small": nanoLedgers, "nano-medium": nanoLedgers, "nano-large": nanoLedgers],
+                            "nano-small": nanoLedgers, "nano-medium": nanoLedgers, "nano-large": nanoLedgers,
+                            "elevator-safety-small": riders, "elevator-safety-medium": riders,
+                            "elevator-safety-large": riders, "elevator-liveness-medium": riders,
+                            "elevator-liveness-large": riders,
+                            // Upstream leaves a node without a parent NoPrnt and gives another its parent's bare number.
+                            "spanning": ["prnt": .init(at: [.values], cases: [.named("NoPrnt"): "none", .integer: "node"])],
+                            // Upstream leaves the search's current node null before it starts, then its bare number.
+                            "tlc-test-graphs": ["state": .init(cases: [.named("null"): "null", .integer: "node"])],
+                            "btree-bounded": ["focus": .init(cases: link), "lastOf": .init(at: [.values], cases: link),
+                                              "childOf": .init(at: [.values], cases: link)]],
         // Upstream's Stuttering module defines `top == [top |-> "top"]`; the port's idle case is tagged by `id`.
         // The counter specs move a finished thread to "done"; a finished process is at PlusCal's "Done".
         referenceValues: ["auxiliary-lockhs": ["s": [.record(["top": .string("top")]): .record(["id": .string("top")])]],
                           "specification-refinement-abstract": finished, "specification-refinement-bad": finished,
-                          "specification-refinement-good": finished],
+                          "specification-refinement-good": finished,
+                          "voucher-issue": issuance, "voucher-cancel": issuance, "voucher-redeem": redemption,
+                          "voucher-transfer": transfer,
+                          "btree-kvstore": ["args": arguments(empty: .constant("NIL"), unset: "unset", keys: ["A", "B", "C"],
+                                                              values: ["X", "Y", "Z"].map(TLAValue.constant))],
+                          "btree-bounded": ["args": arguments(empty: .constant("nil"), unset: "noArguments",
+                                                              keys: (1...4).map(TLAValue.int), values: ["x", "y", "z"].map(TLAValue.constant)),
+                                            "op": replies, "ret": replies],
+                          "echo-mc": ["parent": parents],
+                          "chameneos-0": ["chameneoses": colours, "meetingPlace": places]],
         referenceCounters: ["two-phase-btm": .init(ids: ["TManager": 0, "BTManager": 10]),
                             "slush-small": slush, "slush-medium": slush, "slush-large": slush,
                             "disruptor-spmc": disruptor, "disruptor-mpmc": disruptor, "disruptor-mpmc-liveliness": disruptor],
-        unnamedReferenceActions: ["bcastfolklore", "specification-refinement-good", "specification-refinement-bad",
-                                  "specification-refinement-abstract"])
+        unnamedReferenceActions: ["bcastfolklore", "aba-asyn-byz", "specification-refinement-good", "specification-refinement-bad",
+                                  "specification-refinement-abstract",
+                                  "detector-chan96", "detector-chan96-small",
+                                  "diskpaxos-hdisksynod", "diskpaxos-hdisksynod-small"],
+        // Upstream's Next takes a message as `\E m \in network : RReq(m) \/ RAlloc(m) \/ RRet(m)`, over a state
+        // variable, so TLC reports those three steps only as Next; Request, Allocate, Return and Schedule keep names.
+        mergedReferenceActions: ["allocator-implementation": ["RReq", "RAlloc", "RRet"]],
+        referenceNextNames: ["diskpaxos-hdisksynod": "HNext", "diskpaxos-hdisksynod-small": "HNext"])
 }
 
 private let models: [PortModel] = [
@@ -78,6 +168,9 @@ private let models: [PortModel] = [
     .init(id: "checkpoint-coordination", file: "CheckpointCoordination/CheckpointCoordination.swift", checks: { try CheckpointCoordinationChecks.scenarios }),
     .init(id: "raynal-atomic-commit", file: "nbacc_ray97/RaynalAtomicCommit.swift", checks: { [RaynalAtomicCommitChecks.upstream, RaynalAtomicCommitChecks.oneProcess] }),
     .init(id: "simplifiedfastpaxos-paxos", file: "SimplifiedFastPaxos/SimplifiedPaxos.swift", checks: { try SimplifiedPaxosChecks.scenarios }),
+    .init(id: "c1cs", file: "c1cs/ConsensusInOneStep.swift", checks: { ConsensusInOneStepChecks.scenarios }),
+    .init(id: "simplifiedfastpaxos-fastpaxos", file: "SimplifiedFastPaxos/FastPaxos.swift", checks: { try FastPaxosChecks.scenarios }),
+    .init(id: "aba-asyn-byz", file: "aba-asyn-byz/AsynchronousByzantineAgreement.swift", checks: { AsynchronousByzantineAgreementChecks.scenarios }),
     .init(id: "transaction-commit-paxoscommit", file: "transaction_commit/PaxosCommit.swift", checks: { try [PaxosCommitChecks.published] }),
     .init(id: "byzantine-broadcast", file: "bcastByz/ByzantineBroadcast.swift", checks: { ByzantineBroadcastChecks.scenarios }),
     .init(id: "yoyo-no-pruning", file: "YoYo/YoYoNoPruning.swift", checks: { YoYoNoPruningChecks.scenarios }),
@@ -86,6 +179,7 @@ private let models: [PortModel] = [
     .init(id: "lamport-distributed-mutex", file: "lamport_mutex/LamportDistributedMutex.swift", checks: { [LamportDistributedMutexChecks.upstream, LamportDistributedMutexChecks.twoProcesses] }),
     .init(id: "safra-termination", file: "ewd998/SafraTerminationDetection.swift", checks: { try [SafraTerminationDetectionChecks.small] }),
     .init(id: "ewd998-sequence-channel", file: "ewd998/EWD998SequenceChannel.swift", checks: { try [EWD998SequenceChannelChecks.upstream] }),
+    .init(id: "ewd998-bags", file: "ewd998/EWD998Bags.swift", checks: { try [EWD998BagsChecks.upstream] }),
     .init(id: "one-step-byzantine-consensus", file: "cf1s-folklore/OneStepByzantineConsensus.swift", checks: { try [OneStepByzantineConsensusChecks.upstream] }),
     .init(id: "transactional-key-value-store", file: "KeyValueStore/TransactionalKeyValueStore.swift", checks: { try TransactionalKeyValueStoreChecks.scenarios }),
     .init(id: "fork-ordering", file: "DiningPhilosophers/ForkOrdering.swift", checks: { ForkOrderingChecks.scenarios }),
@@ -120,6 +214,8 @@ private let models: [PortModel] = [
     .init(id: "tcommit", file: "transaction_commit/TransactionCommit.swift", checks: { TransactionCommitChecks.scenarios }),
     .init(id: "byzpaxos-consensus", file: "byzpaxos/Consensus.swift", checks: { ConsensusChecks.scenarios }),
     .init(id: "byzpaxos-voteproof", file: "byzpaxos/PublishedVoteProof.swift", checks: { try [PublishedVoteProofChecks.published] }),
+    .init(id: "byzpaxos-pconproof", file: "byzpaxos/PConProof.swift", checks: { try [PConProofChecks.published] }),
+    .init(id: "byzpaxos-bpconproof", file: "byzpaxos/BPConProof.swift", checks: { try [BPConProofChecks.published, BPConProofChecks.forgerSmall, BPConProofChecks.honestSmall] }),
     .init(id: "span-tree", file: "SpanningTree/PublishedSpanTree.swift", checks: { PublishedSpanTreeChecks.scenarios }),
     .init(id: "span-tree-test", file: "SpanningTree/AllGraphSpanTrees.swift", checks: { AllGraphSpanTreesChecks.scenarios }),
     .init(id: "sliding-puzzles", file: "SlidingPuzzles/SlidingPuzzles.swift", checks: { SlidingPuzzlesChecks.scenarios }),
@@ -137,6 +233,8 @@ private let models: [PortModel] = [
     .init(id: "disruptor-mpmc", file: "Disruptor/DisruptorMPMC.swift", checks: { [DisruptorMPMCChecks.upstream, DisruptorMPMCChecks.livelinessCheck, DisruptorMPMCChecks.smallSafety, DisruptorMPMCChecks.smallLiveness] }),
     .init(id: "ap-german-control", file: "GermanProtocol/APGermanControl.swift", checks: { try APGermanControlChecks.scenarios }),
     .init(id: "ap-german-mutex", file: "GermanProtocol/GermanCMPWithMutex.swift", checks: { try GermanCMPWithMutexChecks.scenarios }),
+    .init(id: "finite-monotonic-crdt", file: "FiniteMonotonic/CRDT.swift", checks: { [CRDTChecks.mcCRDT] }),
+    .init(id: "finite-monotonic-replicated-log", file: "FiniteMonotonic/ReplicatedLog.swift", checks: { [ReplicatedLogChecks.mcReplicatedLog] }),
     .init(id: "flash-with-mutex", file: "FlashProtocol/FlashWithMutex.swift", checks: { try FlashWithMutexChecks.scenarios }),
     .init(id: "ap-german-data", file: "GermanProtocol/APGermanData.swift", checks: { try APGermanDataChecks.scenarios }),
     .init(id: "ap-span-tree", file: "SpanningTree/APSpanTree.swift", checks: { APSpanTreeChecks.scenarios }),
@@ -152,6 +250,7 @@ private let models: [PortModel] = [
     .init(id: "voucher-transfer", file: "byihive/VoucherTransfer.swift", checks: { [VoucherTransferChecks.published, VoucherTransferChecks.singleVoucher] }),
     .init(id: "barriers", file: "barriers/Barriers.swift", checks: { [BarriersChecks.twoProcesses, BarriersChecks.published] }),
     .init(id: "scheduling-allocator", file: "allocator/SchedulingAllocator.swift", checks: { try SchedulingAllocatorChecks.scenarios }),
+    .init(id: "allocator-implementation", file: "allocator/AllocatorImplementation.swift", checks: { try [AllocatorImplementationChecks.upstream] }),
     .init(id: "voucher-life-cycle", file: "byihive/VoucherLifeCycle.swift", checks: { VoucherLifeCycleChecks.scenarios }),
     .init(id: "btree-kvstore", file: "btree/KeyValueStore.swift", checks: { [KeyValueStoreChecks.published, KeyValueStoreChecks.singleKey] }),
     .init(id: "turing-paxos-consensus", file: "PaxosHowToWinATuringAward/TuringConsensus.swift", checks: { TuringConsensusChecks.scenarios }),
@@ -175,7 +274,10 @@ private let models: [PortModel] = [
     .init(id: "prisoners-single-switch", file: "Prisoners_Single_Switch/PrisonerSingleSwitch.swift", checks: { PrisonerSingleSwitchChecks.scenarios }),
     .init(id: "barrier", file: "barriers/Barrier.swift", checks: { [BarrierChecks.safety, BarrierChecks.twoProcessSafety, BarrierChecks.twoProcessRelease, BarrierChecks.release] }),
     .init(id: "readers-writers", file: "ReadersWriters/ReadersWriters.swift", checks: { ReadersWritersChecks.scenarios }),
+    .init(id: "huang", file: "Huang/Huang.swift", checks: { [HuangChecks.published] }),
     .init(id: "single-lane-bridge", file: "SingleLaneBridge/SingleLaneBridge.swift", checks: { [SingleLaneBridgeChecks.mc, SingleLaneBridgeChecks.adjacentLanes, SingleLaneBridgeChecks.swappedLanes, SingleLaneBridgeChecks.rightApproach, SingleLaneBridgeChecks.gappedPositions] }),
+    .init(id: "spa-attack-new", file: "SDP_Verification/SPAAttackNew.swift", checks: { [SPAAttackNewChecks.mc] }),
+    .init(id: "spa-attack", file: "SDP_Verification/SPAAttack.swift", checks: { [SPAAttackChecks.mc] }),
     .init(id: "game-of-life", file: "GameOfLife/GameOfLife.swift", checks: { [GameOfLifeChecks.gameOfLife] }),
     .init(id: "two-phase", file: "TwoPhase/TwoPhase.swift", checks: { TwoPhaseChecks.scenarios }),
     .init(id: "teaching-simple", file: "TeachingConcurrency/TeachingConcurrency_Simple.swift", checks: { [TeachingSimpleChecks.published, TeachingSimpleChecks.threeProcesses] }),
@@ -187,7 +289,9 @@ private let models: [PortModel] = [
     .init(id: "find-highest", file: "LearnProofs/FindHighest.swift", checks: { FindHighestChecks.scenarios }),
     .init(id: "binary-search", file: "LoopInvariance/BinarySearch.swift", checks: { BinarySearchChecks.scenarios }),
     .init(id: "quicksort", file: "LoopInvariance/Quicksort.swift", checks: { QuicksortChecks.scenarios }),
-    .init(id: "chang-roberts", file: "chang_roberts/ChangRoberts.swift", checks: { ChangRobertsChecks.scenarios })
+    .init(id: "chang-roberts", file: "chang_roberts/ChangRoberts.swift", checks: { ChangRobertsChecks.scenarios }),
+    .init(id: "diskpaxos-hdisksynod", file: "diskpaxos/HDiskSynod.swift", checks: { HDiskSynodChecks.scenarios }),
+    .init(id: "detector-chan96", file: "detector_chan96/EnvironmentController.swift", checks: { EnvironmentControllerChecks.scenarios })
 ]
 
 
@@ -202,6 +306,8 @@ private let assumptions: [PortAssumptions] = [
         compilationIdentity: PrintValuesModel._compilationIdentity, checks: { [PrintValuesChecks.published] }),
     .init(id: "simple-math", file: "SpecifyingSystems/SimpleMath/SimpleMath.swift", declaration: SimpleMathModel._modelDeclarationName,
         compilationIdentity: SimpleMathModel._compilationIdentity, checks: { [SimpleMathChecks.published, SimpleMathChecks.repeatedAtom] }),
+    .init(id: "transitive-closure", file: "TransitiveClosure/TransitiveClosure.swift", declaration: TransitiveClosureModel._modelDeclarationName,
+        compilationIdentity: TransitiveClosureModel._compilationIdentity, checks: { [TransitiveClosureChecks.published] }),
     .init(id: "sums-even", file: "sums_even/SumsEven.swift", declaration: SumsEvenModel._modelDeclarationName,
         compilationIdentity: SumsEvenModel._compilationIdentity, checks: { [SumsEvenChecks.published, SumsEvenChecks.small] }),
     .init(id: "stones", file: "Stones/Stones.swift", declaration: StonesModel._modelDeclarationName,

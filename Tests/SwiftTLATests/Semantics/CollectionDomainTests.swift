@@ -61,8 +61,8 @@ struct CollectionDomainTests {
                 try await start(id)
             }
             @Step private mutating func start(_ id: Transaction) throws {
-                tx.insert(id)
                 let reads = try #oneOf(Set.all(subsetsOf: Self.keys)\#(filter))
+                tx.insert(id)
                 readKeys[id] = reads
             }
         }

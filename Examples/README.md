@@ -14,7 +14,7 @@ Each model under `Sources/UpstreamPorts` keeps the published action labels. The 
 | A dictionary of per-seat resources | [Dining Philosophers](Sources/UpstreamPorts/DiningPhilosophers/DiningPhilosophers.swift) | Follow the philosopher’s turn from its local hunger flag to the two neighbouring forks. |
 | A set of positional values | [Paxos Voting](Sources/UpstreamPorts/Paxos/TuringVoting.swift) | Each acceptor records votes as ballot–choice pairs. A second copy of the same pair adds no vote. |
 | A configurable graph | [AP Spanning Tree](Sources/UpstreamPorts/SpanningTree/APSpanTree.swift) | Supply nodes, edges and a root. Follow a relaxation that changes a node’s parent and distance. |
-| A typed callback and external work | [Camera workflow](../Demo/ApplePlatformDemo/Sources/AVPipeline/CameraWorkflow.swift) | Follow `.cancelRecording` to the writer request, then `.writerFinished(attempt:)` to the decision to discard. |
+| A typed callback and external work | [Camera workflow](../Demo/Models/Sources/AVPipeline/CameraWorkflow.swift) | Follow `.cancelRecording` to the writer request, then `.writerFinished(attempt:)` to the decision to discard. |
 
 This directory is a Swift package. It depends on SwiftTLA’s library, macros, and checker products. In this repository the dependency resolves to the parent directory. To use the ports in a separate checkout, set `SWIFTTLA_PACKAGE_PATH` to a checkout of the matching SwiftTLA revision.
 

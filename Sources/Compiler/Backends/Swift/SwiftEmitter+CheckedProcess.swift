@@ -8,6 +8,8 @@ extension SwiftEmitter {
         let entry: String
         let call: String
         let destination: String
+        /// The method returns `Progress` into `_turn`: a pending result that changes nothing is no successor.
+        let pends: Bool
     }
 
     /// The model's processes in reading order.
@@ -361,7 +363,7 @@ extension SwiftEmitter {
 
                 """ + opening
         }
-        return CheckedTurn(entry: opening, call: method, destination: destination + body)
+        return CheckedTurn(entry: opening, call: method, destination: destination + body, pends: progresses)
     }
 
     /// Delivery transfers only the checked return value and continuation. The

@@ -19,5 +19,14 @@ package enum TowerOfHanoiChecks {
              expectingViolations: [.NotSolved])
     }
 
-    package static var scenarios: [Run] { [fiveDisks, fourPegs] }
+    // The animation configuration adds an SVG alias, which renders states and changes none.
+    package static var animation: Run {
+        .init("Animation",
+             configuration: .init(diskCount: 3, pegCount: 3),
+             checking: [],
+             expectingViolations: [.NotSolved],
+             behavior: .initialAndNext)
+    }
+
+    package static var scenarios: [Run] { [fiveDisks, fourPegs, animation] }
 }

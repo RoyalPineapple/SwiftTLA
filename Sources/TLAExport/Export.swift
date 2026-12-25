@@ -255,7 +255,9 @@ extension Model {
             }
             stepsByIndex[index] = step
             var frame = TLA.name(variables)
+            var moves = translate.moves(always: false)
             if let projection = action.fairnessProjection {
+                moves = nil
                 let value = try translate.expression(projection, .init())
                 frame = value.tla
                 if let safe = value.defined {
@@ -267,10 +269,11 @@ extension Model {
             switch action.fairness {
             case .none: break
             case .weak, .strong:
-                promises[index] = .init(kind: action.fairness == .weak ? .weak : .strong, frame: frame, step: step, bindings: [])
+                promises[index] = .init(kind: action.fairness == .weak ? .weak : .strong, frame: frame, step: step, bindings: [],
+                    moves: moves)
             case .weakEach, .strongEach:
                 promises[index] = .init(kind: action.fairness == .weakEach ? .weak : .strong, frame: frame, step: call,
-                    bindings: Array(zip(parameters, domains)))
+                    bindings: Array(zip(parameters, domains)), moves: moves)
             }
         }
         var steps = stepsByIndex.compactMap { $0 }
@@ -503,6 +506,12 @@ extension Model {
             checks.definedness = obligations.filter { !excluded.contains($0.value) }
             for name in excluded { checks.claims.removeValue(forKey: name) }
             checks.temporalPartitions = [:]
+        }
+        for (index, symmetry) in symmetries.enumerated() where symmetry.domains.contains(where: { domain in
+            guard case .set(.enumeration(let family)) = domain.type else { return false }
+            return translate.orderedFamilies.contains(family)
+        }) {
+            checks.orderedChoiceSymmetries.insert(names.symmetries[index])
         }
         let module: TLAModule
         do {
