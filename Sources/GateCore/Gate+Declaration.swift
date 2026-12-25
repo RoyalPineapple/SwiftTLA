@@ -98,9 +98,10 @@ extension Gate {
             return Set(methods.compactMap { name, actions in actions.allSatisfy { still(authored($0.body)) } ? name : nil })
         }
 
-        /// For each method that says nothing and writes only the author's own stored fields, the names of the fields it
-        /// may write. A turn of one that leaves its process where it stood is a stutter exactly when those fields keep
-        /// their values, so a run that takes it in place compares them (`stillSteps` need no comparison).
+        /// For each method that sends nothing and writes only the author's own stored fields and its outputs, the names of
+        /// the fields it may write. A turn of one that leaves its process where it stood is a stutter exactly when those
+        /// fields keep their values and it said nothing, so a run that takes it in place compares them and counts what it
+        /// said (`stillSteps` need no comparison).
         package var writtenFields: [String: Set<String>] {
             guard let model else { return [:] }
             let methods = Dictionary(grouping: model.actions, by: { $0.name.unescapedSwift })
@@ -127,7 +128,8 @@ extension Gate {
                 var names: Set<String> = []
                 for action in method.value {
                     guard let fields = writes(authored(action.body)) else { return }
-                    for field in fields where model.fields[field.index].storage != .position {
+                    for field in fields where model.fields[field.index].storage != .position
+                        && model.fields[field.index].storage != .effects {
                         guard model.fields[field.index].storage == .state else { return }
                         names.insert(model.fields[field.index].name.unescapedSwift)
                     }
