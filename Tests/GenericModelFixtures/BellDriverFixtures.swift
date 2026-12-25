@@ -1,0 +1,53 @@
+import SwiftTLA
+import SwiftTLAMacros
+
+/// The smallest author model with both kinds of work: an input it takes (`ring`) and work of its own (`fade`).
+@TLAModel
+struct Bell {
+    private(set) var rings = 0
+    private(set) var faded = 0
+
+    @Action mutating func ring() throws {
+        try #when(rings < 2)
+        rings += 1
+    }
+
+    @Action mutating func fade() throws {
+        try #when(faded < rings)
+        faded += 1
+    }
+}
+
+/// The runtime's driver for one `Bell`, as a SwiftTLA model (the approved runtime design's `Driver`, its smallest case):
+/// the bell, its inbox and one step that runs either the delivery of the inbox's front or the bell's own work. The
+/// check tries every pick; the app picks oldest first, by the `Scheduler` engine model, which is checked alone.
+@TLAModel
+struct BellDriver {
+    /// What the app sends the bell.
+    enum Message: String, TLAKey, CaseIterable {
+        case ring
+    }
+
+    @Owned private(set) var bell = Bell()
+    @Owned private(set) var inbox = Mailbox<Message>(capacity: 1)
+
+    @Action mutating func send(_ message: Message) throws {
+        try inbox.put(message)
+    }
+
+    /// One step of the actor: 1 delivers the inbox's front to the bell, 2 runs the bell's own work.
+    @Fair @Action mutating func step() throws {
+        let canDeliver = !inbox.messages.isEmpty && bell.rings < 2
+        let canWork = bell.faded < bell.rings
+        try #when(canDeliver || canWork)
+        let turn = try #oneOf((canDeliver ? [1] : []) + (canWork ? [2] : []))
+        if turn == 1 {
+            // Tested again here, at the top of the branch, so the take below is known not to say no after the ring.
+            try #when(!inbox.messages.isEmpty)
+            try bell.ring()
+            try inbox.take()
+        } else {
+            try bell.fade()
+        }
+    }
+}
