@@ -1282,7 +1282,7 @@ package struct OutcomeDispatch {
         public static func _heldApply(_ _input: Action, on _model: inout OutcomeDispatch) -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
             if case .visit(let _0) = _input {
-                guard _admits(_input, on: _model) else {
+                guard _admits(_input, on: _model) || SwiftTLA._BeyondCheckedSizes.admitted else {
                     return false
                 }
                 try SwiftTLA._authoredStep(_model.`visit`(succeeds: _0))
@@ -1610,7 +1610,7 @@ package struct OutcomeDispatch {
         #else
         let _build = "release"
         #endif
-        return ("2928632f73ba85658db4b689a1135e89ea5619d0630d2cea10e91c6869501d4d", _build, [])
+        return ("63b2e534c219bec5c4417646db4f529f16c407862b2eb85c0f78937fe18ba8c9", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

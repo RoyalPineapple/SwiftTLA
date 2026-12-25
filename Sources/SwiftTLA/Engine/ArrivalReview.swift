@@ -1570,21 +1570,21 @@ struct ArrivalReview {
         public static func _heldApply(_ _input: Action, on _model: inout ArrivalReview) -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
             if case .arrive(let _0, let _1) = _input {
-                guard _admits(_input, on: _model) else {
+                guard _admits(_input, on: _model) || SwiftTLA._BeyondCheckedSizes.admitted else {
                     return false
                 }
                 try SwiftTLA._authoredStep(_model.`arrive`(frozen: _0, permitted: _1))
                 return true
             }
             if case .constraint(let _0) = _input {
-                guard _admits(_input, on: _model) else {
+                guard _admits(_input, on: _model) || SwiftTLA._BeyondCheckedSizes.admitted else {
                     return false
                 }
                 try SwiftTLA._authoredStep(_model.`constraint`(holds: _0))
                 return true
             }
             if case .identity(let _0, let _1) = _input {
-                guard _admits(_input, on: _model) else {
+                guard _admits(_input, on: _model) || SwiftTLA._BeyondCheckedSizes.admitted else {
                     return false
                 }
                 try SwiftTLA._authoredStep(_model.`identity`(state: _0, moved: _1))
@@ -1595,14 +1595,14 @@ struct ArrivalReview {
                 return true
             }
             if case .observedGoal(let _0) = _input {
-                guard _admits(_input, on: _model) else {
+                guard _admits(_input, on: _model) || SwiftTLA._BeyondCheckedSizes.admitted else {
                     return false
                 }
                 try SwiftTLA._authoredStep(_model.`observedGoal`(found: _0))
                 return true
             }
             if case .safety(let _0) = _input {
-                guard _admits(_input, on: _model) else {
+                guard _admits(_input, on: _model) || SwiftTLA._BeyondCheckedSizes.admitted else {
                     return false
                 }
                 try SwiftTLA._authoredStep(_model.`safety`(violation: _0))
@@ -2884,42 +2884,42 @@ struct ArrivalReview {
             // An `if case` for each input that runs in place, so that one for every input leaves no dead `default`.
         let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
             if case .`_input_arrive`(let _own) = _input {
-                guard OwnMachine._admits(_own, on: self) else {
+                guard OwnMachine._admits(_own, on: self) || SwiftTLA._BeyondCheckedSizes.admitted else {
                     return false
                 }
                 try _SwiftTLASystem.perform(_own, on: &self)
                 return true
             }
             if case .`_input_constraint`(let _own) = _input {
-                guard OwnMachine._admits(_own, on: self) else {
+                guard OwnMachine._admits(_own, on: self) || SwiftTLA._BeyondCheckedSizes.admitted else {
                     return false
                 }
                 try _SwiftTLASystem.perform(_own, on: &self)
                 return true
             }
             if case .`_input_identity`(let _own) = _input {
-                guard OwnMachine._admits(_own, on: self) else {
+                guard OwnMachine._admits(_own, on: self) || SwiftTLA._BeyondCheckedSizes.admitted else {
                     return false
                 }
                 try _SwiftTLASystem.perform(_own, on: &self)
                 return true
             }
             if case .`_input_probed`(let _own) = _input {
-                guard OwnMachine._admits(_own, on: self) else {
+                guard OwnMachine._admits(_own, on: self) || SwiftTLA._BeyondCheckedSizes.admitted else {
                     return false
                 }
                 try _SwiftTLASystem.perform(_own, on: &self)
                 return true
             }
             if case .`_input_observedGoal`(let _own) = _input {
-                guard OwnMachine._admits(_own, on: self) else {
+                guard OwnMachine._admits(_own, on: self) || SwiftTLA._BeyondCheckedSizes.admitted else {
                     return false
                 }
                 try _SwiftTLASystem.perform(_own, on: &self)
                 return true
             }
             if case .`_input_safety`(let _own) = _input {
-                guard OwnMachine._admits(_own, on: self) else {
+                guard OwnMachine._admits(_own, on: self) || SwiftTLA._BeyondCheckedSizes.admitted else {
                     return false
                 }
                 try _SwiftTLASystem.perform(_own, on: &self)
@@ -3050,7 +3050,7 @@ struct ArrivalReview {
         #else
         let _build = "release"
         #endif
-        return ("3a80e6d5258df76d2a92c519700f37364386ce9a5897eed6f2cbfbfbe91ad9bd", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
+        return ("f028003dd32380598607fdcdaea0eddf753610115e7a5e68ea3251f220c2fe5d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

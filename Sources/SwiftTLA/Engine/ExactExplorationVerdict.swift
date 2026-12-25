@@ -1027,7 +1027,7 @@ package struct ExactExplorationVerdict {
         public static func _heldApply(_ _input: Action, on _model: inout ExactExplorationVerdict) -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
             if case .assess(let _0) = _input {
-                guard _admits(_input, on: _model) else {
+                guard _admits(_input, on: _model) || SwiftTLA._BeyondCheckedSizes.admitted else {
                     return false
                 }
                 try SwiftTLA._authoredStep(_model.`assess`(reason: _0))
@@ -1310,7 +1310,7 @@ package struct ExactExplorationVerdict {
         #else
         let _build = "release"
         #endif
-        return ("e58edf77dabd615b942a769d83332136029766d9ba66e2c4852b832cb49e6fd0", _build, [])
+        return ("4055c3403bf1296bb5c7e479264e74a7d97ff0c599c53f514e6e8f4d6ed63633", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

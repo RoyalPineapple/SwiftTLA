@@ -55,7 +55,7 @@ extension SwiftEmitter {
             let values = action.bindings.indices.map { "_\($0)" }
             let pattern = values.isEmpty ? "" : "(" + values.map { "let " + $0 }.joined(separator: ", ") + ")"
             let arguments = zip(method.labels, values).map { label, value in label.map { "\($0): \(value)" } ?? value }
-            let admits = values.isEmpty ? "" : "guard _admits(_input, on: _model) else { return false }\n"
+            let admits = values.isEmpty ? "" : "guard _admits(_input, on: _model) || SwiftTLA._BeyondCheckedSizes.admitted else { return false }\n"
             var step = "try SwiftTLA._authoredStep(_model.`\(method.name)`(\(arguments.joined(separator: ", "))))"
             // It asks before its first write (`inPlaceSteps`), so the struct it asks about holds the state it started in.
             if asksEnabledness(action.compiledAction) {

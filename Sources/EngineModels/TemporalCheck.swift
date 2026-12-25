@@ -30,6 +30,8 @@ struct TemporalCheck {
         case claim(number: ClaimID)
         /// The answers: one per claim, in order, then done.
         case verdict(claim: ClaimID, status: TemporalStatus, trace: Trace)
+        /// The search for a behavior disagreed with the judge that found the claim broken: a checker bug.
+        case contradiction
         case done
     }
 
@@ -156,7 +158,8 @@ struct TemporalCheck {
         self.projected = projected
     }
 
-    /// What a status says once the graph's view is taken into account: under a view only a broken claim is decided.
+    /// What a status says once the graph's view is taken into account: under a view a claim is decided only when a path
+    /// breaks it (`needsLoop`).
     func reportable(_ status: TemporalStatus) -> TemporalStatus {
         projected && (status == TemporalStatus.satisfied || status == TemporalStatus.vacuous)
             ? TemporalStatus.unavailable : status
@@ -185,6 +188,11 @@ struct TemporalCheck {
                                                        : status(of: 0, rounds: current.parts.count)),
                                 trace: Trace(path: [], loop: []))
                 nextClaim()
+            } else if projected && needsLoop(culprit(0, rounds: current.parts.count)) {
+                // Under a view an edge's action is the first arrival's, so a loop judged fair may not be: only a
+                // path, which Replay confirms move by move, is evidence.
+                outputs.verdict(claim: ClaimID(number: number), status: .unavailable, trace: Trace(path: [], loop: []))
+                nextClaim()
             } else {
                 trace(culprit(0, rounds: current.parts.count))
             }
@@ -199,6 +207,12 @@ struct TemporalCheck {
     }
 
     // MARK: - The behavior that breaks a claim
+
+    /// Whether the behavior that breaks `part` ends in a loop, not at the end of a path.
+    func needsLoop(_ part: Int) -> Bool {
+        Self.route(current.parts[part].kind, safetyPrefixes: prefixesCount(part, rounds: current.parts.count),
+                   fairnessAvailable: true) != .safetyPrefix
+    }
 
     /// Starts finding the behavior that breaks `part`, the part that decided the claim.
     private mutating func trace(_ part: Int) {
@@ -229,8 +243,8 @@ struct TemporalCheck {
     private mutating func pathFound(_ output: PathSearch.Output) {
         switch output {
         case .unreachable:
-            // The judge saw the way; finding none is a contradiction, so the claim is reported without a behavior.
-            finishTrace(Trace(path: [], loop: []))
+            // The judge saw the way; finding none is a contradiction.
+            contradict()
         case .path(let trace):
             if leg == .toLoop {
                 path = trace.path
@@ -267,13 +281,32 @@ struct TemporalCheck {
         }
     }
 
-    /// Lays out the loop from `home`, in the fair group that holds it, and sets out for its first stop.
+    /// Lays out the loop from `home`, in the fair group that holds it, and sets out for its first stop. When the loop
+    /// the judge saw can't be laid out (no group holds `home`, nothing in it meets what `part` needs, or no move keeps
+    /// a promise that needs one), says so instead.
     private mutating func planLoop(_ part: Int, home: Int) {
         loopKeep = movesLeft(part)
         let groups = Self.lassoShape(current.parts[part].kind) == .none ? fairGroups : homeGroups[part]
         let held = groups.filter { candidate in candidate.members[home - 1] }
-        group = Set((1..<graph.count + 1).filter { state in held[0].members[state - 1] })
-        let meet = Self.lassoShape(current.parts[part].kind) == .none || !holds(part, home) ? [Int]()
+        if held.isEmpty {
+            contradict()
+        } else {
+            group = Set((1..<graph.count + 1).filter { state in held[0].members[state - 1] })
+            let meets = Self.lassoShape(current.parts[part].kind) != .none && holds(part, home)
+            if (meets && !(1..<graph.count + 1).contains { state in group.contains(state) && !holds(part, state) })
+                || (0..<promises.strong.count).contains { promise in
+                    needsMove(promise) && !(0..<graph.targets.count).contains { edge in keeps(edge, promise) }
+                } {
+                contradict()
+            } else {
+                layOutLoop(part, home: home, meets: meets)
+            }
+        }
+    }
+
+    /// The stops of the loop in `group` from `home`, and the way to the first.
+    private mutating func layOutLoop(_ part: Int, home: Int, meets: Bool) {
+        let meet = !meets ? [Int]()
             : [(1..<graph.count + 1).filter { state in group.contains(state) && !holds(part, state) }[0]]
         let kept = (0..<promises.strong.count).filter { promise in needsMove(promise) }
             .map { promise in (0..<graph.targets.count).filter { edge in keeps(edge, promise) }[0] }
@@ -282,6 +315,12 @@ struct TemporalCheck {
         stops = meet + kept.map { edge in source(of: edge) } + rests + [home]
         moves = meet.map { _ in 0 } + kept.map { edge in graph.targets[edge] } + rests.map { _ in 0 } + [0]
         paths.find(graph: trimmed(loopKeep), from: states([home]), to: states([stops[0]]), within: states(group))
+    }
+
+    /// The judge found a loop the behavior search can't lay out: stops, and says so.
+    private mutating func contradict() {
+        phase = .idle
+        outputs.contradiction()
     }
 
     /// Reports the broken claim and its behavior, and waits for the holder to have the behavior confirmed.

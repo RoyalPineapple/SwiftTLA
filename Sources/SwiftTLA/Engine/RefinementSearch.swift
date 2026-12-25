@@ -2073,21 +2073,21 @@ package struct RefinementSearch {
                 return true
             }
             if case .answerTransition(let _0) = _input {
-                guard _admits(_input, on: _model) else {
+                guard _admits(_input, on: _model) || SwiftTLA._BeyondCheckedSizes.admitted else {
                     return false
                 }
                 try SwiftTLA._authoredStep(_model.`answerTransition`(allowed: _0))
                 return true
             }
             if case .answerFairness(let _0) = _input {
-                guard _admits(_input, on: _model) else {
+                guard _admits(_input, on: _model) || SwiftTLA._BeyondCheckedSizes.admitted else {
                     return false
                 }
                 try SwiftTLA._authoredStep(_model.`answerFairness`(holds: _0))
                 return true
             }
             if case .answerFairBehavior(let _0) = _input {
-                guard _admits(_input, on: _model) else {
+                guard _admits(_input, on: _model) || SwiftTLA._BeyondCheckedSizes.admitted else {
                     return false
                 }
                 try SwiftTLA._authoredStep(_model.`answerFairBehavior`(exists: _0))
@@ -2583,7 +2583,7 @@ package struct RefinementSearch {
         #else
         let _build = "release"
         #endif
-        return ("2924462e7c6979b4a5e75f3c3de32a3965e1758aaa5641e412095a0b953ceb76", _build, [])
+        return ("854ecb079352a7dba6f6292146d5fe8dadc6c6576c8cf73ce80d570d857104da", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

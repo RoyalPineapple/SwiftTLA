@@ -416,8 +416,15 @@ struct ComposedRun<Machine: StateMachine> {
                         parts: [TemporalPart(kind: .conjunction, holds: all, trigger: none, steps: [], parts: [])],
                         settled: .unavailable)))
                 case nil:
+                    guard let condition = conditions[property] else {
+                        // A refinement claim its visitor gave no facts for: not decided.
+                        try send(.answered(claim: TemporalClaim(
+                            parts: [TemporalPart(kind: .conjunction, holds: all, trigger: none, steps: [], parts: [])],
+                            settled: .unavailable)))
+                        break
+                    }
                     var list: [TemporalPart] = []
-                    _ = try parts(of: conditions[property]!, over: explored, into: &list)
+                    _ = try parts(of: condition, over: explored, into: &list)
                     try send(.answered(claim: TemporalClaim(parts: list,
                                                             settled: brokenOutside.contains(property) ? .violated : .none)))
                 }
@@ -616,30 +623,30 @@ enum ComposedFirstRun {
         // The validation models the parity corpus registers (ModelValidationCorpus.swift), in its order.
         let corpus: [(String, () throws -> Void)] = [
             ("OrderedCallChecks", { for each in [OrderedCallChecks.complete] { try scenario(each, port: "OrderedCallChecks") } }),
-            ("ConfiguredCounter", { for each in try ConfiguredCounter.scenarios() { try scenario(each, port: "ConfiguredCounter") } }),
-            ("ConfiguredProcessMachine", { for each in try ConfiguredProcessMachine.scenarios() { try scenario(each, port: "ConfiguredProcessMachine") } }),
-            ("WeaklyFairConfiguredProcessMachine", { for each in try WeaklyFairConfiguredProcessMachine.scenarios() { try scenario(each, port: "WeaklyFairConfiguredProcessMachine") } }),
-            ("StronglyFairConfiguredProcessMachine", { for each in try StronglyFairConfiguredProcessMachine.scenarios() { try scenario(each, port: "StronglyFairConfiguredProcessMachine") } }),
-            ("ConstantStateClaims", { for each in try ConstantStateClaims.scenarios() { try scenario(each, port: "ConstantStateClaims") } }),
-            ("LabelledPropertyClaims", { for each in try LabelledPropertyClaims.scenarios() { try scenario(each, port: "LabelledPropertyClaims") } }),
-            ("ParameterizedAtomicSteps", { for each in try ParameterizedAtomicSteps.scenarios() { try scenario(each, port: "ParameterizedAtomicSteps") } }),
-            ("ScopedReachabilityClaims", { for each in try ScopedReachabilityClaims.scenarios() { try scenario(each, port: "ScopedReachabilityClaims") } }),
-            ("IndependentAtomicSteps", { for each in try IndependentAtomicSteps.scenarios() { try scenario(each, port: "IndependentAtomicSteps") } }),
-            ("ConfiguredDictionaryValues", { for each in try ConfiguredDictionaryValues.scenarios() { try scenario(each, port: "ConfiguredDictionaryValues") } }),
-            ("NonEmptySubsetSelectionModel", { for each in try NonEmptySubsetSelectionModel.scenarios() { try scenario(each, port: "NonEmptySubsetSelectionModel") } }),
-            ("RecordUnionOrderingModel", { for each in try RecordUnionOrderingModel.scenarios() { try scenario(each, port: "RecordUnionOrderingModel") } }),
-            ("RecordUnionFieldDomainModel", { for each in try RecordUnionFieldDomainModel.scenarios() { try scenario(each, port: "RecordUnionFieldDomainModel") } }),
-            ("RecordUnionSentinelModel", { for each in try RecordUnionSentinelModel.scenarios() { try scenario(each, port: "RecordUnionSentinelModel") } }),
-            ("ScopedTemporalClaims", { for each in try ScopedTemporalClaims.scenarios() { try scenario(each, port: "ScopedTemporalClaims") } }),
-            ("MixedStepComposition", { for each in try MixedStepComposition.scenarios() { try scenario(each, port: "MixedStepComposition") } }),
-            ("RecursiveStep", { for each in try RecursiveStep.scenarios() { try scenario(each, port: "RecursiveStep") } }),
-            ("RefinementScenarioCounter", { for each in try RefinementScenarioCounter.scenarios() { try scenario(each, port: "RefinementScenarioCounter") } }),
-            ("ParameterizedRefinementCounter", { for each in try ParameterizedRefinementCounter.scenarios() { try scenario(each, port: "ParameterizedRefinementCounter") } }),
-            ("RecurringPopulation", { for each in try RecurringPopulation.scenarios() { try scenario(each, port: "RecurringPopulation") } }),
-            ("ConditionalTemporalClaims", { for each in try ConditionalTemporalClaims.scenarios() { try scenario(each, port: "ConditionalTemporalClaims") } }),
-            ("TransitionPropertyClaims", { for each in try TransitionPropertyClaims.scenarios() { try scenario(each, port: "TransitionPropertyClaims") } }),
-            ("SelectedChecksModel", { for each in try SelectedChecksModel.scenarios() { try scenario(each, port: "SelectedChecksModel") } }),
-            ("UnselectedPredicateModel", { for each in try UnselectedPredicateModel.scenarios() { try scenario(each, port: "UnselectedPredicateModel") } })
+            ("ConfiguredCounter", { for one in try ConfiguredCounter.scenarios() { try scenario(one, port: "ConfiguredCounter") } }),
+            ("ConfiguredProcessMachine", { for one in try ConfiguredProcessMachine.scenarios() { try scenario(one, port: "ConfiguredProcessMachine") } }),
+            ("WeaklyFairConfiguredProcessMachine", { for one in try WeaklyFairConfiguredProcessMachine.scenarios() { try scenario(one, port: "WeaklyFairConfiguredProcessMachine") } }),
+            ("StronglyFairConfiguredProcessMachine", { for one in try StronglyFairConfiguredProcessMachine.scenarios() { try scenario(one, port: "StronglyFairConfiguredProcessMachine") } }),
+            ("ConstantStateClaims", { for one in try ConstantStateClaims.scenarios() { try scenario(one, port: "ConstantStateClaims") } }),
+            ("LabelledPropertyClaims", { for one in try LabelledPropertyClaims.scenarios() { try scenario(one, port: "LabelledPropertyClaims") } }),
+            ("ParameterizedAtomicSteps", { for one in try ParameterizedAtomicSteps.scenarios() { try scenario(one, port: "ParameterizedAtomicSteps") } }),
+            ("ScopedReachabilityClaims", { for one in try ScopedReachabilityClaims.scenarios() { try scenario(one, port: "ScopedReachabilityClaims") } }),
+            ("IndependentAtomicSteps", { for one in try IndependentAtomicSteps.scenarios() { try scenario(one, port: "IndependentAtomicSteps") } }),
+            ("ConfiguredDictionaryValues", { for one in try ConfiguredDictionaryValues.scenarios() { try scenario(one, port: "ConfiguredDictionaryValues") } }),
+            ("NonEmptySubsetSelectionModel", { for one in try NonEmptySubsetSelectionModel.scenarios() { try scenario(one, port: "NonEmptySubsetSelectionModel") } }),
+            ("RecordUnionOrderingModel", { for one in try RecordUnionOrderingModel.scenarios() { try scenario(one, port: "RecordUnionOrderingModel") } }),
+            ("RecordUnionFieldDomainModel", { for one in try RecordUnionFieldDomainModel.scenarios() { try scenario(one, port: "RecordUnionFieldDomainModel") } }),
+            ("RecordUnionSentinelModel", { for one in try RecordUnionSentinelModel.scenarios() { try scenario(one, port: "RecordUnionSentinelModel") } }),
+            ("ScopedTemporalClaims", { for one in try ScopedTemporalClaims.scenarios() { try scenario(one, port: "ScopedTemporalClaims") } }),
+            ("MixedStepComposition", { for one in try MixedStepComposition.scenarios() { try scenario(one, port: "MixedStepComposition") } }),
+            ("RecursiveStep", { for one in try RecursiveStep.scenarios() { try scenario(one, port: "RecursiveStep") } }),
+            ("RefinementScenarioCounter", { for one in try RefinementScenarioCounter.scenarios() { try scenario(one, port: "RefinementScenarioCounter") } }),
+            ("ParameterizedRefinementCounter", { for one in try ParameterizedRefinementCounter.scenarios() { try scenario(one, port: "ParameterizedRefinementCounter") } }),
+            ("RecurringPopulation", { for one in try RecurringPopulation.scenarios() { try scenario(one, port: "RecurringPopulation") } }),
+            ("ConditionalTemporalClaims", { for one in try ConditionalTemporalClaims.scenarios() { try scenario(one, port: "ConditionalTemporalClaims") } }),
+            ("TransitionPropertyClaims", { for one in try TransitionPropertyClaims.scenarios() { try scenario(one, port: "TransitionPropertyClaims") } }),
+            ("SelectedChecksModel", { for one in try SelectedChecksModel.scenarios() { try scenario(one, port: "SelectedChecksModel") } }),
+            ("UnselectedPredicateModel", { for one in try UnselectedPredicateModel.scenarios() { try scenario(one, port: "UnselectedPredicateModel") } })
         ]
         for (name, run) in corpus where only == nil || name == only {
             do {
@@ -701,7 +708,7 @@ enum SelfCheck {
 enum DirectDrive {
     static func send(_ action: SwiftTLA.Checker.Machine.Action, to model: inout SwiftTLA.Checker,
                      turns: inout [SwiftTLA.Checker._Turn], said: inout [SwiftTLA.Checker.Machine.Output]) throws {
-        guard model._apply(action) else { throw ComposedRefusal(action: "\(action)") }
+        guard model._applyBeyondCheckedSizes(action) else { throw ComposedRefusal(action: "\(action)") }
         said += model._said
         model._said.removeAll(keepingCapacity: true)
         var taken = 0

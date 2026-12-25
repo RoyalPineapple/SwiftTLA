@@ -77,6 +77,9 @@ struct Explore {
     /// The budget ran out inside the first finding's level: nothing more is admitted, and the rest of the level is
     /// still asked whether it stops, as today's checker does.
     private(set) var full = false
+    /// An arrival past the budget, not yet decided: the step that brought it may still record it as the first finding,
+    /// which opens its level's window (`reportLimit` decides once it has).
+    private(set) var overBudget = false
 
     init(budget: Int, goals: Int, invariants: Int, usesView: Bool, frozenFields: Int, shorterStops: Bool) {
         self.budget = budget
@@ -137,7 +140,7 @@ struct Explore {
     }
 
     /// The goals the arrival meets. Each one is reached from now on, whatever happens to the arrival.
-    @Action mutating func observedGoals(@In([GoalSet(members: []), GoalSet(members: [false]), GoalSet(members: [true])]) found: GoalSet) throws {
+    @Action mutating func observedGoals(@In([GoalSet(members: [false]), GoalSet(members: [true])]) found: GoalSet) throws {
         try #when(found.members.count == goals)
         try arrival.observedGoal(found: found.members.contains(true))
         reached = GoalSet(members: (0..<goals).map { goal in met.members[goal] || found.members[goal] })
@@ -150,7 +153,7 @@ struct Explore {
     }
 
     /// The invariants the arrival breaks. The first arrival to break an invariant is a finding.
-    @Action mutating func safety(@In([InvariantSet(members: []), InvariantSet(members: [false]), InvariantSet(members: [true])]) broken: InvariantSet) throws {
+    @Action mutating func safety(@In([InvariantSet(members: [false]), InvariantSet(members: [true])]) broken: InvariantSet) throws {
         try #when(broken.members.count == invariants)
         let from = source
         let expanding = phase == .expanding
@@ -171,6 +174,17 @@ struct Explore {
     /// An arrival that does not fit the budget ends exploring, with what it broke among the findings, as today's
     /// checker reports a violation it sees at the arrival before it counts the arrival against the budget.
     private mutating func reportLimit() {
+        if overBudget {
+            overBudget = false
+            if exploration.head <= window {
+                full = true
+                outputs.skipped()
+            } else {
+                exploration.successorOverBudget()
+                phase = .done
+                limited = true
+            }
+        }
         if limited {
             limited = false
             outputs.stateLimit(graph: graph, findings: findings)
@@ -281,8 +295,10 @@ struct Explore {
                 // Inside the first finding's level: the arrival is not kept, and the level goes on.
                 full = true
                 outputs.skipped()
+            } else if exploration.discovered >= budget && !initialArrival {
+                overBudget = true
             } else if exploration.discovered >= budget {
-                if initialArrival { exploration.initialOverBudget() } else { exploration.successorOverBudget() }
+                exploration.initialOverBudget()
                 phase = .done
                 // Said once the step that decided it has recorded what the arrival broke: see `reportLimit`.
                 limited = true

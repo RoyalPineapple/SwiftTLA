@@ -1615,21 +1615,21 @@ package struct LassoCandidateControl {
                 return true
             }
             if case .answerCycle(let _0) = _input {
-                guard _admits(_input, on: _model) else {
+                guard _admits(_input, on: _model) || SwiftTLA._BeyondCheckedSizes.admitted else {
                     return false
                 }
                 try SwiftTLA._authoredStep(_model.`answerCycle`(found: _0))
                 return true
             }
             if case .answerPrefix(let _0) = _input {
-                guard _admits(_input, on: _model) else {
+                guard _admits(_input, on: _model) || SwiftTLA._BeyondCheckedSizes.admitted else {
                     return false
                 }
                 try SwiftTLA._authoredStep(_model.`answerPrefix`(found: _0))
                 return true
             }
             if case .answerContinuation(let _0) = _input {
-                guard _admits(_input, on: _model) else {
+                guard _admits(_input, on: _model) || SwiftTLA._BeyondCheckedSizes.admitted else {
                     return false
                 }
                 try SwiftTLA._authoredStep(_model.`answerContinuation`(found: _0))
@@ -1948,7 +1948,7 @@ package struct LassoCandidateControl {
         #else
         let _build = "release"
         #endif
-        return ("024465e0abef97f52235834cb44f737aaf4ab16729515cbfe0b5555be92be752", _build, [])
+        return ("6ddfe33bfc2070fdc92f291dedc65fc3ec469d414b928c2b685594645ea4c525", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

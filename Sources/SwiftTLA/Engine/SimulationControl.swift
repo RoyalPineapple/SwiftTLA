@@ -2740,7 +2740,7 @@ struct SimulationControl {
                 return true
             }
             if case .inspectAction(let _0, let _1, let _2) = _input {
-                guard _admits(_input, on: _model) else {
+                guard _admits(_input, on: _model) || SwiftTLA._BeyondCheckedSizes.admitted else {
                     return false
                 }
                 try SwiftTLA._authoredStep(_model.`inspectAction`(raw: _0, violation: _1, hasEligible: _2))
@@ -3394,7 +3394,7 @@ struct SimulationControl {
         #else
         let _build = "release"
         #endif
-        return ("8b9c49b0ce0baa8388474daac9d9f39c5ad49ff6086b1b4b240a7350f95e1ddd", _build, [])
+        return ("663277e664115c06dc937ef6b67f784d2893419bb2e3156899fafc9e5b336631", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

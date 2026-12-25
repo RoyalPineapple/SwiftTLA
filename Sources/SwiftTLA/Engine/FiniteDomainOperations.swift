@@ -1446,7 +1446,7 @@ package struct FiniteDomainOperations {
                 return true
             }
             if case .draw(let _0) = _input {
-                guard _admits(_input, on: _model) else {
+                guard _admits(_input, on: _model) || SwiftTLA._BeyondCheckedSizes.admitted else {
                     return false
                 }
                 try SwiftTLA._authoredStep(_model.`draw`(choice: _0))
@@ -1768,7 +1768,7 @@ package struct FiniteDomainOperations {
         #else
         let _build = "release"
         #endif
-        return ("7f518e0a5a0f7b6b03dc30f13cee66051c1c68f0c498a4ddef8a45643b31026f", _build, [])
+        return ("07e2d21a74c416f3a275a56b89adb27fa674681a0d1983fbf63fb4303ac1b21f", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

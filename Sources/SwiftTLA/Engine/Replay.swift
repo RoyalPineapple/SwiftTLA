@@ -1098,14 +1098,14 @@ struct Replay {
         public static func _heldApply(_ _input: Action, on _model: inout Replay) -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
             if case .replay(let _0) = _input {
-                guard _admits(_input, on: _model) else {
+                guard _admits(_input, on: _model) || SwiftTLA._BeyondCheckedSizes.admitted else {
                     return false
                 }
                 try SwiftTLA._authoredStep(_model.`replay`(trace: _0))
                 return true
             }
             if case .stepped(let _0) = _input {
-                guard _admits(_input, on: _model) else {
+                guard _admits(_input, on: _model) || SwiftTLA._BeyondCheckedSizes.admitted else {
                     return false
                 }
                 try SwiftTLA._authoredStep(_model.`stepped`(taken: _0))
@@ -1387,7 +1387,7 @@ struct Replay {
         #else
         let _build = "release"
         #endif
-        return ("4ee1edd810c2dde06b801f952f98803c4d03cd1613109fbc59638576575c2b73", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("6014b6ccc6bcec75b1b6b4d2076aac66347ac1537f329eff83ff073f563a7c43", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

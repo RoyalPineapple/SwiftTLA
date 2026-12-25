@@ -924,7 +924,8 @@ extension SwiftBackend {
         }
         let apply = (system.own?.actions ?? []).filter(inPlace.contains).map { action in
             let input = name(WiredSystemSyntax.inputCaseName(action))
-            return "if case .\(input)(let _own) = _input {\nguard OwnMachine._admits(_own, on: self) else { return false }\n"
+            return "if case .\(input)(let _own) = _input {\n"
+                + "guard OwnMachine._admits(_own, on: self) || SwiftTLA._BeyondCheckedSizes.admitted else { return false }\n"
                 + "try \(specification).perform(_own, on: &self)\nreturn true\n}"
         }
         return (take, apply)

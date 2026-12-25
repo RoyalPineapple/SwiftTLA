@@ -175,3 +175,69 @@ struct PlantedStopPastLimit {
 
     @Invariant var neverThree: Bool { job.phase != 3 }
 }
+
+/// 0 picks 1 or 5; 1 moves to 3, which breaks the invariant; 5 has no move and stops. With a budget of three states,
+/// 3 is the first finding and also the arrival past the budget. By hand, as today's checker does: 3 is still checked,
+/// and the rest of its source's level is still asked whether it stops; 5 does, so the lead is the stop, trace [0, 5]
+/// (recheck R2b: the window was opened only after the budget had ended the search).
+@TLAModel
+struct PlantedFirstFindingPastLimitProcess {
+    private(set) var phase = 0
+
+    @Process private static func run() async throws {
+        try await choose()
+        try await moveOn()
+    }
+
+    @Step private mutating func choose() throws {
+        let branch = try #oneOf([1, 5])
+        phase = branch
+    }
+
+    @Step private mutating func moveOn() throws {
+        try #when(phase == 1)
+        phase = 3
+    }
+}
+
+@TLAModel
+struct PlantedFirstFindingPastLimit {
+    @Owned private(set) var job = PlantedFirstFindingPastLimitProcess()
+
+    @Invariant var neverThree: Bool { job.phase != 3 }
+}
+
+/// Under the view `p * 2 + k`, the state (0, 1, 1) that weakly fair `a` reaches from (0, 0, 0) folds onto (0, 1, 0),
+/// which unfair `b` reached first, so the edge between them is labelled `a`. The loop (0,0,0) b (0,1,0) c (0,0,0)
+/// never takes `a`, which is enabled all along, so it is not fair. By hand (and TLC without the view): every fair
+/// behavior takes `a` and reaches p = 1, so `reaches` holds; under the view neither checker may say violated
+/// (recheck G1).
+@TLAModel
+struct PlantedViewLabel {
+    private(set) var p = 0
+    private(set) var k = 0
+    private(set) var j = 0
+
+    @Action mutating func b() throws {
+        try #when(p == 0 && k == 0 && j == 0)
+        k = 1
+    }
+
+    @Fair @Action mutating func a() throws {
+        try #when(p == 0)
+        if k == 0 {
+            k = 1
+            j = 1
+        } else {
+            p = 1
+        }
+    }
+
+    @Action mutating func c() throws {
+        try #when(p == 0 && k == 1 && j == 0)
+        k = 0
+    }
+
+    @Eventually var reaches: Bool { p == 1 }
+    @StateView var folded: Int { p * 2 + k }
+}

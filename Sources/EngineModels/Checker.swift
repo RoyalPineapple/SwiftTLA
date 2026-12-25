@@ -95,10 +95,10 @@ struct Checker {
         try explore.identity(seen: seen, moved: moved)
     }
     @Action mutating func probed() throws { try explore.probed() }
-    @Action mutating func observedGoals(@In([GoalSet(members: []), GoalSet(members: [false]), GoalSet(members: [true])]) found: GoalSet) throws {
+    @Action mutating func observedGoals(@In([GoalSet(members: [false]), GoalSet(members: [true])]) found: GoalSet) throws {
         try explore.observedGoals(found: found)
     }
-    @Action mutating func safety(@In([InvariantSet(members: []), InvariantSet(members: [false]), InvariantSet(members: [true])]) broken: InvariantSet) throws {
+    @Action mutating func safety(@In([InvariantSet(members: [false]), InvariantSet(members: [true])]) broken: InvariantSet) throws {
         try explore.safety(broken: broken)
     }
     @Action mutating func initialsDone() throws { try explore.initialsDone() }
@@ -260,6 +260,7 @@ struct Checker {
                 temporalBroken = claim.number
                 replay.replay(trace: trace)
             }
+        case .contradiction: outputs.checkerBug()
         case .done: conclude()
         }
     }

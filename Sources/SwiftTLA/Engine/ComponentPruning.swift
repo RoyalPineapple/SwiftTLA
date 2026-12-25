@@ -1431,7 +1431,7 @@ package struct ComponentPruning {
         public static func _heldApply(_ _input: Action, on _model: inout ComponentPruning) -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
             if case .partitioned(let _0) = _input {
-                guard _admits(_input, on: _model) else {
+                guard _admits(_input, on: _model) || SwiftTLA._BeyondCheckedSizes.admitted else {
                     return false
                 }
                 try SwiftTLA._authoredStep(_model.`partitioned`(count: _0))
@@ -1442,7 +1442,7 @@ package struct ComponentPruning {
                 return true
             }
             if case .classify(let _0, let _1, let _2) = _input {
-                guard _admits(_input, on: _model) else {
+                guard _admits(_input, on: _model) || SwiftTLA._BeyondCheckedSizes.admitted else {
                     return false
                 }
                 try SwiftTLA._authoredStep(_model.`classify`(size: _0, verdict: _1, remaining: _2))
@@ -1793,7 +1793,7 @@ package struct ComponentPruning {
         #else
         let _build = "release"
         #endif
-        return ("f77cc8f9756b081f9fc146666c109cccc095a5ad0b1b3743794a1ebf06ea4f2c", _build, [])
+        return ("4f15605547df57016dae18f128d4c886f86a9a427854bb0200e39dce49c08783", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

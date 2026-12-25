@@ -1021,7 +1021,7 @@ struct FairLoopSearch {
         public static func _heldApply(_ _input: Action, on _model: inout FairLoopSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
             if case .search(let _0, let _1, let _2, let _3) = _input {
-                guard _admits(_input, on: _model) else {
+                guard _admits(_input, on: _model) || SwiftTLA._BeyondCheckedSizes.admitted else {
                     return false
                 }
                 try SwiftTLA._authoredStep(_model.`search`(graph: _0, fairness: _1, within: _2, meeting: _3))
@@ -1910,14 +1910,14 @@ struct FairLoopSearch {
             // An `if case` for each input that runs in place, so that one for every input leaves no dead `default`.
         let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
             if case .`_input_search`(let _own) = _input {
-                guard OwnMachine._admits(_own, on: self) else {
+                guard OwnMachine._admits(_own, on: self) || SwiftTLA._BeyondCheckedSizes.admitted else {
                     return false
                 }
                 try _SwiftTLASystem.perform(_own, on: &self)
                 return true
             }
             if case .`_input_judgeNext`(let _own) = _input {
-                guard OwnMachine._admits(_own, on: self) else {
+                guard OwnMachine._admits(_own, on: self) || SwiftTLA._BeyondCheckedSizes.admitted else {
                     return false
                 }
                 try _SwiftTLASystem.perform(_own, on: &self)
@@ -2000,7 +2000,7 @@ struct FairLoopSearch {
         #else
         let _build = "release"
         #endif
-        return ("d62c25e5967d36dda5f67abd33b43f59bd0e0162f9ebb2fca4178e26f4779e1d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("d30eb347a4ab5967083c129ac1c2b56b40b89c731a77cba6edd2e8fa4e259088", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

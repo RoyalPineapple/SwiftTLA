@@ -1847,7 +1847,7 @@ struct TarjanSplitter {
             }
             let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
                 if case .split(let _0, let _1) = _input {
-                guard _admits(_input, on: _model) else {
+                guard _admits(_input, on: _model) || SwiftTLA._BeyondCheckedSizes.admitted else {
                     return false
                 }
                 try SwiftTLA._authoredStep(_model.`split`(graph: _0, _1))
@@ -2220,7 +2220,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("a4412bbde77645f7a0c59753e8f0cc8feb5ab374a4467e2ba9b50982f82c5890", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("fd08aaf4b146b40aaeac09cf262ca491a31a8254896c35e47c63a3c4b73401a4", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

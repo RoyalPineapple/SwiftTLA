@@ -470,10 +470,10 @@ struct Checker {
         try explore.identity(seen: seen, moved: moved)
     }
     mutating func probed() throws { try explore.probed() }
-    mutating func observedGoals(@In([GoalSet(members: []), GoalSet(members: [false]), GoalSet(members: [true])]) found: GoalSet) throws {
+    mutating func observedGoals(@In([GoalSet(members: [false]), GoalSet(members: [true])]) found: GoalSet) throws {
         try explore.observedGoals(found: found)
     }
-    mutating func safety(@In([InvariantSet(members: []), InvariantSet(members: [false]), InvariantSet(members: [true])]) broken: InvariantSet) throws {
+    mutating func safety(@In([InvariantSet(members: [false]), InvariantSet(members: [true])]) broken: InvariantSet) throws {
         try explore.safety(broken: broken)
     }
     mutating func initialsDone() throws { try explore.initialsDone() }
@@ -627,6 +627,7 @@ struct Checker {
                 temporalBroken = claim.number
                 replay.replay(trace: trace)
             }
+        case .contradiction: outputs.checkerBug()
         case .done: conclude()
         }
     }
@@ -745,7 +746,7 @@ struct Checker {
         public typealias Configuration = Checker.Configuration
         public typealias Effects = Checker.Effects
         fileprivate static var _configurationIdentity: String {
-            "3291cd72db1b50946ff3af9674c42a4890d1893910572ad98b48a004e5d4b1c0"
+            "86fd36611374547ee38b071b13016337458eb5b9caebb9b09a2cefca911aea1d"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`budget`: .init(swiftName: "budget", formalName: "budget"),
@@ -803,7 +804,7 @@ struct Checker {
             "Checker"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "3291cd72db1b50946ff3af9674c42a4890d1893910572ad98b48a004e5d4b1c0"
+            "86fd36611374547ee38b071b13016337458eb5b9caebb9b09a2cefca911aea1d"
         }
         public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -2226,21 +2227,21 @@ struct Checker {
                 return true
             }
             if case .arrive(let _0, let _1, let _2) = _input {
-                guard _admits(_input, on: _model) else {
+                guard _admits(_input, on: _model) || SwiftTLA._BeyondCheckedSizes.admitted else {
                     return false
                 }
                 try SwiftTLA._authoredStep(_model.`arrive`(changed: _0, containsGoal: _1, permitted: _2))
                 return true
             }
             if case .constraint(let _0) = _input {
-                guard _admits(_input, on: _model) else {
+                guard _admits(_input, on: _model) || SwiftTLA._BeyondCheckedSizes.admitted else {
                     return false
                 }
                 try SwiftTLA._authoredStep(_model.`constraint`(holds: _0))
                 return true
             }
             if case .identity(let _0, let _1) = _input {
-                guard _admits(_input, on: _model) else {
+                guard _admits(_input, on: _model) || SwiftTLA._BeyondCheckedSizes.admitted else {
                     return false
                 }
                 try SwiftTLA._authoredStep(_model.`identity`(seen: _0, moved: _1))
@@ -2251,14 +2252,14 @@ struct Checker {
                 return true
             }
             if case .observedGoals(let _0) = _input {
-                guard _admits(_input, on: _model) else {
+                guard _admits(_input, on: _model) || SwiftTLA._BeyondCheckedSizes.admitted else {
                     return false
                 }
                 try SwiftTLA._authoredStep(_model.`observedGoals`(found: _0))
                 return true
             }
             if case .safety(let _0) = _input {
-                guard _admits(_input, on: _model) else {
+                guard _admits(_input, on: _model) || SwiftTLA._BeyondCheckedSizes.admitted else {
                     return false
                 }
                 try SwiftTLA._authoredStep(_model.`safety`(broken: _0))
@@ -2269,21 +2270,21 @@ struct Checker {
                 return true
             }
             if case .expanded(let _0, let _1) = _input {
-                guard _admits(_input, on: _model) else {
+                guard _admits(_input, on: _model) || SwiftTLA._BeyondCheckedSizes.admitted else {
                     return false
                 }
                 try SwiftTLA._authoredStep(_model.`expanded`(stoppedWithMoves: _0, stoppedWithout: _1))
                 return true
             }
             if case .stepped(let _0) = _input {
-                guard _admits(_input, on: _model) else {
+                guard _admits(_input, on: _model) || SwiftTLA._BeyondCheckedSizes.admitted else {
                     return false
                 }
                 try SwiftTLA._authoredStep(_model.`stepped`(taken: _0))
                 return true
             }
             if case .promised(let _0) = _input {
-                guard _admits(_input, on: _model) else {
+                guard _admits(_input, on: _model) || SwiftTLA._BeyondCheckedSizes.admitted else {
                     return false
                 }
                 try SwiftTLA._authoredStep(_model.`promised`(fairness: _0))
@@ -2294,7 +2295,7 @@ struct Checker {
                 return true
             }
             if case .answered(let _0) = _input {
-                guard _admits(_input, on: _model) else {
+                guard _admits(_input, on: _model) || SwiftTLA._BeyondCheckedSizes.admitted else {
                     return false
                 }
                 try SwiftTLA._authoredStep(_model.`answered`(claim: _0))
@@ -3789,7 +3790,7 @@ struct Checker {
                         try SwiftTLA._authoredStep(_model.`replayed`(_output))
                     }),
                 SwiftTLA.SystemOutputSite(from: 4, TemporalCheck.Machine.self,
-                    method: "judged", location: .init(file: "Checker.swift", line: 250, column: 5, endLine: 265, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
+                    method: "judged", location: .init(file: "Checker.swift", line: 250, column: 5, endLine: 266, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
                     handler: { _model, _output in
                         try SwiftTLA._authoredStep(_model.`judged`(_output))
                     })
@@ -4559,91 +4560,91 @@ struct Checker {
             // An `if case` for each input that runs in place, so that one for every input leaves no dead `default`.
         let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
             if case .`_input_start`(let _own) = _input {
-                guard OwnMachine._admits(_own, on: self) else {
+                guard OwnMachine._admits(_own, on: self) || SwiftTLA._BeyondCheckedSizes.admitted else {
                     return false
                 }
                 try _SwiftTLASystem.perform(_own, on: &self)
                 return true
             }
             if case .`_input_arrive`(let _own) = _input {
-                guard OwnMachine._admits(_own, on: self) else {
+                guard OwnMachine._admits(_own, on: self) || SwiftTLA._BeyondCheckedSizes.admitted else {
                     return false
                 }
                 try _SwiftTLASystem.perform(_own, on: &self)
                 return true
             }
             if case .`_input_constraint`(let _own) = _input {
-                guard OwnMachine._admits(_own, on: self) else {
+                guard OwnMachine._admits(_own, on: self) || SwiftTLA._BeyondCheckedSizes.admitted else {
                     return false
                 }
                 try _SwiftTLASystem.perform(_own, on: &self)
                 return true
             }
             if case .`_input_identity`(let _own) = _input {
-                guard OwnMachine._admits(_own, on: self) else {
+                guard OwnMachine._admits(_own, on: self) || SwiftTLA._BeyondCheckedSizes.admitted else {
                     return false
                 }
                 try _SwiftTLASystem.perform(_own, on: &self)
                 return true
             }
             if case .`_input_probed`(let _own) = _input {
-                guard OwnMachine._admits(_own, on: self) else {
+                guard OwnMachine._admits(_own, on: self) || SwiftTLA._BeyondCheckedSizes.admitted else {
                     return false
                 }
                 try _SwiftTLASystem.perform(_own, on: &self)
                 return true
             }
             if case .`_input_observedGoals`(let _own) = _input {
-                guard OwnMachine._admits(_own, on: self) else {
+                guard OwnMachine._admits(_own, on: self) || SwiftTLA._BeyondCheckedSizes.admitted else {
                     return false
                 }
                 try _SwiftTLASystem.perform(_own, on: &self)
                 return true
             }
             if case .`_input_safety`(let _own) = _input {
-                guard OwnMachine._admits(_own, on: self) else {
+                guard OwnMachine._admits(_own, on: self) || SwiftTLA._BeyondCheckedSizes.admitted else {
                     return false
                 }
                 try _SwiftTLASystem.perform(_own, on: &self)
                 return true
             }
             if case .`_input_initialsDone`(let _own) = _input {
-                guard OwnMachine._admits(_own, on: self) else {
+                guard OwnMachine._admits(_own, on: self) || SwiftTLA._BeyondCheckedSizes.admitted else {
                     return false
                 }
                 try _SwiftTLASystem.perform(_own, on: &self)
                 return true
             }
             if case .`_input_expanded`(let _own) = _input {
-                guard OwnMachine._admits(_own, on: self) else {
+                guard OwnMachine._admits(_own, on: self) || SwiftTLA._BeyondCheckedSizes.admitted else {
                     return false
                 }
                 try _SwiftTLASystem.perform(_own, on: &self)
                 return true
             }
             if case .`_input_stepped`(let _own) = _input {
-                guard OwnMachine._admits(_own, on: self) else {
+                guard OwnMachine._admits(_own, on: self) || SwiftTLA._BeyondCheckedSizes.admitted else {
                     return false
                 }
                 try _SwiftTLASystem.perform(_own, on: &self)
                 return true
             }
             if case .`_input_promised`(let _own) = _input {
-                guard OwnMachine._admits(_own, on: self) else {
+                guard OwnMachine._admits(_own, on: self) || SwiftTLA._BeyondCheckedSizes.admitted else {
                     return false
                 }
                 try _SwiftTLASystem.perform(_own, on: &self)
                 return true
             }
             if case .`_input_searchLoops`(let _own) = _input {
-                guard OwnMachine._admits(_own, on: self) else {
+                guard OwnMachine._admits(_own, on: self) || SwiftTLA._BeyondCheckedSizes.admitted else {
                     return false
                 }
                 try _SwiftTLASystem.perform(_own, on: &self)
                 return true
             }
             if case .`_input_answered`(let _own) = _input {
-                guard OwnMachine._admits(_own, on: self) else {
+                guard OwnMachine._admits(_own, on: self) || SwiftTLA._BeyondCheckedSizes.admitted else {
                     return false
                 }
                 try _SwiftTLASystem.perform(_own, on: &self)
@@ -4770,19 +4771,19 @@ struct Checker {
     }
 
     private func _swiftTLADomain_observedGoals_0() -> [GoalSet] {
-        SwiftTLA._authoredDomain([GoalSet(members: []), GoalSet(members: [false]), GoalSet(members: [true])])
+        SwiftTLA._authoredDomain([GoalSet(members: [false]), GoalSet(members: [true])])
     }
 
     private func _swiftTLADomain_observedGoals_0(contains _swiftTLAValue: GoalSet) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        ([GoalSet(members: []), GoalSet(members: [false]), GoalSet(members: [true])]).contains(_swiftTLAValue)
+        ([GoalSet(members: [false]), GoalSet(members: [true])]).contains(_swiftTLAValue)
     }
 
     private func _swiftTLADomain_safety_0() -> [InvariantSet] {
-        SwiftTLA._authoredDomain([InvariantSet(members: []), InvariantSet(members: [false]), InvariantSet(members: [true])])
+        SwiftTLA._authoredDomain([InvariantSet(members: [false]), InvariantSet(members: [true])])
     }
 
     private func _swiftTLADomain_safety_0(contains _swiftTLAValue: InvariantSet) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        ([InvariantSet(members: []), InvariantSet(members: [false]), InvariantSet(members: [true])]).contains(_swiftTLAValue)
+        ([InvariantSet(members: [false]), InvariantSet(members: [true])]).contains(_swiftTLAValue)
     }
 
     private func _swiftTLADomain_expanded_0() -> [Bool] {
@@ -4865,7 +4866,7 @@ struct Checker {
         #else
         let _build = "release"
         #endif
-        return ("261f8a36ef5aba0c818f132157c9eec6dea590ae4a78d913e3e90e4a0e92b4cf", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalCheck.self])
+        return ("683b6002beaa780c0a23aeba6246dc33b5e32dd03595fe282bce095c30beb031", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalCheck.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -4875,7 +4876,7 @@ struct Checker {
             model: "Checker",
             outputs: ["admitted", "checkConstraint", "checkerBug", "confirm", "expand", "fairness", "finding", "findings", "found", "initialStates", "invariants", "lookUpIdentity", "noInitialStates", "probeTemporal", "reachability", "retained", "skipped", "stopped", "temporal", "temporalClaim", "temporalVerdict", "verdict"],
             actions: ["start": .init(emits: [], calls: [.init(member: "explore", action: "start")]), "arrive": .init(emits: [], calls: [.init(member: "explore", action: "arrive")]), "constraint": .init(emits: [], calls: [.init(member: "explore", action: "constraint")]), "identity": .init(emits: [], calls: [.init(member: "explore", action: "identity")]), "probed": .init(emits: [], calls: [.init(member: "explore", action: "probed")]), "observedGoals": .init(emits: [], calls: [.init(member: "explore", action: "observedGoals")]), "safety": .init(emits: [], calls: [.init(member: "explore", action: "safety")]), "initialsDone": .init(emits: [], calls: [.init(member: "explore", action: "initialsDone")]), "expanded": .init(emits: [], calls: [.init(member: "explore", action: "expanded")]), "stepped": .init(emits: [], calls: [.init(member: "replay", action: "stepped")]), "promised": .init(emits: [], calls: [.init(member: "temporal", action: "promised")]), "searchLoops": .init(emits: [], calls: [.init(member: "temporal", action: "search")]), "answered": .init(emits: [], calls: [.init(member: "temporal", action: "answered")])],
-            handlers: [.init(member: "explore", method: "explored", arms: [.init(cases: ["initialStates"], reach: .init(emits: ["initialStates"], calls: []), file: "SwiftTLA/Checker.swift", line: 137), .init(cases: ["expand"], reach: .init(emits: ["expand"], calls: []), file: "SwiftTLA/Checker.swift", line: 138), .init(cases: ["checkConstraint"], reach: .init(emits: ["checkConstraint"], calls: []), file: "SwiftTLA/Checker.swift", line: 139), .init(cases: ["lookUpIdentity"], reach: .init(emits: ["lookUpIdentity"], calls: []), file: "SwiftTLA/Checker.swift", line: 140), .init(cases: ["probeTemporal"], reach: .init(emits: ["probeTemporal"], calls: []), file: "SwiftTLA/Checker.swift", line: 141), .init(cases: ["reachability"], reach: .init(emits: ["reachability"], calls: []), file: "SwiftTLA/Checker.swift", line: 142), .init(cases: ["invariants"], reach: .init(emits: ["invariants"], calls: []), file: "SwiftTLA/Checker.swift", line: 143), .init(cases: ["temporal"], reach: .init(emits: ["temporal"], calls: []), file: "SwiftTLA/Checker.swift", line: 144), .init(cases: ["admitted"], reach: .init(emits: ["admitted"], calls: []), file: "SwiftTLA/Checker.swift", line: 145), .init(cases: ["retained"], reach: .init(emits: ["retained"], calls: []), file: "SwiftTLA/Checker.swift", line: 146), .init(cases: ["skipped"], reach: .init(emits: ["skipped"], calls: []), file: "SwiftTLA/Checker.swift", line: 147), .init(cases: ["found"], reach: .init(emits: ["found"], calls: []), file: "SwiftTLA/Checker.swift", line: 148), .init(cases: ["explored"], reach: .init(emits: ["findings", "verdict"], calls: [.init(member: "paths", action: "find"), .init(member: "temporal", action: "check")]), file: "SwiftTLA/Checker.swift", line: 149), .init(cases: ["stateLimit"], reach: .init(emits: ["findings", "verdict"], calls: [.init(member: "paths", action: "find"), .init(member: "temporal", action: "check")]), file: "SwiftTLA/Checker.swift", line: 150), .init(cases: ["noInitialStates"], reach: .init(emits: ["noInitialStates"], calls: []), file: "SwiftTLA/Checker.swift", line: 151)]), .init(member: "paths", method: "found", arms: [.init(cases: ["path"], reach: .init(emits: [], calls: [.init(member: "replay", action: "replay")]), file: "SwiftTLA/Checker.swift", line: 228), .init(cases: ["unreachable"], reach: .init(emits: ["checkerBug"], calls: []), file: "SwiftTLA/Checker.swift", line: 229)]), .init(member: "replay", method: "replayed", arms: [.init(cases: ["confirm"], reach: .init(emits: ["confirm"], calls: []), file: "SwiftTLA/Checker.swift", line: 236), .init(cases: ["diverged"], reach: .init(emits: ["checkerBug"], calls: []), file: "SwiftTLA/Checker.swift", line: 237), .init(cases: ["confirmed"], reach: .init(emits: ["finding", "stopped", "temporalVerdict", "verdict"], calls: [.init(member: "paths", action: "find"), .init(member: "temporal", action: "check"), .init(member: "temporal", action: "reported")]), file: "SwiftTLA/Checker.swift", line: 238)]), .init(member: "temporal", method: "judged", arms: [.init(cases: ["fairness"], reach: .init(emits: ["fairness"], calls: []), file: "SwiftTLA/Checker.swift", line: 253), .init(cases: ["claim"], reach: .init(emits: ["temporalClaim"], calls: []), file: "SwiftTLA/Checker.swift", line: 254), .init(cases: ["verdict"], reach: .init(emits: ["temporalVerdict"], calls: [.init(member: "replay", action: "replay")]), file: "SwiftTLA/Checker.swift", line: 255), .init(cases: ["done"], reach: .init(emits: ["verdict"], calls: []), file: "SwiftTLA/Checker.swift", line: 263)])],
+            handlers: [.init(member: "explore", method: "explored", arms: [.init(cases: ["initialStates"], reach: .init(emits: ["initialStates"], calls: []), file: "SwiftTLA/Checker.swift", line: 137), .init(cases: ["expand"], reach: .init(emits: ["expand"], calls: []), file: "SwiftTLA/Checker.swift", line: 138), .init(cases: ["checkConstraint"], reach: .init(emits: ["checkConstraint"], calls: []), file: "SwiftTLA/Checker.swift", line: 139), .init(cases: ["lookUpIdentity"], reach: .init(emits: ["lookUpIdentity"], calls: []), file: "SwiftTLA/Checker.swift", line: 140), .init(cases: ["probeTemporal"], reach: .init(emits: ["probeTemporal"], calls: []), file: "SwiftTLA/Checker.swift", line: 141), .init(cases: ["reachability"], reach: .init(emits: ["reachability"], calls: []), file: "SwiftTLA/Checker.swift", line: 142), .init(cases: ["invariants"], reach: .init(emits: ["invariants"], calls: []), file: "SwiftTLA/Checker.swift", line: 143), .init(cases: ["temporal"], reach: .init(emits: ["temporal"], calls: []), file: "SwiftTLA/Checker.swift", line: 144), .init(cases: ["admitted"], reach: .init(emits: ["admitted"], calls: []), file: "SwiftTLA/Checker.swift", line: 145), .init(cases: ["retained"], reach: .init(emits: ["retained"], calls: []), file: "SwiftTLA/Checker.swift", line: 146), .init(cases: ["skipped"], reach: .init(emits: ["skipped"], calls: []), file: "SwiftTLA/Checker.swift", line: 147), .init(cases: ["found"], reach: .init(emits: ["found"], calls: []), file: "SwiftTLA/Checker.swift", line: 148), .init(cases: ["explored"], reach: .init(emits: ["findings", "verdict"], calls: [.init(member: "paths", action: "find"), .init(member: "temporal", action: "check")]), file: "SwiftTLA/Checker.swift", line: 149), .init(cases: ["stateLimit"], reach: .init(emits: ["findings", "verdict"], calls: [.init(member: "paths", action: "find"), .init(member: "temporal", action: "check")]), file: "SwiftTLA/Checker.swift", line: 150), .init(cases: ["noInitialStates"], reach: .init(emits: ["noInitialStates"], calls: []), file: "SwiftTLA/Checker.swift", line: 151)]), .init(member: "paths", method: "found", arms: [.init(cases: ["path"], reach: .init(emits: [], calls: [.init(member: "replay", action: "replay")]), file: "SwiftTLA/Checker.swift", line: 228), .init(cases: ["unreachable"], reach: .init(emits: ["checkerBug"], calls: []), file: "SwiftTLA/Checker.swift", line: 229)]), .init(member: "replay", method: "replayed", arms: [.init(cases: ["confirm"], reach: .init(emits: ["confirm"], calls: []), file: "SwiftTLA/Checker.swift", line: 236), .init(cases: ["diverged"], reach: .init(emits: ["checkerBug"], calls: []), file: "SwiftTLA/Checker.swift", line: 237), .init(cases: ["confirmed"], reach: .init(emits: ["finding", "stopped", "temporalVerdict", "verdict"], calls: [.init(member: "paths", action: "find"), .init(member: "temporal", action: "check"), .init(member: "temporal", action: "reported")]), file: "SwiftTLA/Checker.swift", line: 238)]), .init(member: "temporal", method: "judged", arms: [.init(cases: ["fairness"], reach: .init(emits: ["fairness"], calls: []), file: "SwiftTLA/Checker.swift", line: 253), .init(cases: ["claim"], reach: .init(emits: ["temporalClaim"], calls: []), file: "SwiftTLA/Checker.swift", line: 254), .init(cases: ["verdict"], reach: .init(emits: ["temporalVerdict"], calls: [.init(member: "replay", action: "replay")]), file: "SwiftTLA/Checker.swift", line: 255), .init(cases: ["contradiction"], reach: .init(emits: ["checkerBug"], calls: []), file: "SwiftTLA/Checker.swift", line: 263), .init(cases: ["done"], reach: .init(emits: ["verdict"], calls: []), file: "SwiftTLA/Checker.swift", line: 264)])],
             members: ["explore": {
                         Explore._swiftTLAOutputGraph
                     }, "paths": {
@@ -4890,18 +4891,18 @@ struct Checker {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("Checker.swift:Checker:a4204dc10ed65e84")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("Checker.swift:Checker:9d35f33dd6032d30")
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
         let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
-        return records["Checker.swift:Checker:a4204dc10ed65e84"]
+        return records["Checker.swift:Checker:9d35f33dd6032d30"]
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
-        ("Checker", "a4204dc10ed65e84")
+        ("Checker", "9d35f33dd6032d30")
     }
 }
 

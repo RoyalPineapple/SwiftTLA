@@ -2303,7 +2303,7 @@ struct ExplorationControl {
                 return true
             }
             if case .arrivalViolation(let _0) = _input {
-                guard _admits(_input, on: _model) else {
+                guard _admits(_input, on: _model) || SwiftTLA._BeyondCheckedSizes.admitted else {
                     return false
                 }
                 try SwiftTLA._authoredStep(_model.`arrivalViolation`(lookForShorterStop: _0))
@@ -2770,7 +2770,7 @@ struct ExplorationControl {
         #else
         let _build = "release"
         #endif
-        return ("cd97c06679e3fa54d3bd64cc3fe582f5e88fb2aec859b99929e2ae867fd5aaf8", _build, [])
+        return ("30b1bb2c3c56f60d8c14a90dead954d56d76eec7f6c0bc4ef2b264d9bb142b17", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

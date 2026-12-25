@@ -801,6 +801,25 @@ enum PlantedCases {
                                                      trace: ["0", "5"]),
                         describe: { stopPhases[$0].map { "\($0)" } ?? "?" })
         }
+        // The first finding is itself the arrival past the budget: its level is still asked whether it stops (R2b).
+        let firstStarts = try PlantedFirstFindingPastLimit.Machine.initialMachines()
+        var firstPhases: [PlantedFirstFindingPastLimit.Machine.Snapshot: Int] = [:]
+        var firstFrontier = firstStarts
+        while let machine = firstFrontier.popLast() {
+            guard firstPhases[machine.snapshot] == nil else { continue }
+            firstPhases[machine.snapshot] = try machine._systemModel().job.phase
+            firstFrontier += try machine.successors().map(\.machine)
+        }
+        try compare("PlantedFirstFindingPastLimit", firstStarts, budget: 3,
+                    expected: ClaimTable(claims: ["neverThree": "undecided", "deadlock": "present"], trace: ["0", "5"]),
+                    composedExpected: ClaimTable(claims: ["neverThree": "violated", "deadlock": "present"],
+                                                 trace: ["0", "5"]),
+                    describe: { firstPhases[$0].map { "\($0)" } ?? "?" })
+        // Under a view an edge's action is the first arrival's: a loop judged fair may not be (G1).
+        try viewed("PlantedViewLabel", CheckRequest<PlantedViewLabel.Machine>("label", checking: [.reaches],
+                                                                             deadlock: nil, view: "folded"),
+                   expected: ClaimTable(claims: ["reaches": "undecided"]),
+                   describe: { "\($0.state.p)\($0.state.k)\($0.state.j)" })
         // Refinement with fairness on the abstract side (RefinementFairness.swift); TLC agrees on each.
         try live("RefinedFinish", try RefinedFinish.Machine.makeMachine(), expected: ["refines": "held"])
         try live("RefinedFinishUnfair", try RefinedFinishUnfair.Machine.makeMachine(), expected: ["refines": "violated"])

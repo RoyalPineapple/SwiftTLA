@@ -28,6 +28,8 @@ struct TemporalCheck {
         case claim(number: ClaimID)
         /// The answers: one per claim, in order, then done.
         case verdict(claim: ClaimID, status: TemporalStatus, trace: Trace)
+        /// The search for a behavior disagreed with the judge that found the claim broken: a checker bug.
+        case contradiction
         case done
     }
 
@@ -47,6 +49,9 @@ struct TemporalCheck {
             static var `verdict`: Effect {
                 Effect()
             }
+            static var `contradiction`: Effect {
+                Effect()
+            }
             static var `done`: Effect {
                 Effect()
             }
@@ -58,6 +63,7 @@ struct TemporalCheck {
             associatedtype `fairness`: SwiftTLA.SystemNameMark
             associatedtype `claim`: SwiftTLA.SystemNameMark
             associatedtype `verdict`: SwiftTLA.SystemNameMark
+            associatedtype `contradiction`: SwiftTLA.SystemNameMark
             associatedtype `done`: SwiftTLA.SystemNameMark
         }
         /// The values each effect carries, in order, for the wires of a system.
@@ -70,6 +76,8 @@ struct TemporalCheck {
             func `claim`(_: ClaimID) {
             }
             func `verdict`(_: ClaimID, _: TemporalStatus, _: Trace) {
+            }
+            func `contradiction`() {
             }
             func `done`() {
             }
@@ -93,6 +101,9 @@ struct TemporalCheck {
             mutating func `verdict`(`claim` _arg0: ClaimID, `status` _arg1: TemporalStatus, `trace` _arg2: Trace) {
                 _said.append(Output.`verdict`(claim: _arg0, status: _arg1, trace: _arg2))
             }
+            mutating func `contradiction`() {
+                _said.append(Output.`contradiction`)
+            }
             mutating func `done`() {
                 _said.append(Output.`done`)
             }
@@ -112,6 +123,9 @@ struct TemporalCheck {
             case .`verdict`(claim: let _arg0, status: let _arg1, trace: let _arg2):
                 return SwiftTLA.TransitionEffectObservation(Output.`verdict`(claim: _arg0, status: _arg1, trace: _arg2), named: "verdict",
                     fields: [.init("claim", _arg0), .init("status", _arg1), .init("trace", _arg2)])
+            case .`contradiction`:
+                return SwiftTLA.TransitionEffectObservation(Output.`contradiction`, named: "contradiction",
+                    fields: [])
             case .`done`:
                 return SwiftTLA.TransitionEffectObservation(Output.`done`, named: "done",
                     fields: [])
@@ -124,7 +138,7 @@ struct TemporalCheck {
             SwiftTLA.TLAValue.StringLiteralType(describing: try _output(request))
         }
         static var _swiftTLAOutputDigest: SwiftTLA.TLAValue.StringLiteralType {
-            "7797136325419c686798b26e60e21c8347ad0e0ad96c1ac9ad03de3ce453cb53"
+            "a30feb91a183be13f750bf829d73ed5725e2a468c7dbae4e605d4dd6cc92e1e6"
         }
     }
 
@@ -373,7 +387,8 @@ struct TemporalCheck {
         self.projected = projected
     }
 
-    /// What a status says once the graph's view is taken into account: under a view only a broken claim is decided.
+    /// What a status says once the graph's view is taken into account: under a view a claim is decided only when a path
+    /// breaks it (`needsLoop`).
     func reportable(_ status: TemporalStatus) -> TemporalStatus {
         projected && (status == TemporalStatus.satisfied || status == TemporalStatus.vacuous)
             ? TemporalStatus.unavailable : status
@@ -402,6 +417,11 @@ struct TemporalCheck {
                                                        : status(of: 0, rounds: current.parts.count)),
                                 trace: Trace(path: [], loop: []))
                 nextClaim()
+            } else if projected && needsLoop(culprit(0, rounds: current.parts.count)) {
+                // Under a view an edge's action is the first arrival's, so a loop judged fair may not be: only a
+                // path, which Replay confirms move by move, is evidence.
+                outputs.verdict(claim: ClaimID(number: number), status: .unavailable, trace: Trace(path: [], loop: []))
+                nextClaim()
             } else {
                 trace(culprit(0, rounds: current.parts.count))
             }
@@ -416,6 +436,12 @@ struct TemporalCheck {
     }
 
     // MARK: - The behavior that breaks a claim
+
+    /// Whether the behavior that breaks `part` ends in a loop, not at the end of a path.
+    func needsLoop(_ part: Int) -> Bool {
+        Self.route(current.parts[part].kind, safetyPrefixes: prefixesCount(part, rounds: current.parts.count),
+                   fairnessAvailable: true) != .safetyPrefix
+    }
 
     /// Starts finding the behavior that breaks `part`, the part that decided the claim.
     private mutating func trace(_ part: Int) {
@@ -444,8 +470,8 @@ struct TemporalCheck {
     private mutating func pathFound(_ output: PathSearch.Output) {
         switch output {
         case .unreachable:
-            // The judge saw the way; finding none is a contradiction, so the claim is reported without a behavior.
-            finishTrace(Trace(path: [], loop: []))
+            // The judge saw the way; finding none is a contradiction.
+            contradict()
         case .path(let trace):
             if leg == .toLoop {
                 path = trace.path
@@ -482,13 +508,32 @@ struct TemporalCheck {
         }
     }
 
-    /// Lays out the loop from `home`, in the fair group that holds it, and sets out for its first stop.
+    /// Lays out the loop from `home`, in the fair group that holds it, and sets out for its first stop. When the loop
+    /// the judge saw can't be laid out (no group holds `home`, nothing in it meets what `part` needs, or no move keeps
+    /// a promise that needs one), says so instead.
     private mutating func planLoop(_ part: Int, home: Int) {
         loopKeep = movesLeft(part)
         let groups = Self.lassoShape(current.parts[part].kind) == .none ? fairGroups : homeGroups[part]
         let held = groups.filter { candidate in candidate.members[home - 1] }
-        group = Set((1..<graph.count + 1).filter { state in held[0].members[state - 1] })
-        let meet = Self.lassoShape(current.parts[part].kind) == .none || !holds(part, home) ? [Int]()
+        if held.isEmpty {
+            contradict()
+        } else {
+            group = Set((1..<graph.count + 1).filter { state in held[0].members[state - 1] })
+            let meets = Self.lassoShape(current.parts[part].kind) != .none && holds(part, home)
+            if (meets && !(1..<graph.count + 1).contains { state in group.contains(state) && !holds(part, state) })
+                || (0..<promises.strong.count).contains { promise in
+                    needsMove(promise) && !(0..<graph.targets.count).contains { edge in keeps(edge, promise) }
+                } {
+                contradict()
+            } else {
+                layOutLoop(part, home: home, meets: meets)
+            }
+        }
+    }
+
+    /// The stops of the loop in `group` from `home`, and the way to the first.
+    private mutating func layOutLoop(_ part: Int, home: Int, meets: Bool) {
+        let meet = !meets ? [Int]()
             : [(1..<graph.count + 1).filter { state in group.contains(state) && !holds(part, state) }[0]]
         let kept = (0..<promises.strong.count).filter { promise in needsMove(promise) }
             .map { promise in (0..<graph.targets.count).filter { edge in keeps(edge, promise) }[0] }
@@ -497,6 +542,12 @@ struct TemporalCheck {
         stops = meet + kept.map { edge in source(of: edge) } + rests + [home]
         moves = meet.map { _ in 0 } + kept.map { edge in graph.targets[edge] } + rests.map { _ in 0 } + [0]
         paths.find(graph: trimmed(loopKeep), from: states([home]), to: states([stops[0]]), within: states(group))
+    }
+
+    /// The judge found a loop the behavior search can't lay out: stops, and says so.
+    private mutating func contradict() {
+        phase = .idle
+        outputs.contradiction()
     }
 
     /// Reports the broken claim and its behavior, and waits for the holder to have the behavior confirmed.
@@ -1033,7 +1084,7 @@ struct TemporalCheck {
                         fixed: [0],
                         claims: [:],
                         choosesAmong: false, isSymmetric: true,
-                        settings: [])], texts: ["always", "alwaysEventually", "answered", "around", "behaviors", "check", "claim", "conditional", "conjunction", "done", "eventually", "eventuallyAlways", "eventuallyIfEver", "fairness", "fromStart", "idle", "leadsTo", "looping", "none", "promised", "promises", "reported", "reporting", "satisfied", "search", "strongFairness", "toLoop", "tracing", "unavailable", "vacuous", "verdict", "violated", "weakFairness"])
+                        settings: [])], texts: ["always", "alwaysEventually", "answered", "around", "behaviors", "check", "claim", "conditional", "conjunction", "contradiction", "done", "eventually", "eventuallyAlways", "eventuallyIfEver", "fairness", "fromStart", "idle", "leadsTo", "looping", "none", "promised", "promises", "reported", "reporting", "satisfied", "search", "strongFairness", "toLoop", "tracing", "unavailable", "vacuous", "verdict", "violated", "weakFairness"])
         }
         public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
             "TemporalCheck"
@@ -1155,11 +1206,11 @@ struct TemporalCheck {
             return true
         }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
-            ["answered": .init(file: "TemporalCheck.swift", line: 108, column: 5, endLine: 130, endColumn: 6, fileID: "SwiftTLA/TemporalCheck.swift"),
-                "check": .init(file: "TemporalCheck.swift", line: 81, column: 5, endLine: 93, endColumn: 6, fileID: "SwiftTLA/TemporalCheck.swift"),
-                "promised": .init(file: "TemporalCheck.swift", line: 96, column: 5, endLine: 105, endColumn: 6, fileID: "SwiftTLA/TemporalCheck.swift"),
-                "reported": .init(file: "TemporalCheck.swift", line: 295, column: 5, endLine: 297, endColumn: 6, fileID: "SwiftTLA/TemporalCheck.swift"),
-                "search": .init(file: "TemporalCheck.swift", line: 133, column: 5, endLine: 136, endColumn: 6, fileID: "SwiftTLA/TemporalCheck.swift")]
+            ["answered": .init(file: "TemporalCheck.swift", line: 110, column: 5, endLine: 132, endColumn: 6, fileID: "SwiftTLA/TemporalCheck.swift"),
+                "check": .init(file: "TemporalCheck.swift", line: 83, column: 5, endLine: 95, endColumn: 6, fileID: "SwiftTLA/TemporalCheck.swift"),
+                "promised": .init(file: "TemporalCheck.swift", line: 98, column: 5, endLine: 107, endColumn: 6, fileID: "SwiftTLA/TemporalCheck.swift"),
+                "reported": .init(file: "TemporalCheck.swift", line: 334, column: 5, endLine: 336, endColumn: 6, fileID: "SwiftTLA/TemporalCheck.swift"),
+                "search": .init(file: "TemporalCheck.swift", line: 135, column: 5, endLine: 138, endColumn: 6, fileID: "SwiftTLA/TemporalCheck.swift")]
         }
         private static func _initialStates(_selectedInitial: State? = nil, configuration: Configuration) throws -> SwiftTLA.InitialEvaluationOutcomes<Snapshot> {
             var result: [Snapshot] = []
@@ -2062,21 +2113,21 @@ struct TemporalCheck {
         public static func _heldApply(_ _input: Action, on _model: inout TemporalCheck) -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
             if case .check(let _0, let _1) = _input {
-                guard _admits(_input, on: _model) else {
+                guard _admits(_input, on: _model) || SwiftTLA._BeyondCheckedSizes.admitted else {
                     return false
                 }
                 try SwiftTLA._authoredStep(_model.`check`(graph: _0, claims: _1))
                 return true
             }
             if case .promised(let _0) = _input {
-                guard _admits(_input, on: _model) else {
+                guard _admits(_input, on: _model) || SwiftTLA._BeyondCheckedSizes.admitted else {
                     return false
                 }
                 try SwiftTLA._authoredStep(_model.`promised`(fairness: _0))
                 return true
             }
             if case .answered(let _0) = _input {
-                guard _admits(_input, on: _model) else {
+                guard _admits(_input, on: _model) || SwiftTLA._BeyondCheckedSizes.admitted else {
                     return false
                 }
                 try SwiftTLA._authoredStep(_model.`answered`(claim: _0))
@@ -2937,6 +2988,7 @@ struct TemporalCheck {
                 public static let `done` = SwiftTLA._systemOutput(Effect(), TemporalCheck.OwnMachine.SystemActions().`done`)
                 public static let `claim` = SwiftTLA._systemOutput(Effect(), TemporalCheck.OwnMachine.SystemActions().`claim`)
                 public static let `verdict` = SwiftTLA._systemOutput(Effect(), TemporalCheck.OwnMachine.SystemActions().`verdict`)
+                public static let `contradiction` = SwiftTLA._systemOutput(Effect(), TemporalCheck.OwnMachine.SystemActions().`contradiction`)
             }
 
             public enum _Probe_0_check: SwiftTLA._SystemOutputProbe {
@@ -2966,6 +3018,9 @@ struct TemporalCheck {
             public enum _Probe_8_verdict: SwiftTLA._SystemOutputProbe {
                 public static let value = Effect.`verdict`
             }
+            public enum _Probe_9_contradiction: SwiftTLA._SystemOutputProbe {
+                public static let value = Effect.`contradiction`
+            }
 
             /// Every passthrough of the system, for the check that a model holding it names each effect: a
             /// passed-through action has a default, a passed-through effect none that a model holding it can use.
@@ -2979,6 +3034,7 @@ struct TemporalCheck {
                 associatedtype `done`: SwiftTLA.SystemNameMark = _Probe_6_done.Kind._Unnamed
                 associatedtype `claim`: SwiftTLA.SystemNameMark = _Probe_7_claim.Kind._Unnamed
                 associatedtype `verdict`: SwiftTLA.SystemNameMark = _Probe_8_verdict.Kind._Unnamed
+                associatedtype `contradiction`: SwiftTLA.SystemNameMark = _Probe_9_contradiction.Kind._Unnamed
             }
 
             /// The values each passed-through effect carries, as the member's own family gives them.
@@ -2995,6 +3051,7 @@ struct TemporalCheck {
                 public let `done` = TemporalCheck.OwnMachine.SystemEffects._Payload().`done`
                 public let `claim` = TemporalCheck.OwnMachine.SystemEffects._Payload().`claim`
                 public let `verdict` = TemporalCheck.OwnMachine.SystemEffects._Payload().`verdict`
+                public let `contradiction` = TemporalCheck.OwnMachine.SystemEffects._Payload().`contradiction`
                 public subscript(dynamicMember _: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.SystemNoPayload {
                     SwiftTLA.SystemNoPayload()
                 }
@@ -3037,6 +3094,10 @@ struct TemporalCheck {
             public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`verdict`)
         }
 
+        nonisolated public enum _OutputPayload_9: SwiftTLA._SystemOutputPayloadProbe {
+            public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`contradiction`)
+        }
+
         /// What leaves the model, as an application receives it: one case for each own output and each
         /// passed-through output, by its public name, with the output's values (one value is itself, more are a
         /// tuple). A passed-through action is a case whose value is `Never`: no output is one, and a `switch`
@@ -3071,6 +3132,8 @@ struct TemporalCheck {
             public static let `claim` = SystemActions().`claim`._value
             case `_input_verdict`(TemporalCheck.OwnMachine.Action)
             public static let `verdict` = SystemActions().`verdict`._value
+            case `_input_contradiction`(TemporalCheck.OwnMachine.Action)
+            public static let `contradiction` = SystemActions().`contradiction`._value
 
             /// A passed-through action is shown by its public name and the member's arguments: `record(value: 2)`.
             public var description: SwiftTLA.TLAValue.StringLiteralType {
@@ -3099,6 +3162,8 @@ struct TemporalCheck {
                     SwiftTLA._systemPassthroughDescription("claim", action)
                 case .`_input_verdict`(let action):
                     SwiftTLA._systemPassthroughDescription("verdict", action)
+                case .`_input_contradiction`(let action):
+                    SwiftTLA._systemPassthroughDescription("contradiction", action)
                 }
             }
         }
@@ -3180,6 +3245,14 @@ struct TemporalCheck {
                     }
                 })
             public static let `verdict` = SwiftTLA._systemActionName(Self(), TemporalCheck.OwnMachine.SystemActions().`verdict`)
+            public let `contradiction` = TemporalCheck.OwnMachine.SystemActions().`contradiction`._lifted(Action.`_input_contradiction`, {
+                    if case .`_input_contradiction`(let action) = $0 {
+                        action
+                    } else {
+                        nil
+                    }
+                })
+            public static let `contradiction` = SwiftTLA._systemActionName(Self(), TemporalCheck.OwnMachine.SystemActions().`contradiction`)
             public subscript(dynamicMember _: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.SystemNoAction {
                 SwiftTLA.SystemNoAction()
             }
@@ -3247,12 +3320,12 @@ struct TemporalCheck {
         public static var _outputSites: [SwiftTLA.SystemOutputSite<Self>] {
             [
                 SwiftTLA.SystemOutputSite(from: 1, FairLoopSearch.Machine.self,
-                    method: "looped", location: .init(file: "TemporalCheck.swift", line: 138, column: 5, endLine: 153, endColumn: 6, fileID: "SwiftTLA/TemporalCheck.swift"),
+                    method: "looped", location: .init(file: "TemporalCheck.swift", line: 140, column: 5, endLine: 155, endColumn: 6, fileID: "SwiftTLA/TemporalCheck.swift"),
                     handler: { _model, _output in
                         try SwiftTLA._authoredStep(_model.`looped`(_output))
                     }),
                 SwiftTLA.SystemOutputSite(from: 2, PathSearch.Machine.self,
-                    method: "pathFound", location: .init(file: "TemporalCheck.swift", line: 228, column: 5, endLine: 268, endColumn: 6, fileID: "SwiftTLA/TemporalCheck.swift"),
+                    method: "pathFound", location: .init(file: "TemporalCheck.swift", line: 242, column: 5, endLine: 282, endColumn: 6, fileID: "SwiftTLA/TemporalCheck.swift"),
                     handler: { _model, _output in
                         try SwiftTLA._authoredStep(_model.`pathFound`(_output))
                     })
@@ -3373,6 +3446,15 @@ struct TemporalCheck {
                     } else {
                         nil
                     }
+                }),
+            SwiftTLA.SystemPassthrough(member: 0, TemporalCheck.OwnMachine.self, TemporalCheck.OwnMachine.SystemActions().`contradiction`,
+                written: "contradiction", name: "contradiction",
+                action: Action.`_input_contradiction`, memberAction: {
+                    if case .`_input_contradiction`(let action) = $0 {
+                        action
+                    } else {
+                        nil
+                    }
                 })
         ]
 
@@ -3387,6 +3469,7 @@ struct TemporalCheck {
         typealias `done` = SwiftTLA.SystemNamed
         typealias `claim` = SwiftTLA.SystemNamed
         typealias `verdict` = SwiftTLA.SystemNamed
+        typealias `contradiction` = SwiftTLA.SystemNamed
         }
 
         public static let claims: [SwiftTLA.SystemClaim<_SwiftTLASystem>] = [
@@ -3475,6 +3558,8 @@ struct TemporalCheck {
             case .`_input_claim`(let _own):
                 return _own
             case .`_input_verdict`(let _own):
+                return _own
+            case .`_input_contradiction`(let _own):
                 return _own
             default:
                 return nil
@@ -3647,35 +3732,35 @@ struct TemporalCheck {
             // An `if case` for each input that runs in place, so that one for every input leaves no dead `default`.
         let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
             if case .`_input_check`(let _own) = _input {
-                guard OwnMachine._admits(_own, on: self) else {
+                guard OwnMachine._admits(_own, on: self) || SwiftTLA._BeyondCheckedSizes.admitted else {
                     return false
                 }
                 try _SwiftTLASystem.perform(_own, on: &self)
                 return true
             }
             if case .`_input_promised`(let _own) = _input {
-                guard OwnMachine._admits(_own, on: self) else {
+                guard OwnMachine._admits(_own, on: self) || SwiftTLA._BeyondCheckedSizes.admitted else {
                     return false
                 }
                 try _SwiftTLASystem.perform(_own, on: &self)
                 return true
             }
             if case .`_input_answered`(let _own) = _input {
-                guard OwnMachine._admits(_own, on: self) else {
+                guard OwnMachine._admits(_own, on: self) || SwiftTLA._BeyondCheckedSizes.admitted else {
                     return false
                 }
                 try _SwiftTLASystem.perform(_own, on: &self)
                 return true
             }
             if case .`_input_search`(let _own) = _input {
-                guard OwnMachine._admits(_own, on: self) else {
+                guard OwnMachine._admits(_own, on: self) || SwiftTLA._BeyondCheckedSizes.admitted else {
                     return false
                 }
                 try _SwiftTLASystem.perform(_own, on: &self)
                 return true
             }
             if case .`_input_reported`(let _own) = _input {
-                guard OwnMachine._admits(_own, on: self) else {
+                guard OwnMachine._admits(_own, on: self) || SwiftTLA._BeyondCheckedSizes.admitted else {
                     return false
                 }
                 try _SwiftTLASystem.perform(_own, on: &self)
@@ -3826,7 +3911,7 @@ struct TemporalCheck {
         #else
         let _build = "release"
         #endif
-        return ("40ea6a4be7ce9d76053634d22de4a213d78b605a815e64d60dd1cd42bf6b1740", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairLoopSearch.self, PathSearch.self])
+        return ("e05137163acaad6ca281b556f147ee817b62cc8b9375680ed9dd907bd8f03748", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairLoopSearch.self, PathSearch.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -3834,9 +3919,9 @@ struct TemporalCheck {
     static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
         SwiftTLA.OwnedOutputGraph(
             model: "TemporalCheck",
-            outputs: ["claim", "done", "fairness", "verdict"],
+            outputs: ["claim", "contradiction", "done", "fairness", "verdict"],
             actions: ["check": .init(emits: ["fairness"], calls: []), "promised": .init(emits: [], calls: [.init(member: "loops", action: "search")]), "answered": .init(emits: ["claim", "done", "verdict"], calls: [.init(member: "loops", action: "search"), .init(member: "paths", action: "find")]), "search": .init(emits: [], calls: [.init(member: "loops", action: "judgeNext")]), "reported": .init(emits: ["claim", "done"], calls: [])],
-            handlers: [.init(member: "loops", method: "looped", arms: [.init(cases: ["found"], reach: .init(emits: ["claim", "done", "verdict"], calls: [.init(member: "loops", action: "search"), .init(member: "paths", action: "find")]), file: "SwiftTLA/TemporalCheck.swift", line: 141)]), .init(member: "paths", method: "pathFound", arms: [.init(cases: ["unreachable"], reach: .init(emits: ["verdict"], calls: []), file: "SwiftTLA/TemporalCheck.swift", line: 231), .init(cases: ["path"], reach: .init(emits: ["verdict"], calls: [.init(member: "paths", action: "find")]), file: "SwiftTLA/TemporalCheck.swift", line: 234)])],
+            handlers: [.init(member: "loops", method: "looped", arms: [.init(cases: ["found"], reach: .init(emits: ["claim", "done", "verdict"], calls: [.init(member: "loops", action: "search"), .init(member: "paths", action: "find")]), file: "SwiftTLA/TemporalCheck.swift", line: 143)]), .init(member: "paths", method: "pathFound", arms: [.init(cases: ["unreachable"], reach: .init(emits: ["contradiction"], calls: []), file: "SwiftTLA/TemporalCheck.swift", line: 245), .init(cases: ["path"], reach: .init(emits: ["contradiction", "verdict"], calls: [.init(member: "paths", action: "find")]), file: "SwiftTLA/TemporalCheck.swift", line: 248)])],
             members: ["loops": {
                         FairLoopSearch._swiftTLAOutputGraph
                     }, "paths": {
@@ -3847,18 +3932,18 @@ struct TemporalCheck {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("TemporalCheck.swift:TemporalCheck:c64efceaa06080b8")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("TemporalCheck.swift:TemporalCheck:f3a2bfd2cbb378a1")
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
         let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
-        return records["TemporalCheck.swift:TemporalCheck:c64efceaa06080b8"]
+        return records["TemporalCheck.swift:TemporalCheck:f3a2bfd2cbb378a1"]
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
-        ("TemporalCheck", "c64efceaa06080b8")
+        ("TemporalCheck", "f3a2bfd2cbb378a1")
     }
 }
 
