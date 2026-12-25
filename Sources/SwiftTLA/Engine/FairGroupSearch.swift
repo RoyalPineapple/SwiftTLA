@@ -359,6 +359,10 @@ struct FairGroupSearch {
         _ = GroupJudge._SwiftTLAHoldable.self
     }
 
+    /// The services this model and its members send requests to. The app's gateway conforms to it, and Swift
+    /// refuses a gateway that leaves out a request.
+    typealias Services = TarjanSplitter.Services & GroupJudge.Services & Sendable
+
     public struct OwnMachine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning, SwiftTLA._HeldFields {
         public typealias State = FairGroupSearch.State
         public typealias Action = FairGroupSearch.Action
@@ -1364,6 +1368,7 @@ struct FairGroupSearch {
             invariant._property
         }
         public typealias Model = FairGroupSearch
+        public typealias Gateway = any FairGroupSearch.Services
         public typealias Configuration = FairGroupSearch.Configuration
         public static func _refinementConfiguration(of model: Model) -> Configuration {
         Configuration(nodeCount: model.`nodeCount`, offsets: model.`offsets`, targets: model.`targets`, conditionCount: model.`conditionCount`, strong: model.`strong`, takes: model.`takes`, enabled: model.`enabled`)
@@ -1980,7 +1985,7 @@ struct FairGroupSearch {
         #else
         let _build = "release"
         #endif
-        return ("851696522d064068537d97231bcf0a7fc5dba911ca68b8fc8f74afbdf0fc3fa0", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("92c65b4d5a649632b52bf97426daefe34842c599f4c34cfce170adb580693b56", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

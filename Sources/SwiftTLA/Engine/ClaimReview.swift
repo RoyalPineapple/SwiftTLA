@@ -269,6 +269,10 @@ struct ClaimReview {
         _ = ClaimResolution._SwiftTLAHoldable.self
     }
 
+    /// The services this model and its members send requests to. The app's gateway conforms to it, and Swift
+    /// refuses a gateway that leaves out a request.
+    typealias Services = ClaimInspection.Services & ClaimResolution.Services & Sendable
+
     public struct OwnMachine: SwiftTLA.PublicDispatchMachine, SwiftTLA.UnconfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.UnconfiguredSystemMemberMachine, SwiftTLA._HeldRunning, SwiftTLA._HeldFields {
         public typealias State = ClaimReview.State
         public typealias Action = ClaimReview.Action
@@ -1256,6 +1260,7 @@ struct ClaimReview {
             invariant._property
         }
         public typealias Model = ClaimReview
+        public typealias Gateway = any ClaimReview.Services
 
 
         public typealias OwnAction = ClaimReview.OwnMachine.Action
@@ -2150,7 +2155,7 @@ struct ClaimReview {
         #else
         let _build = "release"
         #endif
-        return ("3a8a7c3d25171f56ce26184992c43a54f88a0a46dc14fd8684ac5e40e561506f", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self, ClaimResolution.self])
+        return ("7f609c2ef3684c9dd094c83e4fd6b6a89c8c2480d66117a2252b76b8ac75cd50", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self, ClaimResolution.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
