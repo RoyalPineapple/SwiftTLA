@@ -38,6 +38,9 @@ public protocol _LinkedModel: Sendable {
     static func _sends(_ input: _Input) -> LinkSlots
     /// The link `said` leaves by, numbered as `LinkSlots` numbers them.
     static func _port(_ said: _Said) -> Int
+    /// The most one call of the action written `name` says to the model's holder, when the holder calls it in place
+    /// on its owned member; nil when not known, which bounds nothing (`_ownedSaid`).
+    static func _mostSaid(byAction name: String) -> Int?
 
     /// What the step in progress emitted, oldest first. Empty between steps: whoever ran the step takes it out
     /// before the next one.
@@ -55,6 +58,9 @@ public protocol _LinkedModel: Sendable {
 }
 
 extension _LinkedModel {
+    /// A model whose macro counts nothing for its actions.
+    @inlinable public static func _mostSaid(byAction _: String) -> Int? { nil }
+
     /// A model takes its inputs between any of its turns unless it says otherwise.
     @inlinable public static var _inputsWaitForIdle: Bool { false }
 

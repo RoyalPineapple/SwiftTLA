@@ -721,6 +721,7 @@ extension ModelExpansion {
         // A model that takes no input has no `Action` to send it: nothing can be linked to it.
         guard !inputs.isEmpty else { return nil }
         let inputSends = inputs.map { "if case .`\($0.name.unescapedSwift)` = _input { return SwiftTLA.LinkSlots([\(most($0))]) }" }
+        let saidByAction = inputs.map { "case \(String(reflecting: $0.name.unescapedSwift)): \(most($0))" }
         let turnSends = turns.enumerated().map { "case \($0.offset + 1): SwiftTLA.LinkSlots([\(most($0.element))])" }
         let turnNames = turns.enumerated().map { turn in
             "case \(turn.offset + 1): \(String(reflecting: turn.element.name.tla ?? turn.element.name.unescapedSwift))"
@@ -763,6 +764,14 @@ extension ModelExpansion {
             }
             """,
             "public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType { \(says ? "0" : "") }",
+            // What a holder that calls an action of it in place counts for the call (`_ownedSaid`).
+            """
+            public static func _mostSaid(byAction _name: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.TLAValue.IntegerLiteralType? {
+                switch _name {
+                \((saidByAction + ["default: nil"]).joined(separator: "\n"))
+                }
+            }
+            """,
             """
             public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
                 Machine._heldTake(_turn, on: &self)

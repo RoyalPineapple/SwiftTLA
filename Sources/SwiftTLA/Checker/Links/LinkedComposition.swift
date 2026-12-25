@@ -225,7 +225,9 @@ struct LinkedComposition {
     /// its receiver refused.
     func successors(of state: LinkedState, refused: inout [Int]) -> [(step: String, to: LinkedState)] {
         var result: [(String, LinkedState)] = []
-        // The members with a turn that can run: one that waits for idle takes no input in this state.
+        // The members with a turn that can run: one that waits for idle takes no input from outside the system in this
+        // state. A message in its mailbox, from the model holding it, it takes between its turns, as a held system
+        // takes a delivery without waiting to be quiet (`SystemMachine._systemSteps(for:)`).
         var busy = Set<Int>()
         for (number, member) in members.enumerated() {
             for turn in member.turns(state.values[number]) {
@@ -244,7 +246,7 @@ struct LinkedComposition {
             result.append((top.inputName(input), after(state, member: 0, taken, popping: nil)))
         }
         for (box, queue) in state.queues.enumerated() {
-            guard let front = queue.first, !waiting(front.receiver) else { continue }
+            guard let front = queue.first else { continue }
             let receiver = members[front.receiver]
             guard roomy(state, member: front.receiver, sends: receiver.sendsOfInput(front.input), popping: box)
             else { continue }
