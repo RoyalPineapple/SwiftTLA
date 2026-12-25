@@ -212,7 +212,8 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
     }
 
     /// Takes the inside step `number` in place when it is a member's turn that runs in place
-    /// (`SystemMemberMachine._systemTakeInPlace`): true when it ran, false when it cannot run here, nil when the step
+    /// (`SystemMemberMachine._systemTakeInPlace`): true when it moved, false when it cannot run here or it stuttered
+    /// (changed nothing and said nothing: no step), nil when the step
     /// runs on a copy. Such a turn makes no request, so the system routes nothing after it and its queues stay as they
     /// are.
     mutating func takeInPlace(_ number: Int) throws -> Bool? {

@@ -36,12 +36,16 @@ final class ChoiceScript: Sendable {
     @usableFromInline let run = Locked(Run())
     /// The shuffles of an application's run; nil for a check, which takes every combination.
     @usableFromInline let picker: ChoicePicker?
+    /// Set for a run that may take only a step with one outcome (`_pickInPlace` without a picker): a choice among
+    /// several values refuses the step, before its first write.
+    @usableFromInline let single: Bool
 
     /// The script of the action that the current task is running, if a check or a machine is running one.
     @TaskLocal @usableFromInline static var current: ChoiceScript?
 
-    @usableFromInline init(picker: ChoicePicker? = nil) {
+    @usableFromInline init(picker: ChoicePicker? = nil, single: Bool = false) {
         self.picker = picker
+        self.single = single
     }
 
     @inlinable
@@ -56,6 +60,10 @@ final class ChoiceScript: Sendable {
     @inlinable
     func choose(among count: Int, empty: StaticString = "A #oneOf has no value to choose") throws(Refusal) -> Int {
         guard Self.offersChoice(count: count) else { throw Refusal(reason: empty) }
+        if single, count > 1 {
+            run.withLock { $0.sizes.append(count) }
+            throw Refusal(reason: "A step with several outcomes ran without a picker.")
+        }
         let picker = picker
         return run.withLock {
             let position = $0.taken.count

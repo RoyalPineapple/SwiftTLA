@@ -259,10 +259,20 @@ extension SwiftEmitter {
     /// A step of the author's method that a run takes on the author's struct it holds: the method and, for a turn of
     /// the process, the turn's number and whether it returns the `Bool` that chooses the turn after it.
     struct InPlaceTurn {
+        /// How a turn that may return to where it stood tells a stutter, no step, from a step: a method that changes
+        /// nothing needs no test, one that writes compares the fields it writes with their values before.
+        enum Stutter {
+            case still
+            case compare([String])
+        }
+
         let method: String
         let turn: (index: Int, returnsBoolean: Bool)?
         /// The step makes a choice: it runs through `_pickInPlace`, which tries the next value when a run is refused.
         var picks = false
+        /// Set for a member's turn that may return to where it stood: the turn answers `false`, not taken, when it
+        /// stuttered, so a run counts only its steps.
+        var stutter: Stutter?
     }
 
     /// Whether a run can hold the author's struct between its steps: every step is a call of the author's method, the
@@ -300,10 +310,8 @@ extension SwiftEmitter {
     /// call of the author's method, `_model.method()`, in the statement that takes it. Both the in-place and the
     /// ordinary step use the compiler-resolved destinations: assigning the location cannot fail after the method writes.
     ///
-    /// A turn that picks moves `_at` inside `_pickInPlace`. With `still`, the pattern of the location the turn starts
-    /// at, a pick that leaves the process there changed nothing (the method is a still step), so it is refused like a
-    /// refused pick: a run tries the next value, and a check drops that outcome and keeps the others.
-    func inPlaceTake(_ step: InPlaceTurn, still: String? = nil, run: (String) -> String) throws -> String {
+    /// A turn that picks moves `_at` inside `_pickInPlace`, and a pick that stuttered (`stutter`) is refused there.
+    func inPlaceTake(_ step: InPlaceTurn, run: (String) -> String) throws -> String {
         guard let turn = step.turn, let process = model.surface.authoredStruct?.processes.first, let checked = process.plan,
               checked.turns.indices.contains(turn.index)
         else { throw unsupported("an in-place process turn without a checked plan") }
@@ -314,6 +322,19 @@ extension SwiftEmitter {
                 + "try _model.\(Gate.assertionMethod(checked.turns[turn.index].name))() }"
             : "_model.`\(step.method)`()"
         let paths = checked.turns[turn.index]
+        var before = "", stutter = "", standing: String?
+        if let check = step.stutter {
+            let entry = try location(ofTurn: .init(process: 0, index: turn.index)).ordinal
+            let fields: [String]
+            switch check {
+            case .still: fields = []
+            case .compare(let written): fields = written
+            }
+            before = fields.enumerated().map { "let _was\($0.offset) = _model.\($0.element)\n" }.joined()
+            let same = fields.enumerated().map { ", _model.\($0.element) == _was\($0.offset)" }.joined()
+            standing = "case .location\(entry) = _at\(same)"
+            stutter = "\nif case .location\(entry) = _at\(same) { return false }"
+        }
         func destination(_ statements: [Stmt]?) throws -> String {
             guard let statements, statements.count == 1, case .assign(let field, let value, _) = statements[0],
                   field == process.position else { throw unsupported("an in-place step without one destination") }
@@ -324,9 +345,11 @@ extension SwiftEmitter {
                "_at = _turn ? \(try destination(paths.completed)) : \(try destination(paths.otherwise))")
             : ("try SwiftTLA._authoredStep(\(call))", "_at = \(try destination(paths.completed))")
         let declare = turn.returnsBoolean ? "var _turn = false\n" : ""
-        guard step.picks else { return declare + run(taking) + "\n" + move }
-        let stand = still.map { "; if case \($0) = _at { throw SwiftTLA.Refusal(reason: \"The turn changes nothing.\") }" } ?? ""
-        return declare + run("try SwiftTLA._pickInPlace({ \(taking); \(move)\(stand) })")
+        guard step.picks else { return before + declare + run(taking) + "\n" + move + stutter }
+        // A pick that stuttered is refused like a refused pick: a run tries the next value, and a check drops that
+        // outcome and keeps the others.
+        let refuse = standing.map { "; if \($0) { throw SwiftTLA.Refusal(reason: \"The turn changes nothing.\") }" } ?? ""
+        return before + declare + run("try SwiftTLA._pickInPlace({ \(taking); \(move)\(refuse) })")
     }
 
     /// `runToCompletion(maximumSteps:)` for a run that holds the author's struct, `_model`, from its first step to its
@@ -436,12 +459,32 @@ extension SwiftEmitter {
             return field == authored.processes[0].position
         }
         let paths = checked.turns[index]
+        // A way out that comes back to this turn: the turn may stutter, and the run must tell it from a step.
+        func returns(_ statements: [Stmt]?) -> Bool {
+            guard let statements, statements.count == 1, case .assign(_, let value, _) = statements[0],
+                  case .enumCase(let target, _) = value.kind else { return false }
+            return target == index
+        }
+        let turn: (index: Int, returnsBoolean: Bool)
         switch authored.processes[0].turns[index].resultKind {
-        case .unit where moves(paths.completed): return InPlaceTurn(method: name, turn: (index, false), picks: picks)
-        case .boolean where moves(paths.completed) && moves(paths.otherwise):
-            return InPlaceTurn(method: name, turn: (index, true), picks: picks)
+        case .unit where moves(paths.completed): turn = (index, false)
+        case .boolean where moves(paths.completed) && moves(paths.otherwise): turn = (index, true)
         default: return nil
         }
+        guard returns(paths.completed) || (turn.returnsBoolean && returns(paths.otherwise)) else {
+            return InPlaceTurn(method: name, turn: turn, picks: picks)
+        }
+        if authored.stillSteps.contains(name) { return InPlaceTurn(method: name, turn: turn, picks: picks, stutter: .still) }
+        // A turn that writes is compared field by field: only plain values, since keeping a collection's old value
+        // would copy its buffer on the write. Any other turn that may stutter runs on a copy, which the run compares.
+        guard let written = authored.writtenFields[name] else { return nil }
+        var fields: [String] = []
+        for label in written.sorted() {
+            guard authored.emptyValues[label] == nil,
+                  let field = model.api.variables.first(where: { $0.argumentLabel == label }) else { return nil }
+            fields.append(field.swiftIdentifier)
+        }
+        return InPlaceTurn(method: name, turn: turn, picks: picks, stutter: .compare(fields))
     }
 
     /// `_systemTakeInPlace(_:)` of a system member: the turns of its process that run in place (`memberInPlaceTurn`),
@@ -508,23 +551,14 @@ extension SwiftEmitter {
         guard !direct.isEmpty else { return "" }
         let cases = try direct.map { number, step in
             let entry = try location(ofTurn: .init(process: 0, index: number - 1))
-            let still = step.picks && authored.stillSteps.contains(step.method) ? ".location\(entry.ordinal)" : nil
-            let take = try inPlaceTake(step, still: still) {
-                "guard try SwiftTLA._takeMemberTurnInPlace({ \($0) }) else { return false }"
-            }
-            // A turn that changes no field and says nothing, and leaves the process where it stood, is no step. Only a
-            // turn that can lead back to where it starts needs the test.
-            let here = "_ControlLocation.location\(entry.ordinal)"
-            let loops = take.ranges(of: here).contains { take[$0.upperBound...].first?.isNumber != true }
-            let stands = !step.picks && authored.stillSteps.contains(step.method) && loops
-            let stutter = stands ? "\nif case .location\(entry.ordinal) = _at { return false }" : ""
+            let take = try inPlaceTake(step) { "guard try SwiftTLA._takeMemberTurnInPlace({ \($0) }) else { return false }" }
             return """
             case \(number):
                 guard _model._swiftTLAPosition == Self._authoredPosition\(positionSuffix(of: 0))(.location\(entry.ordinal)) else {
                     return false
                 }
-                var _at = \(here)
-                \(take)\(stutter)
+                var _at = _ControlLocation.location\(entry.ordinal)
+                \(take)
                 _model._swiftTLAPosition = Self._authoredPosition\(positionSuffix(of: 0))(_at)
                 return true
             """

@@ -359,7 +359,7 @@ struct FairGroupSearch {
         _ = GroupJudge._SwiftTLAHoldable.self
     }
 
-    public struct OwnMachine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning, SwiftTLA._HeldFields {
+    public struct OwnMachine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldFields {
         public typealias State = FairGroupSearch.State
         public typealias Action = FairGroupSearch.Action
         public typealias Configuration = FairGroupSearch.Configuration
@@ -1031,10 +1031,6 @@ struct FairGroupSearch {
 
 
         @_documentation(visibility: internal)
-        public func _systemReleased() -> Self {
-            Self(execution: Snapshot(state: State(phase: _execution.state.phase, waiting: [], retry: [], fair: [], rejected: []), _value__swiftTLA_effects_5: _execution._value__swiftTLA_effects_5), configuration: configuration)
-        }
-        @_documentation(visibility: internal)
         public func _systemModel() throws -> FairGroupSearch {
             try Self._authoredModel(_execution, configuration: configuration)
         }
@@ -1043,31 +1039,14 @@ struct FairGroupSearch {
             Self(execution: Snapshot(state: State(phase: _model.phase, waiting: _model.waiting, retry: _model.retry, fair: _model.fair, rejected: _model.rejected), _value__swiftTLA_effects_5: []), configuration: configuration)
         }
         @_documentation(visibility: internal)
-        public func _heldLoaded() throws -> FairGroupSearch {
-            try _systemModel()
-        }
-        @_documentation(visibility: internal)
-        public static func _heldTakeOutputs(_ _model: inout FairGroupSearch) -> [Output] {
-            {
-            defer {
-                _model._swiftTLAOutputs._said.removeAll(keepingCapacity: true)
-            }
-            return _model._swiftTLAOutputs._said
-            }()
-        }
-        @_documentation(visibility: internal)
-        public static func _heldSaid(_ _model: FairGroupSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            !_model._swiftTLAOutputs._said.isEmpty
-        }
-        @_documentation(visibility: internal)
-        public func _heldSame(as _other: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            _execution == _other._execution
-        }
-        @_documentation(visibility: internal)
-        public mutating func _liveRunHeld(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
-                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
-                                          deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try SwiftTLA._runHeld(&self, input: _action, everyStep: _everyStep, committed: &_committed, deliver: _deliver)
+        public mutating func _liveRunOnModel(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+                                             guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
+                                             committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
+                                             deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, guarded: _guarded, committed: &_committed,
+                                     loaded: try _systemModel(), store: {
+                    Self._heldMachine($0)
+                }, deliver: _deliver)
         }
         @_documentation(visibility: internal)
         public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
@@ -1102,22 +1081,23 @@ struct FairGroupSearch {
                 try $0._systemSteps(for: _input)
             }
         }
-        @_documentation(visibility: internal)
-        public static func _heldIsQuiet(_ _model: FairGroupSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _machine = _heldMachine(_model)
-            for _turn in _heldTurns where (try? _machine._systemInsideSteps(_turn).isEmpty) == false {
-                return false
-            }
-            return true
-        }
         private static func _heldStep(
             _ _model: inout FairGroupSearch,
+            moving: SwiftTLA.TLAValue.BooleanLiteralType = false,
             _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
         ) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
+            let _here = _heldMachine(_model)
+            // A turn that changes nothing and says nothing is no step, so a turn takes only its moves.
+            guard let _found = try? _steps(_here) else {
                 return false
             }
-            let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
+            let _outcomes = !moving ? _found : _found.filter {
+                SwiftTLA._isMove(changed: $0.member.snapshot != _here.snapshot, said: !$0.requests.isEmpty)
+            }
+            guard !_outcomes.isEmpty, let _pick = SwiftTLA._heldPick(below: _outcomes.count) else {
+                return false
+            }
+            let _step = _outcomes[_pick]
             guard var _next = try? _step.member._systemModel() else {
                 return false
             }
@@ -1736,45 +1716,6 @@ struct FairGroupSearch {
                 try _models.stored(2, as: GroupJudge.Machine.self, _model.`_judge`)]
         }
 
-        @_documentation(visibility: internal)
-        public static let _direct: SwiftTLA.DirectRun<Self>? = SwiftTLA.DirectRun(
-        ownAction: { _action in
-            switch _action {
-            case .`_input_findFairGroups`(let _own):
-                return _own
-            case .`_input_judgeNext`(let _own):
-                return _own
-            case .`_input_found`(let _own):
-                return _own
-            default:
-                return nil
-            }
-        },
-        perform: { (_action: OwnAction, _model: inout Model) throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-            switch _action {
-            case .`findFairGroups`:
-                try SwiftTLA._pickInPlace({
-                        try perform(_action, on: &_model)
-                    })
-                return true
-            case .`judgeNext`:
-                try SwiftTLA._pickInPlace({
-                        try perform(_action, on: &_model)
-                    })
-                return true
-            }
-        },
-        turn: { (_box: SwiftTLA.TLAValue.IntegerLiteralType, _number: SwiftTLA.TLAValue.IntegerLiteralType, _model: inout Model)
-            throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
-            switch _box {
-            case 1:
-                return try TarjanSplitter.Machine._authoredTurn(_number, on: &_model.`splitter`)
-            case 2:
-                return try GroupJudge.Machine._authoredTurn(_number, on: &_model.`judge`)
-            default:
-                return nil
-            }
-        })
         // Held by another model, it takes its turns in place where it can (`SystemSpecification._authoredTurn`).
     @_documentation(visibility: internal)
         public static func _authoredTurn(_ _number: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout Model)
@@ -2002,7 +1943,7 @@ struct FairGroupSearch {
         #else
         let _build = "release"
         #endif
-        return ("94dcaea0d91f513d917aeedad11e91439f17dd3baffc238bbe32d631b3cbabee", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("4b45f992416db5a77a496c388448939bcee5b5bf3e511ba687d1c6a6a179ff43", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -89,6 +89,9 @@ package struct GeneratedSurface: Sendable {
         /// Methods that change no field and say nothing (`Gate.DeclarationResult.stillSteps`): a turn of one that leaves
         /// its process where it stood is no step.
         package var stillSteps: Set<String> = []
+        /// For each method that says nothing and writes only stored fields, the fields it may write
+        /// (`Gate.DeclarationResult.writtenFields`), by name.
+        package var writtenFields: [String: Set<String>] = [:]
 
         /// The empty value, `[]` or `[:]`, of each stored state property declared with an array, set or dictionary type,
         /// by name. A run to completion leaves it in the machine's own state while the author's struct it holds changes
@@ -715,8 +718,6 @@ package enum SwiftBackend {
             conformance += compilation.program.layout.parameters.isEmpty
                 ? ", SwiftTLA.UnconfiguredSystemMemberMachine" : ", SwiftTLA.SystemMemberMachine"
             if emitter.heldStored() != nil {
-                let runs = !compilation.api.actions.isEmpty && header?.serviceNeeds.isEmpty != false
-                conformance += runs ? ", SwiftTLA._HeldRunning" : ", SwiftTLA._HeldMachine"
                 conformance += ", SwiftTLA._HeldFields"
             }
         }

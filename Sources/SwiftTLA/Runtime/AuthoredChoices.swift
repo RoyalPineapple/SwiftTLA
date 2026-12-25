@@ -68,13 +68,24 @@ public func _authoredDomain<Domain: Sequence>(_ domain: Domain) -> [Domain.Eleme
 /// is thrown.
 ///
 /// Inside a run that already enumerates choices (a check, which tries every value: `forEachSuccessor`, `everyPick`; or
-/// a holder's step that picks), `step` runs once, on that run's values. With neither a picker nor a script `step` runs
-/// once as it is: a step that reaches a member may pick or may not, and one that does pick stops at its `#oneOf`, so no
-/// caller takes a step that picks that way.
+/// a holder's step that picks), `step` runs once, on that run's values. With neither a picker nor a script, in a run that
+/// takes only steps with one outcome (`_ModelRun` without a picker), a choice among several values refuses `step`
+/// before its first write and the run stops there (`ambiguousAction`); elsewhere `step` runs once as it is, and one that
+/// does pick stops the program at its `#oneOf`. No caller takes the first value silently.
 @_documentation(visibility: internal)
 @inlinable
 public func _pickInPlace<Result>(_ step: () throws -> Result) throws -> Result {
-    guard ChoiceScript.current == nil, let picker = ChoicePicker.picking else { return try step() }
+    if ChoiceScript.current != nil { return try step() }
+    guard let picker = ChoicePicker.picking else {
+        guard _tracksAmbiguousPicks else { return try step() }
+        let script = ChoiceScript(single: true)
+        do {
+            return try ChoiceScript.$current.withValue(script) { try step() }
+        } catch {
+            if script.run.withLock({ $0.sizes.contains { $0 > 1 } }) { _noteAmbiguousPick() }
+            throw error
+        }
+    }
     let script = ChoiceScript(picker: picker)
     return try ChoiceScript.$current.withValue(script) {
         // When every value is refused, the refusal said is the same whatever order the values were tried in.

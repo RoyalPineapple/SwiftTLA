@@ -97,6 +97,44 @@ extension Gate {
             return Set(methods.compactMap { name, actions in actions.allSatisfy { still(authored($0.body)) } ? name : nil })
         }
 
+        /// For each method that says nothing and writes only the author's own stored fields, the names of the fields it
+        /// may write. A turn of one that leaves its process where it stood is a stutter exactly when those fields keep
+        /// their values, so a run that takes it in place compares them (`stillSteps` need no comparison).
+        package var writtenFields: [String: Set<String>] {
+            guard let model else { return [:] }
+            let methods = Dictionary(grouping: model.actions, by: { $0.name.unescapedSwift })
+            let requests = Set(model.fields.indices.filter { model.fields[$0].storage == .effects }.map(FieldID.init))
+            func writes(_ body: [Stmt]) -> Set<FieldID>? {
+                var fields: Set<FieldID> = []
+                for statement in body {
+                    switch statement {
+                    case .assign(let field, _, _): fields.insert(field)
+                    case .send: return nil
+                    case .branch(_, let then, let otherwise, _):
+                        guard let one = writes(then), let other = writes(otherwise) else { return nil }
+                        fields.formUnion(one.union(other))
+                    case .when, .assertion, .local, .pick: break
+                    }
+                }
+                return fields
+            }
+            func authored(_ body: [Stmt]) -> [Stmt] {
+                guard case .assign(let field, _, _)? = body.first, requests.contains(field) else { return body }
+                return Array(body.dropFirst())
+            }
+            return methods.reduce(into: [:]) { written, method in
+                var names: Set<String> = []
+                for action in method.value {
+                    guard let fields = writes(authored(action.body)) else { return }
+                    for field in fields where model.fields[field.index].storage != .position {
+                        guard model.fields[field.index].storage == .state else { return }
+                        names.insert(model.fields[field.index].name.unescapedSwift)
+                    }
+                }
+                written[method.key] = names
+            }
+        }
+
         /// Authored member ordinal to checked claim index, including any preceding member claims.
         package let claimIndices: [Int: Int]
         /// The model's own processes in reading order.

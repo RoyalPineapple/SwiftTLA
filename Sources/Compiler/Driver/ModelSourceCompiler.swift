@@ -191,6 +191,7 @@ package enum ModelSourceCompiler {
             return (try MacroCompilation(program: program,
                 surface: surface(of: read, declaration: normalized, resolver: resolver, inPlaceSteps: checked.inPlaceSteps,
                                  pickingSteps: checked.pickingSteps, stillSteps: checked.stillSteps,
+                                 writtenFields: checked.writtenFields,
                                  locate: locate, arms: armLocations(checked.processes, in: model, after: read.parsed.branchLocations,
                                      locate: armLocation))), read, compilation)
         } catch let diagnostic as CompilationDiagnostic {
@@ -261,7 +262,8 @@ package enum ModelSourceCompiler {
     /// The facts the generated Swift takes from the model's source, all read from the parse.
     private static func surface(
         of read: ParsedModel, declaration: some DeclGroupSyntax, resolver: SourceTypeResolver, inPlaceSteps: Set<String>, pickingSteps: Set<String>,
-        stillSteps: Set<String>, locate: ((Syntax, Syntax) -> String?)?, arms: [Int: String]
+        stillSteps: Set<String>, writtenFields: [String: Set<String>],
+        locate: ((Syntax, Syntax) -> String?)?, arms: [Int: String]
     ) -> GeneratedSurface {
         let facts = read.parsed, metadata = read.sourceMetadata
         var surface = GeneratedSurface(typeName: read.typeName)
@@ -291,6 +293,7 @@ package enum ModelSourceCompiler {
         surface.authoredStruct?.quietSteps = quietMethods(of: declaration)
         surface.authoredStruct?.stillSteps = stillSteps.intersection(
             authored.actions.map(\.function.name.sourceIdentifierName))
+        surface.authoredStruct?.writtenFields = writtenFields
         surface.constrainedConfigurationFields = Set(facts.configurationFields.filter(\.hasExplicitDomain).map(\.name))
         for field in facts.configurationFields {
             if let syntax = field.annotatedType, let authored = try? resolver.authoredSwiftType(for: syntax) {
