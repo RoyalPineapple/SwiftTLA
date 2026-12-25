@@ -294,3 +294,18 @@ if FileManager.default.fileExists(atPath: Context.packageDirectory + "/Tests/Swi
         ] + portTestDependencies, exclude: hasPorts ? [] : ["PortIntegration"], swiftSettings: settings)
     )
 }
+
+// CI sets SWIFTTLA_OPTIMIZE_COMPILER=1. A debug test build expands every model with the macro plugins, which link the
+// compiler, and since Swift 6.4 `-Xbuild-tools-swiftc -O` no longer reaches them, so they ran unoptimized. This builds
+// the compiler's targets and the macros optimized; the runtime and the tests stay a debug build. A package that
+// depends on this one never sets the variable, so it never sees the unsafe flag.
+if Context.environment["SWIFTTLA_OPTIMIZE_COMPILER"] == "1" {
+    let compiler: Set = [
+        "SwiftTLACheckedModel", "SwiftTLACompiler", "SwiftTLACompilerStack", "SwiftTLACompilerSupport",
+        "SwiftTLADeclarationExpansion", "SwiftTLAFormalStrings", "SwiftTLAGateCore", "SwiftTLAModelExpansion",
+        "SwiftTLAOutputGraph"
+    ]
+    for target in package.targets where target.type == .macro || compiler.contains(target.name) {
+        target.swiftSettings = (target.swiftSettings ?? []) + [.unsafeFlags(["-O"], .when(configuration: .debug))]
+    }
+}

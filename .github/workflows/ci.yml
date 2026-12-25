@@ -351,6 +351,8 @@ jobs:
       SWIFTTLA_UPSTREAM_EXAMPLES: ${{ matrix.suite != 'ordinary' && matrix.suite != 'ordinary-testing' && matrix.suite != 'tlc-backed' && '1' || '' }}
       # These two suites run optimized; Package.swift says what they leave out.
       SWIFTTLA_PARITY_TESTS_ONLY: ${{ (matrix.suite == 'upstream' || startsWith(matrix.suite, 'scenarios-')) && '1' || '' }}
+      # Builds the compiler's targets and the macro plugins optimized (Package.swift says why).
+      SWIFTTLA_OPTIMIZE_COMPILER: '1'
     steps:
       - uses: actions/checkout@v5
         with:
@@ -515,6 +517,9 @@ jobs:
     # suite the rest of the tests starve the thread pool its linked runs settle on, so its time limits measured the
     # queue, not the runtime. swift-tests requires this job.
     name: LinkedRunTests (alone, one test at a time)
+    env:
+      # Builds the compiler's targets and the macro plugins optimized (Package.swift says why).
+      SWIFTTLA_OPTIMIZE_COMPILER: '1'
     # A draft pull request skips this job; marking it ready runs it, and swift-tests fails until a run has passed it.
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.prose_only != 'true' && !(github.event_name == 'pull_request' && github.event.pull_request.draft) }}
