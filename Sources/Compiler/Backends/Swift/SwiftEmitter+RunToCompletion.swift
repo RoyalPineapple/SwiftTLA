@@ -271,6 +271,9 @@ extension SwiftEmitter {
         var arguments = ""
         /// The kept value the struct stores the method's result in, for a turn whose result the process keeps.
         var keeps: String?
+        /// For a request in a `do` whose `catch` reads the error: the kept value the error goes to, and the Swift tuple
+        /// the method gives, `(replied, reply, error)` or `(replied, error)` for a request with no reply.
+        var catches: (property: String, tuple: String)?
         /// The step makes a choice: it runs through `_pickInPlace`, which tries the next value when a run is refused.
         var picks = false
         /// The turn returns `Progress<Void>`: `.pending` leaves the process where it stands, waiting.
@@ -347,6 +350,19 @@ extension SwiftEmitter {
             guard let statements, statements.count == 1, case .assign(let field, let value, _) = statements[0],
                   field == process.position else { throw unsupported("an in-place step without one destination") }
             return try checkedDestination(value, process: 0)
+        }
+        if let catches = step.catches {
+            // The struct stores a kept value as the machine does: one element while it is given.
+            let error = step.keeps == nil ? "_caught.1" : "_caught.2"
+            let reply = step.keeps.map { "_model.\($0) = [_caught.1]; " } ?? ""
+            return """
+            var _given: \(catches.tuple)? = nil
+            \(run("_given = try SwiftTLA._authoredResult(\(call))"))
+            let _caught = _given!
+            if _caught.0 { \(reply)_at = \(try destination(paths.completed)) } else {
+                _model.\(catches.property) = [\(error)]; _at = \(try destination(paths.otherwise))
+            }
+            """
         }
         if let keeps = step.keeps {
             // The struct stores a kept value as the machine does: one element while it is given.
@@ -511,6 +527,15 @@ extension SwiftEmitter {
         case .progressBoolean where moves(paths.completed) && moves(paths.otherwise): (turn, pends) = ((index, true), true)
         case .optional where moves(paths.completed) && moves(paths.otherwise) && moves(paths.absent):
             (turn, optional) = ((index, true), true)
+        case .value where paths.caught != nil && moves(paths.completed) && moves(paths.otherwise) && !picks:
+            // A request in a `do` whose `catch` reads the error: a reply goes to the result's kept value and the
+            // process goes on; an error goes to the caught value and the process takes the `catch`.
+            guard let kept = keptFields(), let tuple = paths.payload,
+                  let caught = kept.first(where: { $0.field == paths.caught }) else { return nil }
+            let result = paths.result.flatMap { field in kept.first { $0.field == field } }
+            guard paths.result == nil || result != nil else { return nil }
+            return InPlaceTurn(method: name, turn: (index, false), arguments: arguments, keeps: result?.property,
+                catches: (caught.property, tuple))
         case .value where moves(paths.completed) && paths.otherwise == nil && !picks:
             // The process keeps what the turn gives, in a value the struct stores.
             guard let result = paths.result, let kept = keptFields()?.first(where: { $0.field == result }) else { return nil }
