@@ -535,6 +535,8 @@ extension Model {
             conjuncts.append(.quantified(.exists, name, in: domain, formula(rest, names, linked, bulleted: false)))
         case .bind(let name, let value, let rest):
             conjuncts.append(.letIn(name, value, formula(rest, names, linked, bulleted: false)))
+        case .once(let name, let value, let rest):
+            conjuncts.append(.quantified(.exists, name, in: .set([value]), formula(rest, names, linked, bulleted: false)))
         case .branch(let condition, let yes, let no):
             conjuncts.append(.ifThenElse(condition, formula(yes, names, linked, bulleted: false), formula(no, names, linked, bulleted: false)))
         case .update(let assigned):

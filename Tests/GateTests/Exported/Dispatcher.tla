@@ -17,7 +17,7 @@ worker_receive_defined == LET worker_inbox_before == worker_inbox IN Len(worker_
 worker_work ==
     /\ worker.position = "work"
     /\ worker.ready
-    /\ LET __write == [worker EXCEPT !.done = TRUE] IN worker' = [__write EXCEPT !.position = "Done"] /\ UNCHANGED <<worker_inbox, position>>
+    /\ \E __write \in {[worker EXCEPT !.done = TRUE]} : worker' = [__write EXCEPT !.position = "Done"] /\ UNCHANGED <<worker_inbox, position>>
 
 start == LET worker_inbox_before2 == worker_inbox IN position = "start" /\ (Len(worker_inbox_before2) = 0 \/ (Len(Append(worker_inbox, [wake |-> <<>>])) <= Len(worker_inbox_before2) \/ Len(Append(worker_inbox, [wake |-> <<>>])) <= 1)) /\ worker_inbox' = Append(worker_inbox, [wake |-> <<>>]) /\ position' = "Done" /\ UNCHANGED worker
 

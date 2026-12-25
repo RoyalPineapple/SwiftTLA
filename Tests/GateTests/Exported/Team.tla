@@ -9,13 +9,13 @@ Init == workers = [done |-> {}, position |-> [id \in 0..1 |-> "issue"], ticket |
 
 workers_issue(id) ==
     /\ workers.position[id] = "issue"
-    /\ LET id3 == id IN LET __write == [workers EXCEPT !.ticket = id :> id3 @@ workers.ticket] IN workers' = [__write EXCEPT !.position = id :> "finish" @@ __write.position]
+    /\ LET id3 == id IN \E __write \in {[workers EXCEPT !.ticket = id :> id3 @@ workers.ticket]} : workers' = [__write EXCEPT !.position = id :> "finish" @@ __write.position]
 
 workers_issue_defined == \A id \in 0..1 : id \in DOMAIN workers.position
 
 workers_finish(id) ==
     /\ workers.position[id] = "finish"
-    /\ LET ticket == workers.ticket[id] IN LET ticket2 == ticket IN LET __write2 == [workers EXCEPT !.done = workers.done \union {ticket2}] IN workers' = [__write2 EXCEPT !.position = id :> "Done" @@ __write2.position]
+    /\ LET ticket == workers.ticket[id] IN LET ticket2 == ticket IN \E __write2 \in {[workers EXCEPT !.done = workers.done \union {ticket2}]} : workers' = [__write2 EXCEPT !.position = id :> "Done" @@ __write2.position]
 
 workers_finish_defined == \A id \in 0..1 : id \in DOMAIN workers.position /\ (workers.position[id] = "finish" => id \in DOMAIN workers.ticket /\ workers.ticket[id] /= None)
 
