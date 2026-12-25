@@ -324,7 +324,7 @@ extension SwiftEmitter {
     private func systemActionsSource() throws -> String {
         var entries: [String] = [], names: [String] = [], calls: [String] = []
         // A turn of the process is no input: only the system takes it, as an inside step of the member.
-        for (api, method) in model.inputActions {
+        for (api, _) in model.inputActions {
             let name = api.swiftIdentifier
             let bindings = api.bindings.filter(\.isPublic)
             guard !bindings.isEmpty else {
