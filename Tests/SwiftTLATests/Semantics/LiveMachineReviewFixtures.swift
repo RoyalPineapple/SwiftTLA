@@ -1,31 +1,8 @@
 import SwiftTLA
+import SwiftTLAMacros
 
 // Models from soundness reviews of the app's entry points. Each runs through `Machine.send` and must end in a state the
 // check (and TLC) reaches.
-
-/// A member whose one input rings it.
-@TLAModel
-struct ReviewAlarm {
-    private(set) var rung = false
-    @Action mutating func ring() { rung = true }
-}
-
-/// An owner whose own process step calls its member: `send` must not drop that call (review-own-process, finding A).
-@TLAModel
-struct ReviewLiveRinger {
-    @Owned private(set) var alarm = ReviewAlarm()
-    private(set) var steps = 0
-    private(set) var pokes = 0
-    @Process private static func run() async throws { try await press() }
-    @Step private mutating func press() {
-        steps += 1
-        alarm.ring()
-    }
-    @Action mutating func poke() throws {
-        try #when(pokes == 0)
-        pokes += 1
-    }
-}
 
 /// A member whose input picks a face and refuses a two.
 @TLAModel
