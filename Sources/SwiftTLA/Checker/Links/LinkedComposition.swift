@@ -127,6 +127,12 @@ struct LinkedMember {
     let formal: (AnyHashable) -> TLAValue
     let inputFormal: (AnyHashable) -> TLAValue
     let inputName: (AnyHashable) -> String
+    /// The member's type, which names the top model's claims (`LinkedComposition.claims`).
+    var typeName = ""
+    /// The member's own claims, in declaration order (`_LinkedComposable._linkedClaims`).
+    var claims: [LinkedMemberClaim] = []
+    /// Whether every process of a value of the member has finished (`_LinkedComposable._finished`).
+    var finished: (AnyHashable) -> Bool = { _ in true }
 
     init<Model: _LinkedModel & Hashable & TLAValueConvertible>(
         _ model: Model, role: String?, holder: Int?, within: [String] = [], capacity: Int, outputsHandler: String?,

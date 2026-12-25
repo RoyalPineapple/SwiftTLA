@@ -192,6 +192,9 @@ let package = Package(
         ], path: "Sources/Generate", swiftSettings: settings),
         // The comparison tools use Foundation and their own graph equality. Keep them outside
         // the model target so the plugin checks every declaration with the same Swift rules.
+        // The composed Checker beside today's, over every validation model with only safety claims.
+        .executableTarget(name: "composed-scratch", dependencies: ["SwiftTLA", "SwiftTLAMacros", "ParityModels"],
+            path: "Scratch/Composed"),
         .target(name: "ParityModels", dependencies: ["SwiftTLA", "SwiftTLAMacros"],
             path: "Sources/UpstreamParity/ValidationModels", swiftSettings: settings, plugins: [.plugin(name: "SwiftTLAGate")]),
         .target(
