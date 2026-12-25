@@ -1154,6 +1154,8 @@ extension SwiftBackend {
         // A member that takes its own turns through the one model protocol lists them in each state (`_visitOwnedTurns`).
         let fixedMembers = system.members.map { " && !\($0.typeName).Machine._takesMemberTurns" }.joined()
         let cases = inPlaceStepSource(system, host: host, own: compiled, inPlace: inPlace)
+        // An own action a caller awaits answers on the struct, in place.
+        let answers = ownAnswers(system, host: host).map { "case \($0.pattern): _reply = try \($0.reply("self"))" }
         let counts = ownedSaidSource(system, host: host, own: compiled, unbounded: "\(holding).sends")
         // Without an `@Outputs` enum, `_Said` has no value, and the body of a function taking one is empty.
         let says = saysOwnOutputs(system)
@@ -1313,6 +1315,19 @@ extension SwiftBackend {
             }
             @_documentation(visibility: internal)
             public static func _linkedInput(_ _action: Machine.Action) -> _Input { _action }
+            \(answers.isEmpty ? "" : """
+            @_documentation(visibility: internal)
+            public mutating func _answer(_ _input: _Input) -> SwiftTLA.TransitionEffectObservation? {
+                var _reply: SwiftTLA.TransitionEffectObservation?
+                let _ran = SwiftTLA._stepInPlace {
+                    switch _input {
+                    \((answers + ["default: return false"]).joined(separator: "\n"))
+                    }
+                    return true
+                }
+                return _ran == true ? _reply : nil
+            }
+            """)
             \(outputs)
             """
     }
@@ -1325,6 +1340,26 @@ extension SwiftBackend {
     /// Each step is the author's method called on the struct (`_LinkedHolding.step`): what it sends through `$m` is
     /// what it says on the link `m`, and what it says through `outputs` stays in its outbox. `_sends` is the most each
     /// step can say on each link (`LinkedSendCount`).
+    /// The own actions that answer a caller who awaits them: each one's case of the model's `Machine.Action`, and its
+    /// answer, the author's method called on the struct `model` in place.
+    static func ownAnswers(_ system: WiredSystemSyntax.System, host: StructDeclSyntax)
+        -> [(pattern: String, reply: (_ model: String) -> String)] {
+        guard let own = system.own else { return [] }
+        func name(_ identifier: String) -> String { "`" + identifier + "`" }
+        let answering = Set(host.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }
+            .filter { $0.signature.returnClause != nil }.map(\.name.text))
+        return zip(own.actions, own.actionLabels).compactMap { action, labels in
+            guard answering.contains(action) else { return nil }
+            let values = labels.indices.map { "_\($0)" }
+            let pattern = values.isEmpty ? "" : "(" + values.map { "let " + $0 }.joined(separator: ", ") + ")"
+            let arguments = zip(labels, values).map { label, value in label.map { "\($0): \(value)" } ?? value }
+            return (".\(name(WiredSystemSyntax.inputCaseName(action)))(.\(name(action))\(pattern))", { model in
+                "SwiftTLA._linkedResult(\(model).\(name(action))(\(arguments.joined(separator: ", "))), "
+                    + "operation: Self.\(name("_LinkedOperation_" + action)))"
+            })
+        }
+    }
+
     static func linkedHolderSource(_ system: WiredSystemSyntax.System, host: StructDeclSyntax, own compiled: MacroCompilation?)
         -> String {
         guard system.holdsOnlyLinked, let own = system.own else { return "" }
@@ -1471,18 +1506,8 @@ extension SwiftBackend {
                                                                   nothing: nothing, slots: slots, turnSends: turnSends,
                                                                   turnNames: turnNames)
         // An own action a caller awaits answers on the struct, in place, inside one step of the holder.
-        let answers = zip(own.actions, own.actionLabels).compactMap { action, labels -> String? in
-            guard methods[action]?.signature.returnClause != nil else { return nil }
-            let values = labels.indices.map { "_\($0)" }
-            let pattern = values.isEmpty ? "" : "(" + values.map { "let " + $0 }.joined(separator: ", ") + ")"
-            let arguments = zip(labels, values).map { label, value in label.map { "\($0): \(value)" } ?? value }
-            return """
-                case .\(name(WiredSystemSyntax.inputCaseName(action)))(.\(name(action))\(pattern)):
-                    _sent = SwiftTLA._LinkedHolding.step(&self) {
-                        _reply = try SwiftTLA._linkedResult($0.\(name(action))(\(arguments.joined(separator: ", "))),
-                                                          operation: Self.\(name("_LinkedOperation_" + action)))
-                    }
-                """
+        let answers = ownAnswers(system, host: host).map { answer in
+            "case \(answer.pattern):\n_sent = SwiftTLA._LinkedHolding.step(&self) {\n_reply = try \(answer.reply("$0"))\n}"
         }
         if !awaits.isEmpty {
             // The answer its process waits for moves the process on, on its own machine loaded from the struct.
