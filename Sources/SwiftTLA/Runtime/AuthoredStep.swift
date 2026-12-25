@@ -301,7 +301,11 @@ public func _assertionHolds<Model>(
     try _forEachAuthoredSuccessor(of: model, { model in
         let log = _AuthoredAssertions(sites: sites)
         var thrown: (any Error)?
-        do { try _AuthoredAssertions.$current.withValue(log) { try step(&model) } } catch { thrown = error }
+        do {
+            try withUnsafeMutablePointer(to: &model) { pointer in
+                try _AuthoredAssertions.$current.withValue(log) { try step(&pointer.pointee) }
+            }
+        } catch { thrown = error }
         guard let first = log.take().first else {
             if let thrown { throw thrown }
             return
