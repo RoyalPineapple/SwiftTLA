@@ -97,7 +97,7 @@ struct PendingAnnouncer {
         try await announce()
     }
 
-    @Step private func announce() -> Progress<Void> {
+    @Step private mutating func announce() -> Progress<Void> {
         outputs.announced()
         return .pending
     }

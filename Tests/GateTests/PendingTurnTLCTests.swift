@@ -9,7 +9,7 @@ extension CheckedOutputTLCTests {
 
     private func pendingTurnModel(_ name: String) throws -> SwiftTLACheckedModel.Model {
         let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-            .appendingPathComponent("TestingTests/PendingTurnFixtures.swift")
+            .appendingPathComponent("CheckFixtures/PendingTurnFixtures.swift")
         let result = Gate.check(source: try String(contentsOf: file, encoding: .utf8), file: file.path)
         return try #require(result.models.first { $0.name.swift == name }, "\(result.diagnostics)")
     }
