@@ -281,6 +281,7 @@ def main():
         base = M[:-2] if q else M
         open(os.path.join(OUT, "Shapes", M + ".swift"), "w").write(member_src(base[2], base[3], base[4], q))
     lines = ["// Written by scripts/composition-shapes.py. Do not edit; edit the script and rerun it.", "",
+             "@testable import SwiftTLA", "",
              "/// Every shape whose Swift compiles, with the machine the checker explores and the gap it has, if any.",
              "let compiledShapes: [CompiledShape] = ["]
     for e in manifest:
@@ -295,10 +296,14 @@ def main():
         if not os.path.exists(os.path.join(OUT, "Shapes", e["name"] + ".swift")): continue
         n = e["name"]
         g = COMPOSER_GAPS.get(n)
-        if e["copies"]:
-            lines.append(f'    .init("{n}", gap: .{g or "copiesNeedIDs"}),')
+        if g == "copiesNeedIDs":
+            lines.append(f'    .init("{n}", gap: .{g}),')
             continue
-        inputs = "[]" if n.startswith("AW_") else f"[{n}.Machine.Action.ring]"
+        if e["copies"]:
+            # Copies are named by ids from a pool of two, as the TLC graphs' `#check(copies:)` bound has them.
+            inputs = f'MemberID<{e["member"]}>.pool(2).map {{ {n}.Machine.Action.add(id: $0) }}'
+        else:
+            inputs = "[]" if n.startswith("AW_") else f"[{n}.Machine.Action.ring]"
         gap_arg = f", gap: .{g}" if g else ""
         lines.append(f'    .init("{n}"{gap_arg}) {{ ({n}(), {inputs}) }},')
     lines += ["]", "", "/// Every shape whose Swift the macro refuses: its source is Refused/<name>.swift.",

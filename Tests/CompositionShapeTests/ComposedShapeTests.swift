@@ -72,9 +72,16 @@ struct ComposedShapeTests {
     func composedShape(_ shape: ComposedCase) async {
         let expected = shape.gap.map(ComposedOutcome.missing) ?? ComposedOutcome.matches
         let name: String = shape.name
-        await #expect(processExitsWith: .exitCode(expected), observing: [\.standardErrorContent]) { [name = name as String] in
+        let result = await #expect(processExitsWith: .exitCode(expected), observing: [\.standardErrorContent]) {
+            [name = name as String] in
             let code = try ComposedShapeTests.outcome(of: name)
             exit(code)
+        }
+        // A child that trapped wrote no line: the report gets its signal and the trap's message.
+        if let result, case .signal(let signal) = result.exitStatus {
+            let said = String(decoding: result.standardErrorContent, as: UTF8.self).split(separator: "\n")
+            let message = said.last { $0.contains("Fatal error") || $0.contains("error:") } ?? said.last ?? ""
+            Self.record("\(name) crash signal \(signal): \(message)")
         }
     }
 
@@ -96,15 +103,18 @@ struct ComposedShapeTests {
             code = same ? ComposedOutcome.matches : ComposedOutcome.differs
         }
         FileHandle.standardError.write(Data((line + "\n").utf8))
-        if let path = ProcessInfo.processInfo.environment["COMPOSED_SHAPES_REPORT"] {
-            let handle = FileHandle(forWritingAtPath: path) ?? {
-                _ = FileManager.default.createFile(atPath: path, contents: nil)
-                return FileHandle(forWritingAtPath: path)!
-            }()
-            handle.seekToEndOfFile()
-            handle.write(Data((line + "\n").utf8))
-            try handle.close()
-        }
+        record(line)
         return code
+    }
+
+    /// Appends `line` to the report file that `COMPOSED_SHAPES_REPORT` names, when it is set, in one write to a file
+    /// opened for appending, so that lines from children running at once never mix.
+    static func record(_ line: String) {
+        guard let path = ProcessInfo.processInfo.environment["COMPOSED_SHAPES_REPORT"] else { return }
+        let file = open(path, O_WRONLY | O_APPEND | O_CREAT, 0o644)
+        guard file >= 0 else { return }
+        defer { close(file) }
+        let bytes = Array((line + "\n").utf8)
+        _ = bytes.withUnsafeBytes { write(file, $0.baseAddress, $0.count) }
     }
 }
