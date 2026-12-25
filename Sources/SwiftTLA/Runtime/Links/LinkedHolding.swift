@@ -35,6 +35,14 @@ public enum _LinkedHolding {
         }
     }
 
+    /// Inside a step of a holder that owns this model, a message the model sent on a link the holder gives it is the
+    /// holder's: it joins the holder's step, as if the holder had sent it. False outside such a step.
+    public static func forward(_ sent: Sent) -> Bool {
+        guard let log = _AuthoredEffectLog.current else { return false }
+        log.append(_AuthoredRequest(requester: 0, output: sent.message))
+        return true
+    }
+
     /// Runs `body`, one step written by the author, on `model`: the messages it sent through doors, in order, or nil,
     /// with `model` unchanged, when a `#when` refused it. The step runs on a copy only so that a refusal leaves the
     /// model as it was.
@@ -115,3 +123,25 @@ public func _memberSends<Member: _LinkedModel>(_ turn: _MemberTurn, of _: Member
 @_documentation(visibility: internal)
 @inlinable
 public func _memberSends<Member>(_: _MemberTurn, of _: Member.Type) -> LinkSlots { LinkSlots([]) }
+
+/// The most a member's `turn` sends on the link `role` its holder gives it, which the holder sends in its place
+/// (`_LinkedHolding.forward`): 0 when the member has no such link.
+@_documentation(visibility: internal)
+@inlinable
+public func _memberSends<Member: _LinkedModel>(_ turn: _MemberTurn, of _: Member.Type, onLink role: String) -> Int {
+    guard let turn = turn.turn as? Member._Turn else { preconditionFailure("A member takes only its own turns.") }
+    return Member._linkPort(role).map { Member._sends(turn)[$0] } ?? 0
+}
+
+/// A member that is no `_LinkedModel` has no turns (`_memberTurns`).
+@_documentation(visibility: internal)
+@inlinable
+public func _memberSends<Member>(_: _MemberTurn, of _: Member.Type, onLink _: String) -> Int { 0 }
+
+/// The most one call of the owned member `Member`'s action written `action` sends on the link `role` its holder gives
+/// it: unbounded for a member that does not count it.
+@_documentation(visibility: internal)
+public func _givenSends<Member>(_: Member.Type, action: String, onLink role: String) -> Int {
+    guard let model = Member.self as? any _LinkedModel.Type else { return _unboundedSaid }
+    return model._linkMost(byAction: action, on: role) ?? _unboundedSaid
+}

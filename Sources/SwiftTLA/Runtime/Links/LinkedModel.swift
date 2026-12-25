@@ -41,6 +41,11 @@ public protocol _LinkedModel: Sendable {
     /// The most one call of the action written `name` says to the model's holder, when the holder calls it in place
     /// on its owned member; nil when not known, which bounds nothing (`_ownedSaid`).
     static func _mostSaid(byAction name: String) -> Int?
+    /// The port of the link `role` its holder gives it, as `LinkSlots` numbers it: nil for a model given no such link.
+    static func _linkPort(_ role: String) -> Int?
+    /// The most one call of the action written `name` sends on the link `role` its holder gives it, when the holder
+    /// calls it in place on its owned member: the holder sends it (`_LinkedHolding.forward`). Nil when not known.
+    static func _linkMost(byAction name: String, on role: String) -> Int?
 
     /// What the step in progress emitted, oldest first. Empty between steps: whoever ran the step takes it out
     /// before the next one.
@@ -75,6 +80,12 @@ extension _LinkedModel {
 
     /// A model whose macro counts nothing for its actions.
     @inlinable public static func _mostSaid(byAction _: String) -> Int? { nil }
+
+    /// A model given no link.
+    @inlinable public static func _linkPort(_: String) -> Int? { nil }
+
+    /// A model whose macro counts nothing for its actions' sends on given links.
+    @inlinable public static func _linkMost(byAction _: String, on _: String) -> Int? { nil }
 
     /// The value's turns now, in reading order, as a list.
     @inlinable public var _turnList: [_Turn] {
