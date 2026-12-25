@@ -958,6 +958,15 @@ package struct AdmissionPolicy {
                 return FormalActionCall(name: "decide", arguments: [])
             }
         }
+        /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
+        /// writes them as a record (`_LinkedFormal.message`).
+        @_documentation(visibility: internal)
+        public static func _systemFormalLabels(for action: Action) -> [Swift.String] {
+            switch action {
+            case .decide:
+                []
+            }
+        }
         private func _successors(for action: Action) throws -> [Snapshot] {
             var context: CheckingContext<CheckingRegisters>?
             return try _successors(for: action, checking: &context)
@@ -1699,7 +1708,7 @@ package struct AdmissionPolicy {
         #else
         let _build = "release"
         #endif
-        return ("097af06a0ee3b2b1748080e4ae700e47e8adab6c62864f002b973bd1f2adeaa9", _build, [])
+        return ("ffc1399527c1944016bb7453a407921ab86fa8ea1c32039b0dbbbf37b09a74d5", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

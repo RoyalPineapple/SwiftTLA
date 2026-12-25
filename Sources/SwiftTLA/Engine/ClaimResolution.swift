@@ -500,6 +500,17 @@ struct ClaimResolution {
                 return FormalActionCall(name: "resolve", arguments: [SwiftTLA.TLAValue.bool(_reached_9), SwiftTLA.TLAValue.bool(_failed_11)])
             }
         }
+        /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
+        /// writes them as a record (`_LinkedFormal.message`).
+        @_documentation(visibility: internal)
+        public static func _systemFormalLabels(for action: Action) -> [Swift.String] {
+            switch action {
+            case .start:
+                ["violations", "goals"]
+            case .resolve:
+                ["reached", "failed"]
+            }
+        }
         private func _successors(for action: Action) throws -> [Snapshot] {
             var context: CheckingContext<CheckingRegisters>?
             return try _successors(for: action, checking: &context)
@@ -1087,7 +1098,7 @@ struct ClaimResolution {
         #else
         let _build = "release"
         #endif
-        return ("96a4d698a9a3805846a19ddede766a2db2a9993755e8ca3e1a78f01dab3ece19", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("4adbfab40e832bb3c68540648082021f795d0ab638817330ab1cbdc001761f8d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

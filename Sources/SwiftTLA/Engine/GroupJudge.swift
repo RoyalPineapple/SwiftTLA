@@ -535,6 +535,15 @@ struct GroupJudge {
                 return FormalActionCall(name: "judge", arguments: [try GroupJudge.Machine._nativeFormalValue2(_group_7)])
             }
         }
+        /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
+        /// writes them as a record (`_LinkedFormal.message`).
+        @_documentation(visibility: internal)
+        public static func _systemFormalLabels(for action: Action) -> [Swift.String] {
+            switch action {
+            case .judge:
+                ["group"]
+            }
+        }
         private func _successors(for action: Action) throws -> [Snapshot] {
             var context: CheckingContext<CheckingRegisters>?
             return try _successors(for: action, checking: &context)
@@ -1090,7 +1099,7 @@ struct GroupJudge {
     }
 
     public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
-        SwiftTLA._LinkedFormal.message(try? Machine._systemFormalCall(for: _input))
+        SwiftTLA._LinkedFormal.message(try? Machine._systemFormalCall(for: _input), labels: Machine._systemFormalLabels(for: _input))
     }
 
     public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
@@ -1146,7 +1155,7 @@ struct GroupJudge {
         #else
         let _build = "release"
         #endif
-        return ("3bf7632f217ebf75bf2645ae9f335bf11bcf19e859e2b11a38a505cd7ea256dd", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("fed5283695d83aa58cebc75d3bfae6ddc6bd4a2f6d1e989fe97d5ff98d1d3261", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

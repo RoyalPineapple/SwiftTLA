@@ -1164,6 +1164,25 @@ struct TarjanSplitter {
                 return FormalActionCall(name: "Terminating", arguments: [])
             }
         }
+        /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
+        /// writes them as a record (`_LinkedFormal.message`).
+        @_documentation(visibility: internal)
+        public static func _systemFormalLabels(for action: Action) -> [Swift.String] {
+            switch action {
+            case .split:
+                ["__binder_4_1_20_0_4_0_1_0_s0"]
+            case .takeRequest:
+                []
+            case .startWalk:
+                []
+            case .walk:
+                []
+            case .answer:
+                []
+            case .Terminating:
+                []
+            }
+        }
         private func _successors(for action: Action) throws -> [Snapshot] {
             var context: CheckingContext<CheckingRegisters>?
             return try _successors(for: action, checking: &context)
@@ -2140,7 +2159,7 @@ struct TarjanSplitter {
     }
 
     public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
-        SwiftTLA._LinkedFormal.message(try? Machine._systemFormalCall(for: _input))
+        SwiftTLA._LinkedFormal.message(try? Machine._systemFormalCall(for: _input), labels: Machine._systemFormalLabels(for: _input))
     }
 
     public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
@@ -2224,7 +2243,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("09228f94b6af6d225525711d00885a4b973e3984ec672de01ff5297ab4c86cd3", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("6f962efc02d264979dff2d4c9e6adfa7cb8dda7f5852684e740ad436f6b0baa7", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -1023,6 +1023,16 @@ extension SwiftBackend {
         return "if _turn.box == 0 {\nswitch _turn.turn {\n\((cases + ["default: break"]).joined(separator: "\n"))\n}\n}\nreturn "
     }
 
+    /// The name of each member's turn in a holder of owned members, by the member's box: its role, then the member's
+    /// own name for the turn (`_ownedTurnName`), as the export writes it.
+    static func memberTurnNames(_ system: WiredSystemSyntax.System, holding: String) -> String {
+        let first = system.own == nil ? 0 : 1
+        let cases = system.members.enumerated().map { offset, member in
+            "case \(first + offset): \(holding).name(_turn, SwiftTLA._ownedTurnName(\(member.typeName).self, _turn))"
+        }
+        return "switch _turn.box {\n" + (cases + ["default: \"\\(_turn)\""]).joined(separator: "\n") + "\n}"
+    }
+
     /// The lines of `_turns` that list each box's turns in the state the struct holds, for a model whose turns change
     /// from state to state: its own part's turns, then each member's, a dictionary's copy by copy in the order of
     /// their ids, as the system machine numbers them.
@@ -1254,7 +1264,7 @@ extension SwiftBackend {
             // Its inputs' key, formal value and name are the runtime's (`_LinkedComposable`'s extensions).
             @_documentation(visibility: internal)
             public static func _linkedName(_ _turn: _Turn) -> SwiftTLA.TLAValue.StringLiteralType {
-                \(ownTurnNames(system))\(holding).name(_turn)
+                \(ownTurnNames(system))\(memberTurnNames(system, holding: holding))
             }
             // Its members are owned: they live inside it, and it declares no link. The composer reads each one's state
             // through it, so each must be one it can read.
@@ -1578,7 +1588,9 @@ extension SwiftBackend {
             @_documentation(visibility: internal)
             public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
                 switch _input {
-                case ._action(let _action): SwiftTLA._LinkedFormal.message(try? Machine._systemFormalCall(for: _action))
+                case ._action(let _action):
+                    SwiftTLA._LinkedFormal.message(try? Machine._systemFormalCall(for: _action),
+                                                   labels: Machine._systemFormalLabels(for: _action))
                 \(formals.joined(separator: "\n"))
                 }
             }
@@ -1676,7 +1688,7 @@ extension SwiftBackend {
             let total = zip(each, given).map(+)
             let most = total.allSatisfy { $0 == .known(0) } ? nothing : slots(total)
             sends.append("case .\(role)\(most.contains("_turn") ? "(let _turn)" : ""): \(most)")
-            names.append("case .\(role)(let _turn): \"\(member.handle).\\(_turn)\"")
+            names.append("case .\(role)(let _turn): \"\(member.handle)_\" + SwiftTLA._memberTurnName(_turn, of: \(type).self)")
         }
         return """
             @_documentation(visibility: internal)

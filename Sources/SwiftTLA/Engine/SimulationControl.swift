@@ -1877,6 +1877,51 @@ struct SimulationControl {
                 return FormalActionCall(name: "returnResult", arguments: [])
             }
         }
+        /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
+        /// writes them as a record (`_LinkedFormal.message`).
+        @_documentation(visibility: internal)
+        public static func _systemFormalLabels(for action: Action) -> [Swift.String] {
+            switch action {
+            case .admitInitial:
+                []
+            case .initialViolation:
+                []
+            case .initialFailure:
+                []
+            case .finishAdmission:
+                []
+            case .noInitialStates:
+                []
+            case .startTrace:
+                []
+            case .inspectAction:
+                ["raw", "violation", "hasEligible"]
+            case .step:
+                []
+            case .successorViolation:
+                []
+            case .deadlock:
+                []
+            case .deadEnd:
+                []
+            case .reachMaximumDepth:
+                []
+            case .walkFailure:
+                []
+            case .finishInconclusive:
+                []
+            case .temporalViolation:
+                []
+            case .finishFailure:
+                []
+            case .reportFailure:
+                []
+            case .continueRun:
+                []
+            case .returnResult:
+                []
+            }
+        }
         private func _successors(for action: Action) throws -> [Snapshot] {
             var context: CheckingContext<CheckingRegisters>?
             return try _successors(for: action, checking: &context)
@@ -3489,7 +3534,7 @@ struct SimulationControl {
     }
 
     public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
-        SwiftTLA._LinkedFormal.message(try? Machine._systemFormalCall(for: _input))
+        SwiftTLA._LinkedFormal.message(try? Machine._systemFormalCall(for: _input), labels: Machine._systemFormalLabels(for: _input))
     }
 
     public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
@@ -3535,7 +3580,7 @@ struct SimulationControl {
         #else
         let _build = "release"
         #endif
-        return ("d3c6bea90937315f3b922600c5f523bfc54c93f3f5c085c4ddf50dfb2ffd571f", _build, [])
+        return ("8283452da9e700174de3409b4c980e7708109f78e3af80f8b28a9905f321c4c4", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

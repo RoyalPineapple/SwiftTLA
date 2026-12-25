@@ -1191,6 +1191,21 @@ package struct PostOrderClosure {
                 return FormalActionCall(name: "Terminating", arguments: [])
             }
         }
+        /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
+        /// writes them as a record (`_LinkedFormal.message`).
+        @_documentation(visibility: internal)
+        public static func _systemFormalLabels(for action: Action) -> [Swift.String] {
+            switch action {
+            case .walk:
+                []
+            case .stoppedAtCycle:
+                []
+            case .copy:
+                []
+            case .Terminating:
+                []
+            }
+        }
         private func _successors(for action: Action) throws -> [Snapshot] {
             var context: CheckingContext<CheckingRegisters>?
             return try _successors(for: action, checking: &context)
@@ -2122,7 +2137,7 @@ package struct PostOrderClosure {
         #else
         let _build = "release"
         #endif
-        return ("74ef49c58b1b7012144029d97f4dc6ead21191f429bbacd01296b52f6fddba6c", _build, [])
+        return ("426400d01e8975860da6433ba1c6891097589f9b79cf6e878f0e446919e8aa01", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

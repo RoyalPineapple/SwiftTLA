@@ -783,6 +783,19 @@ package struct NumericFold {
                 return FormalActionCall(name: "Terminating", arguments: [])
             }
         }
+        /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
+        /// writes them as a record (`_LinkedFormal.message`).
+        @_documentation(visibility: internal)
+        public static func _systemFormalLabels(for action: Action) -> [Swift.String] {
+            switch action {
+            case .cancel:
+                []
+            case .accumulate:
+                []
+            case .Terminating:
+                []
+            }
+        }
         private func _successors(for action: Action) throws -> [Snapshot] {
             var context: CheckingContext<CheckingRegisters>?
             return try _successors(for: action, checking: &context)
@@ -1589,7 +1602,7 @@ package struct NumericFold {
         #else
         let _build = "release"
         #endif
-        return ("b182f89c76aac9087b0ebd3c1376851c4e14304239203d3ef071046e9e5bf0b6", _build, [])
+        return ("06e5e801a7415264b532217ee28aae7c5eb4f7b4b67b598e55629a194d76be2d", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

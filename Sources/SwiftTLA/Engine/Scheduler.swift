@@ -678,6 +678,23 @@ struct Scheduler {
                 return FormalActionCall(name: "pick", arguments: [])
             }
         }
+        /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
+        /// writes them as a record (`_LinkedFormal.message`).
+        @_documentation(visibility: internal)
+        public static func _systemFormalLabels(for action: Action) -> [Swift.String] {
+            switch action {
+            case .join:
+                ["turn"]
+            case .leave:
+                ["turn"]
+            case .offer:
+                ["turn"]
+            case .withdraw:
+                ["turn"]
+            case .pick:
+                []
+            }
+        }
         private func _successors(for action: Action) throws -> [Snapshot] {
             var context: CheckingContext<CheckingRegisters>?
             return try _successors(for: action, checking: &context)
@@ -1476,7 +1493,7 @@ struct Scheduler {
     }
 
     public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
-        SwiftTLA._LinkedFormal.message(try? Machine._systemFormalCall(for: _input))
+        SwiftTLA._LinkedFormal.message(try? Machine._systemFormalCall(for: _input), labels: Machine._systemFormalLabels(for: _input))
     }
 
     public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
@@ -1563,7 +1580,7 @@ struct Scheduler {
         #else
         let _build = "release"
         #endif
-        return ("c19440c30e3d7dd966827323bde4474a38706a1455676e775e9e231569b69c3c", _build, [])
+        return ("7a4fbedb8429532543b038715a2d44479092b684265ab0103d05e7ba8ecf0980", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

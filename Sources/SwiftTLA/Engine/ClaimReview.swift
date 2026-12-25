@@ -602,6 +602,21 @@ struct ClaimReview {
                 return FormalActionCall(name: "probed", arguments: [])
             }
         }
+        /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
+        /// writes them as a record (`_LinkedFormal.message`).
+        @_documentation(visibility: internal)
+        public static func _systemFormalLabels(for action: Action) -> [Swift.String] {
+            switch action {
+            case .begin:
+                ["excluded", "redirected", "violations", "goals"]
+            case .observedGoal:
+                ["found"]
+            case .safety:
+                ["violation"]
+            case .probed:
+                []
+            }
+        }
         private func _successors(for action: Action) throws -> [Snapshot] {
             var context: CheckingContext<CheckingRegisters>?
             return try _successors(for: action, checking: &context)
@@ -2108,7 +2123,14 @@ struct ClaimReview {
     // Its inputs' key, formal value and name are the runtime's (`_LinkedComposable`'s extensions).
     @_documentation(visibility: internal)
     public static func _linkedName(_ _turn: _Turn) -> SwiftTLA.TLAValue.StringLiteralType {
-        SwiftTLA._OwnedHolding<_SwiftTLASystem>.name(_turn)
+        switch _turn.box {
+        case 1:
+            SwiftTLA._OwnedHolding<_SwiftTLASystem>.name(_turn, SwiftTLA._ownedTurnName(ClaimInspection.self, _turn))
+        case 2:
+            SwiftTLA._OwnedHolding<_SwiftTLASystem>.name(_turn, SwiftTLA._ownedTurnName(ClaimResolution.self, _turn))
+        default:
+            "\(_turn)"
+        }
     }
 
     // Its members are owned: they live inside it, and it declares no link. The composer reads each one's state
@@ -2222,7 +2244,7 @@ struct ClaimReview {
         #else
         let _build = "release"
         #endif
-        return ("19bbddfafebd4a880b2ab1c7f0780b417ac67bc830f86814a811d2422e37d4e6", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self, ClaimResolution.self])
+        return ("9d24f42153f3654af0a293311e5b109c0ada4f0b82933f31c0e2b3dcebd19db4", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self, ClaimResolution.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

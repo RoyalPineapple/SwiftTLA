@@ -1105,6 +1105,27 @@ package struct LassoCandidateControl {
                 return FormalActionCall(name: "Terminating", arguments: [])
             }
         }
+        /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
+        /// writes them as a record (`_LinkedFormal.message`).
+        @_documentation(visibility: internal)
+        public static func _systemFormalLabels(for action: Action) -> [Swift.String] {
+            switch action {
+            case .advanceRoot:
+                []
+            case .answerCycle:
+                ["found"]
+            case .skipRoot:
+                ["shortest", "best"]
+            case .answerPrefix:
+                ["found"]
+            case .answerContinuation:
+                ["found"]
+            case .advancePrefix:
+                []
+            case .Terminating:
+                []
+            }
+        }
         private func _successors(for action: Action) throws -> [Snapshot] {
             var context: CheckingContext<CheckingRegisters>?
             return try _successors(for: action, checking: &context)
@@ -2109,7 +2130,7 @@ package struct LassoCandidateControl {
     }
 
     public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
-        SwiftTLA._LinkedFormal.message(try? Machine._systemFormalCall(for: _input))
+        SwiftTLA._LinkedFormal.message(try? Machine._systemFormalCall(for: _input), labels: Machine._systemFormalLabels(for: _input))
     }
 
     public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
@@ -2171,7 +2192,7 @@ package struct LassoCandidateControl {
         #else
         let _build = "release"
         #endif
-        return ("39c0273f11e09091cf13623e6c1a58113b11f2fc619dc62891ccfd92027879c5", _build, [])
+        return ("2022953bee2c431215ee57251a4b5b5699ef2928a88b1cb00c7afa07e11c03ba", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
