@@ -44,6 +44,10 @@ public protocol LiveMachine: StateMachine {
     /// The outcomes of the input `action` as one step: the machine after it, and the requests that left the model.
     @_documentation(visibility: internal)
     func _liveInputOutcomes(_ action: Action) throws -> [(machine: Self, requests: [TransitionEffectObservation])]
+    /// Whether the input `action` has an outcome from this state and only waits because the model is busy: one of its
+    /// inside steps can still run (`SystemMachine`'s busy rule), such as a member's startup steps before any run.
+    @_documentation(visibility: internal)
+    func _liveInputWaitsForQuiet(_ action: Action) throws -> Bool
     /// The outcomes of the inside step `number`: none when it cannot run.
     @_documentation(visibility: internal)
     func _liveInsideOutcomes(_ number: Int) throws -> [(machine: Self, requests: [TransitionEffectObservation])]
@@ -184,7 +188,9 @@ struct MachineRun<Machine: LiveMachine> {
             guard !held.contains(number + 1) else { continue }
             if populations[number] == 1, !askEachTurn, SystemScheduling.continuesRun(taken: taken, guarded: guarded) {
                 services.reading(number + 1)
-                switch try machine._liveTakeInPlace(number + 1) {
+                let read = services.answersRead
+                // A turn that read a service's answer is a step even when it changes nothing (`moves`).
+                switch try machine._liveTakeInPlace(number + 1).map({ $0 || services.answersRead > read }) {
                 case true?:
                     services.taken(number + 1)
                     order = SystemScheduling.afterRunning(position, in: order)
@@ -208,8 +214,8 @@ struct MachineRun<Machine: LiveMachine> {
             if asked[number] == nil {
                 asked[number] = try ChoicePicker.$current.withValue(nil) { try Self.moves(of: machine, step: number + 1) }
             }
-            // A turn that changes nothing and says nothing is no step: the check sees no move there either.
-            let outcomes = (asked[number]?[member] ?? []).filter { !$0.requests.isEmpty || $0.machine.snapshot != machine.snapshot }
+            // `moves` keeps only the turns that are steps: the check sees no move in the others either.
+            let outcomes = asked[number]?[member] ?? []
             guard !outcomes.isEmpty else { continue }
             if !SystemScheduling.continuesRun(taken: taken, guarded: guarded) {
                 // The guard counts steps. Those taken unasked may include turns that are no step: from here each
@@ -301,15 +307,16 @@ struct MachineRun<Machine: LiveMachine> {
     }
 
     /// The input `action` as one step from `machine`. A model takes no input while one of its inside steps can run
-    /// (`SystemMachine`'s busy rule), as at its start before any run: then the inside steps the model picks run first,
-    /// until none can, and the input after them, as the check also allows. When it still has no outcome, the error
+    /// (`SystemMachine`'s busy rule), as at its start before any run: when only that holds the input back, the inside
+    /// steps the model picks run first, until none can, and the input after them, as the check also allows. An input
+    /// the model refuses for any other reason is refused with the machine as it was. When it has no outcome, the error
     /// says why.
     private mutating func inputWhenQuiet(_ action: Machine.Action, to machine: inout Machine, committed: inout Int,
                                          deliver: ([Machine.Output], Machine) throws -> Void) throws -> Taken {
         do {
             return .copy(try input(action, to: machine))
         } catch GeneratedMachineError.noMatchingSuccessor(let reason) {
-            guard Machine._isInput(action), let first = try take(&machine)?.taken else {
+            guard Machine._isInput(action), try machine._liveInputWaitsForQuiet(action), let first = try take(&machine)?.taken else {
                 throw GeneratedMachineError.noMatchingSuccessor(reason: reason)
             }
             var step: Taken? = first
@@ -341,6 +348,10 @@ struct MachineRun<Machine: LiveMachine> {
 }
 
 extension LiveMachine {
+    /// A model with no busy rule takes or refuses an input as it stands.
+    @_documentation(visibility: internal)
+    public func _liveInputWaitsForQuiet(_ action: Action) throws -> Bool { false }
+
     /// A model whose every action is an input.
     @_documentation(visibility: internal)
     public static func _isInput(_: Action) -> Bool { true }

@@ -2,14 +2,15 @@ import AccessoryPolicy
 import SwiftTLA
 import SwiftTLAMacros
 
-// The model macro of this module's plugin, which links `ResetPolicy`. It names `SystemMemberModel` as `@TLAModel` does:
-// a model with members gets its conformances from it.
+// The model macro of this module's plugin, which links `ResetPolicy`. It names the conformances `@TLAModel` names: a
+// model with members gets them from it.
 // Workaround: the member macros (@Outputs, @Invariant, @Reachable) recognise a model only by the attribute names
 // `TLAModel` and `PortModel` (`ModelSourceCompiler.modelAttribute`), so the plugin's macro must take one of them
 // until that check accepts a plugin's own model macro.
 @attached(member, names: arbitrary)
 @attached(memberAttribute)
-@attached(extension, conformances: ModelDefinition, StateMachine, ConfiguredGeneratedModel, SystemMemberModel, names: named(init))
+@attached(extension, conformances: ModelDefinition, StateMachine, ConfiguredGeneratedModel, SystemMemberModel, _SaysOutputs,
+          _LinkedModel, _LinkedComposable, names: named(init))
 macro PortModel() = #externalMacro(module: "AccessoryModelPlugin", type: "AccessoryModelPlugin.ModelMacro")
 
 /// A hub and an accessory, checked together: one model that holds both as members.

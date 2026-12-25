@@ -1,6 +1,6 @@
 import SwiftTLAExport
 @testable import UpstreamParity
-import SwiftTLA
+@_spi(Checking) import SwiftTLA
 import SwiftTLACompiler
 import Testing
 

@@ -276,6 +276,10 @@ public protocol SystemSpecification: Sendable {
     static var _outputSites: [SystemOutputSite<Self>] { get }
     static func _insideAction(_ action: Action) -> (Int, any Hashable & Sendable)?
     static var wires: [SystemWire<Self>] { get }
+    /// The most the model's own step `action` can send on each of its links, by what the link carries (`_send_` and
+    /// the link's name), from the gate's send sites. The step runs only once each link has room for that much. Empty
+    /// for a step of a member, or one that sends nothing.
+    static func _mostSends(_ action: Action) -> [String: Int]
     /// The `@Outputs` methods for the `@Owned` members, in the order written: each takes its member's outputs inside
     /// the step that makes them. A `@Linked` member's method is a wire: its outputs are in flight.
     static var handlers: [SystemHandler<Self>] { get }
@@ -324,6 +328,7 @@ public protocol SystemSpecification: Sendable {
 }
 
 extension SystemSpecification {
+    public static func _mostSends(_: Action) -> [String: Int] { [:] }
     /// An own part without an `@Outputs` enum says nothing.
     public static func _said(_ model: inout Model) -> (requester: Int, said: [TransitionEffectObservation]) { (0, []) }
     public static var _direct: DirectRun<Self>? { nil }

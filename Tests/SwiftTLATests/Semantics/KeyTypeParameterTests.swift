@@ -3,7 +3,7 @@ import SwiftSyntax
 import Testing
 import UpstreamParity
 import SwiftTLAGateCore
-@testable import SwiftTLA
+@_spi(Checking) @testable import SwiftTLA
 @testable import SwiftTLACompiler
 
 /// The diagnostic the compiler gives for `source`, or nil when it compiles.

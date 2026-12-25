@@ -1,5 +1,5 @@
 import Observation
-import SwiftTLA
+@_spi(Checking) import SwiftTLA
 
 /// Start the live actor and the independent search with the same policy.
 @MainActor

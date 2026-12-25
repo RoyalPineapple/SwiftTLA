@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 @testable import GeneratedMachineDocumentation
-import SwiftTLA
+@_spi(Checking) import SwiftTLA
 import SwiftTLAMacros
 import SwiftTLATesting
 

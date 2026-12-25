@@ -1,6 +1,6 @@
 import SortedMergeExampleModel
 import Testing
-@testable import SwiftTLA
+@_spi(Checking) @testable import SwiftTLA
 
 /// Every nondecreasing list over `values` with at most `maximumCount` elements.
 private func sortedLists(over values: ClosedRange<Int>, maximumCount: Int) -> [[Int]] {

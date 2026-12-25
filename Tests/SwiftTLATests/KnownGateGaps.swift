@@ -46,6 +46,7 @@ extension SwiftTLAGateRecord {
     static var _judged_SwiftTLATests_ForgetfulLendingCounter: Bool { true }
     static var _judged_SwiftTLATests_FramedProcedureClient: Bool { true }
     static var _judged_SwiftTLATests_FramedProcedureOwner: Bool { true }
+    static var _judged_SwiftTLATests_GatedHost: Bool { true }
     static var _judged_SwiftTLATests_GeneratedSwiftRecord: Bool { true }
     static var _judged_SwiftTLATests_GuardedReplyCaller: Bool { true }
     static var _judged_SwiftTLATests_HandledDoorbell: Bool { true }
@@ -73,6 +74,7 @@ extension SwiftTLAGateRecord {
     static var _judged_SwiftTLATests_LocalFoldShadowModel: Bool { true }
     static var _judged_SwiftTLATests_MemberIDSpellingOwner: Bool { true }
     static var _judged_SwiftTLATests_MeteredLog: Bool { true }
+    static var _judged_SwiftTLATests_MixedOnceGate: Bool { true }
     static var _judged_SwiftTLATests_MixedProjectionCounter: Bool { true }
     static var _judged_SwiftTLATests_MutantFairGroupSearch: Bool { true }
     static var _judged_SwiftTLATests_NativeSupportBindingModel: Bool { true }
@@ -118,6 +120,7 @@ extension SwiftTLAGateRecord {
     static var _judged_SwiftTLATests_SimpleDispatch: Bool { true }
     static var _judged_SwiftTLATests_SimplePanel: Bool { true }
     static var _judged_SwiftTLATests_SingleJob: Bool { true }
+    static var _judged_SwiftTLATests_SlowHost: Bool { true }
     static var _judged_SwiftTLATests_SplitAndEcho: Bool { true }
     static var _judged_SwiftTLATests_Stereo: Bool { true }
     static var _judged_SwiftTLATests_StuckBell: Bool { true }
@@ -129,8 +132,10 @@ extension SwiftTLAGateRecord {
     static var _judged_SwiftTLATests_TallyDesk: Bool { true }
     static var _judged_SwiftTLATests_TallyWatcher: Bool { true }
     static var _judged_SwiftTLATests_TickBox: Bool { true }
+    static var _judged_SwiftTLATests_TickerRoom: Bool { true }
     static var _judged_SwiftTLATests_UnionResultInitialization: Bool { true }
     static var _judged_SwiftTLATests_UnpromisedFairGroupSearch: Bool { true }
+    static var _judged_SwiftTLATests_WaiterHost: Bool { true }
     static var _judged_SwiftTLATests_WaitingSource: Bool { true }
     static var _judged_SwiftTLATests_WireCapacityOne: Bool { true }
     static var _judged_SwiftTLATests_WireCapacityThree: Bool { true }

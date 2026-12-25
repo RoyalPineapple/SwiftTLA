@@ -1,4 +1,4 @@
-@testable import SwiftTLA
+@_spi(Checking) @testable import SwiftTLA
 import Testing
 
 /// Member calls written one after another run as written. Each step tests every condition before its first write, so a

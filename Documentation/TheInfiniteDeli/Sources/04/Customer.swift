@@ -136,6 +136,8 @@ struct Street {
     private(set) var atCounter: [MemberID<Customer>] = []
     /// Who is holding which buzzer.
     private(set) var holders: [Holder] = []
+    /// Buzzers held up at the to-go window, first come first served.
+    private(set) var atWindow: [Buzzer] = []
 
     init(menu: Set<MenuItem>) {
         self.menu = menu
@@ -160,11 +162,18 @@ struct Street {
         customers[next.id]?.stepUp()
     }
 
+    /// The clerk at the window takes the next buzzer and hands over the bag.
+    @Fair(.strong) @Action mutating func handOver() throws {
+        try #when(!atWindow.isEmpty)
+        try deli.pickup(atWindow[0])
+        atWindow.remove(at: 0)
+    }
+
     @Outputs(of: \Self.customers)
-    private mutating func customerSaid(_ output: Customer.Output, from id: MemberID<Customer>) throws {
+    private mutating func customerSaid(_ output: Customer.Output, from id: MemberID<Customer>) {
         switch output {
         case .pickup(let number):
-            try deli.pickup(number)
+            atWindow.append(number)
         case .leave:
             customers[id] = nil
         }
