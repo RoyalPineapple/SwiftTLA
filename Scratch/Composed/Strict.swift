@@ -134,7 +134,7 @@ func composedTable<Machine: StateMachine>(_ machines: [Machine], checking: Model
         }
     }
     if checking.checkDeadlock { table.claims["deadlock"] = deadlock }
-    if !run.trace.isEmpty { table.trace = run.trace.map(describe) }
+    if !run.trace.isEmpty { table.trace = run.trace.map { describe($0.snapshot) } }
     return table
 }
 
@@ -622,6 +622,7 @@ enum PlantedCases {
                                             checkDeadlock: Bool = true, expected: ClaimTable,
                                             composedExpected: ClaimTable? = nil,
                                             describe: (Machine.Snapshot) -> String) throws {
+            if StructSide.on { return StructSide.compare(name, machines, budget: budget) }
             try tally.compare(name, machines,
                               checking: .init(properties: Set(Machine.Property.allCases), checkDeadlock: checkDeadlock),
                               budget: budget, expected: expected, composedExpected: composedExpected,

@@ -185,7 +185,7 @@ private func composedCheck<Machine: StateMachine>(_ machines: [Machine], checkin
     if let verdict = run.verdict { found.kind = verdict }
     found.sends = run.sends
     found.violated = run.violated.map { "\($0)" }.sorted()
-    found.trace = run.trace.map { "\($0)" }
+    found.trace = run.trace.map { "\($0.snapshot)" }
     found.seconds = Date().timeIntervalSince(start)
     return found
 }
@@ -205,6 +205,7 @@ enum ComposedFirstRun {
                                             identify: ((Machine, Int) throws -> AnyHashable)? = nil,
                                             report: (() throws -> CheckReport<Machine>)? = nil,
                                             fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>]? = nil) throws {
+            if StructSide.on { return StructSide.compare(name, machines, budget: budget) }
             if Reports.on { return Reports.tally.compare(name, machines, checking: checking.properties, budget: budget) }
             if strict != nil {
                 return try strict!.compare(name, machines, checking: checking, budget: budget, identify: identify,

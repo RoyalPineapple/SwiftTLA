@@ -189,7 +189,7 @@ struct LinkedTurn {
 }
 
 /// A state of a composition: each member's value, and each mailbox's messages, oldest first.
-struct LinkedState: Hashable {
+package struct LinkedState: Hashable {
     var values: [AnyHashable]
     var queues: [[LinkedMessage]]
 }

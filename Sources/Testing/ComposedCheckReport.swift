@@ -44,7 +44,7 @@ package func composedCheckReport<Machine: StateMachine>(
 
 extension CheckReport {
     /// The report of a composed run, in the words today's checker's report uses.
-    init<Machine: StateMachine>(model: String, composed run: ComposedCheck<Machine>, describedBy machine: Machine,
+    init<Machine: StateMachine>(model: String, composed run: ComposedCheck<MachineSide<Machine>>, describedBy machine: Machine,
                                 claims selection: ClaimSelection<Machine>, checkDeadlock: Bool,
                                 fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>],
                                 maximumStates: Int) throws {
@@ -66,8 +66,9 @@ extension CheckReport {
             }
             claims[name(property)] = result
         }
-        func trace(_ steps: [(action: Machine.Action?, state: Machine.Snapshot)], cycleStart: Int? = nil) throws -> Trace {
-            try SearchTraces<Machine>.trace(steps, cycleStart: cycleStart, describedBy: machine)
+        func trace(_ steps: [(move: Machine.Action?, state: Machine)], cycleStart: Int? = nil) throws -> Trace {
+            try SearchTraces<Machine>.trace(steps.map { (action: $0.move, state: $0.state.snapshot) }, cycleStart: cycleStart,
+                                            describedBy: machine)
         }
         let ordered = claims.sorted { $0.key < $1.key }
         let outcome: Outcome

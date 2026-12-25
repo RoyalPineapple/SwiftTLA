@@ -78,3 +78,45 @@ enum Reports {
     static let on = ProcessInfo.processInfo.environment["REPORTS"] != nil
     nonisolated(unsafe) static var tally = ReportTally()
 }
+
+/// STRUCTSIDE=1: the composed Checker over the author's struct (`CompositionSide`) beside the same Checker over the
+/// generated machine (`MachineSide`), for every model whose struct the composer reads.
+enum StructSide {
+    static let on = ProcessInfo.processInfo.environment["STRUCTSIDE"] != nil
+    nonisolated(unsafe) static var same = 0
+    nonisolated(unsafe) static var differ: [String] = []
+    nonisolated(unsafe) static var unread: [String] = []
+
+    static func compare<Machine: StateMachine>(_ name: String, _ machines: [Machine], budget: Int) {
+        do {
+            guard let checked = Machine.self as? any _CompositionChecked.Type else { return unread.append(name) }
+            guard let side = try open(checked, machines, checkDeadlock: Machine._checksStopping) else {
+                return unread.append(name + " (the composer can't take it)")
+            }
+            let structRun = try ComposedCheck(side, budget: budget)
+            let machineRun = try ComposedCheck(machines, properties: Set(Machine.Property.allCases), budget: budget,
+                                               checkDeadlock: Machine._checksStopping)
+            let left = "\(machineRun.verdict ?? "-") states \(machineRun.stored.count) edges \(machineRun.edges) "
+                + "violated \(machineRun.violated.count) trace \(machineRun.trace.count)"
+            let right = "\(structRun.verdict ?? "-") states \(structRun.stored.count) edges \(structRun.edges) "
+                + "violated \(structRun.violated.count) trace \(structRun.trace.count)"
+            if left == right { return same += 1 }
+            differ.append(name)
+            print("STRUCT SIDE DIFFERS \(name)\n  machine: \(left)\n  struct:  \(right)")
+        } catch {
+            differ.append(name)
+            print("STRUCT SIDE FAILED \(name): \(error)")
+        }
+    }
+
+    private static func open<Checked: _CompositionChecked, Machine>(_: Checked.Type, _ machines: [Machine],
+                                                                    checkDeadlock: Bool) throws -> CompositionSide? {
+        guard let typed = machines as? [Checked] else { return nil }
+        return try Checked._compositionSide(typed, checkDeadlock: checkDeadlock)
+    }
+
+    static var summary: String {
+        for name in unread where name.hasSuffix(")") { print("UNREAD \(name)") }
+        return "struct side: \(same) the same as the machine side, \(differ.count) differ, \(unread.count) not read by the composer"
+    }
+}
