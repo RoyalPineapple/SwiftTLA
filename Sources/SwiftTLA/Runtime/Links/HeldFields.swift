@@ -72,16 +72,23 @@ public struct _HeldKey<Fields: _HeldFields>: Hashable {
 
     @inlinable public init(_ model: Fields.HeldModel) { self.model = model }
 
+    // A field that cannot be read leaves no answer: an == that said false would make a state unequal to itself, so
+    // the composer would add it again and again. The read stops the program instead.
     @inlinable public static func == (left: Self, right: Self) -> Bool {
         var equality = _HeldEquality()
-        return (try? Fields._heldFields(left.model, right.model, into: &equality)) != nil && equality.equal
+        do { try Fields._heldFields(left.model, right.model, into: &equality) } catch { _heldFieldFailed(error) }
+        return equality.equal
     }
 
     @inlinable public func hash(into hasher: inout Hasher) {
         var hashing = _HeldHashing(hasher)
-        try? Fields._heldFields(model, model, into: &hashing)
+        do { try Fields._heldFields(model, model, into: &hashing) } catch { _heldFieldFailed(error) }
         hasher = hashing.hasher
     }
+}
+
+@usableFromInline func _heldFieldFailed(_ error: any Error) -> Never {
+    preconditionFailure("SwiftTLA could not read a stored field of the model's state: \(error)")
 }
 
 /// The export of the author's struct `model`, read from the struct itself.
