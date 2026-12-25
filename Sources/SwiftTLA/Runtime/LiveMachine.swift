@@ -111,8 +111,10 @@ struct MachineRun<Machine: LiveMachine> {
     }
 
     /// Runs `body` as the app takes a step: choices from the run's picker, and a false `assert` stops the program.
-    private func live<Result>(_ body: () throws -> Result) rethrows -> Result {
-        try _AuthoredAssertions.$live.withValue(true) { try ChoicePicker.$current.withValue(picker, operation: body) }
+    private func live<Value>(_ body: () throws -> Value) rethrows -> Value {
+        try _AuthoredAssertions.$live.withValue(true) {
+            try ChoicePicker.$current.withValue(picker) { try body() }
+        }
     }
 
     /// The input `action` as one step from `machine`. When it has no outcome, the error says why.

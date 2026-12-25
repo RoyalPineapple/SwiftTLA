@@ -218,8 +218,9 @@ final class _AuthoredAssertions: Sendable {
 
     func take() -> [AssertionPlace] {
         failed.withLock { places in
-            defer { places.removeAll() }
-            return places
+            let taken = places
+            places = []
+            return taken
         }
     }
 
@@ -267,12 +268,13 @@ public func _authoredAssertionFailed(_ message: String, file: StaticString, line
 @usableFromInline
 func _checkingAssertions(_ log: _AuthoredAssertions, _ body: () throws -> Void) throws {
     _ = log.take()
-    let result = Result { try _AuthoredAssertions.$current.withValue(log) { try body() } }
+    var thrown: (any Error)?
+    do { try _AuthoredAssertions.$current.withValue(log) { try body() } } catch { thrown = error }
     if let first = log.take().first {
         guard first.known else { throw first.failure }
         throw Refused(reason: "An assert on this path fails")
     }
-    try result.get()
+    if let thrown { throw thrown }
 }
 
 /// Runs `body`, an author's step taken in place while the checker composes models, under a record that knows no
@@ -293,8 +295,12 @@ public func _assertionHolds<Model>(
     var holds = true
     try _forEachAuthoredSuccessor(of: model, { model in
         let log = _AuthoredAssertions(sites: sites)
-        let result = Result { try _AuthoredAssertions.$current.withValue(log) { try step(&model) } }
-        guard let first = log.take().first else { return try result.get() }
+        var thrown: (any Error)?
+        do { try _AuthoredAssertions.$current.withValue(log) { try step(&model) } } catch { thrown = error }
+        guard let first = log.take().first else {
+            if let thrown { throw thrown }
+            return
+        }
         if site.map({ $0.locates(file: first.file, line: first.line, column: first.column) }) ?? true { holds = false }
         throw Refused(reason: "An assert on this path fails")
     }, said: { _ in [] }, requests: { _, _ in })

@@ -306,7 +306,7 @@ struct OneStepBodyTests {
         // its asserts, so a false assertion removes only the path it is on; the invariant asks the same method.
         let generated = try model.nativeMembers().map(\.description).joined().filter { !$0.isWhitespace }
         #expect(generated.components(separatedBy: "trySwiftTLA._authoredStep($0.`advance`())").count == 2 + assertions)
-        #expect(generated.contains("_forEachAuthoredSuccessor(of:_model,asserts:true,") == (assertions > 0))
+        #expect(generated.contains("_forEachAuthoredSuccessor(of:_model,sites:") == (assertions > 0))
         #expect(!generated.contains("_swiftTLAAsserting"))
         #expect(generated.contains("_assertionHolds") == (assertions > 0))
     }

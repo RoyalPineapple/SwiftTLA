@@ -10,41 +10,38 @@ import Testing
 @testable import SwiftTLAModelExpansion
 
 struct ActionPrimitiveBindingTests {
-    @Test("a model's own `assert` is refused where the reader would take it for Swift's")
-    func shadowedAssertIsRejectedBySourceCompilerAndMacro() throws {
-        let (name, module) = ("assert", "Swift")
+    @Test("a model's `assert` is its own: `Swift.assert` and a method named `assert` are refused")
+    func shadowedAndQualifiedAssertAreRefused() throws {
         let fixture = try String(contentsOf: testSourceFile("ActionPrimitiveBindingFixtures.swift"), encoding: .utf8)
-        let qualified = fixture.replacingOccurrences(of: "func require(_ condition:", with: "func \(name)(_ condition:")
-            .replacingOccurrences(of: "try #when(count == 0)\n        count += 1\n    }\n}\n\n@TLAModel\nstruct Labelled",
-                with: "\(module).\(name)(count == 0)\n        count += 1\n    }\n}\n\n@TLAModel\nstruct Labelled")
-        try #require(qualified.contains("\(module).\(name)(count == 0)"))
-        let positive = try checkedModel(source: qualified, declaration: "QualifiedRequirementModel").exported()
-        #expect(positive.identifiers.actions.values.contains("increment"))
-        #expect(positive.tla.contains("increment_defined == count = 0"))
-
-        let mutant = qualified.replacingOccurrences(of: "\(module).\(name)(count == 0)", with: "\(name)(false)")
-        try #require(mutant != qualified)
-        let remedy = "Write `\(module).\(name)(...)` to name the model primitive."
-        let refused = Gate.check(source: mutant, file: "Shadow.swift")
-        #expect(refused.diagnostics.contains { $0.message.contains(remedy) })
-        do {
-            _ = try CompiledModel(source: mutant, declarationNamed: "QualifiedRequirementModel")
-            Issue.record("A nonmutating model member was reinterpreted as a primitive")
-        } catch let diagnostic as SourceParseDiagnostic {
-            #expect(diagnostic.source == name)
-            #expect(diagnostic.message.contains("'\(name)' is declared in this scope"))
-            #expect(diagnostic.nextSafeAction == remedy)
+        func swapped(_ statement: String, helper: String = "require") -> String {
+            fixture.replacingOccurrences(of: "func require(_ condition:", with: "func \(helper)(_ condition:")
+                .replacingOccurrences(of: "try #when(count == 0)\n        count += 1\n    }\n}\n\n@TLAModel\nstruct Labelled",
+                    with: "\(statement)\n        count += 1\n    }\n}\n\n@TLAModel\nstruct Labelled")
         }
-
-        let file = Parser.parse(source: mutant)
-        let declaration = try #require(file.statements.compactMap { $0.item.as(StructDeclSyntax.self) }
-            .first { $0.name.text == "QualifiedRequirementModel" })
-        let attribute = try #require(declaration.attributes.first?.as(AttributeSyntax.self))
-        let context = BasicMacroExpansionContext()
-        let members = try MacroExpansionHost.ModelMacro.expansion(of: attribute, providingMembersOf: declaration,
-            conformingTo: [], in: context)
-        #expect(members.isEmpty)
-        #expect(context.diagnostics.contains { $0.message.contains(remedy) })
+        func refusals(_ source: String) -> [String] {
+            Gate.check(source: source, file: "Shadow.swift").diagnostics.map(\.message)
+        }
+        func macroRefusals(_ source: String) throws -> [String] {
+            let declaration = try #require(Parser.parse(source: source).statements.compactMap { $0.item.as(StructDeclSyntax.self) }
+                .first { $0.name.text == "QualifiedRequirementModel" })
+            let attribute = try #require(declaration.attributes.first?.as(AttributeSyntax.self))
+            let context = BasicMacroExpansionContext()
+            let members = try MacroExpansionHost.ModelMacro.expansion(of: attribute, providingMembersOf: declaration,
+                conformingTo: [], in: context)
+            #expect(members.isEmpty)
+            return context.diagnostics.map(\.message)
+        }
+        // `Swift.assert` is left out of release builds, so the check could not see it: the model writes `assert`.
+        let qualified = swapped("Swift.assert(count == 0)")
+        try #require(qualified.contains("Swift.assert(count == 0)"))
+        let written = "Write `assert(condition)`: the model's `assert` is the one the check sees."
+        #expect(refusals(qualified).contains { $0.contains(written) })
+        #expect(try macroRefusals(qualified).contains { $0.contains(written) })
+        // A method named `assert` would hide the model's own.
+        let shadowed = swapped("assert(count == 0)", helper: "assert")
+        let rename = "The model declares its own `assert`, which hides the model's `assert`. Rename that method."
+        #expect(refusals(shadowed).contains { $0.contains(rename) })
+        #expect(try macroRefusals(shadowed).contains { $0.contains(rename) })
     }
 
     @Test func ordinaryAndQualifiedGuardsReachTheSameState() throws {
