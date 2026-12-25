@@ -141,8 +141,9 @@ struct ClosedWorld {
         var aliases: [String: [TypeSyntax]] = [:]
         /// The names of every `typealias` and `associatedtype`: a dotted name through one of them can be another module's type.
         var aliasNames: Set<String> = []
-        /// `standardWords` and every name written in the code the gate reads: a member, a key path, a type, a bare reference.
-        private(set) var words = ClosedWorld.standardWords
+        /// `standardWords`, `ExpansionWords.words` and every name written in the code the gate reads: a member, a key path, a type,
+        /// a bare reference.
+        private(set) var words = ClosedWorld.standardWords.union(ExpansionWords.words)
         /// Every argument label written in the code the gate reads.
         private(set) var labels: Set<String> = []
         /// Whether that code names an initializer without calling it (`Set.init`), or gives a trailing closure to a call
@@ -332,7 +333,8 @@ struct ClosedWorld {
         /// Types named like a standard type, wherever they are declared.
         var standardNamed: [TokenSyntax] = []
         override func visitPost(_ node: AttributeSyntax) {
-            if let name = node.attributeName.as(IdentifierTypeSyntax.self)?.name.text, name.hasPrefix("_"),
+            // `@`_implements`` is `@_implements`: compare the name without its backticks.
+            if let name = node.attributeName.as(IdentifierTypeSyntax.self).map({ Name.unescaped($0.name.text) }), name.hasPrefix("_"),
                !ClosedWorld.harmlessUnderscored.contains(name) {
                 underscored.append(node)
             }
@@ -358,7 +360,7 @@ struct ClosedWorld {
         // `@_implements(Equatable, ==(_:_:))` makes another function the record's `==`; `@_exported import` makes
         // another module's members visible in every file, also under MemberImportVisibility.
         for attribute in all.underscored {
-            refuse(attribute, "`@\(attribute.attributeName.trimmedDescription)` is not in the subset: an underscored attribute "
+            refuse(attribute, "`@\(Name.unescaped(attribute.attributeName.trimmedDescription))` is not in the subset: an underscored attribute "
                 + "can change which declaration Swift calls for a standard word or which members every file sees.")
         }
         // A type named `Set` at file scope is the `Set` of every file of the module.
@@ -402,9 +404,16 @@ struct ClosedWorld {
             } else if let plain = next.as(IdentifierTypeSyntax.self) {
                 names.append(plain.name.text)
                 rest = nil
-            } else {
+            } else if next.id != type.id {
                 // A base that is not a name, such as `[Int].Index`.
                 return standard(next, seen) ?? type.trimmedDescription
+            } else if let tuple = type.as(TupleTypeSyntax.self), tuple.elements.count == 1, let only = tuple.elements.first,
+                only.firstName == nil {
+                // `(Set<Int>)` is `Set<Int>`.
+                return standard(only.type, seen)
+            } else {
+                // A function, a composition or a tuple: no standard type, and no type an extension can name.
+                return nil
             }
         }
         if names.last == "Swift" { return names.first }
@@ -520,14 +529,16 @@ struct ClosedWorld {
             guard !isSubscript || parameter.secondName != nil else { return false }
             let label = Name.unescaped(parameter.firstName.text)
             return label != "_" && parameter.defaultValue == nil && parameter.ellipsis == nil
-                && !module.labels.contains(label) && !Self.compilerLabels.contains(label)
+                && !module.labels.contains(label) && !Self.compilerLabels.contains(label) && !ExpansionWords.labels.contains(label)
         }
     }
 
     /// An extension of a type from another module. The gate cannot see whether that type is a protocol that `Array`, `Set`,
     /// `Bool` or `Int` adopt (`CustomDebugStringConvertible`, `Encodable`, ...) or an alias of one (`CBool`), so it treats it
-    /// as one: a member Swift could pick where code the gate reads writes the member's name is refused. A `where` clause or
-    /// generic arguments only narrow which types get the members, so they change nothing that the names do not decide.
+    /// as one: a member Swift could pick where code the gate reads, or code SwiftTLA's macros write, uses the member's name
+    /// is refused. A `where` clause or generic arguments only narrow which types get the members, so they change nothing
+    /// that the names do not decide (`extension Result where Success == Model { func get() }` is refused for `get`, which
+    /// the expansion calls on the model it loads).
     private mutating func foreign(_ extended: ExtensionDeclSyntax, name: String) {
         let elsewhere = Self.elsewhere, instead = Self.instead
         func check(_ list: MemberBlockItemListSyntax) {

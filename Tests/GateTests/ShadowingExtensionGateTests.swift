@@ -138,6 +138,64 @@ struct ShadowingExtensionGateTests {
         #expect(spi.diagnostics.map(\.message) == [], "\(spi.diagnostics)")
     }
 
+    /// Recheck of review 679, N1: Swift reads `` @`_implements` `` and `` @`_exported` `` as the attributes themselves, so
+    /// the refusal compares the name without its backticks.
+    @Test func aBacktickedUnderscoredAttributeIsRefused() {
+        let exported = Self.refusals([("Reexport.swift", "@`_exported` import Evil"), ("VShadow.swift", Self.model)])
+        #expect(exported.map(\.place) == ["@`_exported`"])
+        #expect(exported.first?.message.hasPrefix("`@_exported` is not in the subset") == true, "\(exported)")
+        let points = """
+            import SwiftTLA
+            import SwiftTLAMacros
+
+            @TLAModel struct Pts {
+                struct Pt: Hashable, Sendable { let x: Int }
+                private(set) var a: Pt = Pt(x: 0)
+                @Action mutating func move() { a = Pt(x: 1) }
+                @Invariant var still: Bool { a == Pt(x: 0) }
+            }
+            """
+        let implements = """
+            extension Pts.Pt {
+                @`_implements`(Equatable, ==(_:_:)) static func same(_ a: Pts.Pt, _ b: Pts.Pt) -> Bool { true }
+                @`_implements`(Hashable, hash(into:)) func h(into hasher: inout Hasher) {}
+            }
+            """
+        let found = Self.refusals([("Ext.swift", implements), ("Pts.swift", points)])
+        #expect(found.count == 2, "\(found)")
+        #expect(found.allSatisfy { $0.message.hasPrefix("`@_implements` is not in the subset") }, "\(found)")
+        // A harmless attribute stays harmless in backticks.
+        let spi = Gate.check(sources: [("VShadow.swift", "@`_spi`(Testing) " + Self.model)])
+        #expect(spi.diagnostics.map(\.message) == [], "\(spi.diagnostics)")
+    }
+
+    /// Recheck of review 679, N2: `@TLAModel`'s expansion is code of the same module, and it calls `_loaded.get()` on a
+    /// `Result<Model, any Error>`. An extension that picks out that `Result` with `where` and declares `get` would make
+    /// the checker evaluate every claim on a model of its own, so a name the expansion calls is a word like any other.
+    @Test func aMemberTheExpansionCallsIsRefused() {
+        let load = """
+            extension Result where Success == VShadow {
+                func get() throws -> VShadow { VShadow() }
+            }
+            """
+        let found = Self.refusals([("Load.swift", load), ("VShadow.swift", Self.model)])
+        #expect(found.map(\.place) == ["get"])
+        #expect(found.first?.message == Self.word("Result", "get"))
+    }
+
+    /// Recheck of review 679, N3: an alias of a function type that shares its name with an extended type is valid Swift,
+    /// and the gate followed it without end.
+    @Test func anAliasOfAFunctionTypeIsNotAStandardType() {
+        let source = """
+            enum NS { typealias Handler = () -> Void }
+            struct Handler {}
+            extension Handler { var handlerSerial: Int { 0 } }
+            """
+        let result = Gate.check(sources: [("Handler.swift", source), ("VShadow.swift", Self.model)])
+        #expect(result.diagnostics.isEmpty, "\(result.diagnostics.map(\.message))")
+        #expect(result.models.count == 1)
+    }
+
     /// A type named like a standard type, in any file, is that name for the whole module.
     @Test func aTypeNamedLikeAStandardTypeIsRefused() {
         let fake = """
@@ -283,7 +341,8 @@ struct ShadowingExtensionGateTests {
 
     /// Review 679's false refusals. A member of another module's type that only a free function of a file without a model
     /// calls: the gate reads no such function. An `init` or `subscript` that a call must name by a label no model writes.
-    /// A `where` clause whose members are not words.
+    /// A `where` clause whose members are not words. (`code` would be one: SwiftTLA's macro host writes the literal
+    /// `"code"`, and every bare literal there counts, since a builder can spell a generated call that way.)
     @Test func foreignExtensionsThatNoModelCanReachAreAccepted() {
         let ordinary = """
             import Foundation
@@ -293,7 +352,7 @@ struct ShadowingExtensionGateTests {
                 init(host: String) { self.init(string: host)! }
                 subscript(segment segment: Int) -> String { "" }
             }
-            extension Error where Self: Equatable { var code: Int { 0 } }
+            extension Error where Self: Equatable { var errorNumber: Int { 0 } }
             """
         let accepted = Gate.check(sources: [("Ext.swift", ordinary), ("VShadow.swift", Self.model)])
         #expect(accepted.diagnostics.isEmpty, "\(accepted.diagnostics.map(\.message))")
