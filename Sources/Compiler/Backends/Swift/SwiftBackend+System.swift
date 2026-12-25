@@ -982,9 +982,9 @@ extension SwiftBackend {
             }
             """ : """
             @_documentation(visibility: internal)
-            public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {}
+            public static func _linkedOutput(_ _said: _Said) -> SwiftTLA._NoOutput? {}
             @_documentation(visibility: internal)
-            public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {}
+            public static func _linkedOutputFormal(_ _output: SwiftTLA._NoOutput) -> SwiftTLA.TLAValue {}
             """
         // A turn the struct takes in place: nil when it is not in place yet.
         let inPlaceTurn = cases.take.isEmpty ? "" : """
@@ -1079,7 +1079,7 @@ extension SwiftBackend {
                 return true
             }
             @_documentation(visibility: internal)
-            public var _linkedKey: Swift.AnyHashable { \(holding).key(self) }
+            public var _linkedKey: SwiftTLA._LinkedKey { \(holding).key(self) }
             @_documentation(visibility: internal)
             public var _linkedFormal: SwiftTLA.TLAValue { \(holding).formal(self) }
             // Its inputs' key, formal value and name are the runtime's (`_LinkedComposable`'s extensions).
@@ -1275,8 +1275,8 @@ extension SwiftBackend {
                 SwiftTLA._LinkedFormal.message(_Outputs._observation(_output))
             }
             """ : """
-            public static func _linkedOutput(_ _said: _Said) -> Swift.Never? { nil }
-            public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {}
+            public static func _linkedOutput(_ _said: _Said) -> SwiftTLA._NoOutput? { nil }
+            public static func _linkedOutputFormal(_ _output: SwiftTLA._NoOutput) -> SwiftTLA.TLAValue {}
             """
         return """
             @_documentation(visibility: internal)
@@ -1320,14 +1320,14 @@ extension SwiftBackend {
                 return true
             }
             @_documentation(visibility: internal)
-            public var _linkedKey: Swift.AnyHashable { Swift.AnyHashable(SwiftTLA._HeldKey<OwnMachine>(self)) }
+            public var _linkedKey: SwiftTLA._LinkedKey { SwiftTLA._LinkedKey(SwiftTLA._HeldKey<OwnMachine>(self)) }
             @_documentation(visibility: internal)
             public var _linkedFormal: SwiftTLA.TLAValue {
                 SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(OwnMachine.self, self))
             }
             @_documentation(visibility: internal)
             // A member's output need not be Hashable: a message is told apart by how the export writes it.
-            public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable { Swift.AnyHashable(_linkedFormal(_input)) }
+            public static func _linkedKey(_ _input: _Input) -> SwiftTLA._LinkedKey { SwiftTLA._LinkedKey(_linkedFormal(_input)) }
             @_documentation(visibility: internal)
             public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
                 switch _input {

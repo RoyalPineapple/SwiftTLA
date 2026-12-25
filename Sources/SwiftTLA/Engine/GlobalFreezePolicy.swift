@@ -1076,7 +1076,7 @@ package struct GlobalFreezePolicy {
 
     public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
 
-    public typealias _Said = Never
+    public typealias _Said = SwiftTLA._NoOutput
 
     public static var _strong: SwiftTLA.TLAValue.BooleanLiteralType {
         false
@@ -1122,16 +1122,16 @@ package struct GlobalFreezePolicy {
         Machine._heldApply(_input, on: &self)
     }
 
-    public var _linkedKey: Swift.AnyHashable {
-        Swift.AnyHashable(SwiftTLA._HeldKey<Machine>(self))
+    public var _linkedKey: SwiftTLA._LinkedKey {
+        SwiftTLA._LinkedKey(SwiftTLA._HeldKey<Machine>(self))
     }
 
     public var _linkedFormal: SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Machine.self, self))
     }
 
-    public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable {
-        Swift.AnyHashable(_input)
+    public static func _linkedKey(_ _input: _Input) -> SwiftTLA._LinkedKey {
+        SwiftTLA._LinkedKey(_input)
     }
 
     public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
@@ -1156,10 +1156,27 @@ package struct GlobalFreezePolicy {
         _action
     }
 
-    public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
+    public static func _linkedOutput(_ _said: _Said) -> SwiftTLA._NoOutput? {
     }
 
-    public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
+    public static func _linkedOutputFormal(_ _output: SwiftTLA._NoOutput) -> SwiftTLA.TLAValue {
+    }
+
+    package init(firstHits: [Int], successorLevel: Int, changed: [Bool], containsGoal: [Bool]) {
+        self.firstHits = firstHits
+        self.successorLevel = successorLevel
+        self.changed = changed
+        self.containsGoal = containsGoal
+    }
+
+    init(firstHits: [Int], successorLevel: Int, changed: [Bool], containsGoal: [Bool], admitted: Bool, result: [Int], finished: Bool) {
+        self.firstHits = firstHits
+        self.successorLevel = successorLevel
+        self.changed = changed
+        self.containsGoal = containsGoal
+        self.admitted = admitted
+        self.result = result
+        self.finished = finished
     }
 
     static func _swiftTLAProject<_Source, _Result, _Storage>(
@@ -1181,7 +1198,7 @@ package struct GlobalFreezePolicy {
         #else
         let _build = "release"
         #endif
-        return ("a2cd039366d7651d0a08ed1bc0e176d1c7787f327dc8a838368acb7edba8e7c1", _build, [])
+        return ("0e5bf62bc4e3114512370b84aeb05eac4f6310c125f60d754a4c88dd4291d7ee", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

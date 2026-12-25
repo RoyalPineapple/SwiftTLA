@@ -1656,7 +1656,7 @@ package struct ComponentPruning {
 
     public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
 
-    public typealias _Said = Never
+    public typealias _Said = SwiftTLA._NoOutput
 
     public static var _strong: SwiftTLA.TLAValue.BooleanLiteralType {
         false
@@ -1711,16 +1711,16 @@ package struct ComponentPruning {
         Machine._heldApply(_input, on: &self)
     }
 
-    public var _linkedKey: Swift.AnyHashable {
-        Swift.AnyHashable(SwiftTLA._HeldKey<Machine>(self))
+    public var _linkedKey: SwiftTLA._LinkedKey {
+        SwiftTLA._LinkedKey(SwiftTLA._HeldKey<Machine>(self))
     }
 
     public var _linkedFormal: SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Machine.self, self))
     }
 
-    public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable {
-        Swift.AnyHashable(_input)
+    public static func _linkedKey(_ _input: _Input) -> SwiftTLA._LinkedKey {
+        SwiftTLA._LinkedKey(_input)
     }
 
     public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
@@ -1745,10 +1745,10 @@ package struct ComponentPruning {
         _action
     }
 
-    public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
+    public static func _linkedOutput(_ _said: _Said) -> SwiftTLA._NoOutput? {
     }
 
-    public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
+    public static func _linkedOutputFormal(_ _output: SwiftTLA._NoOutput) -> SwiftTLA.TLAValue {
     }
 
     init(nodeCount: Int, phase: Phase, requested: Int, budget: [Int], pending: [Int], position: [Int], partitionCounts: [Int], lastVerdict: Verdict, lastRemaining: Int, reductionPending: Bool, classified: Int, accepted: Bool, fairCount: Int, rejectedCount: Int) {
@@ -1811,7 +1811,7 @@ package struct ComponentPruning {
         #else
         let _build = "release"
         #endif
-        return ("2e95f156b78aa4fce27cdb7a284450d87fb636a99ca451846c4901b6d79b275a", _build, [])
+        return ("5f00719d7fc78fe751c93a08050e91e9200294da748ca6b5ad26b95394d76a62", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

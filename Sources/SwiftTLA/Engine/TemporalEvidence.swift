@@ -1463,7 +1463,7 @@ package struct TemporalEvidence {
 
     public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
 
-    public typealias _Said = Never
+    public typealias _Said = SwiftTLA._NoOutput
 
     public static var _strong: SwiftTLA.TLAValue.BooleanLiteralType {
         false
@@ -1512,16 +1512,16 @@ package struct TemporalEvidence {
         Machine._heldApply(_input, on: &self)
     }
 
-    public var _linkedKey: Swift.AnyHashable {
-        Swift.AnyHashable(SwiftTLA._HeldKey<Machine>(self))
+    public var _linkedKey: SwiftTLA._LinkedKey {
+        SwiftTLA._LinkedKey(SwiftTLA._HeldKey<Machine>(self))
     }
 
     public var _linkedFormal: SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Machine.self, self))
     }
 
-    public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable {
-        Swift.AnyHashable(_input)
+    public static func _linkedKey(_ _input: _Input) -> SwiftTLA._LinkedKey {
+        SwiftTLA._LinkedKey(_input)
     }
 
     public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
@@ -1546,10 +1546,41 @@ package struct TemporalEvidence {
         _action
     }
 
-    public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
+    public static func _linkedOutput(_ _said: _Said) -> SwiftTLA._NoOutput? {
     }
 
-    public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
+    public static func _linkedOutputFormal(_ _output: SwiftTLA._NoOutput) -> SwiftTLA.TLAValue {
+    }
+
+    package init(traversal: Bool, viewOmitted: Bool, fingerprintOmitted: Bool, hasBoundary: Bool, boundaryLength: Int, hasRetainedSafety: Bool, retainedLength: Int, satisfiedOrVacuous: Bool, requiresIdentity: Bool, identityAvailable: Bool) {
+        self.traversal = traversal
+        self.viewOmitted = viewOmitted
+        self.fingerprintOmitted = fingerprintOmitted
+        self.hasBoundary = hasBoundary
+        self.boundaryLength = boundaryLength
+        self.hasRetainedSafety = hasRetainedSafety
+        self.retainedLength = retainedLength
+        self.satisfiedOrVacuous = satisfiedOrVacuous
+        self.requiresIdentity = requiresIdentity
+        self.identityAvailable = identityAvailable
+    }
+
+    init(traversal: Bool, viewOmitted: Bool, fingerprintOmitted: Bool, hasBoundary: Bool, boundaryLength: Int, hasRetainedSafety: Bool, retainedLength: Int, satisfiedOrVacuous: Bool, requiresIdentity: Bool, identityAvailable: Bool, missing: MissingGoal, request: Request, decision: Decision, validIdentity: Bool, finished: Bool) {
+        self.traversal = traversal
+        self.viewOmitted = viewOmitted
+        self.fingerprintOmitted = fingerprintOmitted
+        self.hasBoundary = hasBoundary
+        self.boundaryLength = boundaryLength
+        self.hasRetainedSafety = hasRetainedSafety
+        self.retainedLength = retainedLength
+        self.satisfiedOrVacuous = satisfiedOrVacuous
+        self.requiresIdentity = requiresIdentity
+        self.identityAvailable = identityAvailable
+        self.missing = missing
+        self.request = request
+        self.decision = decision
+        self.validIdentity = validIdentity
+        self.finished = finished
     }
 
     static func _swiftTLAProject<_Source, _Result, _Storage>(
@@ -1571,7 +1602,7 @@ package struct TemporalEvidence {
         #else
         let _build = "release"
         #endif
-        return ("b06f54499221a0af965fe8d46f521ced317847bb258845fd7ed192432e8011bf", _build, [])
+        return ("7a5b91cb085d251631df8b0602845b484be356907c65400ae11a17bb36eaedfc", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

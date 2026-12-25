@@ -1980,7 +1980,7 @@ package struct LassoCandidateControl {
 
     public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
 
-    public typealias _Said = Never
+    public typealias _Said = SwiftTLA._NoOutput
 
     public static var _strong: SwiftTLA.TLAValue.BooleanLiteralType {
         false
@@ -2044,16 +2044,16 @@ package struct LassoCandidateControl {
         Machine._heldApply(_input, on: &self)
     }
 
-    public var _linkedKey: Swift.AnyHashable {
-        Swift.AnyHashable(SwiftTLA._HeldKey<Machine>(self))
+    public var _linkedKey: SwiftTLA._LinkedKey {
+        SwiftTLA._LinkedKey(SwiftTLA._HeldKey<Machine>(self))
     }
 
     public var _linkedFormal: SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Machine.self, self))
     }
 
-    public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable {
-        Swift.AnyHashable(_input)
+    public static func _linkedKey(_ _input: _Input) -> SwiftTLA._LinkedKey {
+        SwiftTLA._LinkedKey(_input)
     }
 
     public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
@@ -2078,10 +2078,41 @@ package struct LassoCandidateControl {
         _action
     }
 
-    public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
+    public static func _linkedOutput(_ _said: _Said) -> SwiftTLA._NoOutput? {
     }
 
-    public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
+    public static func _linkedOutputFormal(_ _output: SwiftTLA._NoOutput) -> SwiftTLA.TLAValue {
+    }
+
+    package init(componentSizes: [Int], stateCount: Int, initialCount: Int, requiresPrefix: Bool, requiredPrefixCount: Int) {
+        self.componentSizes = componentSizes
+        self.stateCount = stateCount
+        self.initialCount = initialCount
+        self.requiresPrefix = requiresPrefix
+        self.requiredPrefixCount = requiredPrefixCount
+    }
+
+    init(componentSizes: [Int], stateCount: Int, initialCount: Int, requiresPrefix: Bool, requiredPrefixCount: Int, phase: Phase, component: Int, root: Int, initial: Int, required: Int, cyclesAnswered: Int, skippedRoots: Int, prefixesAnswered: Int, producedCandidate: Bool, candidateCount: Int, cycleFound: Bool, prefixFound: Bool, continuationFound: Bool, continuationAnswered: Bool, successfulAnswers: Int) {
+        self.componentSizes = componentSizes
+        self.stateCount = stateCount
+        self.initialCount = initialCount
+        self.requiresPrefix = requiresPrefix
+        self.requiredPrefixCount = requiredPrefixCount
+        self.phase = phase
+        self.component = component
+        self.root = root
+        self.initial = initial
+        self.required = required
+        self.cyclesAnswered = cyclesAnswered
+        self.skippedRoots = skippedRoots
+        self.prefixesAnswered = prefixesAnswered
+        self.producedCandidate = producedCandidate
+        self.candidateCount = candidateCount
+        self.cycleFound = cycleFound
+        self.prefixFound = prefixFound
+        self.continuationFound = continuationFound
+        self.continuationAnswered = continuationAnswered
+        self.successfulAnswers = successfulAnswers
     }
 
     static func _swiftTLAProject<_Source, _Result, _Storage>(
@@ -2119,7 +2150,7 @@ package struct LassoCandidateControl {
         #else
         let _build = "release"
         #endif
-        return ("8569e706c207d2acc1a339fc4c606c7b6b86b84e25d29fd71e7001cdcd1a2db2", _build, [])
+        return ("9555ba36264833e62331b61161bfffcebacca10e22a3e57c80fc1be1f7bbb7b4", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -1206,7 +1206,7 @@ package struct WitnessSelection {
 
     public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
 
-    public typealias _Said = Never
+    public typealias _Said = SwiftTLA._NoOutput
 
     public static var _strong: SwiftTLA.TLAValue.BooleanLiteralType {
         false
@@ -1258,16 +1258,16 @@ package struct WitnessSelection {
         Machine._heldApply(_input, on: &self)
     }
 
-    public var _linkedKey: Swift.AnyHashable {
-        Swift.AnyHashable(SwiftTLA._HeldKey<Machine>(self))
+    public var _linkedKey: SwiftTLA._LinkedKey {
+        SwiftTLA._LinkedKey(SwiftTLA._HeldKey<Machine>(self))
     }
 
     public var _linkedFormal: SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Machine.self, self))
     }
 
-    public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable {
-        Swift.AnyHashable(_input)
+    public static func _linkedKey(_ _input: _Input) -> SwiftTLA._LinkedKey {
+        SwiftTLA._LinkedKey(_input)
     }
 
     public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
@@ -1292,10 +1292,21 @@ package struct WitnessSelection {
         _action
     }
 
-    public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
+    public static func _linkedOutput(_ _said: _Said) -> SwiftTLA._NoOutput? {
     }
 
-    public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
+    public static func _linkedOutputFormal(_ _output: SwiftTLA._NoOutput) -> SwiftTLA.TLAValue {
+    }
+
+    package init(keys: [[Int]]) {
+        self.keys = keys
+    }
+
+    init(keys: [[Int]], considered: Int, selected: Int, finished: Bool) {
+        self.keys = keys
+        self.considered = considered
+        self.selected = selected
+        self.finished = finished
     }
 
     static func _swiftTLAProject<_Source, _Result, _Storage>(
@@ -1317,7 +1328,7 @@ package struct WitnessSelection {
         #else
         let _build = "release"
         #endif
-        return ("4bbb759af468a59b237e5a6590b12ea41fa2bbd6c2001ad79843150296f92626", _build, [])
+        return ("f1a912887f9066d7ae916822fa34704ad0f9bb9a1a43612ba239958932ad9a8b", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
