@@ -1,6 +1,7 @@
 import enum SwiftTLACheckedModel.LinkedWire
 import enum SwiftTLAGateCore.Gate
 import struct SwiftTLACheckedModel.Model
+import enum SwiftTLACheckedModel.Stmt
 import SwiftSyntax
 import SwiftTLA
 import SwiftTLACompilerSupport
@@ -1486,8 +1487,14 @@ extension SwiftBackend {
         let hasTurns = own.hasProcess && !turnMethods.isEmpty
         let mostAnyTurn = turnMethods.compactMap { $0.flatMap { methods[$0] } }.map(count.most(in:))
             .reduce(into: Array(repeating: .known(0), count: links.count + 1)) { $0 = LinkedSendCount.larger($0, $1) }
+        // A turn the compiler writes from the process body, such as the region before an await, has no method of the
+        // author's: it sends nothing when the gate finds no send in it, and may send as much as any turn otherwise.
+        let formal = own.gateCheck.model
+        let steps = (formal?.processes.first?.steps ?? []).compactMap { formal?.actions[$0] }
+        let quiet = Array(repeating: LinkedSendCount.Count.known(0), count: links.count + 1)
         let turnSends = turnMethods.enumerated().map { turn in
-            var most = turn.element.flatMap { methods[$0] }.map(count.most(in:)) ?? mostAnyTurn
+            let sendsNothing = steps.indices.contains(turn.offset) && Stmt.mostMessages(in: steps[turn.offset].body).isEmpty
+            var most = turn.element.flatMap { methods[$0] }.map(count.most(in:)) ?? (sendsNothing ? quiet : mostAnyTurn)
             // A turn that awaits an answer sends its request on the link.
             if let call = plan?.turns.indices.contains(turn.offset) == true ? plan?.turns[turn.offset].call : nil,
                let port = links.firstIndex(where: { $0.handle == call.role }) {
