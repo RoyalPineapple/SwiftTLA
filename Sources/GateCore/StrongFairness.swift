@@ -48,7 +48,7 @@ enum StrongFairness {
             switch statement {
             case .assign(let written, let value, _): written == field && appending(value)
             case .branch(_, let yes, let no, _): appends(to: field, in: yes) || appends(to: field, in: no)
-            case .send, .when, .assertion, .pick, .local: false
+            case .send, .when, .assertion, .pick, .local, .request: false
             }
         }
     }
