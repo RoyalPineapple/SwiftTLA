@@ -124,7 +124,7 @@ package struct LinkedSendCount {
            let target = keyed.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text, target.hasPrefix("$"),
            let link = links.firstIndex(of: String(target.dropFirst())) {
             var counted = none
-            counted[link + 1] = 1
+            counted[link + 1] = .known(1)
             return counted
         }
         if let access = call.calledExpression.as(MemberAccessExprSyntax.self),
