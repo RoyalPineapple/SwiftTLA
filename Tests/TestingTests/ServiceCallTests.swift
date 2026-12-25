@@ -48,7 +48,7 @@ struct ServiceCallTests {
         var said: [ServicePayment.Machine.Output] = []
         func run(_ input: ServicePayment.Machine.Action?) throws -> Bool {
             try ServiceCalls.$current.withValue(services) {
-                try machine._liveRunOnModel(input, everyStep: false, guarded: true, committed: &committed) { said += $0.0 }
+                try machine._liveRunOnModel(input, everyStep: false, guarded: true, committed: &committed) { outputs, _ in said += outputs }
             }
         }
         #expect(try run(.pay))
