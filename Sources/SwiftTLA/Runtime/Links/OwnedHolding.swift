@@ -93,7 +93,7 @@ extension _OwnedHolding {
     /// A turn's name: the member that takes it and the member's own turn number.
     public static func name(_ turn: _OwnedTurn) -> String {
         let member = Spec.members[turn.box].role + (turn.copy.map { "[\($0)]" } ?? "")
-        return "\(member).\(turn.inner.first.map { "\($0.box).\($0.turn)" } ?? String(turn.turn))"
+        return "\(member).\(turn.member?.description ?? turn.inner.first.map { "\($0.box).\($0.turn)" } ?? String(turn.turn))"
     }
 }
 
@@ -157,18 +157,22 @@ public struct _OwnedTurn: Hashable, Sendable, CustomStringConvertible {
     public let turn: Int
     public let copy: Int?
     public let inner: [_OwnedTurn]
+    /// The member's own turn, for a member that lists its turns through the one model protocol (a holder of links):
+    /// it takes the turn itself, so the turn reaches its linked members as messages.
+    public let member: _MemberTurn?
 
     @usableFromInline
-    init(number: Int, box: Int, turn: Int, copy: Int? = nil, inner: [_OwnedTurn] = []) {
+    init(number: Int, box: Int, turn: Int, copy: Int? = nil, inner: [_OwnedTurn] = [], member: _MemberTurn? = nil) {
         self.number = number
         self.box = box
         self.turn = turn
         self.copy = copy
         self.inner = inner
+        self.member = member
     }
 
     public static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.box == rhs.box && lhs.turn == rhs.turn && lhs.copy == rhs.copy && lhs.inner == rhs.inner
+        lhs.box == rhs.box && lhs.turn == rhs.turn && lhs.copy == rhs.copy && lhs.inner == rhs.inner && lhs.member == rhs.member
     }
 
     public func hash(into hasher: inout Hasher) {
@@ -176,6 +180,7 @@ public struct _OwnedTurn: Hashable, Sendable, CustomStringConvertible {
         hasher.combine(turn)
         hasher.combine(copy)
         hasher.combine(inner)
+        hasher.combine(member?.description)
     }
 
     public var description: String { String(number) }
@@ -191,6 +196,15 @@ public func _visitOwnedTurns<Machine: SystemMemberMachine, E: Error>(
     _: Machine.Type, _ model: Machine.SystemModel, box: Int, copy: Int?, number: inout Int,
     _ visit: (_OwnedTurn) throws(E) -> Void
 ) throws(E) {
+    if let turns = Machine._memberTurns(of: model) {
+        // The member's turns are its own; the turns of the boxes after it keep the system machine's numbers.
+        let start = number
+        for (offset, turn) in turns.enumerated() {
+            try visit(_OwnedTurn(number: start + offset, box: box, turn: offset + 1, copy: copy, member: turn))
+        }
+        number = start + Machine._systemInsideStepCount
+        return
+    }
     if let inner = Machine._ownedTurns(of: model) {
         for turn in inner {
             try visit(_OwnedTurn(number: number, box: box, turn: turn.number, copy: copy, inner: [turn]))
@@ -224,6 +238,7 @@ public func _visitOwnedCopyTurns<Machine: SystemMemberMachine, E: Error>(
 @inlinable
 public func _takeOwnedTurn<Machine: SystemMemberMachine>(_: Machine.Type, _ turn: _OwnedTurn,
                                                          on model: inout Machine.SystemModel) throws -> Bool? {
+    if let member = turn.member { return Machine._memberTake(member, on: &model) }
     if let inner = turn.inner.first { return Machine._ownedTake(inner, on: &model) }
     return try Machine._authoredTurn(turn.turn, on: &model)
 }
@@ -282,7 +297,9 @@ public func _ownedTurnSaid<Member>(_: Member.Type, _ turn: _OwnedTurn) -> Int {
 }
 
 private func _turnSaid<Model: _LinkedModel>(_: Model.Type, _ turn: _OwnedTurn) -> Int {
-    // A member that holds owned members names its own turn (`inner`); any other numbers it.
+    // A holder of links takes its own turn (`member`); a member that holds owned members names its own turn (`inner`);
+    // any other numbers it.
+    if let member = turn.member { return _memberSends(member, of: Model.self)[0] }
     if let inner = turn.inner.first as? Model._Turn { return Model._sends(inner)[0] }
     if let number = turn.turn as? Model._Turn { return Model._sends(number)[0] }
     return _unboundedSaid
