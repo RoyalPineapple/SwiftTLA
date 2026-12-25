@@ -22,10 +22,12 @@ gives the run id. Run one at a time; runners are scarce, and main goes first.
 Job logs: `gh api repos/RoyalPineapple/SwiftTLA/actions/jobs/<job id>/logs`.
 
 ## PR 704, merge 1 (branch `claude/project-thread-hvng2x`)
-- Head `fe94cf1e`. Outside review PASS with notes at `9029c16` (`soundness/review-704/REPORT.md`): N1 medium,
+- Head `a06ca1f5` (pollAsksAgain fix, test clients import `@_spi(Checking)`, Deli chapter 4 rewrite; not yet
+  compiled anywhere). Full CI run 51759708260. Since the review head `9029c16`, `776aa999` changes runtime behaviour
+  (MachineRun.take now takes a turn that read a service reply but changed nothing), so the reviewer rechecks it.
+- Outside review PASS with notes at `9029c16` (`soundness/review-704/REPORT.md`): N1 medium,
   checkReport crashes on a model with a process plus an @Action whose assert fails (claims no pass).
 - HOLD: don't merge until the Deli chapter 4 state count (Swift 18,362 against TLC 17,162) is explained and ruled on.
-- Full CI run on `fe94cf1e`: run 51759127273 (started 08:59 UTC).
 - Last full results, at `68316804` (run 51753545404, cancelled near the end):
   - ordinary: 13 of 2,632 tests fail. Most build external clients that call `checkReport`, which is now behind
     `@_spi(Checking)`; the generated consumers need `@_spi(Checking) import SwiftTLA`. Tests: AuthoredBranchWitness,
@@ -44,8 +46,9 @@ Job logs: `gh api repos/RoyalPineapple/SwiftTLA/actions/jobs/<job id>/logs`.
    - actor-picks at `b2318890` (run 51748469584) failed: AccessoryResetPair (take `9029c16d`, and `699ad4bd` for the
      Deli macro), ServiceCallTests:44 (fixed at `0f6e9672`), Deli ch4. A fix for a recursion after a refused send is
      pending. Review is queued with the break-test reviewer right after 704.
-   - #oneOf: current version is `b46dc3aa` (project bundle `in-place/oneof-line.bundle`), not PR 598. H1 is
-     rechecked as fixed; the H2 fix (`1c5c4a68`) still needs its recheck. Close 598 once #oneOf lands.
+   - #oneOf: current line is branch `claude/project-thread-o53tkt-oneof-wip` at `75a7557a` (work in progress,
+     not yet compiled; it adds a recheck fix on top of `b46dc3aa`), not PR 598. H1 is rechecked as fixed; the H2
+     fix (`1c5c4a68`) and `75a7557a` still need their recheck. Close 598 once #oneOf lands.
 2. Shapes (`claude/project-thread-o53tkt-shapes`, head `66c82c9e`, 157 of 195 match, 154 also on labels, nothing
    lost). Needs a main merge and an outside review of the composer changes. It may land before 195 if every shape that
    doesn't match is a known gap that fails loudly when it starts to match, and the description gives the count.

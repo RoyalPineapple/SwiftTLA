@@ -29,7 +29,7 @@ macro expansion @TLAModel:1535:5: error: 'subscript(dynamicMember:)' is unavaila
 Add `plugins: [.plugin(name: "SwiftTLAGate", package: "SwiftTLA")]` to this target, so the gate reads the whole module.
 ```
 Files that failed: Shapes/T_LC_PLS Shapes/T_LC_PNA Shapes/T_LC_PNN Shapes/T_LC_PNS Shapes/T_LC_POA Shapes/T_LC_PON Shapes/T_LC_POS Shapes/T_O Shapes/T_OC_NLN (plus others: 23 files in all; the build log stops listing them).
-CompositionShapeTests already has the gate plugin (`Package.swift` line ~97). So this error most likely means the gate wrote no record for these models: it refused them, or its run failed. Look first at the gate's own output for this target, under `.build/plugins/outputs/.../CompositionShapeTests/.../SwiftTLAGate`. It names the refusal.
+CAUSE FOUND (09:05 UTC): this was my local build, not the merge. My edited `Package.swift` came from the older shapes head, which still listed `Refused` and had no gate plugin on CompositionShapeTests. Rebuilding with the current `Package.swift` (only the line ~257 edit).
 
 ## Next step
 1. Get the full diagnostic for one failing shape. Set `SWIFTTLA_PARITY_TESTS_ONLY=1` and edit `Package.swift` line ~256 locally to keep `CompositionShapeTests` and `SwiftTLAGateTests`. Do not commit that edit. Then:

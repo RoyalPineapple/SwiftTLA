@@ -1,6 +1,6 @@
-# SwiftTLA handoff, 25 December 2026, 09:00 UTC
+# SwiftTLA handoff, 25 December 2026, 09:30 UTC
 
-First version, written by the coordinator from thread reports. Lines marked (reported) were not rechecked.
+Written by the coordinator from thread reports. Lines marked (reported) were not rechecked.
 Written so that any person or coding agent can go on with only the repo and this folder.
 One note per piece of work is in this folder. If a note is newer than this page, believe the note.
 
@@ -14,18 +14,22 @@ Merge small and often: finished work doesn't wait for unrelated work.
 
 ## Start here: PR 704
 - Outside review: PASS with notes at `9029c16d` (`soundness/review-704/REPORT.md`) (reported).
-- After that head: `699ad4bd` (Deli macro names), `fe94cf1e` (Deli chapter 4 rewritten).
+- After that head: `699ad4bd` (Deli macro names), `fe94cf1e` (Deli chapter 4 rewritten),
+  `776aa999` (a turn that read a service reply but changed nothing is now taken; recheck asked for). Head is `a06ca1f5`, full CI run 51759708260.
 - **HOLD, do not merge yet.** The new chapter 4 gives 18,362 states in Swift and 17,162 in TLC. Same verdicts, same depth 43.
-  Find out which side is wrong, whether a wrong "held" is possible, and whether today's main has it too.
+  Cause (reported): Swift's check looks for mailbox room only when a branch really sends. The TLA+ export and the app's runtime
+  look first, for the most the action can send. Without that one guard TLC also counts 18,362. Small model: Swift 11, TLC 10.
+  Still open: which side is right, whether a wrong "held" is possible, and whether today's main has it too. See deli-chapter-4.md.
   Files: `soundness/deli-ch4-1200/`. The hold ends when the cause is known and an outside reviewer has ruled.
 - Then: a full green CI run on the final head. Recheck any later commit that changes runtime or check behaviour.
 
 ## Merge 2
 - Shapes branch: `claude/project-thread-o53tkt-shapes`, head `66c82c9e`: 157 of 195 match, 154 also on names (reported).
-- Left: 33 owned-copy shapes (merge b48e24f, see owned-copies-and-generics.md: the library builds, but about 23 shapes fail in the macro, cause unknown, none run against TLC yet) and 5 that differ because the TLA+ export was wrong
+- Left: 33 owned-copy shapes (merge b48e24f, see owned-copies-and-generics.md: the library builds; the earlier macro failures came from an old package file in one local setup, not from the merge; shape tests are being rebuilt, none run against TLC yet) and 5 that differ because the TLA+ export was wrong
   (idle guard `9af3d449`, "Run linked models on one shared protocol").
-- App entry points: `claude/actor-picks`, last known head ceecdec, not tested there. Its known crash (a refused send after silent turns recurses) has a fix that isn't on that branch yet.
-- PR 689 is blocked: an `assert` in an extension can hide a model's own `assert`.
+- App entry points: `claude/actor-picks`, head `493a4f296`, not built (reported). The crash fix (a refused send after silent turns recurses) is on
+  `claude/project-thread-2ogf8s-entry-wip` at `aafd8012`, untested.
+- PR 689 is blocked: an `assert` in an extension can hide a model's own `assert`. Fix `9b039a94` waits for a recheck.
 - Receive-step room guard: `claude/project-thread-6vefh7-receive-guard`, `2a9cdfa8b`, waiting for review.
 - Deleting the old runtime removes about 8,450 hand-written and 6,900 generated lines (measured).
 - Old tests move to the struct in PR 709.
@@ -36,6 +40,11 @@ Merge small and often: finished work doesn't wait for unrelated work.
   measured before the latest fixes), and four slow ports that wait for the reachability fix.
 - PR 710: TLC finishes the whole Checker on every 1- and 2-state graph, 95,292 states, the same as Swift. Waiting for review.
   It lands on its own once 704 is in.
+
+## The composed runtime (high priority, runs beside the merges)
+- `Driver<Model>`: an owned model, its mailbox and a scheduler. Branch `claude/project-thread-zkwr8r-driver`, `431a3a9e4`.
+- Written out by hand it gives 12 states in SwiftTLA and in TLC (reported). Next: the macro generates it, which first needs
+  owned holders emitted straight from the struct, without `_OwnedHolding`. See composed-runtime.md and services.md.
 
 ## Rules that must survive the handoff
 - The project's ten principles, and: anything that compiles should work.

@@ -1,0 +1,62 @@
+# Handoff: moving tests off the generated `.Machine` API, and the deletions
+
+## Where the work is
+- Branch `claude/project-thread-n0v5t2-test-runs`, head `fedea7f34`. Draft PR 709, based on `claude/project-thread-o53tkt-shapes`. Its merge base with that branch is `43915d578`.
+- **Trap:** the head is NOT confirmed to build. The last full build failed on `StandardFoldLibraryTests`. That file has since been reverted to the machine, and no build has run since. Build first.
+- Build on Linux:
+  `export PATH=/opt/swift/swift-6.4.3-RELEASE-ubuntu24.04/usr/bin:$PATH; swift build --build-tests`
+  - A full build takes about 80 minutes.
+  - Any change under `Tests/ModelRunSupport` recompiles all of `SwiftTLATests`, which takes about 30 minutes.
+  - Run long builds with `setsid nohup` so a session restart doesn't kill them.
+
+## What is on the branch
+- `Tests/ModelRunSupport/ModelRun.swift` runs an author's struct through the model protocol only (`_LinkedComposable`).
+  - `send(input)` takes the input, then the model's own steps until none can run, picking at random when several can. The old machine's `send` did the same.
+  - It also has `step`, `runToCompletion`, `isEnabled`, `formal`, `formal(_ variable:)` and `successors`.
+- `ModelExpansion` changes:
+  - A public or package model gets its settings-only init at its own access. Swift's memberwise init is internal at most, so this is what lets another module build the struct.
+  - A model whose only steps are process turns gets the protocol. A model with no step at all does not.
+  - Generated code names `SwiftTLA._LinkedKey` and `_NoOutput`, so a model with its own nested `Swift` type still compiles.
+- The engine is regenerated with `scripts/generate-engine-machines.sh`. Never hand-edit `Sources/SwiftTLA/Engine`.
+- About 25 test files now use `ModelRun`. List them with `git diff 43915d578 --stat -- Tests`.
+
+## What is left (the 499 files that use the generated `.Machine` API)
+Groups and counts are in `/mnt/project-files/cleanup/test-files.md`. Block lists are in `cleanup/test-files-blocks.md`.
+
+| Group | Files | Needs |
+|---|---|---|
+| Checker (graphs, export, reports) | ~281 | A test entry on the composed Checker. They move with `#check`, not with ModelRun. |
+| Need extras on the struct | 59 | Starts, runnable inputs, and claims by name (see the next section). |
+| Process families (`@Process` with `@In(...) process:`) | e.g. StructuredAlgorithm, ConfiguredProcessExport | `loadsFromStruct` (WiredSystemSyntax.swift:996) refuses them, and `_authoredTurn` needs exactly one process. |
+| Models the struct doesn't load | e.g. StandardFoldLibrary's `LocalFoldShadowModel` | Find out why `singleLinkedMembers` (ModelExpansion.swift ~706) returns nil for them. |
+| Machine-only members | SortMoveFrame (`stepBound`), TemporalMark (`temporalPropertyIds`), FinishedProcessOutput, HourClock (`GeneratedMachineError`) | The one `Refusal` type, or delete the test if it covers only the machine. |
+| Held or owned internals | 29 (list in blocks file) | Delete them together with the old runtime. |
+| External packages, refinement, runtime API | ~75 | By hand, after the switch. |
+
+## The extras the 59 files need (nobody else owns these)
+1. **Starts.**
+   - Today the starting states come only from `Machine.initialMachines` and `initialOutcomes`.
+   - To build this, run the struct's init under `forEachSuccessor` (AuthoredChoices.swift) in place of `withFirstChoices`. That gives one start per `#anyOf` combination.
+   - Delete the Machine version in the same landing.
+2. **Runnable inputs.**
+   - Each parameter already has a generated domain: `_swiftTLADomain_<method>_<n>()`.
+   - Generate a list of all inputs from those domains on the struct. Then "enabled" is `_apply` on a copy of the struct.
+   - Delete `Machine.isEnabled` and `enabledActions` in the same landing.
+3. **Claims by name.**
+   - Invariants and reachable claims exist as `_linkedClaims` on branch `claude/project-thread-2ogf8s-answers` (249444d8), not merged. They are generated in `SwiftBackend+AuthorAnswers.swift`, with the library side in `LinkedClaims.swift`.
+   - The struct also has `satisfies(_:)` and `satisfiesAll`.
+   - Assumptions on the struct are missing.
+
+## Deletions at each merge (measured at 8780191d)
+- **Old runtime merge:**
+  - About 8,450 hand-written lines: the SystemMachine family 3,673, DirectRun, most of LiveMachine, the internals of MachineActor, the slow form of `_OwnedHolding`, the system emitter 983, the old-machine emitter members 286, and linked reduction about 2,460.
+  - About 6,900 generated lines.
+  - 3,621 test lines deleted outright. 50 more test files need edits.
+- **Later merges:** today's checker loops and the 11 engine models that only those loops use, then the checking surface of the generated `Machine` (about 19,800 generated lines). Details are in `cleanup/final-cut.md`.
+
+## Traps
+- Converting a test can change what it tests. The old machine starts from the compiled formula, not from the author's init. Two cases so far:
+  - `SequenceMapping` traps on `1...0` in the author's own init. The new test `ChildProcessCheckTests.trappingInit` expects `#check` to report a crash "building the initial states". On today's checker it probably fails, because the old machine starts anyway. It has not been run yet. If it fails, it shows that bug; fix the checker, never the test.
+  - `ModelRun.send` had to run the model's own steps after the input to match the old machine.
+- Never disable or skip a test to get green. Delete a test only when it covers code that is itself being deleted.
+- Commit identity: `RoyalPineapple <219578+RoyalPineapple@users.noreply.github.com>`.
