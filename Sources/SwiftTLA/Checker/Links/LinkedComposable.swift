@@ -32,10 +32,13 @@ public protocol _LinkedComposable: _LinkedModel {
     /// The input that gives the model's process, waiting at `address`, the answer `reply`. Nil for a model that
     /// awaits nothing.
     static func _linkedAnswered(_ reply: TransitionEffectObservation, to address: LinkedReturnAddress) -> _Input?
+    /// The call sites at which the model's process awaits an answer on a link, in order.
+    static var _linkedAwaitSites: [Int] { get }
 }
 
 extension _LinkedComposable {
     public static func _linkedAnswered(_: TransitionEffectObservation, to _: LinkedReturnAddress) -> _Input? { nil }
+    public static var _linkedAwaitSites: [Int] { [] }
 }
 
 // What reads the same in every model lives here, not in each model's generated conformance: the macro writes a
@@ -96,13 +99,6 @@ public struct _LinkWiring<Holder: _LinkedComposable> {
     }
 
     var links: [Link] = []
-    /// The call sites at which the holder's process awaits an answer on a link, in order.
-    var sites: [Int] = []
-
-    /// Declares the call sites at which the holder's process awaits an answer on a link.
-    public mutating func awaits(sites: [Int]) {
-        self.sites = sites
-    }
     /// The roles of links to members the composer cannot read yet: they are not `_LinkedComposable`.
     var unread: [String] = []
 
@@ -169,6 +165,9 @@ public struct _LinkWiring<Holder: _LinkedComposable> {
     /// holder's (`_LinkedFormal.owned`).
     public mutating func owned<Member: _LinkedComposable>(_: Member, role _: String) {}
 
+    /// Owned copies of a model the composer can read: the holder lists each copy's turns itself.
+    public mutating func owned<Member: _LinkedComposable>(_: [MemberID<Member>: Member], role _: String) {}
+
     /// An `@Owned` member the composer cannot read yet.
     public mutating func owned<Member>(_: Member, role: String) {
         unread.append(role)
@@ -203,9 +202,16 @@ public struct _LinkWiring<Holder: _LinkedComposable> {
     ) {
         func keyed(_ copy: Copy) -> AnyHashable { AnyHashable(LinkedKeyed(copy, key: copy._linkedKey)) }
         var family = -1
+        // Each call site at which a copy's process awaits an answer is one route for every copy, numbered where the
+        // link is declared, as the export numbers them; the address names the copy.
+        var routes: [Int: Int] = [:]
         links.append(Link(
             role: role,
             target: .copies(add: { composition, holder, given in
+                for site in Copy._linkedAwaitSites {
+                    routes[site] = composition.callers.count
+                    composition.callers.append(LinkedCaller(member: holder, site: site))
+                }
                 family = composition.linkCopies(LinkedCopyFamily(
                     role: role, holder: holder, within: [], capacity: capacity, outputsHandler: handler,
                     held: { stored in
@@ -234,9 +240,13 @@ public struct _LinkWiring<Holder: _LinkedComposable> {
                                 preconditionFailure("A copy holds no member, and its holder gives it every link it needs.")
                             }
                             ports.append(.to(.inbox(of: linked)) { said in
-                                // A copy whose process awaits an answer has no route yet: the export numbers routes
-                                // by caller, and copies are met during the search.
-                                precondition(link.asks(said) == nil, "A copy that awaits an answer is not composed yet.")
+                                if let (message, address) = link.asks(said) {
+                                    guard let route = routes[address.site] else {
+                                        preconditionFailure("A process awaits only at its declared sites.")
+                                    }
+                                    return LinkedMessage(to: linked, LinkedRequest(
+                                        input: message, caller: number, route: route, address: address, copy: id.tlaValue))
+                                }
                                 guard let message = link.carries(said) else {
                                     preconditionFailure("A message is said on its own link.")
                                 }
@@ -302,7 +312,7 @@ extension LinkedComposition {
         // Each call site that awaits an answer is one route of the system, numbered as the export numbers them: in the
         // order the composer meets the callers, from the top.
         var routes: [Int: Int] = [:]
-        for site in wiring.sites {
+        for site in Model._linkedAwaitSites {
             routes[site] = callers.count
             callers.append(LinkedCaller(member: number, site: site))
         }
@@ -434,7 +444,7 @@ extension LinkedMember {
             // The answer leaves by the outbox, to the caller, after what the step said.
             guard let reply = model._answer(input) else { return nil }
             return taken(&model, most: sends(message), answering: LinkedMessage(to: request.caller,
-                LinkedAnswer(route: request.route, address: request.address, reply: reply)))
+                LinkedAnswer(route: request.route, address: request.address, reply: reply, copy: request.copy)))
         }
         sendsOfInput = sends
         formal = { value($0)._linkedFormal }
@@ -522,13 +532,15 @@ struct LinkedRequest: Hashable {
     /// The system's number for the caller's call site, as the export numbers its return addresses.
     let route: Int
     let address: LinkedReturnAddress
+    /// The caller's id, when the caller is one of a holder's copies.
+    var copy: TLAValue?
 
     /// The request in its receiver's inbox: the action, with its caller among its arguments.
     func formal(_ action: TLAValue) -> TLAValue {
         guard case .record(let record) = action, record.fields.count == 1, let call = record.fields.first else {
             preconditionFailure("An action is written as a record of its name.")
         }
-        var fields = [TLARecord.Field("_caller", LinkedAnswer.caller(route: route, site: address.site))]
+        var fields = [TLARecord.Field("_caller", LinkedAnswer.caller(route: route, site: address.site, copy: copy))]
         if case .record(let arguments) = call.value { fields += arguments.fields }
         return .record(TLARecord([.init(call.name, .record(TLARecord(fields)))]))
     }
@@ -539,10 +551,14 @@ struct LinkedAnswer: Hashable {
     let route: Int
     let address: LinkedReturnAddress
     let reply: TransitionEffectObservation
+    /// The caller's id, when the caller is one of a holder's copies.
+    var copy: TLAValue?
 
     /// A return address as the export writes it.
-    static func caller(route: Int, site: Int) -> TLAValue {
-        let address = TLARecord([.init("site", .int(site)), .init("retired", .bool(false))])
+    static func caller(route: Int, site: Int, copy: TLAValue? = nil) -> TLAValue {
+        var fields: [TLARecord.Field] = [.init("site", .int(site)), .init("retired", .bool(false))]
+        if let copy { fields.append(.init("copy", copy)) }
+        let address = TLARecord(fields)
         return .record(TLARecord([.init("caller\(route)", .record(address))]))
     }
 
@@ -552,7 +568,7 @@ struct LinkedAnswer: Hashable {
               case .record(let fields) = call.value else {
             preconditionFailure("An answer is written as a record of its name.")
         }
-        let caller = TLARecord.Field("_caller", Self.caller(route: route, site: address.site))
+        let caller = TLARecord.Field("_caller", Self.caller(route: route, site: address.site, copy: copy))
         return .record(TLARecord([.init(call.name, .record(TLARecord([caller] + fields.fields)))]))
     }
 }

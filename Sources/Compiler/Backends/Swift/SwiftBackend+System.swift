@@ -1290,7 +1290,6 @@ extension SwiftBackend {
                 """)
             formals.append("case ._answer(let _reply, _): (try? _reply.formalValue) ?? SwiftTLA.TLAValue.tuple([])")
             names.append("case ._answer(let _reply, _): \"_answer_\\(_reply)\"")
-            wiring.insert("_wiring.awaits(sites: \(awaits.map(\.site)))", at: 0)
         }
         let record = """
             for _message in _sent {
@@ -1448,6 +1447,8 @@ extension SwiftBackend {
             @_documentation(visibility: internal)
             public static func _linkedAnswered(_ _reply: SwiftTLA.TransitionEffectObservation, to _address: SwiftTLA.LinkedReturnAddress)
                 -> _Input? { ._answer(_reply, _address) }
+            @_documentation(visibility: internal)
+            public static var _linkedAwaitSites: [Int] { \(awaits.map(\.site)) }
             """)
             \(outputs)
             """
