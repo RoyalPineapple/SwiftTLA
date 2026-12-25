@@ -29,7 +29,8 @@ struct FormalNameClashTests {
         let names = try exportedNames("ClashingExactStep")
         #expect(names.action == "number" && names.field == "number2")
         let machine = ModelRun(ClashingExactStep())
-        #expect(ClashingExactStep._linkedFormal(.numberIt) == .record(TLARecord([.init("number", .tuple([]))])))
+        // A process step is a turn of the model, named as the export names it.
+        #expect(machine.state._turnList.map(ClashingExactStep._linkedName) == ["number"])
         #expect(machine.formal("number2") == .int(0))
     }
 
