@@ -51,3 +51,27 @@ struct BellDriver {
         }
     }
 }
+
+/// `Bell` with its own work as a turn of its process: the model a generic driver runs. Its states and steps are
+/// `BellDriver`'s, the bell's `fade` being the driver's second pick.
+@TLAModel
+struct FadingBell {
+    private(set) var rings = 0
+    private(set) var faded = 0
+
+    @Action mutating func ring() throws {
+        try #when(rings < 2)
+        rings += 1
+    }
+
+    @Process private static func run() async throws {
+        while true {
+            try await fade()
+        }
+    }
+
+    @Step private mutating func fade() throws {
+        try #when(faded < rings)
+        faded += 1
+    }
+}
