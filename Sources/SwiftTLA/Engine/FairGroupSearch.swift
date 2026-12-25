@@ -1729,10 +1729,14 @@ struct FairGroupSearch {
         perform: { (_action: OwnAction, _model: inout Model) throws -> SwiftTLA.TLAValue.BooleanLiteralType in
             switch _action {
             case .`findFairGroups`:
-                try perform(_action, on: &_model)
+                try SwiftTLA._pickInPlace({
+                        try perform(_action, on: &_model)
+                    })
                 return true
             case .`judgeNext`:
-                try perform(_action, on: &_model)
+                try SwiftTLA._pickInPlace({
+                        try perform(_action, on: &_model)
+                    })
                 return true
             }
         },
@@ -1887,14 +1891,18 @@ struct FairGroupSearch {
                 guard OwnMachine._admits(_own, on: self) else {
                     return false
                 }
-                try _SwiftTLASystem.perform(_own, on: &self)
+                try SwiftTLA._pickInPlace({
+                        try _SwiftTLASystem.perform(_own, on: &self)
+                    })
                 return true
             }
             if case .`_input_judgeNext`(let _own) = _input {
                 guard OwnMachine._admits(_own, on: self) else {
                     return false
                 }
-                try _SwiftTLASystem.perform(_own, on: &self)
+                try SwiftTLA._pickInPlace({
+                        try _SwiftTLASystem.perform(_own, on: &self)
+                    })
                 return true
             }
             return nil
@@ -1970,7 +1978,7 @@ struct FairGroupSearch {
         #else
         let _build = "release"
         #endif
-        return ("2670bb78a6aeff7d7a430ec17e40032726328fbb01a7ab58f1bab464cb69ab5b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("87d52e945eb2206cf3a836b4c0462bde92caa01abfa13c5e6eea369636660672", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
