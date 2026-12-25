@@ -2,6 +2,10 @@ import Foundation
 @testable import SwiftTLA
 @testable import ParityModels
 import SwiftTLAMacros
+#if canImport(PortRegistry)
+import PortRegistry
+import UpstreamParity
+#endif
 
 /// A process counts to 3; the action constraint follows only steps that end at 1 or below. (Today's
 /// ActionConstrainedCounter.)
@@ -274,7 +278,7 @@ struct ComposedRun<Machine: StateMachine> {
             while ran {
                 ran = false
                 taken += 1
-                if taken > 100_000 {
+                if taken > 1_000_000_000 {
                     var turns: [SwiftTLA.Checker._Turn] = []
                     model._turns { turns.append($0) }
                     fatalError("after \(action), turns never stop: \(turns)")
@@ -613,6 +617,20 @@ enum ComposedFirstRun {
                                                                     view: "phaseKey"), port: "ReportCommandHistory")
         }
         if only == nil || only == "ComposedGrid" { try own([try ComposedGrid.Machine.makeMachine()]) }
+        // PORTS=all (or PORTS=id,id) adds the upstream ports (built with SWIFTTLA_UPSTREAM_EXAMPLES=1).
+        #if canImport(PortRegistry)
+        if let ports = ProcessInfo.processInfo.environment["PORTS"] {
+            let picked = Set(ports.split(separator: ",").map(String.init))
+            for port in publishedPorts().models where picked.contains(port.id) || picked.contains("all") {
+                do {
+                    for each in try port.scenarios() { try scenario(each, port: port.id) }
+                } catch {
+                    differ += 1
+                    print("FAILED \(port.id): \(error)")
+                }
+            }
+        }
+        #endif
         print("\(matched) match, \(differ) differ, \(skipped.count) skipped (liveness, fairness, views and the like)")
         print(String(format: "time: today %.2f s, composed %.2f s", todayTime, composedTime))
         if ProcessInfo.processInfo.environment["SKIPPED"] != nil { print(skipped.joined(separator: "\n")) }

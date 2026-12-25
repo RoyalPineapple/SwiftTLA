@@ -526,8 +526,9 @@ struct StrictTally {
                                                  expected: ClaimTable? = nil, composedExpected: ClaimTable? = nil,
                                                  identify: ((Machine, Int) throws -> AnyHashable)? = nil,
                                                  report: (() throws -> CheckReport<Machine>)? = nil,
+                                                 // A state is compared by its hash: equal sets can print their members in different orders.
                                                  fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>]? = nil,
-                                                 describe: (Machine.Snapshot) -> String = { "\($0)" }) throws {
+                                                 describe: (Machine.Snapshot) -> String = { "#\($0.hashValue)" }) throws {
         let today = try todaysTable(machines, checking: checking, budget: budget, report: report, describe: describe)
         let composed = try composedTable(machines, checking: checking, budget: budget, identify: identify,
                                          fairness: fairness, describe: describe)
@@ -555,7 +556,7 @@ struct StrictTally {
             fullMatch += 1
             mark = "matches"
         }
-        guard mark != "matches" || expected != nil else { return }
+        guard mark != "matches" || expected != nil || ProcessInfo.processInfo.environment["VERBOSE"] != nil else { return }
         print("\(mark) \(name)"
             + (expected.map { "\n  by hand:  \($0)" } ?? "")
             + (composedExpected.map { "\n  composed by hand: \($0)" } ?? "")
