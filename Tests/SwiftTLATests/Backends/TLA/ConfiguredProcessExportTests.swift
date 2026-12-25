@@ -1,5 +1,4 @@
 import SwiftTLACompilerSupport
-import ModelRunSupport
 import Testing
 import UpstreamParity
 @testable import SwiftTLA
@@ -27,15 +26,16 @@ struct ConfiguredProcessExportTests {
         #expect(visited.exposesPublicState)
         #expect(model.program.variableTypes[visited.id] == .dictionary(.int, .bool))
 
+        let token = try #require(TLAStateProjection.Token(validating: "visited"))
         for scenario in try RecurringPopulation.scenarios() {
             let members = scenario.configuration.members
-            var machine = ModelRun(RecurringPopulation(members: members))
+            var machine = try RecurringPopulation.Machine.makeMachine(configuration: scenario.configuration)
             var flags = Dictionary(uniqueKeysWithValues: members.map { (TLAValue.int($0), TLAValue.bool(false)) })
-            #expect(machine.formal("visited") == .function(flags))
+            #expect(try machine.formalProjection(of: machine.snapshot).value(for: token) == .function(flags))
             for member in members.sorted() {
                 try machine.step(.toggle(process: member))
                 flags[.int(member)] = .bool(true)
-                #expect(machine.formal("visited") == .function(flags))
+                #expect(try machine.formalProjection(of: machine.snapshot).value(for: token) == .function(flags))
             }
         }
     }

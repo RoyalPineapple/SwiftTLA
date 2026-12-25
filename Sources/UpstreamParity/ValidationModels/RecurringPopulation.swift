@@ -7,7 +7,7 @@ package struct RecurringPopulation {
     private(set) package var value = 0
     private(set) var visited: [Int: Bool]
 
-    package init(members: Set<Int>) {
+    init(members: Set<Int>) {
         self.members = members
         visited = Dictionary(uniqueKeysWithValues: members.map { member in (member, false) })
     }

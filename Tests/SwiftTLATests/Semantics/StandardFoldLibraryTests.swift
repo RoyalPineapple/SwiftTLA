@@ -4,13 +4,12 @@ import SwiftTLAMacros
 import SwiftTLAExport
 import SwiftTLAGateCore
 import SwiftTLAIntegerEncoding
-import ModelRunSupport
 import Testing
 
 struct StandardFoldLibraryTests {
     @Test("The linked fold chooses from the remaining set and evaluates each mapping before descending")
     func checkedFoldOrder() throws {
-        var machine = ModelRun(StandardFoldLibraryModel())
+        var machine = try StandardFoldLibraryModel.Machine.makeMachine()
         try machine.send(.fold)
         #expect(machine.state.total == -35)
         try machine.send(.empty)
@@ -91,7 +90,7 @@ struct StandardFoldLibraryTests {
 
     @Test("Local recursion shadows the member helper and uses its own value argument")
     func preservesLocalFoldShadowing() throws {
-        var machine = ModelRun(LocalFoldShadowModel())
+        var machine = try LocalFoldShadowModel.Machine.makeMachine()
         try machine.send(.fold)
         #expect(machine.state.total == 6)
 
@@ -120,8 +119,8 @@ extension StandardFoldLibraryTests {
     @Test("a fold whose mapping overflows stops the process")
     func overflowingFoldStops() async {
         await #expect(processExitsWith: .failure) {
-            var machine = ModelRun(StandardFoldLibraryModel())
-            _ = try? machine.send(.overflow)
+            var machine = try? StandardFoldLibraryModel.Machine.makeMachine()
+            _ = try? machine?.send(.overflow)
         }
     }
 }
