@@ -72,31 +72,41 @@ enum ComposedOutcome {
 struct ComposedShapeTests {
     /// Each shape runs in a child process of its own, so that a shape that traps fails alone.
     @Test(arguments: composedShapes)
-    func composedShape(_ shape: ComposedCase) async throws {
+    func composedShape(_ shape: ComposedCase) async {
         let expected = shape.gap.map(ComposedOutcome.missing) ?? ComposedOutcome.matches
         let name: String = shape.name
         // Every way the child ends counts as a failure, so the result, and what the child wrote, comes back for a
         // trap too: the child's own outcomes are exit codes that are never 0.
-        let result = try #require(await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
+        let ended = await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
             [name = name as String] in
             exit(try ComposedShapeTests.outcome(of: name))
-        })
+        }
+        guard let result = ended else { return Self.record("\(name) error exit 0") }
+        // Exactly one report line per shape, whatever happened to it: the child's own line, or how it ended.
+        let said = String(decoding: result.standardErrorContent, as: UTF8.self).split(separator: "\n")
+        let last = said.last { $0.contains("Fatal error") || $0.contains("error:") } ?? said.last ?? ""
         switch result.exitStatus {
         case .exitCode(let code):
+            let own = said.last { $0.hasPrefix(name + " ") }
+            Self.record(own.map(String.init) ?? "\(name) error exit \(code): \(last)")
             #expect(code == expected, "\(name): outcome \(code), listed as \(expected)")
         case .signal(let signal):
-            // A child that trapped wrote no line: the report gets its signal and the trap's message.
-            let said = String(decoding: result.standardErrorContent, as: UTF8.self).split(separator: "\n")
-            let message = said.last { $0.contains("Fatal error") || $0.contains("error:") } ?? said.last ?? ""
-            Self.record("\(name) crash signal \(signal): \(message)")
-            Issue.record("\(name) trapped: \(message)")
+            Self.record("\(name) crash signal \(signal): \(last)")
+            Issue.record("\(name) trapped: \(last)")
         @unknown default:
+            Self.record("\(name) ended \(result.exitStatus)")
             Issue.record("\(name) ended with \(result.exitStatus)")
         }
     }
 
-    /// The shape's outcome, with a line on standard error saying what it found, and the same line in the report file
-    /// that `COMPOSED_SHAPES_REPORT` names, when it is set.
+    /// A shape whose Swift the macro refuses has no composer graph either: its line says so, so that the report has
+    /// one line for each of the 195 shapes.
+    @Test(arguments: refusedShapes)
+    func refusedShape(_ shape: RefusedShape) {
+        Self.record("\(shape.name) refused \(shape.gap)")
+    }
+
+    /// The shape's outcome, with a line on standard error saying what it found, which the parent puts in the report.
     static func outcome(of name: String) throws -> CInt {
         let shape = try #require(composedShapes.first { $0.name == name }, "no shape \(name)")
         let line: String
@@ -113,7 +123,6 @@ struct ComposedShapeTests {
             code = same ? ComposedOutcome.matches : ComposedOutcome.differs
         }
         FileHandle.standardError.write(Data((line + "\n").utf8))
-        record(line)
         return code
     }
 
