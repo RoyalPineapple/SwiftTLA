@@ -55,14 +55,13 @@ extension SwiftEmitter {
             let values = action.bindings.indices.map { "_\($0)" }
             let pattern = values.isEmpty ? "" : "(" + values.map { "let " + $0 }.joined(separator: ", ") + ")"
             let arguments = zip(method.labels, values).map { label, value in label.map { "\($0): \(value)" } ?? value }
-            let admits = values.isEmpty ? "" : "guard _admits(_input, on: _model) || SwiftTLA._BeyondCheckedSizes.admitted else { return false }\n"
             var step = "try SwiftTLA._authoredStep(_model.`\(method.name)`(\(arguments.joined(separator: ", "))))"
             // It asks before its first write (`inPlaceSteps`), so the struct it asks about holds the state it started in.
             if asksEnabledness(action.compiledAction) {
                 step = "try SwiftTLA._withAuthoredEnablednessInPlace({ (_action: Action, _start: \(model.typeName)) in "
                     + "try _heldMachine(_start).isEnabled(_action) }) { \(step) }"
             }
-            return "if case .\(action.swiftIdentifier)\(pattern) = _input {\n" + admits + "\(step)\nreturn true\n}"
+            return "if case .\(action.swiftIdentifier)\(pattern) = _input {\n\(step)\nreturn true\n}"
         }
     }
 
@@ -93,7 +92,9 @@ extension SwiftEmitter {
         let admits = model.inputActions.count == model.api.actions.count ? "" : "guard _isInput(_input) else { return false }\n"
         let slowApply = "_heldStep(&_model) { try $0._systemSteps(for: _input) }"
         let direct = inPlaceInputs()
-        let apply = !model.api.actions.isEmpty ? admits + (direct.isEmpty ? "return " + slowApply : """
+        // Checked before the step's closure: read there, the captured `_model` is copied whole.
+        let admitsDirect = "guard _admits(_input, on: _model) || SwiftTLA._BeyondCheckedSizes.admitted else { return false }\n"
+        let apply = !model.api.actions.isEmpty ? admits + (direct.isEmpty ? "return " + slowApply : admitsDirect + """
             let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
                 \(direct.joined(separator: "\n"))
                 return nil

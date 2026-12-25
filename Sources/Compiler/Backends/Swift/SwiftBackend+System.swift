@@ -908,7 +908,7 @@ extension SwiftBackend {
     /// and takes the slow path (`_OwnedHolding`). One function for every holder, so that owned and linked members
     /// write the same call.
     static func inPlaceStepSource(_ system: WiredSystemSyntax.System, host: String, inPlace: Set<String>)
-        -> (take: [String], apply: [String]) {
+        -> (take: [String], apply: [String], admits: [String]) {
         func name(_ identifier: String) -> String { "`" + identifier + "`" }
         let specification = systemSpecificationName
         // Box 0 is the model's own part when it has one; its process turns are not in place yet.
@@ -924,11 +924,14 @@ extension SwiftBackend {
         }
         let apply = (system.own?.actions ?? []).filter(inPlace.contains).map { action in
             let input = name(WiredSystemSyntax.inputCaseName(action))
-            return "if case .\(input)(let _own) = _input {\n"
-                + "guard OwnMachine._admits(_own, on: self) || SwiftTLA._BeyondCheckedSizes.admitted else { return false }\n"
-                + "try \(specification).perform(_own, on: &self)\nreturn true\n}"
+            return "if case .\(input)(let _own) = _input {\ntry \(specification).perform(_own, on: &self)\nreturn true\n}"
         }
-        return (take, apply)
+        // Checked before the step's closure: read inside it, the captured `self` is copied whole on every input.
+        let admits = (system.own?.actions ?? []).filter(inPlace.contains).map { action in
+            "if case .\(name(WiredSystemSyntax.inputCaseName(action)))(let _own) = _input, "
+                + "!OwnMachine._admits(_own, on: self), !SwiftTLA._BeyondCheckedSizes.admitted { return false }"
+        }
+        return (take, apply, admits)
     }
 
     /// The lines of `_turns` that list each box's turns in the state the struct holds, for a model whose turns change
@@ -1022,6 +1025,7 @@ extension SwiftBackend {
         // The model takes no input while one of its members can take a turn, as the system machine refuses it
         // (`SystemMachine.steps`). Whoever runs it keeps to that (`_inputsWaitForIdle`), so the step does not look.
         let apply = cases.apply.isEmpty ? "" : """
+                \(cases.admits.joined(separator: "\n"))
                 // An `if case` for each input that runs in place, so that one for every input leaves no dead `default`.
                 let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
                     \(cases.apply.joined(separator: "\n"))
