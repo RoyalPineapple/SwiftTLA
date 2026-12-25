@@ -109,8 +109,8 @@ package struct LinkedSendCount {
             switch self {
             case .known(let count): String(count)
             case .expression(let text): text
-            // Room no mailbox has, small enough that a holder's count of it does not overflow; a step with it stops.
-            case .unbounded: "SwiftTLA.LinkSlots.uncountable"
+            // Room no mailbox has, small enough that a holder's count of it does not overflow.
+            case .unbounded: "Swift.Int(Swift.Int32.max)"
             }
         }
 
