@@ -1,5 +1,9 @@
 @testable import CheckFixtures
+#if canImport(os)
+import os
+#else
 import Synchronization
+#endif
 import SwiftTLA
 @testable import SwiftTLATesting
 import Testing
@@ -10,7 +14,12 @@ import Testing
 struct StepCallingMemberCheckTests {
     /// Whether the refusal's own words were recorded at the `#check`.
     private final class Refused: Sendable {
+        #if canImport(os)
+        // Mutex needs macOS 15; the package supports older systems.
+        let seen = OSAllocatedUnfairLock(initialState: false)
+        #else
         let seen = Mutex(false)
+        #endif
     }
 
     @Test("The holder whose own step calls its member", arguments: ["desk", "office"])

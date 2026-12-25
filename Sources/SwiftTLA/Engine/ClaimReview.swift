@@ -1898,6 +1898,7 @@ struct ClaimReview {
             -> SwiftTLA.TLAValue.BooleanLiteralType? {
             _model._swiftTLAOwnedTake(_turn)
         }
+
     }
 
     @_documentation(visibility: internal)
@@ -1980,7 +1981,7 @@ struct ClaimReview {
 
     /// Whether the model has the same turns in every state: it holds no copies at any depth.
     @_documentation(visibility: internal)
-    public static let _swiftTLAFixedShape = SwiftTLA._OwnedHolding<_SwiftTLASystem>.hasFixedShape
+    public static let _swiftTLAFixedShape = SwiftTLA._OwnedHolding<_SwiftTLASystem>.hasFixedShape && !ClaimInspection.Machine._takesMemberTurns && !ClaimResolution.Machine._takesMemberTurns
 
     @_documentation(visibility: internal)
     public func _turns<_E: Error>(_ _visit: (_Turn) throws(_E) -> Void) throws(_E) {
@@ -2222,7 +2223,7 @@ struct ClaimReview {
         #else
         let _build = "release"
         #endif
-        return ("19bbddfafebd4a880b2ab1c7f0780b417ac67bc830f86814a811d2422e37d4e6", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self, ClaimResolution.self])
+        return ("a4bd0a291c31e1e4c211031d760f1ccf2fa9c9f39f28b45d0be530a3e8e19402", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self, ClaimResolution.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
