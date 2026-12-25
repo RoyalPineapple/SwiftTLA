@@ -336,7 +336,7 @@ import Testing
             "ClosedRange<String>"),
         (#"private(set) var name = "count: \(1)""#, "A string with interpolation is not in the subset.", #""count: \(1)""#),
         ("private(set) var a = 0\n    static func == (l: M, r: M) -> Bool { true }",
-            "`M` keeps the `==` Swift writes for it; a hand-written one is not in the subset.", "=="),
+            "`M` has a hand-written `==`; remove it and let Swift synthesize it.", "=="),
         ("private(set) var a = 0\n    static func + (l: M, r: M) -> M { l }", "A hand-written operator `+` can replace the standard one the subset reads.", "+"),
     ] as [(String, String, String)])
     func whatIsOutsideTheSubsetIsRefusedWhereItIsWritten(member: String, message: String, place: String) throws {
@@ -380,14 +380,14 @@ import Testing
         ("#if os(Linux)\nfunc max(_ a: Int, _ b: Int) -> Int { a }\n#endif",
             "A function named `max` hides the standard one the subset reads.", "max"),
         ("enum Light: CaseIterable { case red, green\n#if DEBUG\n    static var allCases: [Light] { [.red] }\n#endif\n}",
-            "`Light` keeps the `allCases` Swift writes for it; a hand-written one is not in the subset.", "allCases"),
+            "`Light` has a hand-written `allCases`; remove it and let Swift synthesize it.", "allCases"),
         ("infix operator <>", "A new operator is not in the subset.", "<>"),
         ("func min(_ a: Int, _ b: Int) -> Int { b }", "A function named `min` hides the standard one the subset reads.", "min"),
         ("func + (l: Int, r: Int) -> Int { l }", "A hand-written operator `+` can replace the standard one the subset reads.", "+"),
         ("extension M { static func == (l: M, r: M) -> Bool { true } }",
-            "`M` keeps the `==` Swift writes for it; a hand-written one is not in the subset.", "=="),
+            "`M` has a hand-written `==`; remove it and let Swift synthesize it.", "=="),
         ("enum Light: CaseIterable { case red, green\n    static var allCases: [Light] { [.red] } }",
-            "`Light` keeps the `allCases` Swift writes for it; a hand-written one is not in the subset.", "allCases"),
+            "`Light` has a hand-written `allCases`; remove it and let Swift synthesize it.", "allCases"),
         ("import Foundation", "A file with a model imports only SwiftTLA: `Foundation` can give standard words another meaning.", "Foundation"),
     ] as [(String, String, String)])
     func aFileThatRedefinesAStandardWordIsRefused(declaration: String, message: String, place: String) throws {
