@@ -1,4 +1,5 @@
 import SwiftSyntax
+import SwiftTLACompilerSupport
 
 /// The most messages one step of a holder can say on each of its links, read from the step's method: what the step's
 /// `_sends` reports, so that a step waits for room for all of them before it runs (room first). It counts as the gate
@@ -17,7 +18,8 @@ package struct LinkedSendCount {
         self.links = links
         var helpers: [String: [FunctionDeclSyntax]] = [:]
         for member in model.memberBlock.members {
-            if let function = member.decl.as(FunctionDeclSyntax.self) { helpers[function.name.text, default: []].append(function) }
+            guard let function = member.decl.as(FunctionDeclSyntax.self) else { continue }
+            helpers[function.name.sourceIdentifierName, default: []].append(function)
         }
         self.helpers = helpers
     }
@@ -25,10 +27,8 @@ package struct LinkedSendCount {
     /// The model's `@Action` method of this name, the one a step of the action runs, even when a helper shares its name.
     package static func action(named action: String, in model: StructDeclSyntax) -> FunctionDeclSyntax? {
         let named = model.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }
-            .filter { $0.name.text == action }
-        return named.first { function in
-            function.attributes.contains { $0.as(AttributeSyntax.self)?.attributeName.trimmedDescription == "Action" }
-        } ?? named.first
+            .filter { $0.name.sourceIdentifierName == action }
+        return named.first { StructModelSyntax.attribute(named: "Action", in: $0.attributes) != nil } ?? named.first
     }
 
     /// The helper a call names: by its name, then by its argument labels when two helpers share the name.
@@ -107,12 +107,13 @@ package struct LinkedSendCount {
                 counted[0] = 1
                 return counted
             }
-            if target == "self", let helper = helper(access.declName.baseName.text, labels: labels), depth < 16 {
+            if target == "self", depth < 16,
+               let helper = helper(access.declName.baseName.sourceIdentifierName, labels: labels) {
                 return most(in: helper.body?.statements, depth: depth + 1)
             }
             return none
         }
-        if let name = call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text,
+        if let name = call.calledExpression.as(DeclReferenceExprSyntax.self).map({ $0.baseName.sourceIdentifierName }),
            let helper = helper(name, labels: labels), depth < 16 {
             return most(in: helper.body?.statements, depth: depth + 1)
         }

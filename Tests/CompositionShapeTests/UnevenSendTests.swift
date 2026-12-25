@@ -24,4 +24,16 @@ struct UnevenSendTests {
         let graph = try CompiledShape(ShadowedStepDesk.Machine.self, "ShadowedStepDesk").graph(nil)
         #expect(graph.states.count == 9)
     }
+
+    /// The action is found when its attribute names its module.
+    @Test func actionWithModuleAttributeIsCounted() throws {
+        let graph = try CompiledShape(ModuleAttributeDesk.Machine.self, "ModuleAttributeDesk").graph(nil)
+        #expect(graph.states.count == 9)
+    }
+
+    /// The action is found when its name is in backticks.
+    @Test func actionInBackticksIsCounted() throws {
+        let graph = try CompiledShape(BacktickStepDesk.Machine.self, "BacktickStepDesk").graph(nil)
+        #expect(graph.states.count == 9)
+    }
 }

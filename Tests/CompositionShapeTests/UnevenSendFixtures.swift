@@ -61,3 +61,42 @@ struct ShadowedStepDesk {
         phase += 1
     }
 }
+
+/// The same, with the action's attribute written with its module.
+@TLAModel
+struct ModuleAttributeDesk {
+    @Linked(capacity: 1) var bell = UnevenBell()
+    private(set) var phase = 0
+    private(set) var poked = false
+    @Action mutating func poke() throws {
+        try #when(!poked && phase == 0)
+        poked = true
+        try $bell.send(.ring)
+    }
+    private mutating func step(_ by: Int) {
+        phase += by
+    }
+    @SwiftTLAMacros.Action mutating func step() throws {
+        try #when(phase < 2)
+        if phase == 1 { try $bell.send(.ring) }
+        phase += 1
+    }
+}
+
+/// The same, with the action's name in backticks.
+@TLAModel
+struct BacktickStepDesk {
+    @Linked(capacity: 1) var bell = UnevenBell()
+    private(set) var phase = 0
+    private(set) var poked = false
+    @Action mutating func poke() throws {
+        try #when(!poked && phase == 0)
+        poked = true
+        try $bell.send(.ring)
+    }
+    @Action mutating func `step`() throws {
+        try #when(phase < 2)
+        if phase == 1 { try $bell.send(.ring) }
+        phase += 1
+    }
+}
