@@ -190,7 +190,7 @@ package enum ModelSourceCompiler {
             let program = try Pipeline.typedIR(compilation, types: resolver)
             return (try MacroCompilation(program: program,
                 surface: surface(of: read, declaration: normalized, resolver: resolver, inPlaceSteps: checked.inPlaceSteps,
-                                 stillSteps: checked.stillSteps,
+                                 stillSteps: checked.stillSteps, serviceSteps: Set(checked.serviceSteps.keys),
                                  locate: locate, arms: armLocations(checked.processes, in: model, after: read.parsed.branchLocations,
                                      locate: armLocation))), read, compilation)
         } catch let diagnostic as CompilationDiagnostic {
@@ -261,6 +261,7 @@ package enum ModelSourceCompiler {
     /// The facts the generated Swift takes from the model's source, all read from the parse.
     private static func surface(
         of read: ParsedModel, declaration: some DeclGroupSyntax, resolver: SourceTypeResolver, inPlaceSteps: Set<String>, stillSteps: Set<String>,
+        serviceSteps: Set<String> = [],
         locate: ((Syntax, Syntax) -> String?)?, arms: [Int: String]
     ) -> GeneratedSurface {
         let facts = read.parsed, metadata = read.sourceMetadata
@@ -288,6 +289,7 @@ package enum ModelSourceCompiler {
         surface.authoredStruct = authored.generatedMachineFacts
         surface.authoredStruct?.inPlaceSteps = inPlaceSteps.intersection(authored.actions.map(\.function.name.sourceIdentifierName))
         surface.authoredStruct?.quietSteps = quietMethods(of: declaration)
+        surface.authoredStruct?.serviceSteps = serviceSteps
         surface.authoredStruct?.stillSteps = stillSteps.intersection(
             authored.actions.map(\.function.name.sourceIdentifierName))
         surface.constrainedConfigurationFields = Set(facts.configurationFields.filter(\.hasExplicitDomain).map(\.name))
