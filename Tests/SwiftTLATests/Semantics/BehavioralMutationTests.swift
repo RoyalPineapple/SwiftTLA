@@ -2,6 +2,7 @@ import Foundation
 import SwiftTLA
 import SwiftTLACompiler
 import Testing
+import UpstreamParity
 
 struct BehavioralMutationTests {
     private func replacing(_ original: String, with replacement: String, in source: String, when mutated: Bool) throws -> String {

@@ -116,10 +116,21 @@ public actor MachineActor<Machine: ActorMachine> {
         try await self.init(machine: machine, gateway: nil, using: generator, handler: handler)
     }
 
+    /// Makes the actor as `init(machine:using:handler:)` does, and calls `observer` with every step the actor or a
+    /// `@Linked` member's actor commits, in the order they publish them, under the machine's lock. A checker reads a
+    /// run through it to confirm that each step is one the check took. It is the checker's door, not an app API.
+    @_spi(Checking)
+    public init(machine: Machine, using generator: some RandomNumberGenerator = SystemRandomNumberGenerator(),
+                observing observer: @escaping @Sendable (CommittedStep<Machine>) -> Void,
+                handler: Handler?) async throws where Machine.Gateway == NoServices {
+        try await self.init(machine: machine, gateway: nil, using: generator, observer: observer, handler: handler)
+    }
+
     init(machine: Machine, gateway: (any Sendable)?,
-         using generator: some RandomNumberGenerator = SystemRandomNumberGenerator(), handler: Handler?) async throws {
+         using generator: some RandomNumberGenerator = SystemRandomNumberGenerator(),
+         observer: (@Sendable (CommittedStep<Machine>) -> Void)? = nil, handler: Handler?) async throws {
         var generator = generator
-        let shared = SharedMachine(machine, picker: ChoicePicker(using: &generator))
+        let shared = SharedMachine(machine, picker: ChoicePicker(using: &generator), observer: observer)
         self.shared = shared
         self.handler = handler
         self.gateway = gateway
@@ -212,8 +223,13 @@ public actor MachineActor<Machine: ActorMachine> {
     private func answered(_ answer: any Sendable, at site: String) {
         guard shared.stopReason == nil else { return }
         shared.services.give(answer, at: site)
-        // A step after the first that fails stops the actor; `run` records it.
-        try? run(nil)
+        // A step after the first that fails stops the actor; `run` records it. A reply the check never tried stops it
+        // even before any step is taken: the step that reads it can never be taken.
+        do {
+            try run(nil)
+        } catch let error as ServiceReplyOutsideDomain {
+            _ = shared.stop(error)
+        } catch {}
     }
 
     private func deliver(_ outputs: [Machine.Output], after: Machine) throws {
@@ -273,6 +289,17 @@ actor LinkedMemberActor<Machine: ActorMachine>: SharedMachineDrainer {
     }
 }
 
+/// One step a `MachineActor` or one of its `@Linked` members' actors committed: the machine's complete state before
+/// and after it, and the input when the step took one. The steps of one machine come in the order they were
+/// published, so in that order they are one path from the machine the actor was made with.
+@_spi(Checking)
+public struct CommittedStep<Machine: StateMachine>: Sendable {
+    /// The input the step took; nil for an inside step.
+    public let input: Machine.Action?
+    public let before: Machine.Snapshot
+    public let after: Machine.Snapshot
+}
+
 /// An actor that takes its share of a `SharedMachine`'s steps when asked.
 protocol SharedMachineDrainer: Actor {
     /// Takes the actor's steps until none can run, then tells the machine with `drained()`.
@@ -316,10 +343,13 @@ final class SharedMachine<Machine: ActorMachine>: Sendable {
 
     /// Where every step of the actor and its members' actors gets its random picks.
     let picker: ChoicePicker
+    /// Told each committed step, under the lock, right after it is published. Nil: nobody reads the run.
+    private let observer: (@Sendable (CommittedStep<Machine>) -> Void)?
 
-    init(_ machine: Machine, picker: ChoicePicker) {
+    init(_ machine: Machine, picker: ChoicePicker, observer: (@Sendable (CommittedStep<Machine>) -> Void)? = nil) {
         state = Locked(State(machine: machine))
         self.picker = picker
+        self.observer = observer
     }
 
     /// The actors that take the machine's steps. Each is asked to drain after any other publishes a step.
@@ -346,6 +376,7 @@ final class SharedMachine<Machine: ActorMachine>: Sendable {
             guard state.stopReason == nil, let held = state.held(by: taker) else { return nil }
             var run = picker
             run.held = held
+            let before = observer == nil ? nil : state.machine.snapshot
             let outcome: MachineRun<Machine>.Outcome
             if let input {
                 outcome = try run.input(input, to: state.machine)
@@ -359,6 +390,9 @@ final class SharedMachine<Machine: ActorMachine>: Sendable {
                 case .inPlace:
                     outcome = (machine: state.machine, requests: [])
                 }
+            }
+            if let observer, let before {
+                observer(CommittedStep(input: input, before: before, after: state.machine.snapshot))
             }
             state.updateActors(self)
             var woken: [any SharedMachineDrainer] = Array(state.members.values)

@@ -581,7 +581,8 @@ struct ValidationEvidenceComparisonTests {
             }
         }
         #expect(try compare(unnamed: ["fixture"]) == nil)
-        #expect(throws: ValidationEvidenceComparisonError.invalidEvidence("undeclared TLC action Next()")) {
+        #expect(throws: ValidationEvidenceComparisonError.invalidEvidence(
+            "unnamed TLC action Next in a reference whose case lists no merged actions")) {
             try compare(unnamed: ["other"])
         }
         try tlcGraph(edgeCount: 1, actionName: "Next", actionLocation: location, reverseEdge: true).write(to: reference)
@@ -589,6 +590,104 @@ struct ValidationEvidenceComparisonTests {
         try tlcGraph(edgeCount: 1).write(to: reference)
         #expect(throws: ValidationEvidenceComparisonError.invalidEvidence("named action advance in a reference listed as unnamed")) {
             try compare(unnamed: ["fixture"])
+        }
+    }
+
+    @Test("an unnamed reference whose next-state relation has another name needs exactly that name")
+    func unnamedReferenceWithAnotherNextName() throws {
+        let root = try fixture()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let generated = root.appendingPathComponent("generated.bin")
+        let reference = root.appendingPathComponent("reference.bin")
+        try tlcGraph(edgeCount: 1).write(to: generated)
+        func compare(_ name: String, declared: [String: String]) throws -> String? {
+            let location = "<\(name) line 2, col 1 to line 2, col 10 of module Example>"
+            try tlcGraph(edgeCount: 1, actionName: name, actionLocation: location).write(to: reference)
+            return try PortCatalog.$current.withValue(
+                PortCatalog(unnamedReferenceActions: ["fixture"], referenceNextNames: declared)) {
+                try ValidationEvidenceComparison.compareTLCGraphs(caseID: "fixture",
+                    generated: generated, reference: reference, actions: actions, in: root, maximumGeneratedStates: 2)
+            }
+        }
+        #expect(try compare("HNext", declared: ["fixture": "HNext"]) == nil)
+        #expect(throws: ValidationEvidenceComparisonError.invalidEvidence("named action HNext in a reference listed as unnamed")) {
+            try compare("HNext", declared: [:])
+        }
+        #expect(throws: ValidationEvidenceComparisonError.invalidEvidence("named action Next in a reference listed as unnamed")) {
+            try compare("Next", declared: ["fixture": "HNext"])
+        }
+    }
+
+    // The port steps `advance` from 101 to 202 and `Other` from 202 back to 101; the reference leaves `advance` unnamed.
+    private func mergedComparison(
+        port: Data, reference: Data, merged: Set<String>?, in root: URL
+    ) throws -> String? {
+        let generated = root.appendingPathComponent("generated.bin")
+        let referenceURL = root.appendingPathComponent("reference.bin")
+        try port.write(to: generated)
+        try reference.write(to: referenceURL)
+        return try PortCatalog.$current.withValue(PortCatalog(mergedReferenceActions: merged.map { ["fixture": $0] } ?? [:])) {
+            try ValidationEvidenceComparison.compareTLCGraphs(caseID: "fixture",
+                generated: generated, reference: referenceURL, actions: actions, in: root, maximumGeneratedStates: 2)
+        }
+    }
+
+    private let nextLocation = "<Next line 2, col 1 to line 2, col 10 of module Example>"
+
+    private func portSteps() -> Data {
+        tlcGraph(edgeCount: 1, terminatingStutter: true, terminatingTarget: 101, terminatingName: "Other")
+    }
+
+    @Test("a reference that leaves the listed actions unnamed matches them as Next and the rest by name")
+    func mergedReferenceMatchesListedActions() throws {
+        let root = try fixture()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let reference = tlcGraph(edgeCount: 1, actionName: "Next", actionLocation: nextLocation,
+            terminatingStutter: true, terminatingTarget: 101, terminatingName: "Other")
+        #expect(try mergedComparison(port: portSteps(), reference: reference, merged: ["advance"], in: root) == nil)
+        // The states and their order still have to match.
+        let reversed = tlcGraph(edgeCount: 1, actionName: "Next", actionLocation: nextLocation, reverseEdge: true,
+            terminatingStutter: true, terminatingTarget: 101, terminatingName: "Other")
+        #expect(try mergedComparison(port: portSteps(), reference: reversed, merged: ["advance"], in: root)
+            == "complete labeled edge set")
+        // Without the list, the unnamed edge is an error and not a silent match.
+        #expect(throws: ValidationEvidenceComparisonError.invalidEvidence(
+            "unnamed TLC action Next in a reference whose case lists no merged actions")) {
+            try mergedComparison(port: portSteps(), reference: reference, merged: nil, in: root)
+        }
+    }
+
+    @Test("an unnamed reference edge where the port takes an unlisted action is a wrong label")
+    func mergedReferenceRejectsUnlistedNext() throws {
+        let root = try fixture()
+        defer { try? FileManager.default.removeItem(at: root) }
+        // The reference calls the step back from 202 to 101 `Next`, but the port takes `Other`, which is not listed.
+        let reference = tlcGraph(edgeCount: 1, actionName: "Next", actionLocation: nextLocation,
+            terminatingStutter: true, terminatingTarget: 101, terminatingName: "Next")
+        #expect(try mergedComparison(port: portSteps(), reference: reference, merged: ["advance"], in: root)
+            == "complete labeled edge set")
+    }
+
+    @Test("a listed action that never occurs in the port graph is invalid")
+    func mergedActionMustOccur() throws {
+        let root = try fixture()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let reference = tlcGraph(edgeCount: 1, actionName: "Next", actionLocation: nextLocation)
+        #expect(throws: ValidationEvidenceComparisonError.invalidEvidence("merged action Other never occurs in the port graph")) {
+            try mergedComparison(port: tlcGraph(edgeCount: 1), reference: reference, merged: ["advance", "Other"], in: root)
+        }
+        #expect(throws: ValidationEvidenceComparisonError.invalidEvidence("merged action Missing never occurs in the port graph")) {
+            try mergedComparison(port: tlcGraph(edgeCount: 1), reference: reference, merged: ["advance", "Missing"], in: root)
+        }
+    }
+
+    @Test("TLC naming a listed action is invalid")
+    func mergedActionMustBeUnnamed() throws {
+        let root = try fixture()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let reference = tlcGraph(edgeCount: 1, terminatingStutter: true, terminatingTarget: 101, terminatingName: "Other")
+        #expect(throws: ValidationEvidenceComparisonError.invalidEvidence("TLC names merged action advance as advance")) {
+            try mergedComparison(port: portSteps(), reference: reference, merged: ["advance"], in: root)
         }
     }
 

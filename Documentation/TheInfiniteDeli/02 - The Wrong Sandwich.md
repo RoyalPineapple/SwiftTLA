@@ -16,6 +16,33 @@ That is what Swift promises. The deli and the kitchen never write the same memor
 
 Swift does not promise anything about the order in which their messages arrive. Actors stop data races, not race conditions. This chapter is about the second kind.
 
+Here is the deli as a drawing. Solid arrows are things you do. Dotted arrows are messages that come back later.
+
+```mermaid
+flowchart LR
+    You(["Customer"])
+    subgraph Deli["Deli (no state of its own)"]
+        direction LR
+        subgraph Counter["Counter"]
+            Rack[("rack of buzzers<br/>last back, first out")]
+            Window[("to-go window<br/>bags, slip stapled on")]
+        end
+        subgraph Kitchen["Kitchen (an actor)"]
+            Rail[("order rail<br/>oldest first")]
+            Grill["grill"]
+        end
+    end
+
+    You -- "order(item)" --> Counter
+    Counter -- "accept(number, item)" --> Kitchen
+    Counter -. "buzzer" .-> You
+    Rail --> Grill
+    Kitchen -. "ready(number, ordered, made)" .-> Window
+    Window -. "buzz" .-> You
+    You -- "pickup(buzzer)" --> Window
+    Window -. "sandwich" .-> You
+```
+
 ## A hundred lunches
 
 Here is a kitchen with a [mistake](Sources/02/PileDeli.swift) in it.
