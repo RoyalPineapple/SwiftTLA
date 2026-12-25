@@ -211,18 +211,28 @@ public struct _OwnedTurn: Hashable, Sendable, CustomStringConvertible {
     public let turn: Int
     public let copy: Int?
     public let inner: [_OwnedTurn]
+    /// The turn of a member that is a holder of linked members (`_LinkedModel`), as it lists its own turns
+    /// (`listing`): the member takes it as it is, and its holder counts it by it.
+    public let member: _MemberTurn?
 
     @usableFromInline
-    init(number: Int, box: Int, turn: Int, copy: Int? = nil, inner: [_OwnedTurn] = []) {
+    init(number: Int, box: Int, turn: Int, copy: Int? = nil, inner: [_OwnedTurn] = [], member: _MemberTurn? = nil) {
         self.number = number
         self.box = box
         self.turn = turn
         self.copy = copy
         self.inner = inner
+        self.member = member
+    }
+
+    /// The turn `member` of a holder of linked members, listed `number`th in its state, as it gives its turns to a
+    /// holder of owned members (`SystemSpecification._ownedTurns`).
+    public static func listing(_ member: _MemberTurn, number: Int) -> Self {
+        Self(number: number, box: 0, turn: 0, member: member)
     }
 
     public static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.box == rhs.box && lhs.turn == rhs.turn && lhs.copy == rhs.copy && lhs.inner == rhs.inner
+        lhs.box == rhs.box && lhs.turn == rhs.turn && lhs.copy == rhs.copy && lhs.inner == rhs.inner && lhs.member == rhs.member
     }
 
     public func hash(into hasher: inout Hasher) {
@@ -356,6 +366,8 @@ public func _ownedTurnSaid<Member>(_: Member.Type, _ turn: _OwnedTurn) -> Int {
 private func _turnSaid<Model: _LinkedModel>(_: Model.Type, _ turn: _OwnedTurn) -> Int {
     // A member that holds owned members names its own turn (`inner`); any other numbers it.
     if let inner = turn.inner.first as? Model._Turn { return Model._sends(inner)[0] }
+    // A holder of linked members names its own turn (`_OwnedTurn.listing`).
+    if let listed = turn.inner.first?.member?.turn as? Model._Turn { return Model._sends(listed)[0] }
     if let number = turn.turn as? Model._Turn { return Model._sends(number)[0] }
     return _unboundedSaid
 }

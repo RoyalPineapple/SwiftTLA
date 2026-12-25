@@ -749,6 +749,20 @@ extension SwiftBackend {
                     -> SwiftTLA.TLAValue.BooleanLiteralType? {
                     _model._swiftTLAOwnedTake(_turn)
                 }
+                """ : system.holdsOnlyLinked && system.members.contains(where: { !$0.isLinked }) ? """
+                // Held by a model of owned members, it lists its own turns (`_LinkedModel._turns`), which change from
+                // state to state as its copies come, and takes them in place.
+                @_documentation(visibility: internal)
+                public static func _ownedTurns(of _model: Model) -> [SwiftTLA._OwnedTurn]? {
+                    var _listed: [SwiftTLA._OwnedTurn] = []
+                    SwiftTLA._memberTurns(_model) { _listed.append(.listing($0, number: _listed.count + 1)) }
+                    return _listed
+                }
+                @_documentation(visibility: internal)
+                public static func _ownedTake(_ _turn: SwiftTLA._OwnedTurn, on _model: inout Model)
+                    -> SwiftTLA.TLAValue.BooleanLiteralType? {
+                    _turn.member.map { SwiftTLA._memberTake($0, on: &_model) }
+                }
                 """ : "")
         }
         """
