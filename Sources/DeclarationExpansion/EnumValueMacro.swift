@@ -35,7 +35,7 @@ extension FiniteEnumExpansion {
         })
         // Every finite enum is a formal collection element: its cases are distinct formal values, so
         // its identity is its case index.
-        let inheritedNames = SourceDeclarationTypes.inheritedTypeNames(in: declaration.inheritanceClause)
+        let inheritedNames = SourceDeclarationTypes.inheritedTypeNames(of: enumDeclaration)
         let declaresIdentity = inheritedNames.contains("FormalCollectionElement")
             || SourceDeclarationTypes.infersFiniteEnumConformance(inheritedNames)
         // Static stored properties are unavailable in generic types; the formal identity of such an
@@ -94,7 +94,7 @@ extension FiniteEnumExpansion {
                 """
             ]
         }
-        let inherited = SourceDeclarationTypes.inheritedTypeNames(in: declaration.inheritanceClause)
+        let inherited = SourceDeclarationTypes.inheritedTypeNames(of: enumDeclaration)
         if SourceDeclarationTypes.isModelValueEnum(inherited) {
             let elements = enumDeclaration.memberBlock.members.compactMap { $0.decl.as(EnumCaseDeclSyntax.self) }
                 .flatMap { declaration in declaration.elements.map { (element: $0, declaration: declaration) } }
@@ -141,14 +141,18 @@ extension FiniteEnumExpansion {
         conformingTo protocols: [TypeSyntax],
         in context: some MacroExpansionContext
     ) throws -> [ExtensionDeclSyntax] {
-        guard SourceDeclarationTypes.infersFiniteEnumConformance(
-            SourceDeclarationTypes.inheritedTypeNames(in: declaration.inheritanceClause)
-        ) else { return [] }
-        let inherited = SourceDeclarationTypes.inheritedTypeNames(in: declaration.inheritanceClause)
+        guard let enumeration = declaration.as(EnumDeclSyntax.self) else { return [] }
+        let inherited = SourceDeclarationTypes.inheritedTypeNames(of: enumeration)
+        guard SourceDeclarationTypes.infersFiniteEnumConformance(inherited) else { return [] }
         let missing = Set(protocols.map { $0.trimmedDescription.components(separatedBy: ".").last ?? "" })
-        let conformances = ["FiniteTLAValueDomain", "FormalCollectionElement", "_ModelValueEnum"]
+        var conformances = ["FiniteTLAValueDomain", "FormalCollectionElement", "_ModelValueEnum"]
             .filter { missing.contains($0) && ($0 != "_ModelValueEnum" || SourceDeclarationTypes.isModelValueEnum(inherited)) }
             .map { "SwiftTLA.\($0)" }
+        // A plain enum that does not say `CaseIterable` gets it here, where Swift derives it.
+        let written = SourceDeclarationTypes.inheritedTypeNames(in: enumeration.inheritanceClause)
+        if missing.contains("CaseIterable"), !written.contains("CaseIterable") {
+            conformances.insert("Swift.CaseIterable", at: 0)
+        }
         guard !conformances.isEmpty else { return [] }
         return [try ExtensionDeclSyntax("extension \(type): \(raw: conformances.joined(separator: ", ")) {}")]
     }

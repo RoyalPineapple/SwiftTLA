@@ -69,7 +69,7 @@ package struct MultiPaxosSMRModel {
 
     @TLAName("msgs") private(set) package var messages: Set<Message> = Set<Message>()
     private(set) package var node: TotalMap<Atom, Node>
-    private(set) package var pending: [Atom] = [Atom.w1, Atom.r1]
+    private(set) package var pending: [Atom]
     private(set) package var observed: [Event] = [Event]()
 
     init(replicas: Set<Atom>, writes: Set<Atom>, reads: Set<Atom>, maxBallot: Int) {
@@ -77,10 +77,19 @@ package struct MultiPaxosSMRModel {
         self.writes = writes
         self.reads = reads
         self.maxBallot = maxBallot
+        pending = Self.listing(writes) + Self.listing(reads)
         node = TotalMap(keys: replicas, repeating: Node(leader: Value.noLeader, kvalue: Value.noValue, commitUpTo: 0,
             balPrepared: 0, balMaxKnown: 0,
             insts: Array(repeating: Slot(status: .empty, cmd: Value.noValue, voted: Vote(bal: 0, cmd: Value.noValue)),
                 count: writes.union(reads).count)))
+    }
+
+    // Upstream's InitPending is the writes in some order followed by the reads in some order, each chosen by
+    // `CHOOSE s \in [1..Cardinality(S) -> S] : Range(s) = S`; its comment says any order serves (W.L.O.G.).
+    // The published configuration has one write and one read, so the only answer is <<w1, r1>>. For larger sets
+    // the port lists each set in `Atom` declaration order.
+    private static func listing(_ commands: Set<Atom>) -> [Atom] {
+        Atom.allCases.filter { command in commands.contains(command) }
     }
 
     private var commands: Set<Atom> { writes.union(reads) }

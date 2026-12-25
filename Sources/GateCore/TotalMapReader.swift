@@ -32,7 +32,7 @@ extension ExprReader {
             args.removeFirst()
         } else {
             guard case .enumeration(let key)? = types?.key, enums[key.name]?.isCaseIterable == true, !key.tagged else {
-                throw refuse(call, "Give the keys with `TotalMap(keys: ...)` or use a `CaseIterable` enum as the key type.")
+                throw refuse(call, "Give the keys with `TotalMap(keys: ...)` or use an enum without payloads as the key type.")
             }
             keys = try apply(.arrayElements, [.allCases(key, at: at)], call, at)
         }
