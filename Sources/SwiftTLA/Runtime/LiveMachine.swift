@@ -181,12 +181,6 @@ struct MachineRun<Machine: LiveMachine> {
                     services.taken(number + 1)
                     order = SystemScheduling.afterRunning(position, in: order)
                     taken += 1
-                    unasked += 1
-                    inPlace.count += 1
-                    if inPlace.count == inPlace.checkpoint {
-                        if machine.snapshot == inPlace.mark { askEachTurn = true }
-                        inPlace = (count: 0, checkpoint: inPlace.checkpoint * 2, mark: machine.snapshot)
-                    }
                     return (number: position, taken: .inPlace)
                 case _?:
                     continue
@@ -262,7 +256,6 @@ struct MachineRun<Machine: LiveMachine> {
         case (_, .handOver(let order, let taken)?):
             run.order = order
             run.taken = taken
-            run.unasked = taken
             step = try run.take(&machine)?.taken
         case (let input?, _):
             step = try run.inputWhenQuiet(input, to: &machine, committed: &committed, deliver: deliver)
