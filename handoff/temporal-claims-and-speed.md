@@ -15,22 +15,18 @@ Repo: github.com/RoyalPineapple/SwiftTLA. Swift 6.4.3.
 - Planted cases agree with TLC (soundness/tools/tla2tools.jar in the project files, not the repo).
 - Engine-models gate (`swift build --target SwiftTLAEngineModels`) passed on the models in 75c6d929a.
 
-## Not tested at 75c6d929a
-- The regeneration was stopped after round 1, so the fixed point is not confirmed.
-- Strict was last run on the commit before the planLoop fix. It showed 11 loop claims as undecided, caused by a guard that read the loop's group before it was set. The fix is in 75c6d929a but has not been run.
-- In-place (DIRECT=1) strict and callgrind have not been run with the new edge entry.
+## Tested at 75c6d929a (25 Dec)
+- Engine regenerates unchanged (fixed point on round 1); engine-models gate passes.
+- Strict, generated and DIRECT=1: 73 match / 22 decide more / 4 undecided / 0 differ. PlantedViewLabel UNDECIDED, PlantedFirstFindingPastLimit DECIDES MORE, PlantedConstrainedRefinement matches TLC.
+- Callgrind, release, ComposedGrid, same binary: composed DIRECT 4.22 billion instructions, today 2.35 billion. The engine thread measured 4.75 billion before the edge work. Where it goes now: Checker `_apply` 29% and `_take` 22% (the generated engine steps). The edge loop itself is small.
+- Not yet: rerun of the reviewer's random corpus.
 
 ## Next step
 ```
 export PATH=/opt/swift/swift-6.4.3-RELEASE-ubuntu24.04/usr/bin:$PATH
-scripts/generate-engine-machines.sh            # expect "fixed point"; commit any diff
-swift build --target SwiftTLAEngineModels      # the gate
-swift build --product composed-scratch
-STRICT=1 .build/out/Products/Debug-linux-x86_64/composed-scratch            # expect 0 differ
-DIRECT=1 STRICT=1 .build/out/Products/Debug-linux-x86_64/composed-scratch   # same
+# Done at 75c6d929a: regenerate (fixed point), gate, strict both ways (0 differ).
 ```
-- Expect PlantedViewLabel = UNDECIDED and PlantedFirstFindingPastLimit = DECIDES MORE.
-- Then measure the speed in release:
+- Measure the speed in release:
   ```
   swift build -c release -Xswiftc -enable-testing --product composed-scratch
   SPREAD=1 ONLY=ComposedGrid REPS=1 SIDE=composed DIRECT=1 valgrind --tool=callgrind <binary>

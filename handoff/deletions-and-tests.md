@@ -1,8 +1,8 @@
 # Handoff: moving tests off the generated `.Machine` API, and the deletions
 
 ## Where the work is
-- Branch `claude/project-thread-n0v5t2-test-runs`, head `fedea7f34`. Draft PR 709, based on `claude/project-thread-o53tkt-shapes`. Its merge base with that branch is `43915d578`.
-- **Trap:** the head is NOT confirmed to build. The last full build failed on `StandardFoldLibraryTests`. That file has since been reverted to the machine, and no build has run since. Build first.
+- Branch `claude/project-thread-n0v5t2-test-runs`, head `cd26adf15`. Draft PR 709, based on `claude/project-thread-o53tkt-shapes`. Its merge base with that branch is `43915d578`.
+- Status at `cd26adf15`: the full build is clean on Linux, and every changed test file passes (129 + 32 tests). PR 709 has been handed to "Merge the open pull requests".
 - Build on Linux:
   `export PATH=/opt/swift/swift-6.4.3-RELEASE-ubuntu24.04/usr/bin:$PATH; swift build --build-tests`
   - A full build takes about 80 minutes.
@@ -56,7 +56,7 @@ Groups and counts are in `/mnt/project-files/cleanup/test-files.md`. Block lists
 
 ## Traps
 - Converting a test can change what it tests. The old machine starts from the compiled formula, not from the author's init. Two cases so far:
-  - `SequenceMapping` traps on `1...0` in the author's own init. The new test `ChildProcessCheckTests.trappingInit` expects `#check` to report a crash "building the initial states". On today's checker it probably fails, because the old machine starts anyway. It has not been run yet. If it fails, it shows that bug; fix the checker, never the test.
+  - `SequenceMapping` traps on `1...0` in the author's own init. The new test `ChildProcessCheckTests.trappingInit` expects `#check` to report a crash "building the initial states". It confirmed the bug: today's check says held. The test sits inside an outer `withKnownIssue`; remove that wrapper when the struct's init builds the start.
   - `ModelRun.send` had to run the model's own steps after the input to match the old machine.
 - Never disable or skip a test to get green. Delete a test only when it covers code that is itself being deleted.
 - Commit identity: `RoyalPineapple <219578+RoyalPineapple@users.noreply.github.com>`.

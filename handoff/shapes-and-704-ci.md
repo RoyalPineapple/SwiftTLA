@@ -2,7 +2,7 @@
 
 ## Branches and commits
 - **PR 704** (first merge to main: "the author's struct is the state"): branch `claude/project-thread-hvng2x`.
-  Head after the poll fix: `776aa999`. Earlier fixes on it: `9029c16d` (accessory demo macro conformances), `699ad4bd`
+  Head: `d0887cd0` (a refused `send` no longer runs inside steps unless only the busy rule refuses it; Deli Chapter02 earlyPickup). Earlier fixes on it: `9029c16d` (accessory demo macro conformances), `699ad4bd`
   (Deli chapters 2-4 MenuModel conformances), `fe94cf1e` (Deli chapter 4 queueing), `776aa999` (service poll).
 - **Shapes line**: `claude/project-thread-o53tkt-shapes`, head `66c82c9e` (PR 708 merged: the gate test no longer reads
   the deleted `Tests/CompositionShapeTests/Refused` folder).
@@ -13,7 +13,7 @@
 - Fixed and pushed: demos/apple examples (AccessoryResetPair), Deli chapter 4, `EveryInputLeadsToIdleTests.pollAsksAgain`
   (`MachineRun.take` in `Sources/SwiftTLA/Runtime/LiveMachine.swift` dropped a turn that read a service reply and
   changed nothing, so a polling process asked once and waited for ever). SwiftTLATestingTests: 322 pass on Linux.
-- In progress (local, not yet pushed when written; check the branch log): `checkReport` is now behind
+- Done by the PR owner in `da5f3fd5` (CI still showed gate-plugin failures for some outside clients after it): `checkReport` is now behind
   `@_spi(Checking)`, so test clients built from source strings need `@_spi(Checking) import SwiftTLA`. Files:
   AuthoredBranchWitness, NativeCounterReport, NestedWiredModel, PendingDeliveriesAndIdle, PrimitiveTypeOwnership,
   ProcessClientBoundary, WiredSystem, InvariantQuery tests (all in `Tests/SwiftTLATests`).
@@ -39,6 +39,14 @@
 - Column 2 is the strict verdict (labels and copy ids); `loose=` is the older unlabelled one.
 - Latest at shapes `2ff6df6c`: 157/195 loose, 154 strict; 15 crash and 18 missing (owned copies: the bundle above
   targets them), 5 differ (export bug; the idle guard being built on the shared-protocol line fixes them).
+
+## Gate gaps to fix after 704 (tests assert today's refusal and say it is a gap)
+- A plain `async` method beside a process (`public func label() async -> String`) is refused as a procedure
+  ("A procedure is a `private func name() async throws`"). Test: ProcessClientBoundaryTests.ordinaryAsyncMethodIsRefused.
+- A model's own enum named after a standard type (`enum Int: Swift.Int`, with `Swift.`-qualified fields) is not read
+  by the gate ("An enum is plain, `Int` or `String` here"). Test: PrimitiveTypeOwnershipTests.nominalNamesAndQualifiedPrimitives.
+- Refused on purpose, not a gap: a model's own `typealias Int` (message now ends "give the alias a name of its own").
+- Main's gate refuses all three too, so 704 is not a regression for packages with the gate plugin.
 
 ## Waiting (do not start until told)
 - Shape report on the owned-copy bundle.

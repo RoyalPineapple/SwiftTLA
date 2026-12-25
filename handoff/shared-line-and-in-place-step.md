@@ -56,3 +56,9 @@ These go in the second merge, together with deleting the system machine.
 - Infinite Deli: chapter 4 now builds, but its test `earlyPickup()` fails (`Documentation/TheInfiniteDeli/Sources/04/Service.swift:14, 22, 25`):
   an early pickup is no longer refused and changes the deli. The test still expects the old refusal, but fe94cf1e
   queues buzzers at the window. Update the test or the model to match that change.
+- Ordinary suite on a06ca1f5: da5f3fd5 fixed every `checkReport` failure and the clients with members in
+  NestedWired, SystemInvariantQuery and PendingDeliveries. Five tests still fail with "The macro cannot judge this model
+  alone": WiredSystemTests:152 and :260, ProcessClientBoundaryTests:52, PrimitiveTypeOwnershipTests:64 and :113. For
+  these, `gateRecord` got no record, so `swifttla-export` either refused the client or failed. Next: make `gateRecord`
+  return the exporter's output, run one of these tests, and read why. A test that expects a refusal must keep building
+  without the record.

@@ -1,6 +1,6 @@
 # Handoff: Infinite Deli chapter 4, Swift and TLC disagree on the state count
 
-Status (25 Dec, ~09:40 UTC): cause found. The main-branch run of the small model is below. The ruling belongs to the soundness thread. PR 704 waits on it.
+Status (25 Dec, ~09:55 UTC): cause found, and PR 704 introduced it. The ruling belongs to the soundness thread. PR 704 waits on it.
 
 ## What differs
 Branch `claude/project-thread-hvng2x` at fe94cf1e, chapter `Documentation/TheInfiniteDeli/Sources/04`, check `#check(Street.self, configuration: .init(menu: [.reuben]), copies: [\.customers: 2])`.
@@ -19,6 +19,9 @@ A linked member's action whose branches send different numbers of messages. In `
 - Hand count, room for the most checked first: 10 states.
 - Swift on the shared branch: 11. TLC on the export: 10.
 - Files: project folder `soundness/deli-ch4-1200/small/`.
+
+## On main (98798ab4)
+Swift counts 11 and TLC counts 11. Main's export checks room per send, so it agrees with the checker. On the shared branch, commit 531d8222 ("Gate: room checked before the step") changed the export to room-for-the-most-first. The Swift checker wasn't changed to match. So PR 704 introduced the disagreement.
 
 ## Which side matches the app
 The runtime's linked actor checks `hasRoom(most)` before a step (`Sources/SwiftTLA/Runtime/Links/LinkedActor.swift`, "room for the most the step may send"). So the app refuses a quiet press while the bell's mailbox is full. The export matches the app. The Swift checker allows steps the app never takes, so it over-approximates. That's within "the checker can do a bit more", but it breaks agreement with TLC, and a `@Reachable` witness could be one the app can't follow.

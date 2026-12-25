@@ -56,3 +56,10 @@ Merge small and often: finished work doesn't wait for unrelated work.
 - Builders don't review their own work.
 - Don't run jobs on the owner's Mac until the owner says so. Use CI or Linux.
 - Never put a work email address in anything public. Commit as 219578+RoyalPineapple@users.noreply.github.com.
+
+## The compiler: the bar (owner, 25 Dec 10:52 UTC)
+
+The compiler stays ordinary Swift for now; only the runtime and the checker become models. The owner's bar for it: "good idiomatic clean clear well documented swift that would be instantly recognizable to anyone whos built a compiler before".
+
+- Every change to the compiler meets this bar from now on.
+- Order for the cleanup: first delete the macro's older reader and the paths only gate-refused models use, so the gate is the one reader. Then name the passes in the usual order (parse, resolve names, check types, lower, emit), document each one, and have a fresh reader explain it back from the source alone.

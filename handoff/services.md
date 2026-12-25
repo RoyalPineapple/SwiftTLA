@@ -24,8 +24,9 @@ The repo is RoyalPineapple/SwiftTLA. The thread that owns this work is "Design t
 - Test: `Tests/GenericModelFixtures/BellDriverFixtures.swift` and `Tests/GenericModelTests/BellDriverTests.swift`.
   - The check must still find the 12 states counted by hand.
   - The app's `OldestFirst` scheduler must be asked `[[1], [2]]`.
+- Results at this head: SwiftTLA and TLC both find 12 states on BellDriver (hand count 12). GenericModelTests 6/6, SwiftTLAGateTests 597 pass on Linux.
 - Open:
-  - The build was not yet seen green when this note was written.
+
   - Compare with TLC on the export:
     `java -cp .build/finite-graph-tools/downloads/stock-tlc/tla2tools.jar tlc2.TLC -config BellDriver.cfg BellDriver.tla`
     in `.build/plugins/outputs/.../GenericModelFixtures/destination/SwiftTLAGate/Exported/`. The expected count is 12 states.

@@ -2,7 +2,7 @@
 
 Rule being enforced: a running app may only take steps its `#check` also takes (the checker may take more).
 
-## 1. Assert work: PR 689, branch `claude/project-thread-v42a2q`, head 9b039a94
+## 1. Assert work: branch `claude/project-thread-v42a2q`, head 9b039a94 (PR 689 was closed unmerged on 25 Dec 10:55 UTC; the branch keeps the work)
 - Base line: `claude/project-thread-hvng2x` (merged in up to shared 2ed36a4 at 1690e2a).
 - What it does: `assert` is a `ModelDefinition` member. Under a check it records the failure (`_AuthoredAssertions`,
   `.assertionFailed`); in an app (`_AuthoredAssertions.live`) a false assert traps. isEnabled answers in place.

@@ -129,3 +129,65 @@ FINITE_GRAPH_TOOL_ROOT=$PWD/.build/finite-graph-tools swift test --skip-build --
     2. A type-parameter member emitted as `model._turns` / `model._take` / `model._apply`.
     3. The gate: a `<Model: LinkedModel>` parameter, the member found from the typealias argument instead of an initializer (ModelReader ~226 needs `Model()` today), and `model.take(x)` read as the member's inputs.
     4. `#check(BellDriver.self)` with `typealias BellDriver = Driver<FadingBell>`, compared with TLC.
+- 25 Dec ~10:20 UTC, branch claude/project-thread-zkwr8r-driver:
+  - `751755dbf`: the gate accepts `<Model: LinkedModel>` (Gate+KeyParameters `typeParameters`, `ModelHeader.modelParameters`). Such a model is skipped in the standalone read; it is to be read where a holder names the type.
+  - Same commit, in the library: `public typealias LinkedModel = _LinkedComposable` (one line, easy to rename) and `_LinkedModel.take(_:)`, which applies an input in place or throws Refused.
+  - `8c8df5b60`: the macro's direct emission for holders of type-parameter members, in Sources/ModelExpansion/SlotHolderExpansion.swift, hooked early in ModelExpansion (members, extensions, member attributes).
+    - It supports `@Owned` slot members, stored fields, `@Action`s, and one static `@Process` with `while true { try await step() ... }`. Anything else is refused at the line.
+    - Member outputs trap for now.
+    - Test: `AuthoredDriver<FadingBell>` (Tests/GenericModelFixtures/AuthoredDriverFixtures.swift) through LinkedComposition gives 12 states, with the same edge count as the hand-written Driver.
+  - Gaps:
+    - No judged gate record for a slot holder: the macro skips `_swiftTLANeedsTheSwiftTLAGatePlugin`.
+    - `_linkedFormal` for plain fields is a string description. That is fine for the composer, but it is not a TLA+ export.
+    - The inbox is a plain array, not `Mailbox`, because `Mailbox` needs `TLAKey` messages.
+    - Not yet built with `-warnings-as-errors`.
+  - Next:
+    1. Gate: read the model at `typealias BellDriver = AuthoredDriver<FadingBell>`. That means a slot member found from the type argument, `model.take(x)` read as the member's inputs, and an export.
+    2. TLC on that export.
+    3. Run it in today's app.
+    4. Extend the direct emission to owned holders, deleting `linkedModelSource`/`_OwnedHolding` kind by kind.
+  - `253d63c87`: AuthoredDriver<FadingBell> runs on a LinkedActor (AuthoredDriverRunTests, 100 runs, end state rings 1 faded 1 inbox empty).
+- Gate plan for the Driver (not started; this is the next piece):
+  - Trigger: `typealias BellDriver = AuthoredDriver<FadingBell>`. Gate.swift reads the generic declaration with `typeArguments` for keys plus new `modelArguments: [slot: MemberModel]`, and exports it under the alias name. No `#check`: it is checked as linked holders are today, by a composer graph against the TLC graph of the export (OneModelProtocolTests style).
+  - ModelReader ~226: an `@Owned var model: Model` with no initializer, whose type is a slot, is the argument's member, starting at its `init()`.
+  - `Model._Input` as a ModelType: a synthesized `.enumeration` with one case per member action and the action's parameters as payloads.
+  - `try model.take(e)` desugars in the gate to `switch e { case .ring: try model.ring() ... }`, the existing member action call, so the checks-before-writes rule and the export come for free.
+  - Then compare the Driver's composer graph with TLC on BellDriver.tla. Delete the hand-written `BellDriver` fixture once the alias export matches.
+- 25 Dec ~10:50 UTC, `7e0977c14`: the gate reads the Driver at `typealias DrivenBell = AuthoredDriver<FadingBell>` and exports DrivenBell.tla.
+  - What changed:
+    - Gate.swift reads aliases after the main loop.
+    - `ModelReader.modelArguments`.
+    - `Model._Input` is an alias for the member's inputs.
+    - An action parameter of that type has a domain of every payload-free case. Payloads are refused for now.
+    - `MemberReader.take` desugars `model.take(e)` into isCase branches over the member's actions.
+    - `Record(alias, of:)`.
+  - TLC on DrivenBell: 8 distinct states. The composer on the macro's AuthoredDriver: 8. Only the counts are compared, not the graphs.
+  - SEMANTICS FINDING, needs a ruling:
+    - The gate reads every owned holder with "inputs wait until no member turn can run" (`~ENABLED model_fade` on `send`). So DrivenBell has 8 states, not BellDriver's 12: a ring is never sent while the bell fades.
+    - I made the macro's driver agree (`_inputsWaitForIdle = true`).
+    - For a runtime Driver, the design wanted senders to put messages at any time and delivery to happen when quiet. Today's owned rule gives the opposite: senders wait and delivery happens at any time. Decide before the Driver is used for real.
+  - CHECK_DEADLOCK TRUE finds a real deadlock in DrivenBell: a third ring sits in the inbox forever because the bell refuses it. That is the "front is accepted" invariant from the spelling pick.
+  - Not done:
+    - Full gate suite run (KeyTypeParameterTests and others).
+    - A graph comparison, beyond counts.
+    - The scheduler service. Its reply now works in BellDriver on claude/service-reply-from-argument e176a5d2, from "Design the pure and impure boundary"; see handoff/services.md.
+- 25 Dec ~10:10 UTC. The coordinator ruled for (a), tied to who runs the member's turns.
+  - Built: `f9af9c95c` on `...-driver`. Then the shared-line version on NEW branch `claude/project-thread-zkwr8r-driver-picks`, head `949842cae`. That branch is claude/actor-picks with the driver branch merged in; it had one conflict, in SwiftEmitter+Machine.swift's domain code.
+  - The rule, read in one place (`Gate.drivenMembers`, Sources/GateCore/Gate+DrivenMembers.swift):
+    - A member whose turns the holder runs itself, `try model.run(turn)` on a turn of `model.turns`, has no turns of its own.
+    - Gate: such a member's process steps are not holder steps, and `run(t)` is read as isCase branches over the member's process steps (MemberReader.run).
+    - Macro: SlotHolder leaves its turns out of `_turns`, and sets `_inputsWaitForIdle` to false when every member is driven.
+    - Every other member keeps the owned rule.
+    - Library: `_LinkedModel.turns` (= `_turnList`) and `run(_:)`, beside `take(_:)`.
+  - "A LinkedModel member that is never run" is not a compile error, and needs none: a member that is never `run` simply keeps the owned rule, and the library runs its turns. No turn is left unrun.
+  - AuthoredDriver now has two processes: `deliverAll` (deliver) and `work` (runTurn = `#oneOf(model.turns)` + `run`). SlotHolder supports several static process loops.
+  - Results:
+    - TLC on DrivenBell finds 12 states, with no `~ENABLED` on send.
+    - The composer gives TLC's WHOLE graph: 12 states and the same 15 labelled steps (DriverExpansionTests + DrivenBellTLCFixtures, written down from TLC's dot dump).
+    - The stuck third ring is the only state with no step. It is kept as the failing twin, so a frontIsAccepted claim must catch it. That claim still needs a gate primitive `model.accepts(input)`.
+    - The actor run passes, through `_pickInPlace`.
+  - Still open:
+    - The full gate suite has not run on this branch.
+    - Outside review of the rule, which is due before landing.
+    - The scheduler reply (e176a5d2) in place of `#oneOf`.
+    - `turns` lists every process step: `run` refuses one that can't go. For runtime fairness this should become ready turns (`_canTake`).

@@ -11,7 +11,7 @@
 - The gate accepts 195 of 195 composition shapes. Every TLC graph is in `Tests/Fixtures/CompositionShapes`.
 
 ## 3. Owned copies given links in the runtime: merge IN PROGRESS
-- Commit `b48e24f`. Not pushed, so it is not on any branch. "Merge the open pull requests" takes it onto the shapes line. It is in the bundle `copies-hold-members/owned-copies-merge.bundle` (project files). It needs `66c82c9` (the shapes head):
+- Head `96b5077511` (merge `b48e24f` plus fixes). Not pushed, so it is not on any branch. "Merge the open pull requests" takes it onto the shapes line. It is in the bundle `copies-hold-members/owned-copies-merge.bundle` (project files). It needs `66c82c9` (the shapes head):
   `git fetch origin claude/project-thread-o53tkt-shapes && git fetch <bundle> HEAD:owned-copies-merge`
 - It is `57296af` (`claude/project-thread-6vefh7-copies-linked-members`, final) merged into shapes `07d1594`, then shapes `66c82c9` merged on top.
 - How the conflicts were settled:
@@ -30,6 +30,13 @@ Add `plugins: [.plugin(name: "SwiftTLAGate", package: "SwiftTLA")]` to this targ
 ```
 Files that failed: Shapes/T_LC_PLS Shapes/T_LC_PNA Shapes/T_LC_PNN Shapes/T_LC_PNS Shapes/T_LC_POA Shapes/T_LC_PON Shapes/T_LC_POS Shapes/T_O Shapes/T_OC_NLN (plus others: 23 files in all; the build log stops listing them).
 CAUSE FOUND (09:05 UTC): this was my local build, not the merge. My edited `Package.swift` came from the older shapes head, which still listed `Refused` and had no gate plugin on CompositionShapeTests. Rebuilding with the current `Package.swift` (only the line ~257 edit).
+
+Progress at 09:55 UTC: the shape tests build. First run of OneModelProtocolTests: WL_OC_PNN and WL_OC_PON are at 21/27 (TLC 22/31), as expected while the busy guard stays. T_OC_PLA crashed in `LinkedCopyNumbering.ownedCopies` ("A message is said on its own link"): a copy's awaited request was not routed. Fixed in the head commit; rerun pending.
+
+RESULTS at 96b5077 (10:40 UTC), OneModelProtocolTests: 20 of the 27 owned-copy shapes there equal TLC. 7 differ (Swift vs TLC states/edges):
+- WL_OC_PNN 21/27 vs 22/31, WL_OC_PON 21/27 vs 22/31: expected while the busy-receiver guard stays (the other line matched them only without it).
+- WL_OC_PLN 46/73 vs 46/75, WL_OC_PLS 155/347 vs 155/351: edges missing, probably the same busy guard (WL only).
+- T_OC_PLA 110/196 vs 169/398, WO_OC_PLA the same, WL_OC_PLA 155/283 vs 235/567: states missing. The other line matched all three, so the merge lost something on the path where a copy's process awaits an answer. Suspects: the merged send count in SwiftBackend+System (`call != nil || sendsNothing ? quiet : mostAnyTurn`), or `_turnSaid` checking `turn.member` before `turn.inner`.
 
 ## Next step
 1. Get the full diagnostic for one failing shape. Set `SWIFTTLA_PARITY_TESTS_ONLY=1` and edit `Package.swift` line ~256 locally to keep `CompositionShapeTests` and `SwiftTLAGateTests`. Do not commit that edit. Then:
