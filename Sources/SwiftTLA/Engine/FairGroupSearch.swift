@@ -43,22 +43,25 @@ struct FairGroupSearch {
             }
         }
         typealias Declaration = Output
-        /// The `effects` member of a model. `_requester` marks the model that makes the requests: a member that an
-        /// action of the model holding it calls requests as itself.
-        struct _ModelBinding {
-            private let _requester: SwiftTLA.TLAValue.IntegerLiteralType
-            private let _arriving: [SwiftTLA.TransitionEffectObservation]?
-            init(_requester: SwiftTLA.TLAValue.IntegerLiteralType, arriving: [SwiftTLA.TransitionEffectObservation]?) {
-                self._requester = _requester
-                self._arriving = arriving
+        /// The `outputs` member of a model: what the model said in the current step, in order. A model holding this
+        /// one takes them right after each call into it returns; the machine takes a top model's after each step.
+        struct _ModelBinding: Sendable, SwiftTLA._OutputBinding {
+            var _said: [Output] = []
+            init() {
             }
-            struct _Request {
-                let wasOnlyRequest: SwiftTLA.TLAValue.BooleanLiteralType
+            mutating func `found`(`fair` _arg0: [Set<Int>], `rejected` _arg1: [Set<Int>]) {
+        _said.append(Output.`found`(fair: _arg0, rejected: _arg1))
             }
-            @discardableResult func `found`(`fair` _arg0: [Set<Int>], `rejected` _arg1: [Set<Int>]) -> _Request {
-        let request = SwiftTLA.TransitionEffectObservation(Output.`found`(fair: _arg0, rejected: _arg1), named: "found",
+            static func _observation(_ output: Output) -> SwiftTLA.TransitionEffectObservation {
+                OutputRequests._observation(output)
+            }
+        }
+        /// One output as the checker and the wires carry it.
+        static func _observation(_ output: Output) -> SwiftTLA.TransitionEffectObservation {
+            switch output {
+            case .`found`(fair: let _arg0, rejected: let _arg1):
+        return SwiftTLA.TransitionEffectObservation(Output.`found`(fair: _arg0, rejected: _arg1), named: "found",
             fields: [.init("fair", _arg0), .init("rejected", _arg1)])
-        return _Request(wasOnlyRequest: SwiftTLA._recordAuthoredEffect(request, requester: _requester, arriving: _arriving))
             }
         }
         static func _output(_ request: SwiftTLA.TransitionEffectObservation) throws -> Output {
@@ -68,7 +71,7 @@ struct FairGroupSearch {
             SwiftTLA.TLAValue.StringLiteralType(describing: try _output(request))
         }
         static var _swiftTLAOutputDigest: SwiftTLA.TLAValue.StringLiteralType {
-            "622b17983820261d5c5e1862affcadfceb1bd0799da19d45adc3f7c7116d7782"
+            "1ce712b2485c1cf48133fe056c20a6f363508a3f95c06835f501c8131a767a23"
         }
     }
     enum Phase: String, CaseIterable, Sendable {
@@ -138,9 +141,8 @@ struct FairGroupSearch {
             _splitter = newValue
         }
         _modify {
-            let _start = SwiftTLA._ownedOutputsStart()
             yield &_splitter
-            _swiftTLATakeOutputs_splitter(since: _start)
+            _swiftTLATakeOutputs_splitter()
         }
     }
 
@@ -156,9 +158,8 @@ struct FairGroupSearch {
             _judge = newValue
         }
         _modify {
-            let _start = SwiftTLA._ownedOutputsStart()
             yield &_judge
-            _swiftTLATakeOutputs_judge(since: _start)
+            _swiftTLATakeOutputs_judge()
         }
     }
 
@@ -327,17 +328,30 @@ struct FairGroupSearch {
     private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch step {
         case .action(let action):
-            return SwiftTLA._authoredIsEnabled(action)
+            return SwiftTLA._authoredIsEnabled(action, in: self)
         }
     }
 
     private var outputs: OutputRequests._ModelBinding {
-        let _: OutputRequests.Declaration.Type = Output.self
-        return .init(_requester: _swiftTLARequester, arriving: _swiftTLAArriving)
+        get {
+            _swiftTLAOutputs
+        }
+        _modify {
+            yield &_swiftTLAOutputs
+        }
+    }
+
+    var _swiftTLAOutputs = OutputRequests._ModelBinding()
+
+    @available(*, unavailable, message: "A model with members keeps no outputs in its state, so a claim cannot read them.")
+    var lastOutputs: [Output] {
+        []
     }
 
     var _swiftTLAArriving: [SwiftTLA.TransitionEffectObservation]?
 
+    /// Which box of a model holding this one the model is: 0 except while the holder takes one of its own
+    /// actions (`_systemRequesting`). A trace names the holder's method that took each output by it.
     var _swiftTLARequester: SwiftTLA.TLAValue.IntegerLiteralType = 0
 
     private static func _swiftTLAMembersMakeNoServiceCalls() {
@@ -345,7 +359,7 @@ struct FairGroupSearch {
         _ = GroupJudge._SwiftTLAHoldable.self
     }
 
-    public struct OwnMachine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine {
+    public struct OwnMachine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning {
         public typealias State = FairGroupSearch.State
         public typealias Action = FairGroupSearch.Action
         public typealias Configuration = FairGroupSearch.Configuration
@@ -614,6 +628,8 @@ struct FairGroupSearch {
 
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`findFairGroups`())
+                }, said: {
+                    SwiftTLA._takeSaid(&$0)
                 }, effects: { _next, _effects in
 
                 let candidate = Snapshot(state: State(phase: _next.phase, waiting: _next.waiting, retry: _next.retry, fair: _next.fair, rejected: _next.rejected), _value__swiftTLA_effects_5: _effects)
@@ -639,6 +655,8 @@ struct FairGroupSearch {
 
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`judgeNext`())
+                }, said: {
+                    SwiftTLA._takeSaid(&$0)
                 }, effects: { _next, _effects in
 
                 let candidate = Snapshot(state: State(phase: _next.phase, waiting: _next.waiting, retry: _next.retry, fair: _next.fair, rejected: _next.rejected), _value__swiftTLA_effects_5: _effects)
@@ -720,6 +738,12 @@ struct FairGroupSearch {
         }
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
+        }
+        /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
+        @_documentation(visibility: internal)
+        public static func _admits(_ _input: Action, on _model: FairGroupSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
+
+            return true
         }
         public func successors(for action: Action) throws -> [Self] {
             try SwiftTLA._nativeMap(_successors(for: action)) { execution in
@@ -984,6 +1008,102 @@ struct FairGroupSearch {
             Self(execution: Snapshot(state: State(phase: _model.phase, waiting: _model.waiting, retry: _model.retry, fair: _model.fair, rejected: _model.rejected), _value__swiftTLA_effects_5: []), configuration: configuration)
         }
         @_documentation(visibility: internal)
+        public func _heldLoaded() throws -> FairGroupSearch {
+            try _systemModel()
+        }
+        @_documentation(visibility: internal)
+        public static func _heldTakeOutputs(_ _model: inout FairGroupSearch) -> [Output] {
+            {
+            defer {
+                _model._swiftTLAOutputs._said.removeAll(keepingCapacity: true)
+            }
+            return _model._swiftTLAOutputs._said
+            }()
+        }
+        @_documentation(visibility: internal)
+        public static func _heldSaid(_ _model: FairGroupSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            !_model._swiftTLAOutputs._said.isEmpty
+        }
+        @_documentation(visibility: internal)
+        public mutating func _liveRunHeld(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
+                                          deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            try SwiftTLA._runHeld(&self, input: _action, everyStep: _everyStep, committed: &_committed, deliver: _deliver)
+        }
+        @_documentation(visibility: internal)
+        public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
+            []
+        }
+        @_documentation(visibility: internal)
+        public static func _heldMachine(_ _model: FairGroupSearch) -> Self {
+            Self(execution: Snapshot(state: State(phase: _model.phase, waiting: _model.waiting, retry: _model.retry, fair: _model.fair, rejected: _model.rejected), _value__swiftTLA_effects_5: _model._swiftTLAOutputs._said.map(type(of: _model._swiftTLAOutputs)._observation)), configuration: Configuration(nodeCount: _model.`nodeCount`, offsets: _model.`offsets`, targets: _model.`targets`, conditionCount: _model.`conditionCount`, strong: _model.`strong`, takes: _model.`takes`, enabled: _model.`enabled`))
+        }
+        @_documentation(visibility: internal)
+        public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout FairGroupSearch)
+            -> SwiftTLA.TLAValue.BooleanLiteralType {
+            false
+        }
+        @_documentation(visibility: internal)
+        public static func _heldApply(_ _input: Action, on _model: inout FairGroupSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
+            if case .findFairGroups = _input {
+                try SwiftTLA._authoredStep(_model.`findFairGroups`())
+                return true
+            }
+            if case .judgeNext = _input {
+                try SwiftTLA._authoredStep(_model.`judgeNext`())
+                return true
+            }
+            return nil
+            }
+            if let _ran {
+                return _ran
+            }
+            return _heldStep(&_model) {
+                try $0._systemSteps(for: _input)
+            }
+        }
+        @_documentation(visibility: internal)
+        public static func _heldIsQuiet(_ _model: FairGroupSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _machine = _heldMachine(_model)
+            for _turn in _heldTurns where (try? _machine._systemInsideSteps(_turn).contains {
+                SwiftTLA._isMove(changed: $0.member.snapshot != _machine.snapshot, said: !$0.requests.isEmpty)
+            }) == true {
+                return false
+            }
+            return true
+        }
+        private static func _heldStep(
+            _ _model: inout FairGroupSearch,
+            moving: SwiftTLA.TLAValue.BooleanLiteralType = false,
+            _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
+        ) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _here = _heldMachine(_model)
+            // A turn that changes nothing and says nothing is no step, so a turn takes only its moves.
+            guard let _found = try? _steps(_here) else {
+                return false
+            }
+            let _outcomes = !moving ? _found : _found.filter {
+                SwiftTLA._isMove(changed: $0.member.snapshot != _here.snapshot, said: !$0.requests.isEmpty)
+            }
+            guard !_outcomes.isEmpty else {
+                return false
+            }
+            let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
+            guard var _next = try? _step.member._systemModel() else {
+                return false
+            }
+            _next._swiftTLAOutputs = _model._swiftTLAOutputs
+            for _request in _step.requests {
+                guard let _output = try? OutputRequests._output(_request) else {
+                return false
+            }
+                _next._swiftTLAOutputs._said.append(_output)
+            }
+            _model = _next
+            return true
+        }
+        @_documentation(visibility: internal)
         public static func _systemRequesting(_ _model: FairGroupSearch, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> FairGroupSearch {
             var _model = _model
             _model._swiftTLARequester = _requester
@@ -1101,23 +1221,69 @@ struct FairGroupSearch {
         }
     }
 
-    private mutating func _swiftTLATakeOutputs_splitter(since _start: SwiftTLA.TLAValue.IntegerLiteralType) {
-        for _output in SwiftTLA._takeOwnedOutputs(since: _start, requester: _splitter._swiftTLARequester) {
+    // One output, the common case, comes off the end of the outbox, which keeps its buffer. More are moved
+    // out, not copied, so emptying them allocates nothing, and their buffer goes back to the member for its
+    // next step unless the method made the member say more.
+    private mutating func _swiftTLATakeOutputs_splitter() {
+        guard !_splitter._swiftTLAOutputs._said.isEmpty else {
+            return
+        }
+        if _splitter._swiftTLAOutputs._said.count == 1 {
+            let _output = _splitter._swiftTLAOutputs._said.removeLast()
+            SwiftTLA._observeTakenOutput(_output, of: _splitter._swiftTLAOutputs, requester: _splitter._swiftTLARequester)
             do {
-                try SwiftTLA._authoredStep(`splitterSaid`(try TarjanSplitter.Machine._liveOutput(_output)))
+                try SwiftTLA._authoredStep(`splitterSaid`(_output))
+            } catch {
+                SwiftTLA._failOwnedOutputs(error)
+            }
+            return
+        }
+        var _said = _splitter._swiftTLAOutputs._said
+        _splitter._swiftTLAOutputs._said = []
+        for _output in _said {
+            SwiftTLA._observeTakenOutput(_output, of: _splitter._swiftTLAOutputs, requester: _splitter._swiftTLARequester)
+            do {
+                try SwiftTLA._authoredStep(`splitterSaid`(_output))
             } catch {
                 SwiftTLA._failOwnedOutputs(error)
             }
         }
+        _said.removeAll(keepingCapacity: true)
+        if _splitter._swiftTLAOutputs._said.isEmpty {
+            _splitter._swiftTLAOutputs._said = _said
+        }
     }
 
-    private mutating func _swiftTLATakeOutputs_judge(since _start: SwiftTLA.TLAValue.IntegerLiteralType) {
-        for _output in SwiftTLA._takeOwnedOutputs(since: _start, requester: _judge._swiftTLARequester) {
+    // One output, the common case, comes off the end of the outbox, which keeps its buffer. More are moved
+    // out, not copied, so emptying them allocates nothing, and their buffer goes back to the member for its
+    // next step unless the method made the member say more.
+    private mutating func _swiftTLATakeOutputs_judge() {
+        guard !_judge._swiftTLAOutputs._said.isEmpty else {
+            return
+        }
+        if _judge._swiftTLAOutputs._said.count == 1 {
+            let _output = _judge._swiftTLAOutputs._said.removeLast()
+            SwiftTLA._observeTakenOutput(_output, of: _judge._swiftTLAOutputs, requester: _judge._swiftTLARequester)
             do {
-                try SwiftTLA._authoredStep(`judgeSaid`(try GroupJudge.Machine._liveOutput(_output)))
+                try SwiftTLA._authoredStep(`judgeSaid`(_output))
             } catch {
                 SwiftTLA._failOwnedOutputs(error)
             }
+            return
+        }
+        var _said = _judge._swiftTLAOutputs._said
+        _judge._swiftTLAOutputs._said = []
+        for _output in _said {
+            SwiftTLA._observeTakenOutput(_output, of: _judge._swiftTLAOutputs, requester: _judge._swiftTLARequester)
+            do {
+                try SwiftTLA._authoredStep(`judgeSaid`(_output))
+            } catch {
+                SwiftTLA._failOwnedOutputs(error)
+            }
+        }
+        _said.removeAll(keepingCapacity: true)
+        if _judge._swiftTLAOutputs._said.isEmpty {
+            _judge._swiftTLAOutputs._said = _said
         }
     }
 
@@ -1518,22 +1684,20 @@ struct FairGroupSearch {
             return _system
         }
 
-        public static func perform(_ _action: OwnAction, moving _moving: Int, on _model: inout FairGroupSearch) throws {
+        public static func _said(_ _model: inout FairGroupSearch) -> (requester: Int, said: [SwiftTLA.TransitionEffectObservation]) {
+        defer {
+            _model._swiftTLAOutputs._said.removeAll()
+        }
+        return (_model._swiftTLARequester,
+                _model._swiftTLAOutputs._said.map(type(of: _model._swiftTLAOutputs)._observation))
+        }
+
+        public static func perform(_ _action: OwnAction, on _model: inout FairGroupSearch) throws {
             switch _action {
             case .`findFairGroups`:
-                try _model._swiftTLAMovedChecks_findFairGroups(_moving)
                 try SwiftTLA._authoredStep(_model.`findFairGroups`())
             case .`judgeNext`:
-                try _model._swiftTLAMovedChecks_judgeNext(_moving)
                 try SwiftTLA._authoredStep(_model.`judgeNext`())
-            }
-        }
-        public static func movedChecks(of _action: OwnAction) -> [SwiftTLA.MovedCheck] {
-            switch _action {
-            case .`findFairGroups`:
-                FairGroupSearch._swiftTLAMovedChecks(of: "findFairGroups")
-            case .`judgeNext`:
-                FairGroupSearch._swiftTLAMovedChecks(of: "judgeNext")
             }
         }
 
@@ -1561,10 +1725,10 @@ struct FairGroupSearch {
         perform: { (_action: OwnAction, _model: inout Model) throws -> SwiftTLA.TLAValue.BooleanLiteralType in
             switch _action {
             case .`findFairGroups`:
-                try perform(_action, moving: movedChecks(of: _action).count, on: &_model)
+                try perform(_action, on: &_model)
                 return true
             case .`judgeNext`:
-                try perform(_action, moving: movedChecks(of: _action).count, on: &_model)
+                try perform(_action, on: &_model)
                 return true
             }
         },
@@ -1579,6 +1743,202 @@ struct FairGroupSearch {
                 return nil
             }
         })
+        // Held by another model, it takes its turns in place where it can (`SystemSpecification._authoredTurn`).
+    @_documentation(visibility: internal)
+        public static func _authoredTurn(_ _number: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout Model)
+        -> SwiftTLA.TLAValue.BooleanLiteralType? {
+        _model._swiftTLAAuthoredTurn(_number)
+        }
+        // Held by another model, it lists its turns when they change from state to state, and takes them in
+        // place (`SystemSpecification._ownedTurns`).
+        @_documentation(visibility: internal)
+        public static func _ownedTurns(of _model: Model) -> [SwiftTLA._OwnedTurn]? {
+            Model._swiftTLAFixedShape ? nil : _model._turnList
+        }
+        @_documentation(visibility: internal)
+        public static func _ownedTake(_ _turn: SwiftTLA._OwnedTurn, on _model: inout Model)
+            -> SwiftTLA.TLAValue.BooleanLiteralType? {
+            _model._swiftTLAOwnedTake(_turn)
+        }
+    }
+
+    @_documentation(visibility: internal)
+    public typealias _Input = Machine.Action
+
+    @_documentation(visibility: internal)
+    public typealias _Turn = SwiftTLA._OwnedTurn
+
+    @_documentation(visibility: internal)
+    public typealias _Said = _SwiftTLASystem.Output
+
+    @_documentation(visibility: internal)
+    public static var _strong: SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
+    @_documentation(visibility: internal)
+    public static func _sends(_ _turn: _Turn) -> SwiftTLA.LinkSlots {
+        SwiftTLA._OwnedHolding<_SwiftTLASystem>.sends
+    }
+
+    @_documentation(visibility: internal)
+    public static func _sends(_ _input: _Input) -> SwiftTLA.LinkSlots {
+        SwiftTLA._OwnedHolding<_SwiftTLASystem>.sends
+    }
+
+    @_documentation(visibility: internal)
+    public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    @_documentation(visibility: internal)
+    public var _said: [_Said] {
+        get {
+            _swiftTLAOutputs._said
+        }
+        set {
+            _swiftTLAOutputs._said = newValue
+        }
+    }
+
+    /// The model's turns, each with the member box and member turn that take it: worked out once for a model
+    /// that has the same turns in every state.
+    private static let _swiftTLATurns: [_Turn] = SwiftTLA._OwnedHolding<_SwiftTLASystem>.turns
+
+    /// Whether the model has the same turns in every state: it holds no copies at any depth.
+    @_documentation(visibility: internal)
+    public static let _swiftTLAFixedShape = SwiftTLA._OwnedHolding<_SwiftTLASystem>.hasFixedShape
+
+    @_documentation(visibility: internal)
+    public func _turns<_E: Error>(_ _visit: (_Turn) throws(_E) -> Void) throws(_E) {
+        guard !Self._swiftTLAFixedShape else {
+            for _turn in Self._swiftTLATurns {
+                try _visit(_turn)
+            }
+            return
+        }
+        // Each box's turns in this state, numbered as the system machine numbers them.
+        var _number = 1
+        for _turn in Self._swiftTLATurns where _turn.box == 0 {
+            try _visit(_turn);
+            _number += 1
+        }
+        try SwiftTLA._visitOwnedTurns(TarjanSplitter.Machine.self, self.`_splitter`, box: 1, copy: nil, number: &_number, _visit)
+        try SwiftTLA._visitOwnedTurns(GroupJudge.Machine.self, self.`_judge`, box: 2, copy: nil, number: &_number, _visit)
+    }
+
+    private mutating func _swiftTLATakeInPlace(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType? {
+        SwiftTLA._stepInPlace {
+            switch _turn.box {
+            case 1:
+                return try SwiftTLA._takeOwnedTurn(TarjanSplitter.Machine.self, _turn, on: &self.`splitter`)
+            case 2:
+                return try SwiftTLA._takeOwnedTurn(GroupJudge.Machine.self, _turn, on: &self.`judge`)
+            default:
+                return nil
+            }
+        }
+    }
+
+    @_documentation(visibility: internal)
+    public mutating func _swiftTLAAuthoredTurn(_ _number: SwiftTLA.TLAValue.IntegerLiteralType)
+        -> SwiftTLA.TLAValue.BooleanLiteralType? {
+        guard !Self._swiftTLAFixedShape else {
+            return _swiftTLATakeInPlace(Self._swiftTLATurns[_number - 1])
+        }
+        guard let _turn = _turnList.first(where: { $0.number == _number
+            }) else {
+            return false
+        }
+        return _swiftTLATakeInPlace(_turn)
+    }
+
+    @_documentation(visibility: internal)
+    public mutating func _swiftTLAOwnedTake(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType? {
+        _swiftTLATakeInPlace(_turn)
+    }
+
+    @_documentation(visibility: internal)
+    public static var _inputsWaitForIdle: SwiftTLA.TLAValue.BooleanLiteralType {
+        true
+    }
+
+    @_documentation(visibility: internal)
+    public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        if let _ran = _swiftTLATakeInPlace(_turn) {
+            return _ran
+        }
+        guard let _outputs = SwiftTLA._OwnedHolding<_SwiftTLASystem>.take(_turn.number, on: &self) else {
+            return false
+        }
+        _said.append(contentsOf: _outputs)
+        return true
+    }
+
+    @_documentation(visibility: internal)
+    public mutating func _apply(_ _input: _Input) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            // An `if case` for each input that runs in place, so that one for every input leaves no dead `default`.
+        let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
+            if case .`_input_findFairGroups`(let _own) = _input {
+                guard OwnMachine._admits(_own, on: self) else {
+                    return false
+                }
+                try _SwiftTLASystem.perform(_own, on: &self)
+                return true
+            }
+            if case .`_input_judgeNext`(let _own) = _input {
+                guard OwnMachine._admits(_own, on: self) else {
+                    return false
+                }
+                try _SwiftTLASystem.perform(_own, on: &self)
+                return true
+            }
+            return nil
+        }
+        if let _ran {
+                return _ran
+            }
+        guard let _outputs = SwiftTLA._OwnedHolding<_SwiftTLASystem>.apply(_input, on: &self) else {
+                return false
+            }
+        _said.append(contentsOf: _outputs)
+        return true
+    }
+
+    @_documentation(visibility: internal)
+    public var _linkedKey: Swift.AnyHashable {
+        SwiftTLA._OwnedHolding<_SwiftTLASystem>.key(self)
+    }
+
+    @_documentation(visibility: internal)
+    public var _linkedFormal: SwiftTLA.TLAValue {
+        SwiftTLA._OwnedHolding<_SwiftTLASystem>.formal(self)
+    }
+
+    // Its inputs' key, formal value and name are the runtime's (`_LinkedComposable`'s extensions).
+    @_documentation(visibility: internal)
+    public static func _linkedName(_ _turn: _Turn) -> SwiftTLA.TLAValue.StringLiteralType {
+        SwiftTLA._OwnedHolding<_SwiftTLASystem>.name(_turn)
+    }
+
+    // Its members are owned: they live inside it, and it declares no link.
+    @_documentation(visibility: internal)
+    public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
+    }
+
+    @_documentation(visibility: internal)
+    public static func _linkedInput(_ _action: Machine.Action) -> _Input {
+        _action
+    }
+
+    @_documentation(visibility: internal)
+    public static func _linkedOutput(_ _said: _Said) -> _Said? {
+        _said
+    }
+
+    @_documentation(visibility: internal)
+    public static func _linkedOutputFormal(_ _output: _Said) -> SwiftTLA.TLAValue {
+        SwiftTLA._LinkedFormal.message(_Outputs._observation(_output))
     }
 
     init(nodeCount: Int, offsets: [Int], targets: [Int], conditionCount: Int, strong: [Bool], takes: [Bool], enabled: [Bool], splitter: TarjanSplitter, judge: GroupJudge, phase: Phase, waiting: [Set<Int>], retry: Set<Int>, fair: [Set<Int>], rejected: [Set<Int>]) {
@@ -1606,7 +1966,7 @@ struct FairGroupSearch {
         #else
         let _build = "release"
         #endif
-        return ("424b51a42ccb4fee2cda9319ca50d5c59f1ae5eec7723c950edd1254b0d02403", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("6384cbf0019a68269e5ffc7f4397b406222df88853df3f5318ee0f5e7dfb8328", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1640,31 +2000,6 @@ struct FairGroupSearch {
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("FairGroupSearch", "5191a92d07ad9465")
     }
-
-    func _swiftTLAChecks_findFairGroups() throws {
-        try SwiftTLA._when(phase == .ready, "phase == .ready does not hold")
-    }
-
-    func _swiftTLAChecks_judgeNext() throws {
-        try SwiftTLA._when(phase == .searching && !splitter.asked, "phase == .searching && !splitter.asked does not hold")
-    }
-
-    func _swiftTLAMovedChecks_findFairGroups(_ _swiftTLAMoving: Int) throws {
-
-    }
-
-    func _swiftTLAMovedChecks_judgeNext(_ _swiftTLAMoving: Int) throws {
-
-    }
-
-    /// The member calls of each action whose checks run before the calls written above them, with their lines.
-    static func _swiftTLAMovedChecks(of _action: String) -> [SwiftTLA.MovedCheck] {
-        switch _action {
-
-        default:
-            []
-        }
-    }
 }
 
 extension FairGroupSearch.Phase: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
@@ -1674,6 +2009,9 @@ extension FairGroupSearch.State: SwiftTLA._AuthoredModelState {
 }
 
 extension FairGroupSearch: SwiftTLA.SystemMemberModel {
+}
+
+extension FairGroupSearch: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }
 
 extension FairGroupSearch {
@@ -1712,4 +2050,7 @@ extension FairGroupSearch {
         self.`_splitter` = TarjanSplitter(nodeCount: _swiftTLAConfiguration.`nodeCount`, offsets: _swiftTLAConfiguration.`offsets`, targets: _swiftTLAConfiguration.`targets`)
         self.`_judge` = GroupJudge(nodeCount: _swiftTLAConfiguration.`nodeCount`, offsets: _swiftTLAConfiguration.`offsets`, targets: _swiftTLAConfiguration.`targets`, conditionCount: _swiftTLAConfiguration.`conditionCount`, strong: _swiftTLAConfiguration.`strong`, takes: _swiftTLAConfiguration.`takes`, enabled: _swiftTLAConfiguration.`enabled`)
     }
+}
+
+extension FairGroupSearch: SwiftTLA._SaysOutputs {
 }

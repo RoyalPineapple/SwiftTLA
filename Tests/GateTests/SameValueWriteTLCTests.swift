@@ -35,10 +35,7 @@ extension CheckedOutputTLCTests {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
         defer { try? FileManager.default.removeItem(at: directory) }
         let (_, log, _) = try runTLC(model, in: directory)
-        // The export's busy guard asks `ENABLED` of the member's turn, which a stutter keeps true, so TLC never takes
-        // the second poke. PR 654 asks it of the turn's moves only.
-        withKnownIssue("The export's busy guard counts a stuttering member turn (PR 654 fixes it)") {
-            #expect(log.contains("Invariant pokedOnce is violated"), "\(log)")
-        }
+        // The export's busy guard asks `ENABLED` of the turn's moves only, so a stutter keeps no one busy.
+        #expect(log.contains("Invariant pokedOnce is violated"), "\(log)")
     }
 }
