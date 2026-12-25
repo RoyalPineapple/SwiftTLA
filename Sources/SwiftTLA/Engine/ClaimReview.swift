@@ -1260,6 +1260,7 @@ struct ClaimReview {
             invariant._property
         }
         public typealias Model = ClaimReview
+
         public typealias Gateway = any ClaimReview.Services
 
 
