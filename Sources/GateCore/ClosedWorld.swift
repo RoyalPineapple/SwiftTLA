@@ -206,6 +206,7 @@ struct ClosedWorld {
             }
         } else if let extended = node.as(ExtensionDeclSyntax.self) {
             marks(in: extended.memberBlock.members)
+            assertions(in: extended.memberBlock.members, of: extended.extendedType.trimmedDescription)
             let name = extended.extendedType.trimmedDescription
             let named = extended.extendedType.is(IdentifierTypeSyntax.self) || extended.extendedType.is(MemberTypeSyntax.self)
             if let reached = standard(extended.extendedType) {
@@ -251,6 +252,29 @@ struct ClosedWorld {
     }
 
     /// A value type in a file with models keeps the equality, hashing and case list Swift writes.
+    /// An `assert` declared in an extension, of a model or of a protocol a model conforms to (`ModelDefinition` for
+    /// every model), hides the model's own `assert` wherever it is in the module, and the check never sees that call.
+    private mutating func assertions(in list: MemberBlockItemListSyntax, of owner: String) {
+        for member in list {
+            if let conditional = member.decl.as(IfConfigDeclSyntax.self) {
+                for clause in conditional.clauses {
+                    if case .decls(let inner)? = clause.elements { assertions(in: inner, of: owner) }
+                }
+            } else if let function = member.decl.as(FunctionDeclSyntax.self), function.name.text == "assert" {
+                refuse(function.name, Self.hidingAssert(owner))
+            } else if let variable = member.decl.as(VariableDeclSyntax.self) {
+                for binding in variable.bindings {
+                    guard let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier, name.text == "assert" else { continue }
+                    refuse(name, Self.hidingAssert(owner))
+                }
+            }
+        }
+    }
+
+    static func hidingAssert(_ owner: String) -> String {
+        "An `assert` in an extension of `\(owner)` can hide a model's `assert`, which the check then never sees. Rename it."
+    }
+
     private mutating func members(of block: MemberBlockSyntax, owner: String) { members(block.members, owner: owner) }
 
     private mutating func members(_ list: MemberBlockItemListSyntax, owner: String) {
