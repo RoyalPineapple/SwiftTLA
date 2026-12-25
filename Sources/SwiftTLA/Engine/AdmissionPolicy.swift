@@ -506,7 +506,7 @@ package struct AdmissionPolicy {
     private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch step {
         case .action(let action):
-            return SwiftTLA._authoredIsEnabled(action, in: self)
+            return SwiftTLA._authoredIsEnabled(action)
         }
     }
 
@@ -962,12 +962,6 @@ package struct AdmissionPolicy {
         }
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
-        }
-        /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
-        @_documentation(visibility: internal)
-        public static func _admits(_ _input: Action, on _model: AdmissionPolicy) -> SwiftTLA.TLAValue.BooleanLiteralType {
-
-            return true
         }
         public func successors(for action: Action) throws -> [Self] {
             try SwiftTLA._nativeMap(_successors(for: action)) { execution in
@@ -1667,7 +1661,7 @@ package struct AdmissionPolicy {
         #else
         let _build = "release"
         #endif
-        return ("da175b17673715b5255171c251e768023ad1a37dc95117309ba5ecc6ae78401e", _build, [])
+        return ("72552f8aa6cc061c087e93a7918158a059c8165c8e90ccf98789efc796611576", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
