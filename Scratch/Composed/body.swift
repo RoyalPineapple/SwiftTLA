@@ -2,6 +2,10 @@ import Foundation
 @testable import SwiftTLA
 @testable import ParityModels
 import SwiftTLAMacros
+#if canImport(PortRegistry)
+import PortRegistry
+import UpstreamParity
+#endif
 
 /// A process counts to 3; the action constraint follows only steps that end at 1 or below. (Today's
 /// ActionConstrainedCounter.)
@@ -609,8 +613,8 @@ enum ComposedFirstRun {
             let machines = try scenario.initialMachines()
             guard let first = machines.first else { return skipped.append("\(name) (no starts)") }
             var reasons: [String] = []
-            if scenario.behavior != .specification { reasons.append("behavior") }
-            if scenario.checkingMode != .exhaustive { reasons.append("not exhaustive") }
+            // A decisive check searches every state as an exhaustive one does; only random runs are left out.
+            if case .simulation = scenario.checkingMode { reasons.append("random runs") }
             // The strict comparison takes views, fairness and temporal claims too: today's report decides them.
             if scenario.usesView && strict == nil { reasons.append("view") }
             if scenario.selectedFairnessProfileName != nil && strict == nil { reasons.append("fairness") }
@@ -624,7 +628,8 @@ enum ComposedFirstRun {
             } : nil
             try compare(name, machines, scenario.checking, identify: identify,
                         report: { try scenario.checkReport(initial: machines, maximumStates: budget) },
-                        fairness: try scenario.fairnessConditions(on: first))
+                        // Initial and next alone promises no fairness: a behavior may stop anywhere.
+                        fairness: scenario.behavior == .specification ? try scenario.fairnessConditions(on: first) : [])
         }
         let only = ProcessInfo.processInfo.environment["ONLY"]
         // The validation models the parity corpus registers (ModelValidationCorpus.swift), in its order.
@@ -668,6 +673,25 @@ enum ComposedFirstRun {
                                                                     view: "phaseKey"), port: "ReportCommandHistory")
         }
         if only == nil || only == "ComposedGrid" { try own([try ComposedGrid.Machine.makeMachine()]) }
+        // PORTS=all (or PORTS=id,id) adds the upstream ports (built with SWIFTTLA_UPSTREAM_EXAMPLES=1).
+        #if canImport(PortRegistry)
+        if let ports = ProcessInfo.processInfo.environment["PORTS"] {
+            let picked = Set(ports.split(separator: ",").map(String.init))
+            let after = ProcessInfo.processInfo.environment["AFTER"]
+            var started = after == nil
+            for port in publishedPorts().models where picked.contains(port.id) || picked.contains("all") {
+                // AFTER=id resumes a run after that port.
+                if !started { started = port.id == after; continue }
+                print("port \(port.id)")
+                do {
+                    for each in try port.scenarios() { try scenario(each, port: port.id) }
+                } catch {
+                    differ += 1
+                    print("FAILED \(port.id): \(error)")
+                }
+            }
+        }
+        #endif
         print("\(matched) match, \(differ) differ, \(skipped.count) skipped (liveness, fairness, views and the like)")
         print(String(format: "time: today %.2f s, composed %.2f s", todayTime, composedTime))
         if ProcessInfo.processInfo.environment["SKIPPED"] != nil { print(skipped.joined(separator: "\n")) }
@@ -723,7 +747,7 @@ enum DirectDrive {
             said += model._said
             model._said.removeAll(keepingCapacity: true)
             taken += 1
-            if taken > 100_000 { fatalError("after \(action), turns never stop: \(turns)") }
+            if taken > 1_000_000_000 { fatalError("after \(action), turns never stop: \(turns)") }
         }
     }
 

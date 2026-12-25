@@ -1250,10 +1250,6 @@ package struct ExactExplorationVerdict {
         Machine._heldApply(_input, on: &self)
     }
 
-    public var _linkedKey: Swift.AnyHashable {
-        Swift.AnyHashable(Machine._heldMachine(self).snapshot)
-    }
-
     public var _linkedFormal: SwiftTLA.TLAValue {
         let _machine = Machine._heldMachine(self)
         return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot))
@@ -1279,6 +1275,23 @@ package struct ExactExplorationVerdict {
     }
 
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
+    }
+
+    @_documentation(visibility: internal)
+    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
+        [SwiftTLA._LinkedClaim("limitsDescribeEvidence", .invariant, holds: {
+                    $0.`limitsDescribeEvidence`
+                })]
+    }
+
+    @_documentation(visibility: internal)
+    public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
+        true
+    }
+
+    @_documentation(visibility: internal)
+    public var _linkedKey: Swift.AnyHashable {
+        Swift.AnyHashable([Swift.AnyHashable(self.`limit`), Swift.AnyHashable(self.`applies`), Swift.AnyHashable(self.`finished`), Swift.AnyHashable(self.`projected`), Swift.AnyHashable(self.`fingerprints`), Swift.AnyHashable(self.`exhaustiveStarts`), Swift.AnyHashable(self.`configuredStarts`), Swift.AnyHashable(self.`startsMatch`), Swift.AnyHashable(self.`exhausted`), Swift.AnyHashable(self.`excluded`), Swift.AnyHashable(self.`traversalDependent`), Swift.AnyHashable(self.`traversalAvailable`), Swift.AnyHashable(self.`missingProperties`), Swift.AnyHashable(self.`unknownProperties`), Swift.AnyHashable(self.`needsDeadlock`), Swift.AnyHashable(self.`deadlockSelected`), Swift.AnyHashable(self.`deadlockDefinite`)] as [Swift.AnyHashable])
     }
 
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
@@ -1310,7 +1323,7 @@ package struct ExactExplorationVerdict {
         #else
         let _build = "release"
         #endif
-        return ("47961bc1ba0e7eb67c643f8ec4a36ce611cd4a2ddc11ae876530a7273f6c05fa", _build, [])
+        return ("4dace6d551437368089e3486b48e350a4b539592592fc722eb1b77f7035e17eb", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

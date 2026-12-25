@@ -2115,10 +2115,6 @@ struct PathSearch {
         Machine._heldApply(_input, on: &self)
     }
 
-    public var _linkedKey: Swift.AnyHashable {
-        Swift.AnyHashable(Machine._heldMachine(self).snapshot)
-    }
-
     public var _linkedFormal: SwiftTLA.TLAValue {
         let _machine = Machine._heldMachine(self)
         return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot), position: "position")
@@ -2152,6 +2148,23 @@ struct PathSearch {
     }
 
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
+    }
+
+    @_documentation(visibility: internal)
+    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
+        [SwiftTLA._LinkedClaim("pathFollowsMoves", .invariant, holds: {
+                    $0.`pathFollowsMoves`
+                })]
+    }
+
+    @_documentation(visibility: internal)
+    public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
+        _swiftTLAPosition == .finished
+    }
+
+    @_documentation(visibility: internal)
+    public var _linkedKey: Swift.AnyHashable {
+        Swift.AnyHashable([Swift.AnyHashable(self.`phase`), Swift.AnyHashable(self.`graph`), Swift.AnyHashable(self.`from`), Swift.AnyHashable(self.`to`), Swift.AnyHashable(self.`within`), Swift.AnyHashable(self.`parent`), Swift.AnyHashable(self.`queue`), Swift.AnyHashable(self.`started`), Swift.AnyHashable(self.`head`), Swift.AnyHashable(self.`current`), Swift.AnyHashable(self.`edge`), Swift.AnyHashable(self.`found`), Swift.AnyHashable(self.`walker`), Swift.AnyHashable(self.`path`), Swift.AnyHashable(self._swiftTLAPosition)] as [Swift.AnyHashable])
     }
 
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
@@ -2190,7 +2203,7 @@ struct PathSearch {
         #else
         let _build = "release"
         #endif
-        return ("290b0e2c9af5c5fe582d6b2cce7373ce727caf75e8116d47a3cf16c36ddc525d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("34e90e6fb87fde8edc10e131d1e77053bbaeeaa420a3baa6ada263a7dd996f7d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

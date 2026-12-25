@@ -1542,10 +1542,6 @@ package struct OutcomeDispatch {
         Machine._heldApply(_input, on: &self)
     }
 
-    public var _linkedKey: Swift.AnyHashable {
-        Swift.AnyHashable(Machine._heldMachine(self).snapshot)
-    }
-
     public var _linkedFormal: SwiftTLA.TLAValue {
         let _machine = Machine._heldMachine(self)
         return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot))
@@ -1571,6 +1567,41 @@ package struct OutcomeDispatch {
     }
 
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
+    }
+
+    @_documentation(visibility: internal)
+    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
+        [SwiftTLA._LinkedClaim("validAlternatives", .assumption, holds: {
+                    $0.`validAlternatives`
+                }),
+            SwiftTLA._LinkedClaim("saturatedCountIsCorrect", .invariant, holds: {
+                    $0.`saturatedCountIsCorrect`
+                }),
+            SwiftTLA._LinkedClaim("firstFailureWasVisited", .invariant, holds: {
+                    $0.`firstFailureWasVisited`
+                }),
+            SwiftTLA._LinkedClaim("visitsEveryAlternativeBeforeFinishing", .invariant, holds: {
+                    $0.`visitsEveryAlternativeBeforeFinishing`
+                }),
+            SwiftTLA._LinkedClaim("failuresPrecedeAllSuccesses", .invariant, holds: {
+                    $0.`failuresPrecedeAllSuccesses`
+                }),
+            SwiftTLA._LinkedClaim("onlyOneSuccessIsSelected", .invariant, holds: {
+                    $0.`onlyOneSuccessIsSelected`
+                }),
+            SwiftTLA._LinkedClaim("emptyOrAmbiguousAreDistinguished", .invariant, holds: {
+                    $0.`emptyOrAmbiguousAreDistinguished`
+                })]
+    }
+
+    @_documentation(visibility: internal)
+    public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
+        true
+    }
+
+    @_documentation(visibility: internal)
+    public var _linkedKey: Swift.AnyHashable {
+        Swift.AnyHashable([Swift.AnyHashable(self.`visited`), Swift.AnyHashable(self.`observations`), Swift.AnyHashable(self.`successes`), Swift.AnyHashable(self.`failures`), Swift.AnyHashable(self.`firstFailure`), Swift.AnyHashable(self.`outcome`), Swift.AnyHashable(self.`phase`), Swift.AnyHashable(self.`alternatives`)] as [Swift.AnyHashable])
     }
 
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
@@ -1610,7 +1641,7 @@ package struct OutcomeDispatch {
         #else
         let _build = "release"
         #endif
-        return ("7b55b8114032d94055c62b5a620d1866efd2d71ac9f9f29d1834f413408992f3", _build, [])
+        return ("87a73333e97ed1388242849e4359112bfcaf9cd9445e6c8d3d8531468bb2801d", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

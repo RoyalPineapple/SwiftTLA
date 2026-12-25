@@ -1322,10 +1322,6 @@ package struct PublicActionVerdict {
         Machine._heldApply(_input, on: &self)
     }
 
-    public var _linkedKey: Swift.AnyHashable {
-        Swift.AnyHashable(Machine._heldMachine(self).snapshot)
-    }
-
     public var _linkedFormal: SwiftTLA.TLAValue {
         let _machine = Machine._heldMachine(self)
         return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot))
@@ -1351,6 +1347,29 @@ package struct PublicActionVerdict {
     }
 
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
+    }
+
+    @_documentation(visibility: internal)
+    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
+        [SwiftTLA._LinkedClaim("evaluatedInteractionHasAVerdict", .invariant, holds: {
+                    $0.`evaluatedInteractionHasAVerdict`
+                }),
+            SwiftTLA._LinkedClaim("invalidStartIsSeparate", .invariant, holds: {
+                    $0.`invalidStartIsSeparate`
+                }),
+            SwiftTLA._LinkedClaim("passedRequiresCorrectResultAndRollback", .invariant, holds: {
+                    $0.`passedRequiresCorrectResultAndRollback`
+                })]
+    }
+
+    @_documentation(visibility: internal)
+    public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
+        true
+    }
+
+    @_documentation(visibility: internal)
+    public var _linkedKey: Swift.AnyHashable {
+        Swift.AnyHashable([Swift.AnyHashable(self.`expectedKind`), Swift.AnyHashable(self.`observedKind`), Swift.AnyHashable(self.`payloadMatches`), Swift.AnyHashable(self.`snapshotUnchanged`), Swift.AnyHashable(self.`evaluated`), Swift.AnyHashable(self.`verdict`)] as [Swift.AnyHashable])
     }
 
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
@@ -1382,7 +1401,7 @@ package struct PublicActionVerdict {
         #else
         let _build = "release"
         #endif
-        return ("63efde8d2cd9bcfbd5fb915648974462a1ff32a1fd5519f8a877e3e019101b1a", _build, [])
+        return ("887b2fc39b6c1850355dedb47b125e7a83a6dd17ae4d168605c135225ade38f4", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

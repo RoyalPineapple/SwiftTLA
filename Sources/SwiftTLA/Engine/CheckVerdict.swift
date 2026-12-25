@@ -2071,10 +2071,6 @@ package struct CheckVerdict {
         Machine._heldApply(_input, on: &self)
     }
 
-    public var _linkedKey: Swift.AnyHashable {
-        Swift.AnyHashable(Machine._heldMachine(self).snapshot)
-    }
-
     public var _linkedFormal: SwiftTLA.TLAValue {
         let _machine = Machine._heldMachine(self)
         return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot))
@@ -2100,6 +2096,47 @@ package struct CheckVerdict {
     }
 
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
+    }
+
+    @_documentation(visibility: internal)
+    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
+        [SwiftTLA._LinkedClaim("validBound", .assumption, holds: {
+                    $0.`validBound`
+                }),
+            SwiftTLA._LinkedClaim("failedRequirementDecidesSummary", .invariant, holds: {
+                    $0.`failedRequirementDecidesSummary`
+                }),
+            SwiftTLA._LinkedClaim("missingObservationDecidesUnfailedSummary", .invariant, holds: {
+                    $0.`missingObservationDecidesUnfailedSummary`
+                }),
+            SwiftTLA._LinkedClaim("matchedRequirementsDecideSummary", .invariant, holds: {
+                    $0.`matchedRequirementsDecideSummary`
+                }),
+            SwiftTLA._LinkedClaim("explicitExpectationsAndGoalObservations", .invariant, holds: {
+                    $0.`explicitExpectationsAndGoalObservations`
+                }),
+            SwiftTLA._LinkedClaim("firstFindingIsSelectedInNameOrder", .invariant, holds: {
+                    $0.`firstFindingIsSelectedInNameOrder`
+                }),
+            SwiftTLA._LinkedClaim("omittedSnapshotsWithholdSafetyProof", .invariant, holds: {
+                    $0.`omittedSnapshotsWithholdSafetyProof`
+                }),
+            SwiftTLA._LinkedClaim("missingReachabilityWithholdsProof", .invariant, holds: {
+                    $0.`missingReachabilityWithholdsProof`
+                }),
+            SwiftTLA._LinkedClaim("completedReportHasPriority", .invariant, holds: {
+                    $0.`completedReportHasPriority`
+                })]
+    }
+
+    @_documentation(visibility: internal)
+    public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
+        true
+    }
+
+    @_documentation(visibility: internal)
+    public var _linkedKey: Swift.AnyHashable {
+        Swift.AnyHashable([Swift.AnyHashable(self.`recorded`), Swift.AnyHashable(self.`selectedRequirements`), Swift.AnyHashable(self.`lastObservation`), Swift.AnyHashable(self.`lastExplicit`), Swift.AnyHashable(self.`lastWasGoal`), Swift.AnyHashable(self.`lastExpectation`), Swift.AnyHashable(self.`lastClaim`), Swift.AnyHashable(self.`firstViolation`), Swift.AnyHashable(self.`firstUndetermined`), Swift.AnyHashable(self.`mismatches`), Swift.AnyHashable(self.`unknown`), Swift.AnyHashable(self.`summary`), Swift.AnyHashable(self.`report`), Swift.AnyHashable(self.`maximumRequirements`), Swift.AnyHashable(self.`claims`), Swift.AnyHashable(self.`deadlock`), Swift.AnyHashable(self.`stateLimit`)] as [Swift.AnyHashable])
     }
 
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
@@ -2131,7 +2168,7 @@ package struct CheckVerdict {
         #else
         let _build = "release"
         #endif
-        return ("138fe9bcf786f03ec85a96e95818a0c9640371e3962ed4e0e5b7eefab09bab60", _build, [])
+        return ("6f4e54f98e19cee35d3bd3c93a0848b7d06f0f0a16d0608ec6b44a326a2c9495", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

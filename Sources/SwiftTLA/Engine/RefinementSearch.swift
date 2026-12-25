@@ -2517,10 +2517,6 @@ package struct RefinementSearch {
         Machine._heldApply(_input, on: &self)
     }
 
-    public var _linkedKey: Swift.AnyHashable {
-        Swift.AnyHashable(Machine._heldMachine(self).snapshot)
-    }
-
     public var _linkedFormal: SwiftTLA.TLAValue {
         let _machine = Machine._heldMachine(self)
         return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot))
@@ -2546,6 +2542,74 @@ package struct RefinementSearch {
     }
 
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
+    }
+
+    @_documentation(visibility: internal)
+    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
+        [SwiftTLA._LinkedClaim("concreteRefinementEvidenceIsDecisive", .invariant, holds: {
+                    $0.`concreteRefinementEvidenceIsDecisive`
+                }),
+            SwiftTLA._LinkedClaim("validGraph", .assumption, holds: {
+                    $0.`validGraph`
+                }),
+            SwiftTLA._LinkedClaim("cursorsInRange", .invariant, holds: {
+                    $0.`cursorsInRange`
+                }),
+            SwiftTLA._LinkedClaim("previousInitialsAreAllowed", .invariant, holds: {
+                    $0.`previousInitialsAreAllowed`
+                }),
+            SwiftTLA._LinkedClaim("initialsPrecedeTransitionChecks", .invariant, holds: {
+                    $0.`initialsPrecedeTransitionChecks`
+                }),
+            SwiftTLA._LinkedClaim("everyPreviousEdgeWasApproved", .invariant, holds: {
+                    $0.`everyPreviousEdgeWasApproved`
+                }),
+            SwiftTLA._LinkedClaim("everyNonstutterWasProbed", .invariant, holds: {
+                    $0.`everyNonstutterWasProbed`
+                }),
+            SwiftTLA._LinkedClaim("failedObservationsAreDecisive", .invariant, holds: {
+                    $0.`failedObservationsAreDecisive`
+                }),
+            SwiftTLA._LinkedClaim("onlyNonstutteringEdgesRequireProbe", .invariant, holds: {
+                    $0.`onlyNonstutteringEdgesRequireProbe`
+                }),
+            SwiftTLA._LinkedClaim("everyPreviousConditionWasApproved", .invariant, holds: {
+                    $0.`everyPreviousConditionWasApproved`
+                }),
+            SwiftTLA._LinkedClaim("fairnessFollowsTransitionChecks", .invariant, holds: {
+                    $0.`fairnessFollowsTransitionChecks`
+                }),
+            SwiftTLA._LinkedClaim("doneHasVerdict", .invariant, holds: {
+                    $0.`doneHasVerdict`
+                }),
+            SwiftTLA._LinkedClaim("initialFailureIsFirstRejected", .invariant, holds: {
+                    $0.`initialFailureIsFirstRejected`
+                }),
+            SwiftTLA._LinkedClaim("satisfiedExhaustsEveryCheck", .invariant, holds: {
+                    $0.`satisfiedExhaustsEveryCheck`
+                }),
+            SwiftTLA._LinkedClaim("scopeLimitKeepsFirstOmission", .invariant, holds: {
+                    $0.`scopeLimitKeepsFirstOmission`
+                }),
+            SwiftTLA._LinkedClaim("scopeVerdictFollowsChecks", .invariant, holds: {
+                    $0.`scopeVerdictFollowsChecks`
+                }),
+            SwiftTLA._LinkedClaim("fairnessUnavailableHasPrecedence", .invariant, holds: {
+                    $0.`fairnessUnavailableHasPrecedence`
+                }),
+            SwiftTLA._LinkedClaim("fairBehaviorRequiresAllConditions", .invariant, holds: {
+                    $0.`fairBehaviorRequiresAllConditions`
+                })]
+    }
+
+    @_documentation(visibility: internal)
+    public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
+        true
+    }
+
+    @_documentation(visibility: internal)
+    public var _linkedKey: Swift.AnyHashable {
+        Swift.AnyHashable([Swift.AnyHashable(self.`phase`), Swift.AnyHashable(self.`verdict`), Swift.AnyHashable(self.`initial`), Swift.AnyHashable(self.`source`), Swift.AnyHashable(self.`edge`), Swift.AnyHashable(self.`condition`), Swift.AnyHashable(self.`approvedEdges`), Swift.AnyHashable(self.`approvedConditions`), Swift.AnyHashable(self.`approvedProbes`), Swift.AnyHashable(self.`rejectedEdge`), Swift.AnyHashable(self.`rejectedCondition`), Swift.AnyHashable(self.`behaviorAnswer`), Swift.AnyHashable(self.`initialAllowed`), Swift.AnyHashable(self.`offsets`), Swift.AnyHashable(self.`targets`), Swift.AnyHashable(self.`projections`), Swift.AnyHashable(self.`fairnessCount`), Swift.AnyHashable(self.`scope`), Swift.AnyHashable(self.`fairnessUnavailable`)] as [Swift.AnyHashable])
     }
 
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
@@ -2577,7 +2641,7 @@ package struct RefinementSearch {
         #else
         let _build = "release"
         #endif
-        return ("2fcacefdb8eee2bf15e402233dc12c7b2628005697a5fb78971f862ed7cec8c7", _build, [])
+        return ("01cc9637cdcda688a5ee5ae1297b56c8cef9fcffb450e91dc68d9c997934f7f8", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

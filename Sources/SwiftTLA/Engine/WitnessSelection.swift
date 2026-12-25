@@ -1253,10 +1253,6 @@ package struct WitnessSelection {
         Machine._heldApply(_input, on: &self)
     }
 
-    public var _linkedKey: Swift.AnyHashable {
-        Swift.AnyHashable(Machine._heldMachine(self).snapshot)
-    }
-
     public var _linkedFormal: SwiftTLA.TLAValue {
         let _machine = Machine._heldMachine(self)
         return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot))
@@ -1282,6 +1278,35 @@ package struct WitnessSelection {
     }
 
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
+    }
+
+    @_documentation(visibility: internal)
+    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
+        [SwiftTLA._LinkedClaim("validKeys", .assumption, holds: {
+                    $0.`validKeys`
+                }),
+            SwiftTLA._LinkedClaim("lengthAndTieHonorWitnessOrder", .invariant, holds: {
+                    $0.`lengthAndTieHonorWitnessOrder`
+                }),
+            SwiftTLA._LinkedClaim("rankingHonorsWitnessOrder", .invariant, holds: {
+                    $0.`rankingHonorsWitnessOrder`
+                }),
+            SwiftTLA._LinkedClaim("firstMinimumOfConsidered", .invariant, holds: {
+                    $0.`firstMinimumOfConsidered`
+                }),
+            SwiftTLA._LinkedClaim("finishedConsidersEveryKey", .invariant, holds: {
+                    $0.`finishedConsidersEveryKey`
+                })]
+    }
+
+    @_documentation(visibility: internal)
+    public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
+        true
+    }
+
+    @_documentation(visibility: internal)
+    public var _linkedKey: Swift.AnyHashable {
+        Swift.AnyHashable([Swift.AnyHashable(self.`considered`), Swift.AnyHashable(self.`selected`), Swift.AnyHashable(self.`finished`), Swift.AnyHashable(self.`keys`)] as [Swift.AnyHashable])
     }
 
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
@@ -1313,7 +1338,7 @@ package struct WitnessSelection {
         #else
         let _build = "release"
         #endif
-        return ("71d85bfae762e979919e7f906560d539099be72db31602aecb9a72970ff0ad00", _build, [])
+        return ("cc2fdbc837439a929d5cca9dc8475092c8675340ce2c6b82c28d418d58727bca", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

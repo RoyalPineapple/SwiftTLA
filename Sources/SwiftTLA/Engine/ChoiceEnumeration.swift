@@ -1420,10 +1420,6 @@ package struct ChoiceEnumeration {
         Machine._heldApply(_input, on: &self)
     }
 
-    public var _linkedKey: Swift.AnyHashable {
-        Swift.AnyHashable(Machine._heldMachine(self).snapshot)
-    }
-
     public var _linkedFormal: SwiftTLA.TLAValue {
         let _machine = Machine._heldMachine(self)
         return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot))
@@ -1449,6 +1445,35 @@ package struct ChoiceEnumeration {
     }
 
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
+    }
+
+    @_documentation(visibility: internal)
+    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
+        [SwiftTLA._LinkedClaim("validConfiguration", .assumption, holds: {
+                    $0.`validConfiguration`
+                }),
+            SwiftTLA._LinkedClaim("scriptNamesOfferedValues", .invariant, holds: {
+                    $0.`scriptNamesOfferedValues`
+                }),
+            SwiftTLA._LinkedClaim("cachedOrdersFollowTheScript", .invariant, holds: {
+                    $0.`cachedOrdersFollowTheScript`
+                }),
+            SwiftTLA._LinkedClaim("noCombinationRunsTwice", .invariant, holds: {
+                    $0.`noCombinationRunsTwice`
+                }),
+            SwiftTLA._LinkedClaim("everyCombinationRuns", .invariant, holds: {
+                    $0.`everyCombinationRuns`
+                })]
+    }
+
+    @_documentation(visibility: internal)
+    public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
+        true
+    }
+
+    @_documentation(visibility: internal)
+    public var _linkedKey: Swift.AnyHashable {
+        Swift.AnyHashable([Swift.AnyHashable(self.`script`), Swift.AnyHashable(self.`taken`), Swift.AnyHashable(self.`sizes`), Swift.AnyHashable(self.`orderCount`), Swift.AnyHashable(self.`orderNodes`), Swift.AnyHashable(self.`node`), Swift.AnyHashable(self.`ended`), Swift.AnyHashable(self.`phase`), Swift.AnyHashable(self.`offered`), Swift.AnyHashable(self.`first`)] as [Swift.AnyHashable])
     }
 
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
@@ -1493,7 +1518,7 @@ package struct ChoiceEnumeration {
         #else
         let _build = "release"
         #endif
-        return ("920e369ffb371ed122f366e7fcf62427497aeb0a3e34ef2978460810057a2590", _build, [])
+        return ("dfbbffcf428a540743def6a8a44567d3e8098f2ebffdb660be5fd70387268059", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

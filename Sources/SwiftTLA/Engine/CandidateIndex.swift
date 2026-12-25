@@ -1740,10 +1740,6 @@ package struct CandidateIndex {
         Machine._heldApply(_input, on: &self)
     }
 
-    public var _linkedKey: Swift.AnyHashable {
-        Swift.AnyHashable(Machine._heldMachine(self).snapshot)
-    }
-
     public var _linkedFormal: SwiftTLA.TLAValue {
         let _machine = Machine._heldMachine(self)
         return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot))
@@ -1769,6 +1765,44 @@ package struct CandidateIndex {
     }
 
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
+    }
+
+    @_documentation(visibility: internal)
+    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
+        [SwiftTLA._LinkedClaim("validConfiguration", .assumption, holds: {
+                    $0.`validConfiguration`
+                }),
+            SwiftTLA._LinkedClaim("representativesAreUnique", .invariant, holds: {
+                    $0.`representativesAreUnique`
+                }),
+            SwiftTLA._LinkedClaim("representativesBelongToConsideredPrefix", .invariant, holds: {
+                    $0.`representativesBelongToConsideredPrefix`
+                }),
+            SwiftTLA._LinkedClaim("everyConsideredValueIsKept", .invariant, holds: {
+                    $0.`everyConsideredValueIsKept`
+                }),
+            SwiftTLA._LinkedClaim("completedIndexHasEveryValue", .invariant, holds: {
+                    $0.`completedIndexHasEveryValue`
+                }),
+            SwiftTLA._LinkedClaim("occupiedSlotsAreUnique", .invariant, holds: {
+                    $0.`occupiedSlotsAreUnique`
+                }),
+            SwiftTLA._LinkedClaim("completedTableHasRoomAndAllEntries", .invariant, holds: {
+                    $0.`completedTableHasRoomAndAllEntries`
+                }),
+            SwiftTLA._LinkedClaim("keptCandidatesHaveReachableSlots", .invariant, holds: {
+                    $0.`keptCandidatesHaveReachableSlots`
+                })]
+    }
+
+    @_documentation(visibility: internal)
+    public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
+        true
+    }
+
+    @_documentation(visibility: internal)
+    public var _linkedKey: Swift.AnyHashable {
+        Swift.AnyHashable([Swift.AnyHashable(self.`phase`), Swift.AnyHashable(self.`consumed`), Swift.AnyHashable(self.`kept`), Swift.AnyHashable(self.`slots`), Swift.AnyHashable(self.`position`), Swift.AnyHashable(self.`rebuilding`), Swift.AnyHashable(self.`hashes`), Swift.AnyHashable(self.`identities`), Swift.AnyHashable(self.`linearLimit`)] as [Swift.AnyHashable])
     }
 
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
@@ -1800,7 +1834,7 @@ package struct CandidateIndex {
         #else
         let _build = "release"
         #endif
-        return ("df952fbbf7126ae5513b80230b08f8222e5d6002164cbeca84332a674c066a12", _build, [])
+        return ("bff5fe64e53370a1e180e2c648bd4a639b6dd9242e84f32dd4442c18ff619b7e", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

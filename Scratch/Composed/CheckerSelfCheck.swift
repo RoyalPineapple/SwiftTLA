@@ -78,7 +78,7 @@ struct CheckerSelfCheck {
         try checker.arrive(changed: FieldSet(members: []), containsGoal: FieldSet(members: []), permitted: true)
         choosing = false
         current = state
-        arrivals.removeAll { $0 == state }
+        arrivals = arrivals.filter { $0 != state }
     }
 
     @Fair @Action mutating func noMoreArrivals() throws {
@@ -111,7 +111,7 @@ struct CheckerSelfCheck {
             arrivals = (1...size).filter { hasEdge(stored[state - 1], $0) }
             choosing = true
         case .checkConstraint: try checker.constraint(holds: true)
-        case .lookUpIdentity: try checker.identity(seen: (stored.firstIndex(of: current) ?? -1) + 1, moved: false)
+        case .lookUpIdentity: try checker.identity(seen: seenNumber, moved: false)
         case .probe: try checker.probed()
         case .reachability: try checker.observedGoals(found: GoalSet(members: [isGoal(current)]))
         case .invariants: try checker.safety(broken: InvariantSet(members: [isBad(current)]))
@@ -145,19 +145,16 @@ struct CheckerSelfCheck {
             leadStop = found.leadStop
         // Each finding's trace is confirmed by Replay; the claims read the verdict's lead.
         case .finding, .stopped: break
-        case .verdict(.holds, let goals):
-            verdict = 1
+        case .verdict(let said, let goals):
             reached = goals.reached.members[0]
             searchedAll = goals.searchedAll
-        case .verdict(.broken(let found), let goals):
-            verdict = 2
-            trace = found.path.map { stored[$0 - 1] }
-            reached = goals.reached.members[0]
-            searchedAll = goals.searchedAll
-        case .verdict(.undecided, let goals):
-            verdict = 3
-            reached = goals.reached.members[0]
-            searchedAll = goals.searchedAll
+            switch said {
+            case .holds: verdict = 1
+            case .broken(let found):
+                verdict = 2
+                trace = found.path.map { stored[$0 - 1] }
+            case .undecided: verdict = 3
+            }
         case .noInitialStates: noInitialStates = true
         case .checkerBug: bug = true
         // The graphs have no temporal claims, so the Checker has nothing to ask about them.
@@ -169,6 +166,12 @@ struct CheckerSelfCheck {
 
     func bit(_ mask: Int, _ index: Int) -> Bool {
         (mask / [1, 2, 4, 8, 16, 32, 64, 128, 256][index]) % 2 == 1
+    }
+
+    /// The Checker's number for the current state, or 0 when it is new. The last candidate, one past the stored states,
+    /// is always there and stands for "not stored".
+    var seenNumber: Int {
+        (1...stored.count + 1).filter { $0 > stored.count || stored[$0 - 1] == current }.min()! % (stored.count + 1)
     }
 
     func isInitial(_ state: Int) -> Bool { bit(initial, state - 1) }

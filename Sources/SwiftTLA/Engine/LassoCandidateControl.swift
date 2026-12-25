@@ -1882,10 +1882,6 @@ package struct LassoCandidateControl {
         Machine._heldApply(_input, on: &self)
     }
 
-    public var _linkedKey: Swift.AnyHashable {
-        Swift.AnyHashable(Machine._heldMachine(self).snapshot)
-    }
-
     public var _linkedFormal: SwiftTLA.TLAValue {
         let _machine = Machine._heldMachine(self)
         return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot))
@@ -1911,6 +1907,41 @@ package struct LassoCandidateControl {
     }
 
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
+    }
+
+    @_documentation(visibility: internal)
+    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
+        [SwiftTLA._LinkedClaim("validCounts", .assumption, holds: {
+                    $0.`validCounts`
+                }),
+            SwiftTLA._LinkedClaim("rootRequestsAreInOrder", .invariant, holds: {
+                    $0.`rootRequestsAreInOrder`
+                }),
+            SwiftTLA._LinkedClaim("prefixRequestsAreInOrder", .invariant, holds: {
+                    $0.`prefixRequestsAreInOrder`
+                }),
+            SwiftTLA._LinkedClaim("candidatesMatchSearchAnswers", .invariant, holds: {
+                    $0.`candidatesMatchSearchAnswers`
+                }),
+            SwiftTLA._LinkedClaim("everyCandidateHasAPrefix", .invariant, holds: {
+                    $0.`everyCandidateHasAPrefix`
+                }),
+            SwiftTLA._LinkedClaim("eligibilityHonorsRequirements", .invariant, holds: {
+                    $0.`eligibilityHonorsRequirements`
+                }),
+            SwiftTLA._LinkedClaim("finishedAnsweredEveryRoot", .invariant, holds: {
+                    $0.`finishedAnsweredEveryRoot`
+                })]
+    }
+
+    @_documentation(visibility: internal)
+    public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
+        true
+    }
+
+    @_documentation(visibility: internal)
+    public var _linkedKey: Swift.AnyHashable {
+        Swift.AnyHashable([Swift.AnyHashable(self.`phase`), Swift.AnyHashable(self.`component`), Swift.AnyHashable(self.`root`), Swift.AnyHashable(self.`initial`), Swift.AnyHashable(self.`required`), Swift.AnyHashable(self.`cyclesAnswered`), Swift.AnyHashable(self.`prefixesAnswered`), Swift.AnyHashable(self.`producedCandidate`), Swift.AnyHashable(self.`candidateCount`), Swift.AnyHashable(self.`cycleFound`), Swift.AnyHashable(self.`prefixFound`), Swift.AnyHashable(self.`continuationFound`), Swift.AnyHashable(self.`continuationAnswered`), Swift.AnyHashable(self.`successfulAnswers`), Swift.AnyHashable(self.`componentSizes`), Swift.AnyHashable(self.`initialCount`), Swift.AnyHashable(self.`requiresPrefix`), Swift.AnyHashable(self.`requiredPrefixCount`)] as [Swift.AnyHashable])
     }
 
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
@@ -1942,7 +1973,7 @@ package struct LassoCandidateControl {
         #else
         let _build = "release"
         #endif
-        return ("02d15b64870bff68ee2d52e6960fd7e7b56257f1b1389bfe813d7865462c60a0", _build, [])
+        return ("d5fa93c35133bed3921dad953bf65102d991d8305c0606e79b085f76da1505ec", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

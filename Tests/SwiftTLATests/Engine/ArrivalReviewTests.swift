@@ -2,7 +2,7 @@
 import Testing
 
 /// One arrival's answers, and the policy it runs under: the first three bits are the policy, the rest the answers.
-private struct Arrival {
+private struct ArrivalCase {
     let usesView, stopOnViolation, stopOnReachability: Bool
     let frozen, permitted, holds, seen, moved, found, violated: Bool
 
@@ -19,7 +19,7 @@ private struct Arrival {
 
 /// The questions `MachineValidator` asks for one successor and what it decides, written from its `inspect` with the
 /// same `AdmissionPolicy` rules, and independent of `ArrivalReview`.
-private func validator(_ a: Arrival) -> [ArrivalReview.Machine.Output] {
+private func validator(_ a: ArrivalCase) -> [ArrivalReview.Machine.Output] {
     var asked: [ArrivalReview.Machine.Output] = []
     func claims(excluded: Bool, redirected: Bool) -> AdmissionPolicy.Finding {
         asked += [.reachability, .invariants]
@@ -66,7 +66,7 @@ struct ArrivalReviewTests {
     @Test("Every arrival under every policy asks the validator's questions in its order and reaches its decision")
     func decisionsMatchTheValidator() throws {
         for bits in 0..<1024 {
-            let arrival = Arrival(bits)
+            let arrival = ArrivalCase(bits)
             var review = try ArrivalReview.Machine.makeMachine(configuration: arrival.configuration)
             var outputs = try review.send(.arrive(frozen: arrival.frozen, permitted: arrival.permitted))
             var asked: [ArrivalReview.Machine.Output] = []
@@ -92,7 +92,7 @@ struct ArrivalReviewTests {
         typealias Check = ArrivalReview.Machine
         var counts: [Int] = []
         for policy in 0..<8 {
-            let report = try Check.makeMachine(configuration: Arrival(policy).configuration).checkReport(
+            let report = try Check.makeMachine(configuration: ArrivalCase(policy).configuration).checkReport(
                 properties: Set(Check.Property.allCases), checkDeadlock: false, maximumStates: 10_000)
             guard case .exhausted(let reached) = report.outcome else {
                 Issue.record("policy \(policy): \(report)")

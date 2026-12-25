@@ -1689,10 +1689,6 @@ package struct ComponentPruning {
         Machine._heldApply(_input, on: &self)
     }
 
-    public var _linkedKey: Swift.AnyHashable {
-        Swift.AnyHashable(Machine._heldMachine(self).snapshot)
-    }
-
     public var _linkedFormal: SwiftTLA.TLAValue {
         let _machine = Machine._heldMachine(self)
         return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot))
@@ -1718,6 +1714,35 @@ package struct ComponentPruning {
     }
 
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
+    }
+
+    @_documentation(visibility: internal)
+    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
+        [SwiftTLA._LinkedClaim("validNodes", .assumption, holds: {
+                    $0.`validNodes`
+                }),
+            SwiftTLA._LinkedClaim("framesAreConsistent", .invariant, holds: {
+                    $0.`framesAreConsistent`
+                }),
+            SwiftTLA._LinkedClaim("classificationMatchesObservation", .invariant, holds: {
+                    $0.`classificationMatchesObservation`
+                }),
+            SwiftTLA._LinkedClaim("classificationsConsumeNodes", .invariant, holds: {
+                    $0.`classificationsConsumeNodes`
+                }),
+            SwiftTLA._LinkedClaim("finishedHasNoPendingComponents", .invariant, holds: {
+                    $0.`finishedHasNoPendingComponents`
+                })]
+    }
+
+    @_documentation(visibility: internal)
+    public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
+        true
+    }
+
+    @_documentation(visibility: internal)
+    public var _linkedKey: Swift.AnyHashable {
+        Swift.AnyHashable([Swift.AnyHashable(self.`phase`), Swift.AnyHashable(self.`requested`), Swift.AnyHashable(self.`budget`), Swift.AnyHashable(self.`pending`), Swift.AnyHashable(self.`position`), Swift.AnyHashable(self.`partitionCounts`), Swift.AnyHashable(self.`lastVerdict`), Swift.AnyHashable(self.`lastRemaining`), Swift.AnyHashable(self.`reductionPending`), Swift.AnyHashable(self.`classified`), Swift.AnyHashable(self.`accepted`), Swift.AnyHashable(self.`fairCount`), Swift.AnyHashable(self.`rejectedCount`), Swift.AnyHashable(self.`nodeCount`)] as [Swift.AnyHashable])
     }
 
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
@@ -1790,7 +1815,7 @@ package struct ComponentPruning {
         #else
         let _build = "release"
         #endif
-        return ("0910e1454ae1c2ca007f856b029912fd576782fc6460a98c863d9166dffde755", _build, [])
+        return ("3cad4cff1fadd10c870f329d8152ecdb28080ebfbb8d3e94fd623424bf46d8e9", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

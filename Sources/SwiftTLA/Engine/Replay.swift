@@ -1309,10 +1309,6 @@ struct Replay {
         Machine._heldApply(_input, on: &self)
     }
 
-    public var _linkedKey: Swift.AnyHashable {
-        Swift.AnyHashable(Machine._heldMachine(self).snapshot)
-    }
-
     public var _linkedFormal: SwiftTLA.TLAValue {
         let _machine = Machine._heldMachine(self)
         return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot))
@@ -1338,6 +1334,23 @@ struct Replay {
     }
 
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
+    }
+
+    @_documentation(visibility: internal)
+    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
+        [SwiftTLA._LinkedClaim("asksOnlyMoves", .invariant, holds: {
+                    $0.`asksOnlyMoves`
+                })]
+    }
+
+    @_documentation(visibility: internal)
+    public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
+        true
+    }
+
+    @_documentation(visibility: internal)
+    public var _linkedKey: Swift.AnyHashable {
+        Swift.AnyHashable([Swift.AnyHashable(self.`trace`), Swift.AnyHashable(self.`path`), Swift.AnyHashable(self.`step`), Swift.AnyHashable(self.`replaying`)] as [Swift.AnyHashable])
     }
 
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
@@ -1384,7 +1397,7 @@ struct Replay {
         #else
         let _build = "release"
         #endif
-        return ("cd5b3f9bef97b2d6d6f4dc05a343d138c7973e2cf8c98947ad1c378e0e22e9fb", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("32c6f7b1984c720cb173135996e40892eeeb94f2896d751379a0be4d93cc13c7", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
