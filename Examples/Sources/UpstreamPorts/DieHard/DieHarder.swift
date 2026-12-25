@@ -14,7 +14,7 @@ package struct DieHarderModel {
 
     private(set) package var contents: TotalMap<String, Int>
 
-    init(jugs: Set<String>, capacities: TotalMap<String, Int>, goal: Int) {
+    package init(jugs: Set<String>, capacities: TotalMap<String, Int>, goal: Int) {
         self.jugs = jugs
         self.capacities = capacities
         self.goal = goal
