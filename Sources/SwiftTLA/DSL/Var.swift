@@ -220,6 +220,8 @@ extension TLAValue: TLAValueConvertible { public var tlaValue: TLAValue { self }
 extension Int: TLAValueConvertible { public var tlaValue: TLAValue { .int(self) } }
 extension Bool: TLAValueConvertible { public var tlaValue: TLAValue { .bool(self) } }
 extension String: TLAValueConvertible { public var tlaValue: TLAValue { .canonicalSwiftString(self) } }
+/// A model with no inputs of a kind (a linked top model that takes no messages) has `Never` for them.
+extension Never: TLAValueConvertible { public var tlaValue: TLAValue { switch self {} } }
 
 // MARK: - Arithmetic (Var<Int> only)
 

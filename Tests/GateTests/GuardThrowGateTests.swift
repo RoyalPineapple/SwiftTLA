@@ -60,8 +60,8 @@ struct GuardThrowGateTests {
             "\(diagnostic.message)")
     }
 
-    /// A refusal after a write is read as `#when` is there too: the machine drops its copy of the step.
-    @Test func aRefusalAfterAWriteReadsAsWhenDoes() throws {
+    /// A refusal after a write is refused as `#when` is there: every refusal comes before the first write.
+    @Test func aRefusalAfterAWriteIsRefusedAsWhenIs() throws {
         func source(_ refusal: String, _ clause: String) -> String {
             """
             @TLAModel struct Counter {
@@ -74,9 +74,12 @@ struct GuardThrowGateTests {
             }
             """
         }
-        let guarded = try GateTests.model(source("guard count < 3 else { throw .full }", "throws(Full)")).exported()
-        let when = try GateTests.model(source("try #when(count < 3)", "throws")).exported()
-        #expect(guarded.tla == when.tla)
+        for (refusal, clause) in [("guard count < 3 else { throw .full }", "throws(Full)"), ("try #when(count < 3)", "throws")] {
+            let result = Gate.check(source: source(refusal, clause), file: "Counter.swift")
+            #expect(result.models.isEmpty)
+            let diagnostic = try #require(result.diagnostics.first, "nothing was refused")
+            #expect(diagnostic.message.contains("before the first assignment"), "\(diagnostic.message)")
+        }
     }
 
     @Test func rethrowsIsRefused() throws {

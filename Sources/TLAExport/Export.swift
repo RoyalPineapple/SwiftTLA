@@ -343,6 +343,7 @@ extension Model {
         // A message its receiver cannot take would wait for good and hold back every message
         // behind it. The room check is left out of each take: a full queue waits, it does not refuse.
         var takers: [TLA] = []
+        var waiting: [TLA] = []
         for (index, take) in takes.enumerated() {
             var queue = translate.current(take.field.index)
             var type = fields[take.field.index].type
@@ -362,10 +363,21 @@ extension Model {
             let enabled = TLA.prefix(.enabled, .call(names.takes[index], arguments))
             let accepts = TLA.infix(.or, .infix(.equal, queue, .tuple([])), enabled)
             takers.append(domain.map { .quantified(.forAll, names.position, in: $0, accepts) } ?? accepts)
+            let holds = TLA.infix(.notEqual, queue, .tuple([]))
+            waiting.append(domain.map { .quantified(.exists, names.position, in: $0, holds) } ?? holds)
         }
         if !takers.isEmpty {
             declarations.append(.define(names.unaccepted, as: .conjunction(takers)))
             checks.invariants.append(names.unaccepted)
+        }
+        // A message waits and no step at all can run, not even an input: the message waits for good, and that is a
+        // finding (Alex, 23 Dec 2026), also when every process has returned. `Terminating` is no step here.
+        if !waiting.isEmpty {
+            // On one line: `a \/ b => ENABLED (s \/ t)`.
+            func any(_ terms: [TLA]) -> TLA { terms.dropFirst().reduce(terms.first ?? .bool(false)) { .infix(.or, $0, $1) } }
+            let stuck = TLA.infix(.implies, any(waiting), .prefix(.enabled, any(stepsByIndex.compactMap { $0 })))
+            declarations.append(.define(names.stuck, as: stuck))
+            checks.invariants.append(names.stuck)
         }
         for (index, temporal) in temporals.enumerated() {
             let parameters = names.temporalParameters[index]

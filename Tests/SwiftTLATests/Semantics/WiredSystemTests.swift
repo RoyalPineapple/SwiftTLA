@@ -1,4 +1,4 @@
-@testable import SwiftTLA
+@_spi(Checking) @testable import SwiftTLA
 @testable import SwiftTLACompiler
 import Testing
 
@@ -125,18 +125,18 @@ struct WiredSystemTests {
     @Test("A model whose members are declared in another file runs in a client")
     func membersInAnotherFile() throws {
         let system = """
-            import SwiftTLA
+            @_spi(Checking) import SwiftTLA
             import SwiftTLAMacros
 
             @TLAModel
             struct Linked {
                 \(WiredSystemSourceFixture.stored)
 
-                \(WiredSystemSourceFixture.body)
+                \(Self.orderedBody)
             }
             """
         let client = """
-            import SwiftTLA
+            @_spi(Checking) import SwiftTLA
 
             @main struct Client {
                 static func main() throws {
@@ -151,7 +151,7 @@ struct WiredSystemTests {
             ("Client.swift", client)])
         #expect(result.status == 0, "\(result.output)")
         // The tap, the device's check and the phone's pairing are one step. The device never leaves `checking`, so a
-        // second tap is refused inside its step and nothing else can run: the client must find that, after 2 states.
+        // second tap is refused at its top and nothing else can run: the client must find that, after 2 states.
         #expect(result.output.contains("2 distinct states"), "\(result.output)")
         #expect(result.output.contains("DEADLOCK"), "\(result.output)")
     }
@@ -194,19 +194,42 @@ struct WiredSystemTests {
         """
 
     /// The members of the default model in a file of their own, so that the model cannot read them.
+    /// The phone and the device in a file of their own. The phone's `paired` takes the device's answer without a test,
+    /// so the step a tap starts cannot say no after the phone writes: refusing after a write does not build.
     private static let membersFile = """
-        import SwiftTLA
+        @_spi(Checking) import SwiftTLA
         import SwiftTLAMacros
 
-        \(WiredSystemSourceFixture.phone)
+        \(WiredSystemSourceFixture.phone.replacingOccurrences(of: """
+            @Action mutating func paired() throws {
+                try #when(waiting)
+        """, with: """
+            @Action mutating func paired() {
+        """))
 
         \(WiredSystemSourceFixture.device)
+        """
+
+    /// The tap, tested at the top: the device must not be checking already, which is the one way the step it starts
+    /// could say no after the phone writes.
+    private static let orderedBody = """
+        @Action mutating func tapPair() throws {
+            try #when(!device.checking)
+            try phone.tapPair()
+        }
+        \(WiredSystemSourceFixture.phoneSaid)
+        @Outputs(of: \\Self.device)
+        private mutating func deviceSaid(_ output: Device.Output) {
+            switch output {
+            case .accepted: phone.paired()
+            }
+        }
         """
 
     /// A model of the members in `membersFile`, with `body`, and a client that uses it with `client`.
     private func typeCheckAcrossFiles(body: String, client: String = "") throws -> (status: Int32, output: String) {
         let system = """
-            import SwiftTLA
+            @_spi(Checking) import SwiftTLA
             import SwiftTLAMacros
 
             @TLAModel
@@ -217,7 +240,7 @@ struct WiredSystemTests {
             }
             """
         let main = """
-            import SwiftTLA
+            @_spi(Checking) import SwiftTLA
 
             @main struct Client {
                 static func main() throws {
@@ -253,12 +276,12 @@ struct WiredSystemTests {
 
     @Test("Checked by Swift: only the model's own actions are its inputs")
     func actionNotForwarded() throws {
-        let passed = try typeCheckAcrossFiles(body: WiredSystemSourceFixture.body, client: """
+        let passed = try typeCheckAcrossFiles(body: Self.orderedBody, client: """
             var system = try Linked.Interleaving.makeMachine()
             try system.step(.tapPair)
             """)
         #expect(passed.status == 0, "\(passed.output)")
-        let result = try typeCheckAcrossFiles(body: WiredSystemSourceFixture.body, client: """
+        let result = try typeCheckAcrossFiles(body: Self.orderedBody, client: """
             var system = try Linked.Interleaving.makeMachine()
             try system.step(.paired)
             """)

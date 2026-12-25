@@ -235,8 +235,8 @@
     "id": "effect-session-continues-after-failed-step",
     "construct": "machine session: a failed step ends the send",
     "file": "Sources/SwiftTLA/Runtime/LiveMachine.swift",
-    "find": "step = .copy(try run.input(input, to: machine))",
-    "replace": "step = (try? run.input(input, to: machine)).map(Taken.copy)",
+    "find": "            return .copy(try input(action, to: machine))\n        }\n    }",
+    "replace": "            return (try? input(action, to: machine)).map(Taken.copy) ?? first\n        }\n    }",
     "expect_layer": "tests",
     "expect_test": "EffectDeliveryOrderTests",
     "why": "The session swallows a refused input and returns as if the send had succeeded."
@@ -1385,8 +1385,8 @@
     "id": "every-instance-hash-is-a-custom-witness",
     "construct": "classification of Swift Hashable witnesses",
     "file": "Sources/GateCore/ClosedWorld.swift",
-    "find": "switch function.name.text {\n        case \"hash\":",
-    "replace": "if function.name.text == \"hash\" && !isStatic { return true }\n        switch function.name.text {\n        case \"hash\":",
+    "find": "switch function.name.spelling {\n        case \"hash\":",
+    "replace": "if function.name.spelling == \"hash\" && !isStatic { return true }\n        switch function.name.spelling {\n        case \"hash\":",
     "expect_layer": "tests",
     "expect_test": "DictionaryKeyIdentityTests/sourceExportAcceptsHarmlessOverloadsAndDistinctSiblingTypes",
     "why": "Treating an unrelated instance method as the Hashable witness rejects an ordinary dictionary that has distinct formal keys. The macro fixture has both hash(seed:) and overloads of hash(into:) with different parameter shapes."
@@ -1612,23 +1612,13 @@
     "why": "A record whose payload fields are exchanged or renamed is accepted as the enum case, so the machine builds a case from values that the record gives to other fields."
   },
   {
-    "id": "gate-moves-checks-past-a-write",
-    "construct": "member calls one after another: checks run first",
-    "file": "Sources/GateCore/CallOrder.swift",
-    "find": "if let clash = written.first(where: { reads.contains($0.field) }) {",
-    "replace": "if let clash = written.first(where: { _ in false }) {",
+    "id": "late-check-runs-in-place",
+    "construct": "a step that says no after it writes: run on a copy",
+    "file": "Sources/GateCore/StmtReader.swift",
+    "find": "if !progress.proves(test) { return Refusal(message: whenAfterAssignment, span: at) }",
+    "replace": "if false { return Refusal(message: whenAfterAssignment, span: at) }",
     "expect_layer": "tests",
-    "expect_test": "IndependentMemberCheckTests/aCheckOfWhatAnEarlierCallWritesIsRefusedAtTheCall",
-    "why": "A later call's checks run before an earlier call's body that writes what they read, so the TLA+ step refuses or proceeds on a state the Swift written in order never sees."
-  },
-  {
-    "id": "debug-run-skips-moved-check-comparison",
-    "construct": "member calls one after another: checks run first",
-    "file": "Sources/SwiftTLA/Checker/SystemMembers.swift",
-    "find": "if !moved.isEmpty { try confirm(moved, steps, states, configuration, action) }",
-    "replace": "if moved.isEmpty { try confirm(moved, steps, states, configuration, action) }",
-    "expect_layer": "tests",
-    "expect_test": "IndependentMemberCheckCountTests/movedCheckThatChangesTheStepFails",
-    "why": "Without the debug comparison, a model the gate never read runs a moved check on a state the written order would have changed, and the checker reports the wrong graph without a word."
+    "expect_test": "IndependentMemberCheckCountTests/refusedPressRunsNoBody",
+    "why": "A step that writes and then says no runs in place, so the app keeps the half of the step before the refusal, a state the check never has."
   }
 ]

@@ -107,9 +107,9 @@ package struct HDiskSynodModel {
 
     private mutating func beginBallot(_ p: Int) throws {
         try #when(phase[p] == 1 || phase[p] == 2)
-        phase[p] = 1
         let ballot = try #oneOf(ballots(p))
         try #when(ballot > dblock[p].mbal)
+        phase[p] = 1
         dblock[p].mbal = ballot
         initializePhase(p)
     }

@@ -1,5 +1,5 @@
 import Testing
-@testable import SwiftTLA
+@_spi(Checking) @testable import SwiftTLA
 @testable import SwiftTLACompiler
 
 /// `MachineValidator` is the one exhaustive search. `ReachabilityGraph`, `check`, `checkReport` and

@@ -1,4 +1,4 @@
-@testable import SwiftTLA
+@_spi(Checking) @testable import SwiftTLA
 import SwiftTLACompiler
 import Testing
 
@@ -168,16 +168,21 @@ struct ProcessMemberModelTests {
         #expect(linked.transitions.count == 5 && edges(linked) == 4)
     }
 
-    /// Swift generation writes no turn for a named `@Step` of a holder's own process beside an owned member, nor for a
-    /// turn that uses the member: the checker found one state where TLC finds two for `run() { ticks += 1;
-    /// lamp.toggle() }`. Such a model is refused at its process.
-    @Test("A holder's own process with @Step turns beside an owned member is refused at the process", arguments: [
+    /// A holder's own process takes named steps beside an owned member it leaves alone. The hand count: the desk ticks
+    /// twice and nothing calls the lamp, (0) -tick-> (1) -tock-> (2, finished): 3 states, 2 steps.
+    @Test("A holder's own process takes its @Step turns beside an owned member")
+    func holderTakesItsOwnSteps() throws {
+        guard let tally = try graph(TallyDesk.Interleaving.makeMachine()) else { return }
+        #expect(tally.transitions.count == 3 && edges(tally) == 2)
+    }
+
+    /// A process turn that uses an owned member is refused: the checker found one state where TLC finds two for
+    /// `run() { ticks += 1; lamp.toggle() }`.
+    @Test("A holder's own process turn that uses an owned member is refused at the turn", arguments: [
         ("Foreman", "@Process private static func run() async throws { try await assignOne(); try await assignOne() }",
          "@Step private mutating func assignOne() { assigned += 1; worker.assign() }"),
         ("InstanceForeman", "@Process private mutating func run() async throws { try await assignOne(); try await assignOne() }",
          "@Step private mutating func assignOne() { assigned += 1; worker.assign() }"),
-        ("TallyDesk", "@Process private static func run() async throws { try await tick(); try await tick() }",
-         "@Step private mutating func tick() { assigned += 1 }"),
         ("TouchingDesk", "@Process private mutating func run() async throws { assigned += 1; worker.assign() }", "")
     ])
     func holderStepsAreRefused(name: String, process: String, step: String) {
@@ -200,22 +205,57 @@ struct ProcessMemberModelTests {
             _ = try CompiledModel(source: source, declarationNamed: name)
             Issue.record("\(name) compiled")
         } catch {
-            #expect(String(describing: error).contains("A model that holds an @Owned member cannot yet give its own process"),
-                    "\(error)")
+            #expect(String(describing: error).contains("uses a member of '\(name)'"), "\(error)")
         }
     }
 
-    /// The own part's model runs these actions' bodies on the whole struct, and the gate's rule that a step says no
-    /// before it changes anything is checked by the macro: a call on a member changes the model.
-    @Test("A holder's action that says no after calling a member is refused at the #when", arguments: [
-        ("LateWhen", "@Action mutating func press() throws { lamp.toggle(); try #when(ticks == 0) }", "`try #when` comes before"),
-        ("LateChoice", "@Action mutating func press() throws { lamp.toggle(); ticks = try #oneOf(0...1) }", "Choose with `#oneOf`"),
-        ("LateInArm", "@Action mutating func press() throws { if ticks == 0 { lamp.toggle(); try #when(ticks == 0) } }",
-         "`try #when` comes before"),
-        ("AfterArm", "@Action mutating func press() throws { if ticks == 0 { lamp.toggle() }; try #when(ticks == 0) }",
-         "`try #when` comes before")
+    /// The own part runs on a struct whose members are at their starts, so own code that reaches a member other than by
+    /// name, passing `self` on or calling a method the struct does not declare, is refused where it does so. Each of
+    /// these compiled once, and the check and the app both read a lamp that was never toggled, or trapped.
+    @Test("Own code of a holder that could reach a member unseen is refused", arguments: [
+        ("FreeDesk", "@Step private mutating func t() { if litFree(self) { ticks += 1 } }", "uses `self` only as"),
+        ("LocalDesk", "@Process private mutating func run() async throws { let me = self; if me.lamp.on { ticks += 1 } }",
+         "uses `self` only as"),
+        ("ParenDesk", "@Step private mutating func t() { (self).lamp.toggle(); ticks += 1 }", "uses `self` only as"),
+        ("ExtensionDesk", "@Step private mutating func t() { poke(); ticks += 1 }", "'poke' is not declared in 'ExtensionDesk'"),
+        ("ActionDesk", "@Action mutating func press() { if litFree(self) { ticks += 1 } }", "uses `self` only as")
     ])
-    func lateRefusalIsRefused(name: String, action: String, message: String) {
+    func hiddenMemberUseIsRefused(name: String, code: String, message: String) {
+        let process = code.contains("@Step") ? "@Process private static func run() async throws { try await t() }" : ""
+        let source = """
+            @TLAModel
+            struct Lamp {
+                private(set) var on = false
+                @Action mutating func toggle() { on = !on }
+            }
+
+            @TLAModel
+            struct \(name) {
+                @Owned private(set) var lamp = Lamp()
+                private(set) var ticks = 0
+                \(process)
+                \(code)
+            }
+            func litFree(_ desk: \(name)) -> Bool { desk.lamp.on }
+            extension \(name) { mutating func poke() { lamp.toggle() } }
+            """
+        do {
+            _ = try CompiledModel(source: source, declarationNamed: name)
+            Issue.record("\(name) compiled")
+        } catch {
+            #expect(String(describing: error).contains(message), "\(error)")
+        }
+    }
+
+    /// A holder's step runs as written on a copy that a refusal drops, so a check or a choice after a member call is
+    /// accepted: what is left is `CompiledModel`'s own rule that a composed model is checked through its machine.
+    @Test("A holder's action that says no after calling a member is accepted", arguments: [
+        ("LateWhen", "@Action mutating func press() throws { lamp.toggle(); try #when(ticks == 0) }"),
+        ("LateChoice", "@Action mutating func press() throws { lamp.toggle(); ticks = try #oneOf(0...1) }"),
+        ("LateInArm", "@Action mutating func press() throws { if ticks == 0 { lamp.toggle(); try #when(ticks == 0) } }"),
+        ("AfterArm", "@Action mutating func press() throws { if ticks == 0 { lamp.toggle() }; try #when(ticks == 0) }")
+    ])
+    func lateRefusalIsAccepted(name: String, action: String) {
         let source = """
             @TLAModel
             struct Lamp {
@@ -234,7 +274,7 @@ struct ProcessMemberModelTests {
             _ = try CompiledModel(source: source, declarationNamed: name)
             Issue.record("\(name) compiled")
         } catch {
-            #expect(String(describing: error).contains(message), "\(error)")
+            #expect(String(describing: error).contains("generated `\(name).Machine`"), "\(error)")
         }
     }
 

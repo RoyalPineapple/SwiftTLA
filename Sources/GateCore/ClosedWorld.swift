@@ -28,7 +28,8 @@ struct ClosedWorld {
     ]
     static let freeWords: Set<String> = ["min", "max", "abs", "assert"]
     /// What Swift writes itself for a value type; a hand-written one may disagree with the mathematics.
-    static let synthesized: Set<String> = ["==", "<", "hash", "hashValue", "allCases", "~="]
+    /// `_rawHashValue(seed:)` is the hash `Set` and `Dictionary` read.
+    static let synthesized: Set<String> = ["==", "<", "hash", "_rawHashValue", "hashValue", "allCases", "~="]
     static let modules: Set<String> = ["SwiftTLA", "SwiftTLATesting", "SwiftTLAMacros", "SwiftTLADeclarations", "SwiftTLAStandardLibraries"]
 
     /// Member names an extension of a type the module does not declare may not use, besides the ones the
@@ -332,9 +333,10 @@ struct ClosedWorld {
         var underscored: [AttributeSyntax] = []
         /// Types named like a standard type, wherever they are declared.
         var standardNamed: [TokenSyntax] = []
+        /// `attributeName` reads the name without backticks: `` @`_exported` `` is `@_exported`. `@_implements` has a rule
+        /// of its own (`Implements`), which names the member it stands in for.
         override func visitPost(_ node: AttributeSyntax) {
-            // `@`_implements`` is `@_implements`: compare the name without its backticks.
-            if let name = node.attributeName.as(IdentifierTypeSyntax.self).map({ Name.unescaped($0.name.text) }), name.hasPrefix("_"),
+            if let name = attributeName(node), name.hasPrefix("_"), name != "_implements",
                !ClosedWorld.harmlessUnderscored.contains(name) {
                 underscored.append(node)
             }
@@ -357,10 +359,10 @@ struct ClosedWorld {
         aliases = all.found
         here = Self.nominalPaths(tree)
         clean = Self.imports(in: tree).isSubset(of: Self.modules.union(libraries))
-        // `@_implements(Equatable, ==(_:_:))` makes another function the record's `==`; `@_exported import` makes
-        // another module's members visible in every file, also under MemberImportVisibility.
+        // `@_exported import` makes another module's members visible in every file, also under MemberImportVisibility.
         for attribute in all.underscored {
-            refuse(attribute, "`@\(Name.unescaped(attribute.attributeName.trimmedDescription))` is not in the subset: an underscored attribute "
+            let name = attributeName(attribute) ?? attribute.attributeName.trimmedDescription
+            refuse(attribute, "`@\(name)` is not in the subset: an underscored attribute "
                 + "can change which declaration Swift calls for a standard word or which members every file sees.")
         }
         // A type named `Set` at file scope is the `Set` of every file of the module.
@@ -387,6 +389,49 @@ struct ClosedWorld {
             }
         }
         for item in tree.statements { scan(item.item, inExtension: false) }
+        // `@_implements` lets a member with any name stand in for `==`, `hash(into:)` or `hashValue`, so the
+        // fingerprint search would merge states the mathematics tells apart.
+        let implements = Implements(viewMode: .sourceAccurate)
+        implements.walk(tree)
+        for (attribute, owner, member) in implements.found {
+            refuse(attribute, Self.handWritten(owner: owner, member: member, through: " through `@_implements`"))
+        }
+    }
+
+    static func handWritten(owner: String, member: String, through: String = "") -> String {
+        "`\(owner)` has a hand-written `\(member)`\(through); remove it and let Swift synthesize it."
+    }
+
+    /// Every `@_implements`, in any spelling, with the type it is written in and the requirement it stands for.
+    private final class Implements: SyntaxVisitor {
+        var found: [(AttributeSyntax, String, String)] = []
+        override func visit(_ node: AttributeSyntax) -> SyntaxVisitorContinueKind {
+            guard attributeName(node) == "_implements" else { return .visitChildren }
+            // A backticked `@_implements` is not parsed into its parts, so its requirement is read from the text.
+            var member = "a protocol requirement"
+            if case .implementsArguments(let arguments)? = node.arguments {
+                member = arguments.declName.baseName.spelling
+            } else if let text = node.arguments?.trimmedDescription, let comma = text.firstIndex(of: ",") {
+                let name = String(text[text.index(after: comma)...].prefix { $0 != "(" }.filter { $0 != " " && $0 != "`" })
+                if !name.isEmpty { member = name }
+            }
+            if member == "hash" { member = "hash(into:)" }
+            var owner = "this declaration"
+            var parent = node.parent
+            while let next = parent {
+                if let type = next.asProtocol(NamedDeclSyntax.self), !next.is(FunctionDeclSyntax.self) {
+                    owner = type.name.spelling
+                    break
+                }
+                if let extended = next.as(ExtensionDeclSyntax.self) {
+                    owner = extended.extendedType.trimmedDescription
+                    break
+                }
+                parent = next.parent
+            }
+            found.append((node, owner, member))
+            return .visitChildren
+        }
     }
 
     /// The standard type a written type reaches, if it reaches one: through `Swift.`, through a
@@ -442,7 +487,8 @@ struct ClosedWorld {
         } else if let alias = node.as(TypeAliasDeclSyntax.self) {
             let name = alias.name.text
             if Self.standardTypes.contains(name) || Self.literalTypes[name] != nil {
-                refuse(alias.name, "`typealias \(name)` changes what a standard name means for every model in the module.")
+                refuse(alias.name, "`typealias \(name)` changes what a standard name means for every model in the module: "
+                    + "give the alias a name of its own.")
             }
         } else if let fileImport = node.as(ImportDeclSyntax.self) {
             let name = fileImport.path.trimmedDescription
@@ -503,6 +549,10 @@ struct ClosedWorld {
                 refuse(item, "A `@TLALibrary` enum has no cases.")
             }
             members(of: type.memberBlock, owner: type.name.text)
+        } else if let type = node.as(ClassDeclSyntax.self) {
+            members(type.memberBlock.members, owner: type.name.text, identity: false)
+        } else if let type = node.as(ActorDeclSyntax.self) {
+            members(type.memberBlock.members, owner: type.name.text, identity: false)
         }
     }
 
@@ -600,20 +650,26 @@ struct ClosedWorld {
     /// A value type in a file with models keeps the equality, hashing and case list Swift writes.
     private mutating func members(of block: MemberBlockSyntax, owner: String) { members(block.members, owner: owner) }
 
-    private mutating func members(_ list: MemberBlockItemListSyntax, owner: String) {
+    /// A class or an actor is never a model's state, so its own methods and properties, `==` and hash among them, are
+    /// not read (`identity` false); the types declared in it still are.
+    private mutating func members(_ list: MemberBlockItemListSyntax, owner: String, identity: Bool = true) {
         for member in list {
-            if let conditional = member.decl.as(IfConfigDeclSyntax.self) {
+            if !identity, member.decl.is(FunctionDeclSyntax.self) || member.decl.is(VariableDeclSyntax.self) {
+                continue
+            } else if let conditional = member.decl.as(IfConfigDeclSyntax.self) {
                 for clause in conditional.clauses {
-                    if case .decls(let inner)? = clause.elements { members(inner, owner: owner) }
+                    if case .decls(let inner)? = clause.elements { members(inner, owner: owner, identity: identity) }
                 }
-            } else if let function = member.decl.as(FunctionDeclSyntax.self), Self.synthesized.contains(function.name.text) {
-                if ["hash", "=="].contains(function.name.text), !Gate.mayDefineIdentity(function) { continue }
-                refuse(function.name, "`\(owner)` keeps the `\(function.name.text)` Swift writes for it; a hand-written one is not in the subset.")
+            } else if let function = member.decl.as(FunctionDeclSyntax.self), Self.synthesized.contains(function.name.spelling) {
+                let name = function.name.spelling
+                if ["hash", "=="].contains(name), !Gate.mayDefineIdentity(function) { continue }
+                let spelled = ["hash": "hash(into:)", "_rawHashValue": "_rawHashValue(seed:)"][name] ?? name
+                refuse(function.name, Self.handWritten(owner: owner, member: spelled))
             } else if let variable = member.decl.as(VariableDeclSyntax.self) {
                 for binding in variable.bindings {
                     guard let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier else { continue }
-                    guard ["hashValue", "allCases"].contains(name.text) else { continue }
-                    refuse(name, "`\(owner)` keeps the `\(name.text)` Swift writes for it; a hand-written one is not in the subset.")
+                    guard ["hashValue", "allCases"].contains(name.spelling) else { continue }
+                    refuse(name, Self.handWritten(owner: owner, member: name.spelling))
                 }
             } else {
                 scan(member.decl, inExtension: true)
@@ -646,9 +702,9 @@ extension Gate {
         let signature = function.signature
         let parameters = signature.parameterClause.parameters
         let isStatic = function.modifiers.contains { $0.name.text == "static" || $0.name.text == "class" }
-        switch function.name.text {
+        switch function.name.spelling {
         case "hash":
-            guard !isStatic, parameters.count == 1, let parameter = parameters.first, parameter.firstName.text == "into",
+            guard !isStatic, parameters.count == 1, let parameter = parameters.first, parameter.firstName.spelling == "into",
                   let type = parameter.type.as(AttributedTypeSyntax.self),
                   type.specifiers.contains(where: { $0.as(SimpleTypeSpecifierSyntax.self)?.specifier.text == "inout" })
             else { return false }
@@ -668,4 +724,8 @@ extension Gate {
             return true
         }
     }
+}
+
+private extension TokenSyntax {
+    var spelling: String { identifier?.name ?? text }
 }

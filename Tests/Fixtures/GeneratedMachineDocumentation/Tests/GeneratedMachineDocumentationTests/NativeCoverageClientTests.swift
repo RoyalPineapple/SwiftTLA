@@ -1,5 +1,5 @@
 import GeneratedMachineDocumentation
-import SwiftTLA
+@_spi(Checking) import SwiftTLA
 import XCTest
 
 final class NativeCoverageClientTests: XCTestCase {

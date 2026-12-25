@@ -165,7 +165,7 @@ struct ClaimDependencyTests {
 
                 private(set) var done = false
                 @Action mutating func send() { done = true; outputs.sent() }
-                @Invariant var exact: Bool { !done || outputs.sent().wasOnlyRequest }
+                @Invariant var exact: Bool { !done || lastOutputs == [.sent] }
             }
             """)
         let observed = try #require(sender.claimDependencies.first)

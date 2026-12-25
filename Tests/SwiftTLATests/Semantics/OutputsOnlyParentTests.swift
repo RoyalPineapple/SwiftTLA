@@ -1,7 +1,7 @@
 import SwiftParser
 import SwiftSyntax
 import Testing
-@testable import SwiftTLA
+@_spi(Checking) @testable import SwiftTLA
 @testable import SwiftTLACompiler
 
 /// A model whose own part is only `@Outputs(of:)` methods that send outputs of its own: no state and no actions.

@@ -107,63 +107,24 @@ struct ShadowingExtensionGateTests {
     }
 
     /// Review 679, finding 2: `@_exported import` in a file without a model makes the module's members visible in every
-    /// file, also under MemberImportVisibility. Review 679, finding 3: `@_implements` makes another function a record's
-    /// `==` or `hash`. Every underscored attribute that can change a lookup or a witness is refused, wherever it is.
+    /// file, also under MemberImportVisibility. Every underscored attribute that can change a lookup or a witness is
+    /// refused, wherever it is. (Finding 3, `@_implements`, has its own rule: `HandWrittenIdentityTests`.)
     @Test func underscoredAttributesAreRefused() {
         let exported = Self.refusals([("Reexport.swift", "@_exported import Evil"), ("VShadow.swift", Self.model)])
         #expect(exported.map(\.place) == ["@_exported"])
-        let points = """
-            import SwiftTLA
-            import SwiftTLAMacros
-
-            @TLAModel struct Pts {
-                struct Pt: Hashable, Sendable { let x: Int }
-                private(set) var a: Pt = Pt(x: 0)
-                @Action mutating func move() { a = Pt(x: 1) }
-                @Invariant var still: Bool { a == Pt(x: 0) }
-            }
-            """
-        let implements = """
-            extension Pts.Pt {
-                @_implements(Equatable, ==(_:_:)) static func same(_ a: Pts.Pt, _ b: Pts.Pt) -> Bool { true }
-                @_implements(Hashable, hash(into:)) func h(into hasher: inout Hasher) {}
-            }
-            """
-        let found = Self.refusals([("Ext.swift", implements), ("Pts.swift", points)])
-        #expect(found.map(\.place) == ["@_implements(Equatable, ==(_:_:))", "@_implements(Hashable, hash(into:))"])
-        #expect(found.first?.message == "`@_implements` is not in the subset: an underscored attribute can change which "
+        #expect(exported.first?.message == "`@_exported` is not in the subset: an underscored attribute can change which "
             + "declaration Swift calls for a standard word or which members every file sees.")
         // `@_spi` only limits who sees a declaration.
         let spi = Gate.check(sources: [("VShadow.swift", "@_spi(Testing) " + Self.model)])
         #expect(spi.diagnostics.map(\.message) == [], "\(spi.diagnostics)")
     }
 
-    /// Recheck of review 679, N1: Swift reads `` @`_implements` `` and `` @`_exported` `` as the attributes themselves, so
-    /// the refusal compares the name without its backticks.
+    /// Recheck of review 679, N1: Swift reads `` @`_exported` `` as the attribute itself, so the refusal compares the
+    /// name without its backticks. (`` @`_implements` ``: `HandWrittenIdentityTests`.)
     @Test func aBacktickedUnderscoredAttributeIsRefused() {
         let exported = Self.refusals([("Reexport.swift", "@`_exported` import Evil"), ("VShadow.swift", Self.model)])
         #expect(exported.map(\.place) == ["@`_exported`"])
         #expect(exported.first?.message.hasPrefix("`@_exported` is not in the subset") == true, "\(exported)")
-        let points = """
-            import SwiftTLA
-            import SwiftTLAMacros
-
-            @TLAModel struct Pts {
-                struct Pt: Hashable, Sendable { let x: Int }
-                private(set) var a: Pt = Pt(x: 0)
-                @Action mutating func move() { a = Pt(x: 1) }
-                @Invariant var still: Bool { a == Pt(x: 0) }
-            }
-            """
-        let implements = """
-            extension Pts.Pt {
-                @`_implements`(Equatable, ==(_:_:)) static func same(_ a: Pts.Pt, _ b: Pts.Pt) -> Bool { true }
-                @`_implements`(Hashable, hash(into:)) func h(into hasher: inout Hasher) {}
-            }
-            """
-        let found = Self.refusals([("Ext.swift", implements), ("Pts.swift", points)])
-        #expect(found.count == 2, "\(found)")
-        #expect(found.allSatisfy { $0.message.hasPrefix("`@_implements` is not in the subset") }, "\(found)")
         // A harmless attribute stays harmless in backticks.
         let spi = Gate.check(sources: [("VShadow.swift", "@`_spi`(Testing) " + Self.model)])
         #expect(spi.diagnostics.map(\.message) == [], "\(spi.diagnostics)")

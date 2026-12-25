@@ -7,6 +7,8 @@ import SwiftTLA
 import SwiftTLACompilerSupport
 import SwiftTLACompiler
 import enum SwiftTLAGateCore.Gate
+import struct SwiftTLACheckedModel.Model
+import enum SwiftTLACheckedModel.Stmt
 
 /// The default linked declarations shared by built-in and author-defined model plugins.
 public var standardLinkedDeclarations: [any TLALinked.Type] { TLAStandardLibrary.linked }
@@ -165,13 +167,14 @@ extension ModelExpansion {
             return []
         }
         guard let model = declaration.as(StructDeclSyntax.self), let header = checked?.header else { return members }
-        return members + outputGraph(of: model, header: header, system: system, in: context)
+        return members + outputGraph(of: model, header: header, system: system, judged: checked?.model != nil, in: context)
     }
 
     /// The model's `_swiftTLAOutputGraph`: what its actions and `@Outputs` methods say and call, with the line of each
     /// case of a method, so that a loop of owned members' outputs is refused at the author's line.
     private static func outputGraph(
-        of model: StructDeclSyntax, header: Gate.ModelHeader, system: WiredSystemSyntax.System?, in context: some MacroExpansionContext
+        of model: StructDeclSyntax, header: Gate.ModelHeader, system: WiredSystemSyntax.System?, judged: Bool,
+        in context: some MacroExpansionContext
     ) -> [DeclSyntax] {
         let line = { (site: Syntax) -> (file: String, line: Int)? in
             guard let location = context.location(of: site, at: .afterLeadingTrivia, filePathMode: .fileID),
@@ -209,8 +212,19 @@ extension ModelExpansion {
                 (\(literal: identity.name), \(literal: identity.digest))
             }
             """
-        return [DeclSyntax(stringLiteral: source), record, symmetry, witness]
-            + MovedChecksSyntax.declarations(of: model, header: header, system: system, line: line).map { DeclSyntax(stringLiteral: $0) }
+        // The macro read this model alone and could not judge it, so its rules (every refusal before the first write
+        // among them) are the plugin's to apply: the plugin's record declares `_judged_<module>_<model>` for each model
+        // it accepted, and without it the target does not build. The runtime cannot run the plugin; its machines are
+        // generated from the engine models' target, which does.
+        let module = file.split(separator: "/").first.map(String.init) ?? ""
+        guard !judged, module != "SwiftTLA" else { return [DeclSyntax(stringLiteral: source), record, symmetry, witness] }
+        let judgement: DeclSyntax = """
+            @_documentation(visibility: internal)
+            public static var _swiftTLANeedsTheSwiftTLAGatePlugin: \(raw: nativeBoolTypeTokens.joined()) {
+                SwiftTLAGateRecord.\(raw: Gate.Record.judgedName(module: module, model: identity.name))
+            }
+            """
+        return [DeclSyntax(stringLiteral: source), record, symmetry, witness, judgement]
     }
 
     private static func emitMembers(
@@ -257,8 +271,9 @@ extension ModelExpansion {
                     let method = handler.declaration
                     return location(from: method, through: method, in: context).map { (handler.memberHandle, $0) }
                 })
+                try refuseMemberOutputReads(host, system: system)
                 guard let own = system.own else {
-                    let members = try linkedStorage(system) + holdsNoServiceCalls(system)
+                    let members = try linkedStorage(system) + holdsNoServiceCalls(system) + services(of: host, system: system)
                         + SwiftBackend.systemMembers(system, host: host, model: checked?.model,
                         own: nil, sites: sites) + modelInitializers(host, system: system)
                     return identified(members, model: host, system: system,
@@ -268,7 +283,7 @@ extension ModelExpansion {
                 let ownContext = RecoveredExpansionContext(base: context, original: declaration, reparsed: own.view)
                 return try compiledMembers(model: own.view, declaration: declaration,
                     includeSurface: includeSurface, ownPart: true, system: system, checked: checked?.forOwnPart(own.view), in: ownContext) { model in
-                    try linkedStorage(system) + holdsNoServiceCalls(system)
+                    try linkedStorage(system) + holdsNoServiceCalls(system) + services(of: host, system: system)
                         + SwiftBackend.systemMembers(system, host: host, model: checked?.model, own: model, sites: sites)
                         + serviceInterfaces(system, for: checked?.witnessServices ?? [])
                 }
@@ -278,17 +293,51 @@ extension ModelExpansion {
             }
         }
         return try compiledMembers(model: declaration, declaration: declaration, includeSurface: includeSurface, checked: checked,
-            in: context) { try SwiftBackend.members(for: $0) }
+            in: context) { compiled in
+            // The one model protocol's members, when the extension macro gives the conformance for the same answer.
+            let linked = checked.flatMap { singleLinkedMembers(of: declaration, checked: $0) }?.map { DeclSyntax(stringLiteral: $0) }
+            return try SwiftBackend.members(for: compiled) + (linked ?? [])
+        }
     }
 
-    /// Names each member's model's `_SwiftTLAHoldable`, so that Swift refuses, at the holder, a member that makes service
-    /// calls: that model declares it unavailable, with the reason.
+    /// Refuses a claim of a model with members that reads a member's `lastOutputs` (`lamp.lastOutputs`), as the gate
+    /// does: a holder keeps no member's outputs, so the claim would read an empty list in every state.
+    private static func refuseMemberOutputReads(_ host: StructDeclSyntax, system: WiredSystemSyntax.System) throws {
+        let handles = Set(system.members.map(\.handle))
+        for token in host.memberBlock.tokens(viewMode: .sourceAccurate) where token.text == "lastOutputs" {
+            guard let access = token.parent?.parent?.as(MemberAccessExprSyntax.self),
+                  let base = access.base?.as(DeclReferenceExprSyntax.self), handles.contains(base.baseName.text)
+            else { continue }
+            throw SourceParseDiagnostic(message: "A model with members keeps no member's outputs, so a claim cannot read "
+                + "`\(base.baseName.text).lastOutputs`. Check that claim on `\(base.baseName.text)`'s model on its own.",
+                source: access)
+        }
+    }
+
+    /// Names each member's model's `_SwiftTLAHoldable`, so that Swift refuses, at the holder, a member it cannot hold yet,
+    /// such as one that makes service calls or reads `lastOutputs` in a claim: that model declares it unavailable, with
+    /// the reason.
     private static func holdsNoServiceCalls(_ system: WiredSystemSyntax.System) -> [DeclSyntax] {
         var seen: Set<String> = []
         let models = system.members.map(\.typeName).filter { seen.insert($0).inserted }
         guard !models.isEmpty else { return [] }
         let calls = models.map { "    _ = \($0)._SwiftTLAHoldable.self\n" }.joined()
         return ["private static func _swiftTLAMembersMakeNoServiceCalls() {\n\(raw: calls)}"]
+    }
+
+    /// The services a model with members asks: its own `@Service` properties' protocols and each member's `Services`.
+    /// The app's one gateway conforms to it, and every member's requests go to that gateway.
+    private static func services(of host: StructDeclSyntax, system: WiredSystemSyntax.System) -> [DeclSyntax] {
+        var seen: Set<String> = []
+        let own = Gate.ServiceProperty.all(in: host).map(\.requirement)
+        let needs = (own + system.members.map { "\($0.typeName).Services" }).filter { seen.insert($0).inserted }
+        // The model's own access, as its other generated types have: a `package` holder's machine names it.
+        let access = host.modifiers.first { ["public", "package"].contains($0.name.text) }.map { $0.name.text + " " } ?? ""
+        return ["""
+            /// The services this model and its members send requests to. The app's gateway conforms to it, and Swift
+            /// refuses a gateway that leaves out a request.
+            \(raw: access)typealias Services = \(raw: (needs + ["Sendable"]).joined(separator: " & "))
+            """]
     }
 
     private static func location(from first: some SyntaxProtocol, through last: some SyntaxProtocol,
@@ -598,8 +647,13 @@ extension ModelExpansion {
         guard let declaration = try? AuthoredSwiftSource.complete(original),
               (try? ModelSourceCompiler.requireStructAuthoring(declaration)) != nil else { return [] }
         let systemMember = protocols.contains { $0.trimmedDescription.split(separator: ".").last == "SystemMemberModel" }
-        return try expandModelExtensions(attachedTo: declaration, providingExtensionsOf: type, conforming: !protocols.isEmpty,
-            systemMember: systemMember)
+        let says = protocols.contains { $0.trimmedDescription.split(separator: ".").last == "_SaysOutputs" }
+        let linked = protocols.contains { $0.trimmedDescription.split(separator: ".").last == "_LinkedModel" }
+        let extensions = try expandModelExtensions(attachedTo: declaration, providingExtensionsOf: type,
+            conforming: !protocols.isEmpty, systemMember: systemMember, linkedModel: linked)
+        // What a model with an `@Outputs` enum says is stored on it (`_swiftTLAOutputs`).
+        guard says, declaresOutputs(declaration) else { return extensions }
+        return extensions + [try ExtensionDeclSyntax("extension \(type): SwiftTLA._SaysOutputs {}")]
     }
 
     /// The model's conformance, when `conforming` (Swift asks for none the type already has), and the initializer the
@@ -608,13 +662,21 @@ extension ModelExpansion {
     /// it gives none.
     package static func expandModelExtensions(
         attachedTo declaration: some DeclGroupSyntax, providingExtensionsOf type: some TypeSyntaxProtocol,
-        conforming: Bool = true, systemMember: Bool = false
+        conforming: Bool = true, systemMember: Bool = false, linkedModel: Bool = false
     ) throws -> [ExtensionDeclSyntax] {
         // A wired model is a member of other models: its machine is its `Interleaving`. Its own part's machine loads
         // the author's struct like a model's of `@Action` steps.
         if Gate.hasMembers(declaration) {
             var extensions = systemMember ? [try ExtensionDeclSyntax("extension \(type): SwiftTLA.SystemMemberModel {}")] : []
             let system = try? WiredSystemSyntax.read(declaration)
+            // The member macro writes both protocols' members for the same answer (`SwiftBackend.linkedModelSource`).
+            if linkedModel, system?.holdsOnlyOwned == true {
+                extensions.append(try ExtensionDeclSyntax("extension \(type): SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {}"))
+            }
+            // The member macro writes both protocols' members for the same answer (`SwiftBackend.linkedHolderSource`).
+            if linkedModel, system?.holdsOnlyLinked == true {
+                extensions.append(try ExtensionDeclSyntax("extension \(type): SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {}"))
+            }
             // A system with a configuration is built at each state with its configuration and its members, without
             // running the author's init, which builds the members from the start.
             if let system, system.loadsWholeSystem {
@@ -652,10 +714,143 @@ extension ModelExpansion {
         guard checked.diagnostics.isEmpty else { return [] }
         let storage = Gate.NativeStorage(model, checked: checked)
         guard storage.hasMachine else { return [] }
-        let extensions = [try loadingExtension(of: type, members: [loadingInitializer(storage)])]
+        var extensions = [try loadingExtension(of: type, members: [loadingInitializer(storage)])]
+        // The member macro writes the protocol's members for the same answer (`singleLinkedMembers`).
+        if linkedModel, singleLinkedMembers(of: model, checked: checked) != nil {
+            extensions.append(try ExtensionDeclSyntax("extension \(type): SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {}"))
+        }
         guard conforming else { return extensions }
         let member = systemMember && !ModelSourceCompiler.isParameterlessRefinementTarget(model) ? ", SwiftTLA.SystemMemberModel" : ""
         return [try ExtensionDeclSyntax("extension \(type): SwiftTLA.ModelDefinition\(raw: member) {}")] + extensions
+    }
+
+    /// The one model protocol (`_LinkedModel`) on a model without members: its inputs are its machine's actions, its
+    /// turns its process turns, numbered as the machine numbers them (`_heldTurns`), and what it says is its own
+    /// `@Outputs` enum, all on its one link, to its holder. Each step is the author's method on the struct, as the one
+    /// runtime takes it (`_heldTake`, `_heldApply`). The most each step says is the gate's count of its sends
+    /// (`Stmt.mostMessages`), so the checker and the actors wait for the same room. An action's answer to an awaiting
+    /// caller is not composed yet: a holder that awaits one is not a `_LinkedComposable`, so the composer never reads
+    /// it here. Nil for a model with more than one process.
+    static func singleLinkedMembers(of model: some DeclGroupSyntax, checked: Gate.DeclarationResult) -> [String]? {
+        // A refinement target's machine is no system member (`MacroCompilation.isSystemMember`): it has no `_held*`.
+        guard !Gate.hasMembers(model), !ModelSourceCompiler.isParameterlessRefinementTarget(model), checked.loadsFromStruct,
+              !WiredSystemSyntax.declaresProcedures(model),
+              let formal = checked.model
+        else { return nil }
+        func most(_ action: Model.Action) -> Int { Stmt.mostMessages(in: action.body).values.reduce(0, +) }
+        // The machine keeps its process's position as `pc`; the export names it as the gate does.
+        let positionName = formal.processes.first.map { process in
+            let field = formal.fields[process.position.index].name
+            return ", position: " + String(reflecting: field.tla ?? field.unescapedSwift)
+        } ?? ""
+        let turns = checked.processes.flatMap(\.steps).map { formal.actions[$0] }
+        let stepNames = Set(turns.map(\.name.unescapedSwift))
+        let inputs = formal.actions.filter { !stepNames.contains($0.name.unescapedSwift) }
+        // A model that takes no input has no `Action` to send it: nothing can be linked to it.
+        guard !inputs.isEmpty else { return nil }
+        let inputSends = inputs.map { "if case .`\($0.name.unescapedSwift)` = _input { return SwiftTLA.LinkSlots([\(most($0))]) }" }
+        let turnSends = turns.enumerated().map { "case \($0.offset + 1): SwiftTLA.LinkSlots([\(most($0.element))])" }
+        let turnNames = turns.enumerated().map { turn in
+            "case \(turn.offset + 1): \(String(reflecting: turn.element.name.tla ?? turn.element.name.unescapedSwift))"
+        }
+        let says = declaresOutputs(model)
+        let said = says ? """
+            public var _said: [_Said] {
+                get { _swiftTLAOutputs._said }
+                set { _swiftTLAOutputs._said = newValue }
+            }
+            """ : """
+            public var _said: [_Said] {
+                get { [] }
+                // A model without an `@Outputs` enum says nothing.
+                set {}
+            }
+            """
+        let members: [String] = [
+            "public typealias _Input = Machine.Action",
+            "public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType",
+            "public typealias _Said = \(says ? "_Outputs.Output" : "Never")",
+            "public static var _strong: SwiftTLA.TLAValue.BooleanLiteralType { false }",
+            said,
+            """
+            public func _turns<_E: Error>(_ _visit: (_Turn) throws(_E) -> Void) throws(_E) {
+                for _turn in Machine._heldTurns { try _visit(_turn) }
+            }
+            """,
+            """
+            public static func _sends(_ _turn: _Turn) -> SwiftTLA.LinkSlots {
+                switch _turn {
+                \((turnSends + ["default: SwiftTLA.LinkSlots([0])"]).joined(separator: "\n"))
+                }
+            }
+            """,
+            """
+            public static func _sends(_ _input: _Input) -> SwiftTLA.LinkSlots {
+                \(inputSends.joined(separator: "\n"))
+                return SwiftTLA.LinkSlots([0])
+            }
+            """,
+            "public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType { \(says ? "0" : "") }",
+            """
+            public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
+                Machine._heldTake(_turn, on: &self)
+            }
+            """,
+            """
+            public mutating func _apply(_ _input: _Input) -> SwiftTLA.TLAValue.BooleanLiteralType {
+                Machine._heldApply(_input, on: &self)
+            }
+            """,
+            // What the checker reads to compose the model (`_LinkedComposable`): the struct is the state.
+            "public var _linkedKey: Swift.AnyHashable { Swift.AnyHashable(SwiftTLA._HeldKey<Machine>(self)) }",
+            """
+            public var _linkedFormal: SwiftTLA.TLAValue {
+                SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Machine.self, self)\(positionName))
+            }
+            """,
+            "public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable { Swift.AnyHashable(_input) }",
+            """
+            public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
+                SwiftTLA._LinkedFormal.message(try? Machine._systemFormalCall(for: _input))
+            }
+            """,
+            """
+            public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
+                (try? Machine._systemFormalCall(for: _input).name) ?? "\\(_input)"
+            }
+            """,
+            """
+            public static func _linkedName(_ _turn: _Turn) -> SwiftTLA.TLAValue.StringLiteralType {
+                switch _turn {
+                \((turnNames + ["default: \"\\(_turn)\""]).joined(separator: "\n"))
+                }
+            }
+            """,
+            "public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {}",
+            // How a holder hands this model its messages and takes its outputs (`_LinkWiring.link`).
+            "public static func _linkedInput(_ _action: Machine.Action) -> _Input { _action }"
+        ]
+        return members + (says ? [
+            // Its outputs are what it says: the author names the `@Outputs` enum.
+            "public static func _linkedOutput(_ _said: _Said) -> _Said? { _said }",
+            """
+            public static func _linkedOutputFormal(_ _output: _Said) -> SwiftTLA.TLAValue {
+                SwiftTLA._LinkedFormal.message(_Outputs._observation(_output))
+            }
+            """
+        ] : [
+            "public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {}",
+            "public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {}"
+        ])
+    }
+
+    /// Whether the model declares its own `@Outputs` enum.
+    private static func declaresOutputs(_ declaration: some DeclGroupSyntax) -> Bool {
+        declaration.memberBlock.members.contains { member in
+            member.decl.as(EnumDeclSyntax.self)?.attributes.contains {
+                $0.as(AttributeSyntax.self).map(SourceDeclarationTypes.attributeName) == "Outputs"
+            } == true
+        }
     }
 
     /// The extension of the author's struct with the loading initializer and the methods that return each `@In` domain.

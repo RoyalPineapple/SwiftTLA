@@ -2,7 +2,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 // A model that holds an owned member may have a process of its own whose turns are in its body and leave the member
-// alone. ProcessMemberModelTests refuses the shapes Swift generation does not write yet.
+// alone, in its body or in named @Step turns. ProcessMemberModelTests refuses a turn that uses the member.
 
 @TLAModel
 struct HolderProbeService {
@@ -41,5 +41,25 @@ struct HolderLinkedAwait {
 
     @Process private mutating func run() async throws {
         answer = try await service.get()
+    }
+}
+
+/// A holder whose own process takes two named steps and leaves its owned lamp alone.
+@TLAModel
+struct TallyDesk {
+    @Owned private(set) var lamp = HolderProbeLamp()
+    private(set) var ticks = 0
+
+    @Process private static func run() async throws {
+        try await tick()
+        try await tock()
+    }
+
+    @Step private mutating func tick() {
+        ticks += 1
+    }
+
+    @Step private mutating func tock() {
+        ticks += 1
     }
 }

@@ -1,4 +1,4 @@
-@testable import SwiftTLA
+@_spi(Checking) @testable import SwiftTLA
 import Testing
 
 /// A failed liveness claim names the action its repeating part could take and never takes, and the fairness mark that

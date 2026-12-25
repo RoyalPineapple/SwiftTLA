@@ -44,6 +44,43 @@ struct LiveMachineTests {
         #expect(received.map(\.boiling) == [false, true])
     }
 
+    @Test("The one runtime keeps a process's place on the author's struct between sends")
+    func processKeepsItsPlaceBetweenSends() async throws {
+        // The model runs on its own struct, which says where its process stands.
+        let _: any _HeldRunning.Type = TwoGates.Machine.self
+        var machine = try TwoGates.Machine.makeMachine()
+        // The first opening lets the process past its first step, and it stops at the second.
+        #expect(try machine.send(.open) == [.first])
+        #expect(machine.state.passed == 1)
+        // Losing the place would pass the first step again.
+        #expect(try machine.send(.open) == [.second])
+        #expect(machine.state.passed == 2)
+
+        let received = Locked<[TwoGates.Output]>([])
+        let actor = try await MachineActor<TwoGates.Machine> { output, _, _ in
+            received.withLock { $0.append(output) }
+        }
+        try await actor.send(.open)
+        try await actor.send(.open)
+        #expect(received.withLock { $0 } == [.first, .second])
+        #expect(await actor.state.passed == 2)
+    }
+
+    @Test("A turn that waits with .pending, changing nothing, is no step: the run settles instead of running on")
+    func waitingTurnIsNoStep() async throws {
+        let _: any _HeldRunning.Type = Doorman.Machine.self
+        var machine = try Doorman.Machine.makeMachine()
+        try machine.send(.knock)
+        #expect(machine.state.knocks == 1 && !machine.state.entered)
+        try machine.send(.openDoor)
+        #expect(machine.state.entered)
+
+        let actor = try await MachineActor<Doorman.Machine>()
+        try await actor.send(.knock)
+        try await actor.send(.openDoor)
+        #expect(await actor.state.entered)
+    }
+
     @Test("A full door refuses the input that would write to it, and nothing changes")
     func fullWireRefuses() throws {
         var machine = try Doorbell.Machine.makeMachine()

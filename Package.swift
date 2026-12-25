@@ -82,7 +82,7 @@ let package = Package(
             .product(name: "SwiftSyntax", package: "swift-syntax"),
         ], path: "Sources/GateCore", swiftSettings: settings),
         .testTarget(name: "SwiftTLAGateTests", dependencies: ["SwiftTLAGateCore", "SwiftTLAExport", "SwiftTLACheckedModel"],
-            path: "Tests/GateTests", exclude: ["Models", "Exported", "Exported.expected", "Validation.expected", "WordTable"], swiftSettings: settings),
+            path: "Tests/GateTests", exclude: ["Models", "LateRefusalCases", "Exported", "Exported.expected", "Validation.expected", "WordTable"], swiftSettings: settings),
         // Writes the committed .tla and .cfg files; `--check` is what CI runs.
         .executableTarget(name: "swifttla-export", dependencies: ["SwiftTLAGateCore", "SwiftTLAExport", "SwiftTLACheckedModel", crypto], swiftSettings: settings),
         // Runs the gate on a whole target at each build; a thin wrapper around the same tool.
@@ -95,7 +95,12 @@ let package = Package(
             path: "Tests/CheckFixtures", swiftSettings: gated, plugins: [.plugin(name: "SwiftTLAGate")]),
         // Every way of composing models (scripts/composition-shapes.py): its graph is TLC's, or it is a listed gap.
         .testTarget(name: "CompositionShapeTests", dependencies: ["SwiftTLA", "SwiftTLAMacros", "SwiftTLACompiler"],
-            path: "Tests/CompositionShapeTests", exclude: ["Refused", "shapes.json"], swiftSettings: settings),
+            path: "Tests/CompositionShapeTests", exclude: ["Refused", "shapes.json"], swiftSettings: gated,
+            plugins: [.plugin(name: "SwiftTLAGate")]),
+        // The checker's composer of linked models, held to TLC's graphs of the linked shapes, with conformances
+        // written by hand as the macro will write them.
+        .testTarget(name: "LinkedCompositionTests", dependencies: ["SwiftTLA"], path: "Tests/LinkedCompositionTests",
+            swiftSettings: settings),
         .testTarget(name: "SwiftTLATestingTests", dependencies: [
             "CheckFixtures", "GateRecordFixtures", "ParityModels",
             // Compare a native class table with the export of the same directed model.

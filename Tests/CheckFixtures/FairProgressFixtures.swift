@@ -60,7 +60,7 @@ struct LoopingAnnouncer {
         }
     }
 
-    @Step private func announce() { outputs.announced() }
+    @Step private mutating func announce() { outputs.announced() }
 }
 
 @TLAModel

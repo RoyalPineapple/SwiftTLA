@@ -1,4 +1,4 @@
-import SwiftTLA
+@_spi(Checking) import SwiftTLA
 import Testing
 
 /// A linked member's capacity bounds its messages in flight, each way: a step that would overfill the queue is no step, and the

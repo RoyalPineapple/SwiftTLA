@@ -11,7 +11,7 @@ struct AuthoredClaimTests {
         #expect(swift.contains("_model.`reachesTwo`"))
     }
 
-    @Test("The machine checks a temporal claim by reading the author's property, and answers isEnabled(.next) itself")
+    @Test("The machine checks a temporal claim by reading the author's property")
     func authoredTemporal() throws {
         let swift = try compiledFixture(EnablednessCounter.self, in: "StructEnablednessFixtures.swift")
             .nativeMembers().map(\.description).joined(separator: "\n")
@@ -20,7 +20,6 @@ struct AuthoredClaimTests {
         #expect(swift.contains("SwiftTLA._authoredTemporal(in: state, nextState: nextState)"))
         #expect(swift.contains("_model.`progress`"))
         #expect(swift.contains("_model.`available`"))
-        #expect(swift.contains("next: { try !Self(execution: state).enabledActions().isEmpty }"))
         #expect(!swift.contains("_temporal0_0"))
     }
 

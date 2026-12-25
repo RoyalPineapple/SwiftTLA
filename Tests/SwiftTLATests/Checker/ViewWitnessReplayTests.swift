@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 import UpstreamParity
-@testable import SwiftTLA
+@_spi(Checking) @testable import SwiftTLA
 
 struct ViewWitnessReplayTests {
     private typealias Run = CheckRequest<ViewLassoCounter.Machine>

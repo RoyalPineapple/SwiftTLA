@@ -83,6 +83,9 @@ package struct GeneratedSurface: Sendable {
         /// struct holds no member. A model holding this one takes such a turn of its process in place, since nothing it
         /// routes can refuse the step after the method writes.
         package var quietSteps: Set<String> = []
+        /// Methods that change no field and say nothing (`Gate.DeclarationResult.stillSteps`): a turn of one that leaves
+        /// its process where it stood is no step.
+        package var stillSteps: Set<String> = []
 
         /// The empty value, `[]` or `[:]`, of each stored state property declared with an array, set or dictionary type,
         /// by name. A run to completion leaves it in the machine's own state while the author's struct it holds changes
@@ -708,6 +711,11 @@ package enum SwiftBackend {
         if compilation.isSystemMember {
             conformance += compilation.program.layout.parameters.isEmpty
                 ? ", SwiftTLA.UnconfiguredSystemMemberMachine" : ", SwiftTLA.SystemMemberMachine"
+            if emitter.heldStored() != nil {
+                let runs = !compilation.api.actions.isEmpty && header?.awaitsServices != true
+                conformance += runs ? ", SwiftTLA._HeldRunning" : ", SwiftTLA._HeldMachine"
+                conformance += ", SwiftTLA._HeldFields"
+            }
         }
         let machine = try StructDeclSyntax("public struct \(raw: compilation.machineName): \(raw: conformance)") {
             for alias in aliases { alias }

@@ -9,21 +9,6 @@ import UpstreamParity
     private typealias Model = ScheduledWriteHistoryMatrix
     private let fixture = "ScheduledWriteHistoryFixtures.swift"
 
-    @Test("A step rejected after its writes and a successful division commits none of them")
-    func nativeReachedWriteHistory() throws {
-        let entry = try Model.Machine.makeMachine()
-        let snapshot = entry.snapshot
-        #expect(entry.state == .init(x: 0, y: 0, unread: false, result: 0))
-        // Every other step divides by zero in the author's method, which traps, so only these are sent.
-        let disabled: [Model.Action] = [.parameterUnique(delta: 8), .parameterRepeated(delta: 8)]
-        for action in disabled {
-            var live = entry
-            #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "false does not hold")) { try live.send(action) }
-            #expect(live.snapshot == snapshot)
-        }
-        #expect(entry.snapshot == snapshot)
-    }
-
     @Test("A rejected divisor never runs and both valid alternatives remain available")
     func choiceSafetyIsLocalToEachAlternative() throws {
         let start = try GuardedDivisionChoices.Machine.makeMachine()
@@ -94,8 +79,8 @@ import UpstreamParity
             Sibling == x' = 4 /\ y' = 2 /\ unread' /\ result' = 23
             ExpectedRelation ==
                 /\ ~ENABLED literalUnique /\ ~ENABLED literalRepeated
-                /\ ~ENABLED parameterUnique(7) /\ ~ENABLED parameterUnique(8)
-                /\ ~ENABLED parameterRepeated(7) /\ ~ENABLED parameterRepeated(8)
+                /\ ~ENABLED parameterUnique(7) /\ ENABLED parameterUnique(8)
+                /\ ~ENABLED parameterRepeated(7) /\ ENABLED parameterRepeated(8)
                 /\ IF unread THEN ~ENABLED nested
                    ELSE ENABLED (nested /\ Sibling) /\ ~ENABLED (nested /\ ~Sibling)
             ExpectedTotal == TLCGet("stats").distinct = 2
