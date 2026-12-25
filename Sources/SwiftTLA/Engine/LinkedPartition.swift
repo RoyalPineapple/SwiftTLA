@@ -1061,6 +1061,7 @@ package struct LinkedPartition {
                 },
                                          deliver: _deliver)
         }
+
         @_documentation(visibility: internal)
         public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
             []

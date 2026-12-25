@@ -919,7 +919,12 @@ struct GroupJudge {
                                      committed: &_committed, loaded: _loaded, store: {
                     Self._heldMachine($0)
                 },
-                                     deliver: _deliver)
+                                     unmoved: {
+                    Self._heldUnmoved($0)
+                }, deliver: _deliver)
+        }
+        private static func _heldUnmoved(_ _model: GroupJudge) -> Self {
+            Self(execution: Snapshot(state: State(), _value__swiftTLA_effects_0: _model._swiftTLAArriving ?? []), configuration: Configuration(nodeCount: _model.`nodeCount`, offsets: _model.`offsets`, targets: _model.`targets`, conditionCount: _model.`conditionCount`, strong: _model.`strong`, takes: _model.`takes`, enabled: _model.`enabled`))
         }
         @_documentation(visibility: internal)
         public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
@@ -1128,7 +1133,7 @@ struct GroupJudge {
         #else
         let _build = "release"
         #endif
-        return ("c8c492546731773435f28f7049b5a5c420a0f6082ef6094878d33fec1b58fd5a", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("e44ac1d07ae05bcbf3d0d4a1c436a0495a4349388deaa5345a66cf08b9a7d885", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

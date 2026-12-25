@@ -1046,7 +1046,12 @@ struct ClaimReview {
                                      committed: &_committed, loaded: _loaded, store: {
                     Self._heldMachine($0)
                 },
-                                     deliver: _deliver)
+                                     unmoved: {
+                    Self._heldUnmoved($0)
+                }, deliver: _deliver)
+        }
+        private static func _heldUnmoved(_ _model: ClaimReview) -> Self {
+            Self(execution: Snapshot(state: State(), _value__swiftTLA_effects_0: _model._swiftTLAArriving ?? []))
         }
         @_documentation(visibility: internal)
         public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
@@ -2105,7 +2110,7 @@ struct ClaimReview {
         #else
         let _build = "release"
         #endif
-        return ("d8d14d31f09f56518d1b29616bb975683805e032b3d0c0fdfb453db05424e472", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self, ClaimResolution.self])
+        return ("40c1a31d355e60441fc922aaf2251adde50fa0f5df6f3282ea8093e93f091098", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self, ClaimResolution.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -1415,6 +1415,7 @@ package struct NumericFold {
                 },
                                          deliver: _deliver)
         }
+
         @_documentation(visibility: internal)
         public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
             Array(1 ... 2)

@@ -1058,7 +1058,12 @@ struct FairGroupSearch {
                                          committed: &_committed, loaded: _loaded, store: {
                     Self._heldMachine($0)
                 },
-                                         deliver: _deliver)
+                                         unmoved: {
+                    Self._heldUnmoved($0)
+                }, deliver: _deliver)
+        }
+        private static func _heldUnmoved(_ _model: FairGroupSearch) -> Self {
+            Self(execution: Snapshot(state: State(phase: _model.phase, waiting: _model.waiting, retry: _model.retry, fair: _model.fair, rejected: _model.rejected), _value__swiftTLA_effects_5: _model._swiftTLAArriving ?? []), configuration: Configuration(nodeCount: _model.`nodeCount`, offsets: _model.`offsets`, targets: _model.`targets`, conditionCount: _model.`conditionCount`, strong: _model.`strong`, takes: _model.`takes`, enabled: _model.`enabled`))
         }
         @_documentation(visibility: internal)
         public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
@@ -1957,7 +1962,7 @@ struct FairGroupSearch {
         #else
         let _build = "release"
         #endif
-        return ("cecd5d8697924e307e370dfc1008e94bf549155702e85e3f85162e5891e01042", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("52e4dfde6e98fcf9d1ade2f996fae87499224308746fbca4bc3cf9b95aa56609", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

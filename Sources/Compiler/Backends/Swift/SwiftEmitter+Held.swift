@@ -8,7 +8,8 @@ extension SwiftEmitter {
     /// The fields outside State of the machine stored from the author's struct `_model`, or nil when the struct does not
     /// hold them all: where the one process stands, from its `Position` (`_authoredLocation`), and the requests of the
     /// last step, which a step on the struct leaves empty.
-    func heldStored() -> String? {
+    /// With `arriving`, the requests are the ones the struct was loaded with, for a run that took no step.
+    func heldStored(arriving: Bool = false) -> String? {
         let hidden = program.layout.variables.filter { stateMemberNames[$0.id] == nil }
         let counter = authoredProcesses.count == 1 ? counter(of: 0)?.id : nil
         var stored = ""
@@ -16,6 +17,7 @@ extension SwiftEmitter {
             if field.declaration.origin == .compiler && field.declaration.name == TransitionEffectCall.root {
                 // What the struct's last step said, as the check's state after that step holds it.
                 stored += model.effectsType == nil ? ", \(variable(field.id)): []"
+                    : arriving ? ", \(variable(field.id)): _model._swiftTLAArriving ?? []"
                     : ", \(variable(field.id)): _model._swiftTLAOutputs._said.map(type(of: _model._swiftTLAOutputs)._observation)"
             } else if field.id == counter, locatesPosition {
                 stored += ", \(variable(field.id)): Self._authoredLocation(_model._swiftTLAPosition)"
@@ -134,6 +136,14 @@ extension SwiftEmitter {
             model.surface.authoredStruct?.emptyValues[field.argumentLabel].map { "_released.\(field.swiftIdentifier) = \($0)\n" }
         }
         let release = empties.isEmpty ? "" : "var _released = _loaded\n" + empties.joined() + "self = Self._heldMachine(_released)\n"
+        // A run that takes no step leaves the machine as it was, with the requests the struct was loaded with.
+        let arriving = model.effectsType == nil || model.api.actions.isEmpty ? nil : heldStored(arriving: true)
+        let unmoved = arriving == nil ? "" : "unmoved: { Self._heldUnmoved($0) }, "
+        let unmovedSource = arriving == nil ? "" : """
+            private static func _heldUnmoved(_ _model: \(type)) -> Self {
+                Self(execution: Snapshot(state: State(\(fields))\(arriving ?? ""))\(configuration))
+            }
+            """
         let running = model.api.actions.isEmpty ? "" : """
             @_documentation(visibility: internal)
             public mutating func _liveRunOnModel(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
@@ -143,11 +153,12 @@ extension SwiftEmitter {
                 let _loaded = \(loaded)
                 \(release)return try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, guarded: _guarded,
                                          committed: &_committed, loaded: _loaded, store: { Self._heldMachine($0) },
-                                         deliver: _deliver)
+                                         \(unmoved)deliver: _deliver)
             }
             """
         return """
             \(running)
+            \(unmovedSource)
             @_documentation(visibility: internal)
             public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] { \(numbers) }
             @_documentation(visibility: internal)
