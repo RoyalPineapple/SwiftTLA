@@ -1,0 +1,11 @@
+{
+  "module": "Board3",
+  "variables": {
+    "jobs": "jobs"
+  },
+  "actions": {
+    "add": "add",
+    "jobs_begin": "jobs.begin",
+    "jobs_end": "jobs.end"
+  }
+}

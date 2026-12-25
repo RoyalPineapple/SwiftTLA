@@ -1,0 +1,13 @@
+{
+  "module": "Ext",
+  "variables": {
+    "x": "x",
+    "y": "y",
+    "z": "z"
+  },
+  "actions": {
+    "a": "a",
+    "b": "b",
+    "c": "c"
+  }
+}

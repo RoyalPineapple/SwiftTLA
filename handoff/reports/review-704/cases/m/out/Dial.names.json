@@ -1,0 +1,11 @@
+{
+  "module": "Dial",
+  "variables": {
+    "n": "n",
+    "v": "v"
+  },
+  "actions": {
+    "pick": "pick",
+    "set": "set"
+  }
+}

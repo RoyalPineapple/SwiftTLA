@@ -1,0 +1,9 @@
+{
+  "module": "Board",
+  "variables": {
+    "jobs": "jobs"
+  },
+  "actions": {
+    "add": "add"
+  }
+}

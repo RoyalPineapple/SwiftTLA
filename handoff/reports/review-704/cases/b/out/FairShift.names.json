@@ -1,0 +1,12 @@
+{
+  "module": "FairShift",
+  "variables": {
+    "finished": "finished",
+    "workers": "workers"
+  },
+  "actions": {
+    "hire": "hire",
+    "workers_finish": "workers.finish",
+    "workers_start": "workers.start"
+  }
+}

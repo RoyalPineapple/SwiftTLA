@@ -1,0 +1,12 @@
+{
+  "module": "SayWalk",
+  "variables": {
+    "position": "position",
+    "requestedEffects": "$effects",
+    "s": "s"
+  },
+  "actions": {
+    "a": "a",
+    "b": "b"
+  }
+}

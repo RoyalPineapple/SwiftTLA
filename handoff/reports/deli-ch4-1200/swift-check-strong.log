@@ -1,0 +1,87 @@
+◇ Test run started.
+↳ Testing Library Version: 6.4.3 (ba0861fb203553c)
+↳ Target Platform: x86_64-unknown-linux-gnu
+◇ Test checkTheStreet() started.
+◇ Test lunchHour() started.
+BEGIN lunch
+Ten customers: 10 ate a Reuben, 0 heard "86"
+END lunch
+✔ Test lunchHour() passed after 0.866 seconds.
+BEGIN street
+Street held, bounded: 2 customers at once. Every checked claim holds within the bound.
+
+Checked
+  Claims: customers.gotWhatTheyAskedFor held, customers.leftHungry reached, deli.NoQueueOverfill held, deli.NoUnacceptedMessage held, deli.everyBuzzerComesBack held, deli.kitchen.NoQueueOverfill held, deli.kitchen.NoUnacceptedMessage held, deli.kitchen.everySlipIsCalled held, deli.kitchen.firstInFirstOut held, deli.kitchen.neverOversold held, deli.noBuzzerTwice held, deli.rightSandwich held
+  Left out: none
+  Constraints: none
+  Fairness: strong self.handOver, weak self.nextPlease, weak deli.deliver_kitchen_outputs, weak deli.deliver_self__send_kitchen, weak deli.kitchen.deliver_van_outputs, weak deli.kitchen.deliver_self__send_van, weak deli.kitchen.self.prepare or call, weak deli.kitchen.van.arrive, weak deli.kitchen.van.serveAnother, weak customers[Customer1].collect or leave, weak customers[Customer1].lookUp, weak customers[Customer2].collect or leave, weak customers[Customer2].lookUp
+  State limit: 1000000
+  Bounded: 2 customers at once
+
+Linked members
+  deli.kitchen.van · 0 local states · 0 interactions · from self.accept · to unload · capacity 1 · concrete (selected evidence requires concrete states)
+  deli.kitchen · 0 local states · 0 interactions · from counter.kitchen · to kitchenSaid · capacity 5 · concrete (selected evidence requires concrete states)
+
+Reached
+  Distinct states: 18362
+  Transitions: 46638
+  Depth: 43
+  Longest run after an input: 22 inside steps
+
+Witness: customers.leftHungry is reached
+  0. start: deli.counter.self.rack: [one, two, three], deli.counter.self.toGoWindow: [], deli.kitchen.inputs waiting: [], deli.kitchen.outputs waiting: [], deli.kitchen.self.grill: empty, deli.kitchen.self.onHand: [blt: 2, grilledCheese: 2, reuben: 2, hotDog: 2], deli.kitchen.self.rail: [], deli.kitchen.self.vanCalled: false, deli.kitchen.van.called: false, deli.kitchen.van.inputs waiting: [], deli.kitchen.van.outputs waiting: [], deli.kitchen.van.stopsMade: 0, self.atCounter: [], self.atWindow: [], self.holders: [], self.line: []
+     in flight: none
+  1. self.walkIn(id: Customer1, wants: reuben, attention: 0) (Chapter04/Customer.swift:148:5): customers[Customer1].ate: [], customers[Customer1].attention: 0, customers[Customer1].daydream: 0, customers[Customer1].inHand: [], customers[Customer1].visit: inLine, customers[Customer1].wants: [reuben], self.line: [] → [Place(id: Customer1, wants: reuben)]
+     in flight: none
+  2. self.walkIn(id: Customer2, wants: reuben, attention: 0) (Chapter04/Customer.swift:148:5): customers[Customer2].ate: [], customers[Customer2].attention: 0, customers[Customer2].daydream: 0, customers[Customer2].inHand: [], customers[Customer2].visit: inLine, customers[Customer2].wants: [reuben], self.line: [Place(id: Customer1, wants: reuben)] → [Place(id: Customer1, wants: reuben), Place(id: Customer2, wants: reuben)]
+     in flight: none
+  3. self.nextPlease (Chapter04/Customer.swift:156:5): customers[Customer1].visit: inLine → atCounter, deli.counter.self.rack: [one, two, three] → [two, three], deli.kitchen.inputs waiting: [] → [accept(number: one, item: reuben)], self.atCounter: [] → [Customer1], self.line: [Place(id: Customer1, wants: reuben), Place(id: Customer2, wants: reuben)] → [Place(id: Customer2, wants: reuben)]
+     queued deli.accept(number: one, item: reuben) → deli.kitchen
+     in flight: deli.accept(number: one, item: reuben) → deli.kitchen
+  4. deliver to deli.kitchen.accept(number: one, item: reuben) (Chapter04/Deli.swift:78:5): deli.kitchen.inputs waiting: [accept(number: one, item: reuben)] → [], deli.kitchen.outputs waiting: [] → [taken(number: one)], deli.kitchen.self.onHand: [blt: 2, grilledCheese: 2, reuben: 2, hotDog: 2] → [blt: 2, grilledCheese: 2, reuben: 1, hotDog: 2], deli.kitchen.self.rail: [] → [Slip(number: one, item: reuben)]
+     delivered deli.accept(number: one, item: reuben) → deli.kitchen
+     queued deli.kitchen.taken(number: one) → deli
+     in flight: deli.kitchen.taken(number: one) → deli
+  5. handle deli.kitchenSaid (Chapter04/Deli.swift:226:5) for deli.kitchen.taken(number: one) → deli → handle deli.counterSaid (Chapter04/Deli.swift:238:5) for deli.counter.buzzer(number: one) → deli → handle self.deliSaid (Chapter04/Customer.swift:182:5) for deli.buzzer(number: one) → self: customers[Customer1].inHand: [] → [one], customers[Customer1].visit: atCounter → waiting, deli.kitchen.outputs waiting: [taken(number: one)] → [], self.atCounter: [Customer1] → [], self.holders: [] → [Holder(number: one, id: Customer1)]
+     delivered deli.kitchen.taken(number: one) → deli
+     in flight: none
+  6. self.nextPlease (Chapter04/Customer.swift:156:5): customers[Customer2].visit: inLine → atCounter, deli.counter.self.rack: [two, three] → [three], deli.kitchen.inputs waiting: [] → [accept(number: two, item: reuben)], self.atCounter: [] → [Customer2], self.line: [Place(id: Customer2, wants: reuben)] → []
+     queued deli.accept(number: two, item: reuben) → deli.kitchen
+     in flight: deli.accept(number: two, item: reuben) → deli.kitchen
+  7. deliver to deli.kitchen.accept(number: two, item: reuben) (Chapter04/Deli.swift:78:5): deli.kitchen.inputs waiting: [accept(number: two, item: reuben)] → [], deli.kitchen.outputs waiting: [] → [taken(number: two)], deli.kitchen.self.onHand: [blt: 2, grilledCheese: 2, reuben: 1, hotDog: 2] → [blt: 2, grilledCheese: 2, reuben: 0, hotDog: 2], deli.kitchen.self.rail: [Slip(number: one, item: reuben)] → [Slip(number: one, item: reuben), Slip(number: two, item: reuben)], deli.kitchen.self.vanCalled: false → true, deli.kitchen.van.inputs waiting: [] → [call]
+     delivered deli.accept(number: two, item: reuben) → deli.kitchen
+     queued deli.kitchen.call → deli.kitchen.van
+     queued deli.kitchen.taken(number: two) → deli
+     in flight: deli.kitchen.call → deli.kitchen.van, deli.kitchen.taken(number: two) → deli
+  8. handle deli.kitchenSaid (Chapter04/Deli.swift:226:5) for deli.kitchen.taken(number: two) → deli → handle deli.counterSaid (Chapter04/Deli.swift:238:5) for deli.counter.buzzer(number: two) → deli → handle self.deliSaid (Chapter04/Customer.swift:182:5) for deli.buzzer(number: two) → self: customers[Customer2].inHand: [] → [two], customers[Customer2].visit: atCounter → waiting, deli.kitchen.outputs waiting: [taken(number: two)] → [], self.atCounter: [Customer2] → [], self.holders: [Holder(number: one, id: Customer1)] → [Holder(number: one, id: Customer1), Holder(number: two, id: Customer2)]
+     delivered deli.kitchen.taken(number: two) → deli
+     in flight: deli.kitchen.call → deli.kitchen.van
+  9. deli.kitchen.prepare (Chapter04/Deli.swift:100:5): deli.kitchen.self.grill: empty → cooking(slip: Slip(number: one, item: reuben))
+     in flight: deli.kitchen.call → deli.kitchen.van
+  10. deli.kitchen.call (Chapter04/Deli.swift:105:5): deli.kitchen.outputs waiting: [] → [ready(number: one, ordered: reuben, made: reuben)], deli.kitchen.self.grill: cooking(slip: Slip(number: one, item: reuben)) → empty, deli.kitchen.self.rail: [Slip(number: one, item: reuben), Slip(number: two, item: reuben)] → [Slip(number: two, item: reuben)]
+     queued deli.kitchen.ready(number: one, ordered: reuben, made: reuben) → deli
+     in flight: deli.kitchen.call → deli.kitchen.van, deli.kitchen.ready(number: one, ordered: reuben, made: reuben) → deli
+  11. handle deli.kitchenSaid (Chapter04/Deli.swift:226:5) for deli.kitchen.ready(number: one, ordered: reuben, made: reuben) → deli → handle deli.counterSaid (Chapter04/Deli.swift:238:5) for deli.counter.ready(number: one) → deli → handle self.deliSaid (Chapter04/Customer.swift:182:5) for deli.ready(number: one) → self: customers[Customer1].visit: waiting → buzzed, deli.counter.self.toGoWindow: [] → [Bag(number: one, ordered: reuben, contents: reuben)], deli.kitchen.outputs waiting: [ready(number: one, ordered: reuben, made: reuben)] → []
+     delivered deli.kitchen.ready(number: one, ordered: reuben, made: reuben) → deli
+     in flight: deli.kitchen.call → deli.kitchen.van
+  12. handle self.customerSaid (Chapter04/Customer.swift:172:5) for customers.pickup(number: one) → self: customers[Customer1].visit: buzzed → atWindow, self.atWindow: [] → [one]
+     in flight: deli.kitchen.call → deli.kitchen.van
+  13. self.handOver (Chapter04/Customer.swift:166:5) → handle deli.counterSaid (Chapter04/Deli.swift:238:5) for deli.counter.sandwich(number: one, item: reuben) → deli → handle self.deliSaid (Chapter04/Customer.swift:182:5) for deli.sandwich(number: one, item: reuben) → self: customers[Customer1].ate: [] → [reuben], customers[Customer1].inHand: [one] → [], customers[Customer1].visit: atWindow → done, deli.counter.self.rack: [three] → [one, three], deli.counter.self.toGoWindow: [Bag(number: one, ordered: reuben, contents: reuben)] → [], self.atWindow: [one] → [], self.holders: [Holder(number: one, id: Customer1), Holder(number: two, id: Customer2)] → [Holder(number: two, id: Customer2)]
+     in flight: deli.kitchen.call → deli.kitchen.van
+  14. handle self.customerSaid (Chapter04/Customer.swift:172:5) for customers.leave → self: customers[Customer1].ate: gone, customers[Customer1].attention: gone, customers[Customer1].daydream: gone, customers[Customer1].inHand: gone, customers[Customer1].visit: gone, customers[Customer1].wants: gone
+     in flight: deli.kitchen.call → deli.kitchen.van
+  15. self.walkIn(id: Customer1, wants: reuben, attention: 0) (Chapter04/Customer.swift:148:5): customers[Customer1].ate: [], customers[Customer1].attention: 0, customers[Customer1].daydream: 0, customers[Customer1].inHand: [], customers[Customer1].visit: inLine, customers[Customer1].wants: [reuben], self.line: [] → [Place(id: Customer1, wants: reuben)]
+     in flight: deli.kitchen.call → deli.kitchen.van
+  16. self.nextPlease (Chapter04/Customer.swift:156:5): customers[Customer1].visit: inLine → atCounter, deli.counter.self.rack: [one, three] → [three], deli.kitchen.inputs waiting: [] → [accept(number: one, item: reuben)], self.atCounter: [] → [Customer1], self.line: [Place(id: Customer1, wants: reuben)] → []
+     queued deli.accept(number: one, item: reuben) → deli.kitchen
+     in flight: deli.kitchen.call → deli.kitchen.van, deli.accept(number: one, item: reuben) → deli.kitchen
+  17. deliver to deli.kitchen.accept(number: one, item: reuben) (Chapter04/Deli.swift:78:5): deli.kitchen.inputs waiting: [accept(number: one, item: reuben)] → [], deli.kitchen.outputs waiting: [] → [eightySixed(number: one, item: reuben)]
+     delivered deli.accept(number: one, item: reuben) → deli.kitchen
+     queued deli.kitchen.eightySixed(number: one, item: reuben) → deli
+     in flight: deli.kitchen.call → deli.kitchen.van, deli.kitchen.eightySixed(number: one, item: reuben) → deli
+  18. handle deli.kitchenSaid (Chapter04/Deli.swift:226:5) for deli.kitchen.eightySixed(number: one, item: reuben) → deli → handle deli.counterSaid (Chapter04/Deli.swift:238:5) for deli.counter.eightySixed(item: reuben) → deli → handle self.deliSaid (Chapter04/Customer.swift:182:5) for deli.eightySixed(item: reuben) → self: customers[Customer1].visit: atCounter → done, deli.counter.self.rack: [three] → [one, three], deli.kitchen.outputs waiting: [eightySixed(number: one, item: reuben)] → [], self.atCounter: [Customer1] → []
+     delivered deli.kitchen.eightySixed(number: one, item: reuben) → deli
+     in flight: deli.kitchen.call → deli.kitchen.van
+END street
+✔ Test checkTheStreet() passed after 228.381 seconds.
+✔ Test run with 2 tests in 0 suites passed after 228.381 seconds.

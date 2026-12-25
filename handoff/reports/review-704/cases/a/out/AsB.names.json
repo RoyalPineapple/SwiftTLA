@@ -1,0 +1,9 @@
+{
+  "module": "AsB",
+  "variables": {
+    "a": "a"
+  },
+  "actions": {
+    "bump": "bump"
+  }
+}

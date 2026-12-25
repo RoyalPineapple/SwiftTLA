@@ -1,0 +1,16 @@
+{
+  "module": "LinkedShift",
+  "variables": {
+    "finished": "finished",
+    "workers": "$workers",
+    "workers_inbox": "$workers.inbox",
+    "workers_outbox": "$workers.outbox"
+  },
+  "actions": {
+    "hire": "hire",
+    "workerSaid": "$workers.outputs",
+    "workers_finish": "workers.finish",
+    "workers_receive": "$workers.receive",
+    "workers_start": "workers.start"
+  }
+}

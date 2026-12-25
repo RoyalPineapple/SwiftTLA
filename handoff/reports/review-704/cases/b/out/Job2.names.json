@@ -1,0 +1,11 @@
+{
+  "module": "Job2",
+  "variables": {
+    "requestedEffects": "$effects",
+    "step": "step"
+  },
+  "actions": {
+    "go": "go",
+    "stop": "stop"
+  }
+}

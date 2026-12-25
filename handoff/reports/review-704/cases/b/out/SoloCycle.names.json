@@ -1,0 +1,13 @@
+{
+  "module": "SoloCycle",
+  "variables": {
+    "n": "n",
+    "position": "position",
+    "x": "x"
+  },
+  "actions": {
+    "down": "down",
+    "press": "press",
+    "up": "up"
+  }
+}

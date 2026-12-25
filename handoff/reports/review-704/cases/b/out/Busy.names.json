@@ -1,0 +1,15 @@
+{
+  "module": "Busy",
+  "variables": {
+    "budget": "budget",
+    "position": "position",
+    "requestedEffects": "$effects",
+    "x": "x",
+    "y": "y"
+  },
+  "actions": {
+    "drift": "drift",
+    "flip": "flip",
+    "fuel": "fuel"
+  }
+}

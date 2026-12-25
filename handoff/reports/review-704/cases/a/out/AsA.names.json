@@ -1,0 +1,12 @@
+{
+  "module": "AsA",
+  "variables": {
+    "a": "a",
+    "p": "p",
+    "position": "position"
+  },
+  "actions": {
+    "bump": "bump",
+    "walk": "walk"
+  }
+}

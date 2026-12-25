@@ -1,0 +1,12 @@
+{
+  "module": "Panel2",
+  "variables": {
+    "n": "n",
+    "u": "u"
+  },
+  "actions": {
+    "press": "press",
+    "u_down": "u.down",
+    "u_up": "u.up"
+  }
+}

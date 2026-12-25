@@ -1,0 +1,11 @@
+{
+  "module": "UpDown",
+  "variables": {
+    "position": "position",
+    "x": "x"
+  },
+  "actions": {
+    "down": "down",
+    "up": "up"
+  }
+}

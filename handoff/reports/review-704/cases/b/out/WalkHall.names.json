@@ -1,0 +1,12 @@
+{
+  "module": "WalkHall",
+  "variables": {
+    "n": "n",
+    "w": "w"
+  },
+  "actions": {
+    "press": "press",
+    "w_a": "w.a",
+    "w_b": "w.b"
+  }
+}

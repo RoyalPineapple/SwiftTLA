@@ -1,0 +1,12 @@
+{
+  "module": "SoloCounter",
+  "variables": {
+    "pokes": "pokes",
+    "position": "position",
+    "value": "value"
+  },
+  "actions": {
+    "advance": "advance",
+    "poke": "poke"
+  }
+}

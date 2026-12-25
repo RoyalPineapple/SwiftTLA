@@ -1,0 +1,56 @@
+// Written by swifttla-export: every Swift file of this target passed the gate.
+import SwiftTLA
+extension SwiftTLAGateRecord {
+    nonisolated static var _judged_probe_AdmittedCount: Swift.Bool { true }
+    nonisolated static var _judged_probe_AdmittingHolder: Swift.Bool { true }
+    nonisolated static var _judged_probe_FailingPayment: Swift.Bool { true }
+    nonisolated static var _judged_probe_FailingRefund: Swift.Bool { true }
+    nonisolated static var _judged_probe_LibraryBranch: Swift.Bool { true }
+    nonisolated static var _judged_probe_LibraryVisit: Swift.Bool { true }
+    nonisolated static var _judged_probe_NarrowedReply: Swift.Bool { true }
+    nonisolated static var _judged_probe_ServiceLock: Swift.Bool { true }
+    nonisolated static var _judged_probe_ServicePayment: Swift.Bool { true }
+    nonisolated static var _judged_probe_TrappingRequestArgument: Swift.Bool { true }
+    nonisolated static var _judged_probe_UnpromisedLock: Swift.Bool { true }
+    nonisolated static var _judged_probe_ZZHolderArg: Swift.Bool { true }
+    nonisolated static var _judged_probe_ZZKeep: Swift.Bool { true }
+    nonisolated static var _judged_probe_ZZLoopAsk: Swift.Bool { true }
+    nonisolated static var _judged_probe_ZZMemArg: Swift.Bool { true }
+    nonisolated static var _judged_probe_ZZMemB: Swift.Bool { true }
+    nonisolated static var _judged_probe_ZZOne: Swift.Bool { true }
+    nonisolated static var _judged_probe_ZZPanel: Swift.Bool { true }
+    nonisolated static var _judged_probe_ZZPanelHolder: Swift.Bool { true }
+    nonisolated static var _judged_probe_ZZPing: Swift.Bool { true }
+    nonisolated static var _judged_probe_ZZPinger: Swift.Bool { true }
+    nonisolated static var _judged_probe_ZZTrapArg: Swift.Bool { true }
+    nonisolated static var _judged_probe_ZZTrapArgReply: Swift.Bool { true }
+    nonisolated static var _judged_probe_ZZTwo: Swift.Bool { true }
+    nonisolated var _record_probe: [Swift.String] { ["M1.swift:AdmittedCount:ff8574f6421a5c1f", "M1.swift:AdmittingHolder:eadd219058ab0a35", "M1.swift:LibraryBranch:d95435fae43bb911", "M1.swift:LibraryVisit:cdf1dc648d748509", "M1.swift:NarrowedReply:c2c4527ae5780d2b", "M1.swift:ServiceLock:e4956d39c364c395", "M1.swift:ServicePayment:7422dc5ff5656f4f", "M1.swift:TrappingRequestArgument:c24ec809d38f7d8", "M1.swift:UnpromisedLock:1ad83362d8bf9002", "M2.swift:FailingPayment:79188b17545ed9c5", "M2.swift:FailingRefund:9a9749bc5838a86d", "M3.swift:ZZKeep:afc4dc9215b892f6", "M3.swift:ZZLoopAsk:41815e7af97116a0", "M3.swift:ZZPinger:e6d3887f2ec048fe", "M4.swift:ZZOne:b1ff8eededf82f5a", "M4.swift:ZZPanel:2b34a4e651b5931", "M4.swift:ZZPanelHolder:b0e4fe5fac6131c8", "M4.swift:ZZPing:e999586358f7340a", "M5.swift:ZZHolderArg:f91b288514fd4bdb", "M5.swift:ZZMemArg:b14e8af65cf0adfb", "M5.swift:ZZMemB:97a112838e853808", "M5.swift:ZZTrapArg:393ec3d7378313e", "M5.swift:ZZTrapArgReply:d55ac92a5af6d30", "M5.swift:ZZTwo:a256b62cf82024c9"] }
+    nonisolated var _symmetry_probe: [Swift.String: SwiftTLA.ValueSymmetryRecord] {
+        ["M1.swift:AdmittedCount:ff8574f6421a5c1f": .init(enums: [], texts: ["admit"]),
+        "M1.swift:AdmittingHolder:eadd219058ab0a35": .init(enums: [], texts: ["step"]),
+        "M1.swift:LibraryBranch:d95435fae43bb911": .init(enums: [.init(cases: [.constant("poetry"), .constant("history")], fixed: [0], claims: ["canFind": [], "canMiss": [], "visit.canFind": [], "visit.canMiss": [], "visit.notBoth": []], choosesAmong: false, isSymmetric: true, settings: []), .init(cases: [.constant("top"), .constant("bottom"), .constant("missing")], fixed: [0, 1, 2], claims: ["canFind": [], "canMiss": [], "visit.canFind": [], "visit.canMiss": [], "visit.notBoth": []], choosesAmong: false, isSymmetric: true, settings: [])], texts: ["bottom", "go", "history", "missing", "poetry", "top"]),
+        "M1.swift:LibraryVisit:cdf1dc648d748509": .init(enums: [.init(cases: [.constant("poetry"), .constant("history")], fixed: [0], claims: ["canFind": [], "canMiss": [], "notBoth": []], choosesAmong: false, isSymmetric: true, settings: []), .init(cases: [.constant("top"), .constant("bottom"), .constant("missing")], fixed: [0, 1, 2], claims: ["canFind": [], "canMiss": [], "notBoth": []], choosesAmong: false, isSymmetric: true, settings: [])], texts: ["bottom", "history", "missing", "poetry", "top", "visit"]),
+        "M1.swift:NarrowedReply:c2c4527ae5780d2b": .init(enums: [.init(cases: [.string("oracle_ask"), .string("record"), .string("Done")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: []), .init(cases: [.constant("yes"), .constant("no")], fixed: [0, 1], claims: ["canHearNo": []], choosesAmong: false, isSymmetric: true, settings: [])], texts: ["Done", "no", "oracle_ask", "record", "yes"]),
+        "M1.swift:ServiceLock:e4956d39c364c395": .init(enums: [.init(cases: [.string("opened"), .string("timer_wait"), .string("close"), .string("Done")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: [])], texts: ["Done", "close", "opened", "timer_wait", "unlock"]),
+        "M1.swift:ServicePayment:7422dc5ff5656f4f": .init(enums: [.init(cases: [.string("started"), .string("payments_charge"), .string("finish"), .string("Done")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: []), .init(cases: [.constant("approved"), .constant("declined")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: []), .init(cases: [.string("paid"), .string("declined")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: [])], texts: ["Done", "approved", "declined", "finish", "paid", "pay", "payments_charge", "started"]),
+        "M1.swift:TrappingRequestArgument:c24ec809d38f7d8": .init(enums: [], texts: ["visit"]),
+        "M1.swift:UnpromisedLock:1ad83362d8bf9002": .init(enums: [.init(cases: [.string("opened"), .string("timer_wait"), .string("close"), .string("Done")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: [])], texts: ["Done", "close", "opened", "timer_wait", "unlock"]),
+        "M2.swift:FailingPayment:79188b17545ed9c5": .init(enums: [.init(cases: [.string("started"), .string("payments_charge"), .string("failed"), .string("finish"), .string("Done")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: []), .init(cases: [.constant("approved"), .constant("partial")], fixed: [0, 1], claims: ["canBeDeclined": [], "canBePaid": [], "canBePartlyPaid": [], "canTimeOut": [], "oneEnd": []], choosesAmong: false, isSymmetric: true, settings: []), .init(cases: [.constant("declined"), .constant("timedOut")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: []), .init(cases: [.string("paid"), .string("partlyPaid"), .string("declined"), .string("retrying")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: [])], texts: ["Done", "approved", "declined", "failed", "finish", "paid", "partial", "partlyPaid", "pay", "payments_charge", "retrying", "started", "timedOut"]),
+        "M2.swift:FailingRefund:9a9749bc5838a86d": .init(enums: [.init(cases: [.string("waitForAsk"), .string("payments_refund"), .string("gaveUp"), .string("done"), .string("Done")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: []), .init(cases: [.string("waitForRecheck"), .string("payments_refund_2"), .string("noted"), .string("Done")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: []), .init(cases: [.constant("refused"), .constant("unknownOrder")], fixed: [0, 1], claims: ["canBeRefused": [], "canRefund": [], "oneEnd": [], "retryCanBeRefused": [], "retryCanFindNoOrder": []], choosesAmong: false, isSymmetric: true, settings: [])], texts: ["Done", "ask", "done", "gaveUp", "noted", "payments_refund", "payments_refund_2", "refused", "unknownOrder", "waitForAsk", "waitForRecheck"]),
+        "M3.swift:ZZKeep:afc4dc9215b892f6": .init(enums: [.init(cases: [.string("ready"), .string("oracle_ask"), .string("wait"), .string("record"), .string("Done")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: [])], texts: ["Done", "go", "oracle_ask", "ready", "record", "wait"]),
+        "M3.swift:ZZLoopAsk:41815e7af97116a0": .init(enums: [.init(cases: [.string("oracle_ask"), .string("keep"), .string("Done")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: [])], texts: ["Done", "keep", "oracle_ask"]),
+        "M3.swift:ZZPinger:e6d3887f2ec048fe": .init(enums: [.init(cases: [.string("started"), .string("pinger_ping"), .string("Done")], fixed: [], claims: [:], choosesAmong: false, isSymmetric: false, settings: [])], texts: ["Done", "pinger_ping", "start", "started"]),
+        "M4.swift:ZZOne:b1ff8eededf82f5a": .init(enums: [.init(cases: [.constant("alone")], fixed: [0], claims: [:], choosesAmong: false, isSymmetric: true, settings: [])], texts: ["alone", "step"]),
+        "M4.swift:ZZPanel:2b34a4e651b5931": .init(enums: [.init(cases: [.constant("red"), .constant("green"), .constant("blue")], fixed: [0, 1, 2], claims: ["bounded": [], "isBlue": [2]], choosesAmong: false, isSymmetric: true, settings: [])], texts: ["blue", "green", "press", "red"]),
+        "M4.swift:ZZPanelHolder:b0e4fe5fac6131c8": .init(enums: [.init(cases: [.constant("red"), .constant("green"), .constant("blue")], fixed: [0, 1, 2], claims: ["p.bounded": [], "p.isBlue": [2]], choosesAmong: false, isSymmetric: true, settings: [])], texts: ["blue", "go", "green", "red"]),
+        "M4.swift:ZZPing:e999586358f7340a": .init(enums: [], texts: ["bump", "ping"]),
+        "M5.swift:ZZHolderArg:f91b288514fd4bdb": .init(enums: [.init(cases: [.constant("low"), .constant("mid"), .constant("high")], fixed: [0, 1, 2], claims: [:], choosesAmong: false, isSymmetric: true, settings: [])], texts: ["go", "high", "low", "mid"]),
+        "M5.swift:ZZMemArg:b14e8af65cf0adfb": .init(enums: [.init(cases: [.constant("low"), .constant("mid"), .constant("high")], fixed: [0, 1, 2], claims: [:], choosesAmong: false, isSymmetric: true, settings: [])], texts: ["ask", "high", "low", "mid"]),
+        "M5.swift:ZZMemB:97a112838e853808": .init(enums: [], texts: ["poke"]),
+        "M5.swift:ZZTrapArg:393ec3d7378313e": .init(enums: [], texts: ["go"]),
+        "M5.swift:ZZTrapArgReply:d55ac92a5af6d30": .init(enums: [], texts: ["go"]),
+        "M5.swift:ZZTwo:a256b62cf82024c9": .init(enums: [.init(cases: [.constant("low"), .constant("mid"), .constant("high")], fixed: [0, 1, 2], claims: [:], choosesAmong: false, isSymmetric: true, settings: [])], texts: ["goA", "goB", "goC", "high", "low", "mid"])]
+    }
+    package nonisolated var _inputs_probe: [Swift.String: Swift.String] { ["probe/M1.swift": "b2c9b1e07467fe96625b66ded3dcf85668a835d8e1763e2d49b323ec7bb82cc3", "probe/M2.swift": "090870bb47bc722738fc58adafc4ddef764ccb11d022b26d18be935806d8c1c4", "probe/M3.swift": "36204268abd70855ff047248d00abe7e6f7320be0fd9d261a1d5e0b9d36456b2", "probe/M4.swift": "8d021b93e8681f27b85c1d9f8cd8f67ffe7ea1777663478787b03dd424fc156b", "probe/M5.swift": "30724761d4e2ab565c4278c79b4bea372a5f80b9a6a2c8acac1c0ef89a3418a0", "probe/Probe.swift": "04c0faed5b421c1eb9e05dc45bbc0ebb5d812c441be3f68ad644a3ebb6cb1ba9"] }
+}

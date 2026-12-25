@@ -1,0 +1,13 @@
+{
+  "module": "SayHall",
+  "variables": {
+    "heard": "heard",
+    "n": "n",
+    "w": "w"
+  },
+  "actions": {
+    "press": "press",
+    "w_a": "w.a",
+    "w_b": "w.b"
+  }
+}

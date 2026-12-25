@@ -1,0 +1,13 @@
+{
+  "module": "ShiftWorker",
+  "variables": {
+    "jobs": "jobs",
+    "position": "position",
+    "requestedEffects": "$effects"
+  },
+  "actions": {
+    "assign": "assign",
+    "finish": "finish",
+    "start": "start"
+  }
+}

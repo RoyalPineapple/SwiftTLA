@@ -1,0 +1,11 @@
+{
+  "module": "Walker",
+  "variables": {
+    "position": "position",
+    "s": "s"
+  },
+  "actions": {
+    "a": "a",
+    "b": "b"
+  }
+}
