@@ -377,8 +377,9 @@ extension Model {
             if !take.idle.isEmpty {
                 guard take.address == nil else { throw ExportDefect("a copy's take with an idle guard") }
                 let idle = try sequencer.step(take.idle, .init(parameters: []))
+                declarations.append(.define(names.takesIdle[index], as: formula(idle.transition, names, linked)))
                 accepts = .infix(.or, .infix(.or, .infix(.equal, queue, .tuple([])),
-                    .prefix(.not, .prefix(.enabled, formula(idle.transition, names, linked)))), enabled)
+                    .prefix(.not, .prefix(.enabled, .name(names.takesIdle[index])))), enabled)
             }
             takers.append(domain.map { .quantified(.forAll, names.position, in: $0, accepts) } ?? accepts)
             let holds = TLA.infix(.notEqual, queue, .tuple([]))
