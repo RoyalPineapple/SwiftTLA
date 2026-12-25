@@ -7,6 +7,9 @@ public enum LinkStop: Error, Equatable, Sendable {
     case stillRunning(model: String)
     /// A step sent to a copy whose inbox had no room (`LinkCopyPut.noRoom`).
     case noRoomForCopy(model: String)
+    /// A step of the model could say more messages than SwiftTLA can count (`LinkSlots.uncountable`): its owned
+    /// members' outputs answer each other through a chain. The check reports the same step as undecided.
+    case uncountableSends(model: String)
 }
 
 /// What every actor of one running system shares: how many runs are in flight (for `settle`), the steps taken since
@@ -542,7 +545,11 @@ public final actor LinkedActor<Model: _LinkedModel> {
         for port in ports.indices where most[port] > 0 {
             var before = 0
             for same in earlier[port] { before += most[same] }
-            if !ports[port].hasRoom(most[port], before, waker, ports[port].mailbox == popped) { return false }
+            if !ports[port].hasRoom(most[port], before, waker, ports[port].mailbox == popped) {
+                // No mailbox has room for a count SwiftTLA couldn't work out: stop by name rather than wait forever.
+                if most[port] >= LinkSlots.uncountable { system.stop(.uncountableSends(model: name)) }
+                return false
+            }
         }
         return true
     }
