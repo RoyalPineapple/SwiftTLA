@@ -26,7 +26,11 @@ public func _runCheckInChild<Machine: StateMachine>(
     recovering: Bool = false, named model: String, claims selection: [String], failing: [String], fairness: String?,
     maximumStates: Int, _ initialMachines: @escaping @Sendable () throws -> [Machine]
 ) -> Never {
-    if let refusal = composerOnlyRefusal(Machine.self, model: model) { finishChild(.failed, message: refusal) }
+    if let refusal = composerOnlyRefusal(Machine.self, model: model) {
+        guard let composed = Machine.self as? any _LinkedChecked.Type else { finishChild(.failed, message: refusal) }
+        runComposedCheck(composed, named: model, claims: selection, fairness: fairness, maximumStates: maximumStates,
+                         refusal: refusal) { try initialMachines() }
+    }
     do {
         let claims = try ClaimSelection<Machine>(model: model, selection: selection, failing: failing)
         try PropertySelectionError.check(fairness, of: model, kind: "@Fairness group", among: Machine._fairnessGroupNames)
@@ -183,7 +187,11 @@ public func _runTracedCheckInChild<Machine: StateMachine>(
     named model: String, claims selection: [String], failing: [String], fairness: String?,
     maximumStates: Int, _ initialMachines: @escaping @Sendable () throws -> [Machine]
 ) -> Never {
-    if let refusal = composerOnlyRefusal(Machine.self, model: model) { finishChild(.failed, message: refusal) }
+    if let refusal = composerOnlyRefusal(Machine.self, model: model) {
+        guard let composed = Machine.self as? any _LinkedChecked.Type else { finishChild(.failed, message: refusal) }
+        runComposedCheck(composed, named: model, claims: selection, fairness: fairness, maximumStates: maximumStates,
+                         refusal: refusal) { try initialMachines() }
+    }
     do {
         let claims = try ClaimSelection<Machine>(model: model, selection: selection, failing: failing)
         try tracedSearch(claims: claims, maximumStates: maximumStates, initialMachines)
@@ -516,7 +524,7 @@ struct CheckSetup: Codable, Equatable {
 
 /// Writes the message for the parent and ends the child. The bytes go straight to the file descriptor, unbuffered, so
 /// nothing is lost when `exit` runs.
-private func finishChild(_ outcome: CheckChildExit, message: String? = nil) -> Never {
+func finishChild(_ outcome: CheckChildExit, message: String? = nil) -> Never {
     if let message { writeToStandardError(ChildOutput.begin + "\n" + message + "\n" + ChildOutput.end + "\n") }
     exit(outcome.rawValue)
 }
@@ -527,7 +535,7 @@ func writeToStandardError(_ text: String) {
 }
 
 /// Writes all of `text` to a file descriptor, unbuffered, so nothing waits in a buffer when the process ends.
-private func writeUnbuffered(_ text: String, to descriptor: CInt) {
+func writeUnbuffered(_ text: String, to descriptor: CInt) {
     var bytes = Array(text.utf8)[...]
     while !bytes.isEmpty {
         let written = bytes.withUnsafeBytes { write(descriptor, $0.baseAddress, $0.count) }

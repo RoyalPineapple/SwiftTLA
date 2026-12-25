@@ -10,7 +10,7 @@ struct OwnStepShapeTests {
         .init("OS_Reader") { (OS_Reader(), [OS_Reader._Action.mark]) },
     ]
 
-    /// Each holder as the composed Checker checks it from the author's struct alone (`AuthorModelRun`), and the verdict
+    /// Each holder as the composed Checker checks it from the author's struct alone (`LinkedCheck`), and the verdict
     /// TLC gives with deadlock checked: a process that can never finish is stuck.
     static let checked: [(shape: AuthorModelShape, verdict: String)] = [
         (.init("OS_Desk", { OS_Desk() }, inputs: []), "holds"),
@@ -38,7 +38,7 @@ struct OwnStepShapeTests {
         let lines = Set(try String(contentsOf: file, encoding: .utf8).split(separator: "\n").map(String.init))
         let expected = try ShapeGraph(held: lines)
         let composition = try #require(shape.composition(), "\(shape.name): a member the composer can't read")
-        let run = try AuthorModelRun(ComposedAuthorModel(composition), budget: 100_000)
+        let run = try LinkedCheck(composition, maximumStates: 100_000)
         let found = run.graph
         let said = run.verdict.map { "\($0)" } ?? "none"
         #expect(said.hasPrefix(verdict), "\(shape.name): verdict \(said)")
