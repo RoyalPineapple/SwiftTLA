@@ -77,7 +77,7 @@ struct DictionaryKeyExtensionTests {
         }
         let result = Gate.check(sources: files)
         for word in ["==", "hash"] {
-            #expect(result.diagnostics.contains { $0.message.contains("`ExtensionDictionaryKeys.Key` keeps the `\(word)`") })
+            #expect(result.diagnostics.contains { $0.message.contains("`ExtensionDictionaryKeys.Key` has a hand-written `\(word)") })
         }
     }
 
