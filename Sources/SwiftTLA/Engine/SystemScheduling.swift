@@ -815,11 +815,11 @@ struct SystemScheduling {
     private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch step {
         case .action(let action):
-            return SwiftTLA._authoredIsEnabled(action)
+            return SwiftTLA._authoredIsEnabled(action, in: self)
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning, SwiftTLA._HeldFields {
         public typealias State = SystemScheduling.State
         public typealias Action = SystemScheduling.Action
         public typealias Configuration = SystemScheduling.Configuration
@@ -1081,6 +1081,32 @@ struct SystemScheduling {
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), snapshot.state.replies, SystemScheduling.Machine._nativeFormalVisit7)
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), snapshot.state.sent, SystemScheduling.Machine._nativeFormalVisit7)
             return true
+        }
+        @_documentation(visibility: internal)
+        public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
+            _ left: SystemScheduling, _ right: SystemScheduling, into visitor: inout Visitor) throws {
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), left.accepting, right.accepting, SystemScheduling.Machine._nativeFormalVisit6)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), left.lastRemoved, right.lastRemoved, SystemScheduling.Machine._nativeFormalVisit5)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.length, right.length, SystemScheduling.Machine._nativeFormalVisit7)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), left.order, right.order, SystemScheduling.Machine._nativeFormalVisit7)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), left.outcome, right.outcome, SystemScheduling.Machine._nativeFormalVisit11)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 15), left.overtaken, right.overtaken, SystemScheduling.Machine._nativeFormalVisit7)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 14), left.progress, right.progress, SystemScheduling.Machine._nativeFormalVisit13)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), left.queueIDs, right.queueIDs, SystemScheduling.Machine._nativeFormalVisit14)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), left.ran, right.ran, SystemScheduling.Machine._nativeFormalVisit5)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), left.ranAccepted, right.ranAccepted, SystemScheduling.Machine._nativeFormalVisit12)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 13), left.ranAdmitted, right.ranAdmitted, SystemScheduling.Machine._nativeFormalVisit12)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), left.ranSent, right.ranSent, SystemScheduling.Machine._nativeFormalVisit5)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), left.ready, right.ready, SystemScheduling.Machine._nativeFormalVisit6)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), left.removed, right.removed, SystemScheduling.Machine._nativeFormalVisit7)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), left.replies, right.replies, SystemScheduling.Machine._nativeFormalVisit7)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), left.sent, right.sent, SystemScheduling.Machine._nativeFormalVisit7)
+            try visitor.setting(left.`boxes`, right.`boxes`)
+            try visitor.setting(left.`senders`, right.`senders`)
+            try visitor.setting(left.`receivers`, right.`receivers`)
+            try visitor.setting(left.`processes`, right.`processes`)
+            try visitor.setting(left.`capacities`, right.`capacities`)
+            try visitor.setting(left.`oldestFirst`, right.`oldestFirst`)
         }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
             ["accept": .init(file: "SystemScheduling.swift", line: 376, column: 5, endLine: 379, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift"),
@@ -1752,15 +1778,15 @@ struct SystemScheduling {
                 SwiftTLA._noteRefusal("wire is not one of its @In values")
                 return []
             }
-            guard SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_retired_43) else {
+            guard Self._domain_routeReturn_1.contains(_retired_43) else {
                 SwiftTLA._noteRefusal("retired is not one of its @In values")
                 return []
             }
-            guard SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_operationMatches_44) else {
+            guard Self._domain_routeReturn_2.contains(_operationMatches_44) else {
                 SwiftTLA._noteRefusal("operationMatches is not one of its @In values")
                 return []
             }
-            guard SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_recipientMatches_45) else {
+            guard Self._domain_routeReturn_3.contains(_recipientMatches_45) else {
                 SwiftTLA._noteRefusal("recipientMatches is not one of its @In values")
                 return []
             }
@@ -1797,6 +1823,32 @@ struct SystemScheduling {
         }
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
+        }
+        /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
+        @_documentation(visibility: internal)
+        public static func _admits(_ _input: Action, on _model: SystemScheduling) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            if case .input(box: let _box_24, first: let _first_25, second: let _second_26) = _input {
+                return _model._swiftTLADomain_input_0(contains: _box_24) && _model._swiftTLADomain_input_1(contains: _first_25) && _model._swiftTLADomain_input_2(contains: _second_26)
+            }
+            if case .accept(wire: let _wire_36) = _input {
+                return _model._swiftTLADomain_accept_0(contains: _wire_36)
+            }
+            if case .refuse(wire: let _wire_39) = _input {
+                return _model._swiftTLADomain_refuse_0(contains: _wire_39)
+            }
+            if case .routeReturn(wire: let _wire_42, retired: let _retired_43, operationMatches: let _operationMatches_44, recipientMatches: let _recipientMatches_45) = _input {
+                return _model._swiftTLADomain_routeReturn_0(contains: _wire_42) && Self._domain_routeReturn_1.contains(_retired_43) && Self._domain_routeReturn_2.contains(_operationMatches_44) && Self._domain_routeReturn_3.contains(_recipientMatches_45)
+            }
+            if case .answer(step: let _step_49, sending: let _sending_50) = _input {
+                return _model._swiftTLADomain_answer_0(contains: _step_49) && _model._swiftTLADomain_answer_1(contains: _sending_50)
+            }
+            if case .enable(step: let _step_52) = _input {
+                return _model._swiftTLADomain_enable_0(contains: _step_52)
+            }
+            if case .disable(step: let _step_54) = _input {
+                return _model._swiftTLADomain_disable_0(contains: _step_54)
+            }
+            return true
         }
         public func successors(for action: Action) throws -> [Self] {
             try SwiftTLA._nativeMap(_successors(for: action)) { execution in
@@ -1847,9 +1899,9 @@ struct SystemScheduling {
 
             do {
                 for _wire_42 in _model._swiftTLADomain_routeReturn_0() {
-                    for _retired_43 in SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]) {
-                        for _operationMatches_44 in SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]) {
-                            for _recipientMatches_45 in SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]) {
+                    for _retired_43 in Self._domain_routeReturn_1 {
+                        for _operationMatches_44 in Self._domain_routeReturn_2 {
+                            for _recipientMatches_45 in Self._domain_routeReturn_3 {
                                 try visit(.routeReturn(wire: _wire_42, retired: _retired_43, operationMatches: _operationMatches_44, recipientMatches: _recipientMatches_45))
                             }
                         }
@@ -2711,9 +2763,135 @@ struct SystemScheduling {
             Self(execution: Snapshot(state: State(length: _model.length, sent: _model.sent, removed: _model.removed, queueIDs: _model.queueIDs, lastRemoved: _model.lastRemoved, accepting: _model.accepting, replies: _model.replies, ready: _model.ready, order: _model.order, ran: _model.ran, outcome: _model.outcome, ranAccepted: _model.ranAccepted, ranSent: _model.ranSent, ranAdmitted: _model.ranAdmitted, progress: _model.progress, overtaken: _model.overtaken)), configuration: configuration)
         }
         @_documentation(visibility: internal)
+        public func _heldLoaded() throws -> SystemScheduling {
+            try _systemModel()
+        }
+        @_documentation(visibility: internal)
+        public static func _heldTakeOutputs(_ _model: inout SystemScheduling) -> [Output] {
+            []
+        }
+        @_documentation(visibility: internal)
+        public static func _heldSaid(_ _model: SystemScheduling) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            false
+        }
+        @_documentation(visibility: internal)
+        public func _heldSame(as _other: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            _execution == _other._execution
+        }
+        @_documentation(visibility: internal)
+        public mutating func _liveRunHeld(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
+                                          deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            try SwiftTLA._runHeld(&self, input: _action, everyStep: _everyStep, committed: &_committed, deliver: _deliver)
+        }
+        @_documentation(visibility: internal)
+        public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
+            []
+        }
+        @_documentation(visibility: internal)
+        public static func _heldMachine(_ _model: SystemScheduling) -> Self {
+            Self(execution: Snapshot(state: State(length: _model.length, sent: _model.sent, removed: _model.removed, queueIDs: _model.queueIDs, lastRemoved: _model.lastRemoved, accepting: _model.accepting, replies: _model.replies, ready: _model.ready, order: _model.order, ran: _model.ran, outcome: _model.outcome, ranAccepted: _model.ranAccepted, ranSent: _model.ranSent, ranAdmitted: _model.ranAdmitted, progress: _model.progress, overtaken: _model.overtaken)), configuration: Configuration(boxes: _model.`boxes`, senders: _model.`senders`, receivers: _model.`receivers`, processes: _model.`processes`, capacities: _model.`capacities`, oldestFirst: _model.`oldestFirst`))
+        }
+        @_documentation(visibility: internal)
+        public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout SystemScheduling)
+            -> SwiftTLA.TLAValue.BooleanLiteralType {
+            false
+        }
+        @_documentation(visibility: internal)
+        public static func _heldApply(_ _input: Action, on _model: inout SystemScheduling) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
+            if case .input(let _0, let _1, let _2) = _input {
+                guard _admits(_input, on: _model) else {
+                    return false
+                }
+                try SwiftTLA._authoredStep(_model.`input`(box: _0, first: _1, second: _2))
+                return true
+            }
+            if case .accept(let _0) = _input {
+                guard _admits(_input, on: _model) else {
+                    return false
+                }
+                try SwiftTLA._authoredStep(_model.`accept`(wire: _0))
+                return true
+            }
+            if case .refuse(let _0) = _input {
+                guard _admits(_input, on: _model) else {
+                    return false
+                }
+                try SwiftTLA._authoredStep(_model.`refuse`(wire: _0))
+                return true
+            }
+            if case .routeReturn(let _0, let _1, let _2, let _3) = _input {
+                guard _admits(_input, on: _model) else {
+                    return false
+                }
+                try SwiftTLA._authoredStep(_model.`routeReturn`(wire: _0, retired: _1, operationMatches: _2, recipientMatches: _3))
+                return true
+            }
+            if case .answer(let _0, let _1) = _input {
+                guard _admits(_input, on: _model) else {
+                    return false
+                }
+                try SwiftTLA._authoredStep(_model.`answer`(step: _0, sending: _1))
+                return true
+            }
+            if case .enable(let _0) = _input {
+                guard _admits(_input, on: _model) else {
+                    return false
+                }
+                try SwiftTLA._authoredStep(_model.`enable`(step: _0))
+                return true
+            }
+            if case .disable(let _0) = _input {
+                guard _admits(_input, on: _model) else {
+                    return false
+                }
+                try SwiftTLA._authoredStep(_model.`disable`(step: _0))
+                return true
+            }
+            if case .pick = _input {
+                try SwiftTLA._authoredStep(_model.`pick`())
+                return true
+            }
+            return nil
+            }
+            if let _ran {
+                return _ran
+            }
+            return _heldStep(&_model) {
+                try $0._systemSteps(for: _input)
+            }
+        }
+        @_documentation(visibility: internal)
+        public static func _heldIsQuiet(_ _model: SystemScheduling) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _machine = _heldMachine(_model)
+            for _turn in _heldTurns where (try? _machine._systemInsideSteps(_turn).isEmpty) == false {
+                return false
+            }
+            return true
+        }
+        private static func _heldStep(
+            _ _model: inout SystemScheduling,
+            _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
+        ) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
+                return false
+            }
+            let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
+            guard let _next = try? _step.member._systemModel() else {
+                return false
+            }
+
+            _model = _next
+            return true
+        }
+        @_documentation(visibility: internal)
         public static func _systemRequesting(_ _model: SystemScheduling, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> SystemScheduling {
             return _model
         }
+        static let _domain_routeReturn_1: [SwiftTLA.TLAValue.BooleanLiteralType] = SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType])
+        static let _domain_routeReturn_2: [SwiftTLA.TLAValue.BooleanLiteralType] = SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType])
+        static let _domain_routeReturn_3: [SwiftTLA.TLAValue.BooleanLiteralType] = SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType])
         private final class _OperatorDepth {
             var value = 0
         }
@@ -3151,7 +3329,7 @@ struct SystemScheduling {
         #else
         let _build = "release"
         #endif
-        return ("3d73338c4df8e6f44cc37a5b40bb6ed5f29743ab35bf9876610858180e12630c", _build, [])
+        return ("877b2386baa78166664ea6698bb2607c2dd43e91c26ba82cdd399199bb7fab7b", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -3180,55 +3358,6 @@ struct SystemScheduling {
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("SystemScheduling", "d27bf828540f55f7")
-    }
-
-    func _swiftTLAChecks_input(box: @autoclosure () -> Int, first: @autoclosure () -> Int, second: @autoclosure () -> Int) throws {
-        let box = box()
-        let first = first()
-        let second = second()
-        try SwiftTLA._when(first == 0 || senders[first - 1] == box, "first == 0 || senders[first - 1] == box does not hold")
-        try SwiftTLA._when(second == 0 || senders[second - 1] == box, "second == 0 || senders[second - 1] == box does not hold")
-        let added = Self.plus(Self.one(on: first, wires: senders.count), Self.one(on: second, wires: senders.count))
-        try SwiftTLA._when(Self.admits(before: length, after: Self.plus(length, added), capacities: capacities), "Self.admits(before: length, after: Self.plus(length, added), capacities: capacities) does not hold")
-    }
-
-    func _swiftTLAChecks_accept(wire: @autoclosure () -> Int) throws {
-        let wire = wire()
-        try SwiftTLA._when(!accepting.contains(wire), "!accepting.contains(wire) does not hold")
-    }
-
-    func _swiftTLAChecks_refuse(wire: @autoclosure () -> Int) throws {
-        let wire = wire()
-        try SwiftTLA._when(accepting.contains(wire), "accepting.contains(wire) does not hold")
-    }
-
-    func _swiftTLAChecks_routeReturn(wire: @autoclosure () -> Int, retired: @autoclosure () -> Bool, operationMatches: @autoclosure () -> Bool, recipientMatches: @autoclosure () -> Bool) throws {
-        let wire = wire()
-        try SwiftTLA._when(length[wire - 1] > 0, "length[wire - 1] > 0 does not hold")
-    }
-
-    func _swiftTLAChecks_answer(step: @autoclosure () -> Int, sending: @autoclosure () -> Int) throws {
-        let step = step()
-        let sending = sending()
-        try SwiftTLA._when(replies[step - 1] != sending, "replies[step - 1] != sending does not hold")
-        try SwiftTLA._when(sending == 0 || step > senders.count || senders[sending - 1] == receivers[step - 1], "sending == 0 || step > senders.count || senders[sending - 1] == receivers[step - 1] does not hold")
-    }
-
-    func _swiftTLAChecks_enable(step: @autoclosure () -> Int) throws {
-        let step = step()
-        try SwiftTLA._when(step > senders.count, "step > senders.count does not hold")
-        try SwiftTLA._when(!ready.contains(step), "!ready.contains(step) does not hold")
-    }
-
-    func _swiftTLAChecks_disable(step: @autoclosure () -> Int) throws {
-        let step = step()
-        try SwiftTLA._when(step > senders.count, "step > senders.count does not hold")
-        try SwiftTLA._when(ready.contains(step), "ready.contains(step) does not hold")
-    }
-
-    func _swiftTLAChecks_pick() throws {
-        let chosen = nextStep
-        try SwiftTLA._when(chosen != 0, "chosen != 0 does not hold")
     }
 }
 

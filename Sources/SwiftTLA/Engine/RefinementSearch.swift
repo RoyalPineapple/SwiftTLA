@@ -654,11 +654,11 @@ package struct RefinementSearch {
     private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch step {
         case .action(let action):
-            return SwiftTLA._authoredIsEnabled(action)
+            return SwiftTLA._authoredIsEnabled(action, in: self)
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning, SwiftTLA._HeldFields {
         public typealias State = RefinementSearch.State
         public typealias Action = RefinementSearch.Action
         public typealias Configuration = RefinementSearch.Configuration
@@ -992,6 +992,29 @@ package struct RefinementSearch {
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), snapshot.state.source, RefinementSearch.Machine._nativeFormalVisit5)
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), snapshot.state.verdict, RefinementSearch.Machine._nativeFormalVisit23)
             return true
+        }
+        @_documentation(visibility: internal)
+        public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
+            _ left: RefinementSearch, _ right: RefinementSearch, into visitor: inout Visitor) throws {
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), left.approvedConditions, right.approvedConditions, RefinementSearch.Machine._nativeFormalVisit5)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), left.approvedEdges, right.approvedEdges, RefinementSearch.Machine._nativeFormalVisit5)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), left.approvedProbes, right.approvedProbes, RefinementSearch.Machine._nativeFormalVisit5)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), left.behaviorAnswer, right.behaviorAnswer, RefinementSearch.Machine._nativeFormalVisit5)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), left.condition, right.condition, RefinementSearch.Machine._nativeFormalVisit5)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), left.edge, right.edge, RefinementSearch.Machine._nativeFormalVisit5)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), left.initial, right.initial, RefinementSearch.Machine._nativeFormalVisit5)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.phase, right.phase, RefinementSearch.Machine._nativeFormalVisit12)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), left.rejectedCondition, right.rejectedCondition, RefinementSearch.Machine._nativeFormalVisit5)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), left.rejectedEdge, right.rejectedEdge, RefinementSearch.Machine._nativeFormalVisit5)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), left.source, right.source, RefinementSearch.Machine._nativeFormalVisit5)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), left.verdict, right.verdict, RefinementSearch.Machine._nativeFormalVisit23)
+            try visitor.setting(left.`initialAllowed`, right.`initialAllowed`)
+            try visitor.setting(left.`offsets`, right.`offsets`)
+            try visitor.setting(left.`targets`, right.`targets`)
+            try visitor.setting(left.`projections`, right.`projections`)
+            try visitor.setting(left.`fairnessCount`, right.`fairnessCount`)
+            try visitor.setting(left.`scope`, right.`scope`)
+            try visitor.setting(left.`fairnessUnavailable`, right.`fairnessUnavailable`)
         }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
             ["Terminating": .init(file: "RefinementSearch.swift", line: 212, column: 5, endLine: 214, endColumn: 6, fileID: "SwiftTLA/RefinementSearch.swift"),
@@ -1390,19 +1413,19 @@ package struct RefinementSearch {
 
                 return try Self._visitSuccessors1(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
             case .answerTransition(allowed: let _allowed_22):
-                guard SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_allowed_22) else {
+                guard Self._domain_answerTransition_0.contains(_allowed_22) else {
                 SwiftTLA._noteRefusal("allowed is not one of its @In values")
                 return []
             }
                 return try Self._visitSuccessors2(from: _execution, _allowed_22: _allowed_22, configuration: configuration, model: _loaded, checking: &context, visit)
             case .answerFairness(holds: let _holds_30):
-                guard SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_holds_30) else {
+                guard Self._domain_answerFairness_0.contains(_holds_30) else {
                 SwiftTLA._noteRefusal("holds is not one of its @In values")
                 return []
             }
                 return try Self._visitSuccessors3(from: _execution, _holds_30: _holds_30, configuration: configuration, model: _loaded, checking: &context, visit)
             case .answerFairBehavior(exists: let _exists_39):
-                guard SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_exists_39) else {
+                guard Self._domain_answerFairBehavior_0.contains(_exists_39) else {
                 SwiftTLA._noteRefusal("exists is not one of its @In values")
                 return []
             }
@@ -1414,6 +1437,20 @@ package struct RefinementSearch {
         }
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
+        }
+        /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
+        @_documentation(visibility: internal)
+        public static func _admits(_ _input: Action, on _model: RefinementSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            if case .answerTransition(allowed: let _allowed_22) = _input {
+                return Self._domain_answerTransition_0.contains(_allowed_22)
+            }
+            if case .answerFairness(holds: let _holds_30) = _input {
+                return Self._domain_answerFairness_0.contains(_holds_30)
+            }
+            if case .answerFairBehavior(exists: let _exists_39) = _input {
+                return Self._domain_answerFairBehavior_0.contains(_exists_39)
+            }
+            return true
         }
         public func successors(for action: Action) throws -> [Self] {
             try SwiftTLA._nativeMap(_successors(for: action)) { execution in
@@ -1449,19 +1486,19 @@ package struct RefinementSearch {
             }
 
             do {
-                for _allowed_22 in SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]) {
+                for _allowed_22 in Self._domain_answerTransition_0 {
                     try visit(.answerTransition(allowed: _allowed_22))
                 }
             }
 
             do {
-                for _holds_30 in SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]) {
+                for _holds_30 in Self._domain_answerFairness_0 {
                     try visit(.answerFairness(holds: _holds_30))
                 }
             }
 
             do {
-                for _exists_39 in SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]) {
+                for _exists_39 in Self._domain_answerFairBehavior_0 {
                     try visit(.answerFairBehavior(exists: _exists_39))
                 }
             }
@@ -2013,9 +2050,115 @@ package struct RefinementSearch {
             Self(execution: Snapshot(state: State(phase: _model.phase, verdict: _model.verdict, initial: _model.initial, source: _model.source, edge: _model.edge, condition: _model.condition, approvedEdges: _model.approvedEdges, approvedConditions: _model.approvedConditions, approvedProbes: _model.approvedProbes, rejectedEdge: _model.rejectedEdge, rejectedCondition: _model.rejectedCondition, behaviorAnswer: _model.behaviorAnswer)), configuration: configuration)
         }
         @_documentation(visibility: internal)
+        public func _heldLoaded() throws -> RefinementSearch {
+            try _systemModel()
+        }
+        @_documentation(visibility: internal)
+        public static func _heldTakeOutputs(_ _model: inout RefinementSearch) -> [Output] {
+            []
+        }
+        @_documentation(visibility: internal)
+        public static func _heldSaid(_ _model: RefinementSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            false
+        }
+        @_documentation(visibility: internal)
+        public func _heldSame(as _other: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            _execution == _other._execution
+        }
+        @_documentation(visibility: internal)
+        public mutating func _liveRunHeld(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
+                                          deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            try SwiftTLA._runHeld(&self, input: _action, everyStep: _everyStep, committed: &_committed, deliver: _deliver)
+        }
+        @_documentation(visibility: internal)
+        public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
+            []
+        }
+        @_documentation(visibility: internal)
+        public static func _heldMachine(_ _model: RefinementSearch) -> Self {
+            Self(execution: Snapshot(state: State(phase: _model.phase, verdict: _model.verdict, initial: _model.initial, source: _model.source, edge: _model.edge, condition: _model.condition, approvedEdges: _model.approvedEdges, approvedConditions: _model.approvedConditions, approvedProbes: _model.approvedProbes, rejectedEdge: _model.rejectedEdge, rejectedCondition: _model.rejectedCondition, behaviorAnswer: _model.behaviorAnswer)), configuration: Configuration(initialAllowed: _model.`initialAllowed`, offsets: _model.`offsets`, targets: _model.`targets`, projections: _model.`projections`, fairnessCount: _model.`fairnessCount`, scope: _model.`scope`, fairnessUnavailable: _model.`fairnessUnavailable`))
+        }
+        @_documentation(visibility: internal)
+        public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout RefinementSearch)
+            -> SwiftTLA.TLAValue.BooleanLiteralType {
+            false
+        }
+        @_documentation(visibility: internal)
+        public static func _heldApply(_ _input: Action, on _model: inout RefinementSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
+            if case .scanInitial = _input {
+                try SwiftTLA._authoredStep(_model.`scanInitial`())
+                return true
+            }
+            if case .scanEdge = _input {
+                try SwiftTLA._authoredStep(_model.`scanEdge`())
+                return true
+            }
+            if case .answerTransition(let _0) = _input {
+                guard _admits(_input, on: _model) else {
+                    return false
+                }
+                try SwiftTLA._authoredStep(_model.`answerTransition`(allowed: _0))
+                return true
+            }
+            if case .answerFairness(let _0) = _input {
+                guard _admits(_input, on: _model) else {
+                    return false
+                }
+                try SwiftTLA._authoredStep(_model.`answerFairness`(holds: _0))
+                return true
+            }
+            if case .answerFairBehavior(let _0) = _input {
+                guard _admits(_input, on: _model) else {
+                    return false
+                }
+                try SwiftTLA._authoredStep(_model.`answerFairBehavior`(exists: _0))
+                return true
+            }
+            if case .Terminating = _input {
+                try SwiftTLA._authoredStep(_model.`Terminating`())
+                return true
+            }
+            return nil
+            }
+            if let _ran {
+                return _ran
+            }
+            return _heldStep(&_model) {
+                try $0._systemSteps(for: _input)
+            }
+        }
+        @_documentation(visibility: internal)
+        public static func _heldIsQuiet(_ _model: RefinementSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _machine = _heldMachine(_model)
+            for _turn in _heldTurns where (try? _machine._systemInsideSteps(_turn).isEmpty) == false {
+                return false
+            }
+            return true
+        }
+        private static func _heldStep(
+            _ _model: inout RefinementSearch,
+            _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
+        ) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
+                return false
+            }
+            let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
+            guard let _next = try? _step.member._systemModel() else {
+                return false
+            }
+
+            _model = _next
+            return true
+        }
+        @_documentation(visibility: internal)
         public static func _systemRequesting(_ _model: RefinementSearch, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> RefinementSearch {
             return _model
         }
+        static let _domain_answerFairBehavior_0: [SwiftTLA.TLAValue.BooleanLiteralType] = SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType])
+        static let _domain_answerFairness_0: [SwiftTLA.TLAValue.BooleanLiteralType] = SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType])
+        static let _domain_answerTransition_0: [SwiftTLA.TLAValue.BooleanLiteralType] = SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType])
         private static func _nativeFormalValue0(_ value: [SwiftTLA.TLAValue.BooleanLiteralType]) throws -> SwiftTLA.TLAValue {
             return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
                     SwiftTLA.TLAValue.bool(element)
@@ -2341,6 +2484,111 @@ package struct RefinementSearch {
         return _all
     }
 
+    public typealias _Input = Machine.Action
+
+    public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
+
+    public typealias _Said = Never
+
+    public static var _strong: SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
+    public var _said: [_Said] {
+        get {
+            []
+        }
+        // A model without an `@Outputs` enum says nothing.
+        set {
+        }
+    }
+
+    public func _turns<_E: Error>(_ _visit: (_Turn) throws(_E) -> Void) throws(_E) {
+        for _turn in Machine._heldTurns {
+            try _visit(_turn)
+        }
+    }
+
+    public static func _sends(_ _turn: _Turn) -> SwiftTLA.LinkSlots {
+        switch _turn {
+        default:
+            SwiftTLA.LinkSlots([0])
+        }
+    }
+
+    public static func _sends(_ _input: _Input) -> SwiftTLA.LinkSlots {
+        if case .`scanInitial` = _input {
+            return SwiftTLA.LinkSlots([0])
+        }
+        if case .`scanEdge` = _input {
+            return SwiftTLA.LinkSlots([0])
+        }
+        if case .`answerTransition` = _input {
+            return SwiftTLA.LinkSlots([0])
+        }
+        if case .`answerFairness` = _input {
+            return SwiftTLA.LinkSlots([0])
+        }
+        if case .`answerFairBehavior` = _input {
+            return SwiftTLA.LinkSlots([0])
+        }
+        if case .`Terminating` = _input {
+            return SwiftTLA.LinkSlots([0])
+        }
+        return SwiftTLA.LinkSlots([0])
+    }
+
+    public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType {
+    }
+
+    public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        Machine._heldTake(_turn, on: &self)
+    }
+
+    public mutating func _apply(_ _input: _Input) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        Machine._heldApply(_input, on: &self)
+    }
+
+    public var _linkedKey: Swift.AnyHashable {
+        Swift.AnyHashable(SwiftTLA._HeldKey<Machine>(self))
+    }
+
+    public var _linkedFormal: SwiftTLA.TLAValue {
+        SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Machine.self, self))
+    }
+
+    public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable {
+        Swift.AnyHashable(_input)
+    }
+
+    public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
+        SwiftTLA._LinkedFormal.message(try? Machine._systemFormalCall(for: _input))
+    }
+
+    public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
+        (try? Machine._systemFormalCall(for: _input).name) ?? "\(_input)"
+    }
+
+    public static func _linkedName(_ _turn: _Turn) -> SwiftTLA.TLAValue.StringLiteralType {
+        switch _turn {
+        default:
+            "\(_turn)"
+        }
+    }
+
+    public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
+    }
+
+    public static func _linkedInput(_ _action: Machine.Action) -> _Input {
+        _action
+    }
+
+    public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
+    }
+
+    public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
+    }
+
     static func _swiftTLAProject<_Source, _Result, _Storage>(
         _ _carry: (_Source) -> _Storage, initialAllowed _field0: (()) throws -> [Bool], offsets _field1: (()) throws -> [Int], targets _field2: (()) throws -> [Int], projections _field3: (()) throws -> [Int], fairnessCount _field4: (()) throws -> Int, scope _field5: (()) throws -> Scope, fairnessUnavailable _field6: (()) throws -> Bool, phase _field7: @escaping (_Source) throws -> Phase, verdict _field8: @escaping (_Source) throws -> Verdict, initial _field9: @escaping (_Source) throws -> Int, source _field10: @escaping (_Source) throws -> Int, edge _field11: @escaping (_Source) throws -> Int, condition _field12: @escaping (_Source) throws -> Int, approvedEdges _field13: @escaping (_Source) throws -> Int, approvedConditions _field14: @escaping (_Source) throws -> Int, approvedProbes _field15: @escaping (_Source) throws -> Int, rejectedEdge _field16: @escaping (_Source) throws -> Int, rejectedCondition _field17: @escaping (_Source) throws -> Int, behaviorAnswer _field18: @escaping (_Source) throws -> Int,
         _ check: ([Machine], (_Source) throws -> Machine) throws -> _Result
@@ -2360,7 +2608,7 @@ package struct RefinementSearch {
         #else
         let _build = "release"
         #endif
-        return ("82c3a69fe5f05592b94384e776190a2b69fa80d206d12aabbc8670c7b51538c5", _build, [])
+        return ("de363e26b3f907016b18b887920979629854c55fe6fe50b51d6257638cb26a87", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -2389,30 +2637,6 @@ package struct RefinementSearch {
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("RefinementSearch", "c1a34a6b266956a1")
-    }
-
-    func _swiftTLAChecks_scanInitial() throws {
-        try SwiftTLA._when(phase == .initials, "phase == .initials does not hold")
-    }
-
-    func _swiftTLAChecks_scanEdge() throws {
-        try SwiftTLA._when(phase == .edges, "phase == .edges does not hold")
-    }
-
-    func _swiftTLAChecks_answerTransition(allowed: @autoclosure () -> Bool) throws {
-        try SwiftTLA._when(phase == .probing, "phase == .probing does not hold")
-    }
-
-    func _swiftTLAChecks_answerFairness(holds: @autoclosure () -> Bool) throws {
-        try SwiftTLA._when(phase == .fairness && condition < fairnessCount, "phase == .fairness && condition < fairnessCount does not hold")
-    }
-
-    func _swiftTLAChecks_answerFairBehavior(exists: @autoclosure () -> Bool) throws {
-        try SwiftTLA._when(phase == .fairBehavior, "phase == .fairBehavior does not hold")
-    }
-
-    func _swiftTLAChecks_Terminating() throws {
-        try SwiftTLA._when(phase == .done, "phase == .done does not hold")
     }
 }
 
@@ -2459,4 +2683,7 @@ extension RefinementSearch {
         self.`scope` = _swiftTLAConfiguration.`scope`
         self.`fairnessUnavailable` = _swiftTLAConfiguration.`fairnessUnavailable`
     }
+}
+
+extension RefinementSearch: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }

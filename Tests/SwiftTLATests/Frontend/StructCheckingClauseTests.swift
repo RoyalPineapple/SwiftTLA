@@ -1,6 +1,6 @@
 import Testing
 import UpstreamParity
-@testable import SwiftTLA
+@_spi(Checking) @testable import SwiftTLA
 @testable import SwiftTLACompiler
 
 @Suite("Struct checking clauses retain their distinct meanings")

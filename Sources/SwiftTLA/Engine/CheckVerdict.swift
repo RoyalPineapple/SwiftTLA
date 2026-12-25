@@ -556,11 +556,11 @@ package struct CheckVerdict {
     private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch step {
         case .action(let action):
-            return SwiftTLA._authoredIsEnabled(action)
+            return SwiftTLA._authoredIsEnabled(action, in: self)
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning, SwiftTLA._HeldFields {
         public typealias State = CheckVerdict.State
         public typealias Action = CheckVerdict.Action
         public typealias Configuration = CheckVerdict.Configuration
@@ -824,6 +824,27 @@ package struct CheckVerdict {
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), snapshot.state.summary, CheckVerdict.Machine._nativeFormalVisit25)
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), snapshot.state.unknown, CheckVerdict.Machine._nativeFormalVisit6)
             return true
+        }
+        @_documentation(visibility: internal)
+        public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
+            _ left: CheckVerdict, _ right: CheckVerdict, into visitor: inout Visitor) throws {
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), left.firstUndetermined, right.firstUndetermined, CheckVerdict.Machine._nativeFormalVisit6)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), left.firstViolation, right.firstViolation, CheckVerdict.Machine._nativeFormalVisit6)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), left.lastClaim, right.lastClaim, CheckVerdict.Machine._nativeFormalVisit12)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), left.lastExpectation, right.lastExpectation, CheckVerdict.Machine._nativeFormalVisit14)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), left.lastExplicit, right.lastExplicit, CheckVerdict.Machine._nativeFormalVisit14)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), left.lastObservation, right.lastObservation, CheckVerdict.Machine._nativeFormalVisit14)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), left.lastWasGoal, right.lastWasGoal, CheckVerdict.Machine._nativeFormalVisit15)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), left.mismatches, right.mismatches, CheckVerdict.Machine._nativeFormalVisit6)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.recorded, right.recorded, CheckVerdict.Machine._nativeFormalVisit6)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), left.report, right.report, CheckVerdict.Machine._nativeFormalVisit21)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), left.selectedRequirements, right.selectedRequirements, CheckVerdict.Machine._nativeFormalVisit6)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), left.summary, right.summary, CheckVerdict.Machine._nativeFormalVisit25)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), left.unknown, right.unknown, CheckVerdict.Machine._nativeFormalVisit6)
+            try visitor.setting(left.`maximumRequirements`, right.`maximumRequirements`)
+            try visitor.setting(left.`claims`, right.`claims`)
+            try visitor.setting(left.`deadlock`, right.`deadlock`)
+            try visitor.setting(left.`stateLimit`, right.`stateLimit`)
         }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
             ["Terminating": .init(file: "CheckVerdict.swift", line: 146, column: 5, endLine: 148, endColumn: 6, fileID: "SwiftTLA/CheckVerdict.swift"),
@@ -1153,15 +1174,15 @@ package struct CheckVerdict {
                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
             switch action {
                 case .record(observed: let _observed_4, explicit: let _explicit_5, goal: let _goal_6):
-            guard SwiftTLA._authoredDomain([Observation.`satisfied`, Observation.`undetermined`, Observation.`violated`] as [Observation]).contains(_observed_4) else {
+            guard Self._domain_record_0.contains(_observed_4) else {
             SwiftTLA._noteRefusal("observed is not one of its @In values")
             return []
             }
-            guard SwiftTLA._authoredDomain([Observation.`satisfied`, Observation.`undetermined`, Observation.`violated`] as [Observation]).contains(_explicit_5) else {
+            guard Self._domain_record_1.contains(_explicit_5) else {
                 SwiftTLA._noteRefusal("explicit is not one of its @In values")
                 return []
             }
-            guard SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_goal_6) else {
+            guard Self._domain_record_2.contains(_goal_6) else {
                 SwiftTLA._noteRefusal("goal is not one of its @In values")
                 return []
             }
@@ -1176,6 +1197,14 @@ package struct CheckVerdict {
         }
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
+        }
+        /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
+        @_documentation(visibility: internal)
+        public static func _admits(_ _input: Action, on _model: CheckVerdict) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            if case .record(observed: let _observed_4, explicit: let _explicit_5, goal: let _goal_6) = _input {
+                return Self._domain_record_0.contains(_observed_4) && Self._domain_record_1.contains(_explicit_5) && Self._domain_record_2.contains(_goal_6)
+            }
+            return true
         }
         public func successors(for action: Action) throws -> [Self] {
             try SwiftTLA._nativeMap(_successors(for: action)) { execution in
@@ -1203,9 +1232,9 @@ package struct CheckVerdict {
         private func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<CheckVerdict>, _ visit: (Action) throws -> Void) throws {
 
             do {
-                for _observed_4 in SwiftTLA._authoredDomain([Observation.`satisfied`, Observation.`undetermined`, Observation.`violated`] as [Observation]) {
-                    for _explicit_5 in SwiftTLA._authoredDomain([Observation.`satisfied`, Observation.`undetermined`, Observation.`violated`] as [Observation]) {
-                        for _goal_6 in SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]) {
+                for _observed_4 in Self._domain_record_0 {
+                    for _explicit_5 in Self._domain_record_1 {
+                        for _goal_6 in Self._domain_record_2 {
                             try visit(.record(observed: _observed_4, explicit: _explicit_5, goal: _goal_6))
                         }
                     }
@@ -1624,9 +1653,97 @@ package struct CheckVerdict {
             Self(execution: Snapshot(state: State(recorded: _model.recorded, selectedRequirements: _model.selectedRequirements, lastObservation: _model.lastObservation, lastExplicit: _model.lastExplicit, lastWasGoal: _model.lastWasGoal, lastExpectation: _model.lastExpectation, lastClaim: _model.lastClaim, firstViolation: _model.firstViolation, firstUndetermined: _model.firstUndetermined, mismatches: _model.mismatches, unknown: _model.unknown, summary: _model.summary, report: _model.report)), configuration: configuration)
         }
         @_documentation(visibility: internal)
+        public func _heldLoaded() throws -> CheckVerdict {
+            try _systemModel()
+        }
+        @_documentation(visibility: internal)
+        public static func _heldTakeOutputs(_ _model: inout CheckVerdict) -> [Output] {
+            []
+        }
+        @_documentation(visibility: internal)
+        public static func _heldSaid(_ _model: CheckVerdict) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            false
+        }
+        @_documentation(visibility: internal)
+        public func _heldSame(as _other: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            _execution == _other._execution
+        }
+        @_documentation(visibility: internal)
+        public mutating func _liveRunHeld(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
+                                          deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            try SwiftTLA._runHeld(&self, input: _action, everyStep: _everyStep, committed: &_committed, deliver: _deliver)
+        }
+        @_documentation(visibility: internal)
+        public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
+            []
+        }
+        @_documentation(visibility: internal)
+        public static func _heldMachine(_ _model: CheckVerdict) -> Self {
+            Self(execution: Snapshot(state: State(recorded: _model.recorded, selectedRequirements: _model.selectedRequirements, lastObservation: _model.lastObservation, lastExplicit: _model.lastExplicit, lastWasGoal: _model.lastWasGoal, lastExpectation: _model.lastExpectation, lastClaim: _model.lastClaim, firstViolation: _model.firstViolation, firstUndetermined: _model.firstUndetermined, mismatches: _model.mismatches, unknown: _model.unknown, summary: _model.summary, report: _model.report)), configuration: Configuration(maximumRequirements: _model.`maximumRequirements`, claims: _model.`claims`, deadlock: _model.`deadlock`, stateLimit: _model.`stateLimit`))
+        }
+        @_documentation(visibility: internal)
+        public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout CheckVerdict)
+            -> SwiftTLA.TLAValue.BooleanLiteralType {
+            false
+        }
+        @_documentation(visibility: internal)
+        public static func _heldApply(_ _input: Action, on _model: inout CheckVerdict) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
+            if case .record(let _0, let _1, let _2) = _input {
+                guard _admits(_input, on: _model) else {
+                    return false
+                }
+                try SwiftTLA._authoredStep(_model.`record`(observed: _0, explicit: _1, goal: _2))
+                return true
+            }
+            if case .finish = _input {
+                try SwiftTLA._authoredStep(_model.`finish`())
+                return true
+            }
+            if case .Terminating = _input {
+                try SwiftTLA._authoredStep(_model.`Terminating`())
+                return true
+            }
+            return nil
+            }
+            if let _ran {
+                return _ran
+            }
+            return _heldStep(&_model) {
+                try $0._systemSteps(for: _input)
+            }
+        }
+        @_documentation(visibility: internal)
+        public static func _heldIsQuiet(_ _model: CheckVerdict) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _machine = _heldMachine(_model)
+            for _turn in _heldTurns where (try? _machine._systemInsideSteps(_turn).isEmpty) == false {
+                return false
+            }
+            return true
+        }
+        private static func _heldStep(
+            _ _model: inout CheckVerdict,
+            _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
+        ) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
+                return false
+            }
+            let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
+            guard let _next = try? _step.member._systemModel() else {
+                return false
+            }
+
+            _model = _next
+            return true
+        }
+        @_documentation(visibility: internal)
         public static func _systemRequesting(_ _model: CheckVerdict, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> CheckVerdict {
             return _model
         }
+        static let _domain_record_0: [Observation] = SwiftTLA._authoredDomain([Observation.`satisfied`, Observation.`undetermined`, Observation.`violated`] as [Observation])
+        static let _domain_record_1: [Observation] = SwiftTLA._authoredDomain([Observation.`satisfied`, Observation.`undetermined`, Observation.`violated`] as [Observation])
+        static let _domain_record_2: [SwiftTLA.TLAValue.BooleanLiteralType] = SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType])
         private static func _nativeFormalValue0(_ value: Claim) throws -> SwiftTLA.TLAValue {
             return try { () throws -> SwiftTLA.TLAValue in
                 switch value {
@@ -1922,6 +2039,102 @@ package struct CheckVerdict {
         return _all
     }
 
+    public typealias _Input = Machine.Action
+
+    public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
+
+    public typealias _Said = Never
+
+    public static var _strong: SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
+    public var _said: [_Said] {
+        get {
+            []
+        }
+        // A model without an `@Outputs` enum says nothing.
+        set {
+        }
+    }
+
+    public func _turns<_E: Error>(_ _visit: (_Turn) throws(_E) -> Void) throws(_E) {
+        for _turn in Machine._heldTurns {
+            try _visit(_turn)
+        }
+    }
+
+    public static func _sends(_ _turn: _Turn) -> SwiftTLA.LinkSlots {
+        switch _turn {
+        default:
+            SwiftTLA.LinkSlots([0])
+        }
+    }
+
+    public static func _sends(_ _input: _Input) -> SwiftTLA.LinkSlots {
+        if case .`record` = _input {
+            return SwiftTLA.LinkSlots([0])
+        }
+        if case .`finish` = _input {
+            return SwiftTLA.LinkSlots([0])
+        }
+        if case .`Terminating` = _input {
+            return SwiftTLA.LinkSlots([0])
+        }
+        return SwiftTLA.LinkSlots([0])
+    }
+
+    public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType {
+    }
+
+    public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        Machine._heldTake(_turn, on: &self)
+    }
+
+    public mutating func _apply(_ _input: _Input) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        Machine._heldApply(_input, on: &self)
+    }
+
+    public var _linkedKey: Swift.AnyHashable {
+        Swift.AnyHashable(SwiftTLA._HeldKey<Machine>(self))
+    }
+
+    public var _linkedFormal: SwiftTLA.TLAValue {
+        SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Machine.self, self))
+    }
+
+    public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable {
+        Swift.AnyHashable(_input)
+    }
+
+    public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
+        SwiftTLA._LinkedFormal.message(try? Machine._systemFormalCall(for: _input))
+    }
+
+    public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
+        (try? Machine._systemFormalCall(for: _input).name) ?? "\(_input)"
+    }
+
+    public static func _linkedName(_ _turn: _Turn) -> SwiftTLA.TLAValue.StringLiteralType {
+        switch _turn {
+        default:
+            "\(_turn)"
+        }
+    }
+
+    public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
+    }
+
+    public static func _linkedInput(_ _action: Machine.Action) -> _Input {
+        _action
+    }
+
+    public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
+    }
+
+    public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
+    }
+
     static func _swiftTLAProject<_Source, _Result, _Storage>(
         _ _carry: (_Source) -> _Storage, maximumRequirements _field0: (()) throws -> Int, claims _field1: (()) throws -> [Claim], deadlock _field2: (()) throws -> Deadlock, stateLimit _field3: (()) throws -> Bool, recorded _field4: @escaping (_Source) throws -> Int, selectedRequirements _field5: @escaping (_Source) throws -> Int, lastObservation _field6: @escaping (_Source) throws -> Observation, lastExplicit _field7: @escaping (_Source) throws -> Observation, lastWasGoal _field8: @escaping (_Source) throws -> Bool, lastExpectation _field9: @escaping (_Source) throws -> Observation, lastClaim _field10: @escaping (_Source) throws -> Claim, firstViolation _field11: @escaping (_Source) throws -> Int, firstUndetermined _field12: @escaping (_Source) throws -> Int, mismatches _field13: @escaping (_Source) throws -> Int, unknown _field14: @escaping (_Source) throws -> Int, summary _field15: @escaping (_Source) throws -> Summary, report _field16: @escaping (_Source) throws -> Report,
         _ check: ([Machine], (_Source) throws -> Machine) throws -> _Result
@@ -1941,7 +2154,7 @@ package struct CheckVerdict {
         #else
         let _build = "release"
         #endif
-        return ("ab6be4d73abe753c12634591d1c6e711ad0833c9ff33983030f061cc6a80a2b7", _build, [])
+        return ("086c56d2720acce5732dd867680164ae2221bc3a5a56ff3bfee9e5690e85e7a7", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1970,18 +2183,6 @@ package struct CheckVerdict {
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("CheckVerdict", "cfa5001b8a352521")
-    }
-
-    func _swiftTLAChecks_record(observed: @autoclosure () -> Observation, explicit: @autoclosure () -> Observation, goal: @autoclosure () -> Bool) throws {
-        try SwiftTLA._when(report == .pending && recorded < maximumRequirements, "report == .pending && recorded < maximumRequirements does not hold")
-    }
-
-    func _swiftTLAChecks_finish() throws {
-        try SwiftTLA._when(report == .pending && recorded == maximumRequirements, "report == .pending && recorded == maximumRequirements does not hold")
-    }
-
-    func _swiftTLAChecks_Terminating() throws {
-        try SwiftTLA._when(report != .pending, "report != .pending does not hold")
     }
 }
 
@@ -2029,4 +2230,7 @@ extension CheckVerdict {
         self.`deadlock` = _swiftTLAConfiguration.`deadlock`
         self.`stateLimit` = _swiftTLAConfiguration.`stateLimit`
     }
+}
+
+extension CheckVerdict: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }

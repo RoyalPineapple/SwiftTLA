@@ -143,9 +143,9 @@ struct TransitionPropertyTests {
         #expect(message?.contains("Its temporal words cannot depend on the state") == true)
     }
 
-    @Test("A temporal property cannot read wasOnlyRequest, which has no value on a whole behavior")
+    @Test("A temporal property cannot read lastOutputs, which has no value on a whole behavior")
     func rejectsBehaviorlessWords() {
-        let message = rejection(".always(outputs.ping().wasOnlyRequest)")
-        #expect(message?.contains("cannot read `wasOnlyRequest`") == true)
+        let message = rejection(".always(lastOutputs == [.ping])")
+        #expect(message?.contains("cannot read `lastOutputs`") == true)
     }
 }

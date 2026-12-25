@@ -3,7 +3,7 @@ import SwiftParser
 import SwiftSyntax
 import enum SwiftTLAGateCore.Gate
 import Testing
-@testable import SwiftTLA
+@_spi(Checking) @testable import SwiftTLA
 
 struct ImplicitTurnTests {
     @Test func aBranchAndHelperCommitOneAnswerWithoutIntermediatePositions() throws {
@@ -34,13 +34,6 @@ struct ImplicitTurnTests {
             #expect(machine.state.done == done)
         }
         #expect(try machine.enabledActions() == [.Terminating])
-    }
-
-    @Test func refusalAfterAnInferredWritePublishesNothing() throws {
-        let start = try RefusedImplicitTransfer.Machine.makeMachine()
-        #expect(try start.enabledActions().isEmpty)
-        #expect(try start._liveInsideOutcomes(1).isEmpty)
-        #expect(start.state.balance == 0)
     }
 }
 

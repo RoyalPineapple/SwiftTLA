@@ -1,4 +1,4 @@
-@testable import SwiftTLA
+@_spi(Checking) @testable import SwiftTLA
 import Testing
 
 /// One component for the verdict: nodes numbered from one, the edges inside it, and fairness conditions.

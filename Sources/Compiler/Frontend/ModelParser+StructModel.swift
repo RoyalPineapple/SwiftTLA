@@ -316,9 +316,9 @@ extension ParserSession {
             }
         case .eventually, .alwaysEventually, .eventuallyAlways, .leadsTo:
             // A temporal mark on a Bool property is the formula with that property as its one leaf.
-            if let word = property.body.tokens(viewMode: .sourceAccurate).first(where: { $0.text == "wasOnlyRequest" }) {
+            if let word = property.body.tokens(viewMode: .sourceAccurate).first(where: { $0.text == "lastOutputs" }) {
                 throw SourceParseDiagnostic(message: "An @\(property.role.rawValue) property is checked on whole behaviors, "
-                    + "so it cannot read `wasOnlyRequest`: read it in an @Invariant instead.", source: word)
+                    + "so it cannot read `lastOutputs`: read it in an @Invariant instead.", source: word)
             }
             // One claim per id: the ids are a binding, as the parameter of a `@Temporal` method, and the machine reads
             // the property's Bool for each.
@@ -391,9 +391,9 @@ extension ParserSession {
                 bindings.append(.init(name: binder, domain: domain, generatedSwiftType: element.swiftType))
             }
             // A temporal claim is checked on whole behaviors: there is no one step into the state.
-            if let word = property.body.tokens(viewMode: .sourceAccurate).first(where: { $0.text == "wasOnlyRequest" }) {
+            if let word = property.body.tokens(viewMode: .sourceAccurate).first(where: { $0.text == "lastOutputs" }) {
                 throw SourceParseDiagnostic(message: "A @Temporal property is checked on whole behaviors, so it cannot read "
-                    + "`wasOnlyRequest`: read it in an @Invariant instead.", source: word)
+                    + "`lastOutputs`: read it in an @Invariant instead.", source: word)
             }
             // The checker calls the property in every state it asks about and reads only the truth values of the leaves,
             // so the temporal words and their nesting are the same in every state.

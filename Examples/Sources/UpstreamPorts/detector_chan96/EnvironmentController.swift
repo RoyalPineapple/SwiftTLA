@@ -84,56 +84,70 @@ package struct EnvironmentControllerModel {
     @TLAName("Crash") @Action mutating func crash(@In(\Self.processes) i: Int) throws {
         try #when(!failed[i])
         try #when(failures < maximumFailures)
+        try #when(partiallySynchronous(failed: failing(i), moved: moving(i, Move.crash), inTransit: inTransit,
+                                       pause: pausing(i, -1)))
         failed[i] = true
         failures += 1
         moved[i] = Move.crash
         procPause[i] = -1
-        try checkPartialSynchrony()
     }
 
     /// A tick of the global clock: every message in transit ages and every correct process starts a new pause.
     @TLAName("EnvTick") @Action mutating func envTick() throws {
         try #when(processes.contains { p in moved[p] != Move.crash && moved[p] != Move.no })
-        inTransit = Set(inTransit.map { box in Box(content: box.content, age: box.age + 1) })
+        try #when(partiallySynchronous(failed: failed, moved: stillMoves, inTransit: aged, pause: ticked))
+        inTransit = aged
         inDelivery = []
-        moved = TotalMap(keys: processes, repeating: Move.no)
-        procPause = TotalMap(keys: processes) { i in failed[i] ? -1 : procPause[i] + 1 }
-        try checkPartialSynchrony()
+        moved = stillMoves
+        procPause = ticked
     }
 
     /// Messages to a crashed process still leave the channel, so their ages stay bounded.
     @TLAName("DeliverToCrashed") @Action mutating func deliverToCrashed(@In(\Self.processes) i: Int) throws {
         try #when(failed[i])
-        try deliver(to: i)
-        try checkPartialSynchrony()
+        let boxes = try #oneOf(Set.all(subsetsOf: addressed(to: i)))
+        let remaining = inTransit.filter { box in !boxes.contains(box) }
+        try #when(partiallySynchronous(failed: failed, moved: moved, inTransit: remaining, pause: procPause))
+        deliver(boxes)
     }
 
     @TLAName("Predict") @Action mutating func predict(@In(\Self.processes) i: Int) throws {
-        try beginTurn(i, Move.predict)
+        try #when(isIdle(i))
         try #when(localClock[i] % predictPoint == 0 && localClock[i] % sendPoint != 0)
+        try #when(partiallySynchronous(failed: failed, moved: moving(i, Move.predict), inTransit: inTransit,
+                                       pause: pausing(i, 0)))
+        beginTurn(i, Move.predict)
         tickLocally(i)
         suspected[i].formUnion(Set(processes.filter { j in fromLastHeard[i][j] > delta[i][j] }))
         advanceSilence(i)
-        try checkPartialSynchrony()
     }
 
     @TLAName("SendAlive") @Action mutating func sendAlive(@In(\Self.processes) i: Int) throws {
-        try beginTurn(i, Move.send)
+        try #when(isIdle(i))
         try #when(localClock[i] % predictPoint != 0 && localClock[i] % sendPoint == 0)
+        let alive = Set(processes.map { receiver in Message(from: i, to: receiver, type: MessageType.alive) })
+        let sent = Set(alive.filter { message in !failed[message.to] }.map { message in Box(content: message, age: 0) })
+        let transitAfter = inTransit.union(sent)
+        try #when(partiallySynchronous(failed: failed, moved: moving(i, Move.send), inTransit: transitAfter,
+                                       pause: pausing(i, 0)))
+        beginTurn(i, Move.send)
         tickLocally(i)
-        outgoingMessages[i] = Set(processes.map { receiver in Message(from: i, to: receiver, type: MessageType.alive) })
+        outgoingMessages[i] = alive
         advanceSilence(i)
-        let picked = outgoingMessages[i].filter { message in !failed[message.to] }
-        inTransit.formUnion(Set(picked.map { message in Box(content: message, age: 0) }))
+        inTransit = transitAfter
         inDelivery = []
-        try checkPartialSynchrony()
     }
 
     @TLAName("Receive") @Action mutating func receive(@In(\Self.processes) i: Int) throws {
-        try beginTurn(i, Move.receive)
-        try deliver(to: i)
+        try #when(isIdle(i))
         let clock = localClock[i]
         try #when((clock % predictPoint == 0) == (clock % sendPoint == 0))
+        let boxes = try #oneOf(Set.all(subsetsOf: addressed(to: i)))
+        let remaining = inTransit.filter { box in !boxes.contains(box) }
+        try #when(partiallySynchronous(failed: failed, moved: moving(i, Move.receive), inTransit: remaining,
+                                       pause: pausing(i, 0)))
+        beginTurn(i, Move.receive)
+        deliver(boxes)
         tickLocally(i)
         let heard = Set(inDelivery.map { message in message.from })
         let silence = fromLastHeard[i]
@@ -144,13 +158,26 @@ package struct EnvironmentControllerModel {
         }
         delta[i] = TotalMap(keys: processes) { j in suspects.contains(j) && heard.contains(j) ? timeouts[j] + 1 : timeouts[j] }
         suspected[i].subtract(heard)
-        try checkPartialSynchrony()
     }
 
-    /// A correct process that has not moved in this global tick takes its turn.
-    private mutating func beginTurn(_ i: Int, _ move: Move) throws {
-        try #when(!failed[i])
-        try #when(moved[i] == Move.no)
+    /// A correct process that has not moved in this global tick may take its turn.
+    func isIdle(_ i: Int) -> Bool { !failed[i] && moved[i] == Move.no }
+
+    /// Every process's last move once `i` has taken `move`.
+    func moving(_ i: Int, _ move: Move) -> TotalMap<Int, Move> { TotalMap(keys: processes) { p in p == i ? move : moved[p] } }
+
+    /// Every process's pause once `i`'s has become `pause`.
+    func pausing(_ i: Int, _ pause: Int) -> TotalMap<Int, Int> { TotalMap(keys: processes) { p in p == i ? pause : procPause[p] } }
+
+    /// Who has failed once `i` crashes.
+    func failing(_ i: Int) -> TotalMap<Int, Bool> { TotalMap(keys: processes) { p in p == i || failed[p] } }
+
+    /// A global tick ages every message in transit, clears every move and lengthens every correct process's pause.
+    var aged: Set<Box> { Set(inTransit.map { box in Box(content: box.content, age: box.age + 1) }) }
+    var stillMoves: TotalMap<Int, Move> { TotalMap(keys: processes, repeating: Move.no) }
+    var ticked: TotalMap<Int, Int> { TotalMap(keys: processes) { i in failed[i] ? -1 : procPause[i] + 1 } }
+
+    private mutating func beginTurn(_ i: Int, _ move: Move) {
         procPause[i] = 0
         moved[i] = move
     }
@@ -162,9 +189,10 @@ package struct EnvironmentControllerModel {
         fromLastHeard[i] = TotalMap(keys: processes) { j in silence[j] <= timeouts[j] ? silence[j] + 1 : silence[j] }
     }
 
-    /// The channel hands some of the boxes addressed to `receiver` over in this transition.
-    private mutating func deliver(to receiver: Int) throws {
-        let boxes = try #oneOf(Set.all(subsetsOf: inTransit.filter { box in box.content.to == receiver }))
+    /// The boxes in transit to `receiver`; the channel hands any subset of them over in one transition.
+    func addressed(to receiver: Int) -> Set<Box> { inTransit.filter { box in box.content.to == receiver } }
+
+    private mutating func deliver(_ boxes: Set<Box>) {
         inDelivery = Set(boxes.map { box in box.content })
         inTransit.subtract(boxes)
     }
@@ -176,13 +204,15 @@ package struct EnvironmentControllerModel {
         localClock[i] = passedAll ? 0 : clock + 1
     }
 
-    /// The published DELTAConstraint and PHIConstraint on the state after every step.
-    private func checkPartialSynchrony() throws {
-        try #when(processes.allSatisfy { i in
-            failed[i] || moved[i] != Move.receive
-                || inTransit.allSatisfy { box in box.content.to != i || box.age <= messageDelay }
-        })
-        try #when(processes.allSatisfy { i in failed[i] || procPause[i] <= relativeSpeed })
+    /// The published DELTAConstraint and PHIConstraint, on the state a step leaves behind: every step checks them
+    /// on its results before it writes any.
+    func partiallySynchronous(failed: TotalMap<Int, Bool>, moved: TotalMap<Int, Move>, inTransit: Set<Box>,
+                              pause: TotalMap<Int, Int>) -> Bool {
+        processes.allSatisfy { i in
+            failed[i] || ((moved[i] != Move.receive
+                || inTransit.allSatisfy { box in box.content.to != i || box.age <= messageDelay })
+                && pause[i] <= relativeSpeed)
+        }
     }
 
     @Fairness var progress: FairnessRule<Action> {

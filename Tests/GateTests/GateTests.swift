@@ -172,12 +172,10 @@ import Testing
         #expect(accepted.models.contains { $0.name.swift == "Owner" })
         for change in ["ready = false", "try #when(value)"] {
             let mutant = source.replacingOccurrences(of: "try #when(ready)", with: change + "\ntry #when(ready)")
-            // The standalone action can abandon its copy. Its owner carries
-            // the same action and cannot move either changed guard.
-            _ = try Self.model(mutant)
+            // Now the guard can say no after `value = true`: a compile error in the model and in its owner.
+            #expect(Gate.check(source: mutant, file: "Guarded.swift").diagnostics.contains { $0.message.hasPrefix("`try #when`") })
             let result = Gate.check(source: mutant + owner, file: "Guarded.swift")
             #expect(!result.models.contains { $0.name.swift == "Owner" })
-            #expect(result.diagnostics.contains { $0.message.contains("before the first assignment") }, "\(result.diagnostics)")
         }
     }
 
@@ -338,7 +336,7 @@ import Testing
             "ClosedRange<String>"),
         (#"private(set) var name = "count: \(1)""#, "A string with interpolation is not in the subset.", #""count: \(1)""#),
         ("private(set) var a = 0\n    static func == (l: M, r: M) -> Bool { true }",
-            "`M` keeps the `==` Swift writes for it; a hand-written one is not in the subset.", "=="),
+            "`M` has a hand-written `==`; remove it and let Swift synthesize it.", "=="),
         ("private(set) var a = 0\n    static func + (l: M, r: M) -> M { l }", "A hand-written operator `+` can replace the standard one the subset reads.", "+"),
     ] as [(String, String, String)])
     func whatIsOutsideTheSubsetIsRefusedWhereItIsWritten(member: String, message: String, place: String) throws {
@@ -353,9 +351,9 @@ import Testing
 
     /// The reader knows which operation Swift runs only while the standard words keep their meaning.
     @Test(arguments: [
-        ("typealias Int = Int8", "`typealias Int` changes what a standard name means for every model in the module.", "Int"),
+        ("typealias Int = Int8", "`typealias Int` changes what a standard name means for every model in the module: give the alias a name of its own.", "Int"),
         ("typealias IntegerLiteralType = Int16",
-            "`typealias IntegerLiteralType` changes what a standard name means for every model in the module.", "IntegerLiteralType"),
+            "`typealias IntegerLiteralType` changes what a standard name means for every model in the module: give the alias a name of its own.", "IntegerLiteralType"),
         ("extension Set where Element == Int { func contains(_ x: Int) -> Bool { false } }",
             "An extension of `Set` can give a standard word another meaning for every model in the module.", "Set"),
         ("extension [Int] { var count: Int { 0 } }",
@@ -378,18 +376,18 @@ import Testing
         ("#if DEBUG\nextension Set where Element == Int { func contains(_ x: Int) -> Bool { false } }\n#endif",
             "An extension of `Set` can give a standard word another meaning for every model in the module.", "Set"),
         ("#if DEBUG\n#else\ntypealias Int = Int8\n#endif",
-            "`typealias Int` changes what a standard name means for every model in the module.", "Int"),
+            "`typealias Int` changes what a standard name means for every model in the module: give the alias a name of its own.", "Int"),
         ("#if os(Linux)\nfunc max(_ a: Int, _ b: Int) -> Int { a }\n#endif",
             "A function named `max` hides the standard one the subset reads.", "max"),
         ("enum Light: CaseIterable { case red, green\n#if DEBUG\n    static var allCases: [Light] { [.red] }\n#endif\n}",
-            "`Light` keeps the `allCases` Swift writes for it; a hand-written one is not in the subset.", "allCases"),
+            "`Light` has a hand-written `allCases`; remove it and let Swift synthesize it.", "allCases"),
         ("infix operator <>", "A new operator is not in the subset.", "<>"),
         ("func min(_ a: Int, _ b: Int) -> Int { b }", "A function named `min` hides the standard one the subset reads.", "min"),
         ("func + (l: Int, r: Int) -> Int { l }", "A hand-written operator `+` can replace the standard one the subset reads.", "+"),
         ("extension M { static func == (l: M, r: M) -> Bool { true } }",
-            "`M` keeps the `==` Swift writes for it; a hand-written one is not in the subset.", "=="),
+            "`M` has a hand-written `==`; remove it and let Swift synthesize it.", "=="),
         ("enum Light: CaseIterable { case red, green\n    static var allCases: [Light] { [.red] } }",
-            "`Light` keeps the `allCases` Swift writes for it; a hand-written one is not in the subset.", "allCases"),
+            "`Light` has a hand-written `allCases`; remove it and let Swift synthesize it.", "allCases"),
         ("import Foundation", "A file with a model imports only SwiftTLA: `Foundation` can give standard words another meaning.", "Foundation"),
     ] as [(String, String, String)])
     func aFileThatRedefinesAStandardWordIsRefused(declaration: String, message: String, place: String) throws {
