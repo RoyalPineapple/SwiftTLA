@@ -680,7 +680,7 @@ struct ClaimInspection {
         /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
         /// writes them as a record (`_LinkedFormal.message`).
         @_documentation(visibility: internal)
-        public static func _systemFormalLabels(for action: Action) -> [Swift.String] {
+        public static func _systemFormalLabels(for action: Action) -> [SwiftTLA.TLAValue.StringLiteralType] {
             switch action {
             case .begin:
                 ["excluded", "redirected"]
@@ -1492,7 +1492,7 @@ struct ClaimInspection {
         #else
         let _build = "release"
         #endif
-        return ("3f33cb3024fb419722f315cef82171fec3d3023aee68bfc4edbafa88046f6b93", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("b3ac72751df2b08e6bb2321ee416e718d77a9c8e33622017be1f2ebd18889057", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

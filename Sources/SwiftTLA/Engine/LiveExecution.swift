@@ -862,7 +862,7 @@ package struct LiveExecution {
         /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
         /// writes them as a record (`_LinkedFormal.message`).
         @_documentation(visibility: internal)
-        public static func _systemFormalLabels(for action: Action) -> [Swift.String] {
+        public static func _systemFormalLabels(for action: Action) -> [SwiftTLA.TLAValue.StringLiteralType] {
             switch action {
             case .begin:
                 ["inDomain"]
@@ -1710,7 +1710,7 @@ package struct LiveExecution {
         #else
         let _build = "release"
         #endif
-        return ("c0bca45c837c45c608e45bf849071931b8bd6ea81bd3d3d226a7b2269b89ec77", _build, [])
+        return ("332b1e5e44f1804cd217a5db53d3d27bd125238957e93a11596f963187bd1137", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

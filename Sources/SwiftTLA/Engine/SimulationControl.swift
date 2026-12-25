@@ -1880,7 +1880,7 @@ struct SimulationControl {
         /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
         /// writes them as a record (`_LinkedFormal.message`).
         @_documentation(visibility: internal)
-        public static func _systemFormalLabels(for action: Action) -> [Swift.String] {
+        public static func _systemFormalLabels(for action: Action) -> [SwiftTLA.TLAValue.StringLiteralType] {
             switch action {
             case .admitInitial:
                 []
@@ -3580,7 +3580,7 @@ struct SimulationControl {
         #else
         let _build = "release"
         #endif
-        return ("8283452da9e700174de3409b4c980e7708109f78e3af80f8b28a9905f321c4c4", _build, [])
+        return ("15cca7514a8f5ae42f0c8e6bfee830dfe13774863d40d57b9f22a4a96e607df2", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

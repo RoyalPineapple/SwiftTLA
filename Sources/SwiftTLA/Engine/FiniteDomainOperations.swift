@@ -935,7 +935,7 @@ package struct FiniteDomainOperations {
         /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
         /// writes them as a record (`_LinkedFormal.message`).
         @_documentation(visibility: internal)
-        public static func _systemFormalLabels(for action: Action) -> [Swift.String] {
+        public static func _systemFormalLabels(for action: Action) -> [SwiftTLA.TLAValue.StringLiteralType] {
             switch action {
             case .begin:
                 []
@@ -1845,7 +1845,7 @@ package struct FiniteDomainOperations {
         #else
         let _build = "release"
         #endif
-        return ("adbacfc979baf2a05b7eb320ab73c92e91c8737fa550ab06ac0acbe0b8ba2108", _build, [])
+        return ("e29ff992618eb4643c879176d7dbf79ad36a17526764c2b81cb22aa7e687f045", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

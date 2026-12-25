@@ -1411,7 +1411,7 @@ package struct ShortestTraceSearch {
         /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
         /// writes them as a record (`_LinkedFormal.message`).
         @_documentation(visibility: internal)
-        public static func _systemFormalLabels(for action: Action) -> [Swift.String] {
+        public static func _systemFormalLabels(for action: Action) -> [SwiftTLA.TLAValue.StringLiteralType] {
             switch action {
             case .admit:
                 []
@@ -2645,7 +2645,7 @@ package struct ShortestTraceSearch {
         #else
         let _build = "release"
         #endif
-        return ("caecdf426cbdf3159830cc5e5455b5674b4b22099ed11ddbafaf4dc42aced3d3", _build, [])
+        return ("47bcb798254b6c0960985cc27a1fa5e0860a18ef96e4d75f33bd80675bb0a236", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

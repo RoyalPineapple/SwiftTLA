@@ -638,7 +638,7 @@ package struct ExactExplorationVerdict {
         /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
         /// writes them as a record (`_LinkedFormal.message`).
         @_documentation(visibility: internal)
-        public static func _systemFormalLabels(for action: Action) -> [Swift.String] {
+        public static func _systemFormalLabels(for action: Action) -> [SwiftTLA.TLAValue.StringLiteralType] {
             switch action {
             case .assess:
                 ["reason"]
@@ -1364,7 +1364,7 @@ package struct ExactExplorationVerdict {
         #else
         let _build = "release"
         #endif
-        return ("66c5579630b826eab35b6b58a04c2d59b4b07d8ac7350838ce8e6a635a14cf01", _build, [])
+        return ("25d5b6fa0f16d9ab6ad5bbd526d8f24fe2c7f324afb8af47e7ad594b71ef3090", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

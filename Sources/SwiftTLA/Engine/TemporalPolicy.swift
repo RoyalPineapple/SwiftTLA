@@ -1225,7 +1225,7 @@ package struct TemporalPolicy {
         /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
         /// writes them as a record (`_LinkedFormal.message`).
         @_documentation(visibility: internal)
-        public static func _systemFormalLabels(for action: Action) -> [Swift.String] {
+        public static func _systemFormalLabels(for action: Action) -> [SwiftTLA.TLAValue.StringLiteralType] {
             switch action {
             case .decide:
                 []
@@ -2289,7 +2289,7 @@ package struct TemporalPolicy {
         #else
         let _build = "release"
         #endif
-        return ("84a1afe1d0d4a60251dc1e5fa3e51626dbbb121a82f3db5fa318092a03800268", _build, [])
+        return ("0bd3e6c030dcc3f172f9f4ac7b878fd7b9b54c17550377a60cac8f1d3d9c8c1a", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

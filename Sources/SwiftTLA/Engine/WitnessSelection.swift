@@ -655,7 +655,7 @@ package struct WitnessSelection {
         /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
         /// writes them as a record (`_LinkedFormal.message`).
         @_documentation(visibility: internal)
-        public static func _systemFormalLabels(for action: Action) -> [Swift.String] {
+        public static func _systemFormalLabels(for action: Action) -> [SwiftTLA.TLAValue.StringLiteralType] {
             switch action {
             case .consider:
                 []
@@ -1358,7 +1358,7 @@ package struct WitnessSelection {
         #else
         let _build = "release"
         #endif
-        return ("eee4b36745f2509f5f33bdd6b4155020482685caa1dfb73801c78470be9def84", _build, [])
+        return ("737af50957b0a294b95092695e59b862345fad1d8cffaa5632c832d6a6af173f", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

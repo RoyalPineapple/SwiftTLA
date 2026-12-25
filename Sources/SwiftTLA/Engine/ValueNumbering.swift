@@ -1395,7 +1395,7 @@ package struct ValueNumbering {
         /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
         /// writes them as a record (`_LinkedFormal.message`).
         @_documentation(visibility: internal)
-        public static func _systemFormalLabels(for action: Action) -> [Swift.String] {
+        public static func _systemFormalLabels(for action: Action) -> [SwiftTLA.TLAValue.StringLiteralType] {
             switch action {
             case .nextRoot:
                 []
@@ -2619,7 +2619,7 @@ package struct ValueNumbering {
         #else
         let _build = "release"
         #endif
-        return ("850385dc8ffc6766f4080b3aec8fc71021e1e817e9035ad89a63c180440d6b7b", _build, [])
+        return ("f3d80767b78aaeee46fcc447d724d32c5402c4ab0ba223a53e7f7e566a15cfdf", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

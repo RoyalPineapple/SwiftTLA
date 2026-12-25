@@ -522,7 +522,7 @@ package struct OrderedSelection {
         /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
         /// writes them as a record (`_LinkedFormal.message`).
         @_documentation(visibility: internal)
-        public static func _systemFormalLabels(for action: Action) -> [Swift.String] {
+        public static func _systemFormalLabels(for action: Action) -> [SwiftTLA.TLAValue.StringLiteralType] {
             switch action {
             case .scan:
                 []
@@ -1154,7 +1154,7 @@ package struct OrderedSelection {
         #else
         let _build = "release"
         #endif
-        return ("346879600d5fdccfc6f76c12daaac1aadf881436b40c774fb94cfeae99b12163", _build, [])
+        return ("de878ec6e9514184d4214aebb58647a26cb3d8ae18f0362227553793569e9a39", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

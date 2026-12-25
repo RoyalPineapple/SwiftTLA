@@ -938,7 +938,7 @@ package struct FairComponentVerdict {
         /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
         /// writes them as a record (`_LinkedFormal.message`).
         @_documentation(visibility: internal)
-        public static func _systemFormalLabels(for action: Action) -> [Swift.String] {
+        public static func _systemFormalLabels(for action: Action) -> [SwiftTLA.TLAValue.StringLiteralType] {
             switch action {
             case .findFailingStrong:
                 []
@@ -1881,7 +1881,7 @@ package struct FairComponentVerdict {
         #else
         let _build = "release"
         #endif
-        return ("ff951019484f2f0e93eade469343cc6aad0b0f66b32461c229747afc4d1bcd3f", _build, [])
+        return ("f9be735dbe51fb2d82ab05ae05095d0b6a2b9a7bf0524d433ce796158c5d83bc", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

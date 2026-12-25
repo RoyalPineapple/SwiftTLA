@@ -1194,7 +1194,7 @@ package struct PostOrderClosure {
         /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
         /// writes them as a record (`_LinkedFormal.message`).
         @_documentation(visibility: internal)
-        public static func _systemFormalLabels(for action: Action) -> [Swift.String] {
+        public static func _systemFormalLabels(for action: Action) -> [SwiftTLA.TLAValue.StringLiteralType] {
             switch action {
             case .walk:
                 []
@@ -2137,7 +2137,7 @@ package struct PostOrderClosure {
         #else
         let _build = "release"
         #endif
-        return ("426400d01e8975860da6433ba1c6891097589f9b79cf6e878f0e446919e8aa01", _build, [])
+        return ("cc9d370f9ca60552c8336de74af51fa80a9169888845d59a37977eaa527a6fc0", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

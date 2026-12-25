@@ -1054,7 +1054,7 @@ package struct ReplayControl {
         /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
         /// writes them as a record (`_LinkedFormal.message`).
         @_documentation(visibility: internal)
-        public static func _systemFormalLabels(for action: Action) -> [Swift.String] {
+        public static func _systemFormalLabels(for action: Action) -> [SwiftTLA.TLAValue.StringLiteralType] {
             switch action {
             case .answerShape:
                 ["hasAction"]
@@ -2205,7 +2205,7 @@ package struct ReplayControl {
         #else
         let _build = "release"
         #endif
-        return ("6d4d220349f10fdc07773cd758536d1467c1b537fe17d5f17c0522b08f97935a", _build, [])
+        return ("15dae74cafec9a9108ff4388f2a9d21185a8c314a000e98ed6d58f949ca7c925", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

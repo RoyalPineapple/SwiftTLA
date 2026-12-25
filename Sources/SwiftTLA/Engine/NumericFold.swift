@@ -786,7 +786,7 @@ package struct NumericFold {
         /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
         /// writes them as a record (`_LinkedFormal.message`).
         @_documentation(visibility: internal)
-        public static func _systemFormalLabels(for action: Action) -> [Swift.String] {
+        public static func _systemFormalLabels(for action: Action) -> [SwiftTLA.TLAValue.StringLiteralType] {
             switch action {
             case .cancel:
                 []
@@ -1602,7 +1602,7 @@ package struct NumericFold {
         #else
         let _build = "release"
         #endif
-        return ("06e5e801a7415264b532217ee28aae7c5eb4f7b4b67b598e55629a194d76be2d", _build, [])
+        return ("914a399be24845bc998b6ee8b7f2b6182548d645313f4186803520df706cc4b2", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
