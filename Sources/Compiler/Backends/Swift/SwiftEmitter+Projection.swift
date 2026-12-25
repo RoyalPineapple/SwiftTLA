@@ -87,6 +87,8 @@ extension SwiftEmitter {
         func read(_ id: VariableID, _ model: String) throws -> String {
             if let field = stateMemberNames[id] { return try nativeStateValue(id, from: "\(model).\(field)") }
             if id == counter { return "Self._authoredLocation(\(model)._swiftTLAPosition)" }
+            // A value the process keeps between turns is a stored property of the struct (`keptFields`).
+            if let kept = keptFields()?.first(where: { $0.variable == id }) { return "\(model).\(kept.property)" }
             return self.model.effectsType == nil ? "[SwiftTLA.TransitionEffectObservation]()"
                 : "\(model)._swiftTLAOutputs._said.map(type(of: \(model)._swiftTLAOutputs)._observation)"
         }
