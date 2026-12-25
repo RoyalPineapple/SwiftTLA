@@ -135,6 +135,19 @@ struct SettleCheckTests {
         try machine.send(.poke)
     }
 
+    @Test("A member that keeps writing the same value into an array is quiet, so its holder takes each input")
+    func arrayStutterRests() throws {
+        let start = try ArrayStutterHost.Machine.makeMachine()
+        guard case .settles = try ArrayStutterHost.Machine._checkSettling(from: [start], maximumStates: 64)
+        else { Issue.record("ArrayStutterHost was not found to settle"); return }
+        // The turn runs in place and counts as a step until the guard, whose quiet test compares the state.
+        var machine = try ArrayStutterHost.Machine.makeMachine()
+        try machine.send(.poke)
+        try machine.send(.poke)
+        #expect(try machine._liveState.pokes == 2)
+        #expect(try machine._liveState.member.cells == [2])
+    }
+
     @Test("A turn that writes back the values it found is no step, in place or on a copy, so the run ends")
     func sameValueWrites() throws {
         var counter = try CappedCounter.Machine.makeMachine()

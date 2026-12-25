@@ -41,7 +41,8 @@ struct ServiceCallTests {
 
     @Test("A model that awaits a service runs on its struct: the turn waits for the answer, then uses it up")
     func awaitingModelRunsOnItsStruct() throws {
-        #expect(ServiceLock.self is any _LinkedModel.Type)
+        let lock: Any.Type = ServiceLock.self
+        #expect(lock is any _LinkedModel.Type)
         let services = ServiceCalls()
         var machine = try ServiceLock.Machine.makeMachine()
         var committed = 0
