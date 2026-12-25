@@ -269,7 +269,7 @@ struct ClaimReview {
         _ = ClaimResolution._SwiftTLAHoldable.self
     }
 
-    public struct OwnMachine: SwiftTLA.PublicDispatchMachine, SwiftTLA.UnconfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.UnconfiguredSystemMemberMachine, SwiftTLA._HeldRunning {
+    public struct OwnMachine: SwiftTLA.PublicDispatchMachine, SwiftTLA.UnconfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.UnconfiguredSystemMemberMachine, SwiftTLA._HeldRunning, SwiftTLA._HeldFields {
         public typealias State = ClaimReview.State
         public typealias Action = ClaimReview.Action
         public typealias Effects = ClaimReview.Effects
@@ -380,19 +380,13 @@ struct ClaimReview {
             return true
         }
         @_documentation(visibility: internal)
-        public static func _heldFormal(_ _model: ClaimReview) throws -> SwiftTLA.TLAStateProjection {
-            var sink = SwiftTLA._NativeProjectionCollector()
-            _ = try _heldVisitFormal(_model, into: &sink)
-            return try sink.projection()
-        }
-        private static func _heldVisitFormal<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
-            _ _model: ClaimReview, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), _model._swiftTLAOutputs._said.map(type(of: _model._swiftTLAOutputs)._observation)) {
-                try $1.projected(.tuple(try $0.map {
-                            try $0.formalValue
-                        }))
-            }
-            return true
+        public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
+            _ left: ClaimReview, _ right: ClaimReview, into visitor: inout Visitor) throws {
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left._swiftTLAOutputs._said.map(type(of: left._swiftTLAOutputs)._observation), right._swiftTLAOutputs._said.map(type(of: right._swiftTLAOutputs)._observation), {
+                    try $1.projected(.tuple(try $0.map {
+                                try $0.formalValue
+                            }))
+                })
         }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
             ["begin": .init(file: "ClaimReview.swift", line: 15, column: 5, endLine: 20, endColumn: 6, fileID: "SwiftTLA/ClaimReview.swift"),
@@ -2153,7 +2147,7 @@ struct ClaimReview {
         #else
         let _build = "release"
         #endif
-        return ("ba0641051c05fdf36fa2622b9a586c661014111db8abefe84a9dbad0c203ce7d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self, ClaimResolution.self])
+        return ("4a76f5b8ef12b13e6304ec3005da2a6c777d2196aaafea322fb3339cb4948974", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self, ClaimResolution.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

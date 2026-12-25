@@ -9,21 +9,22 @@ import Testing
 struct StructStateComparisonTests {
     @Test("a small model, a model with outputs and the largest single engine model")
     func compare() throws {
-        try row("PublicActionVerdict", try SwiftTLAEngineModels.PublicActionVerdict.Machine.makeMachine(), runs: 2_000,
+        try row("PublicActionVerdict", try SwiftTLAEngineModels.PublicActionVerdict.Machine.makeMachine(), runs: 2_000, expect: (121, 240),
                 model: { try $0._systemModel() }, successors: { try $0.successors() }, key: { AnyHashable($0.snapshot) })
         // Three states in a cycle, two promises: one strong, one weak.
         let judge = SwiftTLAEngineModels.GroupJudge.Configuration(
             nodeCount: 3, offsets: [0, 1, 2, 3], targets: [2, 3, 1], conditionCount: 2, strong: [true, false],
             takes: [true, false, false, false, false, true], enabled: [true, true, false, true, true, false])
-        try row("GroupJudge", try SwiftTLAEngineModels.GroupJudge.Machine.makeMachine(configuration: judge), runs: 2_000,
+        try row("GroupJudge", try SwiftTLAEngineModels.GroupJudge.Machine.makeMachine(configuration: judge), runs: 2_000, expect: (1, 8),
                 model: { try $0._systemModel() }, successors: { try $0.successors() }, key: { AnyHashable($0.snapshot) })
         try row("ExplorationControl", try SwiftTLAEngineModels.ExplorationControl.Machine.makeMachine(configuration: SwiftTLAEngineModels.ExplorationControl.Configuration(budget: 3)), runs: 20,
+                expect: (245, 298),
                 model: { try $0._systemModel() }, successors: { try $0.successors() }, key: { AnyHashable($0.snapshot) })
     }
 
     /// Explores `start`'s model with the composer, over every input any reachable state of today's machine offers.
     private func row<Model: _LinkedComposable, Machine>(
-        _ name: String, _ start: Machine, runs: Int, model: (Machine) throws -> Model,
+        _ name: String, _ start: Machine, runs: Int, expect: (states: Int, edges: Int), model: (Machine) throws -> Model,
         successors: (Machine) throws -> [(action: Model._Input, machine: Machine)], key: (Machine) -> AnyHashable
     ) throws where Model._Input: Hashable {
         var seen: Set<AnyHashable> = [key(start)]
@@ -50,6 +51,9 @@ struct StructStateComparisonTests {
             StructStateComparison \(name): \(explored.states.count) states, \(explored.edges.count) edges, \
             \(ordered.count) inputs, export hash \(String(hash, radix: 16)), \(runs) explorations in \(elapsed)
             """)
+        // Today's checker's machine and the struct agree on these, measured on both sides on 25 Dec.
+        #expect(explored.states.count == expect.states)
+        #expect(explored.edges.count == expect.edges)
         #expect(total == runs * explored.states.count)
     }
 }

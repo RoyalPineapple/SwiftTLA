@@ -181,7 +181,7 @@ package struct OrderedSelection {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning, SwiftTLA._HeldFields {
         public typealias State = OrderedSelection.State
         public typealias Action = OrderedSelection.Action
         public typealias Configuration = OrderedSelection.Configuration
@@ -343,17 +343,12 @@ package struct OrderedSelection {
             return true
         }
         @_documentation(visibility: internal)
-        public static func _heldFormal(_ _model: OrderedSelection) throws -> SwiftTLA.TLAStateProjection {
-            var sink = SwiftTLA._NativeProjectionCollector()
-            _ = try _heldVisitFormal(_model, into: &sink)
-            return try sink.projection()
-        }
-        private static func _heldVisitFormal<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
-            _ _model: OrderedSelection, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), _model.finished, OrderedSelection.Machine._nativeFormalVisit1)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), _model.position, OrderedSelection.Machine._nativeFormalVisit2)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), _model.selected, OrderedSelection.Machine._nativeFormalVisit2)
-            return true
+        public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
+            _ left: OrderedSelection, _ right: OrderedSelection, into visitor: inout Visitor) throws {
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), left.finished, right.finished, OrderedSelection.Machine._nativeFormalVisit1)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.position, right.position, OrderedSelection.Machine._nativeFormalVisit2)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), left.selected, right.selected, OrderedSelection.Machine._nativeFormalVisit2)
+            try visitor.setting(left.`matches`, right.`matches`)
         }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
             ["Terminating": .init(file: "OrderedSelection.swift", line: 57, column: 5, endLine: 57, endColumn: 71, fileID: "SwiftTLA/OrderedSelection.swift"),
@@ -1067,30 +1062,12 @@ package struct OrderedSelection {
         Machine._heldApply(_input, on: &self)
     }
 
-    @_documentation(visibility: internal)
-    public struct _SwiftTLAStateKey: Swift.Hashable {
-        let _model: OrderedSelection
-        public static func == (_lhs: Self, _rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            _lhs._model.`position` == _rhs._model.`position`
-            && _lhs._model.`selected` == _rhs._model.`selected`
-            && _lhs._model.`finished` == _rhs._model.`finished`
-            && _lhs._model.`matches` == _rhs._model.`matches`
-        }
-        public func hash(into _hasher: inout Swift.Hasher) {
-            _hasher.combine(_model.`position`)
-            _hasher.combine(_model.`selected`)
-            _hasher.combine(_model.`finished`)
-            _hasher.combine(_model.`matches`)
-        }
-    }
-
-    @_documentation(visibility: internal)
     public var _linkedKey: Swift.AnyHashable {
-        Swift.AnyHashable(_SwiftTLAStateKey(_model: self))
+        Swift.AnyHashable(SwiftTLA._HeldKey<Machine>(self))
     }
 
     public var _linkedFormal: SwiftTLA.TLAValue {
-        SwiftTLA._LinkedFormal.record(try? Machine._heldFormal(self))
+        SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Machine.self, self))
     }
 
     public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable {
@@ -1144,7 +1121,7 @@ package struct OrderedSelection {
         #else
         let _build = "release"
         #endif
-        return ("28d395f8ea409d5ac1ab7ebb48d01d5698ff30cebebd5638b1d085f28a58cb58", _build, [])
+        return ("d099392ecf86b2f5138bb41c8ba29a0740a3e45fa104e7393a75ea85d5d0974c", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

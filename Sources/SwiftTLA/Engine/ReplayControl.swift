@@ -419,7 +419,7 @@ package struct ReplayControl {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning, SwiftTLA._HeldFields {
         public typealias State = ReplayControl.State
         public typealias Action = ReplayControl.Action
         public typealias Configuration = ReplayControl.Configuration
@@ -675,28 +675,23 @@ package struct ReplayControl {
             return true
         }
         @_documentation(visibility: internal)
-        public static func _heldFormal(_ _model: ReplayControl) throws -> SwiftTLA.TLAStateProjection {
-            var sink = SwiftTLA._NativeProjectionCollector()
-            _ = try _heldVisitFormal(_model, into: &sink)
-            return try sink.projection()
-        }
-        private static func _heldVisitFormal<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
-            _ _model: ReplayControl, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), _model.branchesAccepted, ReplayControl.Machine._nativeFormalVisit2)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), _model.configurationsAccepted, ReplayControl.Machine._nativeFormalVisit2)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), _model.dispatched, ReplayControl.Machine._nativeFormalVisit2)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), _model.matched, ReplayControl.Machine._nativeFormalVisit2)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), _model.observedAction, ReplayControl.Machine._nativeFormalVisit3)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), _model.observedBranchEvidence, ReplayControl.Machine._nativeFormalVisit3)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), _model.observedBranchMatch, ReplayControl.Machine._nativeFormalVisit3)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), _model.observedConfiguration, ReplayControl.Machine._nativeFormalVisit3)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), _model.observedDispatch, ReplayControl.Machine._nativeFormalVisit3)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 13), _model.observedSnapshot, ReplayControl.Machine._nativeFormalVisit3)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), _model.phase, ReplayControl.Machine._nativeFormalVisit10)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), _model.shapesAccepted, ReplayControl.Machine._nativeFormalVisit2)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), _model.step, ReplayControl.Machine._nativeFormalVisit2)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), _model.verdict, ReplayControl.Machine._nativeFormalVisit18)
-            return true
+        public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
+            _ left: ReplayControl, _ right: ReplayControl, into visitor: inout Visitor) throws {
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), left.branchesAccepted, right.branchesAccepted, ReplayControl.Machine._nativeFormalVisit2)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), left.configurationsAccepted, right.configurationsAccepted, ReplayControl.Machine._nativeFormalVisit2)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), left.dispatched, right.dispatched, ReplayControl.Machine._nativeFormalVisit2)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), left.matched, right.matched, ReplayControl.Machine._nativeFormalVisit2)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), left.observedAction, right.observedAction, ReplayControl.Machine._nativeFormalVisit3)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), left.observedBranchEvidence, right.observedBranchEvidence, ReplayControl.Machine._nativeFormalVisit3)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), left.observedBranchMatch, right.observedBranchMatch, ReplayControl.Machine._nativeFormalVisit3)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), left.observedConfiguration, right.observedConfiguration, ReplayControl.Machine._nativeFormalVisit3)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), left.observedDispatch, right.observedDispatch, ReplayControl.Machine._nativeFormalVisit3)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 13), left.observedSnapshot, right.observedSnapshot, ReplayControl.Machine._nativeFormalVisit3)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.phase, right.phase, ReplayControl.Machine._nativeFormalVisit10)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), left.shapesAccepted, right.shapesAccepted, ReplayControl.Machine._nativeFormalVisit2)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), left.step, right.step, ReplayControl.Machine._nativeFormalVisit2)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), left.verdict, right.verdict, ReplayControl.Machine._nativeFormalVisit18)
+            try visitor.setting(left.`traceCount`, right.`traceCount`)
         }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
             ["answerBranch": .init(file: "ReplayControl.swift", line: 82, column: 5, endLine: 93, endColumn: 6, fileID: "SwiftTLA/ReplayControl.swift"),
@@ -2094,52 +2089,12 @@ package struct ReplayControl {
         Machine._heldApply(_input, on: &self)
     }
 
-    @_documentation(visibility: internal)
-    public struct _SwiftTLAStateKey: Swift.Hashable {
-        let _model: ReplayControl
-        public static func == (_lhs: Self, _rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            _lhs._model.`phase` == _rhs._model.`phase`
-            && _lhs._model.`verdict` == _rhs._model.`verdict`
-            && _lhs._model.`step` == _rhs._model.`step`
-            && _lhs._model.`dispatched` == _rhs._model.`dispatched`
-            && _lhs._model.`matched` == _rhs._model.`matched`
-            && _lhs._model.`shapesAccepted` == _rhs._model.`shapesAccepted`
-            && _lhs._model.`branchesAccepted` == _rhs._model.`branchesAccepted`
-            && _lhs._model.`configurationsAccepted` == _rhs._model.`configurationsAccepted`
-            && _lhs._model.`observedAction` == _rhs._model.`observedAction`
-            && _lhs._model.`observedBranchEvidence` == _rhs._model.`observedBranchEvidence`
-            && _lhs._model.`observedBranchMatch` == _rhs._model.`observedBranchMatch`
-            && _lhs._model.`observedDispatch` == _rhs._model.`observedDispatch`
-            && _lhs._model.`observedConfiguration` == _rhs._model.`observedConfiguration`
-            && _lhs._model.`observedSnapshot` == _rhs._model.`observedSnapshot`
-            && _lhs._model.`traceCount` == _rhs._model.`traceCount`
-        }
-        public func hash(into _hasher: inout Swift.Hasher) {
-            _hasher.combine(_model.`phase`)
-            _hasher.combine(_model.`verdict`)
-            _hasher.combine(_model.`step`)
-            _hasher.combine(_model.`dispatched`)
-            _hasher.combine(_model.`matched`)
-            _hasher.combine(_model.`shapesAccepted`)
-            _hasher.combine(_model.`branchesAccepted`)
-            _hasher.combine(_model.`configurationsAccepted`)
-            _hasher.combine(_model.`observedAction`)
-            _hasher.combine(_model.`observedBranchEvidence`)
-            _hasher.combine(_model.`observedBranchMatch`)
-            _hasher.combine(_model.`observedDispatch`)
-            _hasher.combine(_model.`observedConfiguration`)
-            _hasher.combine(_model.`observedSnapshot`)
-            _hasher.combine(_model.`traceCount`)
-        }
-    }
-
-    @_documentation(visibility: internal)
     public var _linkedKey: Swift.AnyHashable {
-        Swift.AnyHashable(_SwiftTLAStateKey(_model: self))
+        Swift.AnyHashable(SwiftTLA._HeldKey<Machine>(self))
     }
 
     public var _linkedFormal: SwiftTLA.TLAValue {
-        SwiftTLA._LinkedFormal.record(try? Machine._heldFormal(self))
+        SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Machine.self, self))
     }
 
     public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable {
@@ -2193,7 +2148,7 @@ package struct ReplayControl {
         #else
         let _build = "release"
         #endif
-        return ("349ab16f28130faca7f6c85fe20d3cdfb670c852be5652faf9ff96749615c390", _build, [])
+        return ("412b44d5a33f19fe97f8331274550bb20d822590c55f7b791c94a53439a7e186", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

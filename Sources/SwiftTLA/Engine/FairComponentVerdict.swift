@@ -377,7 +377,7 @@ package struct FairComponentVerdict {
         try SwiftTLA._when(_swiftTLAPosition == .finished, "The process has not finished")
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning, SwiftTLA._HeldFields {
         public typealias State = FairComponentVerdict.State
         public typealias Action = FairComponentVerdict.Action
         public typealias Configuration = FairComponentVerdict.Configuration
@@ -633,19 +633,20 @@ package struct FairComponentVerdict {
             return true
         }
         @_documentation(visibility: internal)
-        public static func _heldFormal(_ _model: FairComponentVerdict) throws -> SwiftTLA.TLAStateProjection {
-            var sink = SwiftTLA._NativeProjectionCollector()
-            _ = try _heldVisitFormal(_model, into: &sink)
-            return try sink.projection()
-        }
-        private static func _heldVisitFormal<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
-            _ _model: FairComponentVerdict, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), _model.condition, FairComponentVerdict.Machine._nativeFormalVisit4)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), _model.failing, FairComponentVerdict.Machine._nativeFormalVisit4)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), Self._authoredLocation(_model._swiftTLAPosition), FairComponentVerdict.Machine._nativeFormalVisit9)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), _model.remaining, FairComponentVerdict.Machine._nativeFormalVisit10)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), _model.verdict, FairComponentVerdict.Machine._nativeFormalVisit15)
-            return true
+        public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
+            _ left: FairComponentVerdict, _ right: FairComponentVerdict, into visitor: inout Visitor) throws {
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.condition, right.condition, FairComponentVerdict.Machine._nativeFormalVisit4)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), left.failing, right.failing, FairComponentVerdict.Machine._nativeFormalVisit4)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), Self._authoredLocation(left._swiftTLAPosition), Self._authoredLocation(right._swiftTLAPosition), FairComponentVerdict.Machine._nativeFormalVisit9)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), left.remaining, right.remaining, FairComponentVerdict.Machine._nativeFormalVisit10)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), left.verdict, right.verdict, FairComponentVerdict.Machine._nativeFormalVisit15)
+            try visitor.setting(left.`nodeCount`, right.`nodeCount`)
+            try visitor.setting(left.`offsets`, right.`offsets`)
+            try visitor.setting(left.`targets`, right.`targets`)
+            try visitor.setting(left.`conditionCount`, right.`conditionCount`)
+            try visitor.setting(left.`strong`, right.`strong`)
+            try visitor.setting(left.`takes`, right.`takes`)
+            try visitor.setting(left.`enabled`, right.`enabled`)
         }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
             ["findFailingStrong": .init(file: "FairComponentVerdict.swift", line: 123, column: 5, endLine: 132, endColumn: 6, fileID: "SwiftTLA/FairComponentVerdict.swift"),
@@ -1862,7 +1863,7 @@ package struct FairComponentVerdict {
         #else
         let _build = "release"
         #endif
-        return ("7290dfa2fde20493b311ed89d5328d155e221e1e6f0dbe009f58122fa21c9ee3", _build, [])
+        return ("1c8700285a545ae003a1a9f2bf73b7947f167ac0c3150e1664b88e2b86376c89", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -267,7 +267,7 @@ package struct NumericFold {
         try SwiftTLA._when(_swiftTLAPosition == .finished, "The process has not finished")
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning, SwiftTLA._HeldFields {
         public typealias State = NumericFold.State
         public typealias Action = NumericFold.Action
         public typealias Configuration = NumericFold.Configuration
@@ -507,20 +507,17 @@ package struct NumericFold {
             return true
         }
         @_documentation(visibility: internal)
-        public static func _heldFormal(_ _model: NumericFold) throws -> SwiftTLA.TLAStateProjection {
-            var sink = SwiftTLA._NativeProjectionCollector()
-            _ = try _heldVisitFormal(_model, into: &sink)
-            return try sink.projection()
-        }
-        private static func _heldVisitFormal<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
-            _ _model: NumericFold, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), _model.accumulated, NumericFold.Machine._nativeFormalVisit1)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), _model.negative, NumericFold.Machine._nativeFormalVisit2)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), _model.nonnegative, NumericFold.Machine._nativeFormalVisit2)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), _model.overflow, NumericFold.Machine._nativeFormalVisit3)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), Self._authoredLocation(_model._swiftTLAPosition), NumericFold.Machine._nativeFormalVisit7)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), _model.total, NumericFold.Machine._nativeFormalVisit1)
-            return true
+        public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
+            _ left: NumericFold, _ right: NumericFold, into visitor: inout Visitor) throws {
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), left.accumulated, right.accumulated, NumericFold.Machine._nativeFormalVisit1)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.negative, right.negative, NumericFold.Machine._nativeFormalVisit2)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), left.nonnegative, right.nonnegative, NumericFold.Machine._nativeFormalVisit2)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), left.overflow, right.overflow, NumericFold.Machine._nativeFormalVisit3)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), Self._authoredLocation(left._swiftTLAPosition), Self._authoredLocation(right._swiftTLAPosition), NumericFold.Machine._nativeFormalVisit7)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), left.total, right.total, NumericFold.Machine._nativeFormalVisit1)
+            try visitor.setting(left.`operands`, right.`operands`)
+            try visitor.setting(left.`minimum`, right.`minimum`)
+            try visitor.setting(left.`maximum`, right.`maximum`)
         }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
             ["accumulate": .init(file: "NumericFold.swift", line: 97, column: 5, endLine: 107, endColumn: 6, fileID: "SwiftTLA/NumericFold.swift"),
@@ -1589,7 +1586,7 @@ package struct NumericFold {
         #else
         let _build = "release"
         #endif
-        return ("8faebad7a12dcf63307de1cb6dd344fe868e12590ec5d1830928b181d136fa9d", _build, [])
+        return ("37fb9d5f4426ff2233f3ad7d02fc7dad6152c54c4b2438e41041f4e0159cfbad", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

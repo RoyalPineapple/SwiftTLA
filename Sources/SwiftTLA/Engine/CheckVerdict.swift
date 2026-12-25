@@ -560,7 +560,7 @@ package struct CheckVerdict {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning, SwiftTLA._HeldFields {
         public typealias State = CheckVerdict.State
         public typealias Action = CheckVerdict.Action
         public typealias Configuration = CheckVerdict.Configuration
@@ -826,27 +826,25 @@ package struct CheckVerdict {
             return true
         }
         @_documentation(visibility: internal)
-        public static func _heldFormal(_ _model: CheckVerdict) throws -> SwiftTLA.TLAStateProjection {
-            var sink = SwiftTLA._NativeProjectionCollector()
-            _ = try _heldVisitFormal(_model, into: &sink)
-            return try sink.projection()
-        }
-        private static func _heldVisitFormal<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
-            _ _model: CheckVerdict, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), _model.firstUndetermined, CheckVerdict.Machine._nativeFormalVisit6)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), _model.firstViolation, CheckVerdict.Machine._nativeFormalVisit6)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), _model.lastClaim, CheckVerdict.Machine._nativeFormalVisit12)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), _model.lastExpectation, CheckVerdict.Machine._nativeFormalVisit14)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), _model.lastExplicit, CheckVerdict.Machine._nativeFormalVisit14)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), _model.lastObservation, CheckVerdict.Machine._nativeFormalVisit14)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), _model.lastWasGoal, CheckVerdict.Machine._nativeFormalVisit15)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), _model.mismatches, CheckVerdict.Machine._nativeFormalVisit6)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), _model.recorded, CheckVerdict.Machine._nativeFormalVisit6)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), _model.report, CheckVerdict.Machine._nativeFormalVisit21)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), _model.selectedRequirements, CheckVerdict.Machine._nativeFormalVisit6)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), _model.summary, CheckVerdict.Machine._nativeFormalVisit25)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), _model.unknown, CheckVerdict.Machine._nativeFormalVisit6)
-            return true
+        public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
+            _ left: CheckVerdict, _ right: CheckVerdict, into visitor: inout Visitor) throws {
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), left.firstUndetermined, right.firstUndetermined, CheckVerdict.Machine._nativeFormalVisit6)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), left.firstViolation, right.firstViolation, CheckVerdict.Machine._nativeFormalVisit6)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), left.lastClaim, right.lastClaim, CheckVerdict.Machine._nativeFormalVisit12)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), left.lastExpectation, right.lastExpectation, CheckVerdict.Machine._nativeFormalVisit14)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), left.lastExplicit, right.lastExplicit, CheckVerdict.Machine._nativeFormalVisit14)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), left.lastObservation, right.lastObservation, CheckVerdict.Machine._nativeFormalVisit14)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), left.lastWasGoal, right.lastWasGoal, CheckVerdict.Machine._nativeFormalVisit15)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), left.mismatches, right.mismatches, CheckVerdict.Machine._nativeFormalVisit6)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.recorded, right.recorded, CheckVerdict.Machine._nativeFormalVisit6)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), left.report, right.report, CheckVerdict.Machine._nativeFormalVisit21)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), left.selectedRequirements, right.selectedRequirements, CheckVerdict.Machine._nativeFormalVisit6)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), left.summary, right.summary, CheckVerdict.Machine._nativeFormalVisit25)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), left.unknown, right.unknown, CheckVerdict.Machine._nativeFormalVisit6)
+            try visitor.setting(left.`maximumRequirements`, right.`maximumRequirements`)
+            try visitor.setting(left.`claims`, right.`claims`)
+            try visitor.setting(left.`deadlock`, right.`deadlock`)
+            try visitor.setting(left.`stateLimit`, right.`stateLimit`)
         }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
             ["Terminating": .init(file: "CheckVerdict.swift", line: 146, column: 5, endLine: 148, endColumn: 6, fileID: "SwiftTLA/CheckVerdict.swift"),
@@ -2097,56 +2095,12 @@ package struct CheckVerdict {
         Machine._heldApply(_input, on: &self)
     }
 
-    @_documentation(visibility: internal)
-    public struct _SwiftTLAStateKey: Swift.Hashable {
-        let _model: CheckVerdict
-        public static func == (_lhs: Self, _rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            _lhs._model.`recorded` == _rhs._model.`recorded`
-            && _lhs._model.`selectedRequirements` == _rhs._model.`selectedRequirements`
-            && _lhs._model.`lastObservation` == _rhs._model.`lastObservation`
-            && _lhs._model.`lastExplicit` == _rhs._model.`lastExplicit`
-            && _lhs._model.`lastWasGoal` == _rhs._model.`lastWasGoal`
-            && _lhs._model.`lastExpectation` == _rhs._model.`lastExpectation`
-            && _lhs._model.`lastClaim` == _rhs._model.`lastClaim`
-            && _lhs._model.`firstViolation` == _rhs._model.`firstViolation`
-            && _lhs._model.`firstUndetermined` == _rhs._model.`firstUndetermined`
-            && _lhs._model.`mismatches` == _rhs._model.`mismatches`
-            && _lhs._model.`unknown` == _rhs._model.`unknown`
-            && _lhs._model.`summary` == _rhs._model.`summary`
-            && _lhs._model.`report` == _rhs._model.`report`
-            && _lhs._model.`maximumRequirements` == _rhs._model.`maximumRequirements`
-            && _lhs._model.`claims` == _rhs._model.`claims`
-            && _lhs._model.`deadlock` == _rhs._model.`deadlock`
-            && _lhs._model.`stateLimit` == _rhs._model.`stateLimit`
-        }
-        public func hash(into _hasher: inout Swift.Hasher) {
-            _hasher.combine(_model.`recorded`)
-            _hasher.combine(_model.`selectedRequirements`)
-            _hasher.combine(_model.`lastObservation`)
-            _hasher.combine(_model.`lastExplicit`)
-            _hasher.combine(_model.`lastWasGoal`)
-            _hasher.combine(_model.`lastExpectation`)
-            _hasher.combine(_model.`lastClaim`)
-            _hasher.combine(_model.`firstViolation`)
-            _hasher.combine(_model.`firstUndetermined`)
-            _hasher.combine(_model.`mismatches`)
-            _hasher.combine(_model.`unknown`)
-            _hasher.combine(_model.`summary`)
-            _hasher.combine(_model.`report`)
-            _hasher.combine(_model.`maximumRequirements`)
-            _hasher.combine(_model.`claims`)
-            _hasher.combine(_model.`deadlock`)
-            _hasher.combine(_model.`stateLimit`)
-        }
-    }
-
-    @_documentation(visibility: internal)
     public var _linkedKey: Swift.AnyHashable {
-        Swift.AnyHashable(_SwiftTLAStateKey(_model: self))
+        Swift.AnyHashable(SwiftTLA._HeldKey<Machine>(self))
     }
 
     public var _linkedFormal: SwiftTLA.TLAValue {
-        SwiftTLA._LinkedFormal.record(try? Machine._heldFormal(self))
+        SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Machine.self, self))
     }
 
     public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable {
@@ -2200,7 +2154,7 @@ package struct CheckVerdict {
         #else
         let _build = "release"
         #endif
-        return ("e304ca0dca205b30d9a795d20eab8a7a1690ff987219151c18db3a1f298bd225", _build, [])
+        return ("086c56d2720acce5732dd867680164ae2221bc3a5a56ff3bfee9e5690e85e7a7", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

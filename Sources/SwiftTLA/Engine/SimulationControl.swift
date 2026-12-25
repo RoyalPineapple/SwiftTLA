@@ -787,7 +787,7 @@ struct SimulationControl {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning, SwiftTLA._HeldFields {
         public typealias State = SimulationControl.State
         public typealias Action = SimulationControl.Action
         public typealias Configuration = SimulationControl.Configuration
@@ -1152,23 +1152,19 @@ struct SimulationControl {
             return true
         }
         @_documentation(visibility: internal)
-        public static func _heldFormal(_ _model: SimulationControl) throws -> SwiftTLA.TLAStateProjection {
-            var sink = SwiftTLA._NativeProjectionCollector()
-            _ = try _heldVisitFormal(_model, into: &sink)
-            return try sink.projection()
-        }
-        private static func _heldVisitFormal<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
-            _ _model: SimulationControl, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), _model.depth, SimulationControl.Machine._nativeFormalVisit4)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), _model.eligible, SimulationControl.Machine._nativeFormalVisit5)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), _model.inspection, SimulationControl.Machine._nativeFormalVisit9)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), _model.observedRawSinceLastStep, SimulationControl.Machine._nativeFormalVisit5)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), _model.outcome, SimulationControl.Machine._nativeFormalVisit14)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), _model.phase, SimulationControl.Machine._nativeFormalVisit21)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), _model.rawSuccessorSeen, SimulationControl.Machine._nativeFormalVisit5)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), _model.result, SimulationControl.Machine._nativeFormalVisit27)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), _model.tracesDone, SimulationControl.Machine._nativeFormalVisit4)
-            return true
+        public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
+            _ left: SimulationControl, _ right: SimulationControl, into visitor: inout Visitor) throws {
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), left.depth, right.depth, SimulationControl.Machine._nativeFormalVisit4)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), left.eligible, right.eligible, SimulationControl.Machine._nativeFormalVisit5)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), left.inspection, right.inspection, SimulationControl.Machine._nativeFormalVisit9)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), left.observedRawSinceLastStep, right.observedRawSinceLastStep, SimulationControl.Machine._nativeFormalVisit5)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), left.outcome, right.outcome, SimulationControl.Machine._nativeFormalVisit14)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.phase, right.phase, SimulationControl.Machine._nativeFormalVisit21)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), left.rawSuccessorSeen, right.rawSuccessorSeen, SimulationControl.Machine._nativeFormalVisit5)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), left.result, right.result, SimulationControl.Machine._nativeFormalVisit27)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), left.tracesDone, right.tracesDone, SimulationControl.Machine._nativeFormalVisit4)
+            try visitor.setting(left.`traceCount`, right.`traceCount`)
+            try visitor.setting(left.`maximumDepth`, right.`maximumDepth`)
         }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
             ["admitInitial": .init(file: "SimulationControl.swift", line: 104, column: 5, endLine: 107, endColumn: 6, fileID: "SwiftTLA/SimulationControl.swift"),
@@ -3356,44 +3352,12 @@ struct SimulationControl {
         Machine._heldApply(_input, on: &self)
     }
 
-    @_documentation(visibility: internal)
-    public struct _SwiftTLAStateKey: Swift.Hashable {
-        let _model: SimulationControl
-        public static func == (_lhs: Self, _rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            _lhs._model.`phase` == _rhs._model.`phase`
-            && _lhs._model.`outcome` == _rhs._model.`outcome`
-            && _lhs._model.`result` == _rhs._model.`result`
-            && _lhs._model.`eligible` == _rhs._model.`eligible`
-            && _lhs._model.`tracesDone` == _rhs._model.`tracesDone`
-            && _lhs._model.`depth` == _rhs._model.`depth`
-            && _lhs._model.`inspection` == _rhs._model.`inspection`
-            && _lhs._model.`rawSuccessorSeen` == _rhs._model.`rawSuccessorSeen`
-            && _lhs._model.`observedRawSinceLastStep` == _rhs._model.`observedRawSinceLastStep`
-            && _lhs._model.`traceCount` == _rhs._model.`traceCount`
-            && _lhs._model.`maximumDepth` == _rhs._model.`maximumDepth`
-        }
-        public func hash(into _hasher: inout Swift.Hasher) {
-            _hasher.combine(_model.`phase`)
-            _hasher.combine(_model.`outcome`)
-            _hasher.combine(_model.`result`)
-            _hasher.combine(_model.`eligible`)
-            _hasher.combine(_model.`tracesDone`)
-            _hasher.combine(_model.`depth`)
-            _hasher.combine(_model.`inspection`)
-            _hasher.combine(_model.`rawSuccessorSeen`)
-            _hasher.combine(_model.`observedRawSinceLastStep`)
-            _hasher.combine(_model.`traceCount`)
-            _hasher.combine(_model.`maximumDepth`)
-        }
-    }
-
-    @_documentation(visibility: internal)
     public var _linkedKey: Swift.AnyHashable {
-        Swift.AnyHashable(_SwiftTLAStateKey(_model: self))
+        Swift.AnyHashable(SwiftTLA._HeldKey<Machine>(self))
     }
 
     public var _linkedFormal: SwiftTLA.TLAValue {
-        SwiftTLA._LinkedFormal.record(try? Machine._heldFormal(self))
+        SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Machine.self, self))
     }
 
     public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable {
@@ -3447,7 +3411,7 @@ struct SimulationControl {
         #else
         let _build = "release"
         #endif
-        return ("af4549b5577b6ebbcca6f7b87e1ac0eaeaf16a3905bd1cdf3c7801bd895df82c", _build, [])
+        return ("3ad9d65c1189c5394b9931f8fdd50f67a1d654ac99753cac9a31aa294d300ace", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -263,7 +263,7 @@ package struct ExactExplorationVerdict {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning, SwiftTLA._HeldFields {
         public typealias State = ExactExplorationVerdict.State
         public typealias Action = ExactExplorationVerdict.Action
         public typealias Configuration = ExactExplorationVerdict.Configuration
@@ -443,17 +443,25 @@ package struct ExactExplorationVerdict {
             return true
         }
         @_documentation(visibility: internal)
-        public static func _heldFormal(_ _model: ExactExplorationVerdict) throws -> SwiftTLA.TLAStateProjection {
-            var sink = SwiftTLA._NativeProjectionCollector()
-            _ = try _heldVisitFormal(_model, into: &sink)
-            return try sink.projection()
-        }
-        private static func _heldVisitFormal<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
-            _ _model: ExactExplorationVerdict, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), _model.applies, ExactExplorationVerdict.Machine._nativeFormalVisit1)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), _model.finished, ExactExplorationVerdict.Machine._nativeFormalVisit1)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), _model.limit, ExactExplorationVerdict.Machine._nativeFormalVisit13)
-            return true
+        public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
+            _ left: ExactExplorationVerdict, _ right: ExactExplorationVerdict, into visitor: inout Visitor) throws {
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), left.applies, right.applies, ExactExplorationVerdict.Machine._nativeFormalVisit1)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), left.finished, right.finished, ExactExplorationVerdict.Machine._nativeFormalVisit1)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.limit, right.limit, ExactExplorationVerdict.Machine._nativeFormalVisit13)
+            try visitor.setting(left.`projected`, right.`projected`)
+            try visitor.setting(left.`fingerprints`, right.`fingerprints`)
+            try visitor.setting(left.`exhaustiveStarts`, right.`exhaustiveStarts`)
+            try visitor.setting(left.`configuredStarts`, right.`configuredStarts`)
+            try visitor.setting(left.`startsMatch`, right.`startsMatch`)
+            try visitor.setting(left.`exhausted`, right.`exhausted`)
+            try visitor.setting(left.`excluded`, right.`excluded`)
+            try visitor.setting(left.`traversalDependent`, right.`traversalDependent`)
+            try visitor.setting(left.`traversalAvailable`, right.`traversalAvailable`)
+            try visitor.setting(left.`missingProperties`, right.`missingProperties`)
+            try visitor.setting(left.`unknownProperties`, right.`unknownProperties`)
+            try visitor.setting(left.`needsDeadlock`, right.`needsDeadlock`)
+            try visitor.setting(left.`deadlockSelected`, right.`deadlockSelected`)
+            try visitor.setting(left.`deadlockDefinite`, right.`deadlockDefinite`)
         }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
             ["Terminating": .init(file: "ExactExplorationVerdict.swift", line: 90, column: 5, endLine: 90, endColumn: 71, fileID: "SwiftTLA/ExactExplorationVerdict.swift"),
@@ -1264,56 +1272,12 @@ package struct ExactExplorationVerdict {
         Machine._heldApply(_input, on: &self)
     }
 
-    @_documentation(visibility: internal)
-    public struct _SwiftTLAStateKey: Swift.Hashable {
-        let _model: ExactExplorationVerdict
-        public static func == (_lhs: Self, _rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            _lhs._model.`limit` == _rhs._model.`limit`
-            && _lhs._model.`applies` == _rhs._model.`applies`
-            && _lhs._model.`finished` == _rhs._model.`finished`
-            && _lhs._model.`projected` == _rhs._model.`projected`
-            && _lhs._model.`fingerprints` == _rhs._model.`fingerprints`
-            && _lhs._model.`exhaustiveStarts` == _rhs._model.`exhaustiveStarts`
-            && _lhs._model.`configuredStarts` == _rhs._model.`configuredStarts`
-            && _lhs._model.`startsMatch` == _rhs._model.`startsMatch`
-            && _lhs._model.`exhausted` == _rhs._model.`exhausted`
-            && _lhs._model.`excluded` == _rhs._model.`excluded`
-            && _lhs._model.`traversalDependent` == _rhs._model.`traversalDependent`
-            && _lhs._model.`traversalAvailable` == _rhs._model.`traversalAvailable`
-            && _lhs._model.`missingProperties` == _rhs._model.`missingProperties`
-            && _lhs._model.`unknownProperties` == _rhs._model.`unknownProperties`
-            && _lhs._model.`needsDeadlock` == _rhs._model.`needsDeadlock`
-            && _lhs._model.`deadlockSelected` == _rhs._model.`deadlockSelected`
-            && _lhs._model.`deadlockDefinite` == _rhs._model.`deadlockDefinite`
-        }
-        public func hash(into _hasher: inout Swift.Hasher) {
-            _hasher.combine(_model.`limit`)
-            _hasher.combine(_model.`applies`)
-            _hasher.combine(_model.`finished`)
-            _hasher.combine(_model.`projected`)
-            _hasher.combine(_model.`fingerprints`)
-            _hasher.combine(_model.`exhaustiveStarts`)
-            _hasher.combine(_model.`configuredStarts`)
-            _hasher.combine(_model.`startsMatch`)
-            _hasher.combine(_model.`exhausted`)
-            _hasher.combine(_model.`excluded`)
-            _hasher.combine(_model.`traversalDependent`)
-            _hasher.combine(_model.`traversalAvailable`)
-            _hasher.combine(_model.`missingProperties`)
-            _hasher.combine(_model.`unknownProperties`)
-            _hasher.combine(_model.`needsDeadlock`)
-            _hasher.combine(_model.`deadlockSelected`)
-            _hasher.combine(_model.`deadlockDefinite`)
-        }
-    }
-
-    @_documentation(visibility: internal)
     public var _linkedKey: Swift.AnyHashable {
-        Swift.AnyHashable(_SwiftTLAStateKey(_model: self))
+        Swift.AnyHashable(SwiftTLA._HeldKey<Machine>(self))
     }
 
     public var _linkedFormal: SwiftTLA.TLAValue {
-        SwiftTLA._LinkedFormal.record(try? Machine._heldFormal(self))
+        SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Machine.self, self))
     }
 
     public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable {
@@ -1367,7 +1331,7 @@ package struct ExactExplorationVerdict {
         #else
         let _build = "release"
         #endif
-        return ("33ef0ab21fe53e6462a22a7d00ef2cbfa48abfe58badd01b3d40cfefa47eb1d1", _build, [])
+        return ("c3980fc6390c2210ae381eb20ebb853f83c1101b9136c19f6e7bb52b0e0cd874", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

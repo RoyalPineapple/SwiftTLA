@@ -359,7 +359,7 @@ struct FairGroupSearch {
         _ = GroupJudge._SwiftTLAHoldable.self
     }
 
-    public struct OwnMachine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning {
+    public struct OwnMachine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning, SwiftTLA._HeldFields {
         public typealias State = FairGroupSearch.State
         public typealias Action = FairGroupSearch.Action
         public typealias Configuration = FairGroupSearch.Configuration
@@ -505,24 +505,25 @@ struct FairGroupSearch {
             return true
         }
         @_documentation(visibility: internal)
-        public static func _heldFormal(_ _model: FairGroupSearch) throws -> SwiftTLA.TLAStateProjection {
-            var sink = SwiftTLA._NativeProjectionCollector()
-            _ = try _heldVisitFormal(_model, into: &sink)
-            return try sink.projection()
-        }
-        private static func _heldVisitFormal<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
-            _ _model: FairGroupSearch, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), _model.fair, FairGroupSearch.OwnMachine._nativeFormalVisit7)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), _model.phase, FairGroupSearch.OwnMachine._nativeFormalVisit11)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), _model.rejected, FairGroupSearch.OwnMachine._nativeFormalVisit7)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), _model._swiftTLAOutputs._said.map(type(of: _model._swiftTLAOutputs)._observation)) {
-                try $1.projected(.tuple(try $0.map {
-                            try $0.formalValue
-                        }))
-            }
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), _model.retry, FairGroupSearch.OwnMachine._nativeFormalVisit6)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), _model.waiting, FairGroupSearch.OwnMachine._nativeFormalVisit7)
-            return true
+        public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
+            _ left: FairGroupSearch, _ right: FairGroupSearch, into visitor: inout Visitor) throws {
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), left.fair, right.fair, FairGroupSearch.OwnMachine._nativeFormalVisit7)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.phase, right.phase, FairGroupSearch.OwnMachine._nativeFormalVisit11)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), left.rejected, right.rejected, FairGroupSearch.OwnMachine._nativeFormalVisit7)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), left._swiftTLAOutputs._said.map(type(of: left._swiftTLAOutputs)._observation), right._swiftTLAOutputs._said.map(type(of: right._swiftTLAOutputs)._observation), {
+                    try $1.projected(.tuple(try $0.map {
+                                try $0.formalValue
+                            }))
+                })
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), left.retry, right.retry, FairGroupSearch.OwnMachine._nativeFormalVisit6)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), left.waiting, right.waiting, FairGroupSearch.OwnMachine._nativeFormalVisit7)
+            try visitor.setting(left.`nodeCount`, right.`nodeCount`)
+            try visitor.setting(left.`offsets`, right.`offsets`)
+            try visitor.setting(left.`targets`, right.`targets`)
+            try visitor.setting(left.`conditionCount`, right.`conditionCount`)
+            try visitor.setting(left.`strong`, right.`strong`)
+            try visitor.setting(left.`takes`, right.`takes`)
+            try visitor.setting(left.`enabled`, right.`enabled`)
         }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
             ["findFairGroups": .init(file: "FairGroupSearch.swift", line: 57, column: 5, endLine: 61, endColumn: 6, fileID: "SwiftTLA/FairGroupSearch.swift"),
@@ -1976,7 +1977,7 @@ struct FairGroupSearch {
         #else
         let _build = "release"
         #endif
-        return ("0c57e729413ea2d005f10ef9f81ba1a6678631fe74d2c94c5c4c598a42327d92", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("807ff47ffbad3ce4c3c287ceb4b3ae39cd60a9efcaeafd0a59c3c64ba7cc1dee", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

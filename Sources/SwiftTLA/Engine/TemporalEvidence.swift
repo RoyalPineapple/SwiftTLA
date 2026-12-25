@@ -364,7 +364,7 @@ package struct TemporalEvidence {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning, SwiftTLA._HeldFields {
         public typealias State = TemporalEvidence.State
         public typealias Action = TemporalEvidence.Action
         public typealias Configuration = TemporalEvidence.Configuration
@@ -584,19 +584,23 @@ package struct TemporalEvidence {
             return true
         }
         @_documentation(visibility: internal)
-        public static func _heldFormal(_ _model: TemporalEvidence) throws -> SwiftTLA.TLAStateProjection {
-            var sink = SwiftTLA._NativeProjectionCollector()
-            _ = try _heldVisitFormal(_model, into: &sink)
-            return try sink.projection()
-        }
-        private static func _heldVisitFormal<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
-            _ _model: TemporalEvidence, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), _model.decision, TemporalEvidence.Machine._nativeFormalVisit7)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), _model.finished, TemporalEvidence.Machine._nativeFormalVisit8)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), _model.missing, TemporalEvidence.Machine._nativeFormalVisit12)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), _model.request, TemporalEvidence.Machine._nativeFormalVisit17)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), _model.validIdentity, TemporalEvidence.Machine._nativeFormalVisit8)
-            return true
+        public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
+            _ left: TemporalEvidence, _ right: TemporalEvidence, into visitor: inout Visitor) throws {
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), left.decision, right.decision, TemporalEvidence.Machine._nativeFormalVisit7)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), left.finished, right.finished, TemporalEvidence.Machine._nativeFormalVisit8)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.missing, right.missing, TemporalEvidence.Machine._nativeFormalVisit12)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), left.request, right.request, TemporalEvidence.Machine._nativeFormalVisit17)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), left.validIdentity, right.validIdentity, TemporalEvidence.Machine._nativeFormalVisit8)
+            try visitor.setting(left.`traversal`, right.`traversal`)
+            try visitor.setting(left.`viewOmitted`, right.`viewOmitted`)
+            try visitor.setting(left.`fingerprintOmitted`, right.`fingerprintOmitted`)
+            try visitor.setting(left.`hasBoundary`, right.`hasBoundary`)
+            try visitor.setting(left.`boundaryLength`, right.`boundaryLength`)
+            try visitor.setting(left.`hasRetainedSafety`, right.`hasRetainedSafety`)
+            try visitor.setting(left.`retainedLength`, right.`retainedLength`)
+            try visitor.setting(left.`satisfiedOrVacuous`, right.`satisfiedOrVacuous`)
+            try visitor.setting(left.`requiresIdentity`, right.`requiresIdentity`)
+            try visitor.setting(left.`identityAvailable`, right.`identityAvailable`)
         }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
             ["Terminating": .init(file: "TemporalEvidence.swift", line: 100, column: 5, endLine: 100, endColumn: 71, fileID: "SwiftTLA/TemporalEvidence.swift"),
@@ -1508,52 +1512,12 @@ package struct TemporalEvidence {
         Machine._heldApply(_input, on: &self)
     }
 
-    @_documentation(visibility: internal)
-    public struct _SwiftTLAStateKey: Swift.Hashable {
-        let _model: TemporalEvidence
-        public static func == (_lhs: Self, _rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            _lhs._model.`missing` == _rhs._model.`missing`
-            && _lhs._model.`request` == _rhs._model.`request`
-            && _lhs._model.`decision` == _rhs._model.`decision`
-            && _lhs._model.`validIdentity` == _rhs._model.`validIdentity`
-            && _lhs._model.`finished` == _rhs._model.`finished`
-            && _lhs._model.`traversal` == _rhs._model.`traversal`
-            && _lhs._model.`viewOmitted` == _rhs._model.`viewOmitted`
-            && _lhs._model.`fingerprintOmitted` == _rhs._model.`fingerprintOmitted`
-            && _lhs._model.`hasBoundary` == _rhs._model.`hasBoundary`
-            && _lhs._model.`boundaryLength` == _rhs._model.`boundaryLength`
-            && _lhs._model.`hasRetainedSafety` == _rhs._model.`hasRetainedSafety`
-            && _lhs._model.`retainedLength` == _rhs._model.`retainedLength`
-            && _lhs._model.`satisfiedOrVacuous` == _rhs._model.`satisfiedOrVacuous`
-            && _lhs._model.`requiresIdentity` == _rhs._model.`requiresIdentity`
-            && _lhs._model.`identityAvailable` == _rhs._model.`identityAvailable`
-        }
-        public func hash(into _hasher: inout Swift.Hasher) {
-            _hasher.combine(_model.`missing`)
-            _hasher.combine(_model.`request`)
-            _hasher.combine(_model.`decision`)
-            _hasher.combine(_model.`validIdentity`)
-            _hasher.combine(_model.`finished`)
-            _hasher.combine(_model.`traversal`)
-            _hasher.combine(_model.`viewOmitted`)
-            _hasher.combine(_model.`fingerprintOmitted`)
-            _hasher.combine(_model.`hasBoundary`)
-            _hasher.combine(_model.`boundaryLength`)
-            _hasher.combine(_model.`hasRetainedSafety`)
-            _hasher.combine(_model.`retainedLength`)
-            _hasher.combine(_model.`satisfiedOrVacuous`)
-            _hasher.combine(_model.`requiresIdentity`)
-            _hasher.combine(_model.`identityAvailable`)
-        }
-    }
-
-    @_documentation(visibility: internal)
     public var _linkedKey: Swift.AnyHashable {
-        Swift.AnyHashable(_SwiftTLAStateKey(_model: self))
+        Swift.AnyHashable(SwiftTLA._HeldKey<Machine>(self))
     }
 
     public var _linkedFormal: SwiftTLA.TLAValue {
-        SwiftTLA._LinkedFormal.record(try? Machine._heldFormal(self))
+        SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Machine.self, self))
     }
 
     public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable {
@@ -1607,7 +1571,7 @@ package struct TemporalEvidence {
         #else
         let _build = "release"
         #endif
-        return ("4fad6117148288cb28f7df7dd817c2b859cd5d87fa05e35810b8601df990daa6", _build, [])
+        return ("b06f54499221a0af965fe8d46f521ced317847bb258845fd7ed192432e8011bf", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

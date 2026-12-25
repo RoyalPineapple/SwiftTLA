@@ -270,7 +270,7 @@ package struct WitnessSelection {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning, SwiftTLA._HeldFields {
         public typealias State = WitnessSelection.State
         public typealias Action = WitnessSelection.Action
         public typealias Configuration = WitnessSelection.Configuration
@@ -448,17 +448,12 @@ package struct WitnessSelection {
             return true
         }
         @_documentation(visibility: internal)
-        public static func _heldFormal(_ _model: WitnessSelection) throws -> SwiftTLA.TLAStateProjection {
-            var sink = SwiftTLA._NativeProjectionCollector()
-            _ = try _heldVisitFormal(_model, into: &sink)
-            return try sink.projection()
-        }
-        private static func _heldVisitFormal<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
-            _ _model: WitnessSelection, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), _model.considered, WitnessSelection.Machine._nativeFormalVisit2)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), _model.finished, WitnessSelection.Machine._nativeFormalVisit3)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), _model.selected, WitnessSelection.Machine._nativeFormalVisit2)
-            return true
+        public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
+            _ left: WitnessSelection, _ right: WitnessSelection, into visitor: inout Visitor) throws {
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.considered, right.considered, WitnessSelection.Machine._nativeFormalVisit2)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), left.finished, right.finished, WitnessSelection.Machine._nativeFormalVisit3)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), left.selected, right.selected, WitnessSelection.Machine._nativeFormalVisit2)
+            try visitor.setting(left.`keys`, right.`keys`)
         }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
             ["Terminating": .init(file: "WitnessSelection.swift", line: 124, column: 5, endLine: 126, endColumn: 6, fileID: "SwiftTLA/WitnessSelection.swift"),
@@ -1263,30 +1258,12 @@ package struct WitnessSelection {
         Machine._heldApply(_input, on: &self)
     }
 
-    @_documentation(visibility: internal)
-    public struct _SwiftTLAStateKey: Swift.Hashable {
-        let _model: WitnessSelection
-        public static func == (_lhs: Self, _rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            _lhs._model.`considered` == _rhs._model.`considered`
-            && _lhs._model.`selected` == _rhs._model.`selected`
-            && _lhs._model.`finished` == _rhs._model.`finished`
-            && _lhs._model.`keys` == _rhs._model.`keys`
-        }
-        public func hash(into _hasher: inout Swift.Hasher) {
-            _hasher.combine(_model.`considered`)
-            _hasher.combine(_model.`selected`)
-            _hasher.combine(_model.`finished`)
-            _hasher.combine(_model.`keys`)
-        }
-    }
-
-    @_documentation(visibility: internal)
     public var _linkedKey: Swift.AnyHashable {
-        Swift.AnyHashable(_SwiftTLAStateKey(_model: self))
+        Swift.AnyHashable(SwiftTLA._HeldKey<Machine>(self))
     }
 
     public var _linkedFormal: SwiftTLA.TLAValue {
-        SwiftTLA._LinkedFormal.record(try? Machine._heldFormal(self))
+        SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Machine.self, self))
     }
 
     public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable {
@@ -1340,7 +1317,7 @@ package struct WitnessSelection {
         #else
         let _build = "release"
         #endif
-        return ("1c65bf59894174dbcb35e78e126d82675080c5108932436291c325acd37080b9", _build, [])
+        return ("4bbb759af468a59b237e5a6590b12ea41fa2bbd6c2001ad79843150296f92626", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -726,9 +726,6 @@ extension ModelExpansion {
             "case \(turn.offset + 1): \(String(reflecting: turn.element.name.tla ?? turn.element.name.unescapedSwift))"
         }
         let says = declaresOutputs(model)
-        let key = model.as(StructDeclSyntax.self).map {
-            SwiftBackend.stateKeyMembers(of: $0.name.trimmedDescription, storage: Gate.NativeStorage($0, checked: checked), says: says)
-        } ?? []
         let said = says ? """
             public var _said: [_Said] {
                 get { _swiftTLAOutputs._said }
@@ -741,7 +738,7 @@ extension ModelExpansion {
                 set {}
             }
             """
-        var members: [String] = [
+        let members: [String] = [
             "public typealias _Input = Machine.Action",
             "public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType",
             "public typealias _Said = \(says ? "_Outputs.Output" : "Never")",
@@ -775,14 +772,12 @@ extension ModelExpansion {
             public mutating func _apply(_ _input: _Input) -> SwiftTLA.TLAValue.BooleanLiteralType {
                 Machine._heldApply(_input, on: &self)
             }
-            """
-        // What the checker reads to compose the model (`_LinkedComposable`).
-        ]
-        members += key
-        members += [
+            """,
+            // What the checker reads to compose the model (`_LinkedComposable`): the struct is the state.
+            "public var _linkedKey: Swift.AnyHashable { Swift.AnyHashable(SwiftTLA._HeldKey<Machine>(self)) }",
             """
             public var _linkedFormal: SwiftTLA.TLAValue {
-                SwiftTLA._LinkedFormal.record(try? Machine._heldFormal(self)\(positionName))
+                SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Machine.self, self)\(positionName))
             }
             """,
             "public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable { Swift.AnyHashable(_input) }",

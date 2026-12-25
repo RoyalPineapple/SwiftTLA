@@ -385,7 +385,7 @@ package struct CandidateIndex {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning, SwiftTLA._HeldFields {
         public typealias State = CandidateIndex.State
         public typealias Action = CandidateIndex.Action
         public typealias Configuration = CandidateIndex.Configuration
@@ -600,20 +600,17 @@ package struct CandidateIndex {
             return true
         }
         @_documentation(visibility: internal)
-        public static func _heldFormal(_ _model: CandidateIndex) throws -> SwiftTLA.TLAStateProjection {
-            var sink = SwiftTLA._NativeProjectionCollector()
-            _ = try _heldVisitFormal(_model, into: &sink)
-            return try sink.projection()
-        }
-        private static func _heldVisitFormal<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
-            _ _model: CandidateIndex, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), _model.consumed, CandidateIndex.Machine._nativeFormalVisit2)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), _model.kept, CandidateIndex.Machine._nativeFormalVisit3)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), _model.phase, CandidateIndex.Machine._nativeFormalVisit11)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), _model.position, CandidateIndex.Machine._nativeFormalVisit2)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), _model.rebuilding, CandidateIndex.Machine._nativeFormalVisit2)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), _model.slots, CandidateIndex.Machine._nativeFormalVisit3)
-            return true
+        public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
+            _ left: CandidateIndex, _ right: CandidateIndex, into visitor: inout Visitor) throws {
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), left.consumed, right.consumed, CandidateIndex.Machine._nativeFormalVisit2)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), left.kept, right.kept, CandidateIndex.Machine._nativeFormalVisit3)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.phase, right.phase, CandidateIndex.Machine._nativeFormalVisit11)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), left.position, right.position, CandidateIndex.Machine._nativeFormalVisit2)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), left.rebuilding, right.rebuilding, CandidateIndex.Machine._nativeFormalVisit2)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), left.slots, right.slots, CandidateIndex.Machine._nativeFormalVisit3)
+            try visitor.setting(left.`hashes`, right.`hashes`)
+            try visitor.setting(left.`identities`, right.`identities`)
+            try visitor.setting(left.`linearLimit`, right.`linearLimit`)
         }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
             ["Terminating": .init(file: "CandidateIndex.swift", line: 189, column: 5, endLine: 189, endColumn: 77, fileID: "SwiftTLA/CandidateIndex.swift"),
@@ -1753,40 +1750,12 @@ package struct CandidateIndex {
         Machine._heldApply(_input, on: &self)
     }
 
-    @_documentation(visibility: internal)
-    public struct _SwiftTLAStateKey: Swift.Hashable {
-        let _model: CandidateIndex
-        public static func == (_lhs: Self, _rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            _lhs._model.`phase` == _rhs._model.`phase`
-            && _lhs._model.`consumed` == _rhs._model.`consumed`
-            && _lhs._model.`kept` == _rhs._model.`kept`
-            && _lhs._model.`slots` == _rhs._model.`slots`
-            && _lhs._model.`position` == _rhs._model.`position`
-            && _lhs._model.`rebuilding` == _rhs._model.`rebuilding`
-            && _lhs._model.`hashes` == _rhs._model.`hashes`
-            && _lhs._model.`identities` == _rhs._model.`identities`
-            && _lhs._model.`linearLimit` == _rhs._model.`linearLimit`
-        }
-        public func hash(into _hasher: inout Swift.Hasher) {
-            _hasher.combine(_model.`phase`)
-            _hasher.combine(_model.`consumed`)
-            _hasher.combine(_model.`kept`)
-            _hasher.combine(_model.`slots`)
-            _hasher.combine(_model.`position`)
-            _hasher.combine(_model.`rebuilding`)
-            _hasher.combine(_model.`hashes`)
-            _hasher.combine(_model.`identities`)
-            _hasher.combine(_model.`linearLimit`)
-        }
-    }
-
-    @_documentation(visibility: internal)
     public var _linkedKey: Swift.AnyHashable {
-        Swift.AnyHashable(_SwiftTLAStateKey(_model: self))
+        Swift.AnyHashable(SwiftTLA._HeldKey<Machine>(self))
     }
 
     public var _linkedFormal: SwiftTLA.TLAValue {
-        SwiftTLA._LinkedFormal.record(try? Machine._heldFormal(self))
+        SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Machine.self, self))
     }
 
     public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable {
@@ -1840,7 +1809,7 @@ package struct CandidateIndex {
         #else
         let _build = "release"
         #endif
-        return ("ff07100dc10118a29407d997591b143a82643fe7dcd0edbc369078810c6d719b", _build, [])
+        return ("20a348c08b26eae5b197e3812131e2e214c6b9c0bffc092a02f81ed2fc286db8", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -254,7 +254,7 @@ struct GroupJudge {
     /// actions (`_systemRequesting`). A trace names the holder's method that took each output by it.
     var _swiftTLARequester: SwiftTLA.TLAValue.IntegerLiteralType = 0
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning, SwiftTLA._HeldFields {
         public typealias State = GroupJudge.State
         public typealias Action = GroupJudge.Action
         public typealias Configuration = GroupJudge.Configuration
@@ -396,19 +396,20 @@ struct GroupJudge {
             return true
         }
         @_documentation(visibility: internal)
-        public static func _heldFormal(_ _model: GroupJudge) throws -> SwiftTLA.TLAStateProjection {
-            var sink = SwiftTLA._NativeProjectionCollector()
-            _ = try _heldVisitFormal(_model, into: &sink)
-            return try sink.projection()
-        }
-        private static func _heldVisitFormal<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
-            _ _model: GroupJudge, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), _model._swiftTLAOutputs._said.map(type(of: _model._swiftTLAOutputs)._observation)) {
-                try $1.projected(.tuple(try $0.map {
-                            try $0.formalValue
-                        }))
-            }
-            return true
+        public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
+            _ left: GroupJudge, _ right: GroupJudge, into visitor: inout Visitor) throws {
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left._swiftTLAOutputs._said.map(type(of: left._swiftTLAOutputs)._observation), right._swiftTLAOutputs._said.map(type(of: right._swiftTLAOutputs)._observation), {
+                    try $1.projected(.tuple(try $0.map {
+                                try $0.formalValue
+                            }))
+                })
+            try visitor.setting(left.`nodeCount`, right.`nodeCount`)
+            try visitor.setting(left.`offsets`, right.`offsets`)
+            try visitor.setting(left.`targets`, right.`targets`)
+            try visitor.setting(left.`conditionCount`, right.`conditionCount`)
+            try visitor.setting(left.`strong`, right.`strong`)
+            try visitor.setting(left.`takes`, right.`takes`)
+            try visitor.setting(left.`enabled`, right.`enabled`)
         }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
             ["judge": .init(file: "GroupJudge.swift", line: 40, column: 5, endLine: 49, endColumn: 6, fileID: "SwiftTLA/GroupJudge.swift")]
@@ -1059,38 +1060,12 @@ struct GroupJudge {
         Machine._heldApply(_input, on: &self)
     }
 
-    @_documentation(visibility: internal)
-    public struct _SwiftTLAStateKey: Swift.Hashable {
-        let _model: GroupJudge
-        public static func == (_lhs: Self, _rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            _lhs._model.`nodeCount` == _rhs._model.`nodeCount`
-            && _lhs._model.`offsets` == _rhs._model.`offsets`
-            && _lhs._model.`targets` == _rhs._model.`targets`
-            && _lhs._model.`conditionCount` == _rhs._model.`conditionCount`
-            && _lhs._model.`strong` == _rhs._model.`strong`
-            && _lhs._model.`takes` == _rhs._model.`takes`
-            && _lhs._model.`enabled` == _rhs._model.`enabled`
-            && _lhs._model._swiftTLAOutputs._said.map(type(of: _lhs._model._swiftTLAOutputs)._observation) == _rhs._model._swiftTLAOutputs._said.map(type(of: _rhs._model._swiftTLAOutputs)._observation)
-        }
-        public func hash(into _hasher: inout Swift.Hasher) {
-            _hasher.combine(_model.`nodeCount`)
-            _hasher.combine(_model.`offsets`)
-            _hasher.combine(_model.`targets`)
-            _hasher.combine(_model.`conditionCount`)
-            _hasher.combine(_model.`strong`)
-            _hasher.combine(_model.`takes`)
-            _hasher.combine(_model.`enabled`)
-            _hasher.combine(_model._swiftTLAOutputs._said.map(type(of: _model._swiftTLAOutputs)._observation))
-        }
-    }
-
-    @_documentation(visibility: internal)
     public var _linkedKey: Swift.AnyHashable {
-        Swift.AnyHashable(_SwiftTLAStateKey(_model: self))
+        Swift.AnyHashable(SwiftTLA._HeldKey<Machine>(self))
     }
 
     public var _linkedFormal: SwiftTLA.TLAValue {
-        SwiftTLA._LinkedFormal.record(try? Machine._heldFormal(self))
+        SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Machine.self, self))
     }
 
     public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable {
@@ -1154,7 +1129,7 @@ struct GroupJudge {
         #else
         let _build = "release"
         #endif
-        return ("16432e58baedb2f3a421747042e66b5076a38cbcbfaa92b9fefd7897a341ede5", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("6da341a02092aed0ffd7eada29fc90cae9a4359e2afe0ab9f29d1419570005c1", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

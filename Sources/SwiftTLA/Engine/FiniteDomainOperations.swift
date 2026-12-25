@@ -417,7 +417,7 @@ package struct FiniteDomainOperations {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning, SwiftTLA._HeldFields {
         public typealias State = FiniteDomainOperations.State
         public typealias Action = FiniteDomainOperations.Action
         public typealias Configuration = FiniteDomainOperations.Configuration
@@ -627,18 +627,17 @@ package struct FiniteDomainOperations {
             return true
         }
         @_documentation(visibility: internal)
-        public static func _heldFormal(_ _model: FiniteDomainOperations) throws -> SwiftTLA.TLAStateProjection {
-            var sink = SwiftTLA._NativeProjectionCollector()
-            _ = try _heldVisitFormal(_model, into: &sink)
-            return try sink.projection()
-        }
-        private static func _heldVisitFormal<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
-            _ _model: FiniteDomainOperations, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), _model.phase, FiniteDomainOperations.Machine._nativeFormalVisit8)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), _model.picked, FiniteDomainOperations.Machine._nativeFormalVisit10)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), _model.points, FiniteDomainOperations.Machine._nativeFormalVisit12)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), _model.rank, FiniteDomainOperations.Machine._nativeFormalVisit9)
-            return true
+        public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
+            _ left: FiniteDomainOperations, _ right: FiniteDomainOperations, into visitor: inout Visitor) throws {
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.phase, right.phase, FiniteDomainOperations.Machine._nativeFormalVisit8)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), left.picked, right.picked, FiniteDomainOperations.Machine._nativeFormalVisit10)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), left.points, right.points, FiniteDomainOperations.Machine._nativeFormalVisit12)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), left.rank, right.rank, FiniteDomainOperations.Machine._nativeFormalVisit9)
+            try visitor.setting(left.`dimensions`, right.`dimensions`)
+            try visitor.setting(left.`radix`, right.`radix`)
+            try visitor.setting(left.`bound`, right.`bound`)
+            try visitor.setting(left.`requested`, right.`requested`)
+            try visitor.setting(left.`sample`, right.`sample`)
         }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
             ["Terminating": .init(file: "FiniteDomainOperations.swift", line: 151, column: 5, endLine: 151, endColumn: 77, fileID: "SwiftTLA/FiniteDomainOperations.swift"),
@@ -1714,40 +1713,12 @@ package struct FiniteDomainOperations {
         Machine._heldApply(_input, on: &self)
     }
 
-    @_documentation(visibility: internal)
-    public struct _SwiftTLAStateKey: Swift.Hashable {
-        let _model: FiniteDomainOperations
-        public static func == (_lhs: Self, _rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            _lhs._model.`phase` == _rhs._model.`phase`
-            && _lhs._model.`rank` == _rhs._model.`rank`
-            && _lhs._model.`points` == _rhs._model.`points`
-            && _lhs._model.`picked` == _rhs._model.`picked`
-            && _lhs._model.`dimensions` == _rhs._model.`dimensions`
-            && _lhs._model.`radix` == _rhs._model.`radix`
-            && _lhs._model.`bound` == _rhs._model.`bound`
-            && _lhs._model.`requested` == _rhs._model.`requested`
-            && _lhs._model.`sample` == _rhs._model.`sample`
-        }
-        public func hash(into _hasher: inout Swift.Hasher) {
-            _hasher.combine(_model.`phase`)
-            _hasher.combine(_model.`rank`)
-            _hasher.combine(_model.`points`)
-            _hasher.combine(_model.`picked`)
-            _hasher.combine(_model.`dimensions`)
-            _hasher.combine(_model.`radix`)
-            _hasher.combine(_model.`bound`)
-            _hasher.combine(_model.`requested`)
-            _hasher.combine(_model.`sample`)
-        }
-    }
-
-    @_documentation(visibility: internal)
     public var _linkedKey: Swift.AnyHashable {
-        Swift.AnyHashable(_SwiftTLAStateKey(_model: self))
+        Swift.AnyHashable(SwiftTLA._HeldKey<Machine>(self))
     }
 
     public var _linkedFormal: SwiftTLA.TLAValue {
-        SwiftTLA._LinkedFormal.record(try? Machine._heldFormal(self))
+        SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Machine.self, self))
     }
 
     public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable {
@@ -1809,7 +1780,7 @@ package struct FiniteDomainOperations {
         #else
         let _build = "release"
         #endif
-        return ("8812a1a55f3a30c0f8266b0296a274d6e62de44f170ce698ce64ddbbe791d7bf", _build, [])
+        return ("bcfbef4cf573bdf6fef301cae63b2ef544701a66c4aa805e09ae17f8c7e5d1dc", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

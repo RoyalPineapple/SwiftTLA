@@ -237,7 +237,7 @@ package struct PublicActionVerdict {
         }
     }
 
-    public struct Machine: SwiftTLA.PublicDispatchMachine, SwiftTLA.UnconfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.UnconfiguredSystemMemberMachine, SwiftTLA._HeldRunning {
+    public struct Machine: SwiftTLA.PublicDispatchMachine, SwiftTLA.UnconfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.UnconfiguredSystemMemberMachine, SwiftTLA._HeldRunning, SwiftTLA._HeldFields {
         public typealias State = PublicActionVerdict.State
         public typealias Action = PublicActionVerdict.Action
         public enum Property: Hashable, CaseIterable, Sendable {
@@ -409,20 +409,14 @@ package struct PublicActionVerdict {
             return true
         }
         @_documentation(visibility: internal)
-        public static func _heldFormal(_ _model: PublicActionVerdict) throws -> SwiftTLA.TLAStateProjection {
-            var sink = SwiftTLA._NativeProjectionCollector()
-            _ = try _heldVisitFormal(_model, into: &sink)
-            return try sink.projection()
-        }
-        private static func _heldVisitFormal<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
-            _ _model: PublicActionVerdict, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), _model.evaluated, PublicActionVerdict.Machine._nativeFormalVisit2)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), _model.expectedKind, PublicActionVerdict.Machine._nativeFormalVisit9)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), _model.observedKind, PublicActionVerdict.Machine._nativeFormalVisit9)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), _model.payloadMatches, PublicActionVerdict.Machine._nativeFormalVisit2)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), _model.snapshotUnchanged, PublicActionVerdict.Machine._nativeFormalVisit2)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), _model.verdict, PublicActionVerdict.Machine._nativeFormalVisit13)
-            return true
+        public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
+            _ left: PublicActionVerdict, _ right: PublicActionVerdict, into visitor: inout Visitor) throws {
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), left.evaluated, right.evaluated, PublicActionVerdict.Machine._nativeFormalVisit2)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.expectedKind, right.expectedKind, PublicActionVerdict.Machine._nativeFormalVisit9)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), left.observedKind, right.observedKind, PublicActionVerdict.Machine._nativeFormalVisit9)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), left.payloadMatches, right.payloadMatches, PublicActionVerdict.Machine._nativeFormalVisit2)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), left.snapshotUnchanged, right.snapshotUnchanged, PublicActionVerdict.Machine._nativeFormalVisit2)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), left.verdict, right.verdict, PublicActionVerdict.Machine._nativeFormalVisit13)
         }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
             ["Terminating": .init(file: "PublicActionVerdict.swift", line: 66, column: 5, endLine: 68, endColumn: 6, fileID: "SwiftTLA/PublicActionVerdict.swift"),
@@ -1342,34 +1336,12 @@ package struct PublicActionVerdict {
         Machine._heldApply(_input, on: &self)
     }
 
-    @_documentation(visibility: internal)
-    public struct _SwiftTLAStateKey: Swift.Hashable {
-        let _model: PublicActionVerdict
-        public static func == (_lhs: Self, _rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            _lhs._model.`expectedKind` == _rhs._model.`expectedKind`
-            && _lhs._model.`observedKind` == _rhs._model.`observedKind`
-            && _lhs._model.`payloadMatches` == _rhs._model.`payloadMatches`
-            && _lhs._model.`snapshotUnchanged` == _rhs._model.`snapshotUnchanged`
-            && _lhs._model.`evaluated` == _rhs._model.`evaluated`
-            && _lhs._model.`verdict` == _rhs._model.`verdict`
-        }
-        public func hash(into _hasher: inout Swift.Hasher) {
-            _hasher.combine(_model.`expectedKind`)
-            _hasher.combine(_model.`observedKind`)
-            _hasher.combine(_model.`payloadMatches`)
-            _hasher.combine(_model.`snapshotUnchanged`)
-            _hasher.combine(_model.`evaluated`)
-            _hasher.combine(_model.`verdict`)
-        }
-    }
-
-    @_documentation(visibility: internal)
     public var _linkedKey: Swift.AnyHashable {
-        Swift.AnyHashable(_SwiftTLAStateKey(_model: self))
+        Swift.AnyHashable(SwiftTLA._HeldKey<Machine>(self))
     }
 
     public var _linkedFormal: SwiftTLA.TLAValue {
-        SwiftTLA._LinkedFormal.record(try? Machine._heldFormal(self))
+        SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Machine.self, self))
     }
 
     public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable {
@@ -1423,7 +1395,7 @@ package struct PublicActionVerdict {
         #else
         let _build = "release"
         #endif
-        return ("6cd81a64d482e16e79233e3d232184bcd9f3ed7a88bd224832e36315271197be", _build, [])
+        return ("3a3baea73ab2cdbca3b9f0e62903e04344f164ae7236dc7a7868952c5fce564b", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

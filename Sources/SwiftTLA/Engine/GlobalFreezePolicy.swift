@@ -192,7 +192,7 @@ package struct GlobalFreezePolicy {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning, SwiftTLA._HeldFields {
         public typealias State = GlobalFreezePolicy.State
         public typealias Action = GlobalFreezePolicy.Action
         public typealias Configuration = GlobalFreezePolicy.Configuration
@@ -380,17 +380,15 @@ package struct GlobalFreezePolicy {
             return true
         }
         @_documentation(visibility: internal)
-        public static func _heldFormal(_ _model: GlobalFreezePolicy) throws -> SwiftTLA.TLAStateProjection {
-            var sink = SwiftTLA._NativeProjectionCollector()
-            _ = try _heldVisitFormal(_model, into: &sink)
-            return try sink.projection()
-        }
-        private static func _heldVisitFormal<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
-            _ _model: GlobalFreezePolicy, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), _model.admitted, GlobalFreezePolicy.Machine._nativeFormalVisit2)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), _model.finished, GlobalFreezePolicy.Machine._nativeFormalVisit2)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), _model.result, GlobalFreezePolicy.Machine._nativeFormalVisit4)
-            return true
+        public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
+            _ left: GlobalFreezePolicy, _ right: GlobalFreezePolicy, into visitor: inout Visitor) throws {
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.admitted, right.admitted, GlobalFreezePolicy.Machine._nativeFormalVisit2)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), left.finished, right.finished, GlobalFreezePolicy.Machine._nativeFormalVisit2)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), left.result, right.result, GlobalFreezePolicy.Machine._nativeFormalVisit4)
+            try visitor.setting(left.`firstHits`, right.`firstHits`)
+            try visitor.setting(left.`successorLevel`, right.`successorLevel`)
+            try visitor.setting(left.`changed`, right.`changed`)
+            try visitor.setting(left.`containsGoal`, right.`containsGoal`)
         }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
             ["decide": .init(file: "GlobalFreezePolicy.swift", line: 72, column: 5, endLine: 77, endColumn: 6, fileID: "SwiftTLA/GlobalFreezePolicy.swift")]
@@ -1124,36 +1122,12 @@ package struct GlobalFreezePolicy {
         Machine._heldApply(_input, on: &self)
     }
 
-    @_documentation(visibility: internal)
-    public struct _SwiftTLAStateKey: Swift.Hashable {
-        let _model: GlobalFreezePolicy
-        public static func == (_lhs: Self, _rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            _lhs._model.`admitted` == _rhs._model.`admitted`
-            && _lhs._model.`result` == _rhs._model.`result`
-            && _lhs._model.`finished` == _rhs._model.`finished`
-            && _lhs._model.`firstHits` == _rhs._model.`firstHits`
-            && _lhs._model.`successorLevel` == _rhs._model.`successorLevel`
-            && _lhs._model.`changed` == _rhs._model.`changed`
-            && _lhs._model.`containsGoal` == _rhs._model.`containsGoal`
-        }
-        public func hash(into _hasher: inout Swift.Hasher) {
-            _hasher.combine(_model.`admitted`)
-            _hasher.combine(_model.`result`)
-            _hasher.combine(_model.`finished`)
-            _hasher.combine(_model.`firstHits`)
-            _hasher.combine(_model.`successorLevel`)
-            _hasher.combine(_model.`changed`)
-            _hasher.combine(_model.`containsGoal`)
-        }
-    }
-
-    @_documentation(visibility: internal)
     public var _linkedKey: Swift.AnyHashable {
-        Swift.AnyHashable(_SwiftTLAStateKey(_model: self))
+        Swift.AnyHashable(SwiftTLA._HeldKey<Machine>(self))
     }
 
     public var _linkedFormal: SwiftTLA.TLAValue {
-        SwiftTLA._LinkedFormal.record(try? Machine._heldFormal(self))
+        SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Machine.self, self))
     }
 
     public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable {
@@ -1207,7 +1181,7 @@ package struct GlobalFreezePolicy {
         #else
         let _build = "release"
         #endif
-        return ("c98d27a4ef335e76a2d3c7a858fe209fce89c092182d754c52e030d83fc33dfc", _build, [])
+        return ("a2cd039366d7651d0a08ed1bc0e176d1c7787f327dc8a838368acb7edba8e7c1", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

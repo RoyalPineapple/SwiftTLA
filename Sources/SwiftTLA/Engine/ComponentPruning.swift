@@ -357,7 +357,7 @@ package struct ComponentPruning {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning, SwiftTLA._HeldFields {
         public typealias State = ComponentPruning.State
         public typealias Action = ComponentPruning.Action
         public typealias Configuration = ComponentPruning.Configuration
@@ -570,27 +570,22 @@ package struct ComponentPruning {
             return true
         }
         @_documentation(visibility: internal)
-        public static func _heldFormal(_ _model: ComponentPruning) throws -> SwiftTLA.TLAStateProjection {
-            var sink = SwiftTLA._NativeProjectionCollector()
-            _ = try _heldVisitFormal(_model, into: &sink)
-            return try sink.projection()
-        }
-        private static func _heldVisitFormal<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
-            _ _model: ComponentPruning, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), _model.accepted, ComponentPruning.Machine._nativeFormalVisit3)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), _model.budget, ComponentPruning.Machine._nativeFormalVisit5)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), _model.classified, ComponentPruning.Machine._nativeFormalVisit4)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), _model.fairCount, ComponentPruning.Machine._nativeFormalVisit4)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), _model.lastRemaining, ComponentPruning.Machine._nativeFormalVisit4)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), _model.lastVerdict, ComponentPruning.Machine._nativeFormalVisit9)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), _model.partitionCounts, ComponentPruning.Machine._nativeFormalVisit5)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), _model.pending, ComponentPruning.Machine._nativeFormalVisit5)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), _model.phase, ComponentPruning.Machine._nativeFormalVisit14)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), _model.position, ComponentPruning.Machine._nativeFormalVisit5)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), _model.reductionPending, ComponentPruning.Machine._nativeFormalVisit3)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), _model.rejectedCount, ComponentPruning.Machine._nativeFormalVisit4)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), _model.requested, ComponentPruning.Machine._nativeFormalVisit4)
-            return true
+        public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
+            _ left: ComponentPruning, _ right: ComponentPruning, into visitor: inout Visitor) throws {
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), left.accepted, right.accepted, ComponentPruning.Machine._nativeFormalVisit3)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), left.budget, right.budget, ComponentPruning.Machine._nativeFormalVisit5)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), left.classified, right.classified, ComponentPruning.Machine._nativeFormalVisit4)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), left.fairCount, right.fairCount, ComponentPruning.Machine._nativeFormalVisit4)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), left.lastRemaining, right.lastRemaining, ComponentPruning.Machine._nativeFormalVisit4)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), left.lastVerdict, right.lastVerdict, ComponentPruning.Machine._nativeFormalVisit9)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), left.partitionCounts, right.partitionCounts, ComponentPruning.Machine._nativeFormalVisit5)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), left.pending, right.pending, ComponentPruning.Machine._nativeFormalVisit5)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.phase, right.phase, ComponentPruning.Machine._nativeFormalVisit14)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), left.position, right.position, ComponentPruning.Machine._nativeFormalVisit5)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), left.reductionPending, right.reductionPending, ComponentPruning.Machine._nativeFormalVisit3)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), left.rejectedCount, right.rejectedCount, ComponentPruning.Machine._nativeFormalVisit4)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), left.requested, right.requested, ComponentPruning.Machine._nativeFormalVisit4)
+            try visitor.setting(left.`nodeCount`, right.`nodeCount`)
         }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
             ["Terminating": .init(file: "ComponentPruning.swift", line: 130, column: 5, endLine: 130, endColumn: 77, fileID: "SwiftTLA/ComponentPruning.swift"),
@@ -1716,50 +1711,12 @@ package struct ComponentPruning {
         Machine._heldApply(_input, on: &self)
     }
 
-    @_documentation(visibility: internal)
-    public struct _SwiftTLAStateKey: Swift.Hashable {
-        let _model: ComponentPruning
-        public static func == (_lhs: Self, _rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            _lhs._model.`phase` == _rhs._model.`phase`
-            && _lhs._model.`requested` == _rhs._model.`requested`
-            && _lhs._model.`budget` == _rhs._model.`budget`
-            && _lhs._model.`pending` == _rhs._model.`pending`
-            && _lhs._model.`position` == _rhs._model.`position`
-            && _lhs._model.`partitionCounts` == _rhs._model.`partitionCounts`
-            && _lhs._model.`lastVerdict` == _rhs._model.`lastVerdict`
-            && _lhs._model.`lastRemaining` == _rhs._model.`lastRemaining`
-            && _lhs._model.`reductionPending` == _rhs._model.`reductionPending`
-            && _lhs._model.`classified` == _rhs._model.`classified`
-            && _lhs._model.`accepted` == _rhs._model.`accepted`
-            && _lhs._model.`fairCount` == _rhs._model.`fairCount`
-            && _lhs._model.`rejectedCount` == _rhs._model.`rejectedCount`
-            && _lhs._model.`nodeCount` == _rhs._model.`nodeCount`
-        }
-        public func hash(into _hasher: inout Swift.Hasher) {
-            _hasher.combine(_model.`phase`)
-            _hasher.combine(_model.`requested`)
-            _hasher.combine(_model.`budget`)
-            _hasher.combine(_model.`pending`)
-            _hasher.combine(_model.`position`)
-            _hasher.combine(_model.`partitionCounts`)
-            _hasher.combine(_model.`lastVerdict`)
-            _hasher.combine(_model.`lastRemaining`)
-            _hasher.combine(_model.`reductionPending`)
-            _hasher.combine(_model.`classified`)
-            _hasher.combine(_model.`accepted`)
-            _hasher.combine(_model.`fairCount`)
-            _hasher.combine(_model.`rejectedCount`)
-            _hasher.combine(_model.`nodeCount`)
-        }
-    }
-
-    @_documentation(visibility: internal)
     public var _linkedKey: Swift.AnyHashable {
-        Swift.AnyHashable(_SwiftTLAStateKey(_model: self))
+        Swift.AnyHashable(SwiftTLA._HeldKey<Machine>(self))
     }
 
     public var _linkedFormal: SwiftTLA.TLAValue {
-        SwiftTLA._LinkedFormal.record(try? Machine._heldFormal(self))
+        SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Machine.self, self))
     }
 
     public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable {
@@ -1854,7 +1811,7 @@ package struct ComponentPruning {
         #else
         let _build = "release"
         #endif
-        return ("c1c96c87ec034dd9ce0ef61ddaf4a34c97d02c74594ea96a35a8f7582aea965e", _build, [])
+        return ("2e95f156b78aa4fce27cdb7a284450d87fb636a99ca451846c4901b6d79b275a", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

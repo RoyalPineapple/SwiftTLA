@@ -227,7 +227,7 @@ package struct LinkedPartition {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning, SwiftTLA._HeldFields {
         public typealias State = LinkedPartition.State
         public typealias Action = LinkedPartition.Action
         public typealias Configuration = LinkedPartition.Configuration
@@ -398,18 +398,16 @@ package struct LinkedPartition {
             return true
         }
         @_documentation(visibility: internal)
-        public static func _heldFormal(_ _model: LinkedPartition) throws -> SwiftTLA.TLAStateProjection {
-            var sink = SwiftTLA._NativeProjectionCollector()
-            _ = try _heldVisitFormal(_model, into: &sink)
-            return try sink.projection()
-        }
-        private static func _heldVisitFormal<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
-            _ _model: LinkedPartition, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), _model.blocks, LinkedPartition.Machine._nativeFormalVisit7)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), _model.next, LinkedPartition.Machine._nativeFormalVisit7)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), _model.pc, LinkedPartition.Machine._nativeFormalVisit11)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), _model.representatives, LinkedPartition.Machine._nativeFormalVisit17)
-            return true
+        public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
+            _ left: LinkedPartition, _ right: LinkedPartition, into visitor: inout Visitor) throws {
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.blocks, right.blocks, LinkedPartition.Machine._nativeFormalVisit7)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), left.next, right.next, LinkedPartition.Machine._nativeFormalVisit7)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), left.pc, right.pc, LinkedPartition.Machine._nativeFormalVisit11)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), left.representatives, right.representatives, LinkedPartition.Machine._nativeFormalVisit17)
+            try visitor.setting(left.`observations`, right.`observations`)
+            try visitor.setting(left.`offsets`, right.`offsets`)
+            try visitor.setting(left.`labels`, right.`labels`)
+            try visitor.setting(left.`targets`, right.`targets`)
         }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
             ["Terminating": .init(file: "LinkedPartition.swift", line: 79, column: 5, endLine: 81, endColumn: 6, fileID: "SwiftTLA/LinkedPartition.swift"),
@@ -1415,38 +1413,12 @@ package struct LinkedPartition {
         Machine._heldApply(_input, on: &self)
     }
 
-    @_documentation(visibility: internal)
-    public struct _SwiftTLAStateKey: Swift.Hashable {
-        let _model: LinkedPartition
-        public static func == (_lhs: Self, _rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            _lhs._model.`blocks` == _rhs._model.`blocks`
-            && _lhs._model.`next` == _rhs._model.`next`
-            && _lhs._model.`representatives` == _rhs._model.`representatives`
-            && _lhs._model.`pc` == _rhs._model.`pc`
-            && _lhs._model.`observations` == _rhs._model.`observations`
-            && _lhs._model.`offsets` == _rhs._model.`offsets`
-            && _lhs._model.`labels` == _rhs._model.`labels`
-            && _lhs._model.`targets` == _rhs._model.`targets`
-        }
-        public func hash(into _hasher: inout Swift.Hasher) {
-            _hasher.combine(_model.`blocks`)
-            _hasher.combine(_model.`next`)
-            _hasher.combine(_model.`representatives`)
-            _hasher.combine(_model.`pc`)
-            _hasher.combine(_model.`observations`)
-            _hasher.combine(_model.`offsets`)
-            _hasher.combine(_model.`labels`)
-            _hasher.combine(_model.`targets`)
-        }
-    }
-
-    @_documentation(visibility: internal)
     public var _linkedKey: Swift.AnyHashable {
-        Swift.AnyHashable(_SwiftTLAStateKey(_model: self))
+        Swift.AnyHashable(SwiftTLA._HeldKey<Machine>(self))
     }
 
     public var _linkedFormal: SwiftTLA.TLAValue {
-        SwiftTLA._LinkedFormal.record(try? Machine._heldFormal(self))
+        SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Machine.self, self))
     }
 
     public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable {
@@ -1511,7 +1483,7 @@ package struct LinkedPartition {
         #else
         let _build = "release"
         #endif
-        return ("cb65ac6695c08711e4fb2c5a1bce59136b1186eb208a6040588fe0afe5d8f65f", _build, [])
+        return ("240dc3aff0c5f52e472b1e01906e460eceb60b2363c78abc9a50f76eb11d1599", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

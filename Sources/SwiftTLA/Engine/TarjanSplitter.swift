@@ -426,7 +426,7 @@ struct TarjanSplitter {
         try SwiftTLA._when(_swiftTLAPosition == .finished, "The process has not finished")
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning, SwiftTLA._HeldFields {
         public typealias State = TarjanSplitter.State
         public typealias Action = TarjanSplitter.Action
         public typealias Configuration = TarjanSplitter.Configuration
@@ -671,34 +671,31 @@ struct TarjanSplitter {
             return true
         }
         @_documentation(visibility: internal)
-        public static func _heldFormal(_ _model: TarjanSplitter) throws -> SwiftTLA.TLAStateProjection {
-            var sink = SwiftTLA._NativeProjectionCollector()
-            _ = try _heldVisitFormal(_model, into: &sink)
-            return try sink.projection()
-        }
-        private static func _heldVisitFormal<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
-            _ _model: TarjanSplitter, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), _model.asked, TarjanSplitter.Machine._nativeFormalVisit3)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), _model.base, TarjanSplitter.Machine._nativeFormalVisit4)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 13), _model.groups, TarjanSplitter.Machine._nativeFormalVisit6)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), _model.height, TarjanSplitter.Machine._nativeFormalVisit4)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), _model.index, TarjanSplitter.Machine._nativeFormalVisit7)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), _model.lowlink, TarjanSplitter.Machine._nativeFormalVisit7)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), _model.next, TarjanSplitter.Machine._nativeFormalVisit7)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), _model.nodes, TarjanSplitter.Machine._nativeFormalVisit5)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), _model.order, TarjanSplitter.Machine._nativeFormalVisit7)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), _model.path, TarjanSplitter.Machine._nativeFormalVisit7)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 15), Self._authoredLocation(_model._swiftTLAPosition), TarjanSplitter.Machine._nativeFormalVisit14)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), _model.reached, TarjanSplitter.Machine._nativeFormalVisit4)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 14), _model._swiftTLAOutputs._said.map(type(of: _model._swiftTLAOutputs)._observation)) {
-                try $1.projected(.tuple(try $0.map {
-                            try $0.formalValue
-                        }))
-            }
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), _model.slot, TarjanSplitter.Machine._nativeFormalVisit7)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), _model.stack, TarjanSplitter.Machine._nativeFormalVisit7)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), _model.tried, TarjanSplitter.Machine._nativeFormalVisit4)
-            return true
+        public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
+            _ left: TarjanSplitter, _ right: TarjanSplitter, into visitor: inout Visitor) throws {
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.asked, right.asked, TarjanSplitter.Machine._nativeFormalVisit3)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), left.base, right.base, TarjanSplitter.Machine._nativeFormalVisit4)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 13), left.groups, right.groups, TarjanSplitter.Machine._nativeFormalVisit6)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), left.height, right.height, TarjanSplitter.Machine._nativeFormalVisit4)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), left.index, right.index, TarjanSplitter.Machine._nativeFormalVisit7)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), left.lowlink, right.lowlink, TarjanSplitter.Machine._nativeFormalVisit7)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), left.next, right.next, TarjanSplitter.Machine._nativeFormalVisit7)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), left.nodes, right.nodes, TarjanSplitter.Machine._nativeFormalVisit5)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), left.order, right.order, TarjanSplitter.Machine._nativeFormalVisit7)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), left.path, right.path, TarjanSplitter.Machine._nativeFormalVisit7)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 15), Self._authoredLocation(left._swiftTLAPosition), Self._authoredLocation(right._swiftTLAPosition), TarjanSplitter.Machine._nativeFormalVisit14)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), left.reached, right.reached, TarjanSplitter.Machine._nativeFormalVisit4)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 14), left._swiftTLAOutputs._said.map(type(of: left._swiftTLAOutputs)._observation), right._swiftTLAOutputs._said.map(type(of: right._swiftTLAOutputs)._observation), {
+                    try $1.projected(.tuple(try $0.map {
+                                try $0.formalValue
+                            }))
+                })
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), left.slot, right.slot, TarjanSplitter.Machine._nativeFormalVisit7)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), left.stack, right.stack, TarjanSplitter.Machine._nativeFormalVisit7)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), left.tried, right.tried, TarjanSplitter.Machine._nativeFormalVisit4)
+            try visitor.setting(left.`nodeCount`, right.`nodeCount`)
+            try visitor.setting(left.`offsets`, right.`offsets`)
+            try visitor.setting(left.`targets`, right.`targets`)
         }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
             ["answer": .init(file: "TarjanSplitter.swift", line: 119, column: 5, endLine: 122, endColumn: 6, fileID: "SwiftTLA/TarjanSplitter.swift"),
@@ -2113,60 +2110,12 @@ struct TarjanSplitter {
         Machine._heldApply(_input, on: &self)
     }
 
-    @_documentation(visibility: internal)
-    public struct _SwiftTLAStateKey: Swift.Hashable {
-        let _model: TarjanSplitter
-        public static func == (_lhs: Self, _rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            _lhs._model.`asked` == _rhs._model.`asked`
-            && _lhs._model.`nodes` == _rhs._model.`nodes`
-            && _lhs._model.`index` == _rhs._model.`index`
-            && _lhs._model.`lowlink` == _rhs._model.`lowlink`
-            && _lhs._model.`next` == _rhs._model.`next`
-            && _lhs._model.`slot` == _rhs._model.`slot`
-            && _lhs._model.`reached` == _rhs._model.`reached`
-            && _lhs._model.`base` == _rhs._model.`base`
-            && _lhs._model.`order` == _rhs._model.`order`
-            && _lhs._model.`tried` == _rhs._model.`tried`
-            && _lhs._model.`stack` == _rhs._model.`stack`
-            && _lhs._model.`height` == _rhs._model.`height`
-            && _lhs._model.`path` == _rhs._model.`path`
-            && _lhs._model.`groups` == _rhs._model.`groups`
-            && _lhs._model.`nodeCount` == _rhs._model.`nodeCount`
-            && _lhs._model.`offsets` == _rhs._model.`offsets`
-            && _lhs._model.`targets` == _rhs._model.`targets`
-            && _lhs._model._swiftTLAPosition == _rhs._model._swiftTLAPosition
-            && _lhs._model._swiftTLAOutputs._said.map(type(of: _lhs._model._swiftTLAOutputs)._observation) == _rhs._model._swiftTLAOutputs._said.map(type(of: _rhs._model._swiftTLAOutputs)._observation)
-        }
-        public func hash(into _hasher: inout Swift.Hasher) {
-            _hasher.combine(_model.`asked`)
-            _hasher.combine(_model.`nodes`)
-            _hasher.combine(_model.`index`)
-            _hasher.combine(_model.`lowlink`)
-            _hasher.combine(_model.`next`)
-            _hasher.combine(_model.`slot`)
-            _hasher.combine(_model.`reached`)
-            _hasher.combine(_model.`base`)
-            _hasher.combine(_model.`order`)
-            _hasher.combine(_model.`tried`)
-            _hasher.combine(_model.`stack`)
-            _hasher.combine(_model.`height`)
-            _hasher.combine(_model.`path`)
-            _hasher.combine(_model.`groups`)
-            _hasher.combine(_model.`nodeCount`)
-            _hasher.combine(_model.`offsets`)
-            _hasher.combine(_model.`targets`)
-            _hasher.combine(_model._swiftTLAPosition)
-            _hasher.combine(_model._swiftTLAOutputs._said.map(type(of: _model._swiftTLAOutputs)._observation))
-        }
-    }
-
-    @_documentation(visibility: internal)
     public var _linkedKey: Swift.AnyHashable {
-        Swift.AnyHashable(_SwiftTLAStateKey(_model: self))
+        Swift.AnyHashable(SwiftTLA._HeldKey<Machine>(self))
     }
 
     public var _linkedFormal: SwiftTLA.TLAValue {
-        SwiftTLA._LinkedFormal.record(try? Machine._heldFormal(self), position: "position")
+        SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Machine.self, self), position: "position")
     }
 
     public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable {
@@ -2258,7 +2207,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("722ca39af5cb6d20299101f5f9557bd1d9fff199c7b4c338d2a04eacb59bfb72", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("135476498b1968646299d309c341aa0e5337e61894b5516f3dddc14cd90e9cd5", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

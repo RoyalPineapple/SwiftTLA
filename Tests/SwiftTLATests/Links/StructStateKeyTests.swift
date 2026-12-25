@@ -21,7 +21,7 @@ struct StructStateKeyTests {
         var lamps = Model()
         for step in 0..<4 {
             let machine = Model.Machine._heldMachine(lamps)
-            #expect(try Model.Machine._heldFormal(lamps) == machine.formalProjection(of: machine.snapshot))
+            #expect(try SwiftTLA._heldFormal(Model.Machine.self, lamps) == machine.formalProjection(of: machine.snapshot))
             if step.isMultiple(of: 2) { _ = lamps._apply(.flipHall) } else { _ = lamps._apply(.flipPorch) }
         }
     }

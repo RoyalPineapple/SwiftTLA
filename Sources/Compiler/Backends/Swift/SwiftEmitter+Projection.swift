@@ -55,7 +55,7 @@ extension SwiftEmitter {
             }
             """)
         }
-        return [table, projection, walk] + (try heldFormalDeclaration(fields))
+        return [table, projection, walk] + (try heldFieldsDeclaration(fields))
     }
 
     /// Each field's visit of the projection sink, in the projection's canonical order: the UTF-8 order of the formal
@@ -75,34 +75,36 @@ extension SwiftEmitter {
         }
     }
 
-    /// The export of the author's struct, read from the struct itself: the one runtime and the composed checker hold
-    /// only the struct, so the export reads it with no machine between. Only a model whose struct holds every field
-    /// (`heldStored`) has one.
-    private func heldFormalDeclaration(
+    /// Every field of the author's struct, listed once (`_HeldFields`): each field the export writes, at its formal
+    /// name, read from the struct, then each setting. The library builds the state's identity, its hash and its export
+    /// from this one list, so the struct is the state. Only a model whose struct holds every field (`heldStored`) has
+    /// one.
+    private func heldFieldsDeclaration(
         _ fields: [(formalName: String, id: VariableID, type: CompiledValueType)]
     ) throws -> [DeclSyntax] {
         guard model.isSystemMember, heldStored() != nil else { return [] }
         let counter = authoredProcesses.count == 1 ? counter(of: 0)?.id : nil
-        let visits = try formalVisits(fields) { id in
-            if let field = stateMemberNames[id] { return try nativeStateValue(id, from: "_model.\(field)") }
-            if id == counter { return "Self._authoredLocation(_model._swiftTLAPosition)" }
-            return model.effectsType == nil ? "[SwiftTLA.TransitionEffectObservation]()"
-                : "_model._swiftTLAOutputs._said.map(type(of: _model._swiftTLAOutputs)._observation)"
+        func read(_ id: VariableID, _ model: String) throws -> String {
+            if let field = stateMemberNames[id] { return try nativeStateValue(id, from: "\(model).\(field)") }
+            if id == counter { return "Self._authoredLocation(\(model)._swiftTLAPosition)" }
+            return self.model.effectsType == nil ? "[SwiftTLA.TransitionEffectObservation]()"
+                : "\(model)._swiftTLAOutputs._said.map(type(of: \(model)._swiftTLAOutputs)._observation)"
         }
-        var sinkType = "__SwiftTLAProjectionSink"
-        while fields.contains(where: { field in (try? swiftType(field.type))?.contains(sinkType) ?? false }) { sinkType += "_" }
+        let order = fields.indices.sorted { fields[$0].formalName.utf8.lexicographicallyPrecedes(fields[$1].formalName.utf8) }
+        let visits = try order.map { index in
+            let field = fields[index]
+            let token = "SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: \(index))"
+            let write = program.layout.variables[field.id.ordinal].declaration.name == TransitionEffectCall.root
+                ? "{ try $1.projected(.tuple(try $0.map { try $0.formalValue })) }" : try formalVisit(field.type)
+            return "try visitor.field(\(token), \(try read(field.id, "left")), \(try read(field.id, "right")), \(write))"
+        } + program.layout.parameters.map {
+            "try visitor.setting(left.`\($0.reference.name)`, right.`\($0.reference.name)`)"
+        }
         return [DeclSyntax(stringLiteral: """
         @_documentation(visibility: internal)
-        public static func _heldFormal(_ _model: \(model.typeName)) throws -> SwiftTLA.TLAStateProjection {
-            var sink = SwiftTLA._NativeProjectionCollector()
-            _ = try _heldVisitFormal(_model, into: &sink)
-            return try sink.projection()
-        }
-        """), DeclSyntax(stringLiteral: """
-        private static func _heldVisitFormal<\(sinkType): SwiftTLA._NativeProjectionSink>(
-            _ _model: \(model.typeName), into sink: inout \(sinkType)) throws -> \(nativeBoolType) {
+        public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
+            _ left: \(model.typeName), _ right: \(model.typeName), into visitor: inout Visitor) throws {
             \(visits.joined(separator: "\n"))
-            return true
         }
         """)]
     }

@@ -658,7 +658,7 @@ package struct RefinementSearch {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning, SwiftTLA._HeldFields {
         public typealias State = RefinementSearch.State
         public typealias Action = RefinementSearch.Action
         public typealias Configuration = RefinementSearch.Configuration
@@ -994,26 +994,27 @@ package struct RefinementSearch {
             return true
         }
         @_documentation(visibility: internal)
-        public static func _heldFormal(_ _model: RefinementSearch) throws -> SwiftTLA.TLAStateProjection {
-            var sink = SwiftTLA._NativeProjectionCollector()
-            _ = try _heldVisitFormal(_model, into: &sink)
-            return try sink.projection()
-        }
-        private static func _heldVisitFormal<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
-            _ _model: RefinementSearch, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), _model.approvedConditions, RefinementSearch.Machine._nativeFormalVisit5)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), _model.approvedEdges, RefinementSearch.Machine._nativeFormalVisit5)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), _model.approvedProbes, RefinementSearch.Machine._nativeFormalVisit5)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), _model.behaviorAnswer, RefinementSearch.Machine._nativeFormalVisit5)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), _model.condition, RefinementSearch.Machine._nativeFormalVisit5)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), _model.edge, RefinementSearch.Machine._nativeFormalVisit5)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), _model.initial, RefinementSearch.Machine._nativeFormalVisit5)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), _model.phase, RefinementSearch.Machine._nativeFormalVisit12)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), _model.rejectedCondition, RefinementSearch.Machine._nativeFormalVisit5)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), _model.rejectedEdge, RefinementSearch.Machine._nativeFormalVisit5)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), _model.source, RefinementSearch.Machine._nativeFormalVisit5)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), _model.verdict, RefinementSearch.Machine._nativeFormalVisit23)
-            return true
+        public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
+            _ left: RefinementSearch, _ right: RefinementSearch, into visitor: inout Visitor) throws {
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), left.approvedConditions, right.approvedConditions, RefinementSearch.Machine._nativeFormalVisit5)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), left.approvedEdges, right.approvedEdges, RefinementSearch.Machine._nativeFormalVisit5)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), left.approvedProbes, right.approvedProbes, RefinementSearch.Machine._nativeFormalVisit5)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), left.behaviorAnswer, right.behaviorAnswer, RefinementSearch.Machine._nativeFormalVisit5)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), left.condition, right.condition, RefinementSearch.Machine._nativeFormalVisit5)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), left.edge, right.edge, RefinementSearch.Machine._nativeFormalVisit5)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), left.initial, right.initial, RefinementSearch.Machine._nativeFormalVisit5)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.phase, right.phase, RefinementSearch.Machine._nativeFormalVisit12)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), left.rejectedCondition, right.rejectedCondition, RefinementSearch.Machine._nativeFormalVisit5)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), left.rejectedEdge, right.rejectedEdge, RefinementSearch.Machine._nativeFormalVisit5)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), left.source, right.source, RefinementSearch.Machine._nativeFormalVisit5)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), left.verdict, right.verdict, RefinementSearch.Machine._nativeFormalVisit23)
+            try visitor.setting(left.`initialAllowed`, right.`initialAllowed`)
+            try visitor.setting(left.`offsets`, right.`offsets`)
+            try visitor.setting(left.`targets`, right.`targets`)
+            try visitor.setting(left.`projections`, right.`projections`)
+            try visitor.setting(left.`fairnessCount`, right.`fairnessCount`)
+            try visitor.setting(left.`scope`, right.`scope`)
+            try visitor.setting(left.`fairnessUnavailable`, right.`fairnessUnavailable`)
         }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
             ["Terminating": .init(file: "RefinementSearch.swift", line: 212, column: 5, endLine: 214, endColumn: 6, fileID: "SwiftTLA/RefinementSearch.swift"),
@@ -2548,60 +2549,12 @@ package struct RefinementSearch {
         Machine._heldApply(_input, on: &self)
     }
 
-    @_documentation(visibility: internal)
-    public struct _SwiftTLAStateKey: Swift.Hashable {
-        let _model: RefinementSearch
-        public static func == (_lhs: Self, _rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            _lhs._model.`phase` == _rhs._model.`phase`
-            && _lhs._model.`verdict` == _rhs._model.`verdict`
-            && _lhs._model.`initial` == _rhs._model.`initial`
-            && _lhs._model.`source` == _rhs._model.`source`
-            && _lhs._model.`edge` == _rhs._model.`edge`
-            && _lhs._model.`condition` == _rhs._model.`condition`
-            && _lhs._model.`approvedEdges` == _rhs._model.`approvedEdges`
-            && _lhs._model.`approvedConditions` == _rhs._model.`approvedConditions`
-            && _lhs._model.`approvedProbes` == _rhs._model.`approvedProbes`
-            && _lhs._model.`rejectedEdge` == _rhs._model.`rejectedEdge`
-            && _lhs._model.`rejectedCondition` == _rhs._model.`rejectedCondition`
-            && _lhs._model.`behaviorAnswer` == _rhs._model.`behaviorAnswer`
-            && _lhs._model.`initialAllowed` == _rhs._model.`initialAllowed`
-            && _lhs._model.`offsets` == _rhs._model.`offsets`
-            && _lhs._model.`targets` == _rhs._model.`targets`
-            && _lhs._model.`projections` == _rhs._model.`projections`
-            && _lhs._model.`fairnessCount` == _rhs._model.`fairnessCount`
-            && _lhs._model.`scope` == _rhs._model.`scope`
-            && _lhs._model.`fairnessUnavailable` == _rhs._model.`fairnessUnavailable`
-        }
-        public func hash(into _hasher: inout Swift.Hasher) {
-            _hasher.combine(_model.`phase`)
-            _hasher.combine(_model.`verdict`)
-            _hasher.combine(_model.`initial`)
-            _hasher.combine(_model.`source`)
-            _hasher.combine(_model.`edge`)
-            _hasher.combine(_model.`condition`)
-            _hasher.combine(_model.`approvedEdges`)
-            _hasher.combine(_model.`approvedConditions`)
-            _hasher.combine(_model.`approvedProbes`)
-            _hasher.combine(_model.`rejectedEdge`)
-            _hasher.combine(_model.`rejectedCondition`)
-            _hasher.combine(_model.`behaviorAnswer`)
-            _hasher.combine(_model.`initialAllowed`)
-            _hasher.combine(_model.`offsets`)
-            _hasher.combine(_model.`targets`)
-            _hasher.combine(_model.`projections`)
-            _hasher.combine(_model.`fairnessCount`)
-            _hasher.combine(_model.`scope`)
-            _hasher.combine(_model.`fairnessUnavailable`)
-        }
-    }
-
-    @_documentation(visibility: internal)
     public var _linkedKey: Swift.AnyHashable {
-        Swift.AnyHashable(_SwiftTLAStateKey(_model: self))
+        Swift.AnyHashable(SwiftTLA._HeldKey<Machine>(self))
     }
 
     public var _linkedFormal: SwiftTLA.TLAValue {
-        SwiftTLA._LinkedFormal.record(try? Machine._heldFormal(self))
+        SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Machine.self, self))
     }
 
     public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable {
@@ -2655,7 +2608,7 @@ package struct RefinementSearch {
         #else
         let _build = "release"
         #endif
-        return ("5615341b67234e5ccd67de3b569a7efd3a50f713abd4b06a216511eda2c9ece1", _build, [])
+        return ("de363e26b3f907016b18b887920979629854c55fe6fe50b51d6257638cb26a87", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
