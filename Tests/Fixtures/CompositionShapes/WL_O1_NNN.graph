@@ -1,4 +1,0 @@
-heard=FALSE,p=[heard|->FALSE,sent|->FALSE,m|->[rung|->FALSE]],p_inbox=<<>>,p_outbox=<<>>,sent=FALSE
-heard=FALSE,p=[heard|->FALSE,sent|->FALSE,m|->[rung|->FALSE]],p_inbox=<<>>,p_outbox=<<>>,sent=FALSE -ring-> heard=FALSE,p=[heard|->FALSE,sent|->FALSE,m|->[rung|->FALSE]],p_inbox=<<[ring|-><<>>]>>,p_outbox=<<>>,sent=TRUE
-heard=FALSE,p=[heard|->FALSE,sent|->FALSE,m|->[rung|->FALSE]],p_inbox=<<[ring|-><<>>]>>,p_outbox=<<>>,sent=TRUE -p_receive-> heard=FALSE,p=[heard|->TRUE,sent|->TRUE,m|->[rung|->TRUE]],p_inbox=<<>>,p_outbox=<<[heard|-><<>>]>>,sent=TRUE
-heard=FALSE,p=[heard|->TRUE,sent|->TRUE,m|->[rung|->TRUE]],p_inbox=<<>>,p_outbox=<<[heard|-><<>>]>>,sent=TRUE -parentSaid-> heard=TRUE,p=[heard|->TRUE,sent|->TRUE,m|->[rung|->TRUE]],p_inbox=<<>>,p_outbox=<<>>,sent=TRUE

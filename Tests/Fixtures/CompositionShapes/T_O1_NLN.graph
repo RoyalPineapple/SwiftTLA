@@ -1,4 +1,0 @@
-heard=FALSE,m=[rung|->FALSE,innerHeard|->FALSE,inner|->[rang|->FALSE],inner_outbox|-><<>>,inner_inbox|-><<>>],sent=FALSE
-heard=FALSE,m=[rung|->FALSE,innerHeard|->FALSE,inner|->[rang|->FALSE],inner_outbox|-><<>>,inner_inbox|-><<>>],sent=FALSE -ring-> heard=FALSE,m=[rung|->TRUE,innerHeard|->FALSE,inner|->[rang|->FALSE],inner_outbox|-><<>>,inner_inbox|-><<[ring|-><<>>]>>],sent=TRUE
-heard=FALSE,m=[rung|->TRUE,innerHeard|->FALSE,inner|->[rang|->FALSE],inner_outbox|-><<>>,inner_inbox|-><<[ring|-><<>>]>>],sent=TRUE -m_inner_receive-> heard=FALSE,m=[rung|->TRUE,innerHeard|->FALSE,inner|->[rang|->TRUE],inner_outbox|-><<[rang|-><<>>]>>,inner_inbox|-><<>>],sent=TRUE
-heard=FALSE,m=[rung|->TRUE,innerHeard|->FALSE,inner|->[rang|->TRUE],inner_outbox|-><<[rang|-><<>>]>>,inner_inbox|-><<>>],sent=TRUE -m_innerSaid-> heard=TRUE,m=[rung|->TRUE,innerHeard|->TRUE,inner|->[rang|->TRUE],inner_outbox|-><<>>,inner_inbox|-><<>>],sent=TRUE

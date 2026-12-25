@@ -1,3 +1,0 @@
-heard=FALSE,m=[rung|->FALSE,position|->"finish"],sent=FALSE
-heard=FALSE,m=[rung|->FALSE,position|->"finish"],sent=FALSE -ring-> heard=FALSE,m=[rung|->TRUE,position|->"finish"],sent=TRUE
-heard=FALSE,m=[rung|->TRUE,position|->"finish"],sent=TRUE -m_finish-> heard=TRUE,m=[rung|->TRUE,position|->"Done"],sent=TRUE

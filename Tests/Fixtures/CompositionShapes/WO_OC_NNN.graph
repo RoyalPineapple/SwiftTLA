@@ -1,5 +1,0 @@
-heard=FALSE,p=[heard|->{},ms|-><<>>],sentIDs={}
-heard=FALSE,p=[heard|->{},ms|-><<>>],sentIDs={} -add-> heard=TRUE,p=[heard|->{M_NNN1},ms|->(M_NNN1:>[rung|->TRUE])],sentIDs={M_NNN1}
-heard=FALSE,p=[heard|->{},ms|-><<>>],sentIDs={} -add-> heard=TRUE,p=[heard|->{M_NNN2},ms|->(M_NNN2:>[rung|->TRUE])],sentIDs={M_NNN2}
-heard=TRUE,p=[heard|->{M_NNN1},ms|->(M_NNN1:>[rung|->TRUE])],sentIDs={M_NNN1} -add-> heard=TRUE,p=[heard|->{M_NNN1,M_NNN2},ms|->(M_NNN1:>[rung|->TRUE]@@M_NNN2:>[rung|->TRUE])],sentIDs={M_NNN1,M_NNN2}
-heard=TRUE,p=[heard|->{M_NNN2},ms|->(M_NNN2:>[rung|->TRUE])],sentIDs={M_NNN2} -add-> heard=TRUE,p=[heard|->{M_NNN1,M_NNN2},ms|->(M_NNN1:>[rung|->TRUE]@@M_NNN2:>[rung|->TRUE])],sentIDs={M_NNN1,M_NNN2}

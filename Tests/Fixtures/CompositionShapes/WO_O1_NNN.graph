@@ -1,2 +1,0 @@
-heard=FALSE,p=[heard|->FALSE,sent|->FALSE,m|->[rung|->FALSE]],sent=FALSE
-heard=FALSE,p=[heard|->FALSE,sent|->FALSE,m|->[rung|->FALSE]],sent=FALSE -ring-> heard=TRUE,p=[heard|->TRUE,sent|->TRUE,m|->[rung|->TRUE]],sent=TRUE

@@ -1,9 +1,0 @@
-heard=FALSE,p=[heard|->{},ms|->(M_PNN1:>[position|->"finish",rung|->TRUE])],sentIDs={M_PNN1} -p_ms_finish-> heard=TRUE,p=[heard|->{M_PNN1},ms|->(M_PNN1:>[position|->"Done",rung|->TRUE])],sentIDs={M_PNN1}
-heard=FALSE,p=[heard|->{},ms|->(M_PNN2:>[position|->"finish",rung|->TRUE])],sentIDs={M_PNN2} -p_ms_finish-> heard=TRUE,p=[heard|->{M_PNN2},ms|->(M_PNN2:>[position|->"Done",rung|->TRUE])],sentIDs={M_PNN2}
-heard=FALSE,p=[heard|->{},ms|-><<>>],sentIDs={}
-heard=FALSE,p=[heard|->{},ms|-><<>>],sentIDs={} -add-> heard=FALSE,p=[heard|->{},ms|->(M_PNN1:>[position|->"finish",rung|->TRUE])],sentIDs={M_PNN1}
-heard=FALSE,p=[heard|->{},ms|-><<>>],sentIDs={} -add-> heard=FALSE,p=[heard|->{},ms|->(M_PNN2:>[position|->"finish",rung|->TRUE])],sentIDs={M_PNN2}
-heard=TRUE,p=[heard|->{M_PNN1},ms|->(M_PNN1:>[position|->"Done",rung|->TRUE])],sentIDs={M_PNN1} -add-> heard=TRUE,p=[heard|->{M_PNN1},ms|->(M_PNN1:>[position|->"Done",rung|->TRUE]@@M_PNN2:>[position|->"finish",rung|->TRUE])],sentIDs={M_PNN1,M_PNN2}
-heard=TRUE,p=[heard|->{M_PNN1},ms|->(M_PNN1:>[position|->"Done",rung|->TRUE]@@M_PNN2:>[position|->"finish",rung|->TRUE])],sentIDs={M_PNN1,M_PNN2} -p_ms_finish-> heard=TRUE,p=[heard|->{M_PNN1,M_PNN2},ms|->(M_PNN1:>[position|->"Done",rung|->TRUE]@@M_PNN2:>[position|->"Done",rung|->TRUE])],sentIDs={M_PNN1,M_PNN2}
-heard=TRUE,p=[heard|->{M_PNN2},ms|->(M_PNN1:>[position|->"finish",rung|->TRUE]@@M_PNN2:>[position|->"Done",rung|->TRUE])],sentIDs={M_PNN1,M_PNN2} -p_ms_finish-> heard=TRUE,p=[heard|->{M_PNN1,M_PNN2},ms|->(M_PNN1:>[position|->"Done",rung|->TRUE]@@M_PNN2:>[position|->"Done",rung|->TRUE])],sentIDs={M_PNN1,M_PNN2}
-heard=TRUE,p=[heard|->{M_PNN2},ms|->(M_PNN2:>[position|->"Done",rung|->TRUE])],sentIDs={M_PNN2} -add-> heard=TRUE,p=[heard|->{M_PNN2},ms|->(M_PNN1:>[position|->"finish",rung|->TRUE]@@M_PNN2:>[position|->"Done",rung|->TRUE])],sentIDs={M_PNN1,M_PNN2}

@@ -1,5 +1,0 @@
-heard=FALSE,m=[rung|->FALSE,position|->"finish"],m_inbox=<<>>,m_outbox=<<>>,sent=FALSE
-heard=FALSE,m=[rung|->FALSE,position|->"finish"],m_inbox=<<>>,m_outbox=<<>>,sent=FALSE -ring-> heard=FALSE,m=[rung|->FALSE,position|->"finish"],m_inbox=<<[ring|-><<>>]>>,m_outbox=<<>>,sent=TRUE
-heard=FALSE,m=[rung|->FALSE,position|->"finish"],m_inbox=<<[ring|-><<>>]>>,m_outbox=<<>>,sent=TRUE -m_receive-> heard=FALSE,m=[rung|->TRUE,position|->"finish"],m_inbox=<<>>,m_outbox=<<>>,sent=TRUE
-heard=FALSE,m=[rung|->TRUE,position|->"Done"],m_inbox=<<>>,m_outbox=<<[done|-><<>>]>>,sent=TRUE -memberSaid-> heard=TRUE,m=[rung|->TRUE,position|->"Done"],m_inbox=<<>>,m_outbox=<<>>,sent=TRUE
-heard=FALSE,m=[rung|->TRUE,position|->"finish"],m_inbox=<<>>,m_outbox=<<>>,sent=TRUE -m_finish-> heard=FALSE,m=[rung|->TRUE,position|->"Done"],m_inbox=<<>>,m_outbox=<<[done|-><<>>]>>,sent=TRUE
