@@ -196,7 +196,7 @@ public struct _LinkWiring<Holder: _LinkedComposable> {
         guard !(wiring.links.isEmpty && wiring.owned.isEmpty && wiring.unread.isEmpty) else { return }
         owned.append(Owned { composition, holder, unread in
             // Awaits and owned members inside an owned member that links are not composed yet.
-            guard wiring.owned.isEmpty, wiring.sites.isEmpty, wiring.unread.isEmpty else {
+            guard wiring.owned.isEmpty, Member._linkedAwaitSites.isEmpty, wiring.unread.isEmpty else {
                 unread.append(role)
                 return nil
             }
