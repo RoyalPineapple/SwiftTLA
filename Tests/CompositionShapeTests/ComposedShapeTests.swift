@@ -19,14 +19,18 @@ struct ComposedCase: Sendable, CustomTestStringConvertible {
     let name: String
     /// The listed reason the composer cannot take it, if any.
     let gap: ComposerGap?
-    let graph: @Sendable () throws -> Result<ShapeGraph, ComposerGap>
+    /// The composer's graph, with each state as the composer writes it and each edge with its step's name.
+    let explored: @Sendable () throws -> Result<ComposedGraph, ComposerGap>
     var testDescription: String { name }
+
+    /// The composer's graph in `ShapeGraph`'s form: unlabelled edges, no copy ids.
+    func graph() throws -> Result<ShapeGraph, ComposerGap> { try explored().map(\.observed) }
 
     /// A shape whose top, and the inputs it takes from outside, `make` builds.
     init(_ name: String, gap: ComposerGap? = nil, _ make: @escaping @Sendable () -> (top: Any, inputs: [Any])) {
         self.name = name
         self.gap = gap
-        graph = {
+        explored = {
             let (top, inputs) = make()
             return try ComposedTop.graph(top, inputs: inputs)
         }
@@ -36,27 +40,46 @@ struct ComposedCase: Sendable, CustomTestStringConvertible {
     init(_ name: String, gap: ComposerGap) {
         self.name = name
         self.gap = gap
-        graph = { .failure(gap) }
+        explored = { .failure(gap) }
+    }
+}
+
+/// The composer's graph of a shape: each state as the composer writes it (`LinkedComposition.formal`), the starts, and
+/// each edge with the name of its step.
+struct ComposedGraph {
+    let records: [TLARecord]
+    let starts: Set<Int>
+    let edges: [(from: Int, step: String, to: Int)]
+
+    var observed: ShapeGraph {
+        ShapeGraph(states: records.map(ShapeGraph.observe(composed:)), starts: starts, edges: edges.map { ($0.from, $0.to) })
+    }
+
+    func strict(_ detail: StrictShapeGraph.Detail) -> StrictShapeGraph {
+        StrictShapeGraph(composed: records, starts: starts, edges: edges, detail: detail)
     }
 }
 
 enum ComposedTop {
     /// The composer's graph of `top` and everything it links, each state observed as the composer writes it.
-    static func graph(_ top: Any, inputs: [Any]) throws -> Result<ShapeGraph, ComposerGap> {
+    static func graph(_ top: Any, inputs: [Any]) throws -> Result<ComposedGraph, ComposerGap> {
         guard let top = top as? any _LinkedComposable else { return .failure(.notComposable) }
         return try open(top, inputs)
     }
 
-    private static func open<Top: _LinkedComposable>(_ top: Top, _ inputs: [Any]) throws -> Result<ShapeGraph, ComposerGap> {
+    private static func open<Top: _LinkedComposable>(_ top: Top, _ inputs: [Any]) throws -> Result<ComposedGraph, ComposerGap> {
         // An input is the top's own action, as its holder would send it, or already one of its inputs.
         let typed = try inputs.map { input in
             if let action = input as? Top._Action { return Top._linkedInput(action) }
             return try #require(input as? Top._Input, "\(input) is not an input of \(Top.self)")
         }
         guard let composition = LinkedComposition(composing: top, inputs: typed) else { return .failure(.memberNotComposable) }
+        // The composer tries every input in every state it reaches, so `inputs` must be every action of the top with
+        // every argument in its domain: the catalog gives each action with each id of the pool. A missing one shows as
+        // a label TLC has and the composer lacks.
         let explored = composition.explore()
-        let states = explored.states.map { ShapeGraph.observe(composed: composition.formal($0)) }
-        return .success(ShapeGraph(states: states, starts: Set(explored.starts), edges: explored.edges.map { ($0.from, $0.to) }))
+        return .success(ComposedGraph(records: explored.states.map(composition.formal), starts: Set(explored.starts),
+                                      edges: explored.edges.map { ($0.from, $0.step, $0.to) }))
     }
 }
 
@@ -111,16 +134,23 @@ struct ComposedShapeTests {
         let shape = try #require(composedShapes.first { $0.name == name }, "no shape \(name)")
         let line: String
         let code: CInt
-        switch try shape.graph() {
+        switch try shape.explored() {
         case .failure(let gap):
             line = "\(name) missing \(gap.rawValue)"
             code = ComposedOutcome.missing(gap)
-        case .success(let graph):
-            let expected = try #require(try ShapeFiles.golden(name).map(ShapeGraph.init(held:)), "no TLC graph for \(name)")
-            let same = graph.isIsomorphic(to: expected)
-            line = "\(name) \(same ? "matches" : "differs") composer=\(graph.states.count)/\(graph.edgeCount) "
-                + "tlc=\(expected.states.count)/\(expected.edgeCount)"
-            code = same ? ComposedOutcome.matches : ComposedOutcome.differs
+        case .success(let explored):
+            let held = try #require(try ShapeFiles.golden(name), "no TLC graph for \(name)")
+            let graph = explored.observed, expected = try ShapeGraph(held: held)
+            // The old comparison, kept in the line so a change of verdict is visible: unlabelled, ids dropped.
+            let loose = graph.isIsomorphic(to: expected)
+            // The verdict: labelled edges and copy ids kept, messages compared by content.
+            let strict = explored.strict(.contents).mismatch(with: try StrictShapeGraph(held: held, detail: .contents))
+            let lengths = explored.strict(.lengths).mismatch(with: try StrictShapeGraph(held: held, detail: .lengths))
+            line = "\(name) \(strict == nil ? "matches" : "differs") composer=\(graph.states.count)/\(graph.edgeCount) "
+                + "tlc=\(expected.states.count)/\(expected.edgeCount) loose=\(loose ? "matches" : "differs") "
+                + "lengths=\(lengths == nil ? "matches" : "differs") strict=\(strict ?? "matches")"
+                + (lengths.map { " lengthsWhy=\($0)" } ?? "")
+            code = strict == nil ? ComposedOutcome.matches : ComposedOutcome.differs
         }
         FileHandle.standardError.write(Data((line + "\n").utf8))
         return code
