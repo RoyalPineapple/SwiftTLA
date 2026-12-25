@@ -1978,8 +1978,8 @@ struct ClaimReview {
     }
 
     @_documentation(visibility: internal)
-    public static var _inputsWaitForIdle: SwiftTLA.TLAValue.BooleanLiteralType {
-        true
+    public static func _holdsActions(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        _turn.box >= 1
     }
 
     @_documentation(visibility: internal)
@@ -2045,7 +2045,11 @@ struct ClaimReview {
 
     @_documentation(visibility: internal)
     public var _linkedFormal: SwiftTLA.TLAValue {
-        SwiftTLA._OwnedHolding<_SwiftTLASystem>.formal(self)
+        let _machine = OwnMachine._heldMachine(self)
+        var _formal = SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot))
+        SwiftTLA._LinkedFormal.owned(self.`inspection`, role: "inspection", in: &_formal)
+        SwiftTLA._LinkedFormal.owned(self.`resolution`, role: "resolution", in: &_formal)
+        return _formal
     }
 
     // Its inputs' key, formal value and name are the runtime's (`_LinkedComposable`'s extensions).
@@ -2141,7 +2145,7 @@ struct ClaimReview {
         #else
         let _build = "release"
         #endif
-        return ("f5146df16fad6c80c45e8c84fdeb2bc83f2ad8d7c0d2da21ea33296d4213db0c", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self, ClaimResolution.self])
+        return ("70250833eb46ba13ab3848b55f7d02e93e061edebfcf8187dc65b4db36bbe4f8", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self, ClaimResolution.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

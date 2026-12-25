@@ -11,6 +11,8 @@ final class Translator {
     private(set) var prelude: Set<Prelude> = []
     private(set) var needsWordDivision = false
     private(set) var usesNone = false
+    /// Enumerations with model-value cases that some `#choose` picks from by the order of their cases.
+    var orderedFamilies: Set<ModelType.Enumeration> = []
     /// The module declares `None` though none of its own values need it.
     func needsNone() { usesNone = true }
     func needsIntegers() { modules.insert(.integers) }

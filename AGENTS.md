@@ -125,7 +125,7 @@ The reader in `Sources/GateCore` checks SwiftTLA declarations. `Sources/CheckedM
 - A pass has no shared mutable session and no fields set from outside. It returns or throws its errors; it does not store them for a caller to read.
 - Nothing in a pass's output comes from source offsets, clocks, UUIDs or object identity. Compiling the same model twice gives byte-identical output.
 - A pass has no side-channel output for tooling: no receipts, captures or encoded comments.
-- Validation depends on the compiler; the compiler never depends on validation. Product code has no flag, hook or type that exists only for a check.
+- Validation depends on the compiler; the compiler never depends on validation. Product code has no flag, hook or type that exists only for a check. Exception: the checker's door, behind `@_spi(Checking)`, may carry what the checker and the testing module need to read a running model, such as each committed step.
 - A check compares meaning against an independent witness (a hand-written expectation, the reference interpreter, TLC, plain Swift arithmetic). Do not add a check that compares the compiler's output with a second copy of the same generator, or with its own text.
 - No check may reject a valid model in a user's build.
 - Runtime and checker components that are state machines are candidates for a SwiftTLA model checked by TLC, with the implementation tested against the model step for step. Do not force a compiler pass into state-machine form.

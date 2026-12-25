@@ -1849,8 +1849,8 @@ struct FairGroupSearch {
     }
 
     @_documentation(visibility: internal)
-    public static var _inputsWaitForIdle: SwiftTLA.TLAValue.BooleanLiteralType {
-        true
+    public static func _holdsActions(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        _turn.box >= 1
     }
 
     @_documentation(visibility: internal)
@@ -1902,7 +1902,11 @@ struct FairGroupSearch {
 
     @_documentation(visibility: internal)
     public var _linkedFormal: SwiftTLA.TLAValue {
-        SwiftTLA._OwnedHolding<_SwiftTLASystem>.formal(self)
+        let _machine = OwnMachine._heldMachine(self)
+        var _formal = SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot))
+        SwiftTLA._LinkedFormal.owned(self.`splitter`, role: "splitter", in: &_formal)
+        SwiftTLA._LinkedFormal.owned(self.`judge`, role: "judge", in: &_formal)
+        return _formal
     }
 
     // Its inputs' key, formal value and name are the runtime's (`_LinkedComposable`'s extensions).
@@ -1959,7 +1963,7 @@ struct FairGroupSearch {
         #else
         let _build = "release"
         #endif
-        return ("255fc5f6f8aa174d9a13fbfea04344dbaaa2f18b2a2d504f25f7048613851af5", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("7496dab82b3e6f885a9126ca604b6fe0db7e3da3237db59af18147ea8ab90057", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

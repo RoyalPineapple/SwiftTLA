@@ -4,7 +4,7 @@ import Foundation
 import PackageDescription
 
 // What needs a Mac: the demo apps, the adapters for Apple's frameworks and the tests that use them.
-// The models these apps run, and their checks, are in ../ApplePlatformDemo, which builds on Linux too.
+// The models these apps run, and their checks, are in ../Models, which builds on Linux too.
 
 // SwiftPM executables need an embedded usage description when macOS asks for access.
 func privacyInfo(_ directory: String) -> [LinkerSetting] {
@@ -14,7 +14,7 @@ func privacyInfo(_ directory: String) -> [LinkerSetting] {
                           "-Xlinker", "__info_plist", "-Xlinker", path])]
 }
 
-let models = "ApplePlatformDemo"
+let models = "DemoModels"
 
 let package = Package(
     name: "MacApps",
@@ -31,7 +31,7 @@ let package = Package(
     ],
     dependencies: [
         .package(name: "SwiftTLA", path: "../.."),
-        .package(name: models, path: "../ApplePlatformDemo")
+        .package(name: models, path: "../Models")
     ],
     targets: [
         // The CoreBluetooth adapters that the window and the command-line scanner share.

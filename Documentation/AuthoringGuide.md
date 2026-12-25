@@ -544,7 +544,7 @@ A handful of small words say where the machine could go more than one way. Every
 | `try #when(x)` | in a step | The step can run only when `x` is true. `try #when(x, "reason")` also says why not, for the app |
 | `let v = try #oneOf(s)` | in a step | Try each member, with one successor (next state) for each. If `s` is empty, there is no successor |
 | `#anyOf(s)` | in a starting value of a  state`var` | The checker starts a run from each member. The app picks one when it makes the machine: `makeMachine(hr: 7)` |
-| `#choose(from: s) { test }` | anywhere | One fixed member that passes the test, the same in each run (TLA+ `CHOOSE`) |
+| `#choose(from: s) { test }` | anywhere | The least member that passes the test, in the order of formal values, so the same in each run. Enum cases without raw values come by the spelling of their names, so renaming a case can change the pick |
 | `@In(domain)` | on an action parameter | The values that the checker tries for that argument |
 
 Rules
@@ -733,7 +733,9 @@ Rules
 - Pass `configuration:` for a model with inputs, and `maximumStates:` to change the limit (one million by default).
 - `failing: \.c` names a claim you expect to fail, such as a defect a test keeps on purpose. The claim is checked, and the test passes when it is violated (or, for `@Reachable`, not reached) and everything else holds. The report still shows the failure.
 - `fairness: \.g` assumes a `@Fairness` group instead of the model's own fairness.
-- `#check` returns the full report: the outcome (`.held`, `.violated(claim)`, `.stopped`, `.crashed`, `.stateLimitReached` or `.undetermined`), each claim’s result, the counts (`distinctStates`, `transitions`, `depth`), the trace to a finding as numbered steps (each step’s action, its arguments and the state after it), and the witnesses that reach each `@Reachable` claim. A test asserts on the report with `#expect`. A finding already fails the test; the report still comes back.
+- `#check` returns the full report: the outcome (`.held`, `.violated(claim)`, `.stopped`, `.neverIdle`, `.runsPastGuard`, `.crashed`, `.stateLimitReached` or `.undetermined`), each claim’s result, the counts (`distinctStates`, `transitions`, `depth`), the trace to a finding as numbered steps (each step’s action, its arguments and the state after it), and the witnesses that reach each `@Reachable` claim. A test asserts on the report with `#expect`. A finding already fails the test; the report still comes back.
+- `.neverIdle` means a model with an input can keep taking its own steps forever, after an input or from its start, so its `send` may never return (a step that picks at random may leave the loop by chance). The trace ends in the steps that repeat.
+- `.runsPastGuard` means every run stops, but one takes more than 100,000 steps after an input, and a running model stops there.
 - The outcome says what you actually know: **held** (every reachable state seen, every checked claim true), **state limit reached** (bounded, so not a proof), or a finding with its trace, which you can replay through the same `send` your app uses.
 - An expected failure is still a failure in the report. Name it in `failing:`, or wrap the check in `withKnownIssue`; either way the test notes that you saw it coming.
 - For a model composed of submodels, one `#check` on the outer model checks the submodels too.

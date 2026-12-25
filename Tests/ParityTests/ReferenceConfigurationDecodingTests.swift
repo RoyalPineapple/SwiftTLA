@@ -32,4 +32,15 @@ struct ReferenceConfigurationDecodingTests {
       try JSONDecoder().decode(TLCReferenceConfiguration.self, from: Data(input.utf8))
     }
   }
+
+  @Test("a not-covered check leaves the comparison and must be one the reference declares")
+  func notCoveredChecksLeaveTheComparison() throws {
+    let input = Data(#"{"declarations":"SPECIFICATION FairSpec\n","invariants":["TypeOK","Safety"],"properties":["Convergence"],"postconditions":[],"checksDeadlock":false}"#.utf8)
+    let configuration = try JSONDecoder().decode(TLCReferenceConfiguration.self, from: input)
+    let compared = try configuration.excluding(["Convergence"])
+    #expect(compared.invariants == ["TypeOK", "Safety"])
+    #expect(compared.properties.isEmpty)
+    #expect(compared.declarations == configuration.declarations)
+    #expect(throws: TLCPropertyCheckError.self) { try configuration.excluding(["Liveness"]) }
+  }
 }

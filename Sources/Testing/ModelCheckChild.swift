@@ -50,6 +50,15 @@ public func _runCheckInChild<Machine: StateMachine>(
             report = try linkedReport(whole, initial: initial, claims: claims, maximumStates: maximumStates,
                                       recovering: recovering)
         }
+        if report.outcome == .held, let running = Machine.self as? any ActorMachine.Type {
+            report = try settling(report, running, starts: initial, maximumStates: maximumStates)
+        }
+        if let replying = Machine.self as? any ServiceMachine.Type {
+            let temporal = try initial.first.map {
+                Set(try $0.temporalProperties(checking: Set(Machine.Property.allCases)).keys.map(ClaimSelection<Machine>.name))
+            } ?? []
+            report = try serviceReplies(report, replying, starts: initial, temporal: temporal, maximumStates: maximumStates)
+        }
         try writeUnbuffered(ReportOutput.text(report), to: 1)
         finishChild(.reported)
     } catch let error as ClaimSelectionError {
@@ -59,6 +68,60 @@ public func _runCheckInChild<Machine: StateMachine>(
     } catch {
         finishChild(.failed, message: "\(model) could not be checked: \(error)")
     }
+}
+
+/// A temporal claim of a model whose service may answer with a reply that changes nothing is not judged: the
+/// checker's weak fairness counts only a step that changes something, so it assumes the service sooner or later gives
+/// a reply that does, which `@Service @Fair` does not promise (it promises a reply, not a good one).
+private func serviceReplies<Running: ServiceMachine>(_ report: CheckReport, _: Running.Type, starts: [some StateMachine],
+                                                     temporal: Set<String>, maximumStates: Int) throws -> CheckReport {
+    let machines = starts.compactMap { $0 as? Running }
+    guard machines.count == starts.count,
+          try Running._serviceAnswerMayChangeNothing(from: machines, maximumStates: maximumStates) != false
+    else { return report }
+    var report = report
+    let affected = report.claims.filter { temporal.contains($0.key) && $0.value == .held }.keys.sorted()
+    guard !affected.isEmpty else { return report }
+    for name in affected { report.claims[name] = .undetermined }
+    if report.outcome == .held { report.outcome = .undetermined(affected[0]) }
+    report.claimsNotJudged = "a service's reply may change nothing, and the check would assume a reply that does: "
+        + affected.joined(separator: ", ")
+    return report
+}
+
+/// The built-in claim's name, as a report gives it when the check could not decide it.
+let settleClaimName = "every input leads to idle"
+
+/// The built-in claim "every input leads to idle", for a model with an input whose claims hold: the running model's
+/// inside steps stop after every input and at the start, and no run takes more steps than a running model allows.
+/// A model that takes no input in any state it reaches has no `send` to hang, so a process of it may run for ever.
+private func settling<Running: ActorMachine>(_ report: CheckReport, _: Running.Type, starts: [some StateMachine],
+                                             maximumStates: Int) throws -> CheckReport {
+    let machines = starts.compactMap { $0 as? Running }
+    guard let first = machines.first, machines.count == starts.count else { return report }
+    func trace(_ path: [(action: Running.Action?, machine: Running)], cycleStart: Int? = nil) throws -> CheckReport.Trace {
+        CheckReport.Trace(steps: try path.map { try SearchTraces<Running>.step($0.action, $0.machine.snapshot, describedBy: first) },
+                          cycleStart: cycleStart)
+    }
+    var report = report
+    switch try Running._checkSettling(from: machines, maximumStates: maximumStates) {
+    case .settles(let longest):
+        report.longestRun = longest
+    case .takesNoInput:
+        report.idleNotJudged = "the model has no input, so whether its own steps stop is not checked"
+
+    case .runsForever(let path, let cycleStart):
+        report.outcome = .neverIdle
+        report.trace = try trace(path, cycleStart: cycleStart)
+    case .runsPastGuard(let path, let steps, let limit):
+        report.outcome = .runsPastGuard(steps: steps, guard: limit)
+        report.trace = try trace(path)
+    case .stateLimitReached, .noBound:
+        // The claims held: only the built-in claim is not decided. Its own search passed the state limit, or found a
+        // cycle the round robin leaves, whose length it cannot compare with the step guard.
+        report.outcome = .undetermined(settleClaimName)
+    }
+    return report
 }
 
 /// Speculative execution can visit inputs no reachable parent ever sends. A Swift trap
@@ -314,6 +377,9 @@ extension CheckReport {
                   distinctStates: traversal?.distinctStates, transitions: traversal?.retainedTransitions,
                   depth: traversal?.maximumLevel, trace: trace, witnesses: witnesses, copies: machine.copyBounds)
         if case .violated(let claim) = outcome, let property = named[claim] { violatedId = try traces.violatedId(property) }
+        if coverage.searchIdentity == .view, coverage.stateComparison == .fingerprint64, let states = distinctStates {
+            viewFingerprintCollisionOdds = NativeStateComparison.fingerprintCollisionEstimate(storedIdentities: states)
+        }
     }
 }
 

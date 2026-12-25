@@ -6,7 +6,7 @@ import Testing
 struct NestedModelTests {
     @Test func bluetoothChecksItsMembersAndTheOutputHandler() throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        let file = root.appendingPathComponent("Demo/ApplePlatformDemo/Sources/Bluetooth/BluetoothLink.swift")
+        let file = root.appendingPathComponent("Demo/Models/Sources/Bluetooth/BluetoothLink.swift")
         let source = try String(contentsOf: file, encoding: .utf8)
         let result = Gate.check(source: source, file: file.path)
         try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")

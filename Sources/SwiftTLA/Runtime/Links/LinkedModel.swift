@@ -47,11 +47,12 @@ public protocol _LinkedModel: Sendable {
     mutating func _take(_ turn: _Turn) -> Bool
     /// Takes `input` in place. False: `#when` refused it before any write, and nothing was written.
     mutating func _apply(_ input: _Input) -> Bool
-    /// Whether the model takes an input only once none of its turns can run, as a holder of owned members does: its
-    /// members run to idle between inputs (`SystemMachine.steps`). Whoever runs the model keeps to it, so `_apply`
-    /// does not look: the composer explores no input while a turn of the model can run, and an actor runs a turn
-    /// before it delivers.
-    static var _inputsWaitForIdle: Bool { get }
+    /// Whether the model takes no action while `turn` can run, as a holder of owned members does for its members'
+    /// turns: they run to idle between its actions, as the export's quiet rule says. Its own process's turns hold
+    /// nothing back, and neither does a turn of a model without owned members. Whoever runs the model keeps to it, so
+    /// `_apply` does not look: the composer explores no action while such a turn can run, and an actor runs such a
+    /// turn before it delivers anything.
+    static func _holdsActions(_ turn: _Turn) -> Bool
     /// Takes `input` in place as a request a caller awaits: the answer, or nil when `#when` refused it before any
     /// write, and nothing was written. The answer goes back to the caller through the model's outbox, which counts it
     /// as one more message on port 0.
@@ -59,8 +60,8 @@ public protocol _LinkedModel: Sendable {
 }
 
 extension _LinkedModel {
-    /// A model takes its inputs between any of its turns unless it says otherwise.
-    @inlinable public static var _inputsWaitForIdle: Bool { false }
+    /// A model takes its actions between any of its turns unless it says otherwise.
+    @inlinable public static func _holdsActions(_ turn: _Turn) -> Bool { false }
 
     // swiftlint:disable unavailable_function
     /// A model whose actions return nothing is never awaited: the gate refuses `await` on such an action.
