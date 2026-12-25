@@ -986,7 +986,7 @@ struct ProcessReader {
                 } ?? true))
             guard let body else { continue }
             // A turn keeps the step rule: every refusal comes before its first write (`StmtReader.lateWhen`).
-            var progress = StmtReader.Progress()
+            var progress = StmtReader.Progress(waits: waits)
             // A turn that reads a service's answer holds that answer as it starts: the app keeps the answer until a
             // turn takes it, so a turn that said no would say no to the same answer on every try, where the check
             // would try the other answers. Past the turn's own position test, reading the answer counts as a write.
