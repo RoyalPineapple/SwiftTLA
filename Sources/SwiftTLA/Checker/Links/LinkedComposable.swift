@@ -25,6 +25,11 @@ public protocol _LinkedComposable: _LinkedModel {
     associatedtype _Output
     /// The model's input for an action its holder sends it.
     static func _linkedInput(_ action: _Action) -> _Input
+    /// The claims the author marks on the model, in declaration order, each read from the model's value.
+    static var _linkedClaims: [_LinkedClaim<Self>] { get }
+    /// Whether every process of the model has finished: a state where nothing can run is stuck only if some process
+    /// has not.
+    var _finished: Bool { get }
     /// The output, if `said` is one of the model's own outputs, which go to its holder.
     static func _linkedOutput(_ said: _Said) -> _Output?
     /// An output in its holder's mailbox, as the export writes it.
@@ -631,6 +636,9 @@ extension LinkedMember {
             return (stored.base as? LinkedRequest)?.formal(formal) ?? formal
         }
         inputName = { stored in ownedLinks(stored).map { $0.name(stored) } ?? Model._linkedName(input(stored)) }
+        typeName = String(describing: Model.self)
+        claims = Model._linkedClaims.map { LinkedMemberClaim($0, value: value) }
+        finished = { value($0)._finished }
     }
 }
 

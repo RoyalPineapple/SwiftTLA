@@ -32,6 +32,8 @@ public enum MachineSimulator {
         onCompletion: ((Int, NativeConstraintExclusions) -> Void)? = nil,
         using generator: inout Generator
     ) throws -> NativeSimulationResult<Machine> {
+        // Random walks take the same steps as a search, so they refuse the same models.
+        try StepsCallingMembersRefusal.check(Machine.self)
         guard checking.globalFreeze == nil else { throw ExplorationError.unsupportedActionSampling }
         guard traceCount > 0 else { throw ExplorationError.invalidSimulationTraceCount(traceCount) }
         guard maximumDepth > 0 else { throw ExplorationError.invalidSimulationDepth(maximumDepth) }

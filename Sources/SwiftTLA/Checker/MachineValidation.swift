@@ -661,6 +661,8 @@ public enum MachineValidator {
         capture: LinkedCapture<Machine>? = nil,
         emit: (MachineValidationEvent<Machine>, Int?, Identity?) throws -> Void
     ) throws -> MachineValidationSummary<Machine.Property> {
+        // Every exhaustive search passes here: none explores a model whose steps it would not run as written.
+        try StepsCallingMembersRefusal.check(Machine.self)
         guard maximumStates > 0 else { throw ExplorationError.invalidStateLimit(maximumStates) }
         let startedAt = DispatchTime.now().uptimeNanoseconds
         let retainsGraph = checking.retainsGraph

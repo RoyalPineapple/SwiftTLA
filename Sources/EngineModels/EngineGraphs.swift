@@ -1,6 +1,67 @@
 import SwiftTLA
 import SwiftTLADeclarations
 
+/// One state of the author's model, numbered from one in the order the check admits it. The engine models
+/// number states this one way, so a state's number means the same on every wire.
+@TLAShared
+package struct StateID: Hashable, Sendable {
+    package let number: Int
+}
+
+/// Some states of the author's model: `members[n - 1]` says whether state `n` is in the set.
+@TLAShared
+package struct StateSet: Hashable, Sendable {
+    package let members: [Bool]
+}
+
+/// The states a check admitted and the moves between them, numbered from one, and where the model starts.
+/// The moves that leave state `n` are positions `offsets[n - 1] + 1` through `offsets[n]` of `targets`.
+@TLAShared
+package struct StateGraph: Hashable, Sendable {
+    package let count: Int
+    package let offsets: [Int]
+    package let targets: [Int]
+    package let initial: [Int]
+}
+
+/// One claim of the author's model, numbered from one in declaration order.
+@TLAShared
+package struct ClaimID: Hashable, Sendable {
+    package let number: Int
+}
+
+/// A run of the author's model: a path from an initial state, and the loop at its end when it goes on forever.
+@TLAShared
+package struct Trace: Hashable, Sendable {
+    package let path: [Int]
+    package let loop: [Int]
+}
+
+/// The fairness the author asked for: one condition for each fairness mark, in declaration order.
+/// Condition `c` (from one) is strong when `strong[c - 1]`. With `k` conditions, the edge at position `e` of
+/// `targets` (from zero) takes it when `takes[e * k + c - 1]`, and it is enabled at state `n` when
+/// `enabled[(n - 1) * k + c - 1]`: the layout FairGroupSearch and GroupJudge use today.
+@TLAShared
+package struct Fairness: Hashable, Sendable {
+    package let strong: [Bool]
+    package let takes: [Bool]
+    package let enabled: [Bool]
+}
+
+/// Why a check could not decide a claim.
+@TLAShared
+package enum Reason: String, CaseIterable, Hashable, Sendable {
+    case stateLimit, statesExcluded, searchStopped
+}
+
+/// What a check says about one claim. A broken claim carries a trace the author's code has replayed.
+@TLAShared
+package enum Verdict: Hashable, Sendable {
+    case holds
+    case broken(trace: Trace)
+    case undecided(reason: Reason)
+}
+
 /// A finite graph whose nodes are numbered from one, as the engine models number them.
 ///
 /// The edges that leave node `n` are positions `offsets[n] + 1` through `offsets[n + 1]` of `targets`, in order,

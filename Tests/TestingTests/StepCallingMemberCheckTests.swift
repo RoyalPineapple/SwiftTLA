@@ -32,9 +32,21 @@ struct StepCallingMemberCheckTests {
     }
 
     @Test("Every check path refuses, not only #check")
-    func checkReportRefuses() throws {
+    func everyPathRefuses() throws {
+        let desk = try StepDesk.Machine.makeMachine()
         #expect(throws: StepsCallingMembersRefusal.self) {
-            _ = try StepDesk.Machine.makeMachine().checkReport(properties: [], checkDeadlock: false, maximumStates: 100)
+            _ = try desk.checkReport(properties: [], checkDeadlock: false, maximumStates: 100)
+        }
+        #expect(throws: StepsCallingMembersRefusal.self) {
+            _ = try desk.check(properties: [], checkDeadlock: false, maximumStates: 100)
+        }
+        #expect(throws: StepsCallingMembersRefusal.self) {
+            _ = try ReachabilityGraph.check(initialMachines: [desk], maximumStates: 100)
+        }
+        #expect(throws: StepsCallingMembersRefusal.self) {
+            var generator = SystemRandomNumberGenerator()
+            _ = try MachineSimulator.run(initialMachines: [desk], maximumDepth: 5,
+                                         checking: .init(properties: [], checkDeadlock: false), using: &generator)
         }
     }
 }

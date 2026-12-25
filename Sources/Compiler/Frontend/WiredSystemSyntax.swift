@@ -743,6 +743,12 @@ package enum WiredSystemSyntax {
                 throw SourceParseDiagnostic(message: "The process step '\(name)' uses a member of '\(system.name.text)', so it "
                     + "takes no parameters and returns nothing or a Bool, for now.", source: function.name)
             }
+            // The step runs once, in place on the struct, where nothing chooses among a `#oneOf`'s values.
+            if let body = function.body, body.tokens(viewMode: .sourceAccurate).contains(where: { $0.tokenKind == .identifier("oneOf") }) {
+                throw SourceParseDiagnostic(message: "The process step '\(name)' uses a member of '\(system.name.text)' and "
+                    + "picks with #oneOf. Such a step runs in place on the struct, where nothing picks among the values yet: "
+                    + "pick in a step that uses no member.", source: function.name)
+            }
             memberSteps.append(function)
         }
         // The macro reads such a step without its members, so it cannot tell whether the step asks `isEnabled`, which

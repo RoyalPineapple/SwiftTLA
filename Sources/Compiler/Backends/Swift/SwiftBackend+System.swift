@@ -1,6 +1,7 @@
 import enum SwiftTLACheckedModel.LinkedWire
 import enum SwiftTLAGateCore.Gate
 import struct SwiftTLACheckedModel.Model
+import enum SwiftTLAGateCore.Gate
 import SwiftSyntax
 import SwiftTLA
 import SwiftTLACompilerSupport
@@ -1097,6 +1098,8 @@ extension SwiftBackend {
     static func linkedModelSource(_ system: WiredSystemSyntax.System, host: StructDeclSyntax, own compiled: MacroCompilation?,
                                   inPlace: Set<String>) -> String {
         guard system.holdsOnlyOwned else { return "" }
+        let answers = ownedHolderAnswers(
+            of: host, own: system.own?.view, members: system.members.map { ($0.handle, $0.typeName) })
         let holding = "SwiftTLA._OwnedHolding<\(systemSpecificationName)>"
         let cases = inPlaceStepSource(system, host: host, own: compiled, inPlace: inPlace)
         let parts = ownedStateSource(system)
@@ -1174,6 +1177,7 @@ extension SwiftBackend {
                 if let _ran { return _ran }
             """
         return """
+            \(answers.joined(separator: "\n"))
             @_documentation(visibility: internal)
             public typealias _Input = Machine.Action
             @_documentation(visibility: internal)
@@ -1496,7 +1500,11 @@ extension SwiftBackend {
             public static func _linkedOutput(_ _said: _Said) -> Swift.Never? { nil }
             public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {}
             """
+        let ownStorage = Gate.NativeStorage(own.view, checked: Gate.check(declaration: own.view))
+        // A holder of linked members has no process of its own: its members' values are the composer's, not its key's.
+        let answers = authorAnswers(of: host, positions: [], keyFields: ownStorage.state + ownStorage.settings)
         return """
+            \(answers.joined(separator: "\n"))
             @_documentation(visibility: internal)
             public enum _Input: Sendable {
                 case _action(Machine.Action)

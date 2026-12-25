@@ -850,7 +850,6 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
         initialMachines: [Machine], maximumStates: Int, checking: ModelChecks<Machine.Property>?,
         behavior: ModelBehavior, fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>]?,
         search: Search) throws {
-        try StepsCallingMembersRefusal.check(Machine.self)
         guard case .exhausted(let graph) = try Self.run(initialMachines: initialMachines, maximumStates: maximumStates,
             checking: checking, behavior: behavior, fairness: fairness, stopOnViolation: false,
             stopOnReachability: nil, search: search) else {
@@ -924,6 +923,8 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
         fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>]?,
         stopOnViolation: Bool, stopOnReachability: Machine.Property?, search: Search,
         observation: CheckObservation? = nil) throws -> Ending {
+        // Every graph and check passes here, whatever search it was given.
+        try StepsCallingMembersRefusal.check(Machine.self)
         guard maximumStates > 0 else { throw ExplorationError.invalidStateLimit(maximumStates) }
         guard let initialMachine = initialMachines.first else { throw ExplorationError.noInitialStates }
         let checking = checking ?? ModelChecks(properties: Set(Machine.Property.allCases), checkDeadlock: Machine.checksDeadlock)
