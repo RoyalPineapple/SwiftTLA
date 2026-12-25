@@ -103,6 +103,41 @@ struct InPlacePickTests {
         }
     }
 
+    /// Sends `input` `times` times from the start under 50 seeds, and expects every run to end in a state the check
+    /// reaches. A send that a pick reached outside the holder's own body used to trap.
+    func runsStayInTheCheck<Machine: LiveMachine>(
+        _ start: Machine, _ input: Machine.Action, times: Int, states: Int
+    ) throws {
+        let reached = try reached(from: start)
+        #expect(reached.count == states, "reached \(reached.count)")
+        for seed in UInt64(0)..<50 {
+            var generator = SeededGenerator(state: seed)
+            var machine = start
+            for _ in 0..<times { _ = try machine.send(input, using: &generator) }
+            #expect(reached.contains(machine.snapshot))
+        }
+    }
+
+    @Test("a holder's action whose member picks runs in place")
+    func memberPicks() throws {
+        try runsStayInTheCheck(DiceCup.Machine.makeMachine(), .shake, times: 2, states: 5)
+    }
+
+    @Test("a holder's action whose member's member picks runs in place")
+    func memberOfAMemberPicks() throws {
+        try runsStayInTheCheck(DiceTray.Machine.makeMachine(), .serve, times: 2, states: 5)
+    }
+
+    @Test("a holder's action whose helper picks runs in place")
+    func helperPicks() throws {
+        try runsStayInTheCheck(HelperPicker.Machine.makeMachine(), .go, times: 1, states: 7)
+    }
+
+    @Test("a holder's action whose output method picks runs in place")
+    func outputMethodPicks() throws {
+        try runsStayInTheCheck(BellCounter.Machine.makeMachine(), .press, times: 2, states: 6)
+    }
+
     @Test("runToCompletion takes a turn that picks in place, skipping the refused value")
     func runToCompletionPicks() throws {
         var rolled: Set<Int> = []

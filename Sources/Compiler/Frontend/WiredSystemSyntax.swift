@@ -105,9 +105,9 @@ package enum WiredSystemSyntax {
             /// The effects the own part requests (`outputs.name(...)`), in the order first written. Each leaves the
             /// model under its own name.
             package let outputs: [String]
-            /// The actions that reach a member and make a choice (`#oneOf`). `view` empties their bodies, so it reads
-            /// them as choosing nothing: whether one picks in place is read from the whole model, never from the view.
-            package var pickingMemberActions: Set<String> = []
+            /// The actions that reach a member. `view` empties their bodies, so it reads them as choosing nothing, but
+            /// the member, a helper or an `@Outputs(of:)` method they reach may make a choice (`#oneOf`).
+            package var memberActions: Set<String> = []
         }
 
         package let members: [Member]
@@ -714,13 +714,11 @@ package enum WiredSystemSyntax {
         let view = try blanked(system, removing: removed.subtracting(settings).union(users.helpers), emptying: users.actions)
         // A handler can work entirely on the members. It runs on the whole struct and needs no empty machine.
         if !handlers.isEmpty, requests.found.isEmpty, !Gate.isStructModel(view) { return nil }
-        let picking = Set(kept.filter { users.actions.contains($0.decl.id) }.compactMap { item -> String? in
-            guard let function = item.decl.as(FunctionDeclSyntax.self), let body = function.body,
-                  body.tokens(viewMode: .sourceAccurate).contains(where: { $0.text == "oneOf" }) else { return nil }
-            return function.name.sourceIdentifierName
+        let reaching = Set(kept.filter { users.actions.contains($0.decl.id) }.compactMap {
+            $0.decl.as(FunctionDeclSyntax.self)?.name.sourceIdentifierName
         })
         return System.Own(view: view, carriesConfiguration: !settings.isEmpty, hasProcess: hasProcess,
-                          actions: names, actionLabels: labels, outputs: requests.found, pickingMemberActions: picking)
+                          actions: names, actionLabels: labels, outputs: requests.found, memberActions: reaching)
     }
 
     /// The own code that reads or calls a member, `phone`, `self.phone` or `\.phone`, itself or through another such

@@ -200,3 +200,103 @@ struct BettingTable {
         rounds += 1
     }
 }
+
+/// A die whose roll refuses a 2. Its holders' own actions have no `#oneOf` of their own.
+@TLAModel
+struct ReachedDice {
+    private(set) var face = 0
+
+    @Action mutating func roll() throws {
+        let next = try #oneOf(1...3)
+        try #when(next != 2, "two is blocked")
+        face = next
+    }
+}
+
+/// A holder whose action only calls its die: the pick is in the member.
+@TLAModel
+struct DiceCup {
+    @Owned private(set) var dice = ReachedDice()
+    private(set) var rounds = 0
+
+    @Action mutating func shake() throws {
+        try #when(rounds < 2, "two rounds")
+        try dice.roll()
+        rounds += 1
+    }
+}
+
+/// A holder two levels up: the pick is in its member's member.
+@TLAModel
+struct DiceTray {
+    @Owned private(set) var cup = DiceCup()
+    private(set) var served = 0
+
+    @Action mutating func serve() throws {
+        try #when(served < 2, "two serves")
+        try cup.shake()
+        served += 1
+    }
+}
+
+/// A switch a holder flips.
+@TLAModel
+struct FlipSwitch {
+    private(set) var on = false
+
+    @Action mutating func flip() throws {
+        on = !on
+    }
+}
+
+/// A holder whose action picks in a helper and then flips its member.
+@TLAModel
+struct HelperPicker {
+    @Owned private(set) var light = FlipSwitch()
+    private(set) var value = 0
+
+    @Action mutating func go() throws {
+        try #when(value < 3, "the value stays below 3")
+        try pick()
+        try light.flip()
+    }
+
+    private mutating func pick() throws {
+        let next = try #oneOf([1, 2, 3])
+        try #when(next != value, "a new value")
+        value = next
+    }
+}
+
+/// A bell that says it rang.
+@TLAModel
+struct DoorBell {
+    @Outputs enum Output: Hashable, Sendable { case rang }
+    private(set) var rings = 0
+
+    @Action mutating func ring() throws {
+        try #when(rings < 2, "two rings")
+        rings += 1
+        outputs.rang()
+    }
+}
+
+/// A holder whose `@Outputs(of:)` method picks how much each ring counts.
+@TLAModel
+struct BellCounter {
+    @Owned private(set) var bell = DoorBell()
+    private(set) var heard = 0
+
+    @Action mutating func press() throws {
+        try bell.ring()
+    }
+
+    @Outputs(of: \Self.bell)
+    private mutating func bellSaid(_ output: DoorBell.Output) throws {
+        switch output {
+        case .rang:
+            let weight = try #oneOf([1, 2])
+            heard += weight
+        }
+    }
+}
