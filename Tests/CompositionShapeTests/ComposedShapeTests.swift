@@ -95,7 +95,7 @@ struct ComposedShapeTests {
         }
         let path = ProcessInfo.processInfo.environment["COMPOSED_SHAPES_REPORT"]!
         let handle = FileHandle(forWritingAtPath: path) ?? {
-            FileManager.default.createFile(atPath: path, contents: nil)
+            _ = FileManager.default.createFile(atPath: path, contents: nil)
             return FileHandle(forWritingAtPath: path)!
         }()
         handle.seekToEndOfFile()
