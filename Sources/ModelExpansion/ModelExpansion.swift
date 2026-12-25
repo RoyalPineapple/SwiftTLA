@@ -318,7 +318,8 @@ extension ModelExpansion {
         var seen: Set<String> = []
         let own = Gate.ServiceProperty.all(in: host).map(\.requirement)
         let needs = (own + system.members.map { "\($0.typeName).Services" }).filter { seen.insert($0).inserted }
-        let access = host.modifiers.contains { $0.name.tokenKind == .keyword(.public) } ? "public " : ""
+        // The model's own access, as its other generated types have: a `package` holder's machine names it.
+        let access = host.modifiers.first { ["public", "package"].contains($0.name.text) }.map { $0.name.text + " " } ?? ""
         return ["""
             /// The services this model and its members send requests to. The app's gateway conforms to it, and Swift
             /// refuses a gateway that leaves out a request.
