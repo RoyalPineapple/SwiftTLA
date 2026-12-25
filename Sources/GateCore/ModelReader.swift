@@ -1531,14 +1531,15 @@ struct ModelReader {
                 let (step, idle) = try queue == queues.inbox ? receive(held, queues, queue) : (answer(held, queue), [])
                 let action = try held.addressed(step)
                 // The member's idle guard holds a message back, it doesn't refuse it: the take that says whether a
-                // message is accepted leaves it out. It follows the address, which it reads.
+                // message is accepted asks it apart, as what must hold first (`Take.idle`). It follows the address,
+                // which it reads.
                 var body = action.body
                 body.insert(contentsOf: idle, at: held.copies == nil ? 0 : 2)
                 actions[index] = .init(name: action.name, parameters: action.parameters, fairness: action.fairness,
                     body: body, span: action.span, fairnessProjection: action.fairnessProjection, result: action.result)
                 let take = takes[takeIndex]
                 takes[takeIndex] = .init(name: take.name, field: take.field, path: [], address: action.parameters.first,
-                    body: action.body, span: action.span)
+                    idle: idle, body: action.body, span: action.span)
             } catch { refusals.append(error) }
         }
 

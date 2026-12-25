@@ -525,7 +525,7 @@
   "name": "WL_OC_PNN",
   "member": "M_PNN",
   "copies": "p.ms",
-  "gap": null
+  "gap": "deliversToABusyMember"
  },
  {
   "name": "WL_L1_PNN",
@@ -675,7 +675,7 @@
   "name": "WL_O1_PNA",
   "member": "M_PNA",
   "copies": null,
-  "gap": null
+  "gap": "deliversToABusyMember"
  },
  {
   "name": "WL_OC_PNA",
@@ -1143,7 +1143,7 @@
   "name": "WL_O1_PLA",
   "member": "M_PLA",
   "copies": null,
-  "gap": null
+  "gap": "deliversToABusyMember"
  },
  {
   "name": "WL_OC_PLA",
