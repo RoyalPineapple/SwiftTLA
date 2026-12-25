@@ -14,6 +14,11 @@ enum Gap: Sendable {
     /// the member's own export, and TLC's graph, hold the message back until the member is idle. The system machine
     /// keeps its old meaning until it is deleted; the composer gives TLC's graph.
     case deliversToABusyMember
+    /// A holder whose process awaits a linked member's answer: `#check`'s search on the system machine throws
+    /// `memberMismatch` routing the answer back, so `#check` gives no verdict, and the runs have no check graph to be
+    /// confirmed against (no run evidence yet). The composer gives TLC's graph (ComposedShapeTests). Goes with the system
+    /// machine, when `#check` moves to the composer.
+    case awaitsAMember
 }
 
 struct CompiledShape: Sendable, CustomTestStringConvertible {
@@ -106,6 +111,13 @@ struct CompositionShapeTests {
                 Issue.record("\(shape.name) now builds its copies: remove its gap")
             } catch {
                 #expect(["copiesNotBuilt", "unresolvedLink"].contains { "\(error)".contains($0) }, "\(shape.name): \(error)")
+            }
+        case .awaitsAMember:
+            do {
+                _ = try shape.graph(shape.copies)
+                Issue.record("\(shape.name) now checks on #check's search: remove its gap")
+            } catch {
+                #expect("\(error)".contains("memberMismatch"), "\(shape.name): \(error)")
             }
         case .deliversToABusyMember:
             let expected = try #require(held, "no TLC graph for \(shape.name)")

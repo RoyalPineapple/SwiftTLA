@@ -1,4 +1,5 @@
 import SwiftTLA
+@testable import CheckFixtures
 import Testing
 
 /// A running model takes a step that makes a choice on its own struct, in place: a refused run wrote nothing, so the run

@@ -4,7 +4,7 @@ import os
 #else
 import Synchronization
 #endif
-import SwiftTLA
+@_spi(Checking) import SwiftTLA
 @testable import SwiftTLATesting
 import Testing
 
