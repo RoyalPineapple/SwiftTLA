@@ -424,7 +424,8 @@ extension SwiftEmitter {
         guard let authored = model.surface.authoredStruct, authored.processes.count == 1,
               let checked = authored.processes[0].plan, !checked.storesFrames, checked.turns.indices.contains(index),
               let (name, labels, place) = authoredMethod(of: action.compiledAction),
-              place?.process == 0, place?.index == index, authored.inPlaceSteps.contains(name),
+              place?.process == 0, place?.index == index,
+              authored.inPlaceSteps.contains(name) || authored.serviceSteps.contains(name),
               !quiet || authored.quietSteps.contains(name),
               !asksEnabledness(action.compiledAction) else { return nil }
         // Each way out of the turn only moves the process, so its destination is resolved (`inPlaceTake`).

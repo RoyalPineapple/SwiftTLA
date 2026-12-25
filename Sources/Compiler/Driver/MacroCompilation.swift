@@ -86,6 +86,10 @@ package struct GeneratedSurface: Sendable {
         /// Methods that change no field and say nothing (`Gate.DeclarationResult.stillSteps`): a turn of one that leaves
         /// its process where it stood is no step.
         package var stillSteps: Set<String> = []
+        /// The steps the gate writes for the service calls a process awaits (`Gate.ServiceCall`): each reads its reply
+        /// from the run's service calls, and waits, changing nothing, until the reply comes. A run that has the replies,
+        /// an app's, takes such a turn on the author's struct, which keeps the reply when the process keeps it.
+        package var serviceSteps: Set<String> = []
 
         /// The empty value, `[]` or `[:]`, of each stored state property declared with an array, set or dictionary type,
         /// by name. A run to completion leaves it in the machine's own state while the author's struct it holds changes
