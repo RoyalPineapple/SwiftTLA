@@ -1238,6 +1238,7 @@ package struct ChoiceEnumeration {
                 },
                                          deliver: _deliver)
         }
+
         @_documentation(visibility: internal)
         public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
             []

@@ -1888,7 +1888,12 @@ struct TarjanSplitter {
                                          committed: &_committed, loaded: _loaded, store: {
                     Self._heldMachine($0)
                 },
-                                         deliver: _deliver)
+                                         unmoved: {
+                    Self._heldUnmoved($0)
+                }, deliver: _deliver)
+        }
+        private static func _heldUnmoved(_ _model: TarjanSplitter) -> Self {
+            Self(execution: Snapshot(state: State(asked: _model.asked, nodes: _model.nodes, index: _model.index, lowlink: _model.lowlink, next: _model.next, slot: _model.slot, reached: _model.reached, base: _model.base, order: _model.order, tried: _model.tried, stack: _model.stack, height: _model.height, path: _model.path, groups: _model.groups), _value__swiftTLA_effects_14: _model._swiftTLAArriving ?? [], _value_pc_15: Self._authoredLocation(_model._swiftTLAPosition)), configuration: Configuration(nodeCount: _model.`nodeCount`, offsets: _model.`offsets`, targets: _model.`targets`))
         }
         @_documentation(visibility: internal)
         public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
@@ -2250,7 +2255,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("eb9514076ad3302b2bf30604bd23fb26a43319522dd0cd2d727efe05c51d20c0", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("1ea98c555a9f3a27db562cacaae62a039af5e8b36e5c9b3a10a79995eba9fe4e", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

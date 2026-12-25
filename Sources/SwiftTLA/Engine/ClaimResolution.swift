@@ -950,7 +950,12 @@ struct ClaimResolution {
                                      committed: &_committed, loaded: _loaded, store: {
                     Self._heldMachine($0)
                 },
-                                     deliver: _deliver)
+                                     unmoved: {
+                    Self._heldUnmoved($0)
+                }, deliver: _deliver)
+        }
+        private static func _heldUnmoved(_ _model: ClaimResolution) -> Self {
+            Self(execution: Snapshot(state: State(stopOnViolation: _model.stopOnViolation, stopOnReachability: _model.stopOnReachability, pending: _model.pending), _value__swiftTLA_effects_3: _model._swiftTLAArriving ?? []))
         }
         @_documentation(visibility: internal)
         public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
@@ -1094,7 +1099,7 @@ struct ClaimResolution {
         #else
         let _build = "release"
         #endif
-        return ("cb57c7f5785e6beba1d968ac72392139493023cb898bbb6028f54a586173f84e", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("7cd5ab9ad52ccbb10acee5a699fde09f37082f84e184c0c83dbeeb0a2870b087", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
