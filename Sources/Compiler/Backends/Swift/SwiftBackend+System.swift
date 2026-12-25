@@ -773,11 +773,16 @@ extension SwiftBackend {
             """
     }
 
-    /// The links an owned dictionary of copies gives each copy (`M(svc: \Self.$svc)`), as `_LinkWiring.owned` takes them.
-    static func ownedGiven(_ member: WiredSystemSyntax.System.Member) -> String {
-        guard member.isCopies, !member.bindings.isEmpty else { return "" }
-        return ", given: [" + member.bindings.map { "\(String(reflecting: $0.label)): \(String(reflecting: $0.target))" }
-            .joined(separator: ", ") + "]"
+    /// The links an owned dictionary of copies gives each copy, as `_LinkWiring.owned` takes them: the `\Self.$link`
+    /// arguments of each copy the model builds into it, `ms[id] = M(svc: \Self.$svc)`. Every such build names the same.
+    static func ownedGiven(_ member: WiredSystemSyntax.System.Member, host: StructDeclSyntax) -> String {
+        guard member.isCopies else { return "" }
+        let builds = OwnedCopyBuilds(member.handle)
+        builds.walk(host.memberBlock)
+        let given = builds.calls.first.map { call in
+            call.arguments.compactMap(Gate.LinkedBinding.init).map { "\(String(reflecting: $0.label)): \(String(reflecting: $0.target))" }
+        } ?? []
+        return given.isEmpty ? "" : ", given: [" + given.joined(separator: ", ") + "]"
     }
 
     /// Whether the model declares its own `@Outputs` enum, so that its own part says things.
@@ -1596,7 +1601,7 @@ extension SwiftBackend {
             @_documentation(visibility: internal)
             public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
                 \((owned.map {
-                    "_wiring.owned(self.\(name($0.handle)), role: \(String(reflecting: $0.handle))\(ownedGiven($0))) "
+                    "_wiring.owned(self.\(name($0.handle)), role: \(String(reflecting: $0.handle))\(ownedGiven($0, host: host))) "
                         + "{ $1(&$0.\(name($0.handle))) }"
                 } + wiring)
                     .joined(separator: "\n"))
@@ -1722,5 +1727,43 @@ extension SwiftBackend {
                 }
             }
             """
+    }
+}
+
+/// Each copy a model builds into its owned dictionary of copies `role`: `role[id] = M(...)`, also through `self`.
+private final class OwnedCopyBuilds: SyntaxVisitor {
+    let role: String
+    var calls: [FunctionCallExprSyntax] = []
+
+    init(_ role: String) {
+        self.role = role
+        super.init(viewMode: .sourceAccurate)
+    }
+
+    override func visit(_ node: StructDeclSyntax) -> SyntaxVisitorContinueKind { .skipChildren }
+
+    override func visit(_ node: SequenceExprSyntax) -> SyntaxVisitorContinueKind {
+        let elements = Array(node.elements)
+        guard elements.count == 3, elements[1].is(AssignmentExprSyntax.self),
+              let call = elements[2].as(FunctionCallExprSyntax.self), names(elements[0]) else { return .visitChildren }
+        calls.append(call)
+        return .visitChildren
+    }
+
+    override func visit(_ node: InfixOperatorExprSyntax) -> SyntaxVisitorContinueKind {
+        guard node.operator.is(AssignmentExprSyntax.self), let call = node.rightOperand.as(FunctionCallExprSyntax.self),
+              names(node.leftOperand) else { return .visitChildren }
+        calls.append(call)
+        return .visitChildren
+    }
+
+    /// Whether `target` is `role[...]` or `self.role[...]`.
+    private func names(_ target: ExprSyntax) -> Bool {
+        guard let subscriptCall = target.as(SubscriptCallExprSyntax.self) else { return false }
+        let called = subscriptCall.calledExpression
+        if let reference = called.as(DeclReferenceExprSyntax.self) { return reference.baseName.text == role }
+        guard let access = called.as(MemberAccessExprSyntax.self) else { return false }
+        return access.base?.as(DeclReferenceExprSyntax.self)?.baseName.tokenKind == .keyword(.self)
+            && access.declName.baseName.text == role
     }
 }

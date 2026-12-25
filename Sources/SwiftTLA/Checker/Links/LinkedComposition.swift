@@ -295,7 +295,8 @@ struct LinkedComposition {
     func successors(of state: LinkedState, refused: inout [Int]) -> [(step: String, to: LinkedState)] {
         var result: [(String, LinkedState)] = []
         // The members with a turn that holds back their actions (an owned member's) that can run: they take no action
-        // in this state. A message for the holder's `@Outputs(of:)` method or an awaited answer still arrives.
+        // from outside the system in this state. A message in a mailbox still arrives, as a held system takes a
+        // delivery without waiting to be quiet (TLC's WL_OC_PNN: `p_receive` while a copy's `finish` can run).
         var busy = Set<Int>()
         for number in state.values.indices where state.values[number] != LinkedCopyNumbering.absent {
             for turn in member(number).turns(state.values[number]) {
@@ -314,7 +315,7 @@ struct LinkedComposition {
         }
         for (box, queue) in state.queues.enumerated() {
             // An even mailbox is an inbox, whose messages are the receiver's actions.
-            guard let front = queue.first, box % 2 == 1 || !busy.contains(front.receiver) else { continue }
+            guard let front = queue.first else { continue }
             let receiver = member(front.receiver)
             guard roomy(state, member: front.receiver, sends: receiver.sendsOfInput(front.input), popping: box)
             else { continue }
