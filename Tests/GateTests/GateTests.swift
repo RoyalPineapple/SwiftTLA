@@ -337,6 +337,8 @@ import Testing
         (#"private(set) var name = "count: \(1)""#, "A string with interpolation is not in the subset.", #""count: \(1)""#),
         ("private(set) var a = 0\n    static func == (l: M, r: M) -> Bool { true }",
             "`M` has a hand-written `==`; remove it and let Swift synthesize it.", "=="),
+        ("private(set) var a = 0\n    private func `assert`(_ c: Bool) -> Bool { true }\n    @Action mutating func f() { _ = assert(a == 0) }",
+            "A declaration named `assert` can hide a model's `assert`, which the check then never sees. Rename it.", "`assert`"),
         ("private(set) var a = 0\n    static func + (l: M, r: M) -> M { l }", "A hand-written operator `+` can replace the standard one the subset reads.", "+"),
     ] as [(String, String, String)])
     func whatIsOutsideTheSubsetIsRefusedWhereItIsWritten(member: String, message: String, place: String) throws {
@@ -399,6 +401,8 @@ import Testing
         ("let assert: (Bool) -> Void = { _ in }",
             "A declaration named `assert` can hide a model's `assert`, which the check then never sees. Rename it.", "assert"),
         ("protocol Quiet {}\nextension Quiet { func `assert`(_ condition: Bool) {} }",
+            "A declaration named `assert` can hide a model's `assert`, which the check then never sees. Rename it.", "`assert`"),
+        ("extension M { private func `assert`(_ c: Bool) -> Bool { true } }",
             "A declaration named `assert` can hide a model's `assert`, which the check then never sees. Rename it.", "`assert`"),
         ("func run(_ assert: (Bool) -> Void) { assert(true) }",
             "A declaration named `assert` can hide a model's `assert`, which the check then never sees. Rename it.", "assert"),

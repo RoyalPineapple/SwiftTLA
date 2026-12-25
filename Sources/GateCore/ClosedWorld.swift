@@ -124,15 +124,25 @@ struct ClosedWorld {
             super.init(viewMode: .sourceAccurate)
         }
 
+        /// How many model bodies the walk is inside. There a plain `assert` member is judged where the model calls it,
+        /// but a backticked one is not: the call-site rule looks the name up as written.
+        private var inModel = 0
+
         private func check(_ name: TokenSyntax?) {
-            guard let name, name.identifier?.name == "assert" else { return }
+            guard let name, name.identifier?.name == "assert", inModel == 0 || name.text != "assert" else { return }
             found.append(name)
         }
 
         override func visit(_ node: StructDeclSyntax) -> SyntaxVisitorContinueKind {
-            if models.contains(node.id) { return .skipChildren }
-            check(node.name)
+            if models.contains(node.id) {
+                inModel += 1
+            } else {
+                check(node.name)
+            }
             return .visitChildren
+        }
+        override func visitPost(_ node: StructDeclSyntax) {
+            if models.contains(node.id) { inModel -= 1 }
         }
         override func visit(_ node: FunctionDeclSyntax) -> SyntaxVisitorContinueKind { check(node.name); return .visitChildren }
         override func visit(_ node: EnumDeclSyntax) -> SyntaxVisitorContinueKind { check(node.name); return .visitChildren }
