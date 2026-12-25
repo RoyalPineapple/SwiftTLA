@@ -56,7 +56,7 @@ extension SystemMachine {
     }
 
     /// Every combination of the boxes' initial states. An application's machine has no pools: it takes any id it is sent.
-    private static func starts(configuration: Spec.Configuration, pools: MemberIDPools) throws -> [Self] {
+    static func starts(configuration: Spec.Configuration, pools: MemberIDPools) throws -> [Self] {
         let required = Set(Spec._requirements)
         guard required == SystemLinkReference.supplied else { throw SystemMachineError.unresolvedLink(Spec.name) }
         let targets = required.union(Spec._links.map(\.role))
@@ -543,6 +543,12 @@ extension SystemMachine: SystemMemberMachine {
     public static func _authoredTurn(_ number: Int, on model: inout Spec.Model) throws -> Bool? {
         Spec._authoredTurn(number, on: &model)
     }
+
+    public static func _ownedTurns(of model: Spec.Model) -> [_OwnedTurn]? { Spec._ownedTurns(of: model) }
+
+    public static func _ownedTake(_ turn: _OwnedTurn, on model: inout Spec.Model) -> Bool? {
+        Spec._ownedTake(turn, on: &model)
+    }
     public typealias SystemEffects = Spec.SystemEffects
     public typealias SystemActions = Spec.SystemActions
 
@@ -604,5 +610,57 @@ extension SystemMachine: SystemMemberMachine {
 
     public func _systemDescription(at path: String) throws -> [String] {
         try Self.describe(snapshot, prefix: path + ".")
+    }
+}
+
+/// A model whose process steps call or read owned members runs those steps in place on its struct, which the system
+/// machine does not do: it would check something other than what runs. `#check` refuses such a model until it explores
+/// through the composer.
+@_documentation(visibility: internal)
+public protocol _StepsCallingMembers {
+    /// The steps, by their Swift names, in the model and in its members at any depth.
+    static var _stepsCallingMembers: [String] { get }
+}
+
+extension SystemSpecification {
+    public static var _stepsCallingMembers: [String] { [] }
+}
+
+extension SystemMachine: _StepsCallingMembers {
+    public static var _stepsCallingMembers: [String] { Spec._stepsCallingMembers }
+}
+
+/// The steps of `model`, and of its members at any depth, that call or read an owned member.
+@_documentation(visibility: internal)
+public func _stepsCallingMembers(of model: Any.Type) -> [String] {
+    guard let model = model as? any CheckableModel.Type else { return [] }
+    func steps<Model: CheckableModel>(_: Model.Type) -> [String] {
+        (Model.Machine.self as? any _StepsCallingMembers.Type)?._stepsCallingMembers ?? []
+    }
+    return steps(model)
+}
+
+/// Why `#check` refuses a model of `Machine`, if it does: some process step calls or reads an owned member.
+package func composerOnlyRefusal<Machine>(_: Machine.Type, model: String) -> String? {
+    guard let steps = (Machine.self as? any _StepsCallingMembers.Type)?._stepsCallingMembers, !steps.isEmpty else {
+        return nil
+    }
+    return """
+        \(model) cannot be checked yet: its process steps \(steps.joined(separator: ", ")) call or read an @Owned \
+        member. Such a step runs in place on the model's struct, and #check does not explore that way until it runs \
+        through the composer, so a check now would claim results for steps it never ran.
+        """
+}
+
+/// A check refused because the model's process steps call or read an owned member (`composerOnlyRefusal`). Every
+/// check path throws it before exploring, so none reports on steps it never ran.
+public struct StepsCallingMembersRefusal: Error, CustomStringConvertible {
+    public let description: String
+
+    /// Throws for a model of `Machine` that the system machine cannot explore faithfully.
+    package static func check<Machine>(_: Machine.Type) throws(Self) {
+        if let refusal = composerOnlyRefusal(Machine.self, model: String(describing: Machine.self)) {
+            throw Self(description: refusal)
+        }
     }
 }

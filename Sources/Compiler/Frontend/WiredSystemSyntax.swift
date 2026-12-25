@@ -105,6 +105,9 @@ package enum WiredSystemSyntax {
             /// The effects the own part requests (`outputs.name(...)`), in the order first written. Each leaves the
             /// model under its own name.
             package let outputs: [String]
+            /// The own process's `@Step` methods that call or read an `@Owned` member. The own part's machine keeps each
+            /// with an empty body; the step runs in place on the whole struct.
+            package var memberSteps: [String] = []
         }
 
         package let members: [Member]
@@ -121,11 +124,12 @@ package enum WiredSystemSyntax {
         package let own: Own?
         package var loadsWholeSystem: Bool { !configuration.isEmpty && own?.hasProcess != true }
         /// Whether the model is one model of the one model protocol (`_LinkedModel`, through `_OwnedHolding`): it holds
-        /// only single `@Owned` members, needs no link, and sends on none; its settings stay in the struct. The member macro writes
+        /// only `@Owned` members (single models or dictionaries of copies), needs no link, and sends on none; its settings stay
+        /// in the struct. The member macro writes
         /// the protocol's members and the extension macro the conformance from this one answer.
         package var holdsOnlyOwned: Bool {
             own != nil && requirements.isEmpty && sendSites.isEmpty && !members.isEmpty
-                && members.allSatisfy { !$0.isLinked && !$0.isCopies && !$0.requiresLink }
+                && members.allSatisfy { !$0.isLinked && !$0.requiresLink }
         }
         /// Whether the model is one model of the one model protocol as a holder of linked members: every member is a
         /// single `@Linked` model with an `@Outputs(of:)` method or a link its holder gives it, the model has no
@@ -682,15 +686,52 @@ package enum WiredSystemSyntax {
         let doors = Set(members.filter(\.isLinked).map { "$" + $0.handle })
         let handles = Set(members.map(\.handle)).union(observedNames).union(doors)
         let users = try memberUsers(in: kept, handles: handles, receivers: receivers)
-        // The own part's process runs on the own part's machine, which holds no member and no door. A step that uses
-        // one would be left out of that machine, so refuse it here rather than generate a process without it.
-        func uses(_ mark: String) -> FunctionDeclSyntax? {
-            functions.first { users.helpers.contains($0.id) && StructModelSyntax.attribute(named: mark, in: $0.attributes) != nil }
+        // A `@Step` of the own process may call and read the model's single `@Owned` members: it runs in place on the
+        // whole struct (`SwiftBackend.inPlaceStepSource`, box 0), so the own part's machine keeps the step with an empty
+        // body, for its place in the process only. A process body, or a step that uses a linked member, a door or
+        // copies, would run on the own part's machine, which holds none of them: refuse it here rather than generate
+        // a process without it.
+        let outside = Set(members.filter { $0.isLinked || $0.isCopies }.map(\.handle)).union(observedNames).union(doors)
+        let unseen = outside.isEmpty ? [] : try memberUsers(in: kept, handles: outside, receivers: receivers).helpers
+        // Awaiting a step that uses a member is not a use of the member: read the process without the steps.
+        let isStep = { (item: MemberBlockItemSyntax) in
+            item.decl.as(FunctionDeclSyntax.self).map { StructModelSyntax.attribute(named: "Step", in: $0.attributes) != nil } ?? false
         }
-        if let step = uses("Step") ?? uses("Process") {
-            throw SourceParseDiagnostic(message: "The process step '\(step.name.text)' uses a member of '\(system.name.text)'. "
-                + "A process of a model with members cannot reach them yet: send from an @Action or an @Outputs method.",
-                source: step.name)
+        let direct = try memberUsers(in: kept.filter { !isStep($0) }, handles: handles, receivers: receivers).helpers
+        var memberSteps: [FunctionDeclSyntax] = []
+        for function in functions where users.helpers.contains(function.id) {
+            let name = function.name.text
+            if StructModelSyntax.attribute(named: "Process", in: function.attributes) != nil {
+                guard direct.contains(function.id) else { continue }
+                throw SourceParseDiagnostic(message: "The process '\(name)' uses a member of '\(system.name.text)' in its "
+                    + "own body. Call the member from a @Step that the process awaits.", source: function.name)
+            }
+            guard StructModelSyntax.attribute(named: "Step", in: function.attributes) != nil else { continue }
+            if unseen.contains(function.id) {
+                throw SourceParseDiagnostic(message: "The process step '\(name)' uses a linked member, a door or copies of "
+                    + "'\(system.name.text)'. A process step reaches only single @Owned members yet: send from an @Action or "
+                    + "an @Outputs method.", source: function.name)
+            }
+            let result = function.signature.returnClause?.type.trimmedDescription
+            guard function.signature.parameterClause.parameters.isEmpty, result == nil || result == "Bool" else {
+                throw SourceParseDiagnostic(message: "The process step '\(name)' uses a member of '\(system.name.text)', so it "
+                    + "takes no parameters and returns nothing or a Bool, for now.", source: function.name)
+            }
+            // The step runs once, in place on the struct, where nothing chooses among a `#oneOf`'s values.
+            if let body = function.body, body.tokens(viewMode: .sourceAccurate).contains(where: { $0.tokenKind == .identifier("oneOf") }) {
+                throw SourceParseDiagnostic(message: "The process step '\(name)' uses a member of '\(system.name.text)' and "
+                    + "picks with #oneOf. Such a step runs in place on the struct, where nothing picks among the values yet: "
+                    + "pick in a step that uses no member.", source: function.name)
+            }
+            memberSteps.append(function)
+        }
+        // The macro reads such a step without its members, so it cannot tell whether the step asks `isEnabled`, which
+        // only the machine can answer: refuse that beside a step that uses a member (`Gate.DeclarationResult.forOwnPart`).
+        if let step = memberSteps.first, system.memberBlock.tokens(viewMode: .sourceAccurate).contains(where: {
+            $0.tokenKind == .identifier("isEnabled")
+        }) {
+            throw SourceParseDiagnostic(message: "The process step '\(step.name.text)' uses a member of '\(system.name.text)', "
+                + "and the model asks `isEnabled`: a model whose steps use a member cannot ask it yet.", source: step.name)
         }
         let requests = EffectRequests()
         for item in kept where item.decl.is(FunctionDeclSyntax.self) || item.decl.is(VariableDeclSyntax.self)
@@ -707,11 +748,16 @@ package enum WiredSystemSyntax {
         let labels = actions.map { action in
             action.signature.parameterClause.parameters.map { $0.firstName.tokenKind == .wildcard ? nil : $0.firstName.text }
         }
-        let view = try blanked(system, removing: removed.subtracting(settings).union(users.helpers), emptying: users.actions)
+        let stepIDs = Set(memberSteps.map(\.id))
+        // The process stays whole: it only awaits those steps.
+        let whole = stepIDs.union(process.map { [$0.id] } ?? [])
+        let view = try blanked(system, removing: removed.subtracting(settings).union(users.helpers.subtracting(whole)),
+                               emptying: users.actions.union(stepIDs))
         // A handler can work entirely on the members. It runs on the whole struct and needs no empty machine.
         if !handlers.isEmpty, requests.found.isEmpty, !Gate.isStructModel(view) { return nil }
         return System.Own(view: view, carriesConfiguration: !settings.isEmpty, hasProcess: hasProcess,
-                          actions: names, actionLabels: labels, outputs: requests.found)
+                          actions: names, actionLabels: labels, outputs: requests.found,
+                          memberSteps: memberSteps.map(\.name.sourceIdentifierName))
     }
 
     /// The own code that reads or calls a member, `phone`, `self.phone` or `\.phone`, itself or through another such
@@ -917,7 +963,8 @@ package enum WiredSystemSyntax {
                 if emptied.contains(item.position), var function = item.decl.as(FunctionDeclSyntax.self),
                    var body = function.body {
                     body.rightBrace.leadingTrivia = Self.blank(body.statements.description) + body.rightBrace.leadingTrivia
-                    body.statements = []
+                    // A step that answers the process keeps an answer: the machine's own copy of it is never taken.
+                    body.statements = function.signature.returnClause?.type.trimmedDescription == "Bool" ? ["return false"] : []
                     function.body = body
                     kept.decl = DeclSyntax(function)
                 }

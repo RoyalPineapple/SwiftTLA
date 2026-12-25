@@ -288,7 +288,7 @@ extension ModelExpansion {
                 // Blanking the members preserves offsets but creates a new syntax tree.
                 let ownContext = RecoveredExpansionContext(base: context, original: declaration, reparsed: own.view)
                 return try compiledMembers(model: own.view, declaration: declaration,
-                    includeSurface: includeSurface, ownPart: true, system: system, checked: checked?.forOwnPart(own.view), in: ownContext) { model in
+                    includeSurface: includeSurface, ownPart: true, system: system, checked: checked?.forOwnPart(own.view, memberSteps: own.memberSteps), in: ownContext) { model in
                     try linkedStorage(system) + holdsNoServiceCalls(system)
                         + SwiftBackend.systemMembers(system, host: host, model: checked?.model, own: model, sites: sites)
                         + serviceInterfaces(system, for: checked?.witnessServices ?? [])
@@ -396,7 +396,7 @@ extension ModelExpansion {
         if ownPart {
             guard let own = try WiredSystemSyntax.read(model, checked: checked)?.own else { return [] }
             view = own.view
-            checked = try checked.forOwnPart(view) ?? Gate.check(declaration: view)
+            checked = try checked.forOwnPart(view, memberSteps: own.memberSteps) ?? Gate.check(declaration: view)
         } else {
             view = model
         }

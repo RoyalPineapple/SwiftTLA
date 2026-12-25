@@ -1,0 +1,110 @@
+import Foundation
+@testable import SwiftTLA
+import Testing
+
+/// Why the new checker, the link composer over the one model protocol, cannot take a shape yet. It never falls back to
+/// the system machine: a shape it cannot take is listed here, and the test fails when that changes either way.
+enum ComposerGap: String, Error, Sendable, CaseIterable {
+    /// The top model is not a `_LinkedComposable`: the macro wrote no composer view of it.
+    case notComposable
+    /// The top is composable, but some member, at any depth, is not (`_LinkWiring.unread`).
+    case memberNotComposable
+    /// The top's inputs name members by id (`add(_ id:)`): the composer has no pool of ids to try.
+    case copiesNeedIDs
+}
+
+/// A shape as the new checker explores it: the composer's graph of the top model's own composer view, or why there is
+/// none.
+struct ComposedCase: Sendable, CustomTestStringConvertible {
+    let name: String
+    /// The listed reason the composer cannot take it, if any.
+    let gap: ComposerGap?
+    let graph: @Sendable () throws -> Result<ShapeGraph, ComposerGap>
+    var testDescription: String { name }
+
+    /// A shape whose top, and the inputs it takes from outside, `make` builds.
+    init(_ name: String, gap: ComposerGap? = nil, _ make: @escaping @Sendable () -> (top: Any, inputs: [Any])) {
+        self.name = name
+        self.gap = gap
+        graph = {
+            let (top, inputs) = make()
+            return try ComposedTop.graph(top, inputs: inputs)
+        }
+    }
+
+    /// A shape the composer cannot try at all, for `gap`.
+    init(_ name: String, gap: ComposerGap) {
+        self.name = name
+        self.gap = gap
+        graph = { .failure(gap) }
+    }
+}
+
+enum ComposedTop {
+    /// The composer's graph of `top` and everything it links, each state observed as the composer writes it.
+    static func graph(_ top: Any, inputs: [Any]) throws -> Result<ShapeGraph, ComposerGap> {
+        guard let top = top as? any _LinkedComposable else { return .failure(.notComposable) }
+        return try open(top, inputs)
+    }
+
+    private static func open<Top: _LinkedComposable>(_ top: Top, _ inputs: [Any]) throws -> Result<ShapeGraph, ComposerGap> {
+        // The shapes name the top's public actions; the composer takes them as the model's inputs.
+        let typed = try inputs.map { try #require(($0 as? Top._Action).map(Top._linkedInput), "\($0) is no action of \(Top.self)") }
+        guard let composition = LinkedComposition(composing: top, inputs: typed) else { return .failure(.memberNotComposable) }
+        let explored = composition.explore()
+        let states = explored.states.map { ShapeGraph.observe(composed: composition.formal($0)) }
+        return .success(ShapeGraph(states: states, starts: Set(explored.starts), edges: explored.edges.map { ($0.from, $0.to) }))
+    }
+}
+
+/// How a shape's child process ends: the composer's graph is TLC's, differs from it, or the composer cannot take the
+/// shape for the reason with that raw value. A crash ends it with a signal and fails only that shape.
+enum ComposedOutcome {
+    static let matches: CInt = 0
+    static let differs: CInt = 1
+    static func missing(_ gap: ComposerGap) -> CInt { 10 + CInt(ComposerGap.allCases.firstIndex(of: gap)!) }
+}
+
+@Suite("Every composition shape on the new checker gives TLC's graph, or is listed as missing")
+struct ComposedShapeTests {
+    /// Each shape runs in a child process of its own, so that a shape that traps fails alone.
+    @Test(arguments: composedShapes)
+    func composedShape(_ shape: ComposedCase) async {
+        let expected = shape.gap.map(ComposedOutcome.missing) ?? ComposedOutcome.matches
+        let name: String = shape.name
+        await #expect(processExitsWith: .exitCode(expected), observing: [\.standardErrorContent]) { [name = name as String] in
+            let code = try ComposedShapeTests.outcome(of: name)
+            exit(code)
+        }
+    }
+
+    /// The shape's outcome, with a line on standard error saying what it found, and the same line in the report file
+    /// that `COMPOSED_SHAPES_REPORT` names, when it is set.
+    static func outcome(of name: String) throws -> CInt {
+        let shape = try #require(composedShapes.first { $0.name == name }, "no shape \(name)")
+        let line: String
+        let code: CInt
+        switch try shape.graph() {
+        case .failure(let gap):
+            line = "\(name) missing \(gap.rawValue)"
+            code = ComposedOutcome.missing(gap)
+        case .success(let graph):
+            let expected = try #require(try ShapeFiles.golden(name).map(ShapeGraph.init(held:)), "no TLC graph for \(name)")
+            let same = graph.isIsomorphic(to: expected)
+            line = "\(name) \(same ? "matches" : "differs") composer=\(graph.states.count)/\(graph.edgeCount) "
+                + "tlc=\(expected.states.count)/\(expected.edgeCount)"
+            code = same ? ComposedOutcome.matches : ComposedOutcome.differs
+        }
+        FileHandle.standardError.write(Data((line + "\n").utf8))
+        if let path = ProcessInfo.processInfo.environment["COMPOSED_SHAPES_REPORT"] {
+            let handle = FileHandle(forWritingAtPath: path) ?? {
+                FileManager.default.createFile(atPath: path, contents: nil)
+                return FileHandle(forWritingAtPath: path)!
+            }()
+            handle.seekToEndOfFile()
+            handle.write(Data((line + "\n").utf8))
+            try handle.close()
+        }
+        return code
+    }
+}

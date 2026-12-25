@@ -15,7 +15,7 @@ extension StructModelSyntax {
     }
     private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch step {
-        case .action(let action): return SwiftTLA._authoredIsEnabled(action)
+        case .action(let action): return SwiftTLA._authoredIsEnabled(action, in: self)
         }
     }
     """

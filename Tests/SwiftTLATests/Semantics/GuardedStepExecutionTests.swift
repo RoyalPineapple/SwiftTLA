@@ -7,12 +7,12 @@ import SwiftTLAExport
 @testable import SwiftTLA
 
 struct GuardedStepExecutionTests {
-    @Test("The first matching arm wins, unreached predicates stay lazy, and a trailing guard can reject the write")
+    @Test("The first matching arm wins, unreached predicates stay lazy, and the guard above the arms rejects the step")
     func prioritizedBranches() throws {
         for var machine in try PrioritizedStep.Machine.initialMachines() {
             let before = machine.snapshot
             if machine.state.input == 3 {
-                #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "value != 40 does not hold")) { try machine.step(.select) }
+                #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "input != 3 does not hold")) { try machine.step(.select) }
                 #expect(machine.snapshot == before)
             } else {
                 try machine.step(.select)

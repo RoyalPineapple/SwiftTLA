@@ -18,6 +18,8 @@ public final class LinkWaker: Sendable {
 
     /// Wakes since the actor's run last read it. The first wake starts a run.
     @usableFromInline let pending = LinkCounter(0)
+    /// 1 once the actor is retired: its copy was removed (`LinkedActor.retire`).
+    @usableFromInline let retired = LinkCounter(0)
     @usableFromInline let system: LinkSystem
     @usableFromInline let runs = LinkLock<Runs?>(nil)
 

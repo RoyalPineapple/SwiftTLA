@@ -1,6 +1,7 @@
 import SwiftSyntax
 import SwiftTLA
 import enum SwiftTLACheckedModel.Stmt
+import enum SwiftTLAGateCore.Gate
 
 /// How the generated machine runs each action, and whether it can run its algorithm to the end.
 /// The report is a function of the compiled program. The generated code carries none of it.
@@ -260,6 +261,10 @@ extension SwiftEmitter {
     struct InPlaceTurn {
         let method: String
         let turn: (index: Int, returnsBoolean: Bool)?
+        /// The method's arguments, read from the kept values the struct stores (`keptArguments`).
+        var arguments = ""
+        /// The kept value the struct stores the method's result in, for a turn whose result the process keeps.
+        var keeps: String?
     }
 
     /// Whether a run can hold the author's struct between its steps: every step is a call of the author's method, the
@@ -298,14 +303,24 @@ extension SwiftEmitter {
         guard let turn = step.turn, let process = model.surface.authoredStruct?.processes.first, let checked = process.plan,
               checked.turns.indices.contains(turn.index)
         else { throw unsupported("an in-place process turn without a checked plan") }
-        // A turn that asserts has its call written by `authoredTurnCall`, which asks the copy first.
-        guard !turnAsserts(.init(process: 0, index: turn.index)) else { throw unsupported("an in-place process turn that asserts") }
-        let call = "_model.`\(step.method)`()"
+        // A turn that asserts runs its asserting copy on the struct, which stops the program at a false assertion: the
+        // check reports that assertion at the state the turn starts from, before any run takes the turn.
+        let call = turnAsserts(.init(process: 0, index: turn.index))
+            ? "SwiftTLA._assertingInPlace(\(String(reflecting: model.typeName + "." + step.method))) { "
+                + "try _model.\(Gate.assertionMethod(checked.turns[turn.index].name))() }"
+            : "_model.`\(step.method)`(\(step.arguments))"
         let paths = checked.turns[turn.index]
         func destination(_ statements: [Stmt]?) throws -> String {
             guard let statements, statements.count == 1, case .assign(let field, let value, _) = statements[0],
                   field == process.position else { throw unsupported("an in-place step without one destination") }
             return try checkedDestination(value, process: 0)
+        }
+        if let keeps = step.keeps {
+            // The struct stores a kept value as the machine does: one element while it is given.
+            return """
+            \(run("_model.\(keeps) = [try SwiftTLA._authoredResult(\(call))]"))
+            _at = \(try destination(paths.completed))
+            """
         }
         guard turn.returnsBoolean else {
             return """
@@ -408,19 +423,31 @@ extension SwiftEmitter {
     func memberInPlaceTurn(_ action: GeneratedMachineAPI.Action, index: Int, quiet: Bool = true) -> InPlaceTurn? {
         guard let authored = model.surface.authoredStruct, authored.processes.count == 1,
               let checked = authored.processes[0].plan, !checked.storesFrames, checked.turns.indices.contains(index),
-              action.bindings.isEmpty, let (name, labels, place) = authoredMethod(of: action.compiledAction), labels.isEmpty,
+              let (name, labels, place) = authoredMethod(of: action.compiledAction),
               place?.process == 0, place?.index == index, authored.inPlaceSteps.contains(name),
               !quiet || authored.quietSteps.contains(name),
-              !asksEnabledness(action.compiledAction), !turnAsserts(.init(process: 0, index: index)) else { return nil }
+              !asksEnabledness(action.compiledAction) else { return nil }
         // Each way out of the turn only moves the process, so its destination is resolved (`inPlaceTake`).
         func moves(_ statements: [Stmt]?) -> Bool {
             guard let statements, statements.count == 1, case .assign(let field, _, _) = statements[0] else { return false }
             return field == authored.processes[0].position
         }
         let paths = checked.turns[index]
+        // A turn with arguments reads them from the kept values the struct stores; one without takes none.
+        var arguments = ""
+        if !(action.bindings.isEmpty && labels.isEmpty) {
+            guard paths.inputs.count == labels.count, let kept = keptArguments(paths) else { return nil }
+            arguments = kept
+        }
+        guard paths.captures.isEmpty, paths.call == nil else { return nil }
         switch authored.processes[0].turns[index].resultKind {
-        case .unit where moves(paths.completed): return InPlaceTurn(method: name, turn: (index, false))
-        case .boolean where moves(paths.completed) && moves(paths.otherwise): return InPlaceTurn(method: name, turn: (index, true))
+        case .unit where moves(paths.completed): return InPlaceTurn(method: name, turn: (index, false), arguments: arguments)
+        case .boolean where moves(paths.completed) && moves(paths.otherwise):
+            return InPlaceTurn(method: name, turn: (index, true), arguments: arguments)
+        case .value where moves(paths.completed) && paths.otherwise == nil:
+            // The process keeps what the turn gives, in a value the struct stores.
+            guard let result = paths.result, let kept = keptFields()?.first(where: { $0.field == result }) else { return nil }
+            return InPlaceTurn(method: name, turn: (index, false), arguments: arguments, keeps: kept.property)
         default: return nil
         }
     }
@@ -478,6 +505,16 @@ extension SwiftEmitter {
     /// `_systemTakeInPlace(_:)`, a turn here may make requests: the holder's `@Owned` accessor takes them to its
     /// `@Outputs` method inside the same step, and nothing is routed after it that could refuse the step. Nil for a turn
     /// that runs on a copy, false when the process is not at the turn or the turn refuses.
+    /// The turns of the process that do not run in place on the struct (`memberInPlaceTurn`), each named by the step
+    /// that takes it, or by its number when no step does. A model whose steps use a member must run every turn in
+    /// place, since the own part's machine holds such a step with an empty body (`SwiftBackend.systemMembers`).
+    func turnsNotInPlace() -> [String] {
+        let turns = model.insideTurnActions.enumerated()
+        let named = turns.map { index, action in authoredMethod(of: action.compiledAction)?.name ?? "turn \(index + 1)" }
+        guard model.surface.authoredStruct?.processes.count == 1, locatesPosition else { return named }
+        return turns.compactMap { index, action in memberInPlaceTurn(action, index: index, quiet: false) == nil ? named[index] : nil }
+    }
+
     func authoredTurnSource() throws -> String {
         // A turn on the struct moves the struct's `position`, which its machine reads back: only a struct that tells
         // every place apart can say where the process stands (`locatesPosition`).

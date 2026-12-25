@@ -34,13 +34,28 @@ extension SwiftBackend {
     ) throws -> [DeclSyntax] {
         let queries = SystemQueries(system, host: host, model: model, own: own)
         let calls = own?.calledOperations ?? [:]
-        let inPlace = own?.surface.authoredStruct?.inPlaceSteps ?? []
+        // An own action that asks `isEnabled` gets its answer from the machine for now: a holder's struct has no
+        // in-place answer yet.
+        let asking = own.map { own in
+            Set(own.methods.compactMap { id, method in
+                own.program.behavior.enabledActionDependencies[id]?.isEmpty == false ? method.name : nil
+            })
+        } ?? []
+        let inPlace = (own?.surface.authoredStruct?.inPlaceSteps ?? []).subtracting(asking)
         let source = try systemSource(system, host: host.name, sites: sites, queries: queries, calls: calls, inPlace: inPlace)
             + linkedModelSource(system, host: host, inPlace: inPlace)
             + linkedHolderSource(system, host: host, own: own)
         guard let own else { return try nativeDeclarations(source) }
         guard own.isSystemMember else {
             throw SourceParseDiagnostic(message: "The model's own state cannot be stored as a system member.", source: host.name)
+        }
+        // A step that uses a member runs only in place, on the whole struct: every turn of such a model must, or its
+        // run would stop where a turn cannot be taken.
+        if system.own?.memberSteps.isEmpty == false, let stuck = SwiftEmitter(model: try own.ownPart()).turnsNotInPlace().first {
+            throw SourceParseDiagnostic(message: "The process of a model whose steps use a member runs each turn on the "
+                + "model's struct, and the turn of '\(stuck)' cannot run that way yet, such as a turn that takes a value "
+                + "an earlier turn kept or that follows a branch on a step's answer. Such a model cannot be built yet.",
+                source: host.name)
         }
         return try members(for: own.ownPart()) + nativeDeclarations(source)
     }
@@ -654,6 +669,7 @@ extension SwiftBackend {
 
             \(returnSites.joined(separator: "\n"))
             public static var _requirements: [String] { [\(list(requirements))] }
+            \(stepsCallingMembers(system, host: typeName))
             public static var _bindings: [SwiftTLA.SystemLinkReference] { [\(list(bindings))] }
             public static var _links: [SwiftTLA.SystemLink] {
                 [\(list(linkedDeclarations(system, wires: wires, layout: layout)))]
@@ -718,6 +734,17 @@ extension SwiftBackend {
                 public static func _authoredTurn(_ _number: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout Model)
                     -> SwiftTLA.TLAValue.BooleanLiteralType? {
                     _model._swiftTLAAuthoredTurn(_number)
+                }
+                // Held by another model, it lists its turns when they change from state to state, and takes them in
+                // place (`SystemSpecification._ownedTurns`).
+                @_documentation(visibility: internal)
+                public static func _ownedTurns(of _model: Model) -> [SwiftTLA._OwnedTurn]? {
+                    Model._swiftTLAFixedShape ? nil : _model._turnList
+                }
+                @_documentation(visibility: internal)
+                public static func _ownedTake(_ _turn: SwiftTLA._OwnedTurn, on _model: inout Model)
+                    -> SwiftTLA.TLAValue.BooleanLiteralType? {
+                    _model._swiftTLAOwnedTake(_turn)
                 }
                 """ : "")
         }
@@ -894,18 +921,63 @@ extension SwiftBackend {
         -> (take: [String], apply: [String]) {
         func name(_ identifier: String) -> String { "`" + identifier + "`" }
         let specification = systemSpecificationName
-        // Box 0 is the model's own part when it has one; its process turns are not in place yet.
+        // Box 0 is the model's own part when it has one. A turn of its process runs in place on the whole struct, where
+        // a `@Step` that calls a member reaches the member itself; a turn that does not run in place takes the slow
+        // path, except a step that uses a member, which the own part's machine holds with an empty body.
         let first = system.own == nil ? 0 : 1
-        let owned = system.members.enumerated().filter { !$0.element.isLinked && !$0.element.isCopies }
-        let take = owned.map { offset, member in
-            "case \(first + offset): return try \(member.typeName).Machine._authoredTurn(_turn.turn, on: &self.\(name(member.handle)))"
+        let owned = system.members.enumerated().filter { !$0.element.isLinked }
+        // A member's turn goes through the member's property, so its outputs reach the `@Outputs(of:)` method; a copy's
+        // goes through the dictionary, to the copy the turn names.
+        var take = owned.map { offset, member in
+            let machine = member.typeName + ".Machine.self", property = "&self." + name(member.handle)
+            return member.isCopies
+                ? "case \(first + offset): return try SwiftTLA._takeOwnedCopyTurn(\(machine), _turn, on: \(property))"
+                : "case \(first + offset): return try SwiftTLA._takeOwnedTurn(\(machine), _turn, on: \(property))"
+        }
+        if let own = system.own, own.hasProcess {
+            let machine = host + "." + ownMachineName
+            let notInPlace = own.memberSteps.isEmpty ? "" : "\nif _ran == nil { SwiftTLA._ownStepNotInPlace(_turn.turn) }"
+            // A refusal comes before the step's first write (the gate's rule), so the step runs on the struct itself.
+            take.insert(own.memberSteps.isEmpty ? "case 0: return try \(machine)._authoredTurn(_turn.turn, on: &self)" : """
+                case 0:
+                    let _ran = try \(machine)._authoredTurn(_turn.turn, on: &self)\(notInPlace)
+                    return _ran
+                """, at: 0)
         }
         let apply = (system.own?.actions ?? []).filter(inPlace.contains).map { action in
             let input = name(WiredSystemSyntax.inputCaseName(action))
-            return "if case .\(input)(let _own) = _input {\n"
+            return "if case .\(input)(let _own) = _input {\nguard OwnMachine._admits(_own, on: self) else { return false }\n"
                 + "try \(specification).perform(_own, on: &self)\nreturn true\n}"
         }
         return (take, apply)
+    }
+
+    /// The process steps, in this model and in its members at any depth, that call or read an owned member. They run in
+    /// place on the struct, where the system machine does not run them, so `#check` refuses the model until it explores
+    /// through the composer (`SystemMachine._stepsCallingMembers`). Empty, and not written, for a model without any.
+    private static func stepsCallingMembers(_ system: WiredSystemSyntax.System, host: String) -> String {
+        let own = (system.own?.memberSteps ?? []).map { String(reflecting: "\(host).\($0)") }
+        let inner = system.members.map { "SwiftTLA._stepsCallingMembers(of: \($0.typeName).self)" }
+        guard !own.isEmpty || !inner.isEmpty else { return "" }
+        return "public static var _stepsCallingMembers: [String] { [\(own.joined(separator: ", "))]"
+            + inner.map { " + " + $0 }.joined() + " }"
+    }
+
+    /// The lines of `_turns` that list each box's turns in the state the struct holds, for a model whose turns change
+    /// from state to state: its own part's turns, then each member's, a dictionary's copy by copy in the order of
+    /// their ids, as the system machine numbers them.
+    static func visitTurnsSource(_ system: WiredSystemSyntax.System) -> [String] {
+        func name(_ identifier: String) -> String { "`" + identifier + "`" }
+        let ownBox = system.own == nil ? [] : [
+            "for _turn in Self._swiftTLATurns where _turn.box == 0 { try _visit(_turn); _number += 1 }"
+        ]
+        let first = system.own == nil ? 0 : 1
+        return ownBox + system.members.enumerated().map { offset, member in
+            let machine = member.typeName + ".Machine.self", storage = "self." + name("_" + member.handle)
+            return member.isCopies
+                ? "try SwiftTLA._visitOwnedCopyTurns(\(machine), \(storage), box: \(first + offset), number: &_number, _visit)"
+                : "try SwiftTLA._visitOwnedTurns(\(machine), \(storage), box: \(first + offset), copy: nil, number: &_number, _visit)"
+        }
     }
 
     /// The members of the one model protocol (`_LinkedModel`) on the author's struct of a model that holds only owned
@@ -960,16 +1032,25 @@ extension SwiftBackend {
             }
             """
         let take = cases.take.isEmpty ? "" : "if let _ran = _swiftTLATakeInPlace(_turn) { return _ran }"
-        // Its turn `number` as its holder numbers it, which is its own numbering: nil when the turn is not in place.
+        // Its turn `number` as its holder numbers it, which is its own numbering: nil when the turn is not in place. A
+        // model whose turns change from state to state finds the turn by its number in this state.
         let authoredTurn = cases.take.isEmpty ? """
             @_documentation(visibility: internal)
             public mutating func _swiftTLAAuthoredTurn(_ _number: SwiftTLA.TLAValue.IntegerLiteralType)
                 -> SwiftTLA.TLAValue.BooleanLiteralType? { nil }
+            @_documentation(visibility: internal)
+            public mutating func _swiftTLAOwnedTake(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType? { nil }
             """ : """
             @_documentation(visibility: internal)
             public mutating func _swiftTLAAuthoredTurn(_ _number: SwiftTLA.TLAValue.IntegerLiteralType)
                 -> SwiftTLA.TLAValue.BooleanLiteralType? {
-                _swiftTLATakeInPlace(Self._swiftTLATurns[_number - 1])
+                guard !Self._swiftTLAFixedShape else { return _swiftTLATakeInPlace(Self._swiftTLATurns[_number - 1]) }
+                guard let _turn = _turnList.first(where: { $0.number == _number }) else { return false }
+                return _swiftTLATakeInPlace(_turn)
+            }
+            @_documentation(visibility: internal)
+            public mutating func _swiftTLAOwnedTake(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType? {
+                _swiftTLATakeInPlace(_turn)
             }
             """
         // The model takes no input while one of its members can take a turn, as the system machine refuses it
@@ -999,12 +1080,21 @@ extension SwiftBackend {
             @_documentation(visibility: internal)
             public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType { \(says ? "0" : "") }
             \(said)
-            /// The model's turns, each with the member box and member turn that take it: worked out once, since a
-            /// holder of owned members has the same turns in every state.
+            /// The model's turns, each with the member box and member turn that take it: worked out once for a model
+            /// that has the same turns in every state.
             private static let _swiftTLATurns: [_Turn] = \(holding).turns
+            /// Whether the model has the same turns in every state: it holds no copies at any depth.
+            @_documentation(visibility: internal)
+            public static let _swiftTLAFixedShape = \(holding).hasFixedShape
             @_documentation(visibility: internal)
             public func _turns<_E: Error>(_ _visit: (_Turn) throws(_E) -> Void) throws(_E) {
-                for _turn in Self._swiftTLATurns { try _visit(_turn) }
+                guard !Self._swiftTLAFixedShape else {
+                    for _turn in Self._swiftTLATurns { try _visit(_turn) }
+                    return
+                }
+                // Each box's turns in this state, numbered as the system machine numbers them.
+                var _number = 1
+                \(visitTurnsSource(system).joined(separator: "\n"))
             }
             \(inPlaceTurn)
             \(authoredTurn)
@@ -1028,12 +1118,7 @@ extension SwiftBackend {
             public var _linkedKey: Swift.AnyHashable { \(holding).key(self) }
             @_documentation(visibility: internal)
             public var _linkedFormal: SwiftTLA.TLAValue { \(holding).formal(self) }
-            @_documentation(visibility: internal)
-            public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable { Swift.AnyHashable(_input) }
-            @_documentation(visibility: internal)
-            public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue { \(holding).formal(_input) }
-            @_documentation(visibility: internal)
-            public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType { \(holding).name(_input) }
+            // Its inputs' key, formal value and name are the runtime's (`_LinkedComposable`'s extensions).
             @_documentation(visibility: internal)
             public static func _linkedName(_ _turn: _Turn) -> SwiftTLA.TLAValue.StringLiteralType { \(holding).name(_turn) }
             // Its members are owned: they live inside it, and it declares no link.
