@@ -1774,10 +1774,15 @@ package struct InitializationCertificate {
                                              guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                              committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                              deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, guarded: _guarded, committed: &_committed,
-                                     loaded: try _systemModel(), store: {
+            let _loaded = try _systemModel()
+            var _released = _loaded
+            _released.initializedBy = []
+            self = Self._heldMachine(_released)
+            return try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, guarded: _guarded,
+                                         committed: &_committed, loaded: _loaded, store: {
                     Self._heldMachine($0)
-                }, deliver: _deliver)
+                },
+                                         deliver: _deliver)
         }
         @_documentation(visibility: internal)
         public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
@@ -1980,7 +1985,7 @@ package struct InitializationCertificate {
         #else
         let _build = "release"
         #endif
-        return ("b23fda55de78f39dc893004b923db3a3ed6cae2d210940395d1333282fdd73ab", _build, [])
+        return ("08da389420fea4b5ce0c1ac5fc354f2bfbf483a97eb5b22942d8ac04c52642e5", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -1211,10 +1211,19 @@ package struct ChoiceEnumeration {
                                              guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                              committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                              deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, guarded: _guarded, committed: &_committed,
-                                     loaded: try _systemModel(), store: {
+            let _loaded = try _systemModel()
+            var _released = _loaded
+            _released.script = []
+            _released.taken = []
+            _released.sizes = []
+            _released.orderNodes = []
+            _released.ended = []
+            self = Self._heldMachine(_released)
+            return try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, guarded: _guarded,
+                                         committed: &_committed, loaded: _loaded, store: {
                     Self._heldMachine($0)
-                }, deliver: _deliver)
+                },
+                                         deliver: _deliver)
         }
         @_documentation(visibility: internal)
         public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
@@ -1502,7 +1511,7 @@ package struct ChoiceEnumeration {
         #else
         let _build = "release"
         #endif
-        return ("a012f271d0d6dfb3f1cc844a5379b2bbf734d10e23afa0e8e182b8637478c385", _build, [])
+        return ("64425d921b31ab1ff6d2699dda4301ee043434e8b8f0e48d741a60910471446a", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

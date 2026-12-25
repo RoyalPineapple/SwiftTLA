@@ -928,10 +928,15 @@ package struct GlobalFreezePolicy {
                                              guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                              committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                              deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, guarded: _guarded, committed: &_committed,
-                                     loaded: try _systemModel(), store: {
+            let _loaded = try _systemModel()
+            var _released = _loaded
+            _released.result = []
+            self = Self._heldMachine(_released)
+            return try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, guarded: _guarded,
+                                         committed: &_committed, loaded: _loaded, store: {
                     Self._heldMachine($0)
-                }, deliver: _deliver)
+                },
+                                         deliver: _deliver)
         }
         @_documentation(visibility: internal)
         public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
@@ -1180,7 +1185,7 @@ package struct GlobalFreezePolicy {
         #else
         let _build = "release"
         #endif
-        return ("df01d49f54c873e356f2dbd197123f311ad456c76b076ff869362ad258bc4bd2", _build, [])
+        return ("828940df770f651f8d2938fd342da89da7a431cab3b6fc3d73bab4df63e0d3de", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

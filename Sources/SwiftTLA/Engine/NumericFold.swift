@@ -1404,10 +1404,16 @@ package struct NumericFold {
                                              guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                              committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                              deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, guarded: _guarded, committed: &_committed,
-                                     loaded: try _systemModel(), store: {
+            let _loaded = try _systemModel()
+            var _released = _loaded
+            _released.negative = []
+            _released.nonnegative = []
+            self = Self._heldMachine(_released)
+            return try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, guarded: _guarded,
+                                         committed: &_committed, loaded: _loaded, store: {
                     Self._heldMachine($0)
-                }, deliver: _deliver)
+                },
+                                         deliver: _deliver)
         }
         @_documentation(visibility: internal)
         public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
@@ -1597,7 +1603,7 @@ package struct NumericFold {
         #else
         let _build = "release"
         #endif
-        return ("b12f6f7bb5408b3c9d212232e54bed76f24814ac5efb3fe07a5ea73d8710e5a3", _build, [])
+        return ("bf848b4f6ddd9958f8aca02eadcf4473958666f8f81f35b31bda145475090582", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

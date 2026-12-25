@@ -1270,10 +1270,15 @@ package struct OutcomeDispatch {
                                              guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                              committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                              deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, guarded: _guarded, committed: &_committed,
-                                     loaded: try _systemModel(), store: {
+            let _loaded = try _systemModel()
+            var _released = _loaded
+            _released.observations = []
+            self = Self._heldMachine(_released)
+            return try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, guarded: _guarded,
+                                         committed: &_committed, loaded: _loaded, store: {
                     Self._heldMachine($0)
-                }, deliver: _deliver)
+                },
+                                         deliver: _deliver)
         }
         @_documentation(visibility: internal)
         public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
@@ -1620,7 +1625,7 @@ package struct OutcomeDispatch {
         #else
         let _build = "release"
         #endif
-        return ("e7f4bb52b5abfa24f895fccd5773b62622150213597d28d6b5e3e89b4e04e264", _build, [])
+        return ("1dc16674d1aea7ae8b0558c03c3e138bd21777277207e711621960cc6d496f6c", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

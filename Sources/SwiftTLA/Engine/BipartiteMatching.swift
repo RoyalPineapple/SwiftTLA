@@ -1978,10 +1978,20 @@ struct BipartiteMatching {
                                              guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                              committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                              deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, guarded: _guarded, committed: &_committed,
-                                     loaded: try _systemModel(), store: {
+            let _loaded = try _systemModel()
+            var _released = _loaded
+            _released.partner = []
+            _released.owner = []
+            _released.seen = []
+            _released.from = []
+            _released.via = []
+            _released.cursor = []
+            self = Self._heldMachine(_released)
+            return try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, guarded: _guarded,
+                                         committed: &_committed, loaded: _loaded, store: {
                     Self._heldMachine($0)
-                }, deliver: _deliver)
+                },
+                                         deliver: _deliver)
         }
         @_documentation(visibility: internal)
         public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
@@ -2200,7 +2210,7 @@ struct BipartiteMatching {
         #else
         let _build = "release"
         #endif
-        return ("0f4a74206ef2990325f31ba7e5d170d6a48d69c82c4c3a24a2df1d2b37775f0a", _build, [])
+        return ("b91a1986a0992b9e18fc0d892a163ac68e7989f1457853a11899771e6099d734", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

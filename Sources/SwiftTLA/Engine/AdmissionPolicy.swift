@@ -1375,10 +1375,15 @@ package struct AdmissionPolicy {
                                              guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                              committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                              deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, guarded: _guarded, committed: &_committed,
-                                     loaded: try _systemModel(), store: {
+            let _loaded = try _systemModel()
+            var _released = _loaded
+            _released.claims = []
+            self = Self._heldMachine(_released)
+            return try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, guarded: _guarded,
+                                         committed: &_committed, loaded: _loaded, store: {
                     Self._heldMachine($0)
-                }, deliver: _deliver)
+                },
+                                         deliver: _deliver)
         }
         @_documentation(visibility: internal)
         public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
@@ -1691,7 +1696,7 @@ package struct AdmissionPolicy {
         #else
         let _build = "release"
         #endif
-        return ("900ac2024fc6f314167fcf1d03c8350131e80256e5a8e9a5a6172d513fbdeef0", _build, [])
+        return ("cfbf0679a93472179eb571d68d5734e4312e07fb667ed1dd3acb9b872243241a", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

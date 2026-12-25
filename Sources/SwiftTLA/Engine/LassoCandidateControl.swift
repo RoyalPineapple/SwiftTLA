@@ -1730,10 +1730,12 @@ package struct LassoCandidateControl {
                                              guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                              committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                              deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, guarded: _guarded, committed: &_committed,
-                                     loaded: try _systemModel(), store: {
+            let _loaded = try _systemModel()
+            return try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, guarded: _guarded,
+                                     committed: &_committed, loaded: _loaded, store: {
                     Self._heldMachine($0)
-                }, deliver: _deliver)
+                },
+                                     deliver: _deliver)
         }
         @_documentation(visibility: internal)
         public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
@@ -2118,7 +2120,7 @@ package struct LassoCandidateControl {
         #else
         let _build = "release"
         #endif
-        return ("3e7d891df607562b23535f00593c4ec6ebbe0c0a5210f18914cb7a2c5bba8636", _build, [])
+        return ("430cc4694552d3bbefed2570cda3bb0a3e8162fb6846e853c1ffa0cf9c3ef1e7", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

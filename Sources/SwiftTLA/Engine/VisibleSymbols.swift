@@ -1982,10 +1982,18 @@ package struct VisibleSymbols {
                                              guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                              committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                              deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, guarded: _guarded, committed: &_committed,
-                                     loaded: try _systemModel(), store: {
+            let _loaded = try _systemModel()
+            var _released = _loaded
+            _released.start = []
+            _released.members = []
+            _released.pairAtoms = []
+            _released.pairSymbols = []
+            self = Self._heldMachine(_released)
+            return try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, guarded: _guarded,
+                                         committed: &_committed, loaded: _loaded, store: {
                     Self._heldMachine($0)
-                }, deliver: _deliver)
+                },
+                                         deliver: _deliver)
         }
         @_documentation(visibility: internal)
         public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
@@ -2200,7 +2208,7 @@ package struct VisibleSymbols {
         #else
         let _build = "release"
         #endif
-        return ("251ec033c79fcec755822b68bd1f4fbd6b2d915c9d8b787cb018327edcf2870a", _build, [])
+        return ("d781376552fb7e09a86ed14587198e8631275318de2239d4fe86b9816f3d8ea2", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

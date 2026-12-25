@@ -1443,10 +1443,16 @@ package struct CandidateIndex {
                                              guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                              committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                              deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, guarded: _guarded, committed: &_committed,
-                                     loaded: try _systemModel(), store: {
+            let _loaded = try _systemModel()
+            var _released = _loaded
+            _released.kept = []
+            _released.slots = []
+            self = Self._heldMachine(_released)
+            return try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, guarded: _guarded,
+                                         committed: &_committed, loaded: _loaded, store: {
                     Self._heldMachine($0)
-                }, deliver: _deliver)
+                },
+                                         deliver: _deliver)
         }
         @_documentation(visibility: internal)
         public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
@@ -1808,7 +1814,7 @@ package struct CandidateIndex {
         #else
         let _build = "release"
         #endif
-        return ("b5ca01da5b765bd68320d8e18bdde53234205d5f8f3643bff9ec84a3e8c4a91e", _build, [])
+        return ("621c83aa5d25b4fb2e2c2e3cfe97a6e26704b5ad81858e5a88076a9d2e665234", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

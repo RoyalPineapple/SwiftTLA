@@ -1853,10 +1853,23 @@ struct TarjanSplitter {
                                              guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                              committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                              deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, guarded: _guarded, committed: &_committed,
-                                     loaded: try _systemModel(), store: {
+            let _loaded = try _systemModel()
+            var _released = _loaded
+            _released.nodes = []
+            _released.index = []
+            _released.lowlink = []
+            _released.next = []
+            _released.slot = []
+            _released.order = []
+            _released.stack = []
+            _released.path = []
+            _released.groups = []
+            self = Self._heldMachine(_released)
+            return try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, guarded: _guarded,
+                                         committed: &_committed, loaded: _loaded, store: {
                     Self._heldMachine($0)
-                }, deliver: _deliver)
+                },
+                                         deliver: _deliver)
         }
         @_documentation(visibility: internal)
         public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
@@ -2204,7 +2217,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("3a703dcb2f4d1e8c21da08994b64790b74f5640a383eff42fbc54a7a0d5d338b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("f7529ff7a66384f9274b60d5fb79d710cf1656dd49bb616502b65225b181f846", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

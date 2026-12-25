@@ -1205,10 +1205,18 @@ struct Scheduler {
                                              guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                              committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                              deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, guarded: _guarded, committed: &_committed,
-                                     loaded: try _systemModel(), store: {
+            let _loaded = try _systemModel()
+            var _released = _loaded
+            _released.order = []
+            _released.present = []
+            _released.ready = []
+            _released.overtaken = []
+            self = Self._heldMachine(_released)
+            return try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, guarded: _guarded,
+                                         committed: &_committed, loaded: _loaded, store: {
                     Self._heldMachine($0)
-                }, deliver: _deliver)
+                },
+                                         deliver: _deliver)
         }
         @_documentation(visibility: internal)
         public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
@@ -1522,7 +1530,7 @@ struct Scheduler {
         #else
         let _build = "release"
         #endif
-        return ("f8c1e135a2cdef78d83b0049509a9197e3f18d97a1602f534d8d52c1dfd6335a", _build, [])
+        return ("c36f5305583d7a5852e5d620fc0b0ba00e42c6b9079105ffa55c50e4ea9f1c12", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

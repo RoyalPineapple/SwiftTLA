@@ -893,10 +893,12 @@ package struct OrderedSelection {
                                              guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                              committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                              deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, guarded: _guarded, committed: &_committed,
-                                     loaded: try _systemModel(), store: {
+            let _loaded = try _systemModel()
+            return try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, guarded: _guarded,
+                                     committed: &_committed, loaded: _loaded, store: {
                     Self._heldMachine($0)
-                }, deliver: _deliver)
+                },
+                                     deliver: _deliver)
         }
         @_documentation(visibility: internal)
         public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
@@ -1120,7 +1122,7 @@ package struct OrderedSelection {
         #else
         let _build = "release"
         #endif
-        return ("c3b688a983f0199e8b6c68906002d4d3a0a90c21eef13b81698920c7ba1ddf0b", _build, [])
+        return ("661b7d49129ec4b5f0eae0be19f46e0cea797976fdef38287fea91961d9e83ae", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

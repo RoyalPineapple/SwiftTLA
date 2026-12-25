@@ -1708,10 +1708,12 @@ package struct ReplayControl {
                                              guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                              committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                              deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, guarded: _guarded, committed: &_committed,
-                                     loaded: try _systemModel(), store: {
+            let _loaded = try _systemModel()
+            return try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, guarded: _guarded,
+                                     committed: &_committed, loaded: _loaded, store: {
                     Self._heldMachine($0)
-                }, deliver: _deliver)
+                },
+                                     deliver: _deliver)
         }
         @_documentation(visibility: internal)
         public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
@@ -2147,7 +2149,7 @@ package struct ReplayControl {
         #else
         let _build = "release"
         #endif
-        return ("2980230809bad38814da319402da2e1184369f1c07032cec5b03eeda9d3f4bd6", _build, [])
+        return ("fc9462eda6fe15bbd3dada12d07774cab2a480a984a285ba8415247c1275602a", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

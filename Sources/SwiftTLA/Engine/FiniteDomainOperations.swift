@@ -1423,10 +1423,16 @@ package struct FiniteDomainOperations {
                                              guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                              committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                              deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, guarded: _guarded, committed: &_committed,
-                                     loaded: try _systemModel(), store: {
+            let _loaded = try _systemModel()
+            var _released = _loaded
+            _released.points = []
+            _released.picked = []
+            self = Self._heldMachine(_released)
+            return try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, guarded: _guarded,
+                                         committed: &_committed, loaded: _loaded, store: {
                     Self._heldMachine($0)
-                }, deliver: _deliver)
+                },
+                                         deliver: _deliver)
         }
         @_documentation(visibility: internal)
         public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
@@ -1779,7 +1785,7 @@ package struct FiniteDomainOperations {
         #else
         let _build = "release"
         #endif
-        return ("1d95d288cd1520e5ca238dba3220187c734acb61e6be1c3e7c23cb33ad255e15", _build, [])
+        return ("6c9bcbc02798359d76b673535e7ed7d3c1269416d620ad588bf05b1c32a93699", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -1912,10 +1912,20 @@ package struct StronglyConnectedComponents {
                                              guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                              committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                              deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, guarded: _guarded, committed: &_committed,
-                                     loaded: try _systemModel(), store: {
+            let _loaded = try _systemModel()
+            var _released = _loaded
+            _released.index = []
+            _released.lowlink = []
+            _released.component = []
+            _released.parent = []
+            _released.cursor = []
+            _released.stack = []
+            self = Self._heldMachine(_released)
+            return try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, guarded: _guarded,
+                                         committed: &_committed, loaded: _loaded, store: {
                     Self._heldMachine($0)
-                }, deliver: _deliver)
+                },
+                                         deliver: _deliver)
         }
         @_documentation(visibility: internal)
         public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
@@ -2189,7 +2199,7 @@ package struct StronglyConnectedComponents {
         #else
         let _build = "release"
         #endif
-        return ("358abb7fa68cc1a61e7416c3c14b7f805e5db79864b4de4830256a842dccd90a", _build, [])
+        return ("1f22648c0ce64c741fda98edd77654ed32eadaa2b014f2b3467accee2b240753", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

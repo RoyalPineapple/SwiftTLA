@@ -1208,10 +1208,12 @@ package struct TemporalEvidence {
                                              guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                              committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                              deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, guarded: _guarded, committed: &_committed,
-                                     loaded: try _systemModel(), store: {
+            let _loaded = try _systemModel()
+            return try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, guarded: _guarded,
+                                     committed: &_committed, loaded: _loaded, store: {
                     Self._heldMachine($0)
-                }, deliver: _deliver)
+                },
+                                     deliver: _deliver)
         }
         @_documentation(visibility: internal)
         public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
@@ -1570,7 +1572,7 @@ package struct TemporalEvidence {
         #else
         let _build = "release"
         #endif
-        return ("8a7281651dc6994baf097a8631787722103fe75bea4ffb8fde40e522a9b105ee", _build, [])
+        return ("399e872e3b97d97279a0b86b57aeecf692bcb261994fdee9465ca40e7b0510ec", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

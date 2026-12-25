@@ -1425,10 +1425,18 @@ package struct ComponentPruning {
                                              guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                              committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                              deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, guarded: _guarded, committed: &_committed,
-                                     loaded: try _systemModel(), store: {
+            let _loaded = try _systemModel()
+            var _released = _loaded
+            _released.budget = []
+            _released.pending = []
+            _released.position = []
+            _released.partitionCounts = []
+            self = Self._heldMachine(_released)
+            return try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, guarded: _guarded,
+                                         committed: &_committed, loaded: _loaded, store: {
                     Self._heldMachine($0)
-                }, deliver: _deliver)
+                },
+                                         deliver: _deliver)
         }
         @_documentation(visibility: internal)
         public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
@@ -1810,7 +1818,7 @@ package struct ComponentPruning {
         #else
         let _build = "release"
         #endif
-        return ("1eba959ed6b121c1e115eea1843c284a19fcf50231eca053f1991ce266fa9f97", _build, [])
+        return ("bf5c529868afcd786d6683173311ababeec7b881b8c41e074f60ea07018d9aae", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

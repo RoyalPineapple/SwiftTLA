@@ -2707,10 +2707,12 @@ struct SimulationControl {
                                              guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                              committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                              deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, guarded: _guarded, committed: &_committed,
-                                     loaded: try _systemModel(), store: {
+            let _loaded = try _systemModel()
+            return try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, guarded: _guarded,
+                                     committed: &_committed, loaded: _loaded, store: {
                     Self._heldMachine($0)
-                }, deliver: _deliver)
+                },
+                                     deliver: _deliver)
         }
         @_documentation(visibility: internal)
         public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
@@ -3410,7 +3412,7 @@ struct SimulationControl {
         #else
         let _build = "release"
         #endif
-        return ("1261e9a80f0cde4ab9aae24258a5866ac17e28013211b80ed4088712444fb101", _build, [])
+        return ("630b75720b4c25334478777af20845881e0bd4498e7f7701e1e4b8d361778374", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

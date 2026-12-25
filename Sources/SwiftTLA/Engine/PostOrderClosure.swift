@@ -1891,10 +1891,23 @@ package struct PostOrderClosure {
                                              guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                              committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                              deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, guarded: _guarded, committed: &_committed,
-                                     loaded: try _systemModel(), store: {
+            let _loaded = try _systemModel()
+            var _released = _loaded
+            _released.discovered = []
+            _released.onStack = []
+            _released.cursor = []
+            _released.foundBy = []
+            _released.stack = []
+            _released.preorder = []
+            _released.order = []
+            _released.edges = []
+            _released.cycle = []
+            self = Self._heldMachine(_released)
+            return try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, guarded: _guarded,
+                                         committed: &_committed, loaded: _loaded, store: {
                     Self._heldMachine($0)
-                }, deliver: _deliver)
+                },
+                                         deliver: _deliver)
         }
         @_documentation(visibility: internal)
         public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
@@ -2118,7 +2131,7 @@ package struct PostOrderClosure {
         #else
         let _build = "release"
         #endif
-        return ("254f42eb25f9a4051db87ba645b5eac071b386462aefc49292ef9dcd900cee0c", _build, [])
+        return ("a6c61d63eabf9dbf574edc5f96652be98fb5ecf50b4a77fee76ce905b72d752b", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

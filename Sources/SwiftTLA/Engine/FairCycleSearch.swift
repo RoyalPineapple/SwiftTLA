@@ -2475,10 +2475,23 @@ package struct FairCycleSearch {
                                              guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                              committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                              deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, guarded: _guarded, committed: &_committed,
-                                     loaded: try _systemModel(), store: {
+            let _loaded = try _systemModel()
+            var _released = _loaded
+            _released.node = []
+            _released.visited = []
+            _released.status = []
+            _released.level = []
+            _released.parent = []
+            _released.parentEdge = []
+            _released.numbered = [:]
+            _released.cycle = []
+            _released.cycleEdges = []
+            self = Self._heldMachine(_released)
+            return try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, guarded: _guarded,
+                                         committed: &_committed, loaded: _loaded, store: {
                     Self._heldMachine($0)
-                }, deliver: _deliver)
+                },
+                                         deliver: _deliver)
         }
         @_documentation(visibility: internal)
         public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
@@ -2785,7 +2798,7 @@ package struct FairCycleSearch {
         #else
         let _build = "release"
         #endif
-        return ("517d0d65eb4a39ac0e3872b35fa97b75aad098b51967c8630a0341ddcf476680", _build, [])
+        return ("528a7725c126377187ee0a56d01c6cb411bda4feab6687a7ef9d9a8229c9cbe6", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -1858,10 +1858,19 @@ package struct DependencyOrder {
                                              guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                              committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                              deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, guarded: _guarded, committed: &_committed,
-                                     loaded: try _systemModel(), store: {
+            let _loaded = try _systemModel()
+            var _released = _loaded
+            _released.rank = []
+            _released.onPath = []
+            _released.order = []
+            _released.path = []
+            _released.cycle = []
+            self = Self._heldMachine(_released)
+            return try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, guarded: _guarded,
+                                         committed: &_committed, loaded: _loaded, store: {
                     Self._heldMachine($0)
-                }, deliver: _deliver)
+                },
+                                         deliver: _deliver)
         }
         @_documentation(visibility: internal)
         public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
@@ -2083,7 +2092,7 @@ package struct DependencyOrder {
         #else
         let _build = "release"
         #endif
-        return ("0a2dd4effab3c4167bb1d2f685801962a332b7a1e6d4e8dbc5739dc522f550d3", _build, [])
+        return ("136b48a30305119c7d158b33a7feb12ed4a55ce4981256c7d07c48c0e9d2b035", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

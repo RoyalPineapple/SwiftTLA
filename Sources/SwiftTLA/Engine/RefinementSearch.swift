@@ -2064,10 +2064,12 @@ package struct RefinementSearch {
                                              guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                              committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                              deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, guarded: _guarded, committed: &_committed,
-                                     loaded: try _systemModel(), store: {
+            let _loaded = try _systemModel()
+            return try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, guarded: _guarded,
+                                     committed: &_committed, loaded: _loaded, store: {
                     Self._heldMachine($0)
-                }, deliver: _deliver)
+                },
+                                     deliver: _deliver)
         }
         @_documentation(visibility: internal)
         public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
@@ -2607,7 +2609,7 @@ package struct RefinementSearch {
         #else
         let _build = "release"
         #endif
-        return ("f5bceac80eeedc7eba6d4918bfad029f27dc9ef3b399a1a704b14e5244be9c76", _build, [])
+        return ("5733faa1dcc36e39bbf93ceb7e0e2294b3caabed798f1efd3e8f602fcf48a38f", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
