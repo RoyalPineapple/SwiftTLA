@@ -177,6 +177,30 @@ public func _authoredAssertion(_ site: Int, _ condition: Bool) throws {
     if !condition { throw AssertionFailure(site: site) }
 }
 
+/// Runs `step`, the asserting copy of the turn of `method`, on the author's struct in place. A false `assert` stops the
+/// program, in every build: the turn may have written the struct already, and the check, which reports the assertion
+/// at the state the turn starts from, has no step for it. A refusal or any other error passes through.
+@_documentation(visibility: internal)
+@inlinable
+public func _assertingInPlace<Result>(_ method: String, _ step: () throws -> Result) throws -> Result {
+    do {
+        return try step()
+    } catch let error where _isAssertionFailure(error) {
+        _failAssertionInPlace(method, error)
+    }
+}
+
+/// Whether `error` is a false `assert`. It compares the error's type rather than casting it, as `_isRefusal` does: a
+/// refusal passes through here on every turn that cannot run.
+@usableFromInline
+func _isAssertionFailure(_ error: any Error) -> Bool { type(of: error) == AssertionFailure.self }
+
+@usableFromInline
+func _failAssertionInPlace(_ method: String, _ error: any Error) -> Never {
+    let site = (error as? AssertionFailure).map { " (assertion \($0.site))" } ?? ""
+    preconditionFailure("An assert in `\(method)` failed\(site).")
+}
+
 /// Whether assertion `site` holds on every way through `step` that reaches it, one way for each combination of choices.
 /// Another assertion that fails first ends its way: the author's step does not reach this one either.
 @_documentation(visibility: internal)
@@ -208,7 +232,25 @@ public func _assertionsHold<Model>(on model: Model, _ copy: (inout Model) throws
 /// What the author's struct reads to answer `isEnabled(.action(...))` while the machine runs one of its steps.
 enum _AuthoredEnabledness {
     @TaskLocal static var current: (@Sendable (Any) throws -> Bool)?
-    @TaskLocal static var next: (@Sendable () throws -> Bool)?
+    /// The answer while a step runs in place on the author's struct: asked of the struct itself, which still holds the
+    /// state the step started in, since the compiler runs a step in place only when it asks before its first write.
+    @TaskLocal static var inPlace: (@Sendable (Any, Any) throws -> Bool)?
+}
+
+/// Runs `body`, one step of the author's method on the author's struct in place, with `answer` as the answer to
+/// `isEnabled(.action(...))`: `answer` gets the action and the struct, as it stands when the step asks.
+@_documentation(visibility: internal)
+public func _withAuthoredEnablednessInPlace<Action, Model, Result>(
+    _ answer: @escaping @Sendable (Action, Model) throws -> Bool, _ body: () throws -> Result
+) rethrows -> Result {
+    try _AuthoredEnabledness.$current.withValue(nil) {
+        try _AuthoredEnabledness.$inPlace.withValue({ action, model in
+            guard let action = action as? Action, let model = model as? Model else {
+                preconditionFailure("isEnabled(_:) asked about a value that is no action of this model.")
+            }
+            return try answer(action, model)
+        }, operation: body)
+    }
 }
 
 /// Runs `body`, one step of the author's method, with `answer` as the answer to `isEnabled(.action(...))`.
@@ -225,44 +267,17 @@ public func _withAuthoredEnabledness<Action, Result>(
     }, operation: body)
 }
 
-/// Runs `body`, a claim of the author's struct, with `answer` as the answer to `isEnabled(.action(...))` and `next` as
-/// the answer to `isEnabled(.next)`: whether some action of the model can step from the claim's state.
-@_documentation(visibility: internal)
-public func _withAuthoredEnabledness<Action, Result>(
-    _ answer: @escaping @Sendable (Action) throws -> Bool, next: @escaping @Sendable () throws -> Bool,
-    _ body: () throws -> Result
-) rethrows -> Result {
-    try _AuthoredEnabledness.$next.withValue(next) {
-        try _withAuthoredEnabledness(answer, body)
-    }
-}
-
-/// `isEnabled(.next)` in the author's struct: whether some action could run from the state of the claim the machine
-/// checks. A failure stops the program, as it does in a step.
-@_documentation(visibility: internal)
-public func _authoredIsNextEnabled() -> Bool {
-    guard let answer = _AuthoredEnabledness.next else {
-        preconditionFailure("isEnabled(.next) has an answer while the generated machine checks a claim of this model.")
-    }
-    do {
-        return try answer()
-    } catch {
-        preconditionFailure("isEnabled(.next) failed: \(error)")
-    }
-}
-
 /// `isEnabled(.action(...))` in the author's struct: whether the action could run from the state the step started in.
 /// A failure stops the program, as it does in a step: an answer of false would hide it.
 @_documentation(visibility: internal)
-public func _authoredIsEnabled<Action>(_ action: Action) -> Bool {
-    guard let answer = _AuthoredEnabledness.current else {
-        preconditionFailure("isEnabled(_:) has an answer while the generated machine runs a step of this model.")
-    }
+public func _authoredIsEnabled<Action, Model>(_ action: Action, in model: Model) -> Bool {
     do {
-        return try answer(action)
+        if let answer = _AuthoredEnabledness.current { return try answer(action) }
+        if let answer = _AuthoredEnabledness.inPlace { return try answer(action, model) }
     } catch {
         preconditionFailure("isEnabled(_:) failed: \(error)")
     }
+    preconditionFailure("isEnabled(_:) has an answer while the generated machine runs a step of this model.")
 }
 
 /// The author's struct loaded once for a state, or the error that loading it threw. Generated code names it through

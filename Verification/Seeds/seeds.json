@@ -162,14 +162,14 @@
   {
     "id": "bluetooth-central-reset-keeps-connections",
     "construct": "members of one example model: coordination effect",
-    "file": "Demo/ApplePlatformDemo/Sources/Bluetooth/BluetoothLink.swift",
+    "file": "Demo/Models/Sources/Bluetooth/BluetoothLink.swift",
     "find": "            phase = .resetting\n            outputs.connectionsLost()\n",
     "replace": "            phase = .resetting\n",
     "expect_layer": "example-tests",
-    "expect_test": "ApplePlatformDemoTests/BluetoothLinkCheckTests",
+    "expect_test": "DemoModelsTests/BluetoothLinkCheckTests",
     "why": "The central resets its radio and does not tell the device that its connections are lost. Each model alone still passes its tests; only the check of the central and a device together fails, with liveDeviceNeedsRadio violated.",
-    "package": "Demo/ApplePlatformDemo",
-    "expect_only": "ApplePlatformDemoTests/BluetoothLinkCheckTests/centralAndDeviceTogether()"
+    "package": "Demo/Models",
+    "expect_only": "DemoModelsTests/BluetoothLinkCheckTests/centralAndDeviceTogether()"
   },
   {
     "id": "dictionary-insert-keeps-present-value",
@@ -235,8 +235,8 @@
     "id": "effect-session-continues-after-failed-step",
     "construct": "machine session: a failed step ends the send",
     "file": "Sources/SwiftTLA/Runtime/LiveMachine.swift",
-    "find": "step = .copy(try run.input(input, to: machine))",
-    "replace": "step = (try? run.input(input, to: machine)).map(Taken.copy)",
+    "find": "            return .copy(try input(action, to: machine))\n        }\n    }",
+    "replace": "            return (try? input(action, to: machine)).map(Taken.copy) ?? first\n        }\n    }",
     "expect_layer": "tests",
     "expect_test": "EffectDeliveryOrderTests",
     "why": "The session swallows a refused input and returns as if the send had succeeded."
@@ -594,7 +594,7 @@
   {
     "id": "derived-key-symmetry-ignores-the-configuration",
     "construct": "TLA+ export: symmetry derived from a key type parameter",
-    "file": "Sources/SwiftTLA/Formal/KeySymmetry.swift",
+    "file": "Sources/UpstreamParity/Conformance/KeySymmetry.swift",
     "find": "                if configuration.allSatisfy({ renamingModelValues($0, names: swap) == $0 }) {",
     "replace": "                if configuration.prefix(0).allSatisfy({ renamingModelValues($0, names: swap) == $0 }) {",
     "expect_layer": "tests",
@@ -1385,8 +1385,8 @@
     "id": "every-instance-hash-is-a-custom-witness",
     "construct": "classification of Swift Hashable witnesses",
     "file": "Sources/GateCore/ClosedWorld.swift",
-    "find": "switch function.name.text {\n        case \"hash\":",
-    "replace": "if function.name.text == \"hash\" && !isStatic { return true }\n        switch function.name.text {\n        case \"hash\":",
+    "find": "switch function.name.spelling {\n        case \"hash\":",
+    "replace": "if function.name.spelling == \"hash\" && !isStatic { return true }\n        switch function.name.spelling {\n        case \"hash\":",
     "expect_layer": "tests",
     "expect_test": "DictionaryKeyIdentityTests/sourceExportAcceptsHarmlessOverloadsAndDistinctSiblingTypes",
     "why": "Treating an unrelated instance method as the Hashable witness rejects an ordinary dictionary that has distinct formal keys. The macro fixture has both hash(seed:) and overloads of hash(into:) with different parameter shapes."
@@ -1615,7 +1615,7 @@
     "id": "late-check-runs-in-place",
     "construct": "a step that says no after it writes: run on a copy",
     "file": "Sources/GateCore/StmtReader.swift",
-    "find": "if assigned { return Refusal(message: whenAfterAssignment, span: at) }",
+    "find": "if !progress.proves(test) { return Refusal(message: whenAfterAssignment, span: at) }",
     "replace": "if false { return Refusal(message: whenAfterAssignment, span: at) }",
     "expect_layer": "tests",
     "expect_test": "IndependentMemberCheckCountTests/refusedPressRunsNoBody",

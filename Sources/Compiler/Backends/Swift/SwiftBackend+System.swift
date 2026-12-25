@@ -33,7 +33,14 @@ extension SwiftBackend {
     ) throws -> [DeclSyntax] {
         let queries = SystemQueries(system, host: host, model: model, own: own)
         let calls = own?.calledOperations ?? [:]
-        let inPlace = own?.surface.authoredStruct?.inPlaceSteps ?? []
+        // An own action that asks `isEnabled` gets its answer from the machine for now: a holder's struct has no
+        // in-place answer yet.
+        let asking = own.map { own in
+            Set(own.methods.compactMap { id, method in
+                own.program.behavior.enabledActionDependencies[id]?.isEmpty == false ? method.name : nil
+            })
+        } ?? []
+        let inPlace = (own?.surface.authoredStruct?.inPlaceSteps ?? []).subtracting(asking)
         let source = try systemSource(system, host: host.name, sites: sites, queries: queries, calls: calls, inPlace: inPlace)
             + linkedModelSource(system, host: host.name.text, inPlace: inPlace)
             + linkedHolderSource(system, host: host, own: own)
@@ -578,6 +585,7 @@ extension SwiftBackend {
         public enum \(specification): SwiftTLA.SystemSpecification, \(queries.conformances) {
             \(queries.specification)
             public typealias Model = \(typeName)
+            public typealias Gateway = any \(typeName).Services
             \(configured ? "public typealias Configuration = \(typeName).Configuration" : "")
             \(refinementConfiguration)
             \(ownTypes)
@@ -1124,6 +1132,40 @@ extension SwiftBackend {
         }
         for member in links {
             let role = name(member.handle), type = member.typeName
+            // A dictionary of copies: each send names its copy, and a removal is said in its place among the sends.
+            if member.isCopies, let handler = system.handlers.first(where: { $0.memberHandle == member.handle }) {
+                let id = "SwiftTLA.MemberID<\(type)>"
+                let removal = name("_remove_" + member.handle)
+                saidCases.append("case \(role)(\(id), \(type).Machine.Action)")
+                saidCases.append("case \(removal)(\(id))")
+                takes.append("case \(String(reflecting: member.handle)): _swiftTLALinkSaid.append(_message.removes "
+                    + "? .\(removal)(_message.copy(as: \(id).self)) "
+                    + ": .\(role)(_message.copy(as: \(id).self), _message.action(as: \(type).Machine.Action.self)))")
+                inputCases.append("case \(role)(\(id), \(type)._Outputs.Output)")
+                let labels = handler.declaration.signature.parameterClause.parameters.map(\.firstName.text)
+                func argument(_ index: Int, _ value: String) -> String {
+                    index < labels.count && labels[index] != "_" ? "\(labels[index]): \(value)" : value
+                }
+                applies.append("case .\(role)(let _id, let _output): _sent = SwiftTLA._LinkedHolding.step(&self) { "
+                    + "try SwiftTLA._authoredStep($0.\(name(handler.method))(\(argument(0, "_output")), \(argument(1, "_id")))) }")
+                sends.append("if case .\(role) = _input { return \(slots(count.most(in: handler.declaration))) }")
+                formals.append("case .\(role)(_, let _output): SwiftTLA._LinkedFormal.delivery(_output, from: \(type).self)")
+                names.append("case .\(role): \(String(reflecting: handler.method))")
+                // Its send and removal are every case it says when it says nothing else.
+                let others = says || links.count > 1 ? "\ndefault: nil" : ""
+                wiring.append("""
+                    _wiring.copies(role: \(String(reflecting: member.handle)), capacity: \(member.capacity),
+                                   handler: \(String(reflecting: handler.method)), held: { $0._\(member.handle)._held },
+                                   delivers: { _Input.\(role)($0, $1) },
+                                   carries: { _said in
+                                       switch _said {
+                                       case .\(role)(let _id, let _action): .send(_id, _action)
+                                       case .\(removal)(let _id): .remove(_id)\(others)
+                                       }
+                                   })
+                    """)
+                continue
+            }
             saidCases.append("case \(role)(\(type).Machine.Action)")
             takes.append("case \(String(reflecting: member.handle)): "
                 + "_swiftTLALinkSaid.append(.\(role)(_message.action(as: \(type).Machine.Action.self)))")
@@ -1207,7 +1249,11 @@ extension SwiftBackend {
             @_documentation(visibility: internal)
             public static func _linkedName(_ _turn: _Turn) -> SwiftTLA.TLAValue.StringLiteralType {}
             """
-        let ports = (says ? ["case ._output: 0"] : []) + links.enumerated().map { "case .\(name($0.element.handle)): \($0.offset + 1)" }
+        let ports = (says ? ["case ._output: 0"] : []) + links.enumerated().map { link in
+            link.element.isCopies
+                ? "case .\(name(link.element.handle)), .\(name("_remove_" + link.element.handle)): \(link.offset + 1)"
+                : "case .\(name(link.element.handle)): \(link.offset + 1)"
+        }
         let said = says ? """
             public var _said: [_Said] {
                 get { _swiftTLAOutputs._said.map(_Said._output) + _swiftTLALinkSaid }
@@ -1275,11 +1321,10 @@ extension SwiftBackend {
                 return true
             }
             @_documentation(visibility: internal)
-            public var _linkedKey: Swift.AnyHashable { Swift.AnyHashable(OwnMachine._heldMachine(self).snapshot) }
+            public var _linkedKey: Swift.AnyHashable { Swift.AnyHashable(SwiftTLA._HeldKey<OwnMachine>(self)) }
             @_documentation(visibility: internal)
             public var _linkedFormal: SwiftTLA.TLAValue {
-                let _machine = OwnMachine._heldMachine(self)
-                return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot))
+                SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(OwnMachine.self, self))
             }
             @_documentation(visibility: internal)
             // A member's output need not be Hashable: a message is told apart by how the export writes it.

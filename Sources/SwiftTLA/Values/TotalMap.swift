@@ -3,44 +3,54 @@
 /// It exports to TLA+ as a function: `TotalMap(keys: nodes) { _ in 0 }` is `[n \in nodes |-> 0]` and
 /// `counts[node] = 1` is `[counts EXCEPT ![node] = 1]`. A read or a write with a key that is not in the map crashes.
 public struct TotalMap<Key: Hashable, Value> {
+    // Inlinable, with the members below, so that a model's own module specializes them for its key and value
+    // types: a generated step builds and writes total maps, and the unspecialized code looks up generic metadata.
     @usableFromInline var storage: [Key: Value]
 
-    @usableFromInline init(storage: [Key: Value]) {
+    @inlinable init(storage: [Key: Value]) {
         self.storage = storage
     }
 
     /// The map that gives each of `keys` the value `value(key)`.
+    @inlinable
     public init<Keys: Sequence>(keys: Keys, _ value: (Key) -> Value) where Keys.Element == Key {
         var storage: [Key: Value] = [:]
-        for key in keys where storage[key] == nil { storage[key] = value(key) }
+        storage.reserveCapacity(keys.underestimatedCount)
+        // A repeated key keeps its first value. The defaulted subscript computes `value(key)` only for a new key and
+        // finds the key's slot once.
+        func keep(_: inout Value) {}
+        for key in keys { keep(&storage[key, default: value(key)]) }
         self.init(storage: storage)
     }
 
     /// The map that gives each of `keys` the same value. Disfavored so that a trailing closure,
     /// `TotalMap(keys: nodes) { $0 * 2 }`, computes each value rather than becoming the value.
-    @_disfavoredOverload
+    @_disfavoredOverload @inlinable
     public init<Keys: Sequence>(keys: Keys, repeating value: Value) where Keys.Element == Key {
         self.init(keys: keys) { _ in value }
     }
 
     /// The map that gives each case of `Key` the value `value(key)`.
+    @inlinable
     public init(_ value: (Key) -> Value) where Key: CaseIterable {
         self.init(keys: Key.allCases, value)
     }
 
     /// The map that gives each case of `Key` the same value.
-    @_disfavoredOverload
+    @_disfavoredOverload @inlinable
     public init(repeating value: Value) where Key: CaseIterable {
         self.init(keys: Key.allCases, repeating: value)
     }
 
     /// The map with exactly the entries of `entries`: for a map written out entry by entry outside a model, such as
     /// a configuration value, `TotalMap(["small": 3, "big": 5])`.
+    @inlinable
     public init(_ entries: [Key: Value]) {
         self.init(storage: entries)
     }
 
     /// The value of `key`. A key outside the map is a precondition failure, when read and when written.
+    @inlinable
     public subscript(key: Key) -> Value {
         get {
             guard let value = storage[key] else { preconditionFailure(Self.missing(key)) }
@@ -50,22 +60,28 @@ public struct TotalMap<Key: Hashable, Value> {
             guard let index = storage.index(forKey: key) else { preconditionFailure(Self.missing(key)) }
             storage.values[index] = newValue
         }
+        // A nested write such as `inboxes[node].insert(message)` changes the stored value in place. Through `get`
+        // and `set` it would copy the whole nested collection first.
+        _modify {
+            guard let index = storage.index(forKey: key) else { preconditionFailure(Self.missing(key)) }
+            yield &storage.values[index]
+        }
     }
 
     /// The keys, fixed when the map was made.
-    public var keys: Set<Key> { Set(storage.keys) }
+    @inlinable public var keys: Set<Key> { Set(storage.keys) }
 
     /// The values, in no particular order.
-    public var values: [Value] { Array(storage.values) }
+    @inlinable public var values: [Value] { Array(storage.values) }
 
-    public var count: Int { storage.count }
+    @inlinable public var count: Int { storage.count }
 
     /// The map with the same keys, each value transformed.
     public func mapValues<T>(_ transform: (Value) -> T) -> TotalMap<Key, T> {
         TotalMap<Key, T>(storage: storage.mapValues(transform))
     }
 
-    private static func missing(_ key: Key) -> String {
+    @usableFromInline static func missing(_ key: Key) -> String {
         "TotalMap has no key \(key). A total map keeps the keys it was made with."
     }
 }

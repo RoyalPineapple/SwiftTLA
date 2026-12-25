@@ -3,7 +3,7 @@ import SwiftParser
 import SwiftSyntax
 import SwiftSyntaxMacroExpansion
 import SwiftSyntaxMacros
-import SwiftTLA
+@_spi(Checking) import SwiftTLA
 import SwiftTLAModelPluginMacro
 import Testing
 
@@ -28,7 +28,7 @@ struct CheckMacroExpansionTests {
         #expect(expanded.ranges(of: check).count == 2)
         #expect(expanded.contains("_runCheckInChild(recovering: true,"))
         #expect(expanded.ranges(of: trace).count == 1)
-        #expect(expanded.hasPrefix("SwiftTLATesting._checkReport({ () async throws -> SwiftTLATesting.CheckReport in"))
+        #expect(expanded.hasPrefix("SwiftTLATesting._checkReport({ () async throws(SwiftTLATesting.CheckReportUnavailable) -> SwiftTLATesting.CheckReport in"))
         #expect(expanded.contains("return try await SwiftTLATesting._checkModel("))
         let child = #"(named: "TicketOffice", claims: [], failing: [], fairness: nil, maximumStates: 1_000_000, "#
             + "{ try TicketOffice.Machine.initialMachines() })"
@@ -48,6 +48,13 @@ struct CheckMacroExpansionTests {
         let child = #"named: "DraftSave", claims: [], failing: [], fairness: nil, maximumStates: 64, "#
             + "{ try DraftSave.Machine.initialMachines(configuration: .init(acknowledgeEveryEdit: false)) }"
         #expect(expanded.ranges(of: child).count == 3)
+    }
+
+    @Test("a configuration and copies are passed together to all three children")
+    func configurationAndCopies() throws {
+        let expanded = try expand(#"#check(Street.self, configuration: .init(menu: [.reuben]), copies: [\.customers: 2])"#)
+        let setup = #"{ try Street.Machine.initialMachines(configuration: .init(menu: [.reuben]), copies: ["customers": 2]) }"#
+        #expect(expanded.ranges(of: setup).count == 3)
     }
 
     @Test("without maximumStates: the expansion passes defaultCheckStateLimit")

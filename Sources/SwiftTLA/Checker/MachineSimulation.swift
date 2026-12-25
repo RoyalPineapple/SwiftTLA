@@ -13,31 +13,6 @@ public enum NativeSimulationResult<Machine: StateMachine>: Sendable {
     case inconclusive(trace: [(action: Machine.Action?, state: Machine.Snapshot)], reason: SimulationStopReason)
 }
 
-/// A sampled invocation and its outcome. An inconclusive sample leaves unvisited behaviors unchecked.
-public struct NativeSimulationReport<Machine: StateMachine>: Sendable {
-    public let outcome: NativeSimulationResult<Machine>
-    /// Candidates supplied to the sampler before state constraints are applied.
-    public let startingSnapshots: [Machine.Snapshot]
-    public let checking: ModelChecks<Machine.Property>
-    public let behavior: ModelBehavior
-    public let startingSelection: NativeStartingSelection
-    /// VIEW settings for graph traversal. Random walks use concrete snapshots.
-    public let configuredViewName: String?
-    public let configuredViewOperator: String?
-    public let hasActionConstraint: Bool
-    /// Nil when the machine provides no declaration metadata.
-    public let hasStateConstraint: Bool?
-    /// Candidate occurrences rejected during initial admission and sampled walks.
-    public let exclusions: NativeConstraintExclusions
-    /// The trace budget. A decisive finding can return sooner.
-    public let maximumTraces: Int
-    public let maximumDepth: Int
-    /// Walks that produced a result. An invariant violation during initial admission occurs before any walk.
-    public let completedTraces: Int
-    /// Scopes supplied to the sampler, independently of whether it reached temporal analysis.
-    public let suppliedFairness: [CheckReport<Machine>.FairnessScope]
-}
-
 /// Samples generated-machine transitions without deduplicating revisited states.
 public enum MachineSimulator {
     public static func run<Machine: StateMachine, Generator: RandomNumberGenerator>(
@@ -383,7 +358,7 @@ public enum MachineSimulator {
                     for (index, condition) in fairness.enumerated()
                         where !enabled[index] && condition.matches(action) {
                         enabled[index] = try condition.changes?(machine.snapshot, successor.snapshot)
-                            ?? (machine.snapshot != successor.snapshot)
+                            ?? Machine._moves(from: machine.snapshot, to: successor.snapshot)
                     }
                     return !enabled.allSatisfy { $0 }
                 }

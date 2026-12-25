@@ -445,7 +445,7 @@ package struct VisibleSymbols {
     private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch step {
         case .action(let action):
-            return SwiftTLA._authoredIsEnabled(action)
+            return SwiftTLA._authoredIsEnabled(action, in: self)
         }
     }
 
@@ -485,7 +485,7 @@ package struct VisibleSymbols {
         try SwiftTLA._when(_swiftTLAPosition == .finished, "The process has not finished")
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning, SwiftTLA._HeldFields {
         public typealias State = VisibleSymbols.State
         public typealias Action = VisibleSymbols.Action
         public typealias Configuration = VisibleSymbols.Configuration
@@ -771,6 +771,33 @@ package struct VisibleSymbols {
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), snapshot.state.start, VisibleSymbols.Machine._nativeFormalVisit3)
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), snapshot.state.value, VisibleSymbols.Machine._nativeFormalVisit1)
             return true
+        }
+        @_documentation(visibility: internal)
+        public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
+            _ left: VisibleSymbols, _ right: VisibleSymbols, into visitor: inout Visitor) throws {
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), left.clash, right.clash, VisibleSymbols.Machine._nativeFormalVisit1)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), left.edge, right.edge, VisibleSymbols.Machine._nativeFormalVisit1)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), left.fromEdge, right.fromEdge, VisibleSymbols.Machine._nativeFormalVisit2)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), left.high, right.high, VisibleSymbols.Machine._nativeFormalVisit1)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), left.local, right.local, VisibleSymbols.Machine._nativeFormalVisit1)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), left.low, right.low, VisibleSymbols.Machine._nativeFormalVisit1)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), left.member, right.member, VisibleSymbols.Machine._nativeFormalVisit1)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), left.members, right.members, VisibleSymbols.Machine._nativeFormalVisit3)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), left.module, right.module, VisibleSymbols.Machine._nativeFormalVisit1)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), left.pairAtoms, right.pairAtoms, VisibleSymbols.Machine._nativeFormalVisit3)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), left.pairSymbols, right.pairSymbols, VisibleSymbols.Machine._nativeFormalVisit3)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 13), Self._authoredLocation(left._swiftTLAPosition), Self._authoredLocation(right._swiftTLAPosition), VisibleSymbols.Machine._nativeFormalVisit9)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.start, right.start, VisibleSymbols.Machine._nativeFormalVisit3)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), left.value, right.value, VisibleSymbols.Machine._nativeFormalVisit1)
+            try visitor.setting(left.`atomCount`, right.`atomCount`)
+            try visitor.setting(left.`chainOffsets`, right.`chainOffsets`)
+            try visitor.setting(left.`chainAtoms`, right.`chainAtoms`)
+            try visitor.setting(left.`moduleCount`, right.`moduleCount`)
+            try visitor.setting(left.`localOffsets`, right.`localOffsets`)
+            try visitor.setting(left.`locals`, right.`locals`)
+            try visitor.setting(left.`edgeOffsets`, right.`edgeOffsets`)
+            try visitor.setting(left.`edgeTargets`, right.`edgeTargets`)
+            try visitor.setting(left.`edgeChains`, right.`edgeChains`)
         }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
             ["insert": .init(file: "VisibleSymbols.swift", line: 234, column: 5, endLine: 241, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
@@ -1451,7 +1478,8 @@ package struct VisibleSymbols {
         public var _liveState: State {
             state
         }
-        private static func _isInput(_ action: Action) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        @_documentation(visibility: internal)
+        public static func _isInput(_ action: Action) -> SwiftTLA.TLAValue.BooleanLiteralType {
             false
         }
         @_documentation(visibility: internal)
@@ -2173,7 +2201,7 @@ package struct VisibleSymbols {
         #else
         let _build = "release"
         #endif
-        return ("3bb2cc98658b84462ab855d840e9df43a665b92de8f5f68d963b8e2c2969b119", _build, [])
+        return ("3a8cc753ffe20006484f73c9c3c79264d80c8e5c4b6f5e51d012e77a3db748e3", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

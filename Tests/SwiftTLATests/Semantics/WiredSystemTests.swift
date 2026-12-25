@@ -1,4 +1,4 @@
-@testable import SwiftTLA
+@_spi(Checking) @testable import SwiftTLA
 @testable import SwiftTLACompiler
 import Testing
 
@@ -125,7 +125,7 @@ struct WiredSystemTests {
     @Test("A model whose members are declared in another file runs in a client")
     func membersInAnotherFile() throws {
         let system = """
-            import SwiftTLA
+            @_spi(Checking) import SwiftTLA
             import SwiftTLAMacros
 
             @TLAModel
@@ -136,7 +136,7 @@ struct WiredSystemTests {
             }
             """
         let client = """
-            import SwiftTLA
+            @_spi(Checking) import SwiftTLA
 
             @main struct Client {
                 static func main() throws {
@@ -195,7 +195,7 @@ struct WiredSystemTests {
 
     /// The members of the default model in a file of their own, so that the model cannot read them.
     private static let membersFile = """
-        import SwiftTLA
+        @_spi(Checking) import SwiftTLA
         import SwiftTLAMacros
 
         \(WiredSystemSourceFixture.phone)
@@ -206,7 +206,7 @@ struct WiredSystemTests {
     /// A model of the members in `membersFile`, with `body`, and a client that uses it with `client`.
     private func typeCheckAcrossFiles(body: String, client: String = "") throws -> (status: Int32, output: String) {
         let system = """
-            import SwiftTLA
+            @_spi(Checking) import SwiftTLA
             import SwiftTLAMacros
 
             @TLAModel
@@ -217,7 +217,7 @@ struct WiredSystemTests {
             }
             """
         let main = """
-            import SwiftTLA
+            @_spi(Checking) import SwiftTLA
 
             @main struct Client {
                 static func main() throws {

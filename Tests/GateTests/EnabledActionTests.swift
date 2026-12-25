@@ -7,7 +7,7 @@ import Testing
 struct EnabledActionTests {
     @Test func aCameraHelperCanQuerySeveralActions() throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        let file = root.appendingPathComponent("Demo/ApplePlatformDemo/Sources/AVPipeline/CameraWorkflow.swift")
+        let file = root.appendingPathComponent("Demo/Models/Sources/AVPipeline/CameraWorkflow.swift")
         let result = Gate.check(source: try String(contentsOf: file, encoding: .utf8), file: file.path)
         try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
         let module = try #require(result.models.first).exported()
@@ -46,8 +46,8 @@ struct EnabledActionTests {
                 private(set) var max = 1
                 private(set) var allowed = false
                 @Action mutating func query() {
+                    allowed = isEnabled(.action(.move(by: max + 1)))
                     max += 1
-                    allowed = isEnabled(.action(.move(by: max)))
                 }
                 @Action mutating func move(@In(1...max) by step: Int) throws {
                     try #when(max == 1)

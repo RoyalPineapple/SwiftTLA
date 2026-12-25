@@ -1,5 +1,5 @@
 import Foundation
-@testable import SwiftTLA
+@_spi(Checking) @testable import SwiftTLA
 import SwiftTLACompiler
 import Testing
 
@@ -23,20 +23,33 @@ struct CompiledShape: Sendable, CustomTestStringConvertible {
     let gap: Gap?
     /// The Swift checker's graph, explored by `#check`'s own search with every copy bound to `copies`.
     let graph: @Sendable ([String: Int]?) throws -> ShapeGraph
+    /// Runs the shape with `runtime` from every start of the check, once per seed, and confirms every step against the
+    /// check's own graph (`RunsStayInCheckTests`).
+    let confirmRuns: @Sendable (_ seeds: [UInt64], _ runtime: Runtime) async throws -> RunVerdict
     var testDescription: String { name }
 
     init<Spec: SystemSpecification>(_ machine: SystemMachine<Spec>.Type, _ name: String, copies: [String: Int]? = nil, gap: Gap? = nil)
-    where SystemMachine<Spec>.Property: CaseIterable, Spec.Configuration == EmptyModelConfiguration {
+    where SystemMachine<Spec>.Property: CaseIterable, Spec.Configuration == EmptyModelConfiguration,
+        SystemMachine<Spec>.Gateway == NoServices {
         self.name = name
         self.copies = copies
         self.gap = gap
-        graph = { copies in
+        @Sendable func explore(_ copies: [String: Int]?) throws -> (starts: [SystemMachine<Spec>], graph: ReachabilityGraph<SystemMachine<Spec>>) {
             typealias M = SystemMachine<Spec>
-            let bounds = copies ?? [:]
+            let starts = try M.initialMachines(copies: copies ?? [:])
             let report = try CheckRequest<M>(name, checking: [], deadlock: nil,
-                starts: { _ in .init(states: try M.initialMachines(copies: bounds), failures: []) })
+                starts: { _ in .init(states: starts, failures: []) })
                 .checkReport(maximumStates: 100_000)
             guard case .exhausted(let graph) = report.outcome else { throw Unfinished(description: "\(report)") }
+            return (starts, graph)
+        }
+        confirmRuns = { seeds, runtime in
+            let (starts, graph) = try explore(copies)
+            return try await RunsStayInCheck.confirm(CheckedGraph(graph), starts: starts, seeds: seeds, runtime: runtime)
+        }
+        graph = { copies in
+            typealias M = SystemMachine<Spec>
+            let graph = try explore(copies).graph
             var index: [M.Snapshot: Int] = [:]
             var states: [[String]] = []
             func node(_ snapshot: M.Snapshot) throws -> Int {

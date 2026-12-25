@@ -21,7 +21,7 @@ rest_defined == \A id \in workers : id \in DOMAIN position
 
 acquire(id) ==
     /\ position[id] = "acquire"
-    /\ LET id4 == id IN IF holder = None THEN holder' = id4 /\ position' = id :> "release" @@ position ELSE UNCHANGED <<holder, position>>
+    /\ LET id4 == id IN IF holder = None THEN holder' = id4 /\ position' = id :> "release" @@ position ELSE FALSE /\ UNCHANGED <<holder, position>>
 
 acquire_defined == \A id \in workers : id \in DOMAIN position
 

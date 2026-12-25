@@ -45,6 +45,40 @@ import Testing
         }
         """
 
+    @Test func aTLANameMayStartWithADigit() throws {
+        let model = try Self.model("""
+            @TLAModel struct Example {
+                @TLAName("2avSent") private(set) var twoAVSent: Set<Int> = []
+                @TLAName("1cSend") @Action mutating func send() throws {
+                    try #when(twoAVSent.isEmpty)
+                    twoAVSent.insert(1)
+                }
+                @TLAName("2avBounded") @Invariant var bounded: Bool { twoAVSent.count <= 1 }
+            }
+            """)
+        let tla = try model.exported().tla
+        #expect(tla.contains("VARIABLE 2avSent"))
+        #expect(tla.contains("1cSend =="))
+        #expect(tla.contains("2avBounded =="))
+    }
+
+    @Test func aKeywordFieldIsOneNameWithOrWithoutBackticks() throws {
+        let model = try Self.model("""
+            @TLAModel struct Example {
+                struct Packet: Hashable { var `Type`: Int }
+                private(set) var sent: Set<Packet> = []
+                @Action mutating func send() throws {
+                    try #when(sent.isEmpty)
+                    sent.insert(Packet(Type: 1))
+                }
+                @Invariant var typed: Bool { sent.allSatisfy { $0.`Type` == 1 } }
+            }
+            """)
+        let tla = try model.exported().tla
+        #expect(tla.contains("Type |-> 1"))
+        #expect(!tla.contains("`"))
+    }
+
     @Test func counterSourceBecomesTheGoldenModule() throws {
         #expect(try Self.model(Self.counter).exported().tla == Self.golden("Counter", "Counter"))
     }
@@ -253,7 +287,8 @@ import Testing
         ("private(set) var a = 0\n    @Action mutating func f() { var t = 1 }", "A local is `let name = value` in the subset; a model changes only its own properties.", "var t = 1"),
         ("private(set) var a = 0\n    @Action mutating func f() { while a < 3 { a += 1 } }", "This kind of statement is not in the subset.", "while a < 3 { a += 1 }"),
         ("private(set) var a = 0\n    @Action mutating func f() throws { a = 1; throw CancellationError() }",
-            "An action says no with `try #when(condition)`; `throw` is not in the subset.", "throw CancellationError()"),
+            "A step says no with `guard condition else { throw reason }` or `try #when(condition)`, before its first change.",
+            "throw CancellationError()"),
         ("private(set) var a = 0\n    @Action mutating func f() { a = true ? 1 : false }", "This does not type-check in the subset: the arms differ: int and bool.", "true ? 1 : false"),
         ("private(set) var a = 0\n    @Action func f() { }", "An action is a `mutating func` with a body.", "f"),
         ("private(set) var s: Set<Int> = Set(1...3)\n    @Action mutating func f() { s = s.unsupported() }", "`.unsupported(...)` on set(int) is not in the subset.",
@@ -301,7 +336,7 @@ import Testing
             "ClosedRange<String>"),
         (#"private(set) var name = "count: \(1)""#, "A string with interpolation is not in the subset.", #""count: \(1)""#),
         ("private(set) var a = 0\n    static func == (l: M, r: M) -> Bool { true }",
-            "`M` keeps the `==` Swift writes for it; a hand-written one is not in the subset.", "=="),
+            "`M` has a hand-written `==`; remove it and let Swift synthesize it.", "=="),
         ("private(set) var a = 0\n    static func + (l: M, r: M) -> M { l }", "A hand-written operator `+` can replace the standard one the subset reads.", "+"),
     ] as [(String, String, String)])
     func whatIsOutsideTheSubsetIsRefusedWhereItIsWritten(member: String, message: String, place: String) throws {
@@ -345,14 +380,14 @@ import Testing
         ("#if os(Linux)\nfunc max(_ a: Int, _ b: Int) -> Int { a }\n#endif",
             "A function named `max` hides the standard one the subset reads.", "max"),
         ("enum Light: CaseIterable { case red, green\n#if DEBUG\n    static var allCases: [Light] { [.red] }\n#endif\n}",
-            "`Light` keeps the `allCases` Swift writes for it; a hand-written one is not in the subset.", "allCases"),
+            "`Light` has a hand-written `allCases`; remove it and let Swift synthesize it.", "allCases"),
         ("infix operator <>", "A new operator is not in the subset.", "<>"),
         ("func min(_ a: Int, _ b: Int) -> Int { b }", "A function named `min` hides the standard one the subset reads.", "min"),
         ("func + (l: Int, r: Int) -> Int { l }", "A hand-written operator `+` can replace the standard one the subset reads.", "+"),
         ("extension M { static func == (l: M, r: M) -> Bool { true } }",
-            "`M` keeps the `==` Swift writes for it; a hand-written one is not in the subset.", "=="),
+            "`M` has a hand-written `==`; remove it and let Swift synthesize it.", "=="),
         ("enum Light: CaseIterable { case red, green\n    static var allCases: [Light] { [.red] } }",
-            "`Light` keeps the `allCases` Swift writes for it; a hand-written one is not in the subset.", "allCases"),
+            "`Light` has a hand-written `allCases`; remove it and let Swift synthesize it.", "allCases"),
         ("import Foundation", "A file with a model imports only SwiftTLA: `Foundation` can give standard words another meaning.", "Foundation"),
     ] as [(String, String, String)])
     func aFileThatRedefinesAStandardWordIsRefused(declaration: String, message: String, place: String) throws {

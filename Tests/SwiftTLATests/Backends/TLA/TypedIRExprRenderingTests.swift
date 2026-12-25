@@ -73,7 +73,7 @@ struct TypedIRExprRenderingTests {
                 @Action mutating func advance() throws {
                     let choice = try #oneOf([false, true])
                     let saved = choice
-                    if true { flag = saved; try #when(true) }
+                    if true { try #when(true); flag = saved }
                 }
             }
             """, declaration: "Compound")

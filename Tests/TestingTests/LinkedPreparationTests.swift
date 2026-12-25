@@ -6,7 +6,7 @@ import os
 #else
 import Synchronization
 #endif
-@testable import SwiftTLA
+@_spi(Checking) @testable import SwiftTLA
 @testable import SwiftTLATesting
 import Testing
 

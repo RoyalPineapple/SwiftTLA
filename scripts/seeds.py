@@ -21,12 +21,14 @@ wrong tests (`caught-by-wrong-tests`), 3 nothing ran and no compiler error was
 reported.
 A `tests` seed with an `expect_test` runs only that test; one without runs the
 whole pull-request test leg, and the result records which tests failed.
-An `example-tests` seed is a bug in an example package that builds on macOS
-only. It also names its `package` directory; its `expect_test` is the
-`xcodebuild -only-testing` identifier to run, through
-`scripts/local-validation.sh xcode-test` from that directory; its
-`expect_only`, when set, is the one test that must fail while every other
-test of the run passes.
+An `example-tests` seed is a bug in a demo package. It also names its
+`package` directory; its `expect_test` is the `Module/Suite` identifier to
+run. On macOS that goes to `xcodebuild -only-testing` through
+`scripts/local-validation.sh xcode-test` from that directory; elsewhere it is
+`swift test --filter Module.Suite` in that directory, and the result is read
+from the xUnit files the run writes. Its `expect_only`, when set, is the one
+test (`Module/Suite/test`) that must fail while every other test of the run
+passes.
 """
 import json
 import os
@@ -36,6 +38,7 @@ import re
 import signal
 import subprocess
 import sys
+import xml.etree.ElementTree as ElementTree
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SEEDS = ROOT / "Verification" / "Seeds" / "seeds.json"
@@ -157,9 +160,28 @@ def apply(seed):
     return path, original
 
 
-def classify(seed, status, text):
-    """The outcome of a finished run, from its exit status (None: timed out) and its log."""
-    if seed["expect_layer"] == EXAMPLE_LAYER:
+def xunit_cases(path):
+    """Each test case the run wrote to its xUnit files, as (Module/Suite/test, passed or failed).
+
+    `swift test --xunit-output PATH` writes the XCTest results to PATH and the Swift Testing results beside it."""
+    cases = []
+    for file in (path, path.with_name(path.stem + "-swift-testing.xml")):
+        if not file.is_file():
+            continue
+        for case in ElementTree.parse(file).getroot().iter("testcase"):
+            identifier = case.get("classname", "").replace(".", "/", 1) + "/" + case.get("name", "")
+            failed = case.find("failure") is not None or case.find("error") is not None
+            cases.append((identifier, "failed" if failed else "passed"))
+    return cases
+
+
+def classify(seed, status, text, cases=None):
+    """The outcome of a finished run, from its exit status (None: timed out), its log, and, when the run wrote
+    xUnit files, the test cases they hold."""
+    if cases is not None:
+        ran = bool(cases)
+        failed = sorted({identifier for identifier, result in cases if result == "failed"})
+    elif seed["expect_layer"] == EXAMPLE_LAYER:
         # XCTest, as xcodebuild prints it: Test Case '-[Module.Class testName]' failed (0.1 seconds).
         cases = re.findall(r"Test Case '-\[(\S+)\.(\S+) (\S+)\]' (passed|failed)", text)
         ran = bool(cases)
@@ -196,16 +218,16 @@ def write_result(seed, outcome, failed=(), build_errors=(), reason=""):
 def run(seed):
     if seed["expect_layer"] not in RUN_LAYERS:
         fail(f"seed {seed['id']!r} expects the {seed['expect_layer']} layer, which this command does not run")
+    xunit = None
     if seed["expect_layer"] == EXAMPLE_LAYER:
-        if platform.system() != "Darwin":
-            # Checked before the seed is applied: nothing ran, so the seed is neither caught nor survived.
-            reason = f"{seed['package']} builds on macOS only; this is {platform.system()}"
-            write_result(seed, "not-run", reason=reason)
-            print(f"seeds: {seed['id']}: not-run; {reason}")
-            sys.exit(0)
-        # On the owner's Mac a test may run only through the wrapper (AGENTS.md, Host Safety).
-        command = [str(ROOT / "scripts" / "local-validation.sh"), "xcode-test", seed["expect_test"]]
         directory = ROOT / seed["package"]
+        if platform.system() == "Darwin":
+            # On the owner's Mac a test may run only through the wrapper (AGENTS.md, Host Safety).
+            command = [str(ROOT / "scripts" / "local-validation.sh"), "xcode-test", seed["expect_test"]]
+        else:
+            xunit = RESULTS / f"{seed['id']}.xml"
+            command = ["swift", "test", "-j", "3", "--filter", seed["expect_test"].replace("/", ".", 1),
+                       "--xunit-output", str(xunit)]
     elif platform.system() == "Darwin":
         if not seed["expect_test"]:
             fail("local product mutations require a focused selector; run unfiltered seeds in CI")
@@ -215,6 +237,9 @@ def run(seed):
         command = TEST_COMMAND + (["--filter", seed["expect_test"]] if seed["expect_test"] else whole_leg())
         directory = ROOT
     RESULTS.mkdir(parents=True, exist_ok=True)
+    if xunit is not None:
+        for file in (xunit, xunit.with_name(xunit.stem + "-swift-testing.xml")):
+            file.unlink(missing_ok=True)
     log = RESULTS / f"{seed['id']}.log"
     path, original = apply(seed)
     try:
@@ -238,7 +263,7 @@ def run(seed):
     finally:
         path.write_text(original, encoding="utf-8")
     text = log.read_text(encoding="utf-8", errors="replace")
-    outcome, failed, build_errors = classify(seed, status, text)
+    outcome, failed, build_errors = classify(seed, status, text, xunit_cases(xunit) if xunit is not None else None)
     result = write_result(seed, outcome, failed, build_errors)
     print("\n".join(text.splitlines()[-15:]))
     print(f"seeds: {seed['id']}: {outcome}; {len(failed)} tests failed")
@@ -326,6 +351,11 @@ def selftest():
     assert classify(plain, 0, "Test run with 0 tests passed after 0 seconds.")[0] == "not-run"
     assert classify(plain, 0, "Test run with 2 tests in 1 suite passed after 1 seconds.\n") == ("survived", [], [])
     assert classify(plain, 1, "") == ("not-run", [], [])
+    linux = [("PTests/Suite/testAlone", "passed"), ("PTests/Suite/testPair", "failed")]
+    assert classify(example, 1, "", linux) == ("caught", ["PTests/Suite/testPair"], [])
+    assert classify(example, 0, "", [("PTests/Suite/testPair", "passed")]) == ("survived", [], [])
+    assert classify(example, 1, "", [("PTests/Suite/testAlone", "failed")])[0] == "caught-by-wrong-tests"
+    assert classify(example, 1, "A.swift:1:1: error: no member\n", []) == ("caught-at-build", [], ["A.swift:1:1: error: no member"])
     print("seeds: selftest passed")
 
 

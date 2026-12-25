@@ -1,3 +1,5 @@
+import Foundation
+
 extension CheckVerdict.Observation {
     package init(_ expectation: ValidationExpectation?) {
         switch expectation {
@@ -23,6 +25,7 @@ extension StateMachine {
     public static var hasStateConstraintForReport: Bool? { nil }
     public func describeForReport(_ snapshot: Snapshot) throws -> String { String(describing: snapshot) }
 
+    @_spi(Checking)
     public func checkReport(properties: Set<Property>, checkDeadlock: Bool, maximumStates: Int,
                             stateComparison: NativeStateComparison? = nil) throws -> CheckReport<Self> {
         try CheckReport(initial: [self], checking: .init(properties: properties, checkDeadlock: checkDeadlock,
@@ -72,6 +75,19 @@ public enum NativeStateComparison: String, Codable, Sendable {
         case .exact: "exact equality"
         case .fingerprint64: "64-bit fingerprints"
         }
+    }
+
+    /// The chance that two of `storedIdentities` stored fingerprints are equal, assuming uniform independent
+    /// 64-bit hashes: 1 - exp(-n(n-1)/2^65). It is an illustration, not a bound on how many states were missed.
+    package static func fingerprintCollisionEstimate(storedIdentities count: Int) -> Double {
+        let n = Double(count)
+        return -expm1(-n * (n - 1) / 0x1p65)
+    }
+
+    package static func fingerprintOdds(storedIdentities count: Int) -> String {
+        let estimate = String(format: "%.1e", fingerprintCollisionEstimate(storedIdentities: count))
+        return "Fingerprint collision odds · about \(estimate) that two of \(count) stored identities share a fingerprint "
+            + "(assuming uniform independent 64-bit hashes; the hash seed changes with each process)"
     }
 }
 
@@ -619,6 +635,9 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
         }
         var lines = ["Search identity · \(searchIdentity == .view ? "VIEW" : searchIdentity == .symmetry ? "swapped values" : "full snapshot")",
                      "State comparison · \(stateComparison?.description ?? "unavailable")"]
+        if stateComparison == .fingerprint64, let stored = traversal?.distinctStates ?? traversalSummary?.states {
+            lines.append(NativeStateComparison.fingerprintOdds(storedIdentities: stored))
+        }
         if let freeze = checking.globalFreeze {
             let names = freeze.fields.map(\.swiftName).joined(separator: ", ")
             lines.append("Global freeze · \(names) stop changing after the first layer containing \(freeze.goal) in each field")

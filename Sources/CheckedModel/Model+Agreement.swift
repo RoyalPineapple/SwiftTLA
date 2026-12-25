@@ -245,6 +245,15 @@ extension Model {
                 try require(locals.indices.contains(id.index), "no local \(id.index)")
                 try require(values.type.element == locals[id.index].type, "#oneOf needs a collection of the local's type")
                 bound.insert(id.index)
+            case .request(let id?, let values?, _):
+                try check(values, parameters: parameters, bound: bound)
+                try require(locals.indices.contains(id.index), "no local \(id.index)")
+                try require(values.type.element == locals[id.index].type, "a request's replies have the local's type")
+                bound.insert(id.index)
+            case .request(nil, nil, _):
+                break
+            case .request:
+                throw Expr.Malformed(description: "A request keeps its reply exactly when it has replies")
             case .local(let id, let value, _):
                 try check(value, parameters: parameters, bound: bound)
                 try require(locals.indices.contains(id.index), "no local \(id.index)")

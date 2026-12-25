@@ -413,11 +413,11 @@ package struct FiniteDomainOperations {
     private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch step {
         case .action(let action):
-            return SwiftTLA._authoredIsEnabled(action)
+            return SwiftTLA._authoredIsEnabled(action, in: self)
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning, SwiftTLA._HeldFields {
         public typealias State = FiniteDomainOperations.State
         public typealias Action = FiniteDomainOperations.Action
         public typealias Configuration = FiniteDomainOperations.Configuration
@@ -625,6 +625,19 @@ package struct FiniteDomainOperations {
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), snapshot.state.points, FiniteDomainOperations.Machine._nativeFormalVisit12)
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), snapshot.state.rank, FiniteDomainOperations.Machine._nativeFormalVisit9)
             return true
+        }
+        @_documentation(visibility: internal)
+        public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
+            _ left: FiniteDomainOperations, _ right: FiniteDomainOperations, into visitor: inout Visitor) throws {
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.phase, right.phase, FiniteDomainOperations.Machine._nativeFormalVisit8)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), left.picked, right.picked, FiniteDomainOperations.Machine._nativeFormalVisit10)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), left.points, right.points, FiniteDomainOperations.Machine._nativeFormalVisit12)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), left.rank, right.rank, FiniteDomainOperations.Machine._nativeFormalVisit9)
+            try visitor.setting(left.`dimensions`, right.`dimensions`)
+            try visitor.setting(left.`radix`, right.`radix`)
+            try visitor.setting(left.`bound`, right.`bound`)
+            try visitor.setting(left.`requested`, right.`requested`)
+            try visitor.setting(left.`sample`, right.`sample`)
         }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
             ["Terminating": .init(file: "FiniteDomainOperations.swift", line: 151, column: 5, endLine: 151, endColumn: 77, fileID: "SwiftTLA/FiniteDomainOperations.swift"),
@@ -1701,12 +1714,11 @@ package struct FiniteDomainOperations {
     }
 
     public var _linkedKey: Swift.AnyHashable {
-        Swift.AnyHashable(Machine._heldMachine(self).snapshot)
+        Swift.AnyHashable(SwiftTLA._HeldKey<Machine>(self))
     }
 
     public var _linkedFormal: SwiftTLA.TLAValue {
-        let _machine = Machine._heldMachine(self)
-        return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot))
+        SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Machine.self, self))
     }
 
     public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable {
@@ -1768,7 +1780,7 @@ package struct FiniteDomainOperations {
         #else
         let _build = "release"
         #endif
-        return ("380d868062b254db0ff95272f9154e0b2090d014e127c783b6d4ed8aeb9efab5", _build, [])
+        return ("bcfbef4cf573bdf6fef301cae63b2ef544701a66c4aa805e09ae17f8c7e5d1dc", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

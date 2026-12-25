@@ -64,8 +64,13 @@ public protocol StateMachine: Sendable {
     func satisfiesStateConstraint() throws -> Bool
     func satisfiesActionConstraint(to successor: Self,
         checking context: inout CheckingContext<CheckingRegisters>) throws -> Bool
-    /// A nil change predicate selects equality of the complete snapshot.
+    /// A nil change predicate selects `_moves`.
     func fairnessConditions() throws -> [MachineFairnessCondition<Snapshot, Action>]
+    /// Whether a step from `before` to `after` is a move for fairness: it changes the state other than the requests
+    /// each turn clears first, or it makes a request. A step that only clears the requests of the step before changes
+    /// nothing (the export's `moves`). By default, any change of the snapshot.
+    @_documentation(visibility: internal)
+    static func _moves(from before: Snapshot, to after: Snapshot) -> Bool
     func temporalProperties(checking: Set<Property>) throws -> [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> Bool>]
     /// For a claim made once for each id, each id as a report shows it, in the order of the claim's conjunction.
     func temporalPropertyIds(checking: Set<Property>) throws -> [Property: [String]]
@@ -145,6 +150,9 @@ public protocol StateMachine: Sendable {
 }
 
 extension StateMachine {
+    @_documentation(visibility: internal)
+    public static func _moves(from before: Snapshot, to after: Snapshot) -> Bool { before != after }
+
     /// A machine the compiler wrote no facts for swaps nothing.
     @_documentation(visibility: internal)
     public func _valueSymmetryFacts() throws -> ValueSymmetryModelFacts<Property> { .unknown }
@@ -259,6 +267,13 @@ public struct SwiftTLAGateRecord: Sendable {
     public init() {}
     public subscript(dynamicMember module: String) -> [String] { [] }
     public subscript(dynamicMember module: String) -> [String: ValueSymmetryRecord] { [:] }
+    /// A model the macro could not read alone asks for the plugin's word that it judged the model. Without the plugin no
+    /// read has judged it, so it does not build.
+    @available(*, unavailable, message: """
+        The macro cannot judge this model alone: it holds members or uses a type from another file.
+        Add `plugins: [.plugin(name: "SwiftTLAGate", package: "SwiftTLA")]` to this target, so the gate reads the whole module.
+        """)
+    public static subscript(dynamicMember model: String) -> Bool { false }
 }
 
 /// The public types chosen by an executable model declaration.
@@ -1015,7 +1030,7 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
         self.searchIdentity = searchIdentity
         self.stateComparison = stateComparison
         viewOmittedSnapshots = searchIdentity == .view && identityEvidence?.omittedSnapshots == true
-        fingerprintOmittedSnapshots = stateComparison == .fingerprint64 && identityEvidence?.omittedSnapshots == true
+        fingerprintOmittedSnapshots = stateComparison == .fingerprint64 && identityEvidence?.fingerprintCollided == true
         self.checkingContextAccess = checkingContextAccess
         arrivals = capture.arrivals
         var violations = capture.violations
@@ -1177,7 +1192,7 @@ extension ReachabilityGraph {
             fairness: fairness.indices.map { ($0, fairness[$0].isStrong) },
             matches: { action, scope in fairness[scope].matches(action) },
             changes: { source, target, scope in
-                guard let projected = progress[scope] else { return snapshots[source] != snapshots[target] }
+                guard let projected = progress[scope] else { return Machine._moves(from: snapshots[source], to: snapshots[target]) }
                 return projected[source]?.contains(target) == true
             },
             actionOrder: { names[$0]! < names[$1]! },

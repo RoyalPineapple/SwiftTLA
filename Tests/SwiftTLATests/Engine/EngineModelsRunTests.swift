@@ -18,19 +18,17 @@ struct EngineModelsRunTests {
         "GlobalFreezePolicy": "helpers only, comparison tool; becomes a plain function",
         "LiveExecution": "helpers only; becomes plain functions in the runtime model",
         "OrderedSelection": "helpers only; becomes a plain function in the runtime model",
+        "Scheduler": "the composed runtime's turn order; the Driver runs it (runtime design, after generics land)",
         "SystemScheduling": "helpers only; becomes the runtime's scheduler (map step 3)",
         "TemporalEvidence": "helpers only; becomes plain functions in the checker model",
         "WitnessSelection": "helpers only; becomes plain functions in the checker model",
         "TemporalPolicy": "helpers only; becomes plain functions in the checker model",
         "CandidateIndex": "helpers only; becomes part of the seen table",
+        "PublicActionVerdict": "helpers only; PublicActionExpectation reads its decision",
         // Nothing in the product runs them yet.
-        "PublicActionVerdict": "tests only; to be deleted",
         "FairGroupSearch": "replaces the liveness loop (map step 7)",
         "TarjanSplitter": "FairGroupSearch member (map step 7)",
         "GroupJudge": "FairGroupSearch member (map step 7)",
-        "LevelCompletion": "parallel workers (map step 11)",
-        "CallRouting": "composition fixture; moves to the tests (map step 1)",
-        "CallSlot": "composition fixture; moves to the tests (map step 1)",
     ]
 
     static let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()

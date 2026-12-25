@@ -48,7 +48,7 @@ extension SwiftEmitter {
     /// caller. Each returns true; a refusal is false (`_stepInPlace`). Any other input takes a step on a machine.
     func inPlaceInputs() -> [String] {
         guard let inPlace = model.surface.authoredStruct?.inPlaceSteps, !inPlace.isEmpty,
-              model.authoredHeader?.serviceNeeds.isEmpty != false else { return [] }
+              model.authoredHeader?.awaitsServices != true else { return [] }
         return model.api.actions.compactMap { action -> String? in
             guard let method = authoredMethod(of: action.compiledAction), method.turn == nil, inPlace.contains(method.name),
                   !returnsValue(method.name) else { return nil }
@@ -56,8 +56,13 @@ extension SwiftEmitter {
             let pattern = values.isEmpty ? "" : "(" + values.map { "let " + $0 }.joined(separator: ", ") + ")"
             let arguments = zip(method.labels, values).map { label, value in label.map { "\($0): \(value)" } ?? value }
             let admits = values.isEmpty ? "" : "guard _admits(_input, on: _model) else { return false }\n"
-            return "if case .\(action.swiftIdentifier)\(pattern) = _input {\n" + admits
-                + "try SwiftTLA._authoredStep(_model.`\(method.name)`(\(arguments.joined(separator: ", "))))\nreturn true\n}"
+            var step = "try SwiftTLA._authoredStep(_model.`\(method.name)`(\(arguments.joined(separator: ", "))))"
+            // It asks before its first write (`inPlaceSteps`), so the struct it asks about holds the state it started in.
+            if asksEnabledness(action.compiledAction) {
+                step = "try SwiftTLA._withAuthoredEnablednessInPlace({ (_action: Action, _start: \(model.typeName)) in "
+                    + "try _heldMachine(_start).isEnabled(_action) }) { \(step) }"
+            }
+            return "if case .\(action.swiftIdentifier)\(pattern) = _input {\n" + admits + "\(step)\nreturn true\n}"
         }
     }
 
@@ -112,10 +117,17 @@ extension SwiftEmitter {
                 return _model._swiftTLAOutputs._said
             }()
             """
-        let running = model.api.actions.isEmpty || model.authoredHeader?.serviceNeeds.isEmpty == false ? "" : """
+        // The struct a run loads asks the app's gateway, which the run carries (`ServiceCalls`), directly.
+        let connects = model.authoredHeader?.servicesAnswerInPlace == true
+        let loaded = connects ? """
+            var _model = try _systemModel()
+            if let _gateway = SwiftTLA._inPlaceGateway((any \(type).Services).self) { _model._swiftTLAConnect(_gateway) }
+            return _model
+            """ : "try _systemModel()"
+        let running = model.api.actions.isEmpty || model.authoredHeader?.awaitsServices == true ? "" : """
             @_documentation(visibility: internal)
             public func _heldLoaded() throws -> \(type) {
-                try _systemModel()
+                \(loaded)
             }
             @_documentation(visibility: internal)
             public static func _heldTakeOutputs(_ _model: inout \(type)) -> [Output] {

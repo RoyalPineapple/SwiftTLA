@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 @testable import GeneratedMachineDocumentation
-import SwiftTLA
+@_spi(Checking) import SwiftTLA
 import SwiftTLAMacros
 import SwiftTLATesting
 
@@ -146,7 +146,7 @@ struct GeneratedMachineDocumentationTests {
             let before = machine.snapshot
             let successors = try machine.successors(for: .pick)
             #expect(successors.map(\.state.value).sorted() == expected)
-            let error: GeneratedMachineError = expected.isEmpty ? .noMatchingSuccessor(reason: "value == 0 does not hold") : .ambiguousAction
+            let error: GeneratedMachineError = expected.isEmpty ? .noMatchingSuccessor(reason: "value < 2 does not hold; value == 0 does not hold; value == 1 does not hold") : .ambiguousAction
             #expect(throws: error) { try machine.step(.pick) }
             #expect(machine.snapshot == before)
         }

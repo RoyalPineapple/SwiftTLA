@@ -137,15 +137,36 @@ func runExternalGeneratedConsumer(files: [(name: String, source: String)], packa
         .appendingPathComponent("generated-consumer-source-\(UUID().uuidString)")
     try fm.createDirectory(at: directory, withIntermediateDirectories: false)
     defer { try? fm.removeItem(at: directory) }
-    let inputs = try files.map { file in
+    var inputs = try files.map { file in
         let input = directory.appendingPathComponent(file.name)
         try file.source.write(to: input, atomically: true, encoding: .utf8)
         return input
+    }
+    if benchmark?.linksSwiftTLA != false, let record = try gateRecord(for: inputs, module: "GeneratedConsumer", in: directory) {
+        inputs.append(record)
     }
     return try compileAgainstTestProducts(
         inputs: inputs, moduleName: "GeneratedConsumer", parseAsLibrary: true, strict: true,
         packageInternal: packageInternal, run: run, linkedLibrary: linkedLibrary,
         benchmark: benchmark, recordBuild: recordBuild)
+}
+
+/// The record the gate plugin compiles into a target, written by `swifttla-export` as the plugin runs it: a client
+/// built here goes through the gate as a package's target does. Nil when the gate refuses the sources, so the compile
+/// shows the macro's own diagnostics.
+private func gateRecord(for inputs: [URL], module: String, in directory: URL) throws -> URL? {
+    #if os(macOS)
+    let products = Bundle(for: ExternalConsumerBundleAnchor.self).bundleURL.deletingLastPathComponent()
+    #else
+    let products = URL(fileURLWithPath: CommandLine.arguments[0]).resolvingSymlinksInPath().deletingLastPathComponent()
+    #endif
+    let exporter = products.appendingPathComponent("swifttla-export")
+    guard FileManager.default.isExecutableFile(atPath: exporter.path) else { throw CocoaError(.fileNoSuchFile) }
+    let record = directory.appendingPathComponent("SwiftTLAGateRecord.swift")
+    let exported = directory.appendingPathComponent("Exported")
+    let run = try runExternalConsumerProcess([exporter.path, "--output", exported.path, "--record", record.path,
+                                              "--module", module] + inputs.map(\.path))
+    return run.status == 0 && FileManager.default.fileExists(atPath: record.path) ? record : nil
 }
 
 private func compileAgainstTestProducts(

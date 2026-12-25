@@ -122,3 +122,119 @@ struct UnpromisedLock {
 
     @AlwaysEventually var locksAgain: Bool { locked }
 }
+
+/// A visit to a library whose requests are answered in place: inside the step that asks them, with no `await`. A check
+/// tries every reply of each, as it tries every value of a `#oneOf`.
+@TLAModel
+struct LibraryVisit {
+    protocol Library: Sendable {
+        func note(visit: Int)
+        func isOpen() -> Bool
+        func shelf(for genre: Genre) -> Shelf
+    }
+
+    enum Genre: Hashable, Sendable, CaseIterable { case poetry, history }
+    enum Shelf: Hashable, Sendable, CaseIterable { case top, bottom, missing }
+
+    @Service var library: any Library
+    private(set) var visits = 0
+    private(set) var found = false
+    private(set) var missed = false
+
+    @Action mutating func visit() throws {
+        try #when(visits < 2)
+        visits += 1
+        library.note(visit: visits)
+        let open = library.isOpen()
+        if open {
+            let shelf = library.shelf(for: .poetry)
+            found = shelf != .missing
+            missed = shelf == .missing
+        }
+    }
+
+    @Reachable var canFind: Bool { found }
+    @Reachable var canMiss: Bool { missed }
+    @Invariant var notBoth: Bool { !(found && missed) }
+}
+
+/// A request whose argument divides by zero on the second visit: Swift traps there, so a check and TLC must too.
+@TLAModel
+struct TrappingRequestArgument {
+    protocol Logbook: Sendable { func note(share: Int) }
+    @Service var logbook: any Logbook
+    private(set) var visits = 0
+    @Action mutating func visit() throws {
+        try #when(visits < 2)
+        visits += 1
+        logbook.note(share: 10 / (2 - visits))
+    }
+}
+
+/// A model holding one whose requests are answered in place: the member asks inside the holder's step, and the app's one
+/// gateway, passed to the holder, answers.
+@TLAModel
+struct LibraryBranch {
+    @Owned private(set) var visit = LibraryVisit()
+
+    @Action mutating func go() throws {
+        try visit.visit()
+    }
+
+    @Reachable var canFind: Bool { visit.found }
+    @Reachable var canMiss: Bool { visit.missed }
+}
+
+/// A member whose action returns a value: the number it gives what it admits.
+@TLAModel
+struct AdmittedCount {
+    private(set) var count = 0
+
+    @Action mutating func admit() throws -> Int {
+        try #when(count < 2)
+        count += 1
+        return count
+    }
+}
+
+/// A holder that keeps the value its member's action returns, in the same step.
+@TLAModel
+struct AdmittingHolder {
+    @Owned private(set) var seen = AdmittedCount()
+    private(set) var last = 0
+
+    @Action mutating func step() throws {
+        let id = try seen.admit()
+        last = id
+    }
+
+    @Invariant var follows: Bool { last == seen.count }
+    @Reachable var reachesTwo: Bool { last == 2 }
+}
+
+/// A reply type whose `allCases` lists only `.yes`, written in an extension in another module (ServiceCallTests.swift),
+/// which the gate of this target does not read; in this target the gate would refuse it at the extension. The macro
+/// writes out the cases the enum declares, so the check still tries `.no`, and a gateway that answers `.no` takes the
+/// model only where a check went.
+@TLAModel
+struct NarrowedReply {
+    protocol Oracle: Sendable {
+        func ask() async -> Answer
+    }
+
+    enum Answer: Hashable, Sendable, CaseIterable { case yes, no }
+
+    @Service @Fair var oracle: any Oracle
+    private(set) var heardNo = false
+
+    @Process private mutating func run() async throws {
+        let answer = await oracle.ask()
+        try await record(answer)
+    }
+
+    @Step private mutating func record(_ answer: Answer) {
+        heardNo = answer == .no
+    }
+
+    @Reachable var canHearNo: Bool { heardNo }
+}

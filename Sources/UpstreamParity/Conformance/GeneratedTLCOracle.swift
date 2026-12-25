@@ -539,6 +539,7 @@ package enum GeneratedTLCOracle {
             "invocation": invocation == .finiteGraph ? "finite-graph" : "property-check"
         ]
         if captureEvaluations { input["captureEvaluations"] = true }
+        if bundle.usesActionComposition { input["actionComposition"] = true }
         if let supplementalJar { input["supplementalJarSHA256"] = supplementalJar.sha256 }
         let canonical = try JSONSerialization.data(withJSONObject: input, options: [.sortedKeys])
         return SHA256.hex(canonical)

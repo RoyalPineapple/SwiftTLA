@@ -54,6 +54,11 @@ public func _runHeld<Machine: _HeldRunning>(
     _ machine: inout Machine, input: Machine.Action?, everyStep: Bool = false, committed: inout Int,
     deliver: ([Machine.Output], Machine) throws -> Void
 ) throws -> Bool {
+    // A run of the app answers a service call only from its gateway: without one it stops before any step, rather than
+    // wait for a reply that cannot come.
+    if Machine.self is any ServiceMachine.Type, ServiceCalls.current == nil, ChoicePicker.current != nil {
+        throw ServiceWithoutGateway(call: "\(Machine.HeldModel.self)")
+    }
     var model = try machine._heldLoaded()
     if let input {
         guard Machine._heldApply(input, on: &model) else { return false }
@@ -80,15 +85,26 @@ public func _runHeld<Machine: _HeldRunning>(
     // round of them leaves the state as it was, it stops there. Steps that change the state and change it back stop
     // there too: the app may do less than the check allows.
     var silent: (since: Machine, steps: Int)?
+    // A turn that read a service's reply has heard from outside, so it is a step even when it changes nothing, and
+    // taking it uses the reply up: its process asks again (`MachineRun.moves`).
+    let services = ServiceCalls.current
+    func turn(_ position: Int) -> Bool {
+        guard let services else { return Machine._heldTake(turns[position - 1], on: &model) }
+        services.reading(position)
+        let read = services.answersRead
+        guard Machine._heldTake(turns[position - 1], on: &model) || services.answersRead > read else { return false }
+        services.taken(position)
+        return true
+    }
     running: while true {
         // At the budget the run stops before taking another step, so the steps it took stand and no more.
-        if !SystemScheduling.continuesRun(taken: taken) {
+        // Only an app's run comes here (it has a picker), and every app run stops at the step guard.
+        if !SystemScheduling.continuesRun(taken: taken, guarded: true) {
             if Machine._heldIsQuiet(model) { break }
             machine = last ?? Machine._heldMachine(model)
             throw MachineRunError.stillRunning(steps: taken)
         }
-        for position in SystemScheduling.tryingOrder(order: order, oldestFirst: false)
-        where Machine._heldTake(turns[position - 1], on: &model) {
+        for position in SystemScheduling.tryingOrder(order: order, oldestFirst: false) where turn(position) {
             order = SystemScheduling.afterRunning(position, in: order)
             taken += 1
             committed += 1

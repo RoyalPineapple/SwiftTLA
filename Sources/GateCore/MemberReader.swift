@@ -306,13 +306,29 @@ extension StmtReader {
         guard held.copies == nil else {
             throw expressions.refuse(call, "Call a copy's action through its id: `\(held.name)[id]?.\(Self.method(of: call))()`.")
         }
-        return try invoke(call, access, on: held, &scope)
+        return try invoke(call, access, on: held, &scope).statements
+    }
+
+    /// `let id = try ledger.admit(arrival)`: an owned member's action that returns a value, carried into the holder's
+    /// step, then its value, read in the holder's scope after the member's body. Nil when `value` is not such a call.
+    func memberValue(_ value: ExprSyntax, _ scope: inout Scope) throws(Refusal) -> (statements: [Stmt], value: Expr)? {
+        var expression = value
+        if let attempt = expression.as(TryExprSyntax.self), attempt.questionOrExclamationMark == nil { expression = attempt.expression }
+        guard let call = expression.as(FunctionCallExprSyntax.self), let access = call.calledExpression.as(MemberAccessExprSyntax.self),
+              let held = held(call, scope), held.copies == nil, held.queues == nil,
+              let (action, _) = held.member.input(named: access.declName.baseName.text) else { return nil }
+        guard action.result != nil else {
+            throw expressions.refuse(call, "`\(access.declName.baseName.text)` returns nothing: call it as a statement.")
+        }
+        let made = try invoke(call, access, on: held, &scope)
+        guard let result = made.value else { return nil }
+        return (made.statements, result)
     }
 
     /// The caller evaluates every argument in its own scope. The callee's
     /// parameter names must not shadow the next argument or a later statement.
     private func invoke(_ call: FunctionCallExprSyntax, _ access: MemberAccessExprSyntax, on held: Held,
-                        _ scope: inout Scope) throws(Refusal) -> [Stmt] {
+                        _ scope: inout Scope) throws(Refusal) -> (statements: [Stmt], value: Expr?) {
         let method = access.declName.baseName.text
         guard let (action, labels) = held.member.input(named: method) else {
             throw expressions.refuse(access.declName, "`\(method)` is not an `@Action` of `\(held.member.model.name.swift)`.")
@@ -336,7 +352,9 @@ extension StmtReader {
             statements.append(.local(id, value, at))
             arguments.append(id)
         }
-        return statements + (try carry(action, of: held, arguments: arguments, &scope))
+        // A value the action returns is read after its body, in its own scope, carried into the holder's.
+        let carried = try carry(action, of: held, arguments: arguments, returning: action.result.map { [$0] } ?? [], &scope)
+        return (statements + carried.statements, carried.values.first)
     }
 
     /// A new id starts with two empty queues. An insertion for a live id leaves both queues alone.
@@ -418,9 +436,28 @@ extension StmtReader {
                     return try .apply(.setContains, [keys, .local(id, copies.type, at: at)], at: at)
                 }
                 let sent = try send(call, name: held.name, service: held.member, to: held, &inner)
-                return [.local(id, key, at), .branch(present, then: sent, else: [], at)]
+                // The send waits for room in that copy's mailbox, as a step waits for room in a single member's, so it
+                // is a refusal at this line. A copy this step inserted above, in this block, starts empty.
+                var wait: [Stmt] = []
+                if let queues = held.queues, let inbox = queues.inbox,
+                   !(key.readFields.isEmpty && Self.roomAfterInsert(call, door: name, key: only.expression, capacity: queues.capacity)) {
+                    let type = inner.fields[inbox.index].type
+                    guard case .dictionary(_, .array(let message)) = type else {
+                        throw expressions.refuse(call, "A linked copy's mailbox is a list for each id.")
+                    }
+                    let room = try malformed(call) { () throws(Expr.Malformed) -> Expr in
+                        let box = try Expr.apply(.dictValueOrDefault,
+                            [.field(inbox, type, at: at), .local(id, copies.type, at: at), .arrayLiteral([], of: message, at: at)], at: at)
+                        let after = try Expr.apply(.intAdd, [try .apply(.arrayCount, [box], at: at), .int(1, at: at)], at: at)
+                        let fits = try Expr.apply(.intLessOrEqual, [after, .int(queues.capacity, at: at)], at: at)
+                        return try .apply(.or, [try .apply(.not, [present], at: at), fits], at: at)
+                    }
+                    inner.roomWaits.insert(at)
+                    wait = [.when(room, at)]
+                }
+                return [.local(id, key, at)] + wait + [.branch(present, then: sent, else: [], at)]
             }
-            let body = try invoke(call, access, on: held, &inner)
+            let body = try invoke(call, access, on: held, &inner).statements
             let present: Expr
             do throws(Expr.Malformed) {
                 let whole = Expr.field(held.field, held.fieldType, at: at)
@@ -429,6 +466,69 @@ extension StmtReader {
             } catch { throw expressions.refuse(call, error.description) }
             return [.local(id, key, at), .branch(present, then: body, else: [], at)]
         }
+    }
+
+    /// Whether this send goes to a copy that an earlier statement of the same block inserted under the same id, with no
+    /// removal since, and with at most `capacity` sends to it from the insert to here: its mailbox started empty, so it
+    /// has room without waiting.
+    static func roomAfterInsert(_ call: FunctionCallExprSyntax, door: String, key: ExprSyntax, capacity: Int) -> Bool {
+        var node = Syntax(call)
+        while let parent = node.parent, !parent.is(CodeBlockItemSyntax.self) { node = parent }
+        guard let item = node.parent?.as(CodeBlockItemSyntax.self), let list = item.parent?.as(CodeBlockItemListSyntax.self),
+              let here = list.firstIndex(where: { $0.id == item.id }) else { return false }
+        let id = key.trimmedDescription
+        func calls(_ item: CodeBlockItemSyntax) -> [FunctionCallExprSyntax] {
+            final class Calls: SyntaxVisitor {
+                var found: [FunctionCallExprSyntax] = []
+                override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind { found.append(node); return .visitChildren }
+                override func visit(_ node: ClosureExprSyntax) -> SyntaxVisitorContinueKind { .skipChildren }
+            }
+            let visitor = Calls(viewMode: .sourceAccurate)
+            visitor.walk(item)
+            return visitor.found
+        }
+        func isChange(_ call: FunctionCallExprSyntax, _ method: String) -> Bool {
+            guard let access = call.calledExpression.as(MemberAccessExprSyntax.self), access.declName.baseName.text == method,
+                  access.base?.trimmedDescription == door else { return false }
+            return call.arguments.last?.label?.text == "forKey" && call.arguments.last?.expression.trimmedDescription == id
+        }
+        func isSend(_ call: FunctionCallExprSyntax) -> Bool {
+            guard let access = call.calledExpression.as(MemberAccessExprSyntax.self), access.declName.baseName.text == "send",
+                  let keyed = (access.base?.as(OptionalChainingExprSyntax.self)?.expression ?? access.base)?
+                    .as(SubscriptCallExprSyntax.self) else { return false }
+            return keyed.calledExpression.trimmedDescription == door && keyed.arguments.first?.expression.trimmedDescription == id
+        }
+        func absentTest(_ item: CodeBlockItemSyntax) -> Bool {
+            final class Tests: SyntaxVisitor {
+                var found: [String] = []
+                override func visit(_ node: MacroExpansionExprSyntax) -> SyntaxVisitorContinueKind {
+                    if node.macroName.text == "when", let first = node.arguments.first { found.append(first.expression.trimmedDescription) }
+                    return .skipChildren
+                }
+            }
+            let visitor = Tests(viewMode: .sourceAccurate)
+            visitor.walk(item)
+            return visitor.found.contains("\(door)[\(id)] == nil")
+        }
+        var sends = 0
+        for index in list.indices[..<here].reversed() {
+            let found = calls(list[index])
+            // A statement that changes the id's copy in any other way, or can, ends the search.
+            if found.contains(where: { isChange($0, "removeValue") }) { return false }
+            sends += found.filter(isSend).count
+            if found.contains(where: { isChange($0, "insert") }) {
+                // The caller makes sure the id reads no field, so it names the same copy at the insert as here. An
+                // insert under a live id keeps that copy and its mailbox, so the copy must have been absent: tested
+                // with `#when(door[id] == nil)`, or removed, above the insert.
+                guard sends + calls(item).filter(isSend).count <= capacity else { return false }
+                for earlier in list.indices[..<index].reversed() {
+                    if calls(list[earlier]).contains(where: { isChange($0, "removeValue") }) { return true }
+                    if absentTest(list[earlier]) { return true }
+                }
+                return false
+            }
+        }
+        return false
     }
 
     /// `lights[id] = Light()` makes a new copy under the id; `lights[id] = nil` takes the copy out. `nil` when the
@@ -667,6 +767,7 @@ extension StmtReader {
             case .assertion(let test, let at): result.append(.assertion(test.moved(move), at))
             case .when(let test, let at): result.append(.when(test.moved(move), at))
             case .pick(let id, let values, let at): result.append(.pick(move.local(id), values.moved(move), at))
+            case .request(let id, let values, let at): result.append(.request(id.map(move.local), values?.moved(move), at))
             case .local(let id, let value, let at): result.append(.local(move.local(id), value.moved(move), at))
             case .send(let role, let message, let at):
                 guard let door = held.bindings[role] else {
@@ -875,6 +976,9 @@ extension Stmt {
             case .local(let id, let value, _), .pick(let id, let value, _):
                 result.append(id)
                 expression(value)
+            case .request(let id, let replies, _):
+                if let id { result.append(id) }
+                replies.map(expression)
             case .branch(let test, let then, let otherwise, _):
                 expression(test)
                 result += locals(in: then) + locals(in: otherwise)
@@ -892,7 +996,7 @@ extension Stmt {
             switch statement {
             case .assign(let field, _, _): result.insert(field)
             case .branch(_, let then, let otherwise, _): result.formUnion(assigned(in: then).union(assigned(in: otherwise)))
-            case .when, .assertion, .local, .pick, .send: break
+            case .when, .assertion, .local, .pick, .request, .send: break
             }
         }
         return result

@@ -6,9 +6,11 @@ extension Translator {
         let frame: TLA
         var step: TLA
         let bindings: [(TLAName, TLA)]
+        /// `Translator.moves` for a promise over every variable: clearing the requests is no fair step.
+        var moves: TLA?
 
         var formula: TLA {
-            var rule = TLA.fairness(kind, frame: frame, step)
+            var rule = TLA.fairness(kind, frame: frame, moves.map { .infix(.and, step, $0) } ?? step)
             for (name, domain) in bindings.reversed() { rule = .quantified(.forAll, name, in: domain, rule) }
             return rule
         }
@@ -35,13 +37,18 @@ extension Translator {
         return active.compactMap { $0?.formula }
     }
 
+    /// `step` taken only where it moves (`moves`), for a promise over every variable.
+    func moving(_ step: TLA) -> TLA {
+        moves(always: false).map { .infix(.and, step, $0) } ?? step
+    }
+
     /// Profiles change only the fairness obligations. All profiles use the same Init and Next.
     func specifications(
         variables: TLAName, steps: [TLA], promises: [Promise?], into declarations: inout [TLADeclaration], checks: inout ExportedConfiguration
     ) throws(ExportDefect) {
         var common: [TLA] = []
         if model.nextFairness != .none {
-            common.append(.fairness(model.nextFairness == .strong ? .strong : .weak, variables, .name(names.next)))
+            common.append(.fairness(model.nextFairness == .strong ? .strong : .weak, variables, moving(.name(names.next))))
         }
         var profiles: [(TLAName, Set<Int>)] = []
         var each: [(Model.FairnessGroup, TLAName, Model.Parameter)] = []
@@ -50,7 +57,7 @@ extension Translator {
             switch group.target {
             case .families:
                 declarations.append(.define(name, as: .disjunction(group.actions.map { steps[$0] })))
-                common.append(.fairness(group.strong ? .strong : .weak, variables, .name(name)))
+                common.append(.fairness(group.strong ? .strong : .weak, variables, moving(.name(name))))
             case .each(let parameter):
                 each.append((group, name, parameter))
             case .projected(let parameter, let on, let preserving):
@@ -64,6 +71,7 @@ extension Translator {
                     frame = projection.tla
                     conditions.append(projection.defined)
                 }
+                if on == nil { action = moving(action) }
                 if let preserving {
                     let value = try expression(preserving, scope)
                     action = .infix(.and, action, .prefix(.unchanged, value.tla))
@@ -99,7 +107,7 @@ extension Translator {
                 var alternatives: [TLA] = []
                 for action in retained { alternatives.append(try step(action, for: binder)) }
                 declarations.append(.define(operatorName, parameters: [binder], as: .disjunction(alternatives)))
-                let promise = TLA.fairness(group.strong ? .strong : .weak, variables, .call(operatorName, [.name(binder)]))
+                let promise = TLA.fairness(group.strong ? .strong : .weak, variables, moving(.call(operatorName, [.name(binder)])))
                 fairness.append(.quantified(.forAll, binder, in: try population(parameter, []).tla, promise))
             }
             let start = TLA.infix(.and, .name(names.initial), .prefix(.always, .stepOrStutter(.name(names.next), variables)))
