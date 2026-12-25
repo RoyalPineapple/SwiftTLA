@@ -311,6 +311,7 @@ package enum ModelSourceCompiler {
         surface.authoredStruct?.inPlaceSteps = inPlaceSteps.intersection(authored.actions.map(\.function.name.sourceIdentifierName))
         surface.authoredStruct?.pickingSteps = pickingSteps.intersection(authored.actions.map(\.function.name.sourceIdentifierName))
         surface.authoredStruct?.quietSteps = quietMethods(of: declaration)
+        surface.authoredStruct?.serviceSteps = Set(checked.serviceSteps.keys)
         surface.authoredStruct?.stillSteps = stillSteps.intersection(
             authored.actions.map(\.function.name.sourceIdentifierName))
         surface.authoredStruct?.writtenFields = checked.writtenFields

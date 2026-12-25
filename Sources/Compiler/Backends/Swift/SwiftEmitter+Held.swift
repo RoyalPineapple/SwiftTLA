@@ -1,4 +1,5 @@
 import SwiftTLA
+import SwiftTLACheckedModel
 
 extension SwiftEmitter {
     /// The model's entries for the one model protocol (`_LinkedModel`, which the macro writes from them): each inside
@@ -18,11 +19,52 @@ extension SwiftEmitter {
                     : ", \(variable(field.id)): _model._swiftTLAOutputs._said.map(type(of: _model._swiftTLAOutputs)._observation)"
             } else if field.id == counter, locatesPosition {
                 stored += ", \(variable(field.id)): Self._authoredLocation(_model._swiftTLAPosition)"
+            } else if let kept = keptFields()?.first(where: { $0.variable == field.id }) {
+                stored += ", \(variable(field.id)): _model.\(kept.property)"
             } else {
                 return nil
             }
         }
         return stored
+    }
+
+    /// A value the one process keeps between its turns (`let n = try await pick()`, a loop counter), stored in the
+    /// author's struct beside its position, `_swiftTLAKept_<name>`, in the machine's own representation. A machine
+    /// loaded from the struct takes it from there, and one stored into the struct puts it there, so a model held by
+    /// another, whose machine is only a template, keeps it between steps; and a turn taken on the struct in place
+    /// reads its arguments from it and keeps its result in it.
+    struct KeptField {
+        let field: FieldID
+        let variable: VariableID
+        let property: String
+        let type: String
+        let start: String
+    }
+
+    /// The kept values of the one process, when the struct stores them all: nil for a model with several processes, a
+    /// family, or a request to a linked member, whose kept values stay in the machine. Empty when it keeps none.
+    func keptFields() -> [KeptField]? {
+        guard model.surface.authoredStruct != nil, let process = authoredProcesses.first, authoredProcesses.count == 1,
+              process.family == nil, let plan = process.plan, plan.waiting == nil, plan.forwarded.isEmpty, !plan.storesFrames,
+              // `locatesPosition` makes `storesPositionFromStruct` true; it is asked here directly, because the turns
+              // `storesPositionFromStruct` asks about read their arguments from these values.
+              locatesPosition
+        else { return nil }
+        var fields: [KeptField] = []
+        for local in plan.locals {
+            guard let variable = program.layout.variables.first(where: { $0.declaration.name == local.storageName }),
+                  let compiled = program.variableTypes[variable.id], let type = try? swiftType(compiled) else { return nil }
+            let start: String
+            if let lower = local.start { start = String(lower) } else if case .array = compiled { start = "[]" } else { return nil }
+            fields.append(.init(field: local.field, variable: variable.id, property: "_swiftTLAKept_" + local.name,
+                type: type, start: start))
+        }
+        return fields
+    }
+
+    /// The struct's stored kept values (`keptFields`).
+    func keptDeclarations() -> String {
+        (keptFields() ?? []).map { "var \($0.property): \($0.type) = \($0.start)" }.joined(separator: "\n")
     }
 
     /// Whether each place the one process can stand at is one case of its `Position`, so the struct says where it stands.

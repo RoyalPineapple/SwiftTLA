@@ -120,6 +120,20 @@ extension SwiftEmitter {
         return arguments.map { input, value in input.label.map { "\($0): \(value)" } ?? value }.joined(separator: ", ")
     }
 
+    /// The arguments of a turn taken on the author's struct `_model` in place, read from the kept values the struct
+    /// stores (`keptFields`). Nil when one is not stored there.
+    func keptArguments(_ call: SwiftTLACheckedModel.Model.Process.Plan.Turn) -> String? {
+        guard let kept = keptFields(), let plan = authoredProcesses.first?.plan, let slots = try? processSlots(plan) else { return nil }
+        let arguments = try? call.arguments { value, bound in
+            try processValue(value, bound: bound, slots: slots, binding: nil) { field in
+                guard let stored = kept.first(where: { $0.field == field }) else { throw unsupported("a value the struct does not keep") }
+                return "_model." + stored.property
+            }
+        }
+        guard let arguments else { return nil }
+        return arguments.map { input, value in input.label.map { "\($0): \(value)" } ?? value }.joined(separator: ", ")
+    }
+
     /// The assertions of a process, by the name of their property. Each asks the copy of the author's step
     /// that leaves at a false assertion, in every state where the process waits for that step.
     func turnAssertion(named name: String, function: String, configurationParameters: String, configurationArguments: String) throws -> String? {
