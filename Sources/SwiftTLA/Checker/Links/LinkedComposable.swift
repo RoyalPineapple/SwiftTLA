@@ -86,9 +86,12 @@ public struct _LinkWiring<Holder: _LinkedComposable> {
             case given
             /// The holder's copies (`@Linked var ms: [MemberID<M>: M]`): declares the family, each copy given the links
             /// `given` it (its labels, numbered), and returns its number. `bindings` names, for each link a copy is
-            /// given, the holder's link that it is.
-            case copies(add: (_ composition: inout LinkedComposition, _ holder: Int, _ given: [String: Int]) -> Int,
-                        bindings: [String: String])
+            /// given, the holder's link that it is. `view` reads the holder's value from the value stored at `holder`:
+            /// itself, or, for an owned member's copies, the member inside its owner.
+            case copies(
+                add: (_ composition: inout LinkedComposition, _ holder: Int, _ given: [String: Int],
+                      _ view: @escaping (AnyHashable) -> AnyHashable) -> Int,
+                bindings: [String: String])
         }
         let role: String
         let target: Target
@@ -208,6 +211,34 @@ public struct _LinkWiring<Holder: _LinkedComposable> {
             // The member each link reaches, by role: the owned member gives a member only links it declared before it.
             var reached: [String: Int] = [:]
             for link in wiring.links {
+                if case .copies(let add, let bindings) = link.target {
+                    var given: [String: Int] = [:]
+                    for (label, target) in bindings {
+                        guard let number = reached[target] else {
+                            unread.append(role)
+                            return nil
+                        }
+                        given[label] = number
+                    }
+                    // The copies live in the member inside the holder's value, which the family reads through it.
+                    _ = add(&composition, holder, given) { stored in
+                        guard var owner = (stored.base as? LinkedKeyed<Holder>)?.value else {
+                            preconditionFailure("A holder's value is of its own type.")
+                        }
+                        var inside: AnyHashable?
+                        access(&owner) { inside = AnyHashable(LinkedKeyed($0, key: $0._linkedKey)) }
+                        guard let inside else { preconditionFailure("An owned member lives inside its holder.") }
+                        return inside
+                    }
+                    doors.append((link.role, { request in
+                        guard let message = link.door(request).base as? LinkedMessage else {
+                            preconditionFailure("A message to a copy names its copy.")
+                        }
+                        return message
+                    }))
+                    routes.append { said in link.carries(said)?.base as? LinkedMessage }
+                    continue
+                }
                 guard case .member(let add, let bindings) = link.target else {
                     unread.append(role)
                     return nil
@@ -254,7 +285,10 @@ public struct _LinkWiring<Holder: _LinkedComposable> {
     }
 
     /// Owned copies of a model the composer can read: the holder lists each copy's turns itself.
-    public mutating func owned<Member: _LinkedComposable>(_: [MemberID<Member>: Member], role _: String) {}
+    public mutating func owned<Member: _LinkedComposable>(
+        _: [MemberID<Member>: Member], role _: String,
+        access _: @escaping (inout Holder, (inout [MemberID<Member>: Member]) -> Void) -> Void
+    ) {}
 
     /// An `@Owned` member the composer cannot read yet.
     public mutating func owned<Member>(_: Member, role: String, access _: @escaping (inout Holder, (inout Member) -> Void) -> Void) {
@@ -298,15 +332,15 @@ public struct _LinkWiring<Holder: _LinkedComposable> {
         var routes: [Int: Int] = [:]
         links.append(Link(
             role: role,
-            target: .copies(add: { composition, holder, given in
+            target: .copies(add: { composition, holder, given, view in
                 for site in Copy._linkedAwaitSites {
                     routes[site] = composition.callers.count
                     composition.callers.append(LinkedCaller(member: holder, site: site))
                 }
                 family = composition.linkCopies(LinkedCopyFamily(
-                    role: role, holder: holder, within: [], capacity: capacity, outputsHandler: handler,
+                    role: role, holder: holder, within: composition.within, capacity: capacity, outputsHandler: handler,
                     held: { stored in
-                        guard let value = stored.base as? LinkedKeyed<Holder> else {
+                        guard let value = view(stored).base as? LinkedKeyed<Holder> else {
                             preconditionFailure("A holder's value is of its own type.")
                         }
                         return held(value.value).map { (AnyHashable($0.key), keyed($0.value)) }
@@ -361,8 +395,18 @@ public struct _LinkWiring<Holder: _LinkedComposable> {
                 }
             },
             asks: { _ in nil },
-            // An owned member's copies links are not composed (`owned`), so no door message reaches one.
-            door: { _ in preconditionFailure("An owned member's copies are not composed.") }))
+            // What an owned member sent its copies from inside its owner's step: a send names the copy, and a removal
+            // carries no fields.
+            door: { request in
+                guard let number = request.copyNumber else { preconditionFailure("A message on a copies link names its copy.") }
+                let id = AnyHashable(MemberID<Copy>(number: number))
+                guard !request.arguments.isEmpty else { return AnyHashable(LinkedMessage(removing: id, of: family)) }
+                guard let action = try? LinkedDoorSend.action(request, as: Copy._Action.self) else {
+                    preconditionFailure("A message sent through a door carries an action of its member.")
+                }
+                let input = Copy._linkedInput(action)
+                return AnyHashable(LinkedMessage(toCopy: id, of: family, LinkedKeyed(input, key: Copy._linkedKey(input))))
+            }))
     }
 }
 
@@ -452,7 +496,7 @@ extension LinkedComposition {
                     }
                     links[label] = number
                 }
-                _ = add(&self, number, links)
+                _ = add(&self, number, links, { $0 })
                 ports.append(.toCopies { said in
                     guard let message = link.carries(said)?.base as? LinkedMessage else {
                         preconditionFailure("A message is said on its own link.")
@@ -481,6 +525,12 @@ extension LinkedComposition {
 }
 
 extension LinkedMember {
+    /// The mailbox an owned member's message goes to: its receiver's inbox, or none for a message to a copy, which
+    /// names its copy (`LinkedComposition.after`).
+    static func box(of message: LinkedMessage) -> Int? {
+        message.copy == nil ? LinkedBox.inbox(of: message.receiver).index : nil
+    }
+
     /// A model the macro wrote the composer's view of (`_LinkedComposable`): its values and messages are stored keyed.
     init<Model: _LinkedComposable>(
         composable model: Model, role: String?, holder: Int?, within: [String], capacity: Int, outputsHandler: String?,
@@ -532,7 +582,7 @@ extension LinkedMember {
                 guard let message = owned.lazy.compactMap({ $0.door(request.output) }).first else {
                     preconditionFailure("An owned member sends only on its own links.")
                 }
-                return (LinkedBox.inbox(of: message.receiver).index, message)
+                return (Self.box(of: message), message)
             }
         }
         /// The most a message's step sends: an awaited request's answer is one more message in the outbox.
@@ -562,7 +612,7 @@ extension LinkedMember {
                 // The holder's own outputs, said by its `@Outputs(of:)` method for the owned member, are counted
                 // when they are made.
                 let taken = taken(&model, most: LinkSlots(Array(repeating: .max, count: ports.count)))
-                return (taken.value, taken.said + sent.map { (LinkedBox.inbox(of: $0.receiver).index, $0) })
+                return (taken.value, taken.said + sent.map { (Self.box(of: $0), $0) })
             }
             let input = input(message)
             guard let request = message.base as? LinkedRequest else {

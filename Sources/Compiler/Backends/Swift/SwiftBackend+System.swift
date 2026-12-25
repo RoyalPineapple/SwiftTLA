@@ -1497,7 +1497,9 @@ extension SwiftBackend {
             }
             @_documentation(visibility: internal)
             public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
-                \((owned.map { "_wiring.owned(self.\(name($0.handle)), role: \(String(reflecting: $0.handle))) { $1(&$0.\(name($0.handle))) }" } + wiring)
+                \((owned.map {
+                    "_wiring.owned(self.\(name($0.handle)), role: \(String(reflecting: $0.handle))) { $1(&$0.\(name($0.handle))) }"
+                } + wiring)
                     .joined(separator: "\n"))
             }
             @_documentation(visibility: internal)
