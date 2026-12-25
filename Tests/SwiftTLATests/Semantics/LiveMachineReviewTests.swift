@@ -15,8 +15,7 @@ struct LiveMachineReviewTests {
         return seen
     }
 
-    @Test("A holder's input that picks and calls a picking member neither traps nor leaves the check's states",
-          .disabled("Traps until the in-place #oneOf picker lands (ChoiceScript is unset in _stepInPlace)"))
+    @Test("A holder's input that picks and calls a picking member neither traps nor leaves the check's states")
     func holderPicksAndCallsPickingMember() throws {
         let start = try ReviewDiceTable.Machine.makeMachine()
         let states = try reachable(from: start)
