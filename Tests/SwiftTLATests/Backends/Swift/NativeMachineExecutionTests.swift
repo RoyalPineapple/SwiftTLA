@@ -3,6 +3,36 @@ import Testing
 @testable import SwiftTLACompiler
 import SwiftTLAMacros
 
+/// The model's own `Int`, `String` and support-type names shadow Swift's and SwiftTLA's, so generated code must spell
+/// every library type it uses in full.
+@TLAModel
+struct DescribedIntegerState {
+    typealias InitialEvaluationOutcomes = Int
+    typealias InitialEvaluationFailure = Int
+    typealias TLAStateProjection = Int
+    typealias TLAValue = Int
+    enum Int: Swift.Int, SwiftTLA.FiniteTLAValueDomain, Swift.CustomStringConvertible {
+        case low = 1, high = 2
+        static var defaultValue: Self { .low }
+        static let finiteValues: [Self] = [.low, .high]
+        var description: Swift.String { self == .low ? "Low priority" : "High priority" }
+    }
+    enum String: Swift.String, CaseIterable { case advance }
+
+    private(set) var rank: Int = Int.low
+    private(set) var literal: Swift.Int = 1
+
+    @TLAName("describedIntegerState") @Process
+    private static func run() async throws {
+        try await advance()
+    }
+
+    @Step private mutating func advance() {
+        rank = Int.high
+        literal += 1
+    }
+}
+
 /// The model's own `Bool` shadows Swift's.
 @TLAModel
 struct BoundedExecutionCounter {
@@ -87,6 +117,27 @@ struct AmbiguousExecutionChoice {
 
 @Suite("Generated transition contracts")
 struct NativeMachineExecutionTests {
+    @Test("Occupied scalar and support names preserve generated initialization and formal projection")
+    func describedEnumsPreserveFormalEncoding() throws {
+        typealias Rank = DescribedIntegerState.Int
+        #expect(Rank.low.description == "Low priority")
+        #expect(Rank.low.tlaValue == .int(1))
+        #expect(Rank(formalValue: Rank.low.tlaValue) == .low)
+        let rank = try #require(TLAStateProjection.Token(validating: "rank"))
+        let outcomes = try DescribedIntegerState.Machine.initialOutcomes()
+        #expect(outcomes.states.count == 1)
+        #expect(outcomes.failures.isEmpty)
+        var machine = try DescribedIntegerState.Machine.makeMachine()
+        let initialLiteral: Swift.Int = machine.state.literal
+        #expect(initialLiteral == 1)
+        #expect(try machine.formalProjection(of: machine.snapshot).value(for: rank) == .int(1))
+        try machine.step(.advance)
+        #expect(machine.state.rank == .high)
+        let nextLiteral: Swift.Int = machine.state.literal
+        #expect(nextLiteral == 2)
+        #expect(try machine.formalProjection(of: machine.snapshot).value(for: rank) == .int(2))
+    }
+
     @Test("Bounded counter preserves exact steps and complete checking")
     func counterStepsAndChecking() throws {
         var machine = try BoundedExecutionCounter.Machine.makeMachine()
