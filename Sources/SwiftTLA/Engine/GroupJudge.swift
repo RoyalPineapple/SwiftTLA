@@ -934,7 +934,7 @@ struct GroupJudge {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout GroupJudge) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
+            return SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
             if case .judge(let _0) = _input {
                 guard _admits(_input, on: _model) else {
                     return false
@@ -943,43 +943,7 @@ struct GroupJudge {
                 return true
             }
             return nil
-            }
-            if let _ran {
-                return _ran
-            }
-            return _heldStep(&_model) {
-                try $0._systemSteps(for: _input)
-            }
-        }
-        private static func _heldStep(
-            _ _model: inout GroupJudge,
-            moving: SwiftTLA.TLAValue.BooleanLiteralType = false,
-            _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
-        ) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _here = _heldMachine(_model)
-            // A turn that changes nothing and says nothing is no step, so a turn takes only its moves.
-            guard let _found = try? _steps(_here) else {
-                return false
-            }
-            let _outcomes = !moving ? _found : _found.filter {
-                SwiftTLA._isMove(changed: $0.member.snapshot != _here.snapshot, said: !$0.requests.isEmpty)
-            }
-            guard !_outcomes.isEmpty, let _pick = SwiftTLA._heldPick(below: _outcomes.count) else {
-                return false
-            }
-            let _step = _outcomes[_pick]
-            guard var _next = try? _step.member._systemModel() else {
-                return false
-            }
-            _next._swiftTLAOutputs = _model._swiftTLAOutputs
-            for _request in _step.requests {
-                guard let _output = try? OutputRequests._output(_request) else {
-                return false
-            }
-                _next._swiftTLAOutputs._said.append(_output)
-            }
-            _model = _next
-            return true
+            } ?? false
         }
         @_documentation(visibility: internal)
         public static func _systemRequesting(_ _model: GroupJudge, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> GroupJudge {
@@ -1126,7 +1090,7 @@ struct GroupJudge {
         #else
         let _build = "release"
         #endif
-        return ("eeca98feb152f84fc421d9d9196151d8f4c45074613ce4198a29ba63e9d00c20", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("dce0b20cc3178834eaec26da1d792cb1374cdfab08e10bf9219112b58b249e70", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

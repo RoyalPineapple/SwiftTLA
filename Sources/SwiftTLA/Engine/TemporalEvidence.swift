@@ -1228,47 +1228,17 @@ package struct TemporalEvidence {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout TemporalEvidence) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
-            if case .decide = _input {
-                try SwiftTLA._authoredStep(_model.`decide`())
-                return true
-            }
+            return SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
             if case .Terminating = _input {
                 try SwiftTLA._authoredStep(_model.`Terminating`())
                 return true
             }
+            if case .decide = _input {
+                try SwiftTLA._authoredStep(_model.`decide`())
+                return true
+            }
             return nil
-            }
-            if let _ran {
-                return _ran
-            }
-            return _heldStep(&_model) {
-                try $0._systemSteps(for: _input)
-            }
-        }
-        private static func _heldStep(
-            _ _model: inout TemporalEvidence,
-            moving: SwiftTLA.TLAValue.BooleanLiteralType = false,
-            _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
-        ) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _here = _heldMachine(_model)
-            // A turn that changes nothing and says nothing is no step, so a turn takes only its moves.
-            guard let _found = try? _steps(_here) else {
-                return false
-            }
-            let _outcomes = !moving ? _found : _found.filter {
-                SwiftTLA._isMove(changed: $0.member.snapshot != _here.snapshot, said: !$0.requests.isEmpty)
-            }
-            guard !_outcomes.isEmpty, let _pick = SwiftTLA._heldPick(below: _outcomes.count) else {
-                return false
-            }
-            let _step = _outcomes[_pick]
-            guard let _next = try? _step.member._systemModel() else {
-                return false
-            }
-
-            _model = _next
-            return true
+            } ?? false
         }
         @_documentation(visibility: internal)
         public static func _systemRequesting(_ _model: TemporalEvidence, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> TemporalEvidence {
@@ -1570,7 +1540,7 @@ package struct TemporalEvidence {
         #else
         let _build = "release"
         #endif
-        return ("8a7281651dc6994baf097a8631787722103fe75bea4ffb8fde40e522a9b105ee", _build, [])
+        return ("097bf99959cda09b12fd9245c42ee14c822a91b56dc0dbfbc76524b88f17b4ce", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

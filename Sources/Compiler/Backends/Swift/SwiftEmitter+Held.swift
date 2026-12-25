@@ -82,7 +82,7 @@ extension SwiftEmitter {
 
     /// A step the generated Swift cannot take on the author's struct: refused where the model is compiled.
     func notInPlace(_ action: GeneratedMachineAPI.Action) -> CompilationDiagnostic {
-        let name = authoredMethod(of: action.compiledAction)?.name ?? action.renderedName
+        let name = authoredMethod(of: action.compiledAction)?.name ?? action.swiftIdentifier
         return CompilationDiagnostic(code: .unsupportedAuthoredStep, stage: .validation, path: "actions.\(name)",
             expected: "a step that runs on the model's struct: every refusal before its first write",
             actual: "'\(name)' cannot run on the struct in place",

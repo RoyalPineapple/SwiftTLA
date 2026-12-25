@@ -1874,51 +1874,17 @@ package struct DependencyOrder {
         @_documentation(visibility: internal)
         public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout DependencyOrder)
             -> SwiftTLA.TLAValue.BooleanLiteralType {
-            do {
-            if let _ran = try _authoredTurn(_turn, on: &_model) {
-                return _ran
-            }
-            } catch {
-            return false
-            }
-            return _heldStep(&_model, moving: true) {
-                try $0._systemInsideSteps(_turn).map {
-                    ($0.member, $0.requests)
-                }
-            }
+            (try? _authoredTurn(_turn, on: &_model)) ?? false
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout DependencyOrder) -> SwiftTLA.TLAValue.BooleanLiteralType {
             guard _isInput(_input) else {
                 return false
             }
-            return _heldStep(&_model) {
-                try $0._systemSteps(for: _input)
-            }
-        }
-        private static func _heldStep(
-            _ _model: inout DependencyOrder,
-            moving: SwiftTLA.TLAValue.BooleanLiteralType = false,
-            _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
-        ) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _here = _heldMachine(_model)
-            // A turn that changes nothing and says nothing is no step, so a turn takes only its moves.
-            guard let _found = try? _steps(_here) else {
-                return false
-            }
-            let _outcomes = !moving ? _found : _found.filter {
-                SwiftTLA._isMove(changed: $0.member.snapshot != _here.snapshot, said: !$0.requests.isEmpty)
-            }
-            guard !_outcomes.isEmpty, let _pick = SwiftTLA._heldPick(below: _outcomes.count) else {
-                return false
-            }
-            let _step = _outcomes[_pick]
-            guard let _next = try? _step.member._systemModel() else {
-                return false
-            }
+            return SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
 
-            _model = _next
-            return true
+                return nil
+            } ?? false
         }
         @_documentation(visibility: internal)
         public static func _systemRequesting(_ _model: DependencyOrder, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> DependencyOrder {
@@ -2083,7 +2049,7 @@ package struct DependencyOrder {
         #else
         let _build = "release"
         #endif
-        return ("0a2dd4effab3c4167bb1d2f685801962a332b7a1e6d4e8dbc5739dc522f550d3", _build, [])
+        return ("13f0990607363ff1f60b9567cd4e3cbd478847b0dbadf20f4ac025352d7aac6d", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

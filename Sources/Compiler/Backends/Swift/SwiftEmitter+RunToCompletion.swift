@@ -343,14 +343,19 @@ extension SwiftEmitter {
             return try checkedDestination(value, process: 0)
         }
         let here = "_ControlLocation.location\(try location(ofTurn: .init(process: 0, index: turn.index)).ordinal)"
-        let (taking, move) = step.pends
+        let (taking, move) = step.pends && turn.returnsBoolean
+            ? ("_turn = try SwiftTLA._authoredResult(\(call))",
+               "if case .completed(let _value) = _turn { _at = _value ? \(try destination(paths.completed)) : "
+                   + "\(try destination(paths.otherwise)) } else { _at = \(here) }")
+            : step.pends
             ? ("_turn = try SwiftTLA._authoredResult(\(call))",
                "if case .completed = _turn { _at = \(try destination(paths.completed)) } else { _at = \(here) }")
             : turn.returnsBoolean
             ? ("_turn = try SwiftTLA._authoredResult(\(call))",
                "_at = _turn ? \(try destination(paths.completed)) : \(try destination(paths.otherwise))")
             : ("try SwiftTLA._authoredStep(\(call))", "_at = \(try destination(paths.completed))")
-        let declare = step.pends ? "var _turn = SwiftTLA.Progress<Void>.pending\n" : turn.returnsBoolean ? "var _turn = false\n" : ""
+        let declare = step.pends ? "var _turn = SwiftTLA.Progress<\(turn.returnsBoolean ? "Swift.Bool" : "Swift.Void")>.pending\n"
+            : turn.returnsBoolean ? "var _turn = false\n" : ""
         guard step.picks else { return before + declare + run(taking) + "\n" + move + stutter }
         // A pick that stuttered is refused like a refused pick: a run tries the next value, and a check drops that
         // outcome and keeps the others.
@@ -478,6 +483,7 @@ extension SwiftEmitter {
         case .unit where moves(paths.completed): turn = (index, false)
         case .boolean where moves(paths.completed) && moves(paths.otherwise): turn = (index, true)
         case .progressUnit where moves(paths.completed): (turn, pends) = ((index, false), true)
+        case .progressBoolean where moves(paths.completed) && moves(paths.otherwise): (turn, pends) = ((index, true), true)
         default: return nil
         }
         guard pends || returns(paths.completed) || (turn.returnsBoolean && returns(paths.otherwise)) else {

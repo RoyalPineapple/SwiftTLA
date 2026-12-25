@@ -1420,51 +1420,17 @@ package struct NumericFold {
         @_documentation(visibility: internal)
         public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout NumericFold)
             -> SwiftTLA.TLAValue.BooleanLiteralType {
-            do {
-            if let _ran = try _authoredTurn(_turn, on: &_model) {
-                return _ran
-            }
-            } catch {
-            return false
-            }
-            return _heldStep(&_model, moving: true) {
-                try $0._systemInsideSteps(_turn).map {
-                    ($0.member, $0.requests)
-                }
-            }
+            (try? _authoredTurn(_turn, on: &_model)) ?? false
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout NumericFold) -> SwiftTLA.TLAValue.BooleanLiteralType {
             guard _isInput(_input) else {
                 return false
             }
-            return _heldStep(&_model) {
-                try $0._systemSteps(for: _input)
-            }
-        }
-        private static func _heldStep(
-            _ _model: inout NumericFold,
-            moving: SwiftTLA.TLAValue.BooleanLiteralType = false,
-            _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
-        ) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _here = _heldMachine(_model)
-            // A turn that changes nothing and says nothing is no step, so a turn takes only its moves.
-            guard let _found = try? _steps(_here) else {
-                return false
-            }
-            let _outcomes = !moving ? _found : _found.filter {
-                SwiftTLA._isMove(changed: $0.member.snapshot != _here.snapshot, said: !$0.requests.isEmpty)
-            }
-            guard !_outcomes.isEmpty, let _pick = SwiftTLA._heldPick(below: _outcomes.count) else {
-                return false
-            }
-            let _step = _outcomes[_pick]
-            guard let _next = try? _step.member._systemModel() else {
-                return false
-            }
+            return SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
 
-            _model = _next
-            return true
+                return nil
+            } ?? false
         }
         @_documentation(visibility: internal)
         public static func _systemRequesting(_ _model: NumericFold, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> NumericFold {
@@ -1597,7 +1563,7 @@ package struct NumericFold {
         #else
         let _build = "release"
         #endif
-        return ("b12f6f7bb5408b3c9d212232e54bed76f24814ac5efb3fe07a5ea73d8710e5a3", _build, [])
+        return ("4deadfcaab9b3bdd5cf279fbcc51ced4bd0fc62d8b887b37ebd33b48aa12e1ad", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -1067,7 +1067,7 @@ struct FairGroupSearch {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout FairGroupSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
+            return SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
             if case .findFairGroups = _input {
                 try SwiftTLA._authoredStep(_model.`findFairGroups`())
                 return true
@@ -1077,43 +1077,7 @@ struct FairGroupSearch {
                 return true
             }
             return nil
-            }
-            if let _ran {
-                return _ran
-            }
-            return _heldStep(&_model) {
-                try $0._systemSteps(for: _input)
-            }
-        }
-        private static func _heldStep(
-            _ _model: inout FairGroupSearch,
-            moving: SwiftTLA.TLAValue.BooleanLiteralType = false,
-            _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
-        ) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _here = _heldMachine(_model)
-            // A turn that changes nothing and says nothing is no step, so a turn takes only its moves.
-            guard let _found = try? _steps(_here) else {
-                return false
-            }
-            let _outcomes = !moving ? _found : _found.filter {
-                SwiftTLA._isMove(changed: $0.member.snapshot != _here.snapshot, said: !$0.requests.isEmpty)
-            }
-            guard !_outcomes.isEmpty, let _pick = SwiftTLA._heldPick(below: _outcomes.count) else {
-                return false
-            }
-            let _step = _outcomes[_pick]
-            guard var _next = try? _step.member._systemModel() else {
-                return false
-            }
-            _next._swiftTLAOutputs = _model._swiftTLAOutputs
-            for _request in _step.requests {
-                guard let _output = try? OutputRequests._output(_request) else {
-                return false
-            }
-                _next._swiftTLAOutputs._said.append(_output)
-            }
-            _model = _next
-            return true
+            } ?? false
         }
         @_documentation(visibility: internal)
         public static func _systemRequesting(_ _model: FairGroupSearch, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> FairGroupSearch {
@@ -1948,7 +1912,7 @@ struct FairGroupSearch {
         #else
         let _build = "release"
         #endif
-        return ("ac692f420434f2ae7cd6cdf41c7f2d29f8e0e40d92cb131bb0cd06143ad12e0f", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("1b2ab0f60503c7b11e829f95f9c75150273fe4c7c8e3b2dbe166e99b23243241", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

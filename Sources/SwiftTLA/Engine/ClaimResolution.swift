@@ -954,14 +954,7 @@ struct ClaimResolution {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout ClaimResolution) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
-            if case .start(let _0, let _1) = _input {
-                guard _admits(_input, on: _model) else {
-                    return false
-                }
-                try SwiftTLA._authoredStep(_model.`start`(violations: _0, goals: _1))
-                return true
-            }
+            return SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
             if case .resolve(let _0, let _1) = _input {
                 guard _admits(_input, on: _model) else {
                     return false
@@ -969,44 +962,15 @@ struct ClaimResolution {
                 try SwiftTLA._authoredStep(_model.`resolve`(reached: _0, failed: _1))
                 return true
             }
+            if case .start(let _0, let _1) = _input {
+                guard _admits(_input, on: _model) else {
+                    return false
+                }
+                try SwiftTLA._authoredStep(_model.`start`(violations: _0, goals: _1))
+                return true
+            }
             return nil
-            }
-            if let _ran {
-                return _ran
-            }
-            return _heldStep(&_model) {
-                try $0._systemSteps(for: _input)
-            }
-        }
-        private static func _heldStep(
-            _ _model: inout ClaimResolution,
-            moving: SwiftTLA.TLAValue.BooleanLiteralType = false,
-            _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
-        ) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _here = _heldMachine(_model)
-            // A turn that changes nothing and says nothing is no step, so a turn takes only its moves.
-            guard let _found = try? _steps(_here) else {
-                return false
-            }
-            let _outcomes = !moving ? _found : _found.filter {
-                SwiftTLA._isMove(changed: $0.member.snapshot != _here.snapshot, said: !$0.requests.isEmpty)
-            }
-            guard !_outcomes.isEmpty, let _pick = SwiftTLA._heldPick(below: _outcomes.count) else {
-                return false
-            }
-            let _step = _outcomes[_pick]
-            guard var _next = try? _step.member._systemModel() else {
-                return false
-            }
-            _next._swiftTLAOutputs = _model._swiftTLAOutputs
-            for _request in _step.requests {
-                guard let _output = try? OutputRequests._output(_request) else {
-                return false
-            }
-                _next._swiftTLAOutputs._said.append(_output)
-            }
-            _model = _next
-            return true
+            } ?? false
         }
         @_documentation(visibility: internal)
         public static func _systemRequesting(_ _model: ClaimResolution, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> ClaimResolution {
@@ -1072,7 +1036,7 @@ struct ClaimResolution {
         #else
         let _build = "release"
         #endif
-        return ("91024e4843e1c3da0a795f3a6ac824c3c0676ae2fbf7f0bdbd4808f17565ba45", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("60da68a23c4dec3802690d2d5a869aeb5b0d17091c348418cbc6945470c23ddb", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

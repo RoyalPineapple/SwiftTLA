@@ -1869,25 +1869,14 @@ struct TarjanSplitter {
         @_documentation(visibility: internal)
         public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout TarjanSplitter)
             -> SwiftTLA.TLAValue.BooleanLiteralType {
-            do {
-            if let _ran = try _authoredTurn(_turn, on: &_model) {
-                return _ran
-            }
-            } catch {
-            return false
-            }
-            return _heldStep(&_model, moving: true) {
-                try $0._systemInsideSteps(_turn).map {
-                    ($0.member, $0.requests)
-                }
-            }
+            (try? _authoredTurn(_turn, on: &_model)) ?? false
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout TarjanSplitter) -> SwiftTLA.TLAValue.BooleanLiteralType {
             guard _isInput(_input) else {
                 return false
             }
-            let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
+            return SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
                 if case .split(let _0) = _input {
                 guard _admits(_input, on: _model) else {
                     return false
@@ -1896,43 +1885,7 @@ struct TarjanSplitter {
                 return true
             }
                 return nil
-            }
-            if let _ran {
-                return _ran
-            }
-            return _heldStep(&_model) {
-                try $0._systemSteps(for: _input)
-            }
-        }
-        private static func _heldStep(
-            _ _model: inout TarjanSplitter,
-            moving: SwiftTLA.TLAValue.BooleanLiteralType = false,
-            _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
-        ) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _here = _heldMachine(_model)
-            // A turn that changes nothing and says nothing is no step, so a turn takes only its moves.
-            guard let _found = try? _steps(_here) else {
-                return false
-            }
-            let _outcomes = !moving ? _found : _found.filter {
-                SwiftTLA._isMove(changed: $0.member.snapshot != _here.snapshot, said: !$0.requests.isEmpty)
-            }
-            guard !_outcomes.isEmpty, let _pick = SwiftTLA._heldPick(below: _outcomes.count) else {
-                return false
-            }
-            let _step = _outcomes[_pick]
-            guard var _next = try? _step.member._systemModel() else {
-                return false
-            }
-            _next._swiftTLAOutputs = _model._swiftTLAOutputs
-            for _request in _step.requests {
-                guard let _output = try? OutputRequests._output(_request) else {
-                return false
-            }
-                _next._swiftTLAOutputs._said.append(_output)
-            }
-            _model = _next
-            return true
+            } ?? false
         }
         @_documentation(visibility: internal)
         public static func _systemRequesting(_ _model: TarjanSplitter, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> TarjanSplitter {
@@ -2204,7 +2157,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("3a703dcb2f4d1e8c21da08994b64790b74f5640a383eff42fbc54a7a0d5d338b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("a732f69f2ecf32ca64392cade2ba74adaa110df38e9eb055e9d75f214857df34", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -1069,7 +1069,11 @@ package struct LinkedPartition {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout LinkedPartition) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
+            return SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
+            if case .Terminating = _input {
+                try SwiftTLA._authoredStep(_model.`Terminating`())
+                return true
+            }
             if case .classify = _input {
                 try SwiftTLA._authoredStep(_model.`classify`())
                 return true
@@ -1078,42 +1082,8 @@ package struct LinkedPartition {
                 try SwiftTLA._authoredStep(_model.`finishRound`())
                 return true
             }
-            if case .Terminating = _input {
-                try SwiftTLA._authoredStep(_model.`Terminating`())
-                return true
-            }
             return nil
-            }
-            if let _ran {
-                return _ran
-            }
-            return _heldStep(&_model) {
-                try $0._systemSteps(for: _input)
-            }
-        }
-        private static func _heldStep(
-            _ _model: inout LinkedPartition,
-            moving: SwiftTLA.TLAValue.BooleanLiteralType = false,
-            _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
-        ) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _here = _heldMachine(_model)
-            // A turn that changes nothing and says nothing is no step, so a turn takes only its moves.
-            guard let _found = try? _steps(_here) else {
-                return false
-            }
-            let _outcomes = !moving ? _found : _found.filter {
-                SwiftTLA._isMove(changed: $0.member.snapshot != _here.snapshot, said: !$0.requests.isEmpty)
-            }
-            guard !_outcomes.isEmpty, let _pick = SwiftTLA._heldPick(below: _outcomes.count) else {
-                return false
-            }
-            let _step = _outcomes[_pick]
-            guard let _next = try? _step.member._systemModel() else {
-                return false
-            }
-
-            _model = _next
-            return true
+            } ?? false
         }
         @_documentation(visibility: internal)
         public static func _systemRequesting(_ _model: LinkedPartition, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> LinkedPartition {
@@ -1482,7 +1452,7 @@ package struct LinkedPartition {
         #else
         let _build = "release"
         #endif
-        return ("484f44692a2c6e3424b956be6fcd8f8157aef34d02913f9a4dee43656bd95e67", _build, [])
+        return ("2c12704469b4d03dadce2e22a03c278ef0b44e74175469f5fe458f5f702f939a", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

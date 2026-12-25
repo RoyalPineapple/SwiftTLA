@@ -913,47 +913,17 @@ package struct OrderedSelection {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout OrderedSelection) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
-            if case .scan = _input {
-                try SwiftTLA._authoredStep(_model.`scan`())
-                return true
-            }
+            return SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
             if case .Terminating = _input {
                 try SwiftTLA._authoredStep(_model.`Terminating`())
                 return true
             }
+            if case .scan = _input {
+                try SwiftTLA._authoredStep(_model.`scan`())
+                return true
+            }
             return nil
-            }
-            if let _ran {
-                return _ran
-            }
-            return _heldStep(&_model) {
-                try $0._systemSteps(for: _input)
-            }
-        }
-        private static func _heldStep(
-            _ _model: inout OrderedSelection,
-            moving: SwiftTLA.TLAValue.BooleanLiteralType = false,
-            _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
-        ) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _here = _heldMachine(_model)
-            // A turn that changes nothing and says nothing is no step, so a turn takes only its moves.
-            guard let _found = try? _steps(_here) else {
-                return false
-            }
-            let _outcomes = !moving ? _found : _found.filter {
-                SwiftTLA._isMove(changed: $0.member.snapshot != _here.snapshot, said: !$0.requests.isEmpty)
-            }
-            guard !_outcomes.isEmpty, let _pick = SwiftTLA._heldPick(below: _outcomes.count) else {
-                return false
-            }
-            let _step = _outcomes[_pick]
-            guard let _next = try? _step.member._systemModel() else {
-                return false
-            }
-
-            _model = _next
-            return true
+            } ?? false
         }
         @_documentation(visibility: internal)
         public static func _systemRequesting(_ _model: OrderedSelection, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> OrderedSelection {
@@ -1120,7 +1090,7 @@ package struct OrderedSelection {
         #else
         let _build = "release"
         #endif
-        return ("c3b688a983f0199e8b6c68906002d4d3a0a90c21eef13b81698920c7ba1ddf0b", _build, [])
+        return ("766f3c76356bcef23cc57aa22e759e442fc6c28a407f7846fef169fa956f72be", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

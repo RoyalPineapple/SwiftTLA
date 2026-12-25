@@ -1443,9 +1443,20 @@ package struct FiniteDomainOperations {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout FiniteDomainOperations) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
+            return SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
+            if case .Terminating = _input {
+                try SwiftTLA._authoredStep(_model.`Terminating`())
+                return true
+            }
             if case .begin = _input {
                 try SwiftTLA._authoredStep(_model.`begin`())
+                return true
+            }
+            if case .draw(let _0) = _input {
+                guard _admits(_input, on: _model) else {
+                    return false
+                }
+                try SwiftTLA._authoredStep(_model.`draw`(choice: _0))
                 return true
             }
             if case .enumerate = _input {
@@ -1456,53 +1467,12 @@ package struct FiniteDomainOperations {
                 try SwiftTLA._authoredStep(_model.`finishEnumeration`())
                 return true
             }
-            if case .draw(let _0) = _input {
-                guard _admits(_input, on: _model) else {
-                    return false
-                }
-                try SwiftTLA._authoredStep(_model.`draw`(choice: _0))
-                return true
-            }
             if case .finishSample = _input {
                 try SwiftTLA._authoredStep(_model.`finishSample`())
                 return true
             }
-            if case .Terminating = _input {
-                try SwiftTLA._authoredStep(_model.`Terminating`())
-                return true
-            }
             return nil
-            }
-            if let _ran {
-                return _ran
-            }
-            return _heldStep(&_model) {
-                try $0._systemSteps(for: _input)
-            }
-        }
-        private static func _heldStep(
-            _ _model: inout FiniteDomainOperations,
-            moving: SwiftTLA.TLAValue.BooleanLiteralType = false,
-            _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
-        ) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _here = _heldMachine(_model)
-            // A turn that changes nothing and says nothing is no step, so a turn takes only its moves.
-            guard let _found = try? _steps(_here) else {
-                return false
-            }
-            let _outcomes = !moving ? _found : _found.filter {
-                SwiftTLA._isMove(changed: $0.member.snapshot != _here.snapshot, said: !$0.requests.isEmpty)
-            }
-            guard !_outcomes.isEmpty, let _pick = SwiftTLA._heldPick(below: _outcomes.count) else {
-                return false
-            }
-            let _step = _outcomes[_pick]
-            guard let _next = try? _step.member._systemModel() else {
-                return false
-            }
-
-            _model = _next
-            return true
+            } ?? false
         }
         @_documentation(visibility: internal)
         public static func _systemRequesting(_ _model: FiniteDomainOperations, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> FiniteDomainOperations {
@@ -1779,7 +1749,7 @@ package struct FiniteDomainOperations {
         #else
         let _build = "release"
         #endif
-        return ("1d95d288cd1520e5ca238dba3220187c734acb61e6be1c3e7c23cb33ad255e15", _build, [])
+        return ("ee754197f7d0cd11e8827ac3bb08ae4981091bbd83a97291a8f2355a457a1e35", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

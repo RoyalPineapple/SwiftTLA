@@ -1750,30 +1750,17 @@ package struct LassoCandidateControl {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout LassoCandidateControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
+            return SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
+            if case .Terminating = _input {
+                try SwiftTLA._authoredStep(_model.`Terminating`())
+                return true
+            }
+            if case .advancePrefix = _input {
+                try SwiftTLA._authoredStep(_model.`advancePrefix`())
+                return true
+            }
             if case .advanceRoot = _input {
                 try SwiftTLA._authoredStep(_model.`advanceRoot`())
-                return true
-            }
-            if case .answerCycle(let _0) = _input {
-                guard _admits(_input, on: _model) else {
-                    return false
-                }
-                try SwiftTLA._authoredStep(_model.`answerCycle`(found: _0))
-                return true
-            }
-            if case .skipRoot(let _0, let _1) = _input {
-                guard _admits(_input, on: _model) else {
-                    return false
-                }
-                try SwiftTLA._authoredStep(_model.`skipRoot`(shortest: _0, best: _1))
-                return true
-            }
-            if case .answerPrefix(let _0) = _input {
-                guard _admits(_input, on: _model) else {
-                    return false
-                }
-                try SwiftTLA._authoredStep(_model.`answerPrefix`(found: _0))
                 return true
             }
             if case .answerContinuation(let _0) = _input {
@@ -1783,46 +1770,29 @@ package struct LassoCandidateControl {
                 try SwiftTLA._authoredStep(_model.`answerContinuation`(found: _0))
                 return true
             }
-            if case .advancePrefix = _input {
-                try SwiftTLA._authoredStep(_model.`advancePrefix`())
+            if case .answerCycle(let _0) = _input {
+                guard _admits(_input, on: _model) else {
+                    return false
+                }
+                try SwiftTLA._authoredStep(_model.`answerCycle`(found: _0))
                 return true
             }
-            if case .Terminating = _input {
-                try SwiftTLA._authoredStep(_model.`Terminating`())
+            if case .answerPrefix(let _0) = _input {
+                guard _admits(_input, on: _model) else {
+                    return false
+                }
+                try SwiftTLA._authoredStep(_model.`answerPrefix`(found: _0))
+                return true
+            }
+            if case .skipRoot(let _0, let _1) = _input {
+                guard _admits(_input, on: _model) else {
+                    return false
+                }
+                try SwiftTLA._authoredStep(_model.`skipRoot`(shortest: _0, best: _1))
                 return true
             }
             return nil
-            }
-            if let _ran {
-                return _ran
-            }
-            return _heldStep(&_model) {
-                try $0._systemSteps(for: _input)
-            }
-        }
-        private static func _heldStep(
-            _ _model: inout LassoCandidateControl,
-            moving: SwiftTLA.TLAValue.BooleanLiteralType = false,
-            _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
-        ) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _here = _heldMachine(_model)
-            // A turn that changes nothing and says nothing is no step, so a turn takes only its moves.
-            guard let _found = try? _steps(_here) else {
-                return false
-            }
-            let _outcomes = !moving ? _found : _found.filter {
-                SwiftTLA._isMove(changed: $0.member.snapshot != _here.snapshot, said: !$0.requests.isEmpty)
-            }
-            guard !_outcomes.isEmpty, let _pick = SwiftTLA._heldPick(below: _outcomes.count) else {
-                return false
-            }
-            let _step = _outcomes[_pick]
-            guard let _next = try? _step.member._systemModel() else {
-                return false
-            }
-
-            _model = _next
-            return true
+            } ?? false
         }
         @_documentation(visibility: internal)
         public static func _systemRequesting(_ _model: LassoCandidateControl, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> LassoCandidateControl {
@@ -2118,7 +2088,7 @@ package struct LassoCandidateControl {
         #else
         let _build = "release"
         #endif
-        return ("3e7d891df607562b23535f00593c4ec6ebbe0c0a5210f18914cb7a2c5bba8636", _build, [])
+        return ("84b04c51e705c3cc7a50bb529fb00659a6a00e4d358872e5a5f2ba9499aa49a5", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

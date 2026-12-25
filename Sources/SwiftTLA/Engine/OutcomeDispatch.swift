@@ -1290,7 +1290,15 @@ package struct OutcomeDispatch {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout OutcomeDispatch) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
+            return SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
+            if case .Terminating = _input {
+                try SwiftTLA._authoredStep(_model.`Terminating`())
+                return true
+            }
+            if case .finish = _input {
+                try SwiftTLA._authoredStep(_model.`finish`())
+                return true
+            }
             if case .visit(let _0) = _input {
                 guard _admits(_input, on: _model) else {
                     return false
@@ -1298,46 +1306,8 @@ package struct OutcomeDispatch {
                 try SwiftTLA._authoredStep(_model.`visit`(succeeds: _0))
                 return true
             }
-            if case .finish = _input {
-                try SwiftTLA._authoredStep(_model.`finish`())
-                return true
-            }
-            if case .Terminating = _input {
-                try SwiftTLA._authoredStep(_model.`Terminating`())
-                return true
-            }
             return nil
-            }
-            if let _ran {
-                return _ran
-            }
-            return _heldStep(&_model) {
-                try $0._systemSteps(for: _input)
-            }
-        }
-        private static func _heldStep(
-            _ _model: inout OutcomeDispatch,
-            moving: SwiftTLA.TLAValue.BooleanLiteralType = false,
-            _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
-        ) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _here = _heldMachine(_model)
-            // A turn that changes nothing and says nothing is no step, so a turn takes only its moves.
-            guard let _found = try? _steps(_here) else {
-                return false
-            }
-            let _outcomes = !moving ? _found : _found.filter {
-                SwiftTLA._isMove(changed: $0.member.snapshot != _here.snapshot, said: !$0.requests.isEmpty)
-            }
-            guard !_outcomes.isEmpty, let _pick = SwiftTLA._heldPick(below: _outcomes.count) else {
-                return false
-            }
-            let _step = _outcomes[_pick]
-            guard let _next = try? _step.member._systemModel() else {
-                return false
-            }
-
-            _model = _next
-            return true
+            } ?? false
         }
         @_documentation(visibility: internal)
         public static func _systemRequesting(_ _model: OutcomeDispatch, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> OutcomeDispatch {
@@ -1620,7 +1590,7 @@ package struct OutcomeDispatch {
         #else
         let _build = "release"
         #endif
-        return ("e7f4bb52b5abfa24f895fccd5773b62622150213597d28d6b5e3e89b4e04e264", _build, [])
+        return ("1ee6d079335329a63945013b22c646d84ce26c33be9eeb39b1040ff4d9627916", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

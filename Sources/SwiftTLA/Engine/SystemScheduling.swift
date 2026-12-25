@@ -2797,7 +2797,35 @@ struct SystemScheduling {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout SystemScheduling) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
+            return SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
+            if case .accept(let _0) = _input {
+                guard _admits(_input, on: _model) else {
+                    return false
+                }
+                try SwiftTLA._authoredStep(_model.`accept`(wire: _0))
+                return true
+            }
+            if case .answer(let _0, let _1) = _input {
+                guard _admits(_input, on: _model) else {
+                    return false
+                }
+                try SwiftTLA._authoredStep(_model.`answer`(step: _0, sending: _1))
+                return true
+            }
+            if case .disable(let _0) = _input {
+                guard _admits(_input, on: _model) else {
+                    return false
+                }
+                try SwiftTLA._authoredStep(_model.`disable`(step: _0))
+                return true
+            }
+            if case .enable(let _0) = _input {
+                guard _admits(_input, on: _model) else {
+                    return false
+                }
+                try SwiftTLA._authoredStep(_model.`enable`(step: _0))
+                return true
+            }
             if case .input(let _0, let _1, let _2) = _input {
                 guard _admits(_input, on: _model) else {
                     return false
@@ -2805,11 +2833,8 @@ struct SystemScheduling {
                 try SwiftTLA._authoredStep(_model.`input`(box: _0, first: _1, second: _2))
                 return true
             }
-            if case .accept(let _0) = _input {
-                guard _admits(_input, on: _model) else {
-                    return false
-                }
-                try SwiftTLA._authoredStep(_model.`accept`(wire: _0))
+            if case .pick = _input {
+                try SwiftTLA._authoredStep(_model.`pick`())
                 return true
             }
             if case .refuse(let _0) = _input {
@@ -2826,63 +2851,8 @@ struct SystemScheduling {
                 try SwiftTLA._authoredStep(_model.`routeReturn`(wire: _0, retired: _1, operationMatches: _2, recipientMatches: _3))
                 return true
             }
-            if case .answer(let _0, let _1) = _input {
-                guard _admits(_input, on: _model) else {
-                    return false
-                }
-                try SwiftTLA._authoredStep(_model.`answer`(step: _0, sending: _1))
-                return true
-            }
-            if case .enable(let _0) = _input {
-                guard _admits(_input, on: _model) else {
-                    return false
-                }
-                try SwiftTLA._authoredStep(_model.`enable`(step: _0))
-                return true
-            }
-            if case .disable(let _0) = _input {
-                guard _admits(_input, on: _model) else {
-                    return false
-                }
-                try SwiftTLA._authoredStep(_model.`disable`(step: _0))
-                return true
-            }
-            if case .pick = _input {
-                try SwiftTLA._authoredStep(_model.`pick`())
-                return true
-            }
             return nil
-            }
-            if let _ran {
-                return _ran
-            }
-            return _heldStep(&_model) {
-                try $0._systemSteps(for: _input)
-            }
-        }
-        private static func _heldStep(
-            _ _model: inout SystemScheduling,
-            moving: SwiftTLA.TLAValue.BooleanLiteralType = false,
-            _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
-        ) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _here = _heldMachine(_model)
-            // A turn that changes nothing and says nothing is no step, so a turn takes only its moves.
-            guard let _found = try? _steps(_here) else {
-                return false
-            }
-            let _outcomes = !moving ? _found : _found.filter {
-                SwiftTLA._isMove(changed: $0.member.snapshot != _here.snapshot, said: !$0.requests.isEmpty)
-            }
-            guard !_outcomes.isEmpty, let _pick = SwiftTLA._heldPick(below: _outcomes.count) else {
-                return false
-            }
-            let _step = _outcomes[_pick]
-            guard let _next = try? _step.member._systemModel() else {
-                return false
-            }
-
-            _model = _next
-            return true
+            } ?? false
         }
         @_documentation(visibility: internal)
         public static func _systemRequesting(_ _model: SystemScheduling, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> SystemScheduling {
@@ -3328,7 +3298,7 @@ struct SystemScheduling {
         #else
         let _build = "release"
         #endif
-        return ("2398b2a539dc59cd4a655e39f5b42847af5ee816eebd6b15a7401c00affd736f", _build, [])
+        return ("ca0cf7e2520b10a8d61359c502adad3b8ff58c99e36dbe61fd0b9fc364c36532", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
