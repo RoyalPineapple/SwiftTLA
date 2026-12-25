@@ -342,7 +342,7 @@ package struct OutcomeDispatch {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning, SwiftTLA._HeldFields {
         public typealias State = OutcomeDispatch.State
         public typealias Action = OutcomeDispatch.Action
         public typealias Configuration = OutcomeDispatch.Configuration
@@ -551,6 +551,18 @@ package struct OutcomeDispatch {
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), snapshot.state.successes, OutcomeDispatch.Machine._nativeFormalVisit3)
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), snapshot.state.visited, OutcomeDispatch.Machine._nativeFormalVisit3)
             return true
+        }
+        @_documentation(visibility: internal)
+        public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
+            _ left: OutcomeDispatch, _ right: OutcomeDispatch, into visitor: inout Visitor) throws {
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), left.failures, right.failures, OutcomeDispatch.Machine._nativeFormalVisit3)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), left.firstFailure, right.firstFailure, OutcomeDispatch.Machine._nativeFormalVisit3)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), left.observations, right.observations, OutcomeDispatch.Machine._nativeFormalVisit5)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), left.outcome, right.outcome, OutcomeDispatch.Machine._nativeFormalVisit10)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), left.phase, right.phase, OutcomeDispatch.Machine._nativeFormalVisit13)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), left.successes, right.successes, OutcomeDispatch.Machine._nativeFormalVisit3)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.visited, right.visited, OutcomeDispatch.Machine._nativeFormalVisit3)
+            try visitor.setting(left.`alternatives`, right.`alternatives`)
         }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
             ["Terminating": .init(file: "OutcomeDispatch.swift", line: 91, column: 5, endLine: 91, endColumn: 77, fileID: "SwiftTLA/OutcomeDispatch.swift"),
@@ -1557,12 +1569,11 @@ package struct OutcomeDispatch {
     }
 
     public var _linkedKey: Swift.AnyHashable {
-        Swift.AnyHashable(Machine._heldMachine(self).snapshot)
+        Swift.AnyHashable(SwiftTLA._HeldKey<Machine>(self))
     }
 
     public var _linkedFormal: SwiftTLA.TLAValue {
-        let _machine = Machine._heldMachine(self)
-        return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot))
+        SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Machine.self, self))
     }
 
     public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable {
@@ -1624,7 +1635,7 @@ package struct OutcomeDispatch {
         #else
         let _build = "release"
         #endif
-        return ("556ddd400258b144dc10e8fc3e3270f852db59d526f9c8eb70c2881427197259", _build, [])
+        return ("f3e4adf8d4ce3f7b267d87a9c9c1bbbdfaa0fa33973f4a6c7676740b2fb618ed", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -819,7 +819,7 @@ struct SystemScheduling {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning, SwiftTLA._HeldFields {
         public typealias State = SystemScheduling.State
         public typealias Action = SystemScheduling.Action
         public typealias Configuration = SystemScheduling.Configuration
@@ -1081,6 +1081,32 @@ struct SystemScheduling {
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), snapshot.state.replies, SystemScheduling.Machine._nativeFormalVisit7)
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), snapshot.state.sent, SystemScheduling.Machine._nativeFormalVisit7)
             return true
+        }
+        @_documentation(visibility: internal)
+        public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
+            _ left: SystemScheduling, _ right: SystemScheduling, into visitor: inout Visitor) throws {
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), left.accepting, right.accepting, SystemScheduling.Machine._nativeFormalVisit6)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), left.lastRemoved, right.lastRemoved, SystemScheduling.Machine._nativeFormalVisit5)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.length, right.length, SystemScheduling.Machine._nativeFormalVisit7)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), left.order, right.order, SystemScheduling.Machine._nativeFormalVisit7)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), left.outcome, right.outcome, SystemScheduling.Machine._nativeFormalVisit11)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 15), left.overtaken, right.overtaken, SystemScheduling.Machine._nativeFormalVisit7)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 14), left.progress, right.progress, SystemScheduling.Machine._nativeFormalVisit13)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), left.queueIDs, right.queueIDs, SystemScheduling.Machine._nativeFormalVisit14)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), left.ran, right.ran, SystemScheduling.Machine._nativeFormalVisit5)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), left.ranAccepted, right.ranAccepted, SystemScheduling.Machine._nativeFormalVisit12)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 13), left.ranAdmitted, right.ranAdmitted, SystemScheduling.Machine._nativeFormalVisit12)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), left.ranSent, right.ranSent, SystemScheduling.Machine._nativeFormalVisit5)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), left.ready, right.ready, SystemScheduling.Machine._nativeFormalVisit6)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), left.removed, right.removed, SystemScheduling.Machine._nativeFormalVisit7)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), left.replies, right.replies, SystemScheduling.Machine._nativeFormalVisit7)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), left.sent, right.sent, SystemScheduling.Machine._nativeFormalVisit7)
+            try visitor.setting(left.`boxes`, right.`boxes`)
+            try visitor.setting(left.`senders`, right.`senders`)
+            try visitor.setting(left.`receivers`, right.`receivers`)
+            try visitor.setting(left.`processes`, right.`processes`)
+            try visitor.setting(left.`capacities`, right.`capacities`)
+            try visitor.setting(left.`oldestFirst`, right.`oldestFirst`)
         }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
             ["accept": .init(file: "SystemScheduling.swift", line: 376, column: 5, endLine: 379, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift"),
@@ -1752,15 +1778,15 @@ struct SystemScheduling {
                 SwiftTLA._noteRefusal("wire is not one of its @In values")
                 return []
             }
-            guard SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_retired_43) else {
+            guard Self._domain_routeReturn_1.contains(_retired_43) else {
                 SwiftTLA._noteRefusal("retired is not one of its @In values")
                 return []
             }
-            guard SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_operationMatches_44) else {
+            guard Self._domain_routeReturn_2.contains(_operationMatches_44) else {
                 SwiftTLA._noteRefusal("operationMatches is not one of its @In values")
                 return []
             }
-            guard SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_recipientMatches_45) else {
+            guard Self._domain_routeReturn_3.contains(_recipientMatches_45) else {
                 SwiftTLA._noteRefusal("recipientMatches is not one of its @In values")
                 return []
             }
@@ -1811,7 +1837,7 @@ struct SystemScheduling {
                 return _model._swiftTLADomain_refuse_0(contains: _wire_39)
             }
             if case .routeReturn(wire: let _wire_42, retired: let _retired_43, operationMatches: let _operationMatches_44, recipientMatches: let _recipientMatches_45) = _input {
-                return _model._swiftTLADomain_routeReturn_0(contains: _wire_42) && SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_retired_43) && SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_operationMatches_44) && SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_recipientMatches_45)
+                return _model._swiftTLADomain_routeReturn_0(contains: _wire_42) && Self._domain_routeReturn_1.contains(_retired_43) && Self._domain_routeReturn_2.contains(_operationMatches_44) && Self._domain_routeReturn_3.contains(_recipientMatches_45)
             }
             if case .answer(step: let _step_49, sending: let _sending_50) = _input {
                 return _model._swiftTLADomain_answer_0(contains: _step_49) && _model._swiftTLADomain_answer_1(contains: _sending_50)
@@ -1873,9 +1899,9 @@ struct SystemScheduling {
 
             do {
                 for _wire_42 in _model._swiftTLADomain_routeReturn_0() {
-                    for _retired_43 in SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]) {
-                        for _operationMatches_44 in SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]) {
-                            for _recipientMatches_45 in SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]) {
+                    for _retired_43 in Self._domain_routeReturn_1 {
+                        for _operationMatches_44 in Self._domain_routeReturn_2 {
+                            for _recipientMatches_45 in Self._domain_routeReturn_3 {
                                 try visit(.routeReturn(wire: _wire_42, retired: _retired_43, operationMatches: _operationMatches_44, recipientMatches: _recipientMatches_45))
                             }
                         }
@@ -2877,6 +2903,9 @@ struct SystemScheduling {
         public static func _systemRequesting(_ _model: SystemScheduling, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> SystemScheduling {
             return _model
         }
+        static let _domain_routeReturn_1: [SwiftTLA.TLAValue.BooleanLiteralType] = SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType])
+        static let _domain_routeReturn_2: [SwiftTLA.TLAValue.BooleanLiteralType] = SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType])
+        static let _domain_routeReturn_3: [SwiftTLA.TLAValue.BooleanLiteralType] = SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType])
         private final class _OperatorDepth {
             var value = 0
         }
@@ -3314,7 +3343,7 @@ struct SystemScheduling {
         #else
         let _build = "release"
         #endif
-        return ("8c57a2fa89b1cf58a77f986e06272be578e327c481ec6cfc2244cd97d5521fdb", _build, [])
+        return ("14408cf7d7fe163273e0496abdc3267103c4dd560394664f35345d36afa1dadc", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

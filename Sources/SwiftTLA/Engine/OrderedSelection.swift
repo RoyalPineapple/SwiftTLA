@@ -181,7 +181,7 @@ package struct OrderedSelection {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning, SwiftTLA._HeldFields {
         public typealias State = OrderedSelection.State
         public typealias Action = OrderedSelection.Action
         public typealias Configuration = OrderedSelection.Configuration
@@ -341,6 +341,14 @@ package struct OrderedSelection {
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), snapshot.state.position, OrderedSelection.Machine._nativeFormalVisit2)
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), snapshot.state.selected, OrderedSelection.Machine._nativeFormalVisit2)
             return true
+        }
+        @_documentation(visibility: internal)
+        public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
+            _ left: OrderedSelection, _ right: OrderedSelection, into visitor: inout Visitor) throws {
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), left.finished, right.finished, OrderedSelection.Machine._nativeFormalVisit1)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.position, right.position, OrderedSelection.Machine._nativeFormalVisit2)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), left.selected, right.selected, OrderedSelection.Machine._nativeFormalVisit2)
+            try visitor.setting(left.`matches`, right.`matches`)
         }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
             ["Terminating": .init(file: "OrderedSelection.swift", line: 57, column: 5, endLine: 57, endColumn: 71, fileID: "SwiftTLA/OrderedSelection.swift"),
@@ -1069,12 +1077,11 @@ package struct OrderedSelection {
     }
 
     public var _linkedKey: Swift.AnyHashable {
-        Swift.AnyHashable(Machine._heldMachine(self).snapshot)
+        Swift.AnyHashable(SwiftTLA._HeldKey<Machine>(self))
     }
 
     public var _linkedFormal: SwiftTLA.TLAValue {
-        let _machine = Machine._heldMachine(self)
-        return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot))
+        SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Machine.self, self))
     }
 
     public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable {
@@ -1128,7 +1135,7 @@ package struct OrderedSelection {
         #else
         let _build = "release"
         #endif
-        return ("e121e0ed39acab4e3a12d4392a9cf12817ddbffbd50fe0cadf9d4d35a4a02de1", _build, [])
+        return ("e6d09d18afaa310968a1a2e619609607ba38daad38bcc9377660ff5caa31a0a7", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -64,7 +64,7 @@ These cold cases assume compatible settings and complete discovery. Counts descr
 | Add a third inventory used only for `remove` | 1 | 2 | 3 |
 | Two callers share one inventory and use both methods | 1 | 1 | 1 |
 
-The distinction matters even when two partitions have the same size. In [ReducedInventory](../Tests/TestingTests/ReducedInventoryFixtures.swift) with `debugChangesReserve` enabled, `reserve` alone can group the initial state with the empty state whose bit is one. With `remove` alone, the two empty states agree. A shared inventory serving both operations must distinguish all three states.
+The distinction matters even when two partitions have the same size. In [ReducedInventory](../Tests/CheckFixtures/ReducedInventoryFixtures.swift) with `debugChangesReserve` enabled, `reserve` alone can group the initial state with the empty state whose bit is one. With `remove` alone, the two empty states agree. A shared inventory serving both operations must distinguish all three states.
 
 ### Reading a check report and a reduction receipt
 

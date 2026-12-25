@@ -424,7 +424,7 @@ package struct LassoCandidateControl {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning, SwiftTLA._HeldFields {
         public typealias State = LassoCandidateControl.State
         public typealias Action = LassoCandidateControl.Action
         public typealias Configuration = LassoCandidateControl.Configuration
@@ -660,6 +660,30 @@ package struct LassoCandidateControl {
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), snapshot.state.skippedRoots, LassoCandidateControl.Machine._nativeFormalVisit2)
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 14), snapshot.state.successfulAnswers, LassoCandidateControl.Machine._nativeFormalVisit2)
             return true
+        }
+        @_documentation(visibility: internal)
+        public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
+            _ left: LassoCandidateControl, _ right: LassoCandidateControl, into visitor: inout Visitor) throws {
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), left.candidateCount, right.candidateCount, LassoCandidateControl.Machine._nativeFormalVisit2)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), left.component, right.component, LassoCandidateControl.Machine._nativeFormalVisit2)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 13), left.continuationAnswered, right.continuationAnswered, LassoCandidateControl.Machine._nativeFormalVisit3)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), left.continuationFound, right.continuationFound, LassoCandidateControl.Machine._nativeFormalVisit3)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), left.cycleFound, right.cycleFound, LassoCandidateControl.Machine._nativeFormalVisit3)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), left.cyclesAnswered, right.cyclesAnswered, LassoCandidateControl.Machine._nativeFormalVisit2)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), left.initial, right.initial, LassoCandidateControl.Machine._nativeFormalVisit2)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.phase, right.phase, LassoCandidateControl.Machine._nativeFormalVisit11)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), left.prefixFound, right.prefixFound, LassoCandidateControl.Machine._nativeFormalVisit3)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), left.prefixesAnswered, right.prefixesAnswered, LassoCandidateControl.Machine._nativeFormalVisit2)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), left.producedCandidate, right.producedCandidate, LassoCandidateControl.Machine._nativeFormalVisit3)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), left.required, right.required, LassoCandidateControl.Machine._nativeFormalVisit2)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), left.root, right.root, LassoCandidateControl.Machine._nativeFormalVisit2)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), left.skippedRoots, right.skippedRoots, LassoCandidateControl.Machine._nativeFormalVisit2)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 14), left.successfulAnswers, right.successfulAnswers, LassoCandidateControl.Machine._nativeFormalVisit2)
+            try visitor.setting(left.`componentSizes`, right.`componentSizes`)
+            try visitor.setting(left.`stateCount`, right.`stateCount`)
+            try visitor.setting(left.`initialCount`, right.`initialCount`)
+            try visitor.setting(left.`requiresPrefix`, right.`requiresPrefix`)
+            try visitor.setting(left.`requiredPrefixCount`, right.`requiredPrefixCount`)
         }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
             ["Terminating": .init(file: "LassoCandidateControl.swift", line: 179, column: 5, endLine: 179, endColumn: 77, fileID: "SwiftTLA/LassoCandidateControl.swift"),
@@ -1107,7 +1131,7 @@ package struct LassoCandidateControl {
 
             return try Self._visitSuccessors0(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
             case .answerCycle(found: let _found_9):
-                guard SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_found_9) else {
+                guard Self._domain_answerCycle_0.contains(_found_9) else {
                 SwiftTLA._noteRefusal("found is not one of its @In values")
                 return []
             }
@@ -1124,13 +1148,13 @@ package struct LassoCandidateControl {
             }
                 return try Self._visitSuccessors2(from: _execution, _shortest_22: _shortest_22, _best_23: _best_23, configuration: configuration, model: _loaded, checking: &context, visit)
             case .answerPrefix(found: let _found_27):
-                guard SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_found_27) else {
+                guard Self._domain_answerPrefix_0.contains(_found_27) else {
                 SwiftTLA._noteRefusal("found is not one of its @In values")
                 return []
             }
                 return try Self._visitSuccessors3(from: _execution, _found_27: _found_27, configuration: configuration, model: _loaded, checking: &context, visit)
             case .answerContinuation(found: let _found_45):
-                guard SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_found_45) else {
+                guard Self._domain_answerContinuation_0.contains(_found_45) else {
                 SwiftTLA._noteRefusal("found is not one of its @In values")
                 return []
             }
@@ -1150,16 +1174,16 @@ package struct LassoCandidateControl {
         @_documentation(visibility: internal)
         public static func _admits(_ _input: Action, on _model: LassoCandidateControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
             if case .answerCycle(found: let _found_9) = _input {
-                return SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_found_9)
+                return Self._domain_answerCycle_0.contains(_found_9)
             }
             if case .skipRoot(shortest: let _shortest_22, best: let _best_23) = _input {
                 return _model._swiftTLADomain_skipRoot_0(contains: _shortest_22) && _model._swiftTLADomain_skipRoot_1(contains: _best_23)
             }
             if case .answerPrefix(found: let _found_27) = _input {
-                return SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_found_27)
+                return Self._domain_answerPrefix_0.contains(_found_27)
             }
             if case .answerContinuation(found: let _found_45) = _input {
-                return SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]).contains(_found_45)
+                return Self._domain_answerContinuation_0.contains(_found_45)
             }
             return true
         }
@@ -1193,7 +1217,7 @@ package struct LassoCandidateControl {
             }
 
             do {
-                for _found_9 in SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]) {
+                for _found_9 in Self._domain_answerCycle_0 {
                     try visit(.answerCycle(found: _found_9))
                 }
             }
@@ -1207,13 +1231,13 @@ package struct LassoCandidateControl {
             }
 
             do {
-                for _found_27 in SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]) {
+                for _found_27 in Self._domain_answerPrefix_0 {
                     try visit(.answerPrefix(found: _found_27))
                 }
             }
 
             do {
-                for _found_45 in SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType]) {
+                for _found_45 in Self._domain_answerContinuation_0 {
                     try visit(.answerContinuation(found: _found_45))
                 }
             }
@@ -1819,6 +1843,9 @@ package struct LassoCandidateControl {
         public static func _systemRequesting(_ _model: LassoCandidateControl, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> LassoCandidateControl {
             return _model
         }
+        static let _domain_answerContinuation_0: [SwiftTLA.TLAValue.BooleanLiteralType] = SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType])
+        static let _domain_answerCycle_0: [SwiftTLA.TLAValue.BooleanLiteralType] = SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType])
+        static let _domain_answerPrefix_0: [SwiftTLA.TLAValue.BooleanLiteralType] = SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType])
         private static func _nativeFormalValue0(_ value: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
             return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
                     SwiftTLA._nativeFormalInt(element)
@@ -2032,12 +2059,11 @@ package struct LassoCandidateControl {
     }
 
     public var _linkedKey: Swift.AnyHashable {
-        Swift.AnyHashable(Machine._heldMachine(self).snapshot)
+        Swift.AnyHashable(SwiftTLA._HeldKey<Machine>(self))
     }
 
     public var _linkedFormal: SwiftTLA.TLAValue {
-        let _machine = Machine._heldMachine(self)
-        return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot))
+        SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Machine.self, self))
     }
 
     public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable {
@@ -2107,7 +2133,7 @@ package struct LassoCandidateControl {
         #else
         let _build = "release"
         #endif
-        return ("f8de79deb168b22fa8361b72cc87ba0cfa77f28b00a54b262e49ba6894093d06", _build, [])
+        return ("3a84ea17d5eb258a1da51e443a2ee0efc2c80eb06c80d732018dd7c93eeb8d68", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -163,7 +163,7 @@ that answer to change the caller's business state. A required linked role
 binds to its actual service, even through forwarding members. One-way sends
 and directed requests share that service's physical inbox. The binding layout
 uses an existing output wire or allocates a reply wire for awaited calls. In the
-[Inventory example](../Tests/TestingTests/DirectedCallsFixtures.swift), a
+[Inventory example](../Tests/CheckFixtures/DirectedCallsFixtures.swift), a
 failed reservation sets `answered` to true and `reserved` to false together. With two
 one-shot callers, [the schedule test](../Tests/TestingTests/DirectedScheduleTests.swift)
 expects 31 states, 44 labeled edges and 38 complete schedules.

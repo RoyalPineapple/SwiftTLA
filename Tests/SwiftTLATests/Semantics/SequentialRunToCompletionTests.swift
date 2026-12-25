@@ -271,10 +271,11 @@ struct SequentialRunToCompletionTests {
 
     @Test("the report of a model of the author's methods says which steps the run takes in place")
     func reportsAuthoredRunSteps() throws {
-        // `pick` chooses with `try #oneOf` before it writes, so it can have two outcomes: the run sends it.
+        // `pick` chooses with `try #oneOf` before it writes: the run takes it in place, trying the next value after a
+        // refused one.
         let between = try compiledFixture(SequentialSendBetweenInlineSteps.self, in: fixtures).executionReport
         #expect(runStep("grow", in: between) == .authoredInPlace)
-        #expect(runStep("pick", in: between) == .send)
+        #expect(runStep("pick", in: between) == .authoredInPlace)
         #expect(runStep("mark", in: between) == .authoredInPlace)
         #expect(runStep("finish", in: between) == .authoredInPlace)
         // `wait` refuses only in its first statement, before it writes.
@@ -282,7 +283,7 @@ struct SequentialRunToCompletionTests {
         #expect(runStep("wait", in: blocked) == .authoredInPlace)
         let arms = try compiledFixture(SequentialTwoArmStep.self, in: fixtures).executionReport
         #expect(runStep("prepare", in: arms) == .authoredInPlace)
-        #expect(runStep("fork", in: arms) == .send)
+        #expect(runStep("fork", in: arms) == .authoredInPlace)
 
         // Without a run, no action has a run step.
         let plain = try compiledFixture(InPlaceSetSteps.self, in: "InPlaceCollectionStepFixtures.swift").executionReport
