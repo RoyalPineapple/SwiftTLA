@@ -1766,6 +1766,10 @@ struct FairGroupSearch {
             _model._turnList
         }
         @_documentation(visibility: internal)
+        public static var _fixedOwnedTurns: [SwiftTLA._OwnedTurn]? {
+            Model._swiftTLAFixedShape ? Model._swiftTLATurns : nil
+        }
+        @_documentation(visibility: internal)
         public static func _ownedTake(_ _turn: SwiftTLA._OwnedTurn, on _model: inout Model)
             -> SwiftTLA.TLAValue.BooleanLiteralType? {
             _model._swiftTLAOwnedTake(_turn)
@@ -1864,7 +1868,16 @@ struct FairGroupSearch {
 
     /// The model's turns, each with the member box and member turn that take it: worked out once for a model
     /// that has the same turns in every state.
-    private static let _swiftTLATurns: [_Turn] = SwiftTLA._OwnedHolding<_SwiftTLASystem>.turns
+    private static let _swiftTLATurns: [_Turn] = SwiftTLA._OwnedHolding<_SwiftTLASystem>.turns.map { _turn in
+        switch _turn.box {
+        case 1:
+            SwiftTLA._fixedOwnedTurn(TarjanSplitter.Machine.self, _turn)
+        case 2:
+            SwiftTLA._fixedOwnedTurn(GroupJudge.Machine.self, _turn)
+        default:
+            _turn
+        }
+    }
 
     /// Whether the model has the same turns in every state: it holds no copies at any depth.
     @_documentation(visibility: internal)
@@ -2058,7 +2071,7 @@ struct FairGroupSearch {
         #else
         let _build = "release"
         #endif
-        return ("3c31fb2fdac6f259288158e98a7077aaf083d78b6afb1f21e5688c581836557f", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("0f9d70ceb3796ca94a9791fb7b6eb598e9f38aa442aae051a003902761ce8544", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

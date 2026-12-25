@@ -1861,6 +1861,10 @@ struct ClaimReview {
             _model._turnList
         }
         @_documentation(visibility: internal)
+        public static var _fixedOwnedTurns: [SwiftTLA._OwnedTurn]? {
+            Model._swiftTLAFixedShape ? Model._swiftTLATurns : nil
+        }
+        @_documentation(visibility: internal)
         public static func _ownedTake(_ _turn: SwiftTLA._OwnedTurn, on _model: inout Model)
             -> SwiftTLA.TLAValue.BooleanLiteralType? {
             _model._swiftTLAOwnedTake(_turn)
@@ -1969,7 +1973,16 @@ struct ClaimReview {
 
     /// The model's turns, each with the member box and member turn that take it: worked out once for a model
     /// that has the same turns in every state.
-    private static let _swiftTLATurns: [_Turn] = SwiftTLA._OwnedHolding<_SwiftTLASystem>.turns
+    private static let _swiftTLATurns: [_Turn] = SwiftTLA._OwnedHolding<_SwiftTLASystem>.turns.map { _turn in
+        switch _turn.box {
+        case 1:
+            SwiftTLA._fixedOwnedTurn(ClaimInspection.Machine.self, _turn)
+        case 2:
+            SwiftTLA._fixedOwnedTurn(ClaimResolution.Machine.self, _turn)
+        default:
+            _turn
+        }
+    }
 
     /// Whether the model has the same turns in every state: it holds no copies at any depth.
     @_documentation(visibility: internal)
@@ -2230,7 +2243,7 @@ struct ClaimReview {
         #else
         let _build = "release"
         #endif
-        return ("058082c9d20a7560460fe033b69dc439dca4af685c906117d654c2395cdbb7aa", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self, ClaimResolution.self])
+        return ("8253b6148a2f2c1cdac303b6fd8f2beb5def2adefeb36aba8ff605efead3fa55", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self, ClaimResolution.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

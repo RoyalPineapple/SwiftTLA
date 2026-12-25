@@ -6,7 +6,11 @@ extension CheckedOutputTLCTests {
     /// TLC's graph of each holder in Tests/CompositionShapeTests/OwnStepShapes.swift is the graph held in
     /// Tests/Fixtures/OwnStepShapes, which the one runtime is held to (OwnStepShapeTests). The hand counts are in the
     /// models' comments. With COMPOSITION_SHAPES_RECORD=1 the test writes the graphs instead.
-    @Test(arguments: [("OS_Desk", 4, 3), ("OS_Porter", 2, 1), ("OS_Hall", 3, 2)])
+    // Hand counts of the review's holders: OwnTick 2 x 2 flags, a step for each flag from each state without it; OwnTickW
+    // the walker's 3 places x ticked, then press at the walker's end, ticked or not; OwnSpin 2 places x pressed; OwnSay
+    // 4 places of the process x 3 counts of presses.
+    @Test(arguments: [("OS_Desk", 4, 3), ("OS_Porter", 2, 1), ("OS_Hall", 3, 2),
+                      ("OwnTick", 4, 4), ("OwnTickW", 8, 10), ("OwnSpin", 4, 6), ("OwnSay", 12, 17)])
     func ownStepGraphsAreTheHeldGraphs(name: String, states: Int, edges: Int) throws {
         let tests = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         let file = tests.appendingPathComponent("CompositionShapeTests/OwnStepShapes.swift")

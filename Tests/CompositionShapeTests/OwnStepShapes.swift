@@ -111,3 +111,98 @@ struct OS_Hall {
     }
     @Invariant var flipsFollowLamp: Bool { flips == (light.presses + 1) / 2 }
 }
+
+// Holders whose own process turns run beside an input (the soundness review of the second merge, B1): the holder's own
+// turns hold no input back, so `press` can come before `tick`, as TLC's graph has it. `#check` must find the same
+// graph (OwnStepShapeTests.checkedGraphIsTLCs).
+
+@TLAModel
+struct OS_OwnLamp {
+    private(set) var on = false
+    @Action mutating func toggle() { on = !on }
+}
+
+/// A holder with its own one-turn process and a plain owned member. By the ruling, `press` does not wait for `tick`.
+@TLAModel
+struct OwnTick {
+    @Owned private(set) var lamp = OS_OwnLamp()
+    private(set) var ticked = false
+    private(set) var pressed = false
+    @Process private static func run() async throws { try await tick() }
+    @Step private mutating func tick() { ticked = true }
+    @Action mutating func press() throws {
+        try #when(!pressed)
+        pressed = true
+    }
+    @Invariant var pressAfterTick: Bool { !pressed || ticked }
+}
+
+/// A member whose process takes two silent steps and stops.
+@TLAModel
+struct OS_OwnWalker {
+    private(set) var s = 0
+    @Process private static func run() async throws {
+        try await a()
+        try await b()
+    }
+    @Step private mutating func a() { s = 1 }
+    @Step private mutating func b() { s = 2 }
+}
+
+/// Own process and an owned member with a process: `press` waits for the walker, never for `tick`.
+@TLAModel
+struct OwnTickW {
+    @Owned private(set) var w = OS_OwnWalker()
+    private(set) var ticked = false
+    private(set) var pressed = false
+    @Process private static func run() async throws { try await tick() }
+    @Step private mutating func tick() { ticked = true }
+    @Action mutating func press() throws {
+        try #when(!pressed)
+        pressed = true
+    }
+    @Invariant var pressAfterTick: Bool { !pressed || ticked }
+    @Invariant var pressAfterWalk: Bool { !pressed || w.s == 2 }
+}
+
+/// Own process that never stops (two silent steps round and round), and a plain owned member.
+@TLAModel
+struct OwnSpin {
+    @Owned private(set) var lamp = OS_OwnLamp()
+    private(set) var x = 0
+    private(set) var pressed = false
+    @Process private static func run() async throws {
+        while true {
+            try await up()
+            try await down()
+        }
+    }
+    @Step private mutating func up() { x = 1 }
+    @Step private mutating func down() { x = 0 }
+    @Action mutating func press() throws {
+        try #when(!pressed)
+        pressed = true
+    }
+    @Invariant var neverPressed: Bool { !pressed }
+}
+
+/// A holder with its own process whose turn says something, and an owned member.
+@TLAModel
+struct OwnSay {
+    @Outputs enum Output: Hashable, Sendable { case ticked }
+    @Owned private(set) var lamp = OS_OwnLamp()
+    private(set) var n = 0
+    private(set) var pressed = 0
+    @Process private static func run() async throws { while try await tick() {} }
+    @Step private mutating func tick() -> Bool {
+        if n == 2 { return false }
+        n += 1
+        outputs.ticked()
+        return true
+    }
+    @Action mutating func press() throws {
+        try #when(pressed < 2)
+        pressed += 1
+    }
+    @Invariant var pressAfterAll: Bool { pressed == 0 || n == 2 }
+}

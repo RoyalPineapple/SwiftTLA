@@ -784,6 +784,10 @@ extension SwiftBackend {
                     _model._turnList
                 }
                 @_documentation(visibility: internal)
+                public static var _fixedOwnedTurns: [SwiftTLA._OwnedTurn]? {
+                    Model._swiftTLAFixedShape ? Model._swiftTLATurns : nil
+                }
+                @_documentation(visibility: internal)
                 public static func _ownedTake(_ _turn: SwiftTLA._OwnedTurn, on _model: inout Model)
                     -> SwiftTLA.TLAValue.BooleanLiteralType? {
                     _model._swiftTLAOwnedTake(_turn)
@@ -1065,6 +1069,17 @@ extension SwiftBackend {
         return "switch _turn.box {\n" + (cases + ["default: \"\\(_turn)\""]).joined(separator: "\n") + "\n}"
     }
 
+    /// The fixed turn list's member turns, each with the member's own turn when the member holds owned members
+    /// (`_fixedOwnedTurn`), as the list of a model whose turns change has them (`_visitOwnedTurns`).
+    static func fixedTurnsSource(_ system: WiredSystemSyntax.System) -> String {
+        let first = system.own == nil ? 0 : 1
+        let cases = system.members.enumerated().filter { !$0.element.isCopies }.map { offset, member in
+            "case \(first + offset): SwiftTLA._fixedOwnedTurn(\(member.typeName).Machine.self, _turn)"
+        }
+        guard !cases.isEmpty else { return "" }
+        return ".map { _turn in\nswitch _turn.box {\n" + (cases + ["default: _turn"]).joined(separator: "\n") + "\n}\n}"
+    }
+
     /// The lines of `_turns` that list each box's turns in the state the struct holds, for a model whose turns change
     /// from state to state: its own part's turns, then each member's, a dictionary's copy by copy in the order of
     /// their ids, as the system machine numbers them.
@@ -1255,7 +1270,7 @@ extension SwiftBackend {
             \(said)
             /// The model's turns, each with the member box and member turn that take it: worked out once for a model
             /// that has the same turns in every state.
-            private static let _swiftTLATurns: [_Turn] = \(holding).turns
+            private static let _swiftTLATurns: [_Turn] = \(holding).turns\(fixedTurnsSource(system))
             /// Whether the model has the same turns in every state: it holds no copies at any depth.
             @_documentation(visibility: internal)
             public static let _swiftTLAFixedShape = \(holding).hasFixedShape\(fixedMembers)

@@ -1,4 +1,5 @@
 @testable import SwiftTLA
+@testable import CheckFixtures
 import Testing
 
 /// The check behind the built-in claim "every input leads to idle", run on the running model's own steps, and the

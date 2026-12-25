@@ -122,13 +122,20 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
     private func insideSteps(checking context: inout CheckingContext<CheckingRegisters>) throws -> (steps: [Step], busy: Bool) {
         var inside: [Step] = [], busy = false
         let layout = self.layout
+        // The model's own process turns hold no input back (`_LinkedModel._holdsActions`): its actor takes an input
+        // between two of them, as the export's busy guard and the run on the struct do. Only its members' turns and
+        // the deliveries on its wires do.
+        let ownTurns: Range<Int> = Spec.members.firstIndex { $0.role == "self" }.map { own in
+            let start = snapshot.queues.count + layout.memberCounts[..<own].reduce(0, +) + 1
+            return start..<(start + layout.memberCounts[own])
+        } ?? 0..<0
         for number in 1..<layout.count + 1 {
             var taken = try insideStep(number, checking: &context)
             if context.linkedStepRecorder != nil {
                 for index in taken.indices { taken[index].inside = number }
             }
             // A turn that is no step (`SystemScheduling.isMove`), such as one waiting with `.pending`, keeps no one busy.
-            if !layout.exempt.contains(number), taken.contains(where: {
+            if !layout.exempt.contains(number), !ownTurns.contains(number), taken.contains(where: {
                 SystemScheduling.isMove(changed: $0.machine.snapshot != snapshot, said: !$0.outputs.isEmpty)
             }) { busy = true }
             inside += taken

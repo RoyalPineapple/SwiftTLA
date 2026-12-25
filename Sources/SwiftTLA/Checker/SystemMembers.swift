@@ -74,6 +74,11 @@ public protocol SystemMemberMachine: StateMachine {
     /// `_systemInsideStepCount` in every state.
     @_documentation(visibility: internal)
     static func _ownedTurns(of model: SystemModel) -> [_OwnedTurn]?
+    /// The turns of a model of the one model protocol that holds owned members and has the same turns in every state,
+    /// as it lists them (`_OwnedHolding.turns`); nil for any other. Its holder's own list names each turn through it
+    /// (`_fixedOwnedTurn`), as `_ownedTurns(of:)` does for a holder whose turns change.
+    @_documentation(visibility: internal)
+    static var _fixedOwnedTurns: [_OwnedTurn]? { get }
     /// Takes `turn`, one of `_ownedTurns(of:)`, on `model` in place: true when it ran, false when it cannot run here,
     /// nil when it is not in place.
     @_documentation(visibility: internal)
@@ -184,6 +189,8 @@ extension SystemMemberMachine {
     public static func _authoredTurn(_: Int, on _: inout SystemModel) throws -> Bool? { nil }
 
     public static func _ownedTurns(of _: SystemModel) -> [_OwnedTurn]? { nil }
+
+    public static var _fixedOwnedTurns: [_OwnedTurn]? { nil }
 
     public static func _ownedTake(_: _OwnedTurn, on _: inout SystemModel) -> Bool? { nil }
 
@@ -308,6 +315,8 @@ public protocol SystemSpecification: Sendable {
     /// The model's turns in the state `model` holds, for a model of the one model protocol that holds owned members;
     /// nil for any other (`SystemMemberMachine._ownedTurns`).
     static func _ownedTurns(of model: Model) -> [_OwnedTurn]?
+    /// The model's turns, when they are the same in every state (`SystemMemberMachine._fixedOwnedTurns`).
+    static var _fixedOwnedTurns: [_OwnedTurn]? { get }
     /// Takes one of `_ownedTurns(of:)` on `model` in place (`SystemMemberMachine._ownedTake`).
     static func _ownedTake(_ turn: _OwnedTurn, on model: inout Model) -> Bool?
     /// Whether the model's holder takes its turns through the one model protocol (`SystemMemberMachine._takesMemberTurns`).
@@ -324,6 +333,7 @@ extension SystemSpecification {
     public static func _said(_ model: inout Model) -> (requester: Int, said: [TransitionEffectObservation]) { (0, []) }
     public static func _authoredTurn(_: Int, on _: inout Model) -> Bool? { nil }
     public static func _ownedTurns(of _: Model) -> [_OwnedTurn]? { nil }
+    public static var _fixedOwnedTurns: [_OwnedTurn]? { nil }
     public static func _ownedTake(_: _OwnedTurn, on _: inout Model) -> Bool? { nil }
     public static var _takesMemberTurns: Bool { false }
     public static func _memberTurns(of _: Model) -> [_MemberTurn]? { nil }

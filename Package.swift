@@ -283,6 +283,8 @@ if FileManager.default.fileExists(atPath: Context.packageDirectory + "/Tests/Swi
             "SwiftTLAMacros", "ModelRunSupport",
             "SwiftTLADeclarationExpansion", "SwiftTLAModelExpansion", "SwiftTLAEngineModels", "SortedMergeExampleModel", "SortAlgorithmsExampleModel",
             "SharedTypeFixtures", "LibraryFixturePlugin", "AccessoryPolicy", "AccessoryModelPlugin",
+            // Holders of owned members, checked with the gate plugin's record.
+            "CheckFixtures",
             "SwiftTLACompiler",
             "SwiftTLACompilerSupport",
             "UpstreamParity", "ParityModels",

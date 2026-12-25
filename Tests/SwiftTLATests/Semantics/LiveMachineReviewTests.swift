@@ -1,4 +1,5 @@
 @testable import SwiftTLA
+@testable import CheckFixtures
 import Testing
 
 /// Cases from soundness reviews of the app's entry points: what `send` leaves must be a state the check reaches.

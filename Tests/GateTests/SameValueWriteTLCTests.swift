@@ -9,7 +9,7 @@ extension CheckedOutputTLCTests {
     /// count it (`SettleCheckTests.sameValueWrites`): TLC's graph has no edge for it, and the model settles.
     @Test func sameValueWritesStutter() throws {
         let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-            .appendingPathComponent("SwiftTLATests/Semantics/LiveMachineFixtures.swift")
+            .appendingPathComponent("CheckFixtures/LiveMachineHolderFixtures.swift")
         let result = Gate.check(source: try String(contentsOf: file, encoding: .utf8), file: file.path)
         // Counted by hand: the start, then each count from 0 to 33,000; the start, then the set with 0, 1, 2 or 3
         // members. Writing the cap, or 0 into the full set, adds no state.
@@ -28,7 +28,7 @@ extension CheckedOutputTLCTests {
     /// takes its next input, as the Swift checker and the run both allow: `RePokeHost` is poked twice.
     @Test func aStutteringMemberTurnLeavesItsHolderFree() throws {
         let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-            .appendingPathComponent("SwiftTLATests/Semantics/LiveMachineFixtures.swift")
+            .appendingPathComponent("CheckFixtures/LiveMachineHolderFixtures.swift")
         let result = Gate.check(source: try String(contentsOf: file, encoding: .utf8), file: file.path)
         let model = try #require(result.models.first { $0.name.swift == "RePokeHost" }, "\(result.diagnostics)")
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

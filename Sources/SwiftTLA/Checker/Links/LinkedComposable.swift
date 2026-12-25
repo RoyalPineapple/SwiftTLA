@@ -206,12 +206,10 @@ public struct _LinkWiring<Holder: _LinkedComposable> {
     ) {
         var wiring = _LinkWiring<Member>()
         member._compose(&wiring)
-        guard !(wiring.links.isEmpty && wiring.owned.isEmpty && wiring.unread.isEmpty) else { return }
+        // A member the composer cannot read inside makes its holder one it cannot read, before anything reads its state.
+        guard wiring.unread.isEmpty else { return unread.append(role) }
+        guard !(wiring.links.isEmpty && wiring.owned.isEmpty) else { return }
         owned.append(Owned { composition, holder, holderLinks, view, unread in
-            guard wiring.unread.isEmpty else {
-                unread.append(role)
-                return nil
-            }
             // Each call site at which the member's process awaits an answer is a route of the system, as for any
             // caller; the caller is the holder, whose value holds the member, and the answer comes back to it.
             var calls: [Int: Int] = [:]
@@ -359,6 +357,15 @@ public struct _LinkWiring<Holder: _LinkedComposable> {
         _: [MemberID<Member>: Member], role _: String, given _: [String: String] = [:],
         access _: @escaping (inout Holder, (inout [MemberID<Member>: Member]) -> Void) -> Void
     ) {}
+
+    /// Owned copies of a model that holds links: the composer does not route what a copy sends inside its holder's
+    /// step yet, so the holder is not composed.
+    public mutating func owned<Member: _LinkedComposable & SystemMemberModel>(
+        _: [MemberID<Member>: Member], role: String, given _: [String: String] = [:],
+        access _: @escaping (inout Holder, (inout [MemberID<Member>: Member]) -> Void) -> Void
+    ) {
+        if Member.Machine._takesMemberTurns { unread.append(role) }
+    }
 
     /// An `@Owned` member the composer cannot read yet.
     public mutating func owned<Member>(
@@ -508,6 +515,9 @@ extension LinkedComposition {
         model._compose(&wiring)
         unread += wiring.unread
         let number = members.count
+        // A model with a member the composer cannot read, at any depth, is not composed: reading its state would read
+        // that member (`_ownedKey`). The composition is dropped, so no place is kept for it.
+        guard unread.isEmpty else { return number }
         // The owned member of the holder that declares this link; the links this model declares sit in it.
         let within = self.within
         self.within = []

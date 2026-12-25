@@ -221,6 +221,16 @@ public func _visitOwnedTurns<Machine: SystemMemberMachine, E: Error>(
     }
 }
 
+/// `turn`, one of a holder's turns that its member `Machine` takes, in the list of a holder whose turns are the same in
+/// every state (`_OwnedHolding.turns`): with the member's own turn as `inner` when the member holds owned members, as
+/// `_visitOwnedTurns` lists it, so that the holder names and takes the turn as the member does.
+@_documentation(visibility: internal)
+@inlinable
+public func _fixedOwnedTurn<Machine: SystemMemberMachine>(_: Machine.Type, _ turn: _OwnedTurn) -> _OwnedTurn {
+    guard let inner = Machine._fixedOwnedTurns, inner.indices.contains(turn.turn - 1) else { return turn }
+    return _OwnedTurn(number: turn.number, box: turn.box, turn: turn.turn, copy: turn.copy, inner: [inner[turn.turn - 1]])
+}
+
 /// Lists the turns of each copy in `copies`, box `box` of its holder, the copies in the order of their ids.
 @_documentation(visibility: internal)
 @inlinable

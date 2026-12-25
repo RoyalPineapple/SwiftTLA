@@ -572,6 +572,8 @@ extension SystemMachine: SystemMemberMachine {
 
     public static func _ownedTurns(of model: Spec.Model) -> [_OwnedTurn]? { Spec._ownedTurns(of: model) }
 
+    public static var _fixedOwnedTurns: [_OwnedTurn]? { Spec._fixedOwnedTurns }
+
     public static func _ownedTake(_ turn: _OwnedTurn, on model: inout Spec.Model) -> Bool? {
         Spec._ownedTake(turn, on: &model)
     }
