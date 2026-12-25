@@ -293,7 +293,7 @@ private extension Stmt {
 
     var picks: Bool {
         switch self {
-        case .pick: true
+        case .pick, .request(_?, _?, _): true
         case .branch(_, let yes, let no, _): yes.contains(where: \.picks) || no.contains(where: \.picks)
         default: false
         }
@@ -301,7 +301,7 @@ private extension Stmt {
 
     var boundLocals: [LocalID] {
         switch self {
-        case .local(let local, _, _), .pick(let local, _, _): [local]
+        case .local(let local, _, _), .pick(let local, _, _), .request(let local?, _, _): [local]
         case .branch(_, let yes, let no, _): (yes + no).flatMap(\.boundLocals)
         default: []
         }
