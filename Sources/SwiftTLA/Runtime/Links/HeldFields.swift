@@ -88,7 +88,7 @@ public struct _HeldKey<Fields: _HeldFields>: Hashable {
 }
 
 @usableFromInline func _heldFieldFailed(_ error: any Error) -> Never {
-    preconditionFailure("SwiftTLA could not read a stored field of the model's state: \(error)")
+    fatalError("SwiftTLA could not read a stored field of the model's state: \(error)")
 }
 
 /// The export of the author's struct `model`, read from the struct itself.
