@@ -843,7 +843,7 @@ extension ModelExpansion {
             "public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable { Swift.AnyHashable(_input) }",
             """
             public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
-                SwiftTLA._LinkedFormal.message(try? Machine._systemFormalCall(for: _input))
+                SwiftTLA._LinkedFormal.message(try? Machine._systemFormalCall(for: _input), labels: Machine._systemFormalLabels(for: _input))
             }
             """,
             """

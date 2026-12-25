@@ -112,6 +112,19 @@ public func _memberTake<Member>(_: _MemberTurn, on _: inout Member) -> Bool {
 }
 // swiftlint:enable unavailable_function
 
+/// The name the export gives a member's `turn`, without the member's role: the member's own name for it.
+@_documentation(visibility: internal)
+@inlinable
+public func _memberTurnName<Member: _LinkedComposable>(_ turn: _MemberTurn, of _: Member.Type) -> String {
+    guard let turn = turn.turn as? Member._Turn else { preconditionFailure("A member takes only its own turns.") }
+    return Member._linkedName(turn)
+}
+
+/// A member that is no `_LinkedModel` has no turns (`_memberTurns`).
+@_documentation(visibility: internal)
+@inlinable
+public func _memberTurnName<Member>(_ turn: _MemberTurn, of _: Member.Type) -> String { "\(turn)" }
+
 /// The most a member's `turn` sends on each of its links, port 0 its outputs.
 @_documentation(visibility: internal)
 @inlinable

@@ -606,6 +606,21 @@ struct ClaimReview {
                 return FormalActionCall(name: "probed", arguments: [])
             }
         }
+        /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
+        /// writes them as a record (`_LinkedFormal.message`).
+        @_documentation(visibility: internal)
+        public static func _systemFormalLabels(for action: Action) -> [Swift.String] {
+            switch action {
+            case .begin:
+                ["excluded", "redirected", "violations", "goals"]
+            case .observedGoal:
+                ["found"]
+            case .safety:
+                ["violation"]
+            case .probed:
+                []
+            }
+        }
         private func _successors(for action: Action) throws -> [Snapshot] {
             var context: CheckingContext<CheckingRegisters>?
             return try _successors(for: action, checking: &context)
@@ -1903,6 +1918,31 @@ struct ClaimReview {
             -> SwiftTLA.TLAValue.BooleanLiteralType? {
             _model._swiftTLAOwnedTake(_turn)
         }
+        // When a member takes its turns through the one model protocol, so does this model: its holder takes
+        // each of its turns with its own `_take` (`SystemSpecification._memberTurns`).
+        @_documentation(visibility: internal)
+        public static var _takesMemberTurns: SwiftTLA.TLAValue.BooleanLiteralType {
+            ClaimInspection.Machine._takesMemberTurns || ClaimResolution.Machine._takesMemberTurns || false
+        }
+        @_documentation(visibility: internal)
+        public static func _memberTurns(of _model: Model) -> [SwiftTLA._MemberTurn]? {
+            guard _takesMemberTurns else {
+            return nil
+        }
+            var _turns: [SwiftTLA._MemberTurn] = []
+            SwiftTLA._memberTurns(_model) {
+            _turns.append($0)
+        }
+            return _turns
+        }
+        @_documentation(visibility: internal)
+        public static func _memberTake(_ _turn: SwiftTLA._MemberTurn, on _model: inout Model)
+            -> SwiftTLA.TLAValue.BooleanLiteralType? {
+            guard _takesMemberTurns else {
+            return nil
+        }
+            return SwiftTLA._memberTake(_turn, on: &_model)
+        }
 
     }
 
@@ -2114,7 +2154,14 @@ struct ClaimReview {
     // Its inputs' key, formal value and name are the runtime's (`_LinkedComposable`'s extensions).
     @_documentation(visibility: internal)
     public static func _linkedName(_ _turn: _Turn) -> SwiftTLA.TLAValue.StringLiteralType {
-        SwiftTLA._OwnedHolding<_SwiftTLASystem>.name(_turn)
+        switch _turn.box {
+        case 1:
+            SwiftTLA._OwnedHolding<_SwiftTLASystem>.name(_turn, SwiftTLA._ownedTurnName(ClaimInspection.self, _turn))
+        case 2:
+            SwiftTLA._OwnedHolding<_SwiftTLASystem>.name(_turn, SwiftTLA._ownedTurnName(ClaimResolution.self, _turn))
+        default:
+            "\(_turn)"
+        }
     }
 
     // Its members are owned: they live inside it, and it declares no link. The composer reads each one's state
@@ -2228,7 +2275,7 @@ struct ClaimReview {
         #else
         let _build = "release"
         #endif
-        return ("ffceed9f7761474ec6853abda54dd294262040e20f46c02303dfcd17799fe52a", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self, ClaimResolution.self])
+        return ("48438c45aa716dd5491731eaf54a9e6e4a48c81528f3786c3393a774ebf238b1", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self, ClaimResolution.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

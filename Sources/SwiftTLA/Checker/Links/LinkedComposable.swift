@@ -60,7 +60,7 @@ extension _LinkedComposable where Self: SystemMemberModel, _Input == Machine.Act
     /// A model that takes only its own actions: each is the call the export writes for it.
     @_documentation(visibility: internal)
     public static func _linkedFormal(_ input: _Input) -> TLAValue {
-        _LinkedFormal.message(try? Machine._systemFormalCall(for: input))
+        _LinkedFormal.message(try? Machine._systemFormalCall(for: input), labels: Machine._systemFormalLabels(for: input))
     }
 
     /// A model that takes only its own actions: each is named as the export names the call.
@@ -400,8 +400,10 @@ public struct _LinkWiring<Holder: _LinkedComposable> {
                     routes[site] = composition.callers.count
                     composition.callers.append(LinkedCaller(member: holder, site: site))
                 }
+                // The owned member the copies link is declared in: each copy's steps are named within it (`p_ms_receive`).
+                let within = composition.within
                 family = composition.linkCopies(LinkedCopyFamily(
-                    role: role, holder: holder, within: composition.within, capacity: capacity, outputsHandler: handler,
+                    role: role, holder: holder, within: within, capacity: capacity, outputsHandler: handler,
                     held: { stored in
                         guard let value = view(stored).base as? LinkedKeyed<Holder> else {
                             preconditionFailure("A holder's value is of its own type.")
@@ -425,6 +427,7 @@ public struct _LinkWiring<Holder: _LinkedComposable> {
                         let standIn = LinkedMember(composable: copy.value, role: nil, holder: nil, within: [], capacity: 0,
                                                    outputsHandler: nil, ports: [], owned: [])
                         var composed = LinkedComposition(members: Array(repeating: standIn, count: number), inputs: [])
+                        composed.within = within
                         var unread: [String] = []
                         composed.compose(copy.value, role: role, heldBy: holder, capacity: capacity, outputsHandler: handler,
                                          given: given, unread: &unread,
@@ -775,10 +778,14 @@ public enum _LinkedFormal {
         }))
     }
 
-    /// A message that calls an action: `[action |-> <<arguments>>]`.
-    public static func message(_ call: FormalActionCall?) -> TLAValue {
+    /// A message that calls an action, as the export writes it: `[action |-> <<>>]` without arguments, and
+    /// `[action |-> [label |-> value, ...]]` with them, each argument under its name in `labels`.
+    public static func message(_ call: FormalActionCall?, labels: [String]) -> TLAValue {
         guard let call else { preconditionFailure("A model's action has a formal call.") }
-        return .record(TLARecord([.init(call.name, .tuple(call.arguments))]))
+        guard !call.arguments.isEmpty, labels.count == call.arguments.count else {
+            return .record(TLARecord([.init(call.name, .tuple(call.arguments))]))
+        }
+        return .record(TLARecord([.init(call.name, .record(TLARecord(zip(labels, call.arguments).map { .init($0, $1) })))]))
     }
 
     /// A message that carries an output: `[output |-> <<>>]`, or its fields.

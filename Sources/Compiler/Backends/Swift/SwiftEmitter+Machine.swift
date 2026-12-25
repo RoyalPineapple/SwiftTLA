@@ -1933,6 +1933,7 @@ extension SwiftEmitter {
         var admitCases: [String] = []
         var replyCases: [String] = []
         var formalCases: [String] = []
+        var labelCases: [String] = []
         var candidateEnumeration: [String] = []
         // Whether a candidate loop reads an `@In` domain from the author's struct.
         var candidatesLoadModel = false
@@ -1989,6 +1990,8 @@ extension SwiftEmitter {
             }
             let formalName = action.renderedName
             formalCases.append("case \(label): return FormalActionCall(name: \(String(reflecting: formalName)), arguments: [\(formalArguments.joined(separator: ", "))])")
+            let labels = action.bindings.map { String(reflecting: program.binderNames[$0.binder] ?? "") }
+            labelCases.append("case .\(api.swiftIdentifier): [\(labels.joined(separator: ", "))]")
             let visitorArguments = invocation.isEmpty ? "" : ", " + invocation.joined(separator: ", ")
             let visitorStart = "_execution\(visitorArguments)\(configurationArguments), model: _loaded"
             let returns = authoredMethod(of: action.id).map { returnsValue($0.name) } == true
@@ -2017,6 +2020,7 @@ extension SwiftEmitter {
         """ : ""
         if hasUnmodeledCases {
             formalCases.append(#"default: throw GeneratedMachineError.noMatchingSuccessor(reason: "\(action) has no step in this model")"#)
+            labelCases.append("default: []")
             visitorCases.append("default: return []")
         }
         let formalForwarder = model.supportsPublicActions ? """
@@ -2081,6 +2085,16 @@ extension SwiftEmitter {
                 \(formalCases.joined(separator: "\n"))
             }
         }
+        \(model.supportsPublicActions && !labelCases.isEmpty ? """
+        /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
+        /// writes them as a record (`_LinkedFormal.message`).
+        @_documentation(visibility: internal)
+        public static func _systemFormalLabels(for action: Action) -> [Swift.String] {
+            switch action {
+            \(labelCases.joined(separator: "\n"))
+            }
+        }
+        """ : "")
         private func _successors(for action: Action) throws -> [Snapshot] {
             var context: CheckingContext<CheckingRegisters>?
             return try _successors(for: action, checking: &context)

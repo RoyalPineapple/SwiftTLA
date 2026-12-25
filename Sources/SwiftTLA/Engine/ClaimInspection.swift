@@ -677,6 +677,21 @@ struct ClaimInspection {
                 return FormalActionCall(name: "probed", arguments: [])
             }
         }
+        /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
+        /// writes them as a record (`_LinkedFormal.message`).
+        @_documentation(visibility: internal)
+        public static func _systemFormalLabels(for action: Action) -> [Swift.String] {
+            switch action {
+            case .begin:
+                ["excluded", "redirected"]
+            case .goal:
+                ["found"]
+            case .safety:
+                ["violation"]
+            case .probed:
+                []
+            }
+        }
         private func _successors(for action: Action) throws -> [Snapshot] {
             var context: CheckingContext<CheckingRegisters>?
             return try _successors(for: action, checking: &context)
@@ -1477,7 +1492,7 @@ struct ClaimInspection {
         #else
         let _build = "release"
         #endif
-        return ("ba36d65f4a66880d1b3c16c802034e9365919c4ff2df342daa581aa463e7390e", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("3f33cb3024fb419722f315cef82171fec3d3023aee68bfc4edbafa88046f6b93", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

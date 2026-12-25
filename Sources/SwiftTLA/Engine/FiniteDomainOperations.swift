@@ -932,6 +932,25 @@ package struct FiniteDomainOperations {
                 return FormalActionCall(name: "Terminating", arguments: [])
             }
         }
+        /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
+        /// writes them as a record (`_LinkedFormal.message`).
+        @_documentation(visibility: internal)
+        public static func _systemFormalLabels(for action: Action) -> [Swift.String] {
+            switch action {
+            case .begin:
+                []
+            case .enumerate:
+                []
+            case .finishEnumeration:
+                []
+            case .draw:
+                ["choice"]
+            case .finishSample:
+                []
+            case .Terminating:
+                []
+            }
+        }
         private func _successors(for action: Action) throws -> [Snapshot] {
             var context: CheckingContext<CheckingRegisters>?
             return try _successors(for: action, checking: &context)
@@ -1772,7 +1791,7 @@ package struct FiniteDomainOperations {
     }
 
     public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
-        SwiftTLA._LinkedFormal.message(try? Machine._systemFormalCall(for: _input))
+        SwiftTLA._LinkedFormal.message(try? Machine._systemFormalCall(for: _input), labels: Machine._systemFormalLabels(for: _input))
     }
 
     public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
@@ -1826,7 +1845,7 @@ package struct FiniteDomainOperations {
         #else
         let _build = "release"
         #endif
-        return ("d7764b214f53d3679b42bfaf0fff1ee3c45598debde2602445b5d09c789ba711", _build, [])
+        return ("adbacfc979baf2a05b7eb320ab73c92e91c8737fa550ab06ac0acbe0b8ba2108", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

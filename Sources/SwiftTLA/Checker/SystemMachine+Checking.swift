@@ -195,6 +195,11 @@ extension SystemMachine {
         throw LinkedDoorError.cannotSend(String(describing: Spec.Model.self))
     }
 
+    /// The names of the arguments of the input `action`, as its member names them.
+    public static func _systemFormalLabels(for action: Action) -> [String] {
+        Spec.passthroughs.lazy.compactMap { $0.input?.sentLabels(action) }.first ?? []
+    }
+
     public func formalCall(for action: Action) throws -> FormalActionCall {
         let members = Spec.members
         for wire in wires {

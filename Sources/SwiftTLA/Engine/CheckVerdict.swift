@@ -1151,6 +1151,19 @@ package struct CheckVerdict {
                 return FormalActionCall(name: "Terminating", arguments: [])
             }
         }
+        /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
+        /// writes them as a record (`_LinkedFormal.message`).
+        @_documentation(visibility: internal)
+        public static func _systemFormalLabels(for action: Action) -> [Swift.String] {
+            switch action {
+            case .record:
+                ["observed", "explicit", "goal"]
+            case .finish:
+                []
+            case .Terminating:
+                []
+            }
+        }
         private func _successors(for action: Action) throws -> [Snapshot] {
             var context: CheckingContext<CheckingRegisters>?
             return try _successors(for: action, checking: &context)
@@ -2136,7 +2149,7 @@ package struct CheckVerdict {
     }
 
     public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
-        SwiftTLA._LinkedFormal.message(try? Machine._systemFormalCall(for: _input))
+        SwiftTLA._LinkedFormal.message(try? Machine._systemFormalCall(for: _input), labels: Machine._systemFormalLabels(for: _input))
     }
 
     public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
@@ -2182,7 +2195,7 @@ package struct CheckVerdict {
         #else
         let _build = "release"
         #endif
-        return ("64289401fefe227ac3bf30f2fb16612723c0e11e6bfe084762d5a4bc8e51d521", _build, [])
+        return ("be16021e5850b16da34187e9d77f7e5752c0535487f1b70a4307a47a6a17427b", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
