@@ -12,4 +12,15 @@ struct DriverExpansionTests {
         #expect(graph.states.count == 12)
         #expect(graph.unaccepted.isEmpty && graph.stuck.isEmpty)
     }
+
+    @Test("The macro's AuthoredDriver<FadingBell> has the same 12 states, with the same edges")
+    func authoredDriverMatchesTheHandWrittenOne() throws {
+        let byHand = try #require(LinkedComposition(
+            composing: Driver(FadingBell(), capacity: 1), inputs: [.send(FadingBell._linkedInput(.ring))])).explore()
+        let authored = try #require(LinkedComposition(
+            composing: AuthoredDriver(model: FadingBell()), inputs: [.send(FadingBell._linkedInput(.ring))])).explore()
+        #expect(authored.states.count == 12)
+        #expect(authored.unaccepted.isEmpty && authored.stuck.isEmpty)
+        #expect(authored.edges.count == byHand.edges.count)
+    }
 }
