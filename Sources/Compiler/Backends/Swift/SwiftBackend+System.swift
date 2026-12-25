@@ -752,6 +752,23 @@ extension SwiftBackend {
                     _model._swiftTLAOwnedTake(_turn)
                 }
                 """ : "")
+            \(system.holdsOnlyLinked ? """
+                // Held by a model of owned members, it takes its own turns through the one model protocol, so what it
+                // sends on its links leaves as messages (`SystemSpecification._memberTurns`).
+                @_documentation(visibility: internal)
+                public static var _takesMemberTurns: SwiftTLA.TLAValue.BooleanLiteralType { true }
+                @_documentation(visibility: internal)
+                public static func _memberTurns(of _model: Model) -> [SwiftTLA._MemberTurn]? {
+                    var _turns: [SwiftTLA._MemberTurn] = []
+                    SwiftTLA._memberTurns(_model) { _turns.append($0) }
+                    return _turns
+                }
+                @_documentation(visibility: internal)
+                public static func _memberTake(_ _turn: SwiftTLA._MemberTurn, on _model: inout Model)
+                    -> SwiftTLA.TLAValue.BooleanLiteralType? {
+                    SwiftTLA._memberTake(_turn, on: &_model)
+                }
+                """ : "")
         }
         """
     }
@@ -1104,6 +1121,8 @@ extension SwiftBackend {
                                   inPlace: Set<String>) -> String {
         guard system.holdsOnlyOwned else { return "" }
         let holding = "SwiftTLA._OwnedHolding<\(systemSpecificationName)>"
+        // A member that takes its own turns through the one model protocol lists them in each state (`_visitOwnedTurns`).
+        let fixedMembers = system.members.map { " && !\($0.typeName).Machine._takesMemberTurns" }.joined()
         let cases = inPlaceStepSource(system, host: host, own: compiled, inPlace: inPlace)
         let counts = ownedSaidSource(system, host: host, own: compiled, unbounded: "\(holding).sends")
         // Without an `@Outputs` enum, `_Said` has no value, and the body of a function taking one is empty.
@@ -1212,7 +1231,7 @@ extension SwiftBackend {
             private static let _swiftTLATurns: [_Turn] = \(holding).turns
             /// Whether the model has the same turns in every state: it holds no copies at any depth.
             @_documentation(visibility: internal)
-            public static let _swiftTLAFixedShape = \(holding).hasFixedShape
+            public static let _swiftTLAFixedShape = \(holding).hasFixedShape\(fixedMembers)
             @_documentation(visibility: internal)
             public func _turns<_E: Error>(_ _visit: (_Turn) throws(_E) -> Void) throws(_E) {
                 guard !Self._swiftTLAFixedShape else {

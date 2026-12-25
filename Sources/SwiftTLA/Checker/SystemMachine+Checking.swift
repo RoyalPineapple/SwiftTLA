@@ -549,6 +549,14 @@ extension SystemMachine: SystemMemberMachine {
     public static func _ownedTake(_ turn: _OwnedTurn, on model: inout Spec.Model) -> Bool? {
         Spec._ownedTake(turn, on: &model)
     }
+
+    public static var _takesMemberTurns: Bool { Spec._takesMemberTurns }
+
+    public static func _memberTurns(of model: Spec.Model) -> [_MemberTurn]? { Spec._memberTurns(of: model) }
+
+    public static func _memberTake(_ turn: _MemberTurn, on model: inout Spec.Model) -> Bool? {
+        Spec._memberTake(turn, on: &model)
+    }
     public typealias SystemEffects = Spec.SystemEffects
     public typealias SystemActions = Spec.SystemActions
 

@@ -74,6 +74,16 @@ public protocol SystemMemberMachine: StateMachine {
     /// nil when it is not in place.
     @_documentation(visibility: internal)
     static func _ownedTake(_ turn: _OwnedTurn, on model: inout SystemModel) -> Bool?
+    /// Whether the model is a holder of links that lists its own turns through the one model protocol
+    /// (`_LinkedModel._turns`), so its holder takes them as `_MemberTurn`s rather than by the system machine's numbers.
+    @_documentation(visibility: internal)
+    static var _takesMemberTurns: Bool { get }
+    /// The turns of `model` through the one model protocol, when `_takesMemberTurns`; nil otherwise.
+    @_documentation(visibility: internal)
+    static func _memberTurns(of model: SystemModel) -> [_MemberTurn]?
+    /// Takes `turn`, one of `_memberTurns(of:)`, on `model` in place: whether it ran; nil when the model takes none.
+    @_documentation(visibility: internal)
+    static func _memberTake(_ turn: _MemberTurn, on model: inout SystemModel) -> Bool?
     /// The machine with an empty value in place of each collection, while a running model's struct holds the
     /// collections' buffers alone (`DirectRun`).
     @_documentation(visibility: internal)
@@ -174,6 +184,12 @@ extension SystemMemberMachine {
     public static func _ownedTurns(of _: SystemModel) -> [_OwnedTurn]? { nil }
 
     public static func _ownedTake(_: _OwnedTurn, on _: inout SystemModel) -> Bool? { nil }
+
+    public static var _takesMemberTurns: Bool { false }
+
+    public static func _memberTurns(of _: SystemModel) -> [_MemberTurn]? { nil }
+
+    public static func _memberTake(_: _MemberTurn, on _: inout SystemModel) -> Bool? { nil }
 
     public func _systemReleased() -> Self { self }
 
@@ -291,6 +307,12 @@ public protocol SystemSpecification: Sendable {
     static func _ownedTurns(of model: Model) -> [_OwnedTurn]?
     /// Takes one of `_ownedTurns(of:)` on `model` in place (`SystemMemberMachine._ownedTake`).
     static func _ownedTake(_ turn: _OwnedTurn, on model: inout Model) -> Bool?
+    /// Whether the model's holder takes its turns through the one model protocol (`SystemMemberMachine._takesMemberTurns`).
+    static var _takesMemberTurns: Bool { get }
+    /// The model's turns through the one model protocol (`SystemMemberMachine._memberTurns`).
+    static func _memberTurns(of model: Model) -> [_MemberTurn]?
+    /// Takes one of `_memberTurns(of:)` on `model` in place (`SystemMemberMachine._memberTake`).
+    static func _memberTake(_ turn: _MemberTurn, on model: inout Model) -> Bool?
 }
 
 extension SystemSpecification {
@@ -300,6 +322,9 @@ extension SystemSpecification {
     public static func _authoredTurn(_: Int, on _: inout Model) -> Bool? { nil }
     public static func _ownedTurns(of _: Model) -> [_OwnedTurn]? { nil }
     public static func _ownedTake(_: _OwnedTurn, on _: inout Model) -> Bool? { nil }
+    public static var _takesMemberTurns: Bool { false }
+    public static func _memberTurns(of _: Model) -> [_MemberTurn]? { nil }
+    public static func _memberTake(_: _MemberTurn, on _: inout Model) -> Bool? { nil }
     public static var _bindings: [SystemLinkReference] { [] }
     public static var _requirements: [String] { [] }
     public static var _links: [SystemLink] { [] }
