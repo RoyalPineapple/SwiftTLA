@@ -16,6 +16,15 @@ struct OneModelProtocolTests {
         .init(T_OC_PNN._SwiftTLASystem.self, "T_OC_PNN", copies: ["ms": 2], inPlace: true),
         .init(WO_OC_NNN._SwiftTLASystem.self, "WO_OC_NNN", copies: ["p.ms": 2], inPlace: true),
         .init(WO_OC_PNN._SwiftTLASystem.self, "WO_OC_PNN", copies: ["p.ms": 2], inPlace: true),
+        // Holders of a dictionary of linked copies of a model without members, and models linking such a holder.
+        .init(linked: T_LC_NNN._SwiftTLASystem.self, "T_LC_NNN", copies: ["ms": 2]),
+        .init(linked: T_LC_NNS._SwiftTLASystem.self, "T_LC_NNS", copies: ["ms": 2]),
+        .init(linked: T_LC_PNN._SwiftTLASystem.self, "T_LC_PNN", copies: ["ms": 2]),
+        .init(linked: T_LC_PNS._SwiftTLASystem.self, "T_LC_PNS", copies: ["ms": 2]),
+        .init(linked: WL_LC_NNN._SwiftTLASystem.self, "WL_LC_NNN", copies: ["p.ms": 2]),
+        .init(linked: WL_LC_NNS._SwiftTLASystem.self, "WL_LC_NNS", copies: ["p.ms": 2]),
+        .init(linked: WL_LC_PNN._SwiftTLASystem.self, "WL_LC_PNN", copies: ["p.ms": 2]),
+        .init(linked: WL_LC_PNS._SwiftTLASystem.self, "WL_LC_PNS", copies: ["p.ms": 2]),
     ]
 
     @Test("The composer over the generated conformance gives TLC's graph", arguments: shapes)
@@ -46,6 +55,35 @@ struct OwnedShape: Sendable, CustomTestStringConvertible {
     }
 }
 
+extension OwnedShape {
+    /// A model that holds linked members: every step runs in place, on the author's struct.
+    init<Spec: SystemSpecification>(linked _: Spec.Type, _ name: String, copies: [String: Int] = [:])
+    where Spec.Model: _LinkedComposable, Spec.Model._Action == SystemMachine<Spec>.Action,
+          Spec.Configuration == EmptyModelConfiguration {
+        self.name = name
+        inPlace = true
+        graph = { try ComposedLinkedShape<Spec>.graph(copies: copies) }
+    }
+}
+
+/// The composer's graph of a model that holds linked members, composed from the generated `_LinkedComposable` of it
+/// and of every member it links.
+enum ComposedLinkedShape<Spec: SystemSpecification>
+where Spec.Model: _LinkedComposable, Spec.Model._Action == SystemMachine<Spec>.Action,
+      Spec.Configuration == EmptyModelConfiguration {
+    static func graph(copies: [String: Int] = [:]) throws -> ShapeGraph {
+        let start = try #require(try SystemMachine<Spec>.initialMachines(copies: copies).first)
+        let inputs = try start.withIDPools {
+            try Spec.inputs(at: start.snapshot.members, configuration: start.snapshot.configuration).map(\.action)
+        }
+        let composition = try #require(LinkedComposition(composing: try start._systemModel(),
+                                                         inputs: inputs.map(Spec.Model._linkedInput)))
+        let explored = composition.explore()
+        let states = explored.states.map { ShapeGraph.observe(composed: composition.formal($0)) }
+        return ShapeGraph(states: states, starts: Set(explored.starts), edges: explored.edges.map { ($0.from, $0.to) })
+    }
+}
+
 /// The composer's graph of one model holding owned members, with nothing linked, composed from the generated
 /// `_LinkedComposable` alone: each state observed as the composer writes it (`_linkedFormal`).
 enum ComposedShape<Spec: SystemSpecification>
@@ -71,6 +109,12 @@ extension ShapeGraph {
     static func observe(composed record: TLARecord) -> [String] {
         var found: [String] = []
         func collect(_ value: TLAValue, named name: String) {
+            // Linked copies: each copy's record and mailboxes are a function of its id.
+            if case .function(let values) = value,
+               values.values.allSatisfy({ if case .record = $0 { true } else if case .tuple = $0 { true } else { false } }) {
+                for inner in values.values { collect(inner, named: name) }
+                return
+            }
             if name.hasSuffix("_inbox") || name.hasSuffix("_outbox") {
                 if case .tuple(let items) = value, !items.isEmpty { found.append("queue=\(items.count)") }
                 return
