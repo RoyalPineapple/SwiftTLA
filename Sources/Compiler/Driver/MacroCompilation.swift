@@ -712,7 +712,7 @@ package enum SwiftBackend {
             conformance += compilation.program.layout.parameters.isEmpty
                 ? ", SwiftTLA.UnconfiguredSystemMemberMachine" : ", SwiftTLA.SystemMemberMachine"
             if emitter.heldStored() != nil {
-                let runs = !compilation.api.actions.isEmpty && header?.serviceNeeds.isEmpty != false
+                let runs = !compilation.api.actions.isEmpty && header?.awaitsServices != true
                 conformance += runs ? ", SwiftTLA._HeldRunning" : ", SwiftTLA._HeldMachine"
                 conformance += ", SwiftTLA._HeldFields"
             }

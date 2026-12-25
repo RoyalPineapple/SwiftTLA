@@ -260,7 +260,7 @@ extension ModelExpansion {
                 })
                 try refuseMemberOutputReads(host, system: system)
                 guard let own = system.own else {
-                    let members = try linkedStorage(system) + holdsNoServiceCalls(system)
+                    let members = try linkedStorage(system) + holdsNoServiceCalls(system) + services(of: host, system: system)
                         + SwiftBackend.systemMembers(system, host: host, model: checked?.model,
                         own: nil, sites: sites) + modelInitializers(host, system: system)
                     return identified(members, model: host, system: system,
@@ -270,7 +270,7 @@ extension ModelExpansion {
                 let ownContext = RecoveredExpansionContext(base: context, original: declaration, reparsed: own.view)
                 return try compiledMembers(model: own.view, declaration: declaration,
                     includeSurface: includeSurface, ownPart: true, system: system, checked: checked?.forOwnPart(own.view), in: ownContext) { model in
-                    try linkedStorage(system) + holdsNoServiceCalls(system)
+                    try linkedStorage(system) + holdsNoServiceCalls(system) + services(of: host, system: system)
                         + SwiftBackend.systemMembers(system, host: host, model: checked?.model, own: model, sites: sites)
                         + serviceInterfaces(system, for: checked?.witnessServices ?? [])
                 }
@@ -310,6 +310,21 @@ extension ModelExpansion {
         guard !models.isEmpty else { return [] }
         let calls = models.map { "    _ = \($0)._SwiftTLAHoldable.self\n" }.joined()
         return ["private static func _swiftTLAMembersMakeNoServiceCalls() {\n\(raw: calls)}"]
+    }
+
+    /// The services a model with members asks: its own `@Service` properties' protocols and each member's `Services`.
+    /// The app's one gateway conforms to it, and every member's requests go to that gateway.
+    private static func services(of host: StructDeclSyntax, system: WiredSystemSyntax.System) -> [DeclSyntax] {
+        var seen: Set<String> = []
+        let own = Gate.ServiceProperty.all(in: host).map(\.requirement)
+        let needs = (own + system.members.map { "\($0.typeName).Services" }).filter { seen.insert($0).inserted }
+        // The model's own access, as its other generated types have: a `package` holder's machine names it.
+        let access = host.modifiers.first { ["public", "package"].contains($0.name.text) }.map { $0.name.text + " " } ?? ""
+        return ["""
+            /// The services this model and its members send requests to. The app's gateway conforms to it, and Swift
+            /// refuses a gateway that leaves out a request.
+            \(raw: access)typealias Services = \(raw: (needs + ["Sendable"]).joined(separator: " & "))
+            """]
     }
 
     private static func location(from first: some SyntaxProtocol, through last: some SyntaxProtocol,
