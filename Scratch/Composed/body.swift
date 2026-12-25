@@ -266,31 +266,12 @@ struct ComposedRun<Machine: StateMachine> {
                                      invariants: invariantOrder.count, usesView: identify != nil,
                                      frozenFields: watched.count, shorterStops: shorterStops,
                                      temporalClaims: temporalClaims)
+        // The turns that can run, listed into one buffer that every poll reuses.
+        var turns: [SwiftTLA.Checker._Turn] = []
         func send(_ action: SwiftTLA.Checker.Machine.Action) throws {
             sends += 1
             guard direct else { return pending += try checker.send(action) }
-            guard model._apply(action) else { throw ComposedRefusal(action: "\(action)") }
-            pending += model._said
-            model._said.removeAll(keepingCapacity: true)
-            var ran = true
-            var taken = 0
-            while ran {
-                ran = false
-                taken += 1
-                if taken > 100_000 {
-                    var turns: [SwiftTLA.Checker._Turn] = []
-                    model._turns { turns.append($0) }
-                    fatalError("after \(action), turns never stop: \(turns)")
-                }
-                var turns: [SwiftTLA.Checker._Turn] = []
-                model._turns { turns.append($0) }
-                for turn in turns where model._take(turn) {
-                    ran = true
-                    pending += model._said
-                    model._said.removeAll(keepingCapacity: true)
-                    break
-                }
-            }
+            try DirectDrive.send(action, to: &model, turns: &turns, said: &pending)
         }
         func nextArrival() throws {
             if arrivals.isEmpty {
@@ -337,8 +318,8 @@ struct ComposedRun<Machine: StateMachine> {
                 expanding = state
                 level = levels[state - 1] + 1
                 let successors = try stored[state - 1].successors()
-                arrivals = successors.map(\.machine)
-                arrivalActions = successors.map(\.action)
+                arrivals = successors.map { $0.machine }
+                arrivalActions = successors.map { $0.action }
                 try nextArrival()
             case .checkConstraint: try send(.constraint(holds: try current!.satisfiesStateConstraint()))
             case .lookUpIdentity:
@@ -692,5 +673,32 @@ enum SelfCheck {
                 }
             }
         }
+    }
+}
+
+/// Drives the Checker's struct in place, as an actor of the one runtime would: apply the input, then take turns until
+/// none runs. The struct is passed `inout`, so listing its turns reads it where it is instead of copying it out of the
+/// closure's box.
+enum DirectDrive {
+    static func send(_ action: SwiftTLA.Checker.Machine.Action, to model: inout SwiftTLA.Checker,
+                     turns: inout [SwiftTLA.Checker._Turn], said: inout [SwiftTLA.Checker.Machine.Output]) throws {
+        guard model._apply(action) else { throw ComposedRefusal(action: "\(action)") }
+        said += model._said
+        model._said.removeAll(keepingCapacity: true)
+        var taken = 0
+        while takeTurn(&model, turns: &turns) {
+            said += model._said
+            model._said.removeAll(keepingCapacity: true)
+            taken += 1
+            if taken > 100_000 { fatalError("after \(action), turns never stop: \(turns)") }
+        }
+    }
+
+    /// Takes the first turn that runs; false when none does.
+    private static func takeTurn(_ model: inout SwiftTLA.Checker, turns: inout [SwiftTLA.Checker._Turn]) -> Bool {
+        turns.removeAll(keepingCapacity: true)
+        model._turns { turns.append($0) }
+        for turn in turns where model._take(turn) { return true }
+        return false
     }
 }

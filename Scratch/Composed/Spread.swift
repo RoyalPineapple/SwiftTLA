@@ -65,10 +65,15 @@ enum Spread {
             } : nil
             try measure("\(port)/\(scenario.name)", try scenario.initialMachines(), scenario.checking, identify: identify)
         }
-        try measure("Deli", [try Deli.Machine.makeMachine()],
-                    .init(properties: Set(Deli.Machine.Property.allCases), checkDeadlock: false))
-        try measure("ComposedGrid", [try ComposedGrid.Machine.makeMachine()],
-                    .init(properties: Set(ComposedGrid.Machine.Property.allCases), checkDeadlock: true))
+        let only = environment["ONLY"]
+        if only == nil || only == "Deli" {
+            try measure("Deli", [try Deli.Machine.makeMachine()],
+                        .init(properties: Set(Deli.Machine.Property.allCases), checkDeadlock: false))
+        }
+        if only == nil || only == "ComposedGrid" {
+            try measure("ComposedGrid", [try ComposedGrid.Machine.makeMachine()],
+                        .init(properties: Set(ComposedGrid.Machine.Property.allCases), checkDeadlock: true))
+        }
         #if canImport(PortRegistry)
         let picked = Set((environment["PORTS"] ?? "boulanger,bakery,kvsnap,n-queens,multicar-elevator,die-hardest,dining-philosophers").split(separator: ",").map(String.init))
         for port in publishedPorts().models where picked.contains(port.id) || picked.contains("all") {
