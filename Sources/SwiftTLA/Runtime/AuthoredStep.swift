@@ -14,7 +14,7 @@ public func _forEachAuthoredSuccessor<Model>(
 ) throws {
     guard !_AuthoredAssertions.live else { return try forEachSuccessor(of: model, body, visit) }
     let log = _AuthoredAssertions(sites: sites)
-    try forEachSuccessor(of: model, { model in try _checkingAssertions(log, &model, body) }, visit)
+    try forEachSuccessor(of: model, { model in try _checkingAssertions(log) { try body(&model) } }, visit)
 }
 
 /// Runs `load`, the loading initializer of an author's struct, with every `#anyOf` at its first value. Swift runs a stored
@@ -123,7 +123,7 @@ public func _forEachAuthoredSuccessor<Model>(
     let requests = { (model: Model, requests: [_AuthoredRequest]) in try visit(model, requests.map(\.output)) }
     guard !_AuthoredAssertions.live else { return try _forEachAuthoredSuccessor(of: model, body, said: said, requests: requests) }
     let log = _AuthoredAssertions(sites: sites)
-    try _forEachAuthoredSuccessor(of: model, { model in try _checkingAssertions(log, &model, body) },
+    try _forEachAuthoredSuccessor(of: model, { model in try _checkingAssertions(log) { try body(&model) } },
                                   said: said, requests: requests)
 }
 
@@ -262,19 +262,14 @@ public func _authoredAssertionFailed(_ message: String, file: StaticString, line
     }
 }
 
-/// Runs `body` on `model`, one way through an author's step, under `log`, the record of its asserts. A false `assert` on the way
+/// Runs `body`, one way through an author's step, under `log`, the record of its asserts. A false `assert` on the way
 /// leaves it without a successor, as the TLA+ action guards each path; the first one counts, since the program stops
 /// there. One a claim knows is the claim's to report. Any other fails the step at its line.
 @usableFromInline
-func _checkingAssertions<Model>(_ log: _AuthoredAssertions, _ model: inout Model, _ body: (inout Model) throws -> Void) throws {
+func _checkingAssertions(_ log: _AuthoredAssertions, _ body: () throws -> Void) throws {
     _ = log.take()
     var thrown: (any Error)?
-    // The model goes into the record's scope through a pointer, not captured as `inout` by the closure.
-    do {
-        try withUnsafeMutablePointer(to: &model) { pointer in
-            try _AuthoredAssertions.$current.withValue(log) { try body(&pointer.pointee) }
-        }
-    } catch { thrown = error }
+    do { try _AuthoredAssertions.$current.withValue(log) { try body() } } catch { thrown = error }
     if let first = log.take().first {
         guard first.known else { throw first.failure }
         throw Refused(reason: "An assert on this path fails")
@@ -301,11 +296,7 @@ public func _assertionHolds<Model>(
     try _forEachAuthoredSuccessor(of: model, { model in
         let log = _AuthoredAssertions(sites: sites)
         var thrown: (any Error)?
-        do {
-            try withUnsafeMutablePointer(to: &model) { pointer in
-                try _AuthoredAssertions.$current.withValue(log) { try step(&pointer.pointee) }
-            }
-        } catch { thrown = error }
+        do { try _AuthoredAssertions.$current.withValue(log) { try step(&model) } } catch { thrown = error }
         guard let first = log.take().first else {
             if let thrown { throw thrown }
             return
