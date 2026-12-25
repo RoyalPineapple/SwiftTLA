@@ -31,6 +31,29 @@ struct OneModelProtocolTests {
         .init(WO_OC_PON._SwiftTLASystem.self, "WO_OC_PON", { WO_OC_PON() }, copies: ["p.ms": 2], inPlace: true, sibling: "WO_OC_PNN"),
         .init(WL_OC_NON._SwiftTLASystem.self, "WL_OC_NON", { WL_OC_NON() }, copies: ["p.ms": 2], inPlace: true, sibling: "WL_OC_NNN"),
         .init(WL_OC_PON._SwiftTLASystem.self, "WL_OC_PON", { WL_OC_PON() }, copies: ["p.ms": 2], inPlace: true, sibling: "WL_OC_PNN"),
+        // Copies given their holder's link (`M(svc: \Self.$svc)`) beside it: what a copy sends on the link is the
+        // holder's send (`_LinkedHolding.forward`). The gate refuses their export (copies that hold members), so TLC
+        // has no graph of them: each count is by hand (`OwnedShape.counts`). A copy that also owns a Bell
+        // (NOS, POS, POA) has, without the Bell's fields, the graph of the same shape with copies without it (`like`):
+        // the Bell rings inside the copy's own action and says `rang` to the copy inside that step.
+        .init(T_OC_NNS._SwiftTLASystem.self, "T_OC_NNS", { T_OC_NNS() }, copies: ["ms": 2], inPlace: true),
+        .init(WO_OC_NNS._SwiftTLASystem.self, "WO_OC_NNS", { WO_OC_NNS() }, copies: ["p.ms": 2], inPlace: true),
+        .init(WL_OC_NNS._SwiftTLASystem.self, "WL_OC_NNS", { WL_OC_NNS() }, copies: ["p.ms": 2], inPlace: true),
+        .init(T_OC_PNS._SwiftTLASystem.self, "T_OC_PNS", { T_OC_PNS() }, copies: ["ms": 2], inPlace: true),
+        .init(WO_OC_PNS._SwiftTLASystem.self, "WO_OC_PNS", { WO_OC_PNS() }, copies: ["p.ms": 2], inPlace: true),
+        .init(WL_OC_PNS._SwiftTLASystem.self, "WL_OC_PNS", { WL_OC_PNS() }, copies: ["p.ms": 2], inPlace: true),
+        .init(T_OC_PNA._SwiftTLASystem.self, "T_OC_PNA", { T_OC_PNA() }, copies: ["ms": 2], inPlace: true),
+        .init(WO_OC_PNA._SwiftTLASystem.self, "WO_OC_PNA", { WO_OC_PNA() }, copies: ["p.ms": 2], inPlace: true),
+        .init(WL_OC_PNA._SwiftTLASystem.self, "WL_OC_PNA", { WL_OC_PNA() }, copies: ["p.ms": 2], inPlace: true),
+        .init(T_OC_NOS._SwiftTLASystem.self, "T_OC_NOS", { T_OC_NOS() }, copies: ["ms": 2], inPlace: true, like: "T_OC_NNS"),
+        .init(WO_OC_NOS._SwiftTLASystem.self, "WO_OC_NOS", { WO_OC_NOS() }, copies: ["p.ms": 2], inPlace: true, like: "WO_OC_NNS"),
+        .init(WL_OC_NOS._SwiftTLASystem.self, "WL_OC_NOS", { WL_OC_NOS() }, copies: ["p.ms": 2], inPlace: true, like: "WL_OC_NNS"),
+        .init(T_OC_POS._SwiftTLASystem.self, "T_OC_POS", { T_OC_POS() }, copies: ["ms": 2], inPlace: true, like: "T_OC_PNS"),
+        .init(WO_OC_POS._SwiftTLASystem.self, "WO_OC_POS", { WO_OC_POS() }, copies: ["p.ms": 2], inPlace: true, like: "WO_OC_PNS"),
+        .init(WL_OC_POS._SwiftTLASystem.self, "WL_OC_POS", { WL_OC_POS() }, copies: ["p.ms": 2], inPlace: true, like: "WL_OC_PNS"),
+        .init(T_OC_POA._SwiftTLASystem.self, "T_OC_POA", { T_OC_POA() }, copies: ["ms": 2], inPlace: true, like: "T_OC_PNA"),
+        .init(WO_OC_POA._SwiftTLASystem.self, "WO_OC_POA", { WO_OC_POA() }, copies: ["p.ms": 2], inPlace: true, like: "WO_OC_PNA"),
+        .init(WL_OC_POA._SwiftTLASystem.self, "WL_OC_POA", { WL_OC_POA() }, copies: ["p.ms": 2], inPlace: true, like: "WL_OC_PNA"),
         // Holders of one linked member. Not yet: a member that holds an owned member and a given link (NOS, POS,
         // POA), or that awaits its given link's answer (PNA, PLA).
         .init(T_L1_NNN._SwiftTLASystem.self, "T_L1_NNN"),
@@ -66,18 +89,26 @@ struct OneModelProtocolTests {
     func composedGraphIsTLCs(_ shape: OwnedShape) throws {
         let (found, fallbacks) = try _OwnedHoldingFallbacks.count { try shape.graph() }
         if shape.inPlace { #expect(fallbacks == 0, "\(shape.name) took \(fallbacks) steps on the system machine") }
+        if shape.counts != nil || shape.like != nil {
+            #expect(try ShapeFiles.golden(shape.name) == nil, "TLC has a graph of \(shape.name) now: compare with it")
+            #expect(shape.counts.map { found.states.count == $0.states && found.edgeCount == $0.edges } ?? false, """
+                \(shape.name): Swift \(found.states.count) states, \(found.edgeCount) edges; by hand \
+                \(shape.counts.map { "\($0.states) states, \($0.edges) edges" } ?? "not counted")
+                """)
+            if let like = shape.like {
+                let other = try #require(Self.shapes.first { $0.name == like }).graph()
+                let stripped = Self.withoutBell(found, model: "M_" + shape.name.suffix(3), as: "M_" + like.suffix(3))
+                #expect(stripped.isIsomorphic(to: other), """
+                    \(shape.name): Swift \(stripped.states.count) states, \(stripped.edgeCount) edges; \
+                    \(like) \(other.states.count) states, \(other.edgeCount) edges
+                    """)
+            }
+            return
+        }
         if let sibling = shape.sibling {
             #expect(try ShapeFiles.golden(shape.name) == nil, "TLC has a graph of \(shape.name) now: compare with it")
             let expected = try #require(try ShapeFiles.golden(sibling).map(ShapeGraph.init(held:)))
-            // The fields of the copy's owned Bell, and of its handler, which the sibling's copies do not have.
-            // A copy's id names its model (`M_NON1`): the sibling's copies are of the sibling's model (`M_NNN1`).
-            let bell = ["innerHeard=", "rang="]
-            let (model, other) = ("M_" + shape.name.suffix(3), "M_" + sibling.suffix(3))
-            let stripped = ShapeGraph(states: found.states.map { state in
-                state.filter { field in !bell.contains { prefix in field.hasPrefix(prefix) } }
-                    .map { $0.replacingOccurrences(of: model, with: other) }.sorted()
-            },
-                                      starts: found.starts, edges: found.successors.enumerated().flatMap { from, to in to.map { (from, $0) } })
+            let stripped = Self.withoutBell(found, model: "M_" + shape.name.suffix(3), as: "M_" + sibling.suffix(3))
             #expect(stripped.isIsomorphic(to: expected), """
                 \(shape.name): Swift \(stripped.states.count) states, \(stripped.edgeCount) edges; \
                 TLC's \(sibling) \(expected.states.count) states, \(expected.edgeCount) edges
@@ -92,6 +123,18 @@ struct OneModelProtocolTests {
     }
 }
 
+extension OneModelProtocolTests {
+    /// `graph` without the fields of a copy's owned Bell, and of its handler, which a sibling's copies do not have. A
+    /// copy's id names its model (`M_NON1`): the sibling's copies are of the sibling's model (`M_NNN1`).
+    static func withoutBell(_ graph: ShapeGraph, model: String, as other: String) -> ShapeGraph {
+        let bell = ["innerHeard=", "rang="]
+        return ShapeGraph(states: graph.states.map { state in
+            state.filter { field in !bell.contains { prefix in field.hasPrefix(prefix) } }
+                .map { $0.replacingOccurrences(of: model, with: other) }.sorted()
+        }, starts: graph.starts, edges: graph.successors.enumerated().flatMap { from, to in to.map { (from, $0) } })
+    }
+}
+
 struct OwnedShape: Sendable, CustomTestStringConvertible {
     let name: String
     /// Whether every step runs in place, with none on the system machine (`_OwnedHolding.step`).
@@ -99,15 +142,23 @@ struct OwnedShape: Sendable, CustomTestStringConvertible {
     let graph: @Sendable () throws -> ShapeGraph
     /// For a shape TLC has no graph of, the shape whose TLC graph it must have by hand, without its own extra fields.
     let sibling: String?
+    /// For a shape TLC has no graph of, nor of a sibling: its states and edges, counted by hand.
+    let counts: (states: Int, edges: Int)?
+    /// For such a shape, the shape in `OneModelProtocolTests.shapes` whose composed graph it must have, without its own
+    /// extra fields.
+    let like: String?
     var testDescription: String { name }
 
     init<Spec: SystemSpecification>(_: Spec.Type, _ name: String, _ start: (@Sendable () -> Spec.Model)? = nil,
-                                    copies: [String: Int] = [:], inPlace: Bool = false, sibling: String? = nil)
+                                    copies: [String: Int] = [:], inPlace: Bool = false, sibling: String? = nil,
+                                    counts: (states: Int, edges: Int)? = nil, like: String? = nil)
     where Spec.Model: _LinkedComposable, Spec.Model._Action == SystemMachine<Spec>.Action,
           Spec.Configuration == EmptyModelConfiguration {
         self.name = name
         self.inPlace = inPlace
         self.sibling = sibling
+        self.counts = counts
+        self.like = like
         graph = { try ComposedShape<Spec>.graph(start?(), copies: copies) }
     }
 }
