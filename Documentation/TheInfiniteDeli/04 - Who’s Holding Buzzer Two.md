@@ -105,7 +105,7 @@ The cashier calls the next person in line when a buzzer is free. If the rack is 
 }
 ```
 
-`@Fair` is still here, on the cashier now. Nobody has to walk in. The cashier has to keep calling “Next!”
+`@Fair` is still here, on the cashier now. Nobody has to walk in. The cashier has to keep calling “Next!” The same goes for the clerk at the window, below.
 
 Then the deli talks and the street listens. The buzzer goes to whoever is at the counter. The buzz goes to whoever is holding that buzzer.
 
@@ -123,7 +123,27 @@ case .ready(let number):
     }
 ```
 
-The deli is Chapter 3’s, with two changes. `pickup` has lost its `@Fair(.each)`, because the customers drive it now. And the sandwich comes out with its number, `.sandwich(number:item:)`, the number on the slip stapled to the bag. That is how the street knows whose lunch it is.
+When the buzz comes, the customer goes to the window and holds up the buzzer. The street writes the number down. A clerk at the window takes the buzzers in order.
+
+```swift
+case .pickup(let number):
+    atWindow.append(number)
+```
+
+```swift
+/// The clerk at the window takes the next buzzer and hands over the bag.
+@Fair(.strong) @Action mutating func handOver() throws {
+    try #when(!atWindow.isEmpty)
+    try deli.pickup(atWindow[0])
+    atWindow.remove(at: 0)
+}
+```
+
+Why the line at the window? Why not hand the bag over the moment the customer walks up? Because the deli can say no, and by then the customer has already walked up. A step that changes something and then says no would leave the change behind, so SwiftTLA won’t compile one. Every no comes first, before anything moves. The clerk checks, then hands over.
+
+Notice `@Fair(.strong)`. Plain `@Fair` is a promise about someone who is ready and stays ready: sooner or later they act. The clerk is never ready for long. Whenever a customer has something to do, such as leave, the customer goes first, and the clerk waits. With plain `@Fair` the checker found a lunch where someone stands at the window forever while a second customer walks in, hears “86,” and walks out, over and over. Each time, the clerk was ready, then not ready, then ready again. Strong fairness is the promise we actually mean: a clerk who keeps getting the chance serves the next buzzer.
+
+The deli is Chapter 3’s, with two changes. `pickup` has lost its `@Fair(.each)`, because the window clerk drives it now. And the sandwich comes out with its number, `.sandwich(number:item:)`, the number on the slip stapled to the bag. That is how the street knows whose lunch it is.
 
 ## However many walk in
 
@@ -144,9 +164,9 @@ Checked
   Bounded: 2 customers at once
 ...
 Reached
-  Distinct states: 14986
-  Transitions: 38838
-  Depth: 41
+  Distinct states: 18362
+  Transitions: 46638
+  Depth: 43
 ```
 
 `everyBuzzerComesBack` held. In Chapter 3 it held because we promised that people come back. Here it holds because of what people do.
@@ -163,17 +183,17 @@ We also asked whether anyone can walk out with nothing.
 }
 ```
 
-They can. [Here is how](Reports/04/street.txt), in seventeen steps. Two people walk in and each order a Reuben. That takes both portions, and the kitchen phones the van. The first person eats and leaves. Then someone new walks in, under the same id, before the van arrives.
+They can. [Here is how](Reports/04/street.txt), in eighteen steps. Two people walk in and each order a Reuben. That takes both portions, and the kitchen phones the van. The first person eats and leaves. Then someone new walks in, under the same id, before the van arrives.
 
 ```text
-  14. self.walkIn(id: Customer1, wants: reuben, attention: 0) (Chapter04/Customer.swift:146:5): customers[Customer1].ate: [], customers[Customer1].attention: 0, customers[Customer1].daydream: 0, customers[Customer1].inHand: [], customers[Customer1].visit: inLine, customers[Customer1].wants: [reuben], self.line: [] → [Place(id: Customer1, wants: reuben)]
+  15. self.walkIn(id: Customer1, wants: reuben, attention: 0) (Chapter04/Customer.swift:148:5): customers[Customer1].ate: [], customers[Customer1].attention: 0, customers[Customer1].daydream: 0, customers[Customer1].inHand: [], customers[Customer1].visit: inLine, customers[Customer1].wants: [reuben], self.line: [] → [Place(id: Customer1, wants: reuben)]
 ```
 
 Three steps later the kitchen says “86,” and the new customer is `done` with nothing in `ate`.
 
 This is not a bug. The kitchen ran out, and saying so was Chapter 3’s fix. But it is worth knowing it can happen, and to whom.
 
-Now [run a lunch hour in the app](Sources/04/Service.swift). Ten people walk in at once, each wanting a Reuben, each with a random attention span. The app calls `nextPlease` until all ten have been called. Here is [what happened](Reports/04/lunch.txt).
+Now [run a lunch hour in the app](Sources/04/Service.swift). Ten people walk in at once, each wanting a Reuben, each with a random attention span. The app plays cashier and clerk, calling `nextPlease` and `handOver` until every one of the ten has eaten or heard “86.” Here is [what happened](Reports/04/lunch.txt).
 
 ```text
 Ten customers: 10 ate a Reuben, 0 heard "86"
