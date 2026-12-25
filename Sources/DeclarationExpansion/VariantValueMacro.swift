@@ -10,8 +10,7 @@ import SwiftTLA
 ///
 /// The members are written from the declaration alone. A payload's type is read from the case's own constructor,
 /// through a generic function, because the extension is written outside the model and cannot name the model's other
-/// nested types. Equality and hashing stay Swift's synthesized ones (the type declares `Hashable`), which are
-/// structural: two values are equal exactly when their tagged records are.
+/// nested types. Equality and hashing are written case by case, as Swift would synthesize them (`identity`).
 public protocol VariantValueExpansion: ExtensionMacro, MemberMacro {}
 
 extension VariantValueExpansion {
@@ -115,8 +114,44 @@ extension VariantValueExpansion {
                 default: return nil
                 }
             }
+            \(raw: identity(tagged.map(\.0), access: access))
         }
         """)]
+    }
+
+    /// Equality and hashing case by case and payload by payload, as Swift would synthesize them. Written here, they win
+    /// over any default a protocol brings (`RawRepresentable` compares raw values), so two values are equal exactly
+    /// when their tagged records are.
+    static func identity(_ elements: [EnumCaseElementSyntax], access: String) -> String {
+        func pattern(_ element: EnumCaseElementSyntax, _ prefix: String) -> String {
+            let count = element.parameterClause?.parameters.count ?? 0
+            let bound = (0..<count).map { "let \(prefix)\($0)" }.joined(separator: ", ")
+            return "." + element.name.text + (count == 0 ? "" : "(\(bound))")
+        }
+        let equal = elements.map { element in
+            let count = element.parameterClause?.parameters.count ?? 0
+            let same = count == 0 ? "true" : (0..<count).map { "l\($0) == r\($0)" }.joined(separator: " && ")
+            return "case (\(pattern(element, "l")), \(pattern(element, "r"))): \(same)"
+        }
+        let hash = elements.enumerated().map { index, element in
+            let count = element.parameterClause?.parameters.count ?? 0
+            let combine = (0..<count).map { "hasher.combine(p\($0))" }
+            return "case \(pattern(element, "p")):\n" + (["hasher.combine(\(index))"] + combine).joined(separator: "\n")
+        }
+        // A `default` that can never run is a warning, and some builds treat warnings as errors.
+        let otherwise = elements.count > 1 ? "\ndefault: false" : ""
+        return """
+        \(access)static func == (lhs: Self, rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
+            switch (lhs, rhs) {
+            \(equal.joined(separator: "\n"))\(otherwise)
+            }
+        }
+        \(access)func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
+            switch self {
+            \(hash.joined(separator: "\n"))
+            }
+        }
+        """
     }
 
     static func labels(_ parameters: [EnumCaseParameterSyntax]) -> [String] {

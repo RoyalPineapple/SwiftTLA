@@ -25,7 +25,7 @@ stamp ==
 
 send ==
     /\ shelf.full /\ shelf.parcel.stamps = needed
-    /\ LET __write == [shelf EXCEPT !.full = FALSE] IN shelf' = [__write EXCEPT !.parcel = [__write.parcel EXCEPT !.stamps = 0]] /\ sent' = sent \union {shelf.parcel}
+    /\ \E __write \in {[shelf EXCEPT !.full = FALSE]} : shelf' = [__write EXCEPT !.parcel = [__write.parcel EXCEPT !.stamps = 0]] /\ sent' = sent \union {shelf.parcel}
 
 Next ==
     \/ \E size \in {small, large} : place(size)

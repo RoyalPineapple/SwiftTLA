@@ -18,6 +18,13 @@ struct ServiceCallTests {
         func charge(_ cents: Int) async -> ServicePayment.Receipt { .declined }
     }
 
+    @Test("A request answered inside an if arm, followed by another if, checks as TLC does: 4 states")
+    func requestInAnArmBeforeAnotherIf() async throws {
+        let report = try await #check(ShelfVisit.self)
+        #expect(report.outcome == .held, "\(report)")
+        #expect(report.distinctStates == 4, "\(report)")
+    }
+
     @Test("A check tries every answer a service call allows")
     func checkTriesEveryAnswer() async throws {
         let report = try await #check(ServicePayment.self)
