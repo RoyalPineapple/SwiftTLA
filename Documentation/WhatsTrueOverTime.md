@@ -123,6 +123,7 @@ Trace
   1. pay: nextTicket: 0 → 1  ← the cycle starts here
   2. the state stays: no field changed
   From state 1 on, nothing happens: the state stays as it is forever.
+  `serve` stays possible here and is never taken. If it is sure to happen, mark it `@Fair`.
 ```
 
 One customer pays, and the deli just sits there. A customer is waiting and there’s a sandwich to give, but nothing makes anyone call `serve()`. An action is an input: it runs when the outside world sends it, and nobody has promised to.

@@ -7,23 +7,28 @@ import SwiftTLAMacros
 @TLAName("DieHardestParallel") @TLAModel
 package struct DieHardestParallelModel {
     @TLAName("Capacities")
-    package let capacities: [TotalMap<String, Int>]
+    package let capacities: [TotalMap<Jug, Int>]
     @TLAName("Goal") package let goal: Int
     @TLAName("Freeze") package let freeze: Bool
+
+    /// The jugs of the port's configurations, spelled as upstream's strings.
+    package enum Jug: String, CaseIterable, Sendable {
+        case j1, j2
+    }
 
     enum JugOperation: CaseIterable {
         case fill, empty, pour
     }
 
-    private(set) package var c1: TotalMap<String, Int>
-    private(set) package var c2: TotalMap<String, Int>
+    private(set) package var c1: TotalMap<Jug, Int>
+    private(set) package var c2: TotalMap<Jug, Int>
     private(set) package var s1: Int = 0
     private(set) package var s2: Int = 0
 
-    var firstCapacities: TotalMap<String, Int> { capacities[0] }
-    var secondCapacities: TotalMap<String, Int> { capacities[1] }
+    var firstCapacities: TotalMap<Jug, Int> { capacities[0] }
+    var secondCapacities: TotalMap<Jug, Int> { capacities[1] }
 
-    init(capacities: [TotalMap<String, Int>], goal: Int, freeze: Bool) {
+    init(capacities: [TotalMap<Jug, Int>], goal: Int, freeze: Bool) {
         self.capacities = capacities
         self.goal = goal
         self.freeze = freeze
@@ -54,13 +59,13 @@ package struct DieHardestParallelModel {
 
     /// Fill or empty `jug`, or pour it into `destination`, another jug.
     struct Move: Hashable, Sendable {
-        let jug: String
+        let jug: Jug
         let operation: JugOperation
-        let destination: String
+        let destination: Jug
     }
 
     /// Every move on jugs of these capacities. Filling and emptying name their own jug as the destination.
-    private static func moves(_ capacities: TotalMap<String, Int>) -> Set<Move> {
+    private static func moves(_ capacities: TotalMap<Jug, Int>) -> Set<Move> {
         let names = Set(capacities.keys)
         return Set(names.flatMap { jug in
             Set([Move(jug: jug, operation: .fill, destination: jug), Move(jug: jug, operation: .empty, destination: jug)])
@@ -69,7 +74,7 @@ package struct DieHardestParallelModel {
     }
 
     /// The jugs after `move`. A pour stops when its jug is empty or its destination full.
-    private static func jugs(_ jugs: TotalMap<String, Int>, after move: Move, capacities: TotalMap<String, Int>) -> TotalMap<String, Int> {
+    private static func jugs(_ jugs: TotalMap<Jug, Int>, after move: Move, capacities: TotalMap<Jug, Int>) -> TotalMap<Jug, Int> {
         let poured = min(jugs[move.jug], capacities[move.destination] - jugs[move.destination])
         return TotalMap(keys: capacities.keys) { name in
             move.operation == .fill ? (name == move.jug ? capacities[name] : jugs[name])

@@ -8,25 +8,25 @@ import UpstreamPorts
 @Suite(PublishedPortsScope())
 struct SpanningTreeCorpusConfigurationTests {
     @Test func graphInputsObeyThePublishedAssumptions() throws {
-        func accepts(root: String = "west", bound: Int = 2,
-                     edges: Set<Set<String>> = [["east", "west"]]) throws -> Bool {
+        func accepts(root: APSpanTreeModel.Node = .west, bound: Int = 2,
+                     edges: Set<Set<APSpanTreeModel.Node>> = [[.east, .west]]) throws -> Bool {
             let machine = try APSpanTreeModel.Machine.makeMachine(configuration: .init(
-                nodes: ["east", "west"], root: root, maxCardinality: bound, edges: edges))
+                nodes: [.east, .west], root: root, maxCardinality: bound, edges: edges))
             return try machine.assumptionsHold()
         }
 
         #expect(try accepts())
-        #expect(try !accepts(root: "north"))
+        #expect(try !accepts(root: .n1))
         #expect(try !accepts(bound: 1))
-        #expect(try !accepts(edges: [["west"]]))
-        #expect(try !accepts(edges: [["west", "north"]]))
+        #expect(try !accepts(edges: [[.west]]))
+        #expect(try !accepts(edges: [[.west, .n1]]))
     }
 
     @Test func relaxationKeepsEveryShorterDistance() throws {
         let graph = try APSpanTreeChecks.upstream.request.explore(maximumStates: 10)
         let distances = graph.transitions.keys.map { snapshot in
             let distance = snapshot.state.distanceFromRoot
-            return [distance["n1_OF_NODE"], distance["n2_OF_NODE"], distance["n3_OF_NODE"]]
+            return [distance[.n1], distance[.n2], distance[.n3]]
         }
         #expect(Set(distances) == [[0, 3, 3], [0, 2, 3], [0, 1, 3], [0, 1, 2]])
         #expect(graph.transitions.values.flatMap { $0 }.count == 4)

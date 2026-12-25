@@ -6,20 +6,25 @@ import SwiftTLAMacros
 
 @TLAModel
 package struct DieHardestModel {
-    @TLAName("Capacities") package let capacities: [TotalMap<String, Int>]
+    @TLAName("Capacities") package let capacities: [TotalMap<Jug, Int>]
     @TLAName("Goal") package let goal: Int
     static let copies = 1...2
+
+    /// The jugs of the published configuration, spelled as upstream's strings.
+    package enum Jug: String, CaseIterable, Sendable {
+        case j1, j2, j3
+    }
 
     enum JugOperation: CaseIterable {
         case fill, empty, pour
     }
 
-    private(set) package var c1: TotalMap<String, Int>
-    private(set) package var c2: TotalMap<String, Int>
+    private(set) package var c1: TotalMap<Jug, Int>
+    private(set) package var c2: TotalMap<Jug, Int>
     private(set) package var s1: Int = 0
     private(set) package var s2: Int = 0
 
-    init(capacities: [TotalMap<String, Int>], goal: Int) {
+    init(capacities: [TotalMap<Jug, Int>], goal: Int) {
         self.capacities = capacities
         self.goal = goal
         c1 = TotalMap(keys: capacities[0].keys, repeating: 0)

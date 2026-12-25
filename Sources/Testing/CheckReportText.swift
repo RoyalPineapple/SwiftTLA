@@ -142,6 +142,11 @@ enum CheckReportText {
             result.append(stays
                 ? "From state \(start) on, nothing happens: the state stays as it is forever."
                 : "The last step returns to state \(start); steps \(start + 1) to \(trace.steps.count - 1) repeat forever.")
+            result += trace.alwaysPossible.map {
+                "`\($0)` stays possible here and is never taken. If it is sure to happen, mark it `@Fair`."
+            } + trace.repeatedlyPossible.map {
+                "`\($0)` is possible again and again here and is never taken. If it is sure to happen, mark it `@Fair(.strong)`."
+            }
         }
         return result
     }
