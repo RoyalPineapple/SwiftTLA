@@ -85,9 +85,13 @@ enum ShapeFiles {
     static let refused = tests.appendingPathComponent("Refused")
     static let golden = tests.deletingLastPathComponent().appendingPathComponent("Fixtures/CompositionShapes")
 
+    /// TLC's graphs of shapes whose export the gate on this line refuses, recorded where the gate reads them (3fe0d81a,
+    /// "Let the gate read copies that hold members"). Each moves to `golden` when that gate lands.
+    static let fromGate = tests.deletingLastPathComponent().appendingPathComponent("Fixtures/CompositionShapesFromGate")
+
     /// TLC's graph of the shape's export, without TLC's stutter at a finished state. Nil when the gate refuses it.
-    static func golden(_ name: String) throws -> Set<String>? {
-        let file = golden.appendingPathComponent(name + ".graph")
+    static func golden(_ name: String, in folder: URL = golden) throws -> Set<String>? {
+        let file = folder.appendingPathComponent(name + ".graph")
         guard FileManager.default.fileExists(atPath: file.path) else { return nil }
         return Set(try String(contentsOf: file, encoding: .utf8).split(separator: "\n").map(String.init))
     }

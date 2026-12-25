@@ -54,6 +54,10 @@ struct LinkedMessage: Hashable {
 
     /// The message for copy `receiver`.
     func delivered(to receiver: Int) -> LinkedMessage { LinkedMessage(to: receiver, input) }
+
+    /// The mailbox the message goes to: its receiver's inbox, or nil for a copy's, which the composer finds by the
+    /// copy the message names.
+    var box: Int? { copy == nil ? LinkedBox.inbox(of: receiver).index : nil }
 }
 
 /// Where a link leads: out of the system, to one mailbox, or to the inbox of the copy each message names.
@@ -379,6 +383,7 @@ struct LinkedComposition {
             next.queues[inbox].append(message.delivered(to: copy))
         }
         startCopies(of: member, in: &next)
+        dropOwnedCopies(of: member, in: &next)
         // A member whose owned members send on their own links: every mailbox it put to takes what it sent, by the
         // same rule.
         if self.member(member).sendsUncounted {
@@ -448,8 +453,20 @@ struct LinkedComposition {
             ], into: &result, within: linked.within[...])
         }
         for (number, family) in families.enumerated() where family.holder == member {
-            // Each copy's record and mailboxes, as functions of its id over the copies the holder holds now.
             let held = copies.held(of: number, in: state)
+            if family.owned {
+                // Each owned copy's own member, with its mailboxes, in the copy's record.
+                for (stored, copy) in held {
+                    guard let link = stored.base as? LinkedOwnedCopyLink else { continue }
+                    Self.insert([
+                        .init(link.role, .record(TLARecord(fields(of: copy, in: state)))),
+                        .init(link.role + "_inbox", queue(.inbox(of: copy))),
+                        .init(link.role + "_outbox", queue(.outbox(of: copy)))
+                    ], into: &result, within: family.within[...], copy: family.formalID(stored))
+                }
+                continue
+            }
+            // Each copy's record and mailboxes, as functions of its id over the copies the holder holds now.
             func function(_ value: (Int) -> TLAValue) -> TLAValue {
                 held.isEmpty ? .tuple([]) : .function(Dictionary(uniqueKeysWithValues: held.map { (family.formalID($0.id), value($0.copy)) }))
             }
@@ -462,14 +479,28 @@ struct LinkedComposition {
         return result
     }
 
-    /// Adds `added` to `fields`, or to the record of the owned member `within` names, level by level.
-    private static func insert(_ added: [TLARecord.Field], into fields: inout [TLARecord.Field], within: ArraySlice<String>) {
+    /// Adds `added` to `fields`, or to the record of the owned member `within` names, level by level. With `copy`, the
+    /// last of `within` names a dictionary of owned copies, a function from each copy's id, and `added` goes in the
+    /// record of the copy `copy`.
+    private static func insert(_ added: [TLARecord.Field], into fields: inout [TLARecord.Field], within: ArraySlice<String>,
+                               copy: TLAValue? = nil) {
         guard let owned = within.first else { return fields.append(contentsOf: added) }
-        guard let at = fields.firstIndex(where: { $0.name == owned }), case .record(let record) = fields[at].value else {
+        guard let at = fields.firstIndex(where: { $0.name == owned }) else {
+            preconditionFailure("An owned member's formal value is a field of its holder's.")
+        }
+        if let copy, within.count == 1 {
+            guard case .function(var copies) = fields[at].value, case .record(let record)? = copies[copy] else {
+                preconditionFailure("Owned copies are a function from each copy's id to its record.")
+            }
+            copies[copy] = .record(TLARecord(record.fields + added))
+            fields[at] = .init(owned, .function(copies))
+            return
+        }
+        guard case .record(let record) = fields[at].value else {
             preconditionFailure("An owned member's formal value is a record field of its holder's.")
         }
         var inner = record.fields
-        insert(added, into: &inner, within: within.dropFirst())
+        insert(added, into: &inner, within: within.dropFirst(), copy: copy)
         fields[at] = .init(owned, .record(TLARecord(inner)))
     }
 }

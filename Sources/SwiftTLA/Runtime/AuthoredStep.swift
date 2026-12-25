@@ -32,6 +32,15 @@ public func _authoredStep(_ step: Void) throws {}
 struct _AuthoredRequest: Sendable {
     let requester: Int
     let output: TransitionEffectObservation
+    /// The id of the owned copy that sent the request through a door of its own, when it was sent from inside a
+    /// dictionary of owned copies (`_endOwnedCopiesAccess`): a `MemberID` of the copy's model.
+    var copy: AnyHashable?
+
+    init(requester: Int, output: TransitionEffectObservation, copy: AnyHashable? = nil) {
+        self.requester = requester
+        self.output = output
+        self.copy = copy
+    }
 }
 
 /// The requests the author's method made through `effects` during one run, in order.
@@ -49,6 +58,31 @@ final class _AuthoredEffectLog: Sendable {
     }
 
     func append(_ request: _AuthoredRequest) { pending.withLock { $0.append(request) } }
+
+    /// The accesses to dictionaries of owned copies that are open, innermost last (`_beginOwnedCopiesAccess`).
+    private let accesses = Locked<[_OwnedCopiesAccess]>([])
+
+    func open(_ access: _OwnedCopiesAccess) { accesses.withLock { $0.append(access) } }
+
+    /// Closes the innermost open access to a dictionary of copies of `model`, and any left open inside it by an access
+    /// that threw.
+    func close(_ model: ObjectIdentifier) -> _OwnedCopiesAccess? {
+        accesses.withLock { open in
+            guard let at = open.lastIndex(where: { $0.model == model }) else { return nil }
+            defer { open.removeSubrange(at...) }
+            return open[at]
+        }
+    }
+
+    /// Names `copy` as the sender of each door message since the log held `start` requests that names none yet.
+    func attribute(since start: Int, to copy: (_AuthoredRequest) -> AnyHashable?) {
+        pending.withLock { requests in
+            for index in requests.indices.dropFirst(start)
+            where requests[index].copy == nil && LinkedDoorSend.isDoorMessage(requests[index].output) {
+                requests[index].copy = copy(requests[index])
+            }
+        }
+    }
 
     var count: Int { pending.withLock { $0.count } }
 

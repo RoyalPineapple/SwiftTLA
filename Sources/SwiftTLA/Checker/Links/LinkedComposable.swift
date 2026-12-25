@@ -98,12 +98,18 @@ public struct _LinkWiring<Holder: _LinkedComposable> {
         let asks: (Holder._Said) -> (message: AnyHashable, address: LinkedReturnAddress)?
         /// What the holder's owned member sent on this link through its door (`$m.send`), as the member's message.
         let door: (TransitionEffectObservation) -> AnyHashable
+        /// For a link to a member that declares no links or owned members of its own, and awaits nothing: the member
+        /// alone, as each owned copy of a model declares its own (`owned(_:role:access:)` for copies).
+        var alone: LinkedAlone?
     }
 
     /// An owned member that declares links of its own: adds them, held by the holder whose number it is given, and
     /// returns how the holder's value takes what they carry. Nil when the composer cannot read them yet.
     struct Owned {
-        let add: (_ composition: inout LinkedComposition, _ holder: Int, _ unread: inout [String]) -> LinkedOwnedLinks<Holder>?
+        /// `read` gives the holder's value from the value of the composer's member that holds it: the holder itself, or
+        /// a model that owns it, at any depth.
+        let add: (_ composition: inout LinkedComposition, _ holder: Int, _ read: @escaping (AnyHashable) -> Holder,
+                  _ unread: inout [String]) -> [LinkedOwnedLinks<Holder>]?
     }
     var owned: [Owned] = []
 
@@ -134,7 +140,11 @@ public struct _LinkWiring<Holder: _LinkedComposable> {
             carries: { said in
                 carries(said).map(Member._linkedInput).map { AnyHashable(LinkedKeyed($0, key: Member._linkedKey($0))) }
             },
-            asks: Self.asking(Member.self, asks), door: Self.door(Member.self)))
+            asks: Self.asking(Member.self, asks), door: Self.door(Member.self),
+            alone: LinkedAlone(member, role: role, capacity: capacity, handler: handler) { output in
+                let input = delivers(output)
+                return AnyHashable(LinkedKeyed(input, key: Holder._linkedKey(input)))
+            }))
     }
 
     /// A message sent through a door to a `Member`, as the member's message.
@@ -194,16 +204,16 @@ public struct _LinkWiring<Holder: _LinkedComposable> {
         var wiring = _LinkWiring<Member>()
         member._compose(&wiring)
         guard !(wiring.links.isEmpty && wiring.owned.isEmpty && wiring.unread.isEmpty) else { return }
-        owned.append(Owned { composition, holder, unread in
-            // Awaits and owned members inside an owned member that links are not composed yet.
-            guard wiring.owned.isEmpty, Member._linkedAwaitSites.isEmpty, wiring.unread.isEmpty else {
+        owned.append(Owned { composition, holder, read, unread in
+            // Awaits inside an owned member that links are not composed yet.
+            guard Member._linkedAwaitSites.isEmpty, wiring.unread.isEmpty else {
                 unread.append(role)
                 return nil
             }
             var doors: [(role: String, message: (TransitionEffectObservation) -> LinkedMessage)] = []
             var routes: [(Member._Said) -> LinkedMessage?] = []
             let outer = composition.within
-            composition.within = [role]
+            composition.within = outer + [role]
             defer { composition.within = outer }
             // The member each link reaches, by role: the owned member gives a member only links it declared before it.
             var reached: [String: Int] = [:]
@@ -225,7 +235,21 @@ public struct _LinkWiring<Holder: _LinkedComposable> {
                 doors.append((link.role, { LinkedMessage(to: linked, link.door($0)) }))
                 routes.append { said in link.carries(said).map { LinkedMessage(to: linked, $0) } }
             }
-            return LinkedOwnedLinks(
+            // The member's own owned members that link, read and taken through the member inside the holder.
+            let inside: (AnyHashable) -> Member = { value in
+                var holder = read(value)
+                var found: Member?
+                access(&holder) { found = $0 }
+                guard let found else { preconditionFailure("An owned member is always there.") }
+                return found
+            }
+            var lifted: [LinkedOwnedLinks<Holder>] = []
+            for nested in wiring.owned {
+                guard let links = nested.add(&composition, holder, inside, &unread) else { return nil }
+                lifted += links.map { $0.lifted(access) }
+            }
+            guard !doors.isEmpty else { return lifted }
+            return [LinkedOwnedLinks(
                 takes: { $0.base is LinkedKeyed<Member._Input> },
                 deliver: { holder, message in
                     guard let keyed = message.base as? LinkedKeyed<Member._Input> else { return nil }
@@ -244,17 +268,43 @@ public struct _LinkWiring<Holder: _LinkedComposable> {
                     }
                     return sent
                 },
-                door: { request in
-                    let name = request.baseName
-                    return doors.first { LinkedDoorSend.effectName($0.role) == name }.map { $0.message(request) }
+                door: { request, _ in
+                    // A copy's door message is its copy's (`owned(_:role:access:)` for copies).
+                    guard request.copy == nil else { return nil }
+                    let name = request.output.baseName
+                    return doors.first { LinkedDoorSend.effectName($0.role) == name }.map { $0.message(request.output) }
                 },
                 formal: { Member._linkedFormal(LinkedOwnedLinks<Holder>.input($0) as Member._Input) },
-                name: { Member._linkedName(LinkedOwnedLinks<Holder>.input($0) as Member._Input) })
+                name: { Member._linkedName(LinkedOwnedLinks<Holder>.input($0) as Member._Input) })] + lifted
         })
     }
 
-    /// Owned copies of a model the composer can read: the holder lists each copy's turns itself.
-    public mutating func owned<Member: _LinkedComposable>(_: [MemberID<Member>: Member], role _: String) {}
+    /// `@Owned` copies, `role`, of a model the composer can read: the holder lists each copy's turns itself. `access`
+    /// runs a body on the dictionary inside the holder, through its property, so what a copy says reaches the holder's
+    /// `@Outputs(of:)` method with the copy's id.
+    ///
+    /// A copy that declares links to members of its own has its own of each: the composer adds each copy's member,
+    /// keyed by the copy's id and the link's role, from the step that inserts the copy (`LinkedCopyFamily.owned`), and
+    /// the export writes it and its mailboxes in the copy's record. What a copy sends through its doors in a step of
+    /// the holder names the copy (`_endOwnedCopiesAccess`); what its member says goes back to the copy inside the holder.
+    public mutating func owned<Member: _LinkedComposable>(
+        _: [MemberID<Member>: Member], role: String,
+        access: @escaping (inout Holder, (inout [MemberID<Member>: Member]) -> Void) -> Void
+    ) {
+        owned.append(Owned { composition, holder, read, _ in
+            [composition.ownedCopies(Member.self, role: role, holder: holder) { value in
+                var holder = read(value)
+                var copies: [MemberID<Member>: Member] = [:]
+                access(&holder) { copies = $0 }
+                return copies
+            } access: { holder, id, body in
+                access(&holder) { copies in
+                    guard copies[id] != nil else { return }
+                    body(&copies[id]!)
+                }
+            }]
+        })
+    }
 
     /// An `@Owned` member the composer cannot read yet.
     public mutating func owned<Member>(_: Member, role: String, access _: @escaping (inout Holder, (inout Member) -> Void) -> Void) {
@@ -469,8 +519,12 @@ extension LinkedComposition {
             })
         }
         for member in wiring.owned {
-            guard let links = member.add(&self, number, &unread) else { continue }
-            owned.append(links)
+            let read: (AnyHashable) -> Model = { value in
+                guard let keyed = value.base as? LinkedKeyed<Model> else { preconditionFailure("A member's value is of its own type.") }
+                return keyed.value
+            }
+            guard let links = member.add(&self, number, read, &unread) else { continue }
+            owned += links
         }
         members[number] = member(ports)
         return number
@@ -525,11 +579,12 @@ extension LinkedMember {
             let ran = _AuthoredEffectLog.$current.withValue(log) { step(&model) }
             if let error = log.takeFailure() { _failInPlaceStep(error) }
             guard ran else { return nil }
+            let after = model
             return log.takeRequests().map { request in
-                guard let message = owned.lazy.compactMap({ $0.door(request.output) }).first else {
+                guard let message = owned.lazy.compactMap({ $0.door(request, after) }).first else {
                     preconditionFailure("An owned member sends only on its own links.")
                 }
-                return (LinkedBox.inbox(of: message.receiver).index, message)
+                return (message.box, message)
             }
         }
         /// The most a message's step sends: an awaited request's answer is one more message in the outbox.
@@ -559,7 +614,7 @@ extension LinkedMember {
                 // The holder's own outputs, said by its `@Outputs(of:)` method for the owned member, are counted
                 // when they are made.
                 let taken = taken(&model, most: LinkSlots(Array(repeating: .max, count: ports.count)))
-                return (taken.value, taken.said + sent.map { (LinkedBox.inbox(of: $0.receiver).index, $0) })
+                return (taken.value, taken.said + sent.map { ($0.box, $0) })
             }
             let input = input(message)
             guard let request = message.base as? LinkedRequest else {
@@ -590,8 +645,9 @@ struct LinkedOwnedLinks<Holder> {
     let takes: (AnyHashable) -> Bool
     /// Takes such a message inside the holder's value: what the member then sent on its links, or nil when it refused.
     let deliver: (inout Holder, AnyHashable) -> [LinkedMessage]?
-    /// A message the owned member sent through a door on one of its links in a step of the holder; nil for another's.
-    let door: (TransitionEffectObservation) -> LinkedMessage?
+    /// A message the owned member sent through a door on one of its links in a step of the holder, which left the
+    /// holder as given; nil for another's.
+    let door: (_AuthoredRequest, Holder) -> LinkedMessage?
     /// A message for the owned member, as the export writes it in a mailbox, and its step's name.
     let formal: (AnyHashable) -> TLAValue
     let name: (AnyHashable) -> String
@@ -599,6 +655,24 @@ struct LinkedOwnedLinks<Holder> {
     static func input<Input>(_ message: AnyHashable) -> Input {
         guard let keyed = message.base as? LinkedKeyed<Input> else { preconditionFailure("A message is routed to a member of another type.") }
         return keyed.value
+    }
+
+    /// The same links, of an owned member that `Outer` owns as `access` reaches it.
+    func lifted<Outer>(_ access: @escaping (inout Outer, (inout Holder) -> Void) -> Void) -> LinkedOwnedLinks<Outer> {
+        LinkedOwnedLinks<Outer>(
+            takes: takes,
+            deliver: { outer, message in
+                var sent: [LinkedMessage]?
+                access(&outer) { sent = deliver(&$0, message) }
+                return sent
+            },
+            door: { request, outer in
+                var outer = outer
+                var found: LinkedMessage?
+                access(&outer) { found = door(request, $0) }
+                return found
+            },
+            formal: formal, name: name)
     }
 }
 

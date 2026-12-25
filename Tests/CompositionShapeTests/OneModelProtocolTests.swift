@@ -31,6 +31,15 @@ struct OneModelProtocolTests {
         .init(WO_OC_PON._SwiftTLASystem.self, "WO_OC_PON", { WO_OC_PON() }, copies: ["p.ms": 2], inPlace: true, sibling: "WO_OC_PNN"),
         .init(WL_OC_NON._SwiftTLASystem.self, "WL_OC_NON", { WL_OC_NON() }, copies: ["p.ms": 2], inPlace: true, sibling: "WL_OC_NNN"),
         .init(WL_OC_PON._SwiftTLASystem.self, "WL_OC_PON", { WL_OC_PON() }, copies: ["p.ms": 2], inPlace: true, sibling: "WL_OC_PNN"),
+        // Copies that hold a linked member of their own: each copy's member, with its mailboxes, is in the copy's
+        // record. The gate on this line refuses their export; TLC's graphs of them, recorded where the gate reads them
+        // (3fe0d81a, "Let the gate read copies that hold members"), wait in `ShapeFiles.fromGate`.
+        .init(T_OC_NLN._SwiftTLASystem.self, "T_OC_NLN", { T_OC_NLN() }, copies: ["ms": 2], inPlace: true, fromGate: true),
+        .init(T_OC_PLN._SwiftTLASystem.self, "T_OC_PLN", { T_OC_PLN() }, copies: ["ms": 2], inPlace: true, fromGate: true),
+        .init(WO_OC_NLN._SwiftTLASystem.self, "WO_OC_NLN", { WO_OC_NLN() }, copies: ["p.ms": 2], inPlace: true, fromGate: true),
+        .init(WO_OC_PLN._SwiftTLASystem.self, "WO_OC_PLN", { WO_OC_PLN() }, copies: ["p.ms": 2], inPlace: true, fromGate: true),
+        .init(WL_OC_NLN._SwiftTLASystem.self, "WL_OC_NLN", { WL_OC_NLN() }, copies: ["p.ms": 2], inPlace: true, fromGate: true),
+        .init(WL_OC_PLN._SwiftTLASystem.self, "WL_OC_PLN", { WL_OC_PLN() }, copies: ["p.ms": 2], inPlace: true, fromGate: true),
         // Holders of one linked member. Not yet: a member that holds an owned member and a given link (NOS, POS,
         // POA), or that awaits its given link's answer (PNA, PLA).
         .init(T_L1_NNN._SwiftTLASystem.self, "T_L1_NNN"),
@@ -84,6 +93,15 @@ struct OneModelProtocolTests {
                 """)
             return
         }
+        if shape.fromGate {
+            #expect(try ShapeFiles.golden(shape.name) == nil, "TLC has a graph of \(shape.name) now: compare with it")
+            let expected = try #require(try ShapeFiles.golden(shape.name, in: ShapeFiles.fromGate).map(ShapeGraph.init(held:)))
+            #expect(found.isIsomorphic(to: expected), """
+                \(shape.name): Swift \(found.states.count) states, \(found.edgeCount) edges; \
+                TLC (gate 3fe0d81a) \(expected.states.count) states, \(expected.edgeCount) edges
+                """)
+            return
+        }
         let expected = try #require(try ShapeFiles.golden(shape.name).map(ShapeGraph.init(held:)))
         #expect(found.isIsomorphic(to: expected), """
             \(shape.name): Swift \(found.states.count) states, \(found.edgeCount) edges; \
@@ -99,15 +117,19 @@ struct OwnedShape: Sendable, CustomTestStringConvertible {
     let graph: @Sendable () throws -> ShapeGraph
     /// For a shape TLC has no graph of, the shape whose TLC graph it must have by hand, without its own extra fields.
     let sibling: String?
+    /// Whether TLC's graph of the shape was recorded where the gate reads it, not on this line (`ShapeFiles.fromGate`).
+    let fromGate: Bool
     var testDescription: String { name }
 
     init<Spec: SystemSpecification>(_: Spec.Type, _ name: String, _ start: (@Sendable () -> Spec.Model)? = nil,
-                                    copies: [String: Int] = [:], inPlace: Bool = false, sibling: String? = nil)
+                                    copies: [String: Int] = [:], inPlace: Bool = false, sibling: String? = nil,
+                                    fromGate: Bool = false)
     where Spec.Model: _LinkedComposable, Spec.Model._Action == SystemMachine<Spec>.Action,
           Spec.Configuration == EmptyModelConfiguration {
         self.name = name
         self.inPlace = inPlace
         self.sibling = sibling
+        self.fromGate = fromGate
         graph = { try ComposedShape<Spec>.graph(start?(), copies: copies) }
     }
 }

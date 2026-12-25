@@ -749,9 +749,28 @@ extension SwiftBackend {
                     -> SwiftTLA.TLAValue.BooleanLiteralType? {
                     _model._swiftTLAOwnedTake(_turn)
                 }
-                """ : "")
+                """ : ownedLinkedHolderTurns(system))
         }
         """
+    }
+
+    /// Held by another model as an owned member, a holder of only linked members takes its own process's turns in place,
+    /// on its own machine loaded from the struct, each message it sends through a door going to whoever runs the step; its
+    /// links' messages are not its turns, but steps of their own (`SystemSpecification._ownedTurns`).
+    static func ownedLinkedHolderTurns(_ system: WiredSystemSyntax.System) -> String {
+        guard system.holdsOnlyLinked, system.members.allSatisfy(\.isLinked) else { return "" }
+        let process = system.own?.hasProcess == true
+        return """
+            @_documentation(visibility: internal)
+            public static func _ownedTurns(of _model: Model) -> [SwiftTLA._OwnedTurn]? {
+                \(process ? "Model.OwnMachine._heldTurns.map(SwiftTLA._OwnedTurn._own)" : "[]")
+            }
+            @_documentation(visibility: internal)
+            public static func _ownedTake(_ _turn: SwiftTLA._OwnedTurn, on _model: inout Model)
+                -> SwiftTLA.TLAValue.BooleanLiteralType? {
+                \(process ? "Model.OwnMachine._heldTake(_turn.turn, on: &_model)" : "false")
+            }
+            """
     }
 
     /// Whether the model declares its own `@Outputs` enum, so that its own part says things.
@@ -772,15 +791,19 @@ extension SwiftBackend {
     /// each output of each copy, with the copy's id.
     static func copiesTakes(_ member: WiredSystemSyntax.System.Member, handler: WiredSystemSyntax.Handler?) -> String {
         let machine = member.typeName + ".Machine", storage = "_" + member.handle
+        // In a step whose requests are logged, each message a copy sends through a door of its own names the copy
+        // (`_beginOwnedCopiesAccess`).
         let mark = """
             private mutating func _swiftTLAMarkCopies_\(member.handle)() {
                 \(storage) = SwiftTLA._systemRequestingCopies(\(storage), as: \(machine).self, base: _swiftTLAMark_\(member.handle))
+                SwiftTLA._beginOwnedCopiesAccess(\(storage), base: _swiftTLAMark_\(member.handle))
             }
             """
         guard let handler else {
             return mark + """
 
                 private mutating func _swiftTLATakeOutputs_\(member.handle)() {
+                    SwiftTLA._endOwnedCopiesAccess(\(storage))
                     for _id in \(storage).keys { SwiftTLA._dropOwnedOutputs(&\(storage)[_id]!) }
                 }
                 """
@@ -789,6 +812,7 @@ extension SwiftBackend {
         return mark + """
 
             private mutating func _swiftTLATakeOutputs_\(member.handle)() {
+                SwiftTLA._endOwnedCopiesAccess(\(storage))
                 for _id in SwiftTLA._sortedCopyIDs(\(storage).keys) {
                     guard !\(storage)[_id]!._swiftTLAOutputs._said.isEmpty else { continue }
                     let _said = \(storage)[_id]!._swiftTLAOutputs._said
