@@ -103,7 +103,7 @@ extension Gate {
                     case .branch(_, let then, let otherwise, _):
                         guard let one = writes(then), let other = writes(otherwise) else { return nil }
                         fields.formUnion(one.union(other))
-                    case .when, .assertion, .local, .pick: break
+                    case .when, .assertion, .local, .pick, .request: break
                     }
                 }
                 return fields

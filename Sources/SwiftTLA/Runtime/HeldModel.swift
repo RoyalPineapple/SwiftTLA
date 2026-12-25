@@ -32,14 +32,9 @@ public func _runOnModel<Machine: LiveMachine, Author>(
 struct _ModelRun<Model: _LinkedModel, Machine: LiveMachine> {
     var model: Model
 
-    /// The service calls of the run: the answers its process turns read, and the questions they wait on. Nil in a check.
-    let services = ServiceCalls.current
-
-    /// Whether no turn of the model can run now: each is tried on a copy. A turn tried on a copy reads an answer under
-    /// no turn's number, so it never uses the answer up.
+    /// Whether no turn of the model can run now: each is tried on a copy.
     func isQuiet(_ turns: [Model._Turn]) -> Bool {
-        services?.reading(0)
-        return !turns.contains { turn in
+        !turns.contains { turn in
             var copy = model
             return copy._take(turn)
         }
@@ -88,11 +83,8 @@ struct _ModelRun<Model: _LinkedModel, Machine: LiveMachine> {
                     machine = try last ?? store(model)
                     throw MachineRunError.stillRunning(steps: taken)
                 }
-                // A turn that awaits a service reads its answer from the run's service calls, and asks for one when
-                // none is here. Taking it uses the answer up, so the process moves on and a later call asks again.
                 for position in SystemScheduling.tryingOrder(order: order, oldestFirst: false)
-                where try taking({ services?.reading(position); return $0._take(turns[position - 1]) }) {
-                    services?.taken(position)
+                where try taking({ $0._take(turns[position - 1]) }) {
                     order = SystemScheduling.afterRunning(position, in: order)
                     taken += 1
                     committed += 1
