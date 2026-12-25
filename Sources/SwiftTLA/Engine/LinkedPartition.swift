@@ -227,7 +227,7 @@ package struct LinkedPartition {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning, SwiftTLA._HeldFields {
         public typealias State = LinkedPartition.State
         public typealias Action = LinkedPartition.Action
         public typealias Configuration = LinkedPartition.Configuration
@@ -396,6 +396,18 @@ package struct LinkedPartition {
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), snapshot.state.pc, LinkedPartition.Machine._nativeFormalVisit11)
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), snapshot.state.representatives, LinkedPartition.Machine._nativeFormalVisit17)
             return true
+        }
+        @_documentation(visibility: internal)
+        public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
+            _ left: LinkedPartition, _ right: LinkedPartition, into visitor: inout Visitor) throws {
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.blocks, right.blocks, LinkedPartition.Machine._nativeFormalVisit7)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), left.next, right.next, LinkedPartition.Machine._nativeFormalVisit7)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), left.pc, right.pc, LinkedPartition.Machine._nativeFormalVisit11)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), left.representatives, right.representatives, LinkedPartition.Machine._nativeFormalVisit17)
+            try visitor.setting(left.`observations`, right.`observations`)
+            try visitor.setting(left.`offsets`, right.`offsets`)
+            try visitor.setting(left.`labels`, right.`labels`)
+            try visitor.setting(left.`targets`, right.`targets`)
         }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
             ["Terminating": .init(file: "LinkedPartition.swift", line: 79, column: 5, endLine: 81, endColumn: 6, fileID: "SwiftTLA/LinkedPartition.swift"),
@@ -1402,12 +1414,11 @@ package struct LinkedPartition {
     }
 
     public var _linkedKey: Swift.AnyHashable {
-        Swift.AnyHashable(Machine._heldMachine(self).snapshot)
+        Swift.AnyHashable(SwiftTLA._HeldKey<Machine>(self))
     }
 
     public var _linkedFormal: SwiftTLA.TLAValue {
-        let _machine = Machine._heldMachine(self)
-        return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot))
+        SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Machine.self, self))
     }
 
     public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable {
@@ -1472,7 +1483,7 @@ package struct LinkedPartition {
         #else
         let _build = "release"
         #endif
-        return ("ccc979558a7b52c2c51af0e0730c014de3dcea65433249e2ae1ea67e2230c760", _build, [])
+        return ("240dc3aff0c5f52e472b1e01906e460eceb60b2363c78abc9a50f76eb11d1599", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

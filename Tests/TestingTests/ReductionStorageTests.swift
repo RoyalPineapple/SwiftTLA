@@ -63,7 +63,8 @@ struct ReductionStorageTests {
           .timeLimit(.minutes(1)))
     func abandonedLock() throws {
         defer { try? FileManager.default.removeItem(at: root) }
-        let storage = ReductionStorage(root: root)
+        // A short wait keeps the test quick; the wait's length is not what it checks.
+        let storage = ReductionStorage(root: root, lockWait: .milliseconds(200))
         _ = try store(Data("warm".utf8), payload)
         let lock = root.appendingPathComponent(storage.digest(key) + ".reduction.lock")
         let descriptor = open(lock.path, O_RDWR | O_CREAT | O_CLOEXEC, 0o600)

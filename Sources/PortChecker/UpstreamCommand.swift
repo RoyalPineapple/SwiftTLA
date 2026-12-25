@@ -116,7 +116,11 @@ func runUpstream(arguments: [String]) -> Never {
                     id: declaration.id, decisive: declaration.comparisonMode == .decisiveCounterexample,
                     actions: declaration.renderModel().actions, maximumStates: declaration.exploration.maximumStateLimit,
                     in: directory, spoolExecutable: validationExecutableURL())
-                print("upstream \(declaration.id): \(report.result)")
+                guard (report.notCovered ?? []) == declaration.notCoveredChecks.sorted() else {
+                    throw UpstreamTLCParityError.invalidOutcome("cached not-covered checks: \(declaration.id)")
+                }
+                let notCovered = report.notCovered.map { "; not covered: " + $0.joined(separator: ", ") } ?? ""
+                print("upstream \(declaration.id): \(report.result)\(notCovered)")
                 exit(report.result == .exact ? 0 : 2)
             }
             exit(0)
@@ -174,7 +178,7 @@ func runUpstream(arguments: [String]) -> Never {
                         expectedCFGSHA256: declaration.cfgSHA256,
                         maximumStates: declaration.exploration.maximumStateLimit,
                         decisive: declaration.comparisonMode == .decisiveCounterexample, pin: pin,
-                        referenceSupplement: supplementalJar))
+                        referenceSupplement: supplementalJar, notCovered: Set(declaration.notCoveredChecks)))
                 }
             }
             exit(0)
@@ -285,8 +289,10 @@ func runUpstream(arguments: [String]) -> Never {
                         tools: tools, pin: pin, to: output.appendingPathComponent(declaration.id),
                         spoolExecutable: validationExecutableURL(),
                         generatedOracle: generatedOracle, requireOracleMatch: generatedOracle != nil && arguments[5] == "--exact-oracle",
-                        prepared: prepared, referenceSupplement: supplementalJar)
-                    print("upstream \(declaration.id): \(report.result)")
+                        prepared: prepared, referenceSupplement: supplementalJar,
+                        notCovered: Set(declaration.notCoveredChecks))
+                    let notCovered = report.notCovered.map { "; not covered: " + $0.joined(separator: ", ") } ?? ""
+                    print("upstream \(declaration.id): \(report.result)\(notCovered)")
                     if report.result != .exact { failures += 1 }
                 }
             } catch {

@@ -14,6 +14,15 @@ public enum _LinkedHolding {
         public let role: String
         let message: TransitionEffectObservation
 
+        /// The copy the message is for, on a copies link (`$ms[id]?.send(...)`), or the copy removed.
+        public func copy<Model>(as _: MemberID<Model>.Type) -> MemberID<Model> {
+            guard let number = message.copyNumber else { preconditionFailure("A message on '\(role)' names its copy.") }
+            return MemberID(number: number)
+        }
+
+        /// Whether the message is a copy's removal (`$ms.removeValue(forKey:)`), in its place among the step's sends.
+        public var removes: Bool { message.arguments.isEmpty }
+
         /// The member's action the message carries.
         public func action<Action>(as _: Action.Type) -> Action {
             guard let action = try? LinkedDoorSend.action(message, as: Action.self) else {

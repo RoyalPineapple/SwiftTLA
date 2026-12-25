@@ -24,7 +24,7 @@ let package = Package(
     ]
 )
 
-for chapter in ["01", "02", "03"] {
+for chapter in ["01", "02", "03", "04"] {
     let menu: [Target.Dependency] = chapter == "01" ? [] : ["DeliMenu", "MenuPlugin"]
     package.targets.append(.testTarget(
         name: "Chapter" + chapter,

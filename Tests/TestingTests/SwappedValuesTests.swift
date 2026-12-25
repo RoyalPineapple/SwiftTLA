@@ -104,6 +104,20 @@ struct SwappedValuesTests {
         #expect(report.distinctStates != nil)
     }
 
+    @Test("a #choose of the least member finds the violation that a swap of the members would hide")
+    func leastMemberIsNotSwapped() async throws {
+        let report = try await #check(SwapLeastMemberTill.self, failing: \.ownerPicked)
+        #expect(report.outcome == .violated("ownerPicked"))
+        #expect(report.swappedSearches == nil)
+    }
+
+    @Test("a #choose of the least map finds the violation that a swap of its keys would hide")
+    func leastMapIsNotSwapped() async throws {
+        let report = try await #check(SwapLeastMapTill.self, failing: \.ownerLeftOut)
+        #expect(report.outcome == .violated("ownerLeftOut"))
+        #expect(report.swappedSearches == nil)
+    }
+
     @Test("free text could spell a filling, so nothing is swapped")
     func freeText() async throws {
         let report = try await #check(SwapNotingTill.self, configuration: .init(menu: [.blt, .grilledCheese]))

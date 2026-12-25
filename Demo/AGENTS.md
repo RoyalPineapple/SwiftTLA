@@ -11,7 +11,7 @@ and the authoring rules in the [root AGENTS.md](../AGENTS.md#one-way).
   `@Outputs` method for each ([Checking machines together](../Documentation/CheckingMachinesTogether.md)).
 - Use a generated machine or generated `Actor` for executable state.
 - Keep SwiftUI and Apple framework code as thin event and rendering adapters,
-  in `MacApps`. The models package (`ApplePlatformDemo`) must build and pass
+  in `MacApps`. The models package (`Models`) must build and pass
   its tests on Linux, so it imports no Apple framework.
 - Keep formal state solely in the generated machine; `@State`, delegates, view
   models, timers, and ad-hoc schedulers retain only platform state.

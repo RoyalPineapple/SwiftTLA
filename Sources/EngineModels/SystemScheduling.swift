@@ -44,7 +44,7 @@ import SwiftTLAMacros
 ///
 /// `isIdle(length:enabled:membersIdle:)` requires no waiting messages, no enabled inside steps, and idle members. A system can be quiet (no step can run) before it is idle: a receiver refuses the message at the front, which `NoUnacceptedMessage` reports.
 ///
-/// `continuesRun(taken:)` checks the limit on the number of inside steps in a single run. Reaching the limit stops the run with an error. A lone process model follows the same running rule as a system with one box.
+/// `continuesRun(taken:guarded:)` checks the guard on the number of inside steps in a single run of an application. Reaching it stops the run with an error. The library's own runs of its engine models have no guard: each model's check proves that its runs end. A lone process model follows the same running rule as a system with one box.
 ///
 /// ## Checking all orders and running one order
 ///
@@ -263,17 +263,26 @@ struct SystemScheduling {
 
     // MARK: The decisions of a running model
 
-    /// The most inside steps one run takes after its input. A model whose inside steps never stop (a process that
-    /// loops forever, two members that answer each other forever) never becomes quiet; that is a modelling error, which
-    /// the built-in idle claim is to report in a check. Until then a run that has taken this many inside steps and
-    /// could take another stops with an error instead of hanging the application.
+    /// The most inside steps an application's run takes after its input. A model whose inside steps never stop (a
+    /// process that loops forever, two members that answer each other forever) never becomes quiet. The check reports
+    /// that as a finding ("every input leads to idle"), and also a model whose longest run is longer than this, so a
+    /// model that passes its check never reaches the guard in a state the check reached. The guard is for the rest:
+    /// a run from a state the check did not reach stops with an error instead of hanging the application.
     static func maximumInsideSteps() -> Int {
         100_000
     }
 
-    /// Whether a run that has taken `taken` inside steps may take one more.
-    static func continuesRun(taken: Int) -> Bool {
-        taken < maximumInsideSteps()
+    /// Whether a run that has taken `taken` inside steps may take one more. A run that is not `guarded` (the
+    /// library's own run of an engine model, whose check proves that it ends) always may.
+    static func continuesRun(taken: Int, guarded: Bool) -> Bool {
+        !guarded || taken < maximumInsideSteps()
+    }
+
+    /// Whether a turn that ran is a step of the run: it changed the state or said something. A turn that waits (a step
+    /// that returns `.pending`) does neither; like a stuttering step in the check, it is no step, and a run that took
+    /// it would take it for ever.
+    static func isMove(changed: Bool, said: Bool) -> Bool {
+        changed || said
     }
 
     // MARK: The model's own arithmetic on queue lengths

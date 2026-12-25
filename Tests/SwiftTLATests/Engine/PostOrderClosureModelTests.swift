@@ -2,6 +2,7 @@ import Foundation
 @testable import SwiftTLA
 @testable import SwiftTLACompiler
 import Testing
+import UpstreamParity
 
 /// Runs the committed machine the product runs to its end.
 private func generatedWalk(_ successors: [[Int]], roots: [Int]) throws -> PostOrderClosure.State {
