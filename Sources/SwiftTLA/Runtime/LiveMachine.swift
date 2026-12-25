@@ -133,10 +133,23 @@ struct MachineRun<Machine: LiveMachine> {
         (machine as? any ScheduledSystem)?.layout.count ?? Machine._liveInsideStepCount
     }
 
+    /// Runs `body` as the app takes a step: choices from the run's picker, and a false `assert` stops the program.
+    private func live<Value>(_ body: () throws -> Value) rethrows -> Value {
+        try Self.live(picking: picker, body)
+    }
+
+    /// `live`, with the choices from `picker`, or every choice when it is nil.
+    private static func live<Value>(picking picker: ChoicePicker?, _ body: () throws -> Value) rethrows -> Value {
+        try _AuthoredAssertions.$live.withValue(true) {
+            // Without a picker the run takes every choice: a step that picks in place may not pick on its own.
+            try ChoicePicker.$current.withValue(picker ?? ChoicePicker.never) { try body() }
+        }
+    }
+
     /// The input `action` as one step from `machine`. When it has no outcome, the error says why.
     func input(_ action: Machine.Action, to machine: Machine) throws -> Outcome {
         let (outcomes, reason) = try RefusalReasons.collecting {
-            try ChoicePicker.$current.withValue(picker ?? ChoicePicker.never) { try machine._liveInputOutcomes(action) }
+            try live { try machine._liveInputOutcomes(action) }
         }
         return try pick(outcomes, missing: .noMatchingSuccessor(reason: reason))
     }
@@ -191,7 +204,7 @@ struct MachineRun<Machine: LiveMachine> {
             // Every outcome is asked for, with no random pick, so the pick is made among the turns that are steps:
             // a pick that is no step would end the run where another pick goes on.
             if asked[number] == nil {
-                asked[number] = try ChoicePicker.$current.withValue(ChoicePicker.never) { try Self.moves(of: machine, step: number + 1) }
+                asked[number] = try Self.live(picking: nil) { try Self.moves(of: machine, step: number + 1) }
             }
             let outcomes = asked[number]?[member] ?? []
             guard !outcomes.isEmpty else { continue }
@@ -218,7 +231,7 @@ struct MachineRun<Machine: LiveMachine> {
         var asked: [Int: [[Outcome]]] = [:]
         for number in 0..<count {
             services.reading(number + 1)
-            asked[number] = try ChoicePicker.$current.withValue(ChoicePicker.never) { try Self.moves(of: machine, step: number + 1) }
+            asked[number] = try Self.live(picking: nil) { try Self.moves(of: machine, step: number + 1) }
         }
         let counts = (0..<count).map { asked[$0]?.count ?? 0 }
         if fixed { populationCounts = counts }

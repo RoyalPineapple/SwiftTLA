@@ -209,8 +209,7 @@ struct StmtReader {
                 progress.asked = true
             case .local: break
             case .assertion:
-                // A step that runs in place runs its asserting copy (`Gate.assertionMethods`) on the struct: a false
-                // assertion stops the program there, as `assert` does.
+                // The model's `assert` stops a step in place at a false assertion, and a check records it.
                 break
             case .branch(let test, let then, let otherwise, _):
                 var inThen = progress
@@ -378,6 +377,7 @@ struct StmtReader {
             case .shadowed where mutations["assert"]?.isMutating == true: break
             case .shadowed: throw expressions.refuse(call.calledExpression, Gate.Assertion.shadowedMessage)
             case .malformed: throw expressions.refuse(call, Gate.Assertion.malformedMessage)
+            case .qualified: throw expressions.refuse(call, Gate.Assertion.qualifiedMessage)
             case .site(let condition):
                 let test = try expressions.read(condition, &scope, expecting: .bool)
                 guard test.type == .bool else { throw expressions.refuse(condition, "An assertion checks a Boolean condition.") }

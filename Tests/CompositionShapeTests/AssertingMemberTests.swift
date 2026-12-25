@@ -61,6 +61,70 @@ struct SoloFalseAsserter {
     }
 }
 
+/// The way people use `assert`: it guards the index the next line writes. Under the check, the turn runs on past a
+/// false assertion, and the write traps.
+@TLAModel
+struct GuardedWrite {
+    private(set) var slots: [Int] = [0, 0]
+    private(set) var index = 0
+
+    @Process private static func run() async throws {
+        while true { try await write() }
+    }
+
+    @Step private mutating func write() {
+        index += 1
+        assert(index < slots.count)
+        slots[index] = 1
+    }
+}
+
+/// From the soundness review: an assert in a closure of the turn, which SwiftTLA does not read as an assertion. Built
+/// without the gate's plugin, the model compiles; its second turn's closure assert is false.
+@TLAModel
+struct AssertInClosure {
+    private(set) var xs: [Int] = [0]
+
+    @Process private static func run() async throws {
+        while true { try await go() }
+    }
+
+    @Step private mutating func go() throws {
+        try #when(xs.count < 3)
+        assert(xs.count < 10)
+        xs = xs.map { v in assert(v < 1); return v + 1 } + [0]
+    }
+}
+
+/// From the soundness review: a false assert in a plain action, which has no claim of its own.
+@TLAModel
+struct AssertInAction {
+    private(set) var n = 0
+
+    @Action mutating func up() throws {
+        try #when(n < 3)
+        n += 1
+        assert(n < 3)
+    }
+}
+
+/// From the soundness review: a nested type's plain `assert` finds the model's, and SwiftTLA does not read it either.
+@TLAModel
+struct AssertInNestedType {
+    struct Box { static func f(_ value: Int) -> Int { assert(value < 2); return value } }
+    private(set) var n = 0
+
+    @Process private static func run() async throws {
+        while true { try await go() }
+    }
+
+    @Step private mutating func go() throws {
+        try #when(n < 3)
+        assert(n < 10)
+        n = Box.f(n) + 1
+    }
+}
+
 @Suite("A member's turn that asserts runs in place, and a false assertion stops the program")
 struct AssertingMemberTests {
     /// The turn is taken on the struct, not through the system machine: the member's machine has an in-place case for it.
@@ -98,6 +162,62 @@ struct AssertingMemberTests {
         await #expect(processExitsWith: .failure) {
             var machine = try SoloFalseAsserter.Machine.makeMachine()
             _ = try? machine.runToCompletion(maximumSteps: 4)
+        }
+    }
+
+    /// The check stops at `slots[2] = 1`, after the false assertion; the assertion was written out first, so the
+    /// output names it as the cause.
+    @Test func checkNamesTheAssertBeforeALaterTrap() async throws {
+        let result = try await #require(processExitsWith: .failure, observing: [\.standardErrorContent]) {
+            _ = try ReachabilityGraph.check(initialMachines: GuardedWrite.Machine.initialMachines(), maximumStates: 8)
+        }
+        let output = String(decoding: result.standardErrorContent, as: UTF8.self)
+        #expect(output.contains("SwiftTLA: assert failed at CompositionShapeTests/AssertingMemberTests.swift:"), "\(output)")
+        let named = try #require(output.range(of: "SwiftTLA: assert failed"))
+        let trapped = try #require(output.range(of: "Index out of range"))
+        #expect(named.lowerBound < trapped.lowerBound)
+    }
+
+    /// The failure the check reports for a false assert that no claim checks: where it is, in this file.
+    private func reportedAssert(_ check: () throws -> Void) throws -> String {
+        do {
+            try check()
+        } catch {
+            let text = "\(error)"
+            #expect(text.contains("assert failed at CompositionShapeTests/AssertingMemberTests.swift:"), "\(text)")
+            return text
+        }
+        Issue.record("The check passed")
+        return ""
+    }
+
+    /// A false assert in a closure, which no claim knows, fails the check at its line rather than passing.
+    @Test func closureAssertFailsTheCheck() throws {
+        _ = try reportedAssert {
+            _ = try ReachabilityGraph.check(initialMachines: AssertInClosure.Machine.initialMachines(), maximumStates: 16)
+        }
+    }
+
+    /// The same for a nested type's assert.
+    @Test func nestedTypeAssertFailsTheCheck() throws {
+        _ = try reportedAssert {
+            _ = try ReachabilityGraph.check(initialMachines: AssertInNestedType.Machine.initialMachines(), maximumStates: 16)
+        }
+    }
+
+    /// A false assert in a plain action fails the check at its line, rather than stopping the checker.
+    @Test func actionAssertFailsTheCheck() throws {
+        let text = try reportedAssert {
+            _ = try ReachabilityGraph.check(initialMachines: AssertInAction.Machine.initialMachines(), maximumStates: 16)
+        }
+        #expect(text.contains("up"), "\(text)")
+    }
+
+    /// An app that sends the action past its false assert stops there, on the machine's own path too.
+    @Test func appStopsAtAFalseActionAssert() async {
+        await #expect(processExitsWith: .failure) {
+            var machine = try AssertInAction.Machine.makeMachine()
+            for _ in 0..<3 { _ = try? machine.send(.up) }
         }
     }
 

@@ -96,6 +96,9 @@ struct TurnSites {
         case .malformed?:
             refuse(expression, Gate.Assertion.malformedMessage)
             return
+        case .qualified?:
+            refuse(expression, Gate.Assertion.qualifiedMessage)
+            return
         case .shadowed? where helpers["assert"] == nil:
             refuse(expression, Gate.Assertion.shadowedMessage)
             return
@@ -213,96 +216,21 @@ struct TurnSites {
 }
 
 extension Gate {
-    /// The author's step up to each of its assertions. `assert` stops the program where it fails, so the machine
-    /// asks this copy of the step first: a false assertion leaves it as an error that names the assertion.
-    /// Helpers the step calls are copied the same way when they assert.
-    static func assertionMethods(
-        _ steps: [(method: FunctionDeclSyntax, body: [CodeBlockItemSyntax])], sites: [SourceSpan],
-        in declaration: StructDeclSyntax, expressions: ExprReader
-    ) -> [FunctionDeclSyntax] {
-        guard !sites.isEmpty else { return [] }
-        let helpers = TurnSites.helpers(of: declaration)
-        func asserts(_ body: some Sequence<CodeBlockItemSyntax>) -> Bool {
-            var found = TurnSites(helpers: helpers, expressions: expressions)
-            found.read(body)
-            return !found.assertions.isEmpty
-        }
-        let asserting = helpers.filter { $0.value.body.map { asserts($0.statements) } == true }
-        let copies = steps.filter { asserts($0.body) }
-            + asserting.sorted { $0.key < $1.key }.compactMap { method in method.value.body.map { (method.value, Array($0.statements)) } }
-        return copies.map { method, body in
-            let rewriter = AssertionStatements(sites: sites, helpers: helpers, asserting: Set(asserting.keys), expressions: expressions)
-            var copy = method.detached
-            copy.attributes = []
-            copy.leadingTrivia = .newline
-            copy.name = .identifier(assertionMethod(method.name.text))
-            var effects = copy.signature.effectSpecifiers ?? FunctionEffectSpecifiersSyntax(leadingTrivia: .space, trailingTrivia: .space)
-            effects.throwsClause = effects.throwsClause ?? ThrowsClauseSyntax(throwsSpecifier: .keyword(.throws))
-            copy.signature.effectSpecifiers = effects
-            copy.body?.statements = CodeBlockItemListSyntax(body.map { rewriter.rewrite($0).cast(CodeBlockItemSyntax.self) })
-            return copy
-        }
-    }
-
-    /// The name of the copy of `name`. A raw identifier, such as `` `my step` ``, keeps its backticks.
-    package static func assertionMethod(_ name: String) -> String {
-        let copy = "_swiftTLAAsserting_" + Name.unescaped(name)
-        return copy.allSatisfy { $0 == "_" || $0.isLetter || $0.isNumber } ? copy : "`" + copy + "`"
-    }
-
-    private final class AssertionStatements: SyntaxRewriter {
-        private let sites: [SourceSpan]
-        private let helpers: [String: FunctionDeclSyntax]
-        private let asserting: Set<String>
-        private let expressions: ExprReader
-
-        init(sites: [SourceSpan], helpers: [String: FunctionDeclSyntax], asserting: Set<String>, expressions: ExprReader) {
-            self.sites = sites
-            self.helpers = helpers
-            self.asserting = asserting
-            self.expressions = expressions
-            super.init(viewMode: .sourceAccurate)
-        }
-
-        override func visit(_ node: CodeBlockItemSyntax) -> CodeBlockItemSyntax {
-            func throwing(_ call: ExprSyntax) -> CodeBlockItemSyntax {
-                let attempt = TryExprSyntax(tryKeyword: .keyword(.try, trailingTrivia: .space), expression: call.trimmed)
-                return node.with(\.item, .expr(ExprSyntax(attempt))).with(\.leadingTrivia, node.leadingTrivia)
-                    .with(\.trailingTrivia, node.trailingTrivia)
-            }
-            guard let expression = TurnSites.expression(node) else { return super.visit(node) }
-            if let test = TurnSites.assertion(expression, helpers: helpers), let site = sites.firstIndex(of: expressions.span(node)) {
-                let check = MemberAccessExprSyntax(base: DeclReferenceExprSyntax(baseName: .identifier("SwiftTLA")),
-                    name: .identifier("_authoredAssertion"))
-                return throwing(ExprSyntax(FunctionCallExprSyntax(calledExpression: check, leftParen: .leftParenToken(), arguments: [
-                    LabeledExprSyntax(expression: IntegerLiteralExprSyntax(literal: .integerLiteral(String(site))),
-                                      trailingComma: .commaToken(trailingTrivia: .space)),
-                    LabeledExprSyntax(expression: test.trimmed)
-                ], rightParen: .rightParenToken())))
-            }
-            if let (name, _) = TurnSites.call(expression, helpers: helpers), asserting.contains(name.text),
-               var call = expression.as(FunctionCallExprSyntax.self) {
-                call.calledExpression = ExprSyntax(MemberAccessExprSyntax(base: DeclReferenceExprSyntax(baseName: .keyword(.self)),
-                    name: .identifier(Gate.assertionMethod(name.text))))
-                return throwing(ExprSyntax(call))
-            }
-            return super.visit(node)
-        }
-    }
-}
-
-extension Gate {
     /// How a call asserts. The turn's sites and the statement reader both ask this, so they find the same assertions.
     enum Assertion {
-        /// `assert(test)` or `Swift.assert(test)`.
+        /// `assert(test)`: the model's own `assert`, which the check sees and a running app keeps on.
         case site(ExprSyntax)
         /// An `assert` call with other arguments, which the checker cannot read.
         case malformed
         /// A plain `assert` where the model declares a method of that name.
         case shadowed
+        /// `Swift.assert(test)`, Swift's own, which the check cannot see and a release build leaves out.
+        case qualified
 
         static let malformedMessage = "Write `assert(condition)` with a Boolean condition."
-        static let shadowedMessage = "Write `Swift.assert(...)` to name the model primitive."
+        static let shadowedMessage = "The model declares its own `assert`, which hides the model's `assert`. Rename that method."
+        static let qualifiedMessage =
+            "Write `assert(condition)`: the model's `assert` is the one the check sees. `Swift.assert` is left out of release builds."
 
         /// `nil` when `expression` calls no `assert`.
         init?(_ expression: ExprSyntax, modelNamesAssert: Bool) {
@@ -312,7 +240,9 @@ extension Gate {
             let qualified = member?.declName.baseName.text == "assert"
                 && member?.base?.as(DeclReferenceExprSyntax.self)?.baseName.text == "Swift"
             guard plain || qualified else { return nil }
-            if plain && modelNamesAssert {
+            if qualified {
+                self = .qualified
+            } else if modelNamesAssert {
                 self = .shadowed
             } else if call.arguments.count == 1, let test = call.arguments.first, test.label == nil,
                       call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty {
