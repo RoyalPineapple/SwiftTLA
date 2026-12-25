@@ -186,7 +186,7 @@ public actor MachineActor<Machine: ActorMachine> {
         var run = MachineRun<Machine>(picking: shared.picker, services: shared.services)
         var committed = 0
         defer { askServices() }
-        // A model without `@Linked` members takes the whole run on its own struct, under the lock (`_runHeld`).
+        // A model without `@Linked` members takes the whole run on its own struct, under the lock (`_runOnModel`).
         if let held = shared.runHeld(input, by: self) {
             committed = held.committed
             do {
@@ -415,7 +415,7 @@ final class SharedMachine<Machine: ActorMachine>: Sendable {
     }
 
     /// Takes the input and the inside steps after it on the model's own struct, under the lock, when the model has no
-    /// linked member and the input runs in place (`LiveMachine._liveRunHeld`). Nil, with nothing changed, otherwise; else
+    /// linked member and the input runs in place (`LiveMachine._liveRunOnModel`). Nil, with nothing changed, otherwise; else
     /// each step's outputs with the machine after it, the steps taken and the error that ended the run, if any.
     func runHeld(_ input: Machine.Action?, by taker: some SharedMachineDrainer) -> HeldRun? {
         let taker = ObjectIdentifier(taker)
@@ -428,7 +428,7 @@ final class SharedMachine<Machine: ActorMachine>: Sendable {
             var committed = 0
             do {
                 let ran = try ChoicePicker.$current.withValue(picker) {
-                    try state.machine._liveRunHeld(input, everyStep: false, committed: &committed) { steps.append(($0, $1)) }
+                    try state.machine._liveRunOnModel(input, everyStep: false, guarded: true, committed: &committed) { steps.append(($0, $1)) }
                 }
                 return ran ? HeldRun(steps: steps, committed: committed, failure: nil) : nil
             } catch {

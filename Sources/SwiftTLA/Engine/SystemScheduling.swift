@@ -819,7 +819,7 @@ struct SystemScheduling {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine {
         public typealias State = SystemScheduling.State
         public typealias Action = SystemScheduling.Action
         public typealias Configuration = SystemScheduling.Configuration
@@ -2725,10 +2725,6 @@ struct SystemScheduling {
 
 
         @_documentation(visibility: internal)
-        public func _systemReleased() -> Self {
-            Self(execution: Snapshot(state: State(length: [], sent: [], removed: [], queueIDs: [], lastRemoved: _execution.state.lastRemoved, accepting: [], replies: [], ready: [], order: [], ran: _execution.state.ran, outcome: _execution.state.outcome, ranAccepted: _execution.state.ranAccepted, ranSent: _execution.state.ranSent, ranAdmitted: _execution.state.ranAdmitted, progress: [], overtaken: [])), configuration: configuration)
-        }
-        @_documentation(visibility: internal)
         public func _systemModel() throws -> SystemScheduling {
             try Self._authoredModel(_execution, configuration: configuration)
         }
@@ -2737,22 +2733,14 @@ struct SystemScheduling {
             Self(execution: Snapshot(state: State(length: _model.length, sent: _model.sent, removed: _model.removed, queueIDs: _model.queueIDs, lastRemoved: _model.lastRemoved, accepting: _model.accepting, replies: _model.replies, ready: _model.ready, order: _model.order, ran: _model.ran, outcome: _model.outcome, ranAccepted: _model.ranAccepted, ranSent: _model.ranSent, ranAdmitted: _model.ranAdmitted, progress: _model.progress, overtaken: _model.overtaken)), configuration: configuration)
         }
         @_documentation(visibility: internal)
-        public func _heldLoaded() throws -> SystemScheduling {
-            try _systemModel()
-        }
-        @_documentation(visibility: internal)
-        public static func _heldTakeOutputs(_ _model: inout SystemScheduling) -> [Output] {
-            []
-        }
-        @_documentation(visibility: internal)
-        public static func _heldSaid(_ _model: SystemScheduling) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            false
-        }
-        @_documentation(visibility: internal)
-        public mutating func _liveRunHeld(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
-                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
-                                          deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try SwiftTLA._runHeld(&self, input: _action, everyStep: _everyStep, committed: &_committed, deliver: _deliver)
+        public mutating func _liveRunOnModel(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+                                             guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
+                                             committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
+                                             deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, guarded: _guarded, committed: &_committed,
+                                     loaded: try _systemModel(), store: {
+                    Self._heldMachine($0)
+                }, deliver: _deliver)
         }
         @_documentation(visibility: internal)
         public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
@@ -2832,33 +2820,17 @@ struct SystemScheduling {
                 try $0._systemSteps(for: _input)
             }
         }
-        @_documentation(visibility: internal)
-        public static func _heldIsQuiet(_ _model: SystemScheduling) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _machine = _heldMachine(_model)
-            for _turn in _heldTurns where (try? _machine._systemInsideSteps(_turn).contains {
-                SwiftTLA._isMove(changed: $0.member.snapshot != _machine.snapshot, said: !$0.requests.isEmpty)
-            }) == true {
-                return false
-            }
-            return true
-        }
         private static func _heldStep(
             _ _model: inout SystemScheduling,
-            moving: SwiftTLA.TLAValue.BooleanLiteralType = false,
             _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
         ) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _here = _heldMachine(_model)
-            // A turn that changes nothing and says nothing is no step, so a turn takes only its moves.
-            guard let _found = try? _steps(_here) else {
+            guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
                 return false
             }
-            let _outcomes = !moving ? _found : _found.filter {
-                SwiftTLA._isMove(changed: $0.member.snapshot != _here.snapshot, said: !$0.requests.isEmpty)
-            }
-            guard !_outcomes.isEmpty else {
+            guard let _pick = SwiftTLA._heldPick(below: _outcomes.count) else {
                 return false
             }
-            let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
+            let _step = _outcomes[_pick]
             guard let _next = try? _step.member._systemModel() else {
                 return false
             }
@@ -3307,7 +3279,7 @@ struct SystemScheduling {
         #else
         let _build = "release"
         #endif
-        return ("ce9e956c0967e742f4db509d231f5d128ecc70911528f4ba7b71a5a7c952c61c", _build, [])
+        return ("8e83c6c170ddaac2a5b2072a49ab3565a07fc3cb910cbfb3dc1f636d1934dada", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

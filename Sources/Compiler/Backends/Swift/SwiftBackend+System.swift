@@ -502,8 +502,6 @@ extension SwiftBackend {
         }
 
         let ownAction = system.own == nil ? "Never" : "OwnAction"
-        let direct = directRunSource(system, boxes: boxes, ownAction: ownAction, inPlace: inPlace, linked: linkedHandles,
-                                     copies: copies, wired: !wires.isEmpty)
         // A tuple of values is not `Equatable`: each case compares its values. An `Output` with no case gets Swift's.
         let outputEquality = outputCases.isEmpty ? "" : "public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {\n"
             + outputEquals.joined(separator: "\n") + "\nreturn false\n}"
@@ -717,7 +715,6 @@ extension SwiftBackend {
                 [\(stores.joined(separator: ",\n"))]
             }
 
-            \(direct)
             \(system.holdsOnlyOwned ? """
                 // Held by another model, it takes its turns in place where it can (`SystemSpecification._authoredTurn`).
                 @_documentation(visibility: internal)
@@ -848,53 +845,6 @@ extension SwiftBackend {
         loads += "\nif let _pending = try _models._pendingDeliveries({ try \(typeName).Delivery(_member: $0, $1, $2) }) {\n"
             + "    _system._swiftTLAPendingDeliveries = _pending\n}"
         return (declarations, loads)
-    }
-}
-
-extension SwiftBackend {
-    /// How a running model with only `@Owned` members runs without the system machine (`SystemSpecification._direct`):
-    /// its own actions and its members' process turns are the author's methods, called on the author's struct the run
-    /// holds. A member turn goes through the member's property, whose accessor hands the turn's outputs to the model's
-    /// `@Outputs` method inside the same step. Only a step that runs in place qualifies: each refusal comes before the
-    /// step's first write, so a refused step leaves the struct as it was. Empty for a model with a `@Linked` member, a
-    /// dictionary of copies or a wire: those run on the system machine.
-    static func directRunSource(_ system: WiredSystemSyntax.System, boxes: [(handle: String, machine: String)], ownAction: String,
-                                inPlace: Set<String>, linked: Set<String>, copies: Set<String>, wired: Bool) -> String {
-        guard !wired, linked.isEmpty, copies.isEmpty, system.own?.hasProcess != true, !system.members.isEmpty else { return "" }
-        func name(_ identifier: String) -> String { "`" + identifier + "`" }
-        let ownRole = WiredSystemSyntax.ownRole
-        let own = system.passthroughs.filter { $0.memberHandle == ownRole }.map { passthrough in
-            "case .\(name(WiredSystemSyntax.inputCaseName(passthrough.publicName)))(let _own): return _own"
-        }
-        let actions = system.own?.actions ?? []
-        // A model none of whose own actions runs in place takes every input on the system machine.
-        guard actions.contains(where: inPlace.contains) else { return "" }
-        let performs = actions.filter(inPlace.contains).map { action in
-            "case .\(name(action)): try perform(_action, on: &_model)\nreturn true"
-        } + (actions.allSatisfy(inPlace.contains) ? [] : ["default: return false"])
-        let turns = boxes.enumerated().filter { $0.element.handle != ownRole }.map { position, member in
-            "case \(position): return try \(member.machine)._authoredTurn(_number, on: &_model.\(name(member.handle)))"
-        }
-        return """
-            @_documentation(visibility: internal)
-            public static let _direct: SwiftTLA.DirectRun<Self>? = SwiftTLA.DirectRun(
-                ownAction: { _action in
-                    switch _action {
-                    \((own + ["default: return nil"]).joined(separator: "\n"))
-                    }
-                },
-                perform: { (_action: \(ownAction), _model: inout Model) throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                    switch _action {
-                    \(performs.joined(separator: "\n"))
-                    }
-                },
-                turn: { (_box: SwiftTLA.TLAValue.IntegerLiteralType, _number: SwiftTLA.TLAValue.IntegerLiteralType, _model: inout Model)
-                    throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
-                    switch _box {
-                    \((turns + ["default: return nil"]).joined(separator: "\n"))
-                    }
-                })
-            """
     }
 }
 
