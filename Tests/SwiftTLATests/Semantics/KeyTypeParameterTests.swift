@@ -234,7 +234,9 @@ struct KeyTypeParameterTests {
     @Test("a key used as a dictionary key and compared for equality type-checks")
     func dictionaryOfKeysTypeChecks() throws {
         let source = try keyedVisit(replacing: "var last: [Key] = []", with: "var last: [Key: Int] = [:]")
-            .replacingOccurrences(of: "last.append(key)", with: "try #when(seen.allSatisfy { other in other != key })")
+            .replacingOccurrences(of: "try #when(!seen.contains(key))",
+                with: "try #when(!seen.contains(key) && seen.allSatisfy { other in other != key })")
+            .replacingOccurrences(of: "last.append(key)", with: "")
             .replacingOccurrences(of: "last.count == seen.count", with: "last.count == 0")
         let message = try rejection(source)
         #expect(message == nil, "\(message ?? "")")

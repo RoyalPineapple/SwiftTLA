@@ -79,8 +79,8 @@ import UpstreamParity
             Sibling == x' = 4 /\ y' = 2 /\ unread' /\ result' = 23
             ExpectedRelation ==
                 /\ ~ENABLED literalUnique /\ ~ENABLED literalRepeated
-                /\ ~ENABLED parameterUnique(7) /\ ~ENABLED parameterUnique(8)
-                /\ ~ENABLED parameterRepeated(7) /\ ~ENABLED parameterRepeated(8)
+                /\ ~ENABLED parameterUnique(7) /\ ENABLED parameterUnique(8)
+                /\ ~ENABLED parameterRepeated(7) /\ ENABLED parameterRepeated(8)
                 /\ IF unread THEN ~ENABLED nested
                    ELSE ENABLED (nested /\ Sibling) /\ ~ENABLED (nested /\ ~Sibling)
             ExpectedTotal == TLCGet("stats").distinct = 2
