@@ -19,6 +19,12 @@ enum StrongFairness {
             sends[index] = link
         }
         for (index, action) in actions.enumerated() {
+            // A send to a copy writes that copy's list in the dictionary of mailboxes, which `mostMessages` does not
+            // count as a queue's message; any append to a link's mailbox is a send.
+            for room in rooms where room.path.isEmpty {
+                guard let link = room.link, appends(to: room.field, in: action.body) else { continue }
+                note(index, link)
+            }
             for (destination, count) in Stmt.mostMessages(in: action.body) where count > 0 {
                 switch destination {
                 case .requirement(let role):
@@ -30,6 +36,21 @@ enum StrongFairness {
         }
         for call in calls where actions.indices.contains(call.action) { note(call.action, "$" + call.service) }
         return sends
+    }
+
+    /// Whether `body` adds a message to the queue in `field` anywhere in the value it writes there.
+    private static func appends(to field: FieldID, in body: [Stmt]) -> Bool {
+        func appending(_ value: Expr) -> Bool {
+            if case .apply(.arrayAppending, _) = value.kind { return true }
+            return value.children.contains(where: appending)
+        }
+        return body.contains { statement in
+            switch statement {
+            case .assign(let written, let value, _): written == field && appending(value)
+            case .branch(_, let yes, let no, _): appends(to: field, in: yes) || appends(to: field, in: no)
+            case .send, .when, .assertion, .pick, .local: false
+            }
+        }
     }
 
     static func refusals(
