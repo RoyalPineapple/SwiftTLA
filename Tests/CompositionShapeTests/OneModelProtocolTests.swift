@@ -29,16 +29,23 @@ struct OneModelProtocolTests {
         .init(T_L1_PON._SwiftTLASystem.self, "T_L1_PON"),
         .init(T_L1_PLN._SwiftTLASystem.self, "T_L1_PLN"),
         .init(T_L1_PLS._SwiftTLASystem.self, "T_L1_PLS"),
+        .init(T_L1_NOS._SwiftTLASystem.self, "T_L1_NOS"),
+        .init(T_L1_POS._SwiftTLASystem.self, "T_L1_POS"),
+        .init(T_L1_POA._SwiftTLASystem.self, "T_L1_POA"),
+        .init(T_L1_PNA._SwiftTLASystem.self, "T_L1_PNA"),
+        .init(T_L1_PLA._SwiftTLASystem.self, "T_L1_PLA"),
         // Holders of linked copies of a model without members, and linked models holding such a holder. Not yet:
-        // copies that await their given link's answer (PNA).
+        // nothing.
         .init(T_LC_NNN._SwiftTLASystem.self, "T_LC_NNN", copies: ["ms": 2]),
         .init(T_LC_PNN._SwiftTLASystem.self, "T_LC_PNN", copies: ["ms": 2]),
         .init(T_LC_NNS._SwiftTLASystem.self, "T_LC_NNS", copies: ["ms": 2]),
         .init(T_LC_PNS._SwiftTLASystem.self, "T_LC_PNS", copies: ["ms": 2]),
+        .init(T_LC_PNA._SwiftTLASystem.self, "T_LC_PNA", copies: ["ms": 2]),
         .init(WL_LC_NNN._SwiftTLASystem.self, "WL_LC_NNN", copies: ["p.ms": 2]),
         .init(WL_LC_PNN._SwiftTLASystem.self, "WL_LC_PNN", copies: ["p.ms": 2]),
         .init(WL_LC_NNS._SwiftTLASystem.self, "WL_LC_NNS", copies: ["p.ms": 2]),
         .init(WL_LC_PNS._SwiftTLASystem.self, "WL_LC_PNS", copies: ["p.ms": 2]),
+        .init(WL_LC_PNA._SwiftTLASystem.self, "WL_LC_PNA", copies: ["p.ms": 2]),
     ]
 
     @Test("The composer over the generated conformance gives TLC's graph", arguments: shapes)
