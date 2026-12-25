@@ -401,7 +401,7 @@ struct ModelReader {
                     domain = .wholeType
                 } else {
                     throw expressions.refuse(
-                        parameter, "Say which values `\(name)` can take with `@In(...)`; only Bool and an enum without payloads need none.")
+                        parameter, "Say which values `\(name)` can take with `@In(...)`; only Bool and a `CaseIterable` enum need none.")
                 }
                 parameters.append(.init(name: Name(name), type: type, domain: domain, span: expressions.span(parameter)))
                 scope.parameters.append((name, type))

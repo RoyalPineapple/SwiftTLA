@@ -933,11 +933,7 @@ struct EnumReader {
         }
         guard !cases.isEmpty else { throw expressions.refuse(declaration.name, "An enum has at least one case.") }
         let outputs = declaration.attributes.has(Vocabulary.outputs)
-        // A plain enum, with no raw type, no payloads and no mark, gets `CaseIterable` from the model macro.
-        let plain = !outputs && !inherited.contains("String") && !inherited.contains("Error")
-            && declaration.attributes.allSatisfy { $0.as(AttributeSyntax.self)?.attributeName.trimmedDescription == "TLAShared" }
-            && cases.allSatisfy { $0.fields.isEmpty }
-        let iterable = inherited.contains("CaseIterable") || stringNil || plain
+        let iterable = inherited.contains("CaseIterable") || stringNil
         let finite = (iterable || inherited.contains("FiniteTLAValueDomain")) && !outputs && cases.allSatisfy { $0.fields.isEmpty }
         let encoded = try encode(declaration, cases, finite: finite, raw: inherited.contains("String"), aliases: hasAliases)
         if declaration.attributes.has("TLATag"), outputs || !cases.contains(where: { !$0.fields.isEmpty }) {

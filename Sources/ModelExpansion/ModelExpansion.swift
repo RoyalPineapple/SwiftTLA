@@ -57,7 +57,7 @@ extension ModelExpansion {
             if let record = member.as(StructDeclSyntax.self), selected.contains(record.name.text),
                Gate.modelAttribute(in: record) == nil { return ["@_TLARecordValue"] }
             if let value = member.as(EnumDeclSyntax.self), selected.contains(value.name.text) {
-                let inherited = SourceDeclarationTypes.inheritedTypeNames(of: value)
+                let inherited = SourceDeclarationTypes.inheritedTypeNames(in: value.inheritanceClause)
                 if SourceDeclarationTypes.infersFiniteEnumConformance(inherited) || inherited.contains("FiniteTLAValueDomain") {
                     return ["@_TLAFiniteEnum"]
                 }
@@ -543,18 +543,12 @@ package func modelCompilationDiagnostic(
     }
     return Diagnostic(
         node: sourceNode ?? Syntax(declaration),
-        message: ModelDiagnostic("model-compilation-failure", message: plainMessage(diagnostic))
+        message: ModelDiagnostic("model-compilation-failure", message:
+            "What failed: compilation failed [\(diagnostic.code.rawValue)] at \(diagnostic.stage.rawValue) \(diagnostic.path). "
+                + "Where: \(sourceNode == nil ? "this @TLAModel declaration" : "the indicated source declaration"). "
+                + "Expected: \(diagnostic.expected). "
+                + "Actual: \(diagnostic.actual). Next safe action: \(diagnostic.nextSafeAction)")
     )
-}
-
-/// A compilation diagnostic as one or two plain sentences: what is wrong, then what to write, when that says more than
-/// the library's general advice.
-private func plainMessage(_ diagnostic: CompilationDiagnostic) -> String {
-    let sentence = { (text: String) in text.hasSuffix(".") ? text : text + "." }
-    let general = "Use a concrete typed value and an operation supported by native machine generation."
-    let actual = diagnostic.actual.prefix(1).uppercased() + diagnostic.actual.dropFirst()
-    guard diagnostic.nextSafeAction != general, !diagnostic.nextSafeAction.isEmpty else { return sentence(actual) }
-    return sentence(actual) + " " + sentence(diagnostic.nextSafeAction)
 }
 
 package func modelMacroDiagnostic(

@@ -3,7 +3,7 @@ import SwiftTLA
 @attached(member, names: named(defaultValue), named(finiteValues), named(_formalSetIndex), named(equal), named(hash), named(==),
           named(_formalHashInputs), named(_formalHash), named(_formalEqualityClasses), named(_formallyEqual), named(_formalKind),
           named(tlaValue), named(init(formalValue:)))
-@attached(extension, conformances: CaseIterable, FiniteTLAValueDomain, FormalCollectionElement, _ModelValueEnum)
+@attached(extension, conformances: FiniteTLAValueDomain, FormalCollectionElement, _ModelValueEnum)
 public macro _TLAFiniteEnum() = #externalMacro(module: "SwiftTLADeclarationPlugin", type: "FiniteEnumMacro")
 
 @attached(member, names: named(defaultValue))
@@ -28,7 +28,7 @@ public macro _TLAVariantValue() = #externalMacro(module: "SwiftTLADeclarationPlu
           named(_formalSetIndex), named(equal), named(hash), named(_formalHashInputs), named(_formalHash),
           named(_formalEqualityClasses), named(_formallyEqual), named(_formalKind), named(tlaValue), named(init(formalValue:)),
           named(==))
-@attached(extension, conformances: TLALinked, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement, _ModelValueEnum, _GeneratedRecordValue,
+@attached(extension, conformances: TLALinked, FiniteTLAValueDomain, FormalCollectionElement, _ModelValueEnum, _GeneratedRecordValue,
           names: named(tlaSwiftName), named(tlaLinkage), named(defaultValue), named(formalValueShape), named(tlaValue),
           named(init), named(_formalRecordFieldName), named(_formallyEqual), named(_formalHash), named(equal), named(hash),
           named(_formalKind), named(==))

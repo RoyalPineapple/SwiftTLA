@@ -123,7 +123,8 @@ package enum ModelSourceCompiler {
         for member in members {
             guard let enumeration = member.decl.as(EnumDeclSyntax.self), enumeration.name.text != registeredAction else { continue }
             // A model-value enum's case names its TLC model value.
-            if SourceDeclarationTypes.isModelValueEnum(SourceDeclarationTypes.inheritedTypeNames(of: enumeration)) { continue }
+            if SourceDeclarationTypes.isModelValueEnum(
+                SourceDeclarationTypes.inheritedTypeNames(in: enumeration.inheritanceClause)) { continue }
             // A case of an enum with payloads names its tag.
             if enumeration.memberBlock.members.contains(where: {
                 $0.decl.as(EnumCaseDeclSyntax.self)?.elements.contains { $0.parameterClause != nil } == true

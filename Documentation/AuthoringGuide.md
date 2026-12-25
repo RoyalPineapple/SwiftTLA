@@ -11,7 +11,6 @@ A check covers every state within the sizes you choose. This guide walks through
 Rules
 
 - It goes on a `struct`, and the struct is the whole machine. Stored properties are the state, methods are the steps, and computed properties are the claims (the things you expect to be true).
-- Declare the structs and enums the state uses inside the model's struct, where the macro can read them. An enum without payloads needs nothing more: the checker tries each of its cases.
 - The macro writes `Foo.Machine` for you. Your app sends actions to it, the checker explores it, and both run your own methods. The machine you check is the machine you run.
 - If the macro can’t give something a precise meaning, you get a compile error right at your line. It never guesses.
 
@@ -129,7 +128,7 @@ private(set) var scores: TotalMap<Int, Int> = TotalMap(keys: 1...2, repeating: 0
 
 Here `scores[player]` gives you an `Int`. Reading or writing `scores[3]` traps because the keys stay fixed. Use a Swift dictionary when keys can come and go.
 
-To give each key its own starting value, write `TotalMap(keys: 1...2) { player in player * 10 }`. For an enum without payloads, `TotalMap<Player, Int>(repeating: 0)` covers every case.
+To give each key its own starting value, write `TotalMap(keys: 1...2) { player in player * 10 }`. For a `CaseIterable` enum, `TotalMap<Player, Int>(repeating: 0)` covers every case.
 
 ### Sharing helpers between models
 
@@ -599,7 +598,7 @@ Rules
 - Invariants, reachables, initials, assumptions, constraints and views run your own Swift property.
 - `@Eventually`, `@AlwaysEventually`, `@EventuallyAlways` and `@LeadsTo` talk about a whole run instead of a single state. [The Infinite Deli](WhatsTrueOverTime.md) shows them on a deli.
 - An `@Invariant` that reads `previous`, the model one move ago, is true on every move: `nowServing >= previous.nowServing`. Only a check reads `previous`.
-- A time mark on `TotalMap<Id, Bool>` makes one promise for each id. The ids come from a type’s cases, a setting or a constant, so every state has the same ones. `@Eventually` may instead read its ids from state and return `[Id: Bool]`, with a `Bool` key or an enum without payloads: an id that ever shows up is later there with its Bool true, and an id that never shows up owes nothing.
+- A time mark on `TotalMap<Id, Bool>` makes one promise for each id. The ids come from a type’s cases, a setting or a constant, so every state has the same ones. `@Eventually` may instead read its ids from state and return `[Id: Bool]`, with a `Bool` or `CaseIterable` key: an id that ever shows up is later there with its Bool true, and an id that never shows up owes nothing.
 - An `@Eventually` claim almost always needs actions to be annotated with an associated fairness (next section). Without it, a run where the machine just stops and nothing ever happens again is a legal run, so the claim fails on it. Fairness tells the checker which steps can’t be put off forever.
 - An `@Action` with no mark makes no promise. If a liveness claim fails because an action stays possible and is never taken, the report names that action and suggests marking it `@Fair`. An `@Action` that forwards to a member takes its own mark. Deliveries to and from linked members, and processes, are fair with no mark (see Fairness).
 - A claim reads state. It never changes it.

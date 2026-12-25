@@ -325,8 +325,8 @@ package final class SourceTypeResolver {
         }
         guard let name = declarations.first else {
             throw CompiledValueType.diagnostic("types.\(identity)",
-                "`\(source)` is not declared inside this model. Declare the structs and enums its state uses inside the "
-                    + "model's struct. If `\(source)` is a model, mark the property that holds it @Owned or @Linked")
+                "unregistered Swift type \(source). If \(source) is a model, a property that holds it is a member: "
+                    + "mark it @Owned or @Linked")
         }
         if let declaration = metadata.structs[name] {
             let identity = "struct:\(name)"
