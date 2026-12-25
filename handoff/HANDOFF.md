@@ -1,50 +1,76 @@
-# SwiftTLA handoff, 25 December 2026, 09:30 UTC
+# SwiftTLA handoff, 25 December 2026, 11:00 UTC
 
-Written by the coordinator from thread reports. Lines marked (reported) were not rechecked.
-Written so that any person or coding agent can go on with only the repo and this folder.
-One note per piece of work is in this folder. If a note is newer than this page, believe the note.
+For the owner, or any person or coding agent (Codex, Claude), going on with only the repo and this folder.
+Everything here was reported by the people who did the work; nothing was rerun for this page.
+There is one note per piece of work in this folder. If a note is newer than this page, believe the note.
 
-## The goal
-Three merges to main, in this order. Each needs a full green CI run and a review by someone who didn't write it.
-The owner has approved merging each one when both are true; no further approval is needed.
-Merge small and often: finished work doesn't wait for unrelated work.
-1. **The author's struct is the state.** PR 704, branch `claude/project-thread-hvng2x`.
+## Read this first
+- `main` works today. Nothing below has to be finished for it to keep working.
+- There is one job that matters: **get PR 704 into main.** Everything else waits for it or can wait.
+- If you only have an hour, do the 704 checklist and stop.
+- Nothing lives only in someone's head or container: if it isn't on a pushed branch or in this folder, treat it as lost and don't look for it.
+
+## The goal: three merges to main, in this order
+Each needs a full green CI run on its final head, and a review by someone who didn't write it.
+The owner has approved merging each one when both are true. Merge small; finished work doesn't wait for unrelated work.
+1. **The author's struct is the state.** PR 704.
 2. **All 195 composition shapes match TLC, and the old runtime is deleted.** Can land in pieces.
 3. **The composed Checker replaces today's checker, and the old one is deleted.**
 
-## Start here: PR 704
-- Outside review: PASS with notes at `9029c16d` (`soundness/review-704/REPORT.md`) (reported).
-- After that head: `699ad4bd` (Deli macro names), `fe94cf1e` (Deli chapter 4 rewritten),
-  `776aa999` (a turn that read a service reply but changed nothing is now taken; recheck asked for). Head is `a06ca1f5`, full CI run 51759708260.
-- **HOLD, do not merge yet.** The new chapter 4 gives 18,362 states in Swift and 17,162 in TLC. Same verdicts, same depth 43.
-  Cause (reported): Swift's check looks for mailbox room only when a branch really sends. The TLA+ export and the app's runtime
-  look first, for the most the action can send. Without that one guard TLC also counts 18,362. Small model: Swift 11, TLC 10.
-  Still open: which side is right, whether a wrong "held" is possible, and whether today's main has it too. See deli-chapter-4.md.
-  Files: `soundness/deli-ch4-1200/`. The hold ends when the cause is known and an outside reviewer has ruled.
-- Then: a full green CI run on the final head. Recheck any later commit that changes runtime or check behaviour.
+## Job 1: PR 704, branch `claude/project-thread-hvng2x`, head `bd765b72`
+Every push starts a new full CI run. The run on the head before it (`d0887cd0`) is 51772761771.
+It is expected to be red on the outside-client tests until step 2 is in.
 
-## Merge 2
-- Shapes branch: `claude/project-thread-o53tkt-shapes`, head `66c82c9e`: 157 of 195 match, 154 also on names (reported).
-- Left: 33 owned-copy shapes (merge b48e24f, see owned-copies-and-generics.md: the library builds; the earlier macro failures came from an old package file in one local setup, not from the merge; shape tests are being rebuilt, none run against TLC yet) and 5 that differ because the TLA+ export was wrong
-  (idle guard `9af3d449`, "Run linked models on one shared protocol").
-- App entry points: `claude/actor-picks`, head `493a4f296`, not built (reported). The crash fix (a refused send after silent turns recurses) is on
-  `claude/project-thread-2ogf8s-entry-wip` at `aafd8012`, untested.
-- PR 689 is blocked: an `assert` in an extension can hide a model's own `assert`. Fix `9b039a94` waits for a recheck.
-- Receive-step room guard: `claude/project-thread-6vefh7-receive-guard`, `2a9cdfa8b`, waiting for review.
-- Deleting the old runtime removes about 8,450 hand-written and 6,900 generated lines (measured).
-- Old tests move to the struct in PR 709.
+Checklist:
+1. **Room before a step.** The Swift checker must wait for mailbox room for the MOST a step can send, before the step runs.
+   Ruled on 25 Dec: the app and the TLA+ export already do this, and the checker was wrong (main has the same hole).
+   **Pushed in `bd765b72`:** chapter 4 gives 17,162 states, the same as TLC. Its recheck is asked for.
+   Beside CI, still to finish: the Desk/Bell graph edge by edge, the case with `press` weakly fair (a wrong "held" before, gone after),
+   and a rerun of the shapes that link members. See `deli-chapter-4.md`.
+2. **Outside-client tests** (WiredSystemTests, PrimitiveTypeOwnershipTests, ProcessClientBoundaryTests).
+   The gate refuses the models in 4 tests. Change the tests, not the gate: reorder the WiredSystem model so its check comes before its write,
+   and turn the other three into refusal tests. Check first that main's gate refuses them too; if it doesn't, 704 broke something.
+   See `shapes-and-704-ci.md`.
+3. **Review of the final head.** Done so far: base at `9029c16d`, services at `9029c16`, linked copies at `699ad4b`.
+   Open question: "a circular room wait is missed" (`hasRoom` always true). It blocks 704 only if `#check` says "held" where TLC finds a deadlock
+   and main gets it right, or if the app halts where main's app waits. See `break-tests.md`.
+4. All green and reviewed: merge. No further approval is needed.
 
-## Merge 3
-- Composed Checker: PR 672, `claude/composed-checker`. 360 real scenarios beside today's checker, no wrong answer found.
-- Missing: refinement claims (PR 696), random runs, speed (4.75 billion instructions against 2.37 billion on ComposedGrid,
-  measured before the latest fixes), and four slow ports that wait for the reachability fix.
-- PR 710: TLC finishes the whole Checker on every 1- and 2-state graph, 95,292 states, the same as Swift. Waiting for review.
-  It lands on its own once 704 is in.
+The scope is closed. Anything else found goes in its own PR, unless it's a wrong answer that 704 causes and main doesn't have.
+If step 1 or 2 drags on, don't widen 704: say so to the owner.
 
-## The composed runtime (high priority, runs beside the merges)
-- `Driver<Model>`: an owned model, its mailbox and a scheduler. Branch `claude/project-thread-zkwr8r-driver`, `431a3a9e4`.
-- Written out by hand it gives 12 states in SwiftTLA and in TLC (reported). Next: the macro generates it, which first needs
-  owned holders emitted straight from the struct, without `_OwnedHolding`. See composed-runtime.md and services.md.
+## Job 2: small pull requests that land by themselves, after 704
+- 679, 682 and 710, each when reviewed and green. `open-prs.md` says what every open PR is and what it waits for
+  (being written on 25 Dec; if it's missing, that sorting didn't finish).
+- N1: a false `assert` in an action of a process model crashes the check. The cause is in `shapes-and-704-ci.md`.
+- Gaps to fix in the gate: a plain `async` method on a model, and a model's own enum named `Int`.
+- Nine linked-copy shapes crash the composer instead of being refused (`break-tests.md`).
+
+## Job 3: merge 2, in this order
+| Piece | Branch | State | Note |
+|---|---|---|---|
+| Shapes | `claude/project-thread-o53tkt-shapes` @ `332369d23` | 157 of 195 match, 154 on names too (counted at `66c82c9e`); recount needed | `shapes-and-704-ci.md` |
+| Idle guard in the export | `claude/links-generated-candidate-idle-shapes` @ `04dd7baf` | re-recording all 195 TLC graphs | `linked-models.md` |
+| Owned copies (33 shapes) | `96b5077`, bundle in `copies-hold-members/` | 20 of 27 match; 4 wait for the idle guard, 3 lost states in the merge (a copy's process awaiting an answer) | `owned-copies-and-generics.md` |
+| App entry points | `claude/actor-picks` @ `493a4f296` | not built whole | `app-entry-points.md` |
+| Delete the slow step | `claude/held-step-delete-wip` @ `66ef4ed4e` | library, demos, engine and service models build; refused test models are being deleted (the owner agreed) | `held-step-and-oneof.md` |
+| Room guard for receive steps | `claude/project-thread-6vefh7-receive-guard` @ `2a9cdfa8b` | waits for review | `soundness-reviews.md` |
+| Tests off the old machine | `claude/project-thread-n0v5t2-struct-extras` | pushed, build not finished; 59 files to move | `deletions-and-tests.md` |
+
+Then delete the old runtime: about 8,450 hand-written and 6,900 generated lines (measured).
+
+## Job 4: the composed runtime (high priority for the owner)
+Concurrency and actors should be a primary reason to use SwiftTLA, so messages may arrive at any time.
+- `Driver<Model>` is an owned model, its mailbox and a scheduler. The macro now generates it, and its graph equals TLC's (12 states, 15 steps).
+- Branch `claude/project-thread-zkwr8r-driver-picks` @ `6a1ff30`; gate suite 596 of 596. Waits for review with the scheduler reply,
+  `claude/service-reply-from-argument` @ `e176a5d2`.
+- Next: the scheduler reply in the Driver, then every owned holder emitted straight from the struct. See `composed-runtime.md` and `services.md`.
+
+## Job 5: merge 3
+- Composed Checker: PR 672, then 696 (refinement), then 711 (speed). No scenario where it disagrees with today's checker: 73 match,
+  22 decide more, 4 undecided.
+- Speed: 4.22 billion instructions against 2.35 billion today. The causes are measured: a whole Checker copied at every input (23%),
+  turns copied (17%), one dictionary lookup (6%). See `temporal-claims-and-speed.md` and `composed-checker.md`.
 
 ## Rules that must survive the handoff
 - The project's ten principles, and: anything that compiles should work.
