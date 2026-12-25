@@ -544,6 +544,11 @@ extension SystemMachine: SystemMemberMachine {
 
     public typealias SystemModel = Spec.Model
 
+    /// Whether a caller awaits an answer to `action`: an own action that returns a value, as its own machine says.
+    public static func _hasReply(_ action: Action) -> Bool {
+        Spec.passthroughs.contains { $0.input?.hasReply(action) == true }
+    }
+
     /// A model of members held by another takes its turns in place where its own step does (`_LinkedModel._take`).
     public static func _authoredTurn(_ number: Int, on model: inout Spec.Model) throws -> Bool? {
         Spec._authoredTurn(number, on: &model)

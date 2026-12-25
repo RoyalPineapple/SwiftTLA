@@ -7,9 +7,6 @@ import Testing
 /// state for state and edge for edge. A shape with a gap must still fail in the listed way, so a fix that closes a gap
 /// fails this test until the gap is removed from scripts/composition-shapes.py.
 enum Gap: Sendable {
-    /// A process awaits an action that returns a value of a model that holds members; the generated Swift does not
-    /// type-check. Held by the list only: this test cannot see a compile error.
-    case awaitedActionOfModelWithMembers
     /// The system machine does not run copies that hold members of their own: it refuses to build them
     /// (`copiesNotBuilt`), or, for a member given a link, cannot resolve that link inside a copy (`unresolvedLink`).
     case copiesThatHoldMembers
@@ -69,19 +66,11 @@ struct CompiledShape: Sendable, CustomTestStringConvertible {
     }
 }
 
-struct RefusedShape: Sendable, CustomTestStringConvertible {
-    let name: String
-    let gap: Gap
-    init(_ name: String, gap: Gap) { self.name = name; self.gap = gap }
-    var testDescription: String { name }
-}
-
 struct Unfinished: Error, CustomStringConvertible { let description: String }
 
 enum ShapeFiles {
     static let tests = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
     static let shapes = tests.appendingPathComponent("Shapes")
-    static let refused = tests.appendingPathComponent("Refused")
     static let golden = tests.deletingLastPathComponent().appendingPathComponent("Fixtures/CompositionShapes")
 
     /// TLC's graph of the shape's export, without TLC's stutter at a finished state. Nil when the gate refuses it.
@@ -114,15 +103,6 @@ struct CompositionShapeTests {
             } catch {
                 #expect(["copiesNotBuilt", "unresolvedLink"].contains { "\(error)".contains($0) }, "\(shape.name): \(error)")
             }
-        case .awaitedActionOfModelWithMembers:
-            Issue.record("\(shape.name) compiles: remove its gap")
         }
-    }
-
-    /// A refused awaited action fails in Swift's type check of the generated code, which this test cannot run, so these
-    /// shapes are held by the list alone.
-    @Test(arguments: refusedShapes)
-    func refusedShape(_ shape: RefusedShape) {
-        #expect(shape.gap == .awaitedActionOfModelWithMembers, "\(shape.name) is refused for an unlisted reason")
     }
 }

@@ -681,10 +681,15 @@ extension LinkedMember {
                 return (taken.value, taken.said + sent)
             }
             // The answer leaves by the outbox, to the caller, after what the step said.
-            guard let reply = model._answer(input) else { return nil }
-            return taken(&model, most: sends(message), answering: LinkedMessage(to: request.caller,
+            var reply: TransitionEffectObservation?
+            guard let sent = stepping(&model, {
+                reply = $0._answer(input)
+                return reply != nil
+            }), let reply else { return nil }
+            let answered = taken(&model, most: sends(message), answering: LinkedMessage(to: request.caller,
                 LinkedAnswer(route: request.route, address: request.address, reply: reply, copy: request.copy,
                              retired: request.retired)))
+            return (answered.value, answered.said + sent)
         }
         sendsOfInput = sends
         formal = { value($0)._linkedFormal }

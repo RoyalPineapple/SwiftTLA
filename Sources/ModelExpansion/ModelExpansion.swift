@@ -373,7 +373,7 @@ extension ModelExpansion {
                 invariantLocation: { location(from: $0, through: $0, in: context) }, ownPart: ownPart, checked: checked)
             let surface = includeSurface ? try structModelDeclarations(declarations, for: compiled, ownPart: ownPart) : []
             let authoring = try authoringMembers(of: declaration, syntax: syntax, compiled: compiled, ownPart: ownPart, system: system)
-            let members = try emit(compiled) + authoring
+            let members = try emit(compiled) + authoring + (try SwiftBackend.answerMembers(for: compiled))
             guard let source = declaration.as(StructDeclSyntax.self), let dependencies = compiled.surface.implementationDependencies,
                   checked?.model != nil || system != nil || compiled.surface.effectsType != nil || !dependencies.isEmpty
             else { return surface + members }
@@ -895,7 +895,7 @@ extension ModelExpansion {
             return """
                 case .`\(name)`\(pattern):
                     return try? SwiftTLA._linkedResult(self.`\(name)`(\(
-                        arguments.joined(separator: ", "))), operation: Machine._LinkedOperation_\(name))
+                        arguments.joined(separator: ", "))), operation: Self._LinkedOperation_\(name))
                 """
         }
         return """

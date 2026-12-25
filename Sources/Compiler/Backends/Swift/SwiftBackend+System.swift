@@ -1465,6 +1465,20 @@ extension SwiftBackend {
         let ownedTurns = owned.isEmpty ? nil : ownedTurnMembers(owned, system: system, hasTurns: hasTurns, count: count,
                                                                   nothing: nothing, slots: slots, turnSends: turnSends,
                                                                   turnNames: turnNames)
+        // An own action a caller awaits answers on the struct, in place, inside one step of the holder.
+        let answers = zip(own.actions, own.actionLabels).compactMap { action, labels -> String? in
+            guard methods[action]?.signature.returnClause != nil else { return nil }
+            let values = labels.indices.map { "_\($0)" }
+            let pattern = values.isEmpty ? "" : "(" + values.map { "let " + $0 }.joined(separator: ", ") + ")"
+            let arguments = zip(labels, values).map { label, value in label.map { "\($0): \(value)" } ?? value }
+            return """
+                case .\(name(WiredSystemSyntax.inputCaseName(action)))(.\(name(action))\(pattern)):
+                    _sent = SwiftTLA._LinkedHolding.step(&self) {
+                        _reply = try SwiftTLA._linkedResult($0.\(name(action))(\(arguments.joined(separator: ", "))),
+                                                          operation: Self.\(name("_LinkedOperation_" + action)))
+                    }
+                """
+        }
         if !awaits.isEmpty {
             // The answer its process waits for moves the process on, on its own machine loaded from the struct.
             inputCases.append("case _answer(SwiftTLA.TransitionEffectObservation, SwiftTLA.LinkedReturnAddress)")
@@ -1674,6 +1688,20 @@ extension SwiftBackend {
                 } + ["default: 0"]).joined(separator: "\n"))
                 }
             }
+            \(answers.isEmpty ? "" : """
+            @_documentation(visibility: internal)
+            public mutating func _answer(_ _input: _Input) -> SwiftTLA.TransitionEffectObservation? {
+                guard case ._action(let _action) = _input else { return nil }
+                var _reply: SwiftTLA.TransitionEffectObservation?
+                let _sent: [SwiftTLA._LinkedHolding.Sent]?
+                switch _action {
+                \((answers + ["default: return nil"]).joined(separator: "\n"))
+                }
+                guard let _sent, let _reply else { return nil }
+                _swiftTLARecordSent(_sent)
+                return _reply
+            }
+            """)
             \(awaits.isEmpty ? "" : """
             @_documentation(visibility: internal)
             public static func _linkedAnswered(_ _reply: SwiftTLA.TransitionEffectObservation, to _address: SwiftTLA.LinkedReturnAddress)
