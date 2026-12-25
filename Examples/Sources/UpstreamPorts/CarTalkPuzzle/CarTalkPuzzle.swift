@@ -23,8 +23,9 @@ package struct CarTalkPuzzleModel {
     }
 
     static func isSorted(_ pieces: TotalMap<Int, Int>, _ pieceCount: Int) -> Bool {
+        // Upstream's `(i+1)..P` is empty for the last piece; a closed Swift range there would trap.
         (1...pieceCount).allSatisfy { i in
-            ((i + 1)...pieceCount).allSatisfy { j in pieces[i] <= pieces[j] }
+            ((i + 1)..<(pieceCount + 1)).allSatisfy { j in pieces[i] <= pieces[j] }
         }
     }
 

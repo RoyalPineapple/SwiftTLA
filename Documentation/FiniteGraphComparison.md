@@ -116,6 +116,7 @@ published. These eleven cases are affected:
 | `paxos-mcpaxos` | `paxos-singleton/MCPaxos.cfg` | `MCSymmetry` |
 | `paxos-mcvoting` | `paxos-voting/MCVoting.cfg` | `MCSymmetry` |
 | `simplifiedfastpaxos-paxos` | `simplified-fast-paxos/Paxos.cfg` | `PaxosSymmetry` |
+| `simplifiedfastpaxos-fastpaxos` | `simplified-fast-paxos/FastPaxos.cfg` | `PaxosSymmetry` |
 
 Paths are under `Verification/FiniteGraph/fixtures/`. The `kvsnap` case uses a
 local copy of `MCKVsnap.cfg` with the `SYMMETRY` line already removed (see its

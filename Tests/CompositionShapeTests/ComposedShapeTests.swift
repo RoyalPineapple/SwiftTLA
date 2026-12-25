@@ -48,7 +48,11 @@ enum ComposedTop {
     }
 
     private static func open<Top: _LinkedComposable>(_ top: Top, _ inputs: [Any]) throws -> Result<ShapeGraph, ComposerGap> {
-        let typed = try inputs.map { try #require($0 as? Top._Input, "\($0) is not an input of \(Top.self)") }
+        // An input is the top's own action, as its holder would send it, or already one of its inputs.
+        let typed = try inputs.map { input in
+            if let action = input as? Top._Action { return Top._linkedInput(action) }
+            return try #require(input as? Top._Input, "\(input) is not an input of \(Top.self)")
+        }
         guard let composition = LinkedComposition(composing: top, inputs: typed) else { return .failure(.memberNotComposable) }
         let explored = composition.explore()
         let states = explored.states.map { ShapeGraph.observe(composed: composition.formal($0)) }
