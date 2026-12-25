@@ -269,6 +269,10 @@ struct ClaimReview {
         _ = ClaimResolution._SwiftTLAHoldable.self
     }
 
+    /// The services this model and its members send requests to. The app's gateway conforms to it, and Swift
+    /// refuses a gateway that leaves out a request.
+    typealias Services = ClaimInspection.Services & ClaimResolution.Services & Sendable
+
     public struct OwnMachine: SwiftTLA.PublicDispatchMachine, SwiftTLA.UnconfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.UnconfiguredSystemMemberMachine, SwiftTLA._HeldRunning, SwiftTLA._HeldFields {
         public typealias State = ClaimReview.State
         public typealias Action = ClaimReview.Action
@@ -1274,6 +1278,7 @@ struct ClaimReview {
             invariant._property
         }
         public typealias Model = ClaimReview
+        public typealias Gateway = any ClaimReview.Services
 
 
         public typealias OwnAction = ClaimReview.OwnMachine.Action
@@ -1913,6 +1918,7 @@ struct ClaimReview {
             -> SwiftTLA.TLAValue.BooleanLiteralType? {
             _model._swiftTLAOwnedTake(_turn)
         }
+
     }
 
     @_documentation(visibility: internal)
@@ -1995,7 +2001,7 @@ struct ClaimReview {
 
     /// Whether the model has the same turns in every state: it holds no copies at any depth.
     @_documentation(visibility: internal)
-    public static let _swiftTLAFixedShape = SwiftTLA._OwnedHolding<_SwiftTLASystem>.hasFixedShape
+    public static let _swiftTLAFixedShape = SwiftTLA._OwnedHolding<_SwiftTLASystem>.hasFixedShape && !ClaimInspection.Machine._takesMemberTurns && !ClaimResolution.Machine._takesMemberTurns
 
     @_documentation(visibility: internal)
     public func _turns<_E: Error>(_ _visit: (_Turn) throws(_E) -> Void) throws(_E) {
@@ -2244,7 +2250,7 @@ struct ClaimReview {
         #else
         let _build = "release"
         #endif
-        return ("9d24f42153f3654af0a293311e5b109c0ada4f0b82933f31c0e2b3dcebd19db4", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self, ClaimResolution.self])
+        return ("e4277747ae8e56b14e67ad5bd0abfaadc45755e7735c2ba902e9d904621fec22", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self, ClaimResolution.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
