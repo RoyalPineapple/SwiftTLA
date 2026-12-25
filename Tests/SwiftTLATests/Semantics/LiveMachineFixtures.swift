@@ -601,3 +601,35 @@ struct RePokeHost {
         pokes += 1
     }
 }
+
+/// Counts its one cell up to 2, then keeps writing 2 back: a turn that comes back to its own place and writes an array,
+/// so it runs in place without comparing, and from 2 on it changes nothing.
+@TLAModel
+struct ArrayStutter {
+    private(set) var cells = [0]
+
+    @Process private static func run() async throws {
+        while try await touch() {}
+    }
+
+    @Step private mutating func touch() -> Bool {
+        if cells[0] < 2 {
+            cells[0] += 1
+        } else {
+            cells[0] = 2
+        }
+        return true
+    }
+}
+
+/// Takes two pokes. In the check its member settles at 2, so both are taken.
+@TLAModel
+struct ArrayStutterHost {
+    @Owned private(set) var member = ArrayStutter()
+    private(set) var pokes = 0
+
+    @Action mutating func poke() throws {
+        try #when(pokes < 2)
+        pokes += 1
+    }
+}
