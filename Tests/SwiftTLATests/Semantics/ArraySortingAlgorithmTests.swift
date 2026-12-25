@@ -2,7 +2,7 @@ import Foundation
 import SortAlgorithmsExampleModel
 import Testing
 import UpstreamParity
-@testable import SwiftTLA
+@_spi(Checking) @testable import SwiftTLA
 @testable import SwiftTLACompiler
 
 /// The source of the four models: the sort visualizer example, which the root package also builds.

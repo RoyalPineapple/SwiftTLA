@@ -1,5 +1,5 @@
 #if compiler(>=6.2)
-@_spi(NativeCheckConcurrency) import SwiftTLA
+@_spi(Checking) @_spi(NativeCheckConcurrency) import SwiftTLA
 import Testing
 
 struct ConcurrentNativeCheckTests {

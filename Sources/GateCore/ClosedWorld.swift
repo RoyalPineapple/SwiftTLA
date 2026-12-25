@@ -28,7 +28,8 @@ struct ClosedWorld {
     ]
     static let freeWords: Set<String> = ["min", "max", "abs", "assert"]
     /// What Swift writes itself for a value type; a hand-written one may disagree with the mathematics.
-    static let synthesized: Set<String> = ["==", "<", "hash", "hashValue", "allCases", "~="]
+    /// `_rawHashValue(seed:)` is the hash `Set` and `Dictionary` read.
+    static let synthesized: Set<String> = ["==", "<", "hash", "_rawHashValue", "hashValue", "allCases", "~="]
     static let modules: Set<String> = ["SwiftTLA", "SwiftTLATesting", "SwiftTLAMacros", "SwiftTLADeclarations", "SwiftTLAStandardLibraries"]
 
     let file: String
@@ -181,7 +182,8 @@ struct ClosedWorld {
         } else if let alias = node.as(TypeAliasDeclSyntax.self) {
             let name = alias.name.text
             if Self.standardTypes.contains(name) || Self.literalTypes.contains(name) {
-                refuse(alias.name, "`typealias \(name)` changes what a standard name means for every model in the module.")
+                refuse(alias.name, "`typealias \(name)` changes what a standard name means for every model in the module: "
+                    + "give the alias a name of its own.")
             }
         } else if let fileImport = node.as(ImportDeclSyntax.self) {
             let name = fileImport.path.trimmedDescription
@@ -230,9 +232,9 @@ struct ClosedWorld {
             }
             members(of: type.memberBlock, owner: type.name.text)
         } else if let type = node.as(ClassDeclSyntax.self) {
-            members(of: type.memberBlock, owner: type.name.text)
+            members(type.memberBlock.members, owner: type.name.text, identity: false)
         } else if let type = node.as(ActorDeclSyntax.self) {
-            members(of: type.memberBlock, owner: type.name.text)
+            members(type.memberBlock.members, owner: type.name.text, identity: false)
         }
     }
 
@@ -277,16 +279,21 @@ struct ClosedWorld {
 
     private mutating func members(of block: MemberBlockSyntax, owner: String) { members(block.members, owner: owner) }
 
-    private mutating func members(_ list: MemberBlockItemListSyntax, owner: String) {
+    /// A class or an actor is never a model's state, so its own methods and properties, `==` and hash among them, are
+    /// not read (`identity` false); the types declared in it still are.
+    private mutating func members(_ list: MemberBlockItemListSyntax, owner: String, identity: Bool = true) {
         for member in list {
-            if let conditional = member.decl.as(IfConfigDeclSyntax.self) {
+            if !identity, member.decl.is(FunctionDeclSyntax.self) || member.decl.is(VariableDeclSyntax.self) {
+                continue
+            } else if let conditional = member.decl.as(IfConfigDeclSyntax.self) {
                 for clause in conditional.clauses {
-                    if case .decls(let inner)? = clause.elements { members(inner, owner: owner) }
+                    if case .decls(let inner)? = clause.elements { members(inner, owner: owner, identity: identity) }
                 }
             } else if let function = member.decl.as(FunctionDeclSyntax.self), Self.synthesized.contains(function.name.spelling) {
                 let name = function.name.spelling
                 if ["hash", "=="].contains(name), !Gate.mayDefineIdentity(function) { continue }
-                refuse(function.name, Self.handWritten(owner: owner, member: name == "hash" ? "hash(into:)" : name))
+                let spelled = ["hash": "hash(into:)", "_rawHashValue": "_rawHashValue(seed:)"][name] ?? name
+                refuse(function.name, Self.handWritten(owner: owner, member: spelled))
             } else if let variable = member.decl.as(VariableDeclSyntax.self) {
                 for binding in variable.bindings {
                     guard let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier else { continue }

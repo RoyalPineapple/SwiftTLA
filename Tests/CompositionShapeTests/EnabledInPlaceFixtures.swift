@@ -1,0 +1,19 @@
+import SwiftTLA
+import SwiftTLAMacros
+
+/// `step` asks whether `open` could run before it writes anything. Asking after a write is a compile error.
+@TLAModel
+struct AsksAboutOpening {
+    private(set) var opened = false
+    private(set) var count = 0
+
+    @Action mutating func open() throws {
+        try #when(!opened)
+        opened = true
+    }
+
+    @Action mutating func step() throws {
+        try #when(!isEnabled(.action(.open)) && count < 3)
+        count += 1
+    }
+}

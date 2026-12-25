@@ -237,8 +237,9 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         let front = SystemScheduling.frontIndex(queued: queue.count)
         let message = front == 0 ? nil : queue[front - 1]
         let taken = try wire.receiverSteps(snapshot.members, configuration: snapshot.configuration, front: message)
-        // A refused message waits, and `NoUnacceptedMessage` fails in this state.
-        switch SystemScheduling.delivery(queued: queue.count, accepted: !taken.isEmpty) {
+        // A refused message waits, and `NoUnacceptedMessage` fails in this state. A receiver that only waits for room
+        // to send in takes the message: it waits too, but refuses nothing.
+        switch SystemScheduling.delivery(queued: queue.count, accepted: try accepts(wire, front: message, taking: taken)) {
         case .deliver:
             var rest = snapshot.queues
             rest[index].remove(at: front - 1)
@@ -256,8 +257,9 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         var steps: [Step] = []
         // An `@Owned` member's outputs are taken inside the step, by the model's `@Outputs` methods, before the rest is
         // routed.
+        let most = Spec._mostSends(action)
         for settled in try Spec.settled(step, from: snapshot.members, configuration: snapshot.configuration) {
-            guard let routed = try routing(settled, onto: queues) else {
+            guard let routed = try routing(settled, onto: queues, reserving: most) else {
                 context._recordQueueCapacityRejection()
                 continue
             }
@@ -267,12 +269,23 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
     }
 
     /// Nested and top-level turns commit the same complete batch or roll it back.
-    func routing(_ settled: SystemBoxStep, onto queues: [[TransitionEffectObservation]]) throws
+    func routing(_ settled: SystemBoxStep, onto queues: [[TransitionEffectObservation]], reserving most: [String: Int] = [:]) throws
         -> (member: Self, outputs: [TransitionEffectObservation])? {
         var members = snapshot.members
         for box in settled.members { members[box.box] = box.member }
         let wires = Self.wires(for: members)
         let before = aligned(queues, to: wires)
+        // A step runs only once each link it can send on has room for the most it can send there, whatever it sends
+        // this time: the linked actor waits for that room before the step (`LinkedActor.hasRoom`), and the export
+        // writes the same guard.
+        for (index, wire) in wires.enumerated() where !SystemRoom.ignored && wire.sender == 0 && wire.copyNumber == nil {
+            guard let carried = wire.carried, let count = most[carried] else { continue }
+            guard AdmissionRules.admitsBatch(before: before[index].count, after: before[index].count + count,
+                                             capacity: wire.capacity) else {
+                RefusalReasons.note("A wire this step can send on is full")
+                return nil
+            }
+        }
         let routed = try Spec.route(settled.requests, onto: before, wires: wires)
         guard SystemScheduling.admits(before: before.map(\.count), after: routed.queues.map(\.count),
                                       capacities: wires.map(\.capacity)) else {
@@ -312,10 +325,19 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         return try wires.indices.contains { index in
             let queue = snapshot.queues[index]
             let front = SystemScheduling.frontIndex(queued: queue.count)
-            let taken = try wires[index].receiverSteps(snapshot.members, configuration: snapshot.configuration,
-                                                       front: front == 0 ? nil : queue[front - 1])
-            return SystemScheduling.isUnaccepted(queued: queue.count, accepted: !taken.isEmpty)
+            let message = front == 0 ? nil : queue[front - 1]
+            let taken = try wires[index].receiverSteps(snapshot.members, configuration: snapshot.configuration, front: message)
+            return SystemScheduling.isUnaccepted(queued: queue.count, accepted: try accepts(wires[index], front: message, taking: taken))
         }
+    }
+
+    /// Whether the receiver on `wire` takes `front`: it has a step for it, or it would have one once the links it
+    /// sends on have room (`SystemRoom`).
+    func accepts(_ wire: SystemWire<Spec>, front: TransitionEffectObservation?, taking taken: [SystemBoxStep]) throws -> Bool {
+        guard taken.isEmpty, front != nil, !SystemRoom.ignored else { return !taken.isEmpty }
+        return try !SystemRoom.$ignored.withValue(true) {
+            try wire.receiverSteps(snapshot.members, configuration: snapshot.configuration, front: front)
+        }.isEmpty
     }
 }
 
@@ -365,6 +387,11 @@ extension SystemMachine: LiveMachine {
             .map { (machine: $0.machine, requests: $0.outputs) }
     }
 
+    /// Whether the input `action` would have an outcome from this state if the model were quiet, while it is busy.
+    public func _liveInputWaitsForQuiet(_ action: Action) throws -> Bool {
+        try !turnOutcomes(action, inputOnly: true, quiet: false).isEmpty
+    }
+
     public mutating func _liveTakeInPlace(_ number: Int) throws -> Bool? {
         try takeInPlace(number)
     }
@@ -412,4 +439,10 @@ private struct Changing: Sendable {}
 
 extension SystemMachine: ScheduledSystem {
     static var declaresInput: Bool { Spec.passthroughs.contains { $0.input != nil } }
+}
+
+/// Whether a step that waits for room on its links counts as taking a message: while `ignored`, the system machine
+/// does not wait for that room, so a receiver that only waits is told apart from one that refuses (`NoUnacceptedMessage`).
+enum SystemRoom {
+    @TaskLocal static var ignored = false
 }

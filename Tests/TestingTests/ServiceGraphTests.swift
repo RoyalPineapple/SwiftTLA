@@ -1,5 +1,5 @@
 @testable import CheckFixtures
-@testable import SwiftTLA
+@_spi(Checking) @testable import SwiftTLA
 import Testing
 
 /// The Swift checker takes a service's outcomes from the runtime's `_serviceAttempt`, and the TLA+ export takes them

@@ -28,13 +28,15 @@ public enum Gate {
         check(sources: [(file, source)], values: values, copies: copies)
     }
 
-    /// Resolve file-level declarations in the target before reading any model body.
+    /// Resolve file-level declarations in the target before reading any model body. The models declared in
+    /// `unread` files are left unread (`KnownGaps`), but the module-wide rules still read those files.
     public static func check(
         sources: [(file: String, source: String)], values: [String: String] = [:],
-        copies: [String: Int] = [:], libraries: [String: [(file: String, source: String)]] = [:]
+        copies: [String: Int] = [:], libraries: [String: [(file: String, source: String)]] = [:],
+        unread: Set<String> = []
     ) -> Result {
         CompilerStack.run {
-            read(sources: sources, values: values, copies: copies, libraries: libraries)
+            read(sources: sources, values: values, copies: copies, libraries: libraries, unread: unread)
         }
     }
 
@@ -47,7 +49,7 @@ public enum Gate {
 
     private static func read(
         sources: [(file: String, source: String)], values: [String: String],
-        copies: [String: Int], libraries: [String: [(file: String, source: String)]]
+        copies: [String: Int], libraries: [String: [(file: String, source: String)]], unread: Set<String>
     ) -> Result {
         var trees: [(file: String, tree: SourceFileSyntax)] = []
         var locations: [String: SourceLocationConverter] = [:]
@@ -115,6 +117,9 @@ public enum Gate {
         // The unqualified names in a nested model are visible only inside its owner.
         var owners: [SyntaxIdentifier: SyntaxIdentifier] = [:]
         var scopes: [SyntaxIdentifier?: [String: SyntaxIdentifier]] = [:]
+        // A `private` or `fileprivate` declaration at the top of a file is visible only in that file, and two files
+        // may each declare one under the same name.
+        var fileScopes: [String: [String: SyntaxIdentifier]] = [:]
         var modelIDs: Set<SyntaxIdentifier> = []
         func collect(_ item: DeclSyntax, file: String, enclosing: [String] = [], owner: SyntaxIdentifier? = nil) {
             let name: String
@@ -132,7 +137,12 @@ public enum Gate {
                 members = space.memberBlock.members
             } else { return }
             owners[item.id] = owner
-            scopes[owner, default: [:]][name] = item.id
+            let modifiers = item.asProtocol(WithModifiersSyntax.self)?.modifiers ?? []
+            if owner == nil, modifiers.contains(where: { ["private", "fileprivate"].contains($0.name.text) }) {
+                fileScopes[file, default: [:]][name] = item.id
+            } else {
+                scopes[owner, default: [:]][name] = item.id
+            }
             for child in members {
                 collect(child.decl, file: file, enclosing: enclosing + [name], owner: item.id)
             }
@@ -154,17 +164,18 @@ public enum Gate {
             diagnostics += world.refusals.map { Diagnostic($0, locations[file]) }
         }
         guard diagnostics.isEmpty else { return Result(declarations: [], memberRecords: [], diagnostics: diagnostics) }
+        waiting.removeAll { unread.contains($0.file) }
         let order = waiting.map { ($0.declaration.id, $0.record) }
         var read: [SyntaxIdentifier: Model] = [:]
         var members: [SyntaxIdentifier: Member] = [:]
         var dependencies: [SyntaxIdentifier: [String: SyntaxIdentifier]] = [:]
-        for (_, declaration, _) in waiting {
+        for (file, declaration, _) in waiting {
             for name in heldTypes(declaration) {
                 let path = name.split(separator: ".").map(String.init)
                 guard let first = path.first else { continue }
                 var scope: SyntaxIdentifier? = declaration.id
                 while let id = scope, scopes[id]?[first] == nil { scope = owners[id] }
-                var target = scopes[scope]?[first]
+                var target = scope == nil ? fileScopes[file]?[first] ?? scopes[nil]?[first] : scopes[scope]?[first]
                 for part in path.dropFirst() { target = target.flatMap { scopes[$0]?[part] } }
                 dependencies[declaration.id, default: [:]][name] = target
             }

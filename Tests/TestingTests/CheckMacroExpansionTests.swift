@@ -3,7 +3,7 @@ import SwiftParser
 import SwiftSyntax
 import SwiftSyntaxMacroExpansion
 import SwiftSyntaxMacros
-import SwiftTLA
+@_spi(Checking) import SwiftTLA
 import SwiftTLAModelPluginMacro
 import Testing
 
