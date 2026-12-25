@@ -226,15 +226,11 @@ struct TurnReadingTests {
         let source = """
             @TLAModel struct M {
                 private(set) var count = 0
-                @Action mutating func go() throws {
-                    try #when(Rules.a(count))
-                    count += 1
-                    try #when(Rules.b(count))
-                }
+                private(set) var limit = 3
                 @Action mutating func branch() throws {
-                    if Rules.a(count) {
-                        count += 1
-                        try #when(Rules.b(count))
+                    count += 1
+                    if Rules.a(limit) {
+                        try #when(Rules.b(limit))
                     }
                 }
             }
