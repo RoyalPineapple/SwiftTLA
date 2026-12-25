@@ -217,7 +217,7 @@ struct Scheduler {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldFields {
         public typealias State = Scheduler.State
         public typealias Action = Scheduler.Action
         public typealias Configuration = Scheduler.Configuration
@@ -383,6 +383,16 @@ struct Scheduler {
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), snapshot.state.ran, Scheduler.Machine._nativeFormalVisit2)
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), snapshot.state.ready, Scheduler.Machine._nativeFormalVisit4)
             return true
+        }
+        @_documentation(visibility: internal)
+        public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
+            _ left: Scheduler, _ right: Scheduler, into visitor: inout Visitor) throws {
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.order, right.order, Scheduler.Machine._nativeFormalVisit3)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), left.overtaken, right.overtaken, Scheduler.Machine._nativeFormalVisit3)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), left.present, right.present, Scheduler.Machine._nativeFormalVisit4)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), left.ran, right.ran, Scheduler.Machine._nativeFormalVisit2)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), left.ready, right.ready, Scheduler.Machine._nativeFormalVisit4)
+            try visitor.setting(left.`count`, right.`count`)
         }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
             ["join": .init(file: "Scheduler.swift", line: 71, column: 5, endLine: 74, endColumn: 6, fileID: "SwiftTLA/Scheduler.swift"),
@@ -1399,12 +1409,11 @@ struct Scheduler {
     }
 
     public var _linkedKey: Swift.AnyHashable {
-        Swift.AnyHashable(Machine._heldMachine(self).snapshot)
+        Swift.AnyHashable(SwiftTLA._HeldKey<Machine>(self))
     }
 
     public var _linkedFormal: SwiftTLA.TLAValue {
-        let _machine = Machine._heldMachine(self)
-        return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot))
+        SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Machine.self, self))
     }
 
     public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable {
@@ -1499,7 +1508,7 @@ struct Scheduler {
         #else
         let _build = "release"
         #endif
-        return ("4534fa78ddc306bd64c58e6015b1d83114cc7d205f1d2b4e8a5fc8469f17388f", _build, [])
+        return ("ca02fc1db4a5e63533082c046a09575e190f2bbbcdaceb8ee0244da7d18a2595", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

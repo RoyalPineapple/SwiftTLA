@@ -185,7 +185,7 @@ struct ClaimResolution {
     /// actions (`_systemRequesting`). A trace names the holder's method that took each output by it.
     var _swiftTLARequester: SwiftTLA.TLAValue.IntegerLiteralType = 0
 
-    public struct Machine: SwiftTLA.PublicDispatchMachine, SwiftTLA.UnconfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.UnconfiguredSystemMemberMachine {
+    public struct Machine: SwiftTLA.PublicDispatchMachine, SwiftTLA.UnconfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.UnconfiguredSystemMemberMachine, SwiftTLA._HeldFields {
         public typealias State = ClaimResolution.State
         public typealias Action = ClaimResolution.Action
         public typealias Effects = ClaimResolution.Effects
@@ -306,6 +306,18 @@ struct ClaimResolution {
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), snapshot.state.stopOnReachability, ClaimResolution.Machine._nativeFormalVisit0)
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), snapshot.state.stopOnViolation, ClaimResolution.Machine._nativeFormalVisit0)
             return true
+        }
+        @_documentation(visibility: internal)
+        public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
+            _ left: ClaimResolution, _ right: ClaimResolution, into visitor: inout Visitor) throws {
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), left.pending, right.pending, ClaimResolution.Machine._nativeFormalVisit0)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), left._swiftTLAOutputs._said.map(type(of: left._swiftTLAOutputs)._observation), right._swiftTLAOutputs._said.map(type(of: right._swiftTLAOutputs)._observation), {
+                    try $1.projected(.tuple(try $0.map {
+                                try $0.formalValue
+                            }))
+                })
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), left.stopOnReachability, right.stopOnReachability, ClaimResolution.Machine._nativeFormalVisit0)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.stopOnViolation, right.stopOnViolation, ClaimResolution.Machine._nativeFormalVisit0)
         }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
             ["resolve": .init(file: "ClaimResolution.swift", line: 23, column: 5, endLine: 33, endColumn: 6, fileID: "SwiftTLA/ClaimResolution.swift"),
@@ -1046,7 +1058,7 @@ struct ClaimResolution {
         #else
         let _build = "release"
         #endif
-        return ("9929dabd1e76171a93ca0d1e168cc0445a600a5da56b493f3181babf18b42f67", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("fb0496d6e90cc07791343e868e2dc27445255675317f006dfc092f232a3bb6ec", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

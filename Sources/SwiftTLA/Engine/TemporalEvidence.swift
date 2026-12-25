@@ -364,7 +364,7 @@ package struct TemporalEvidence {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldFields {
         public typealias State = TemporalEvidence.State
         public typealias Action = TemporalEvidence.Action
         public typealias Configuration = TemporalEvidence.Configuration
@@ -582,6 +582,25 @@ package struct TemporalEvidence {
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), snapshot.state.request, TemporalEvidence.Machine._nativeFormalVisit17)
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), snapshot.state.validIdentity, TemporalEvidence.Machine._nativeFormalVisit8)
             return true
+        }
+        @_documentation(visibility: internal)
+        public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
+            _ left: TemporalEvidence, _ right: TemporalEvidence, into visitor: inout Visitor) throws {
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), left.decision, right.decision, TemporalEvidence.Machine._nativeFormalVisit7)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), left.finished, right.finished, TemporalEvidence.Machine._nativeFormalVisit8)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.missing, right.missing, TemporalEvidence.Machine._nativeFormalVisit12)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), left.request, right.request, TemporalEvidence.Machine._nativeFormalVisit17)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), left.validIdentity, right.validIdentity, TemporalEvidence.Machine._nativeFormalVisit8)
+            try visitor.setting(left.`traversal`, right.`traversal`)
+            try visitor.setting(left.`viewOmitted`, right.`viewOmitted`)
+            try visitor.setting(left.`fingerprintOmitted`, right.`fingerprintOmitted`)
+            try visitor.setting(left.`hasBoundary`, right.`hasBoundary`)
+            try visitor.setting(left.`boundaryLength`, right.`boundaryLength`)
+            try visitor.setting(left.`hasRetainedSafety`, right.`hasRetainedSafety`)
+            try visitor.setting(left.`retainedLength`, right.`retainedLength`)
+            try visitor.setting(left.`satisfiedOrVacuous`, right.`satisfiedOrVacuous`)
+            try visitor.setting(left.`requiresIdentity`, right.`requiresIdentity`)
+            try visitor.setting(left.`identityAvailable`, right.`identityAvailable`)
         }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
             ["Terminating": .init(file: "TemporalEvidence.swift", line: 100, column: 5, endLine: 100, endColumn: 71, fileID: "SwiftTLA/TemporalEvidence.swift"),
@@ -1479,12 +1498,11 @@ package struct TemporalEvidence {
     }
 
     public var _linkedKey: Swift.AnyHashable {
-        Swift.AnyHashable(Machine._heldMachine(self).snapshot)
+        Swift.AnyHashable(SwiftTLA._HeldKey<Machine>(self))
     }
 
     public var _linkedFormal: SwiftTLA.TLAValue {
-        let _machine = Machine._heldMachine(self)
-        return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot))
+        SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Machine.self, self))
     }
 
     public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable {
@@ -1538,7 +1556,7 @@ package struct TemporalEvidence {
         #else
         let _build = "release"
         #endif
-        return ("f63c8be59d7bf57d2cdeece9c0df2c8a11d33d71e64147b07a092158677cae6b", _build, [])
+        return ("b0e93b484c405d131cec092ee827c75c778b74791b53d19a2c1088ebe5a1df5e", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

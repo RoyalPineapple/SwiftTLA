@@ -676,7 +676,7 @@ package struct TemporalPolicy {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldFields {
         public typealias State = TemporalPolicy.State
         public typealias Action = TemporalPolicy.Action
         public typealias Configuration = TemporalPolicy.Configuration
@@ -961,6 +961,31 @@ package struct TemporalPolicy {
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), snapshot.state.selection, TemporalPolicy.Machine._nativeFormalVisit32)
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), snapshot.state.shape, TemporalPolicy.Machine._nativeFormalVisit38)
             return true
+        }
+        @_documentation(visibility: internal)
+        public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
+            _ left: TemporalPolicy, _ right: TemporalPolicy, into visitor: inout Visitor) throws {
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), left.behaviorRequest, right.behaviorRequest, TemporalPolicy.Machine._nativeFormalVisit10)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), left.failure, right.failure, TemporalPolicy.Machine._nativeFormalVisit16)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), left.finished, right.finished, TemporalPolicy.Machine._nativeFormalVisit17)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), left.nonviolating, right.nonviolating, TemporalPolicy.Machine._nativeFormalVisit22)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.plan, right.plan, TemporalPolicy.Machine._nativeFormalVisit28)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), left.result, right.result, TemporalPolicy.Machine._nativeFormalVisit22)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), left.selection, right.selection, TemporalPolicy.Machine._nativeFormalVisit32)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), left.shape, right.shape, TemporalPolicy.Machine._nativeFormalVisit38)
+            try visitor.setting(left.`kind`, right.`kind`)
+            try visitor.setting(left.`safetyPrefixes`, right.`safetyPrefixes`)
+            try visitor.setting(left.`fairnessAvailable`, right.`fairnessAvailable`)
+            try visitor.setting(left.`complete`, right.`complete`)
+            try visitor.setting(left.`initialsValid`, right.`initialsValid`)
+            try visitor.setting(left.`topologyValid`, right.`topologyValid`)
+            try visitor.setting(left.`actionsValid`, right.`actionsValid`)
+            try visitor.setting(left.`previous`, right.`previous`)
+            try visitor.setting(left.`child`, right.`child`)
+            try visitor.setting(left.`hasBehavior`, right.`hasBehavior`)
+            try visitor.setting(left.`hasWitness`, right.`hasWitness`)
+            try visitor.setting(left.`rootsExist`, right.`rootsExist`)
+            try visitor.setting(left.`fairnessEmpty`, right.`fairnessEmpty`)
         }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
             ["Terminating": .init(file: "TemporalPolicy.swift", line: 171, column: 5, endLine: 171, endColumn: 71, fileID: "SwiftTLA/TemporalPolicy.swift"),
@@ -2158,12 +2183,11 @@ package struct TemporalPolicy {
     }
 
     public var _linkedKey: Swift.AnyHashable {
-        Swift.AnyHashable(Machine._heldMachine(self).snapshot)
+        Swift.AnyHashable(SwiftTLA._HeldKey<Machine>(self))
     }
 
     public var _linkedFormal: SwiftTLA.TLAValue {
-        let _machine = Machine._heldMachine(self)
-        return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot))
+        SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Machine.self, self))
     }
 
     public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable {
@@ -2217,7 +2241,7 @@ package struct TemporalPolicy {
         #else
         let _build = "release"
         #endif
-        return ("142a298146f997586fe1b4a0ec1baddd0bc4bfdcdd0d81d21c2faa5e029e709a", _build, [])
+        return ("0a1c3f8ba8c7f54378bae3dbf8ad1868c1eb2ce83598e8ae62e55bfff5e42b3e", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
