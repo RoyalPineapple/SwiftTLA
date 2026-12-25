@@ -137,7 +137,10 @@ public enum Gate {
                 collect(child.decl, file: file, enclosing: enclosing + [name], owner: item.id)
             }
         }
+        // `typealias BellDriver = Driver<FadingBell>` names a model for a generic model's model parameters.
+        var aliases: [(file: String, alias: TypeAliasDeclSyntax)] = []
         for (file, tree) in trees {
+            aliases += tree.statements.compactMap { $0.item.as(TypeAliasDeclSyntax.self) }.map { (file, $0) }
             shared += tree.statements.compactMap { $0.item.as(EnumDeclSyntax.self) }
             let structs = tree.statements.compactMap { $0.item.as(StructDeclSyntax.self) }
             plain += structs.filter { modelAttribute(in: $0, names: macros.names) == nil }
@@ -226,7 +229,40 @@ public enum Gate {
             let finished = Set(ready.map(\.declaration.id))
             waiting.removeAll { finished.contains($0.declaration.id) }
         }
-        let declarations = order.compactMap { id, record in read[id].map { ($0, record) } }
+        var declarations = order.compactMap { id, record in read[id].map { ($0, record) } }
+        for (file, alias) in aliases {
+            guard let named = alias.initializer.value.as(IdentifierTypeSyntax.self),
+                  let arguments = named.genericArgumentClause?.arguments,
+                  let id = scopes[nil]?[named.name.text], let (genericFile, generic) = declared[id],
+                  var header = try? modelHeader(generic, names: macros.names), !header.modelParameters.isEmpty else { continue }
+            header.name = Name(alias.name.text)
+            func refuse(_ node: some SyntaxProtocol, _ message: String) {
+                diagnostics.append(Diagnostic(ExprReader(file: file).refuse(node, message), locations[file]))
+            }
+            guard header.keyParameters.isEmpty, arguments.count == header.modelParameters.count else {
+                refuse(named, "Name one model for each of `\(named.name.text)`'s type parameters.")
+                continue
+            }
+            var reader = ModelReader(file: genericFile, shared: shared, sharedStructs: plain)
+            reader.modelNames = macros.names
+            reader.declarationFiles = files
+            reader.values = values
+            reader.copies = copies
+            var given = true
+            for (parameter, argument) in zip(header.modelParameters, arguments) {
+                guard case .type(let type) = argument.argument, let member = scopes[nil]?[type.trimmedDescription].flatMap({ members[$0] }) else {
+                    refuse(argument, "`\(argument.trimmedDescription)` is not a `@TLAModel` the gate accepted.")
+                    given = false
+                    break
+                }
+                reader.modelArguments[parameter] = member
+            }
+            guard given else { continue }
+            if let result = reader.read(generic, header: header) {
+                declarations.append((result.model, Record(alias, of: generic, file: file)))
+            }
+            diagnostics += reader.refusals.map { Diagnostic($0, locations[$0.span.file]) }
+        }
         let records = order.compactMap { id, record in members[id].map { _ in record } }
         return Result(declarations: declarations, memberRecords: records, diagnostics: diagnostics, warnings: warnings)
     }

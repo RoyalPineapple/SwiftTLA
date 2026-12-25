@@ -42,6 +42,9 @@ struct ModelReader {
     var members: [String: Member] = [:]
     /// The types a holder names for this model's type parameters, when this reading is a specialization.
     var typeArguments: [String: ModelType] = [:]
+    /// The models a holder names for this model's model parameters (`<Model: LinkedModel>`), when this reading is a
+    /// specialization.
+    var modelArguments: [String: Member] = [:]
     /// A generic member read with the holder's type arguments, by the generic model's name.
     /// Nil when the counts of type parameters and arguments differ; otherwise the member, or why that reading refused it.
     var specialize: ((String, [ModelType]) -> Result<Member, Specialization>?)?
@@ -74,6 +77,8 @@ struct ModelReader {
         var expressions = ExprReader(file: file, modelName: declaration.name.text, declarationFiles: declarationFiles)
         expressions.opaqueTypeCalls = opaqueTypeCalls
         for parameter in header.keyParameters { expressions.aliases[parameter] = typeArguments[parameter] ?? .key(parameter) }
+        // What a member of a model parameter takes, `Model._Input`, is one case for each of its actions.
+        for (parameter, member) in modelArguments { expressions.aliases[parameter + "._Input"] = .enumeration(member.inputs) }
         // A struct may contain an enum and an enum may carry a struct declared later.
         let nested = declaration.memberBlock.members.compactMap { $0.decl.as(EnumDeclSyntax.self) }
         let ownStructs = declaration.memberBlock.members.compactMap { $0.decl.as(StructDeclSyntax.self) }
@@ -225,35 +230,42 @@ struct ModelReader {
                                 requirements[name] = type
                                 continue
                             }
-                            let generic = source?.as(FunctionCallExprSyntax.self)?.calledExpression.as(GenericSpecializationExprSyntax.self)
-                            guard let made = source?.as(FunctionCallExprSyntax.self), made.trailingClosure == nil,
-                                let type = (generic?.expression ?? made.calledExpression).as(DeclReferenceExprSyntax.self)?.baseName.text
-                            else { throw expressions.refuse(variable, "A member starts here as `Model()`.") }
-                            guard var found = members[type] else {
-                                throw expressions.refuse(made, "`\(type)` is not a `@TLAModel` the gate accepted, so it cannot be a member.")
-                            }
-                            if let generic {
-                                var arguments: [ModelType] = []
-                                for argument in generic.genericArgumentClause.arguments {
-                                    guard case .type(let written) = argument.argument else {
-                                        throw expressions.refuse(argument, "Name a type for each type parameter of `\(type)`.")
+                            // A member of a type parameter is the model the holder named for it, from its start.
+                            if source == nil, !role.isLinked, let type = binding.typeAnnotation?.type.trimmedDescription,
+                               let slot = modelArguments[type] {
+                                member = slot
+                                key = nil
+                            } else {
+                                let generic = source?.as(FunctionCallExprSyntax.self)?.calledExpression.as(GenericSpecializationExprSyntax.self)
+                                guard let made = source?.as(FunctionCallExprSyntax.self), made.trailingClosure == nil,
+                                    let type = (generic?.expression ?? made.calledExpression).as(DeclReferenceExprSyntax.self)?.baseName.text
+                                else { throw expressions.refuse(variable, "A member starts here as `Model()`.") }
+                                guard var found = members[type] else {
+                                    throw expressions.refuse(made, "`\(type)` is not a `@TLAModel` the gate accepted, so it cannot be a member.")
+                                }
+                                if let generic {
+                                    var arguments: [ModelType] = []
+                                    for argument in generic.genericArgumentClause.arguments {
+                                        guard case .type(let written) = argument.argument else {
+                                            throw expressions.refuse(argument, "Name a type for each type parameter of `\(type)`.")
+                                        }
+                                        arguments.append(try types.read(written))
                                     }
-                                    arguments.append(try types.read(written))
+                                    switch specialize?(type, arguments) {
+                                    case .success(let specialized)?: found = specialized
+                                    case .failure(let reason)?:
+                                        throw expressions.refuse(generic, "`\(generic.trimmedDescription)` cannot be read with these types: "
+                                            + (reason.messages.first ?? "its model refuses them."))
+                                    case nil: throw expressions.refuse(generic, "`\(type)` takes one type for each of its type parameters.")
+                                    }
+                                } else if !found.model.keyParameters.isEmpty {
+                                    throw expressions.refuse(made, "Name the types of `\(type)`'s type parameters: `\(type)<...>(...)`.")
                                 }
-                                switch specialize?(type, arguments) {
-                                case .success(let specialized)?: found = specialized
-                                case .failure(let reason)?:
-                                    throw expressions.refuse(generic, "`\(generic.trimmedDescription)` cannot be read with these types: "
-                                        + (reason.messages.first ?? "its model refuses them."))
-                                case nil: throw expressions.refuse(generic, "`\(type)` takes one type for each of its type parameters.")
-                                }
-                            } else if !found.model.keyParameters.isEmpty {
-                                throw expressions.refuse(made, "Name the types of `\(type)`'s type parameters: `\(type)<...>(...)`.")
+                                bindings[name] = try links(made, of: found, role: name)
+                                constructor = made
+                                member = found
+                                key = nil
                             }
-                            bindings[name] = try links(made, of: found, role: name)
-                            constructor = made
-                            member = found
-                            key = nil
                         }
                         let door = role.isLinked ? "$" + name : name
                         func store(_ label: Name, _ type: ModelType, start: Expr?) throws(Refusal) -> FieldID {
@@ -432,6 +444,17 @@ struct ModelReader {
                         throw expressions.refuse(parameter, "`\(name)` is a `\(typeParameter)`, so the type given for "
                             + "`\(typeParameter)` lists its values: make it a `CaseIterable` enum.")
                     }
+                } else if let slot = modelArguments.keys.first(where: { input.type.trimmedDescription == $0 + "._Input" }) {
+                    // An input of a member of a type parameter: every action of the model the holder names.
+                    guard case .enumeration(let inputs) = type, inputs.cases.allSatisfy({ $0.fields.isEmpty }) else {
+                        throw expressions.refuse(parameter, "`\(name)` is an input of `\(slot)`; an action of it with "
+                            + "parameters cannot be sent through here yet.")
+                    }
+                    let at = expressions.span(parameter)
+                    do throws(Expr.Malformed) {
+                        let values = try inputs.cases.indices.map { (index: Int) throws(Expr.Malformed) in try Expr.enumCase(inputs, index, at: at) }
+                        domain = .members(try .setLiteral(values, of: type, at: at))
+                    } catch { throw expressions.refuse(parameter, error.description) }
                 } else if case .enumeration(let declared) = type, expressions.enums[declared.name]?.isCaseIterable == true {
                     domain = .wholeType
                 } else {

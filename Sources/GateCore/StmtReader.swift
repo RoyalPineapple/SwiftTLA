@@ -622,6 +622,7 @@ struct TypeReader {
         if let qualified = node.as(MemberTypeSyntax.self), let owner = qualified.baseType.as(IdentifierTypeSyntax.self),
             qualified.genericArgumentClause == nil {
             if owner.name.text == "SwiftTLA", qualified.name.text == "FormalString" { return .string }
+            if let found = expressions.aliases[owner.name.text + "." + qualified.name.text] { return found }
             if owner.name.text == expressions.modelName {
                 if expressions.nestedRecords.contains(qualified.name.text),
                    let record = expressions.records[qualified.name.text] { return .record(record) }

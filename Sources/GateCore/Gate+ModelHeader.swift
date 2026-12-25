@@ -18,7 +18,8 @@ extension Gate {
     }
 
     package struct ModelHeader: Sendable {
-        package let name: Name
+        /// The model's name: its struct's, or a typealias's that names its model parameters' models.
+        package var name: Name
         package let output: OutputDeclaration?
         /// The model's processes in reading order.
         package let processes: [ProcessHeader]

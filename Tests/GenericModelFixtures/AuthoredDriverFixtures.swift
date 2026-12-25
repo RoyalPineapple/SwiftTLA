@@ -23,3 +23,7 @@ struct AuthoredDriver<Model: LinkedModel> {
         inbox.removeFirst()
     }
 }
+
+/// The driver of a fading bell: the gate reads `AuthoredDriver` with `FadingBell` for `Model` and exports it as
+/// `DrivenBell`.
+typealias DrivenBell = AuthoredDriver<FadingBell>

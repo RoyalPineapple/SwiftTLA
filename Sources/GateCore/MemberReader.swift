@@ -314,6 +314,7 @@ extension StmtReader {
     private func invoke(_ call: FunctionCallExprSyntax, _ access: MemberAccessExprSyntax, on held: Held,
                         _ scope: inout Scope) throws(Refusal) -> [Stmt] {
         let method = access.declName.baseName.text
+        if method == "take", held.member.input(named: method) == nil { return try take(call, on: held, &scope) }
         guard let (action, labels) = held.member.input(named: method) else {
             throw expressions.refuse(access.declName, "`\(method)` is not an `@Action` of `\(held.member.model.name.swift)`.")
         }
@@ -337,6 +338,43 @@ extension StmtReader {
             arguments.append(id)
         }
         return statements + (try carry(action, of: held, arguments: arguments, &scope))
+    }
+
+    /// `try model.take(input)`: the member's action that `input` names, with its values, as a call of that action
+    /// reads. A member of a type parameter is given its inputs this way (`Model._Input`).
+    private func take(_ call: FunctionCallExprSyntax, on held: Held, _ scope: inout Scope) throws(Refusal) -> [Stmt] {
+        let inputs = held.member.inputs
+        guard call.arguments.count == 1, let only = call.arguments.first, only.label == nil, call.trailingClosure == nil,
+              call.additionalTrailingClosures.isEmpty else {
+            throw expressions.refuse(call, "Give `take` one input of `\(held.member.model.name.swift)`.")
+        }
+        let at = expressions.span(call)
+        let value = try expressions.read(only.expression, &scope, expecting: .enumeration(inputs))
+        guard value.type == .enumeration(inputs) else {
+            throw expressions.refuse(only.expression, "`take` is given an input of `\(held.member.model.name.swift)`, not \(value.type).")
+        }
+        let input = scope.block { $0.bind("input", value.type, at: value.span) }
+        let subject = Expr.local(input, value.type, at: at)
+        var result: [Stmt] = []
+        for (index, choice) in inputs.cases.enumerated().reversed() {
+            guard let (action, _) = held.member.input(named: choice.name) else { continue }
+            let then = try scope.block { (inner: inout Scope) throws(Refusal) -> [Stmt] in
+                var statements: [Stmt] = []
+                var arguments: [LocalID] = []
+                for (position, parameter) in action.parameters.enumerated() {
+                    let field = try malformed(call) { () throws(Expr.Malformed) in
+                        try Expr.caseField(subject, index, position, at: at)
+                    }
+                    let id = inner.block { $0.bind(parameter.name.swift, parameter.type, at: at) }
+                    statements.append(.local(id, field, at))
+                    arguments.append(id)
+                }
+                return statements + (try carry(action, of: held, arguments: arguments, &inner))
+            }
+            let test = try malformed(call) { () throws(Expr.Malformed) in try Expr.isCase(subject, index, at: at) }
+            result = [.branch(test, then: then, else: result, at)]
+        }
+        return [.local(input, value, at)] + result
     }
 
     /// A new id starts with two empty queues. An insertion for a live id leaves both queues alone.

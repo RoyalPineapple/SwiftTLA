@@ -223,6 +223,10 @@ struct SlotHolder {
             }
             @_documentation(visibility: internal)
             static var _strong: Swift.Bool { false }
+            /// As for every model of owned members, the gate's reading takes an input only once no member's turn can
+            /// run (`~ENABLED` in the export).
+            @_documentation(visibility: internal)
+            static var _inputsWaitForIdle: Swift.Bool { true }
             @_documentation(visibility: internal)
             static func _sends(_ _turn: _Turn) -> SwiftTLA.LinkSlots { .none }
             @_documentation(visibility: internal)
