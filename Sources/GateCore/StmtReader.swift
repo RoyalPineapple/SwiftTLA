@@ -473,7 +473,7 @@ struct StmtReader {
     ) throws(Refusal) -> (statement: Stmt, value: Expr)? {
         guard let call = value.as(FunctionCallExprSyntax.self),
               let request = Gate.InPlaceRequest.request(call, in: expressions.requests) else { return nil }
-        guard let reply = request.reply else {
+        guard request.reply != nil else {
             throw expressions.refuse(call, "This request replies with nothing: make it a statement of its own.")
         }
         guard let replies = request.replies else {

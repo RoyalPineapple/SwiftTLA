@@ -370,7 +370,8 @@ package struct StructModelSyntax {
                 body = "if let _gateway = SwiftTLA._inPlaceGateway((any \(property.requirement)).self) { "
                     + "return _gateway.\(requirement.name.text)(\(arguments)) }; return \(checked)"
             } else {
-                body = "SwiftTLA._serviceProperty()"
+                // Typed as `Never`, so a requirement that returns nothing needs no value either.
+                body = "let _: Never = SwiftTLA._serviceProperty()"
             }
             witnesses.append("    func \(requirement.name.text)\(requirement.signature.trimmedDescription) { \(body) }")
         }
@@ -840,7 +841,7 @@ private final class InPlaceRequestRewriter: SyntaxRewriter {
             guard let expression, let request = request(expression) else { return true }
             return request.replies != nil
         }
-        return super.visit(CodeBlockItemListSyntax(kept))
+        return super.visit(kept)
     }
 
     override func visit(_ node: FunctionCallExprSyntax) -> ExprSyntax {
