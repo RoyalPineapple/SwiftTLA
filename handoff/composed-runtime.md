@@ -13,7 +13,7 @@ Last updated 25 Dec 2026 ~11:00 UTC by thread "Build the composed runtime". Ever
   - It states `@Invariant frontIsAccepted` using `model.accepts(...)`.
 - The macro writes the one model protocol straight onto that struct, with no machine and no second state type. Code: Sources/ModelExpansion/SlotHolderExpansion.swift.
 - The gate reads it where `typealias DrivenBell = AuthoredDriver<FadingBell>` names a model. The trigger is in Gate.swift (alias loop); the reader pieces are `ModelReader.modelArguments`, `MemberReader.take/run/accepts` and `Gate.drivenMembers`. The gate exports DrivenBell.tla.
-- The rule, ruled on by the coordinator and backed by Alex ("concurrency and actors... a primary reason you'd use this product"): a member that the holder runs itself with `model.run(turn)` has no turns of its own, so messages arrive at any time. Every other owned member keeps the old rule, where an input waits until the members are idle.
+- The rule, ruled on by the coordinator and backed by the owner ("concurrency and actors... a primary reason you'd use this product"): a member that the holder runs itself with `model.run(turn)` has no turns of its own, so messages arrive at any time. Every other owned member keeps the old rule, where an input waits until the members are idle.
 - Results:
   - TLC on DrivenBell finds 12 states. The composer's graph equals TLC's whole graph: 12 states and 15 labelled steps (Tests/GenericModelTests/DriverExpansionTests.swift and DrivenBellTLCFixtures.swift).
   - `frontIsAccepted` fails exactly where a third ring waits. TLC reports the violation, and the Swift test agrees.
