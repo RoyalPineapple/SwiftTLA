@@ -63,13 +63,13 @@ struct NestedChoiceExecution {
 
     @Step private mutating func choose() throws {
         try #when(x == 0)
-        x = 1
         if try #oneOf([true, false]) {
             let chosen = try #oneOf([2, 3])
             y = chosen
         } else {
             y = 4
         }
+        x = 1
     }
 }
 
