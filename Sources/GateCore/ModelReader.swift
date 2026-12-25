@@ -187,8 +187,8 @@ struct ModelReader {
                             guard let found = members[held.name.text] else {
                                 throw expressions.refuse(held, "'\(held.name.text)' is not a model the gate accepted.")
                             }
-                            guard found.model.takes.isEmpty, found.ownedRoles.isEmpty else {
-                                throw expressions.refuse(variable, "A copy cannot hold members of its own.")
+                            guard found.model.takes.isEmpty else {
+                                throw expressions.refuse(variable, "A copy cannot hold `@Linked` members of its own yet.")
                             }
                             member = found
                             key = .identifier(held.name.text)

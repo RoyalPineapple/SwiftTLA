@@ -222,8 +222,8 @@ def gap(s):
     if s["count"] == "C":
         if s["mark"] == "O" and (s["i"] != "N" or s["k"] != "N"):
             return "copiesThatHoldMembers"            # runtime throws copiesNotBuilt
-        if s["mark"] == "L" and s["i"] != "N":
-            return "gateRefusesCopiesThatHoldMembers" if member in ("NOS", "POS", "POA") else "copiesThatHoldMembers"
+        if s["mark"] == "L" and s["i"] != "N" and member not in ("NOS", "POS", "POA"):
+            return "copiesThatHoldMembers"
     return None
 
 # Why the new checker (the composer) cannot take a shape yet, by name; see ComposedShapeTests.swift. Shapes with

@@ -279,7 +279,7 @@
   "name": "WO_LC_NOS",
   "member": "M_NOS",
   "copies": "p.ms",
-  "gap": "gateRefusesCopiesThatHoldMembers"
+  "gap": null
  },
  {
   "name": "WL_O1_NOS",
@@ -825,7 +825,7 @@
   "name": "WO_LC_POS",
   "member": "M_POS",
   "copies": "p.ms",
-  "gap": "gateRefusesCopiesThatHoldMembers"
+  "gap": null
  },
  {
   "name": "WL_O1_POS",
@@ -879,7 +879,7 @@
   "name": "T_LC_POA",
   "member": "M_POA",
   "copies": "ms",
-  "gap": "gateRefusesCopiesThatHoldMembers"
+  "gap": null
  },
  {
   "name": "WO_O1_POA",
@@ -903,7 +903,7 @@
   "name": "WO_LC_POA",
   "member": "M_POA",
   "copies": "p.ms",
-  "gap": "gateRefusesCopiesThatHoldMembers"
+  "gap": null
  },
  {
   "name": "WL_O1_POA",
@@ -927,7 +927,7 @@
   "name": "WL_LC_POA",
   "member": "M_POA",
   "copies": "p.ms",
-  "gap": "gateRefusesCopiesThatHoldMembers"
+  "gap": null
  },
  {
   "name": "AW_POA",
