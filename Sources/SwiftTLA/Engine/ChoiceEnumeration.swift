@@ -1403,6 +1403,19 @@ package struct ChoiceEnumeration {
     public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType {
     }
 
+    public static func _mostSaid(byAction _name: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.TLAValue.IntegerLiteralType? {
+        switch _name {
+        case "ask":
+            3
+        case "endRun":
+            0
+        case "Terminating":
+            0
+        default:
+            nil
+        }
+    }
+
     public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
         Machine._heldTake(_turn, on: &self)
     }
@@ -1484,7 +1497,7 @@ package struct ChoiceEnumeration {
         #else
         let _build = "release"
         #endif
-        return ("5d31b23c57a3d1856ad87fd853417b15333e767dd4e8e62c9230b9ea08cf4b59", _build, [])
+        return ("3795e8fa74d06a5e207e6f6846a0c03fa0ac29b9d99a947ebc05bdd1895c7a23", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

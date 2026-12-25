@@ -1418,11 +1418,12 @@ struct CallRouting {
         -> SwiftTLA.TLAValue.BooleanLiteralType? {
         _model._swiftTLAAuthoredTurn(_number)
         }
-        // Held by another model, it lists its turns when they change from state to state, and takes them in
-        // place (`SystemSpecification._ownedTurns`).
+        // Held by another model, it lists its own turns, so that its holder names each turn as this model
+        // does (`_ownedTurnSaid` asks it for the turn's count), and takes them in place
+        // (`SystemSpecification._ownedTurns`).
         @_documentation(visibility: internal)
         public static func _ownedTurns(of _model: Model) -> [SwiftTLA._OwnedTurn]? {
-            Model._swiftTLAFixedShape ? nil : _model._turnList
+            _model._turnList
         }
         @_documentation(visibility: internal)
         public static func _ownedTake(_ _turn: SwiftTLA._OwnedTurn, on _model: inout Model)
@@ -1447,12 +1448,52 @@ struct CallRouting {
 
     @_documentation(visibility: internal)
     public static func _sends(_ _turn: _Turn) -> SwiftTLA.LinkSlots {
-        SwiftTLA._OwnedHolding<_SwiftTLASystem>.sends
+        switch _turn.box {
+        case 1:
+            SwiftTLA.LinkSlots([0])
+        case 2:
+            SwiftTLA.LinkSlots([0])
+        default:
+            SwiftTLA._OwnedHolding<_SwiftTLASystem>.sends
+        }
     }
 
     @_documentation(visibility: internal)
     public static func _sends(_ _input: _Input) -> SwiftTLA.LinkSlots {
-        SwiftTLA._OwnedHolding<_SwiftTLASystem>.sends
+        if case .`_input_askFirst` = _input {
+            return SwiftTLA.LinkSlots([0])
+        }
+        if case .`_input_askSecond` = _input {
+            return SwiftTLA.LinkSlots([0])
+        }
+        if case .`_input_serve` = _input {
+            return SwiftTLA.LinkSlots([0])
+        }
+        if case .`_input_replace` = _input {
+            return SwiftTLA.LinkSlots([0])
+        }
+        if case .`_input_deliver` = _input {
+            return SwiftTLA.LinkSlots([0])
+        }
+        return SwiftTLA._OwnedHolding<_SwiftTLASystem>.sends
+    }
+
+    @_documentation(visibility: internal)
+    public static func _mostSaid(byAction _name: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.TLAValue.IntegerLiteralType? {
+        switch _name {
+        case "askFirst":
+            0
+        case "askSecond":
+            0
+        case "serve":
+            0
+        case "replace":
+            0
+        case "deliver":
+            0
+        default:
+            nil
+        }
     }
 
     @_documentation(visibility: internal)
@@ -1555,12 +1596,12 @@ struct CallRouting {
 
     @_documentation(visibility: internal)
     public var _linkedKey: Swift.AnyHashable {
-        SwiftTLA._OwnedHolding<_SwiftTLASystem>.key(self)
+        SwiftTLA._OwnedHolding<_SwiftTLASystem>.key(self, own: OwnMachine.self, members: [SwiftTLA._ownedKey(self.`_first`), SwiftTLA._ownedKey(self.`_second`)])
     }
 
     @_documentation(visibility: internal)
     public var _linkedFormal: SwiftTLA.TLAValue {
-        SwiftTLA._OwnedHolding<_SwiftTLASystem>.formal(self)
+        SwiftTLA._OwnedHolding<_SwiftTLASystem>.formal(self, own: OwnMachine.self, members: [("first", SwiftTLA._ownedFormal(self.`_first`)), ("second", SwiftTLA._ownedFormal(self.`_second`))])
     }
 
     @_documentation(visibility: internal)
@@ -1621,7 +1662,7 @@ struct CallRouting {
         #else
         let _build = "release"
         #endif
-        return ("fabbe2d68e8e5b54fc9fc99fca5445c26ae098a720f53e8a9f2864f2c84dd16e", _build, [CallSlot.self, CallSlot.self])
+        return ("034098a575276da907c907526cec48cb577148a312cca66a48c1fd909e636ad4", _build, [CallSlot.self, CallSlot.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -2052,6 +2052,19 @@ package struct CheckVerdict {
     public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType {
     }
 
+    public static func _mostSaid(byAction _name: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.TLAValue.IntegerLiteralType? {
+        switch _name {
+        case "record":
+            0
+        case "finish":
+            0
+        case "Terminating":
+            0
+        default:
+            nil
+        }
+    }
+
     public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
         Machine._heldTake(_turn, on: &self)
     }
@@ -2120,7 +2133,7 @@ package struct CheckVerdict {
         #else
         let _build = "release"
         #endif
-        return ("6bfb14777bde5bc7166b15f300267b46c008a06a0aa39c7df02b5f6ef94ec701", _build, [])
+        return ("0fb8e1eac4744fffc59ea1d8c1b22744828cf643941f18ad76868a94b07e900b", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

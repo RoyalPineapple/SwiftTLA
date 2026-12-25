@@ -1857,6 +1857,25 @@ package struct LassoCandidateControl {
     public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType {
     }
 
+    public static func _mostSaid(byAction _name: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.TLAValue.IntegerLiteralType? {
+        switch _name {
+        case "advanceRoot":
+            0
+        case "answerCycle":
+            0
+        case "answerPrefix":
+            0
+        case "answerContinuation":
+            0
+        case "advancePrefix":
+            0
+        case "Terminating":
+            0
+        default:
+            nil
+        }
+    }
+
     public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
         Machine._heldTake(_turn, on: &self)
     }
@@ -1925,7 +1944,7 @@ package struct LassoCandidateControl {
         #else
         let _build = "release"
         #endif
-        return ("2f27b3458635dbca0dcfe5d553c78ad9efcc8b2a4016502b6df0ac631b030057", _build, [])
+        return ("a043013a6855f56406458c6457522b6899b749ed13fff9a6f72e95427cb2ecb3", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

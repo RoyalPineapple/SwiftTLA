@@ -1264,6 +1264,19 @@ struct LevelCompletion {
     public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType {
     }
 
+    public static func _mostSaid(byAction _name: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.TLAValue.IntegerLiteralType? {
+        switch _name {
+        case "reserve":
+            0
+        case "complete":
+            0
+        case "publish":
+            0
+        default:
+            nil
+        }
+    }
+
     public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
         Machine._heldTake(_turn, on: &self)
     }
@@ -1364,7 +1377,7 @@ struct LevelCompletion {
         #else
         let _build = "release"
         #endif
-        return ("5280906af3112acf3aee33d014d3c8c237681c5087d196e29a3109e40f6c549b", _build, [])
+        return ("9ab39b0f8ec10fdcd02db336a9cabdf5cbfaa764ca152b06825ba2e71da60d89", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

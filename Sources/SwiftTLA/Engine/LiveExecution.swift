@@ -1566,6 +1566,21 @@ package struct LiveExecution {
     public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType {
     }
 
+    public static func _mostSaid(byAction _name: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.TLAValue.IntegerLiteralType? {
+        switch _name {
+        case "begin":
+            0
+        case "commit":
+            0
+        case "finish":
+            0
+        case "fail":
+            0
+        default:
+            nil
+        }
+    }
+
     public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
         Machine._heldTake(_turn, on: &self)
     }
@@ -1642,7 +1657,7 @@ package struct LiveExecution {
         #else
         let _build = "release"
         #endif
-        return ("0fc3165545563e042829cfaf0f2306a182bc0459e1291bde2a214c5000d2508c", _build, [])
+        return ("fb4a052f722a1ca121912675a5c2087f8d6fb168aa660d6a0ae99ca27ed7f6a3", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

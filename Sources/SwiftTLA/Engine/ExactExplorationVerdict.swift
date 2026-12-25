@@ -1231,6 +1231,17 @@ package struct ExactExplorationVerdict {
     public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType {
     }
 
+    public static func _mostSaid(byAction _name: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.TLAValue.IntegerLiteralType? {
+        switch _name {
+        case "assess":
+            0
+        case "Terminating":
+            0
+        default:
+            nil
+        }
+    }
+
     public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
         Machine._heldTake(_turn, on: &self)
     }
@@ -1299,7 +1310,7 @@ package struct ExactExplorationVerdict {
         #else
         let _build = "release"
         #endif
-        return ("6aef2f8ecb8f905b2f4bd04fb5918b0478bae16d2a1b882e0f86bd6bcee628fd", _build, [])
+        return ("b1f3f24f733eeb55e2433960732e6d602af711877ba2044877ae4faee3f9ecff", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

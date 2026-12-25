@@ -1667,6 +1667,21 @@ package struct ComponentPruning {
     public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType {
     }
 
+    public static func _mostSaid(byAction _name: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.TLAValue.IntegerLiteralType? {
+        switch _name {
+        case "partitioned":
+            4
+        case "advance":
+            0
+        case "classify":
+            0
+        case "Terminating":
+            0
+        default:
+            nil
+        }
+    }
+
     public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
         Machine._heldTake(_turn, on: &self)
     }
@@ -1776,7 +1791,7 @@ package struct ComponentPruning {
         #else
         let _build = "release"
         #endif
-        return ("fc16467d9d3ea90e558bd9619c809f8085be112a628e4880ecbd7828a99d53a5", _build, [])
+        return ("bc12aea54fdebe0be38ffebb72c5a92e56c663428f69dc49072a014716a24d70", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

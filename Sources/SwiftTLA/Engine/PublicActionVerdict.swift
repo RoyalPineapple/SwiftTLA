@@ -1303,6 +1303,17 @@ package struct PublicActionVerdict {
     public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType {
     }
 
+    public static func _mostSaid(byAction _name: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.TLAValue.IntegerLiteralType? {
+        switch _name {
+        case "inspect":
+            0
+        case "Terminating":
+            0
+        default:
+            nil
+        }
+    }
+
     public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
         Machine._heldTake(_turn, on: &self)
     }
@@ -1371,7 +1382,7 @@ package struct PublicActionVerdict {
         #else
         let _build = "release"
         #endif
-        return ("44aa4021df8155edbccf789f6efa03d5928c61f21cc3b801614a8f3935bf559b", _build, [])
+        return ("7575977ec35792b6cbdfb00de93114fdca9a735d8647c22296348761fd904953", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

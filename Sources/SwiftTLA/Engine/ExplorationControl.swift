@@ -2482,6 +2482,49 @@ struct ExplorationControl {
     public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType {
     }
 
+    public static func _mostSaid(byAction _name: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.TLAValue.IntegerLiteralType? {
+        switch _name {
+        case "admitInitial":
+            0
+        case "initialOverBudget":
+            0
+        case "initialViolation":
+            0
+        case "initialReachability":
+            0
+        case "initialEvaluationFailure":
+            0
+        case "finishAdmission":
+            0
+        case "noInitialStates":
+            0
+        case "startLayer":
+            0
+        case "takeSource":
+            0
+        case "discoverSuccessor":
+            0
+        case "successorOverBudget":
+            0
+        case "successorViolation":
+            0
+        case "successorReachability":
+            0
+        case "successorEvaluationFailure":
+            0
+        case "recordEvaluationFailure":
+            0
+        case "finishSource":
+            0
+        case "exhaust":
+            0
+        case "exhaustAfterFailure":
+            0
+        default:
+            nil
+        }
+    }
+
     public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
         Machine._heldTake(_turn, on: &self)
     }
@@ -2550,7 +2593,7 @@ struct ExplorationControl {
         #else
         let _build = "release"
         #endif
-        return ("5c8eab7d1a3fcd5616cbb7a0a4dabcee9ba22e8be6c84209e9f445e0bc8d125a", _build, [])
+        return ("d3901787dfcb7956254f42e0802f9c68cca5c5135386ed7c047e13f886b0aef0", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

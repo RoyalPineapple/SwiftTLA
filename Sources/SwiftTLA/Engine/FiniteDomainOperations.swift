@@ -1681,6 +1681,25 @@ package struct FiniteDomainOperations {
     public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType {
     }
 
+    public static func _mostSaid(byAction _name: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.TLAValue.IntegerLiteralType? {
+        switch _name {
+        case "begin":
+            0
+        case "enumerate":
+            0
+        case "finishEnumeration":
+            0
+        case "draw":
+            0
+        case "finishSample":
+            0
+        case "Terminating":
+            0
+        default:
+            nil
+        }
+    }
+
     public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
         Machine._heldTake(_turn, on: &self)
     }
@@ -1757,7 +1776,7 @@ package struct FiniteDomainOperations {
         #else
         let _build = "release"
         #endif
-        return ("64fb4444b6920637bd07eab3dc142a798d868529186429dc97a4bd05dc63fb7d", _build, [])
+        return ("33b0a3ac8bd789dc5bfcc6cc184102534d93bcec68cc8b16e1793b95269f8e5b", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

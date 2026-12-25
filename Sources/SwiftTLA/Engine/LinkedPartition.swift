@@ -1387,6 +1387,19 @@ package struct LinkedPartition {
     public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType {
     }
 
+    public static func _mostSaid(byAction _name: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.TLAValue.IntegerLiteralType? {
+        switch _name {
+        case "classify":
+            1
+        case "finishRound":
+            0
+        case "Terminating":
+            0
+        default:
+            nil
+        }
+    }
+
     public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
         Machine._heldTake(_turn, on: &self)
     }
@@ -1466,7 +1479,7 @@ package struct LinkedPartition {
         #else
         let _build = "release"
         #endif
-        return ("fe95c7d90bf12cdf5b365a378c944f393e0a576299c33ce5497c682ac6d7f15c", _build, [])
+        return ("a579048fac2a0e1ca0cbd3a2c2df81a7a15582b838fa4d71521be01886f0b3e4", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

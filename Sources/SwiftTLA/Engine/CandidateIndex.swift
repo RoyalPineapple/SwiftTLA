@@ -1723,6 +1723,27 @@ package struct CandidateIndex {
     public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType {
     }
 
+    public static func _mostSaid(byAction _name: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.TLAValue.IntegerLiteralType? {
+        switch _name {
+        case "begin":
+            0
+        case "scan":
+            0
+        case "probe":
+            0
+        case "append":
+            1
+        case "rebuild":
+            0
+        case "place":
+            0
+        case "Terminating":
+            0
+        default:
+            nil
+        }
+    }
+
     public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
         Machine._heldTake(_turn, on: &self)
     }
@@ -1791,7 +1812,7 @@ package struct CandidateIndex {
         #else
         let _build = "release"
         #endif
-        return ("565fb7af675d32eba4cdaf9666cf321e2169551d883a2d9ef496f7cd3d12db5a", _build, [])
+        return ("31ced9227d4d131f4633d60273890e318cfa99a48efb367ce04e73c7eb236a73", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

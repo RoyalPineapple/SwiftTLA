@@ -1040,6 +1040,17 @@ package struct OrderedSelection {
     public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType {
     }
 
+    public static func _mostSaid(byAction _name: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.TLAValue.IntegerLiteralType? {
+        switch _name {
+        case "scan":
+            0
+        case "Terminating":
+            0
+        default:
+            nil
+        }
+    }
+
     public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
         Machine._heldTake(_turn, on: &self)
     }
@@ -1108,7 +1119,7 @@ package struct OrderedSelection {
         #else
         let _build = "release"
         #endif
-        return ("4102bd1e08da489b6c5fc309997fce2994f8076bd84686b0226b9cb915e0438f", _build, [])
+        return ("aa0cd9e2183959c68e1288b8cb1d3c0625ae55e52e5b54ab20ddacbba1a9e21b", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

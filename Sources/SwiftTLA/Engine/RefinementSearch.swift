@@ -2492,6 +2492,25 @@ package struct RefinementSearch {
     public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType {
     }
 
+    public static func _mostSaid(byAction _name: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.TLAValue.IntegerLiteralType? {
+        switch _name {
+        case "scanInitial":
+            0
+        case "scanEdge":
+            0
+        case "answerTransition":
+            0
+        case "answerFairness":
+            0
+        case "answerFairBehavior":
+            0
+        case "Terminating":
+            0
+        default:
+            nil
+        }
+    }
+
     public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
         Machine._heldTake(_turn, on: &self)
     }
@@ -2560,7 +2579,7 @@ package struct RefinementSearch {
         #else
         let _build = "release"
         #endif
-        return ("24d375a845974d01006533bcf9f1b49e39efeb6d3c47a5317d9ce77ca42b1738", _build, [])
+        return ("50b337859a67c64253f4dfc55e638bd2f549a306d509ebe3097aa2ae5b98ec76", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

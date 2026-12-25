@@ -2021,6 +2021,23 @@ package struct ReplayControl {
     public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType {
     }
 
+    public static func _mostSaid(byAction _name: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.TLAValue.IntegerLiteralType? {
+        switch _name {
+        case "answerShape":
+            0
+        case "answerBranch":
+            0
+        case "answerDispatch":
+            0
+        case "answerConfiguration":
+            0
+        case "answerSnapshot":
+            0
+        default:
+            nil
+        }
+    }
+
     public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
         Machine._heldTake(_turn, on: &self)
     }
@@ -2089,7 +2106,7 @@ package struct ReplayControl {
         #else
         let _build = "release"
         #endif
-        return ("8920f11850462f0158a7176a010b3ddcff7ea223a2855d949204f7450c65efcb", _build, [])
+        return ("362d4ece4e0d3194ef84be4a530718513857b58ff75fef280fbfd0435eb0c0e5", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

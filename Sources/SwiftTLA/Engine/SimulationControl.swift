@@ -3315,6 +3315,51 @@ struct SimulationControl {
     public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType {
     }
 
+    public static func _mostSaid(byAction _name: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.TLAValue.IntegerLiteralType? {
+        switch _name {
+        case "admitInitial":
+            0
+        case "initialViolation":
+            0
+        case "initialFailure":
+            0
+        case "finishAdmission":
+            0
+        case "noInitialStates":
+            0
+        case "startTrace":
+            0
+        case "inspectAction":
+            0
+        case "step":
+            0
+        case "successorViolation":
+            0
+        case "deadlock":
+            0
+        case "deadEnd":
+            0
+        case "reachMaximumDepth":
+            0
+        case "walkFailure":
+            0
+        case "finishInconclusive":
+            0
+        case "temporalViolation":
+            0
+        case "finishFailure":
+            0
+        case "reportFailure":
+            0
+        case "continueRun":
+            0
+        case "returnResult":
+            0
+        default:
+            nil
+        }
+    }
+
     public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
         Machine._heldTake(_turn, on: &self)
     }
@@ -3383,7 +3428,7 @@ struct SimulationControl {
         #else
         let _build = "release"
         #endif
-        return ("dd9803a407234d6ffb978b99311cab7f176d41e1c19149c3b94175f132c7590e", _build, [])
+        return ("9d6fd162c087ad9cb1837f3341d9581c603e7aa403664283f85dad0a70d8998d", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

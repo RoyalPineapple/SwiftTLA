@@ -2158,6 +2158,17 @@ package struct TemporalPolicy {
     public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType {
     }
 
+    public static func _mostSaid(byAction _name: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.TLAValue.IntegerLiteralType? {
+        switch _name {
+        case "decide":
+            0
+        case "Terminating":
+            0
+        default:
+            nil
+        }
+    }
+
     public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
         Machine._heldTake(_turn, on: &self)
     }
@@ -2226,7 +2237,7 @@ package struct TemporalPolicy {
         #else
         let _build = "release"
         #endif
-        return ("cef93a18b25d2c9e4b1f64307421d3f6ab8dbfb317f779dd92d9eaaafff235da", _build, [])
+        return ("f3edcde5e69a9bb942208096a71a2c2b28d6524c054f2d2a8fa2f0549e00b69b", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
