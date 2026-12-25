@@ -752,6 +752,25 @@ extension SwiftBackend {
                     -> SwiftTLA.TLAValue.BooleanLiteralType? {
                     _model._swiftTLAOwnedTake(_turn)
                 }
+                // When a member takes its turns through the one model protocol, so does this model: its holder takes
+                // each of its turns with its own `_take` (`SystemSpecification._memberTurns`).
+                @_documentation(visibility: internal)
+                public static var _takesMemberTurns: SwiftTLA.TLAValue.BooleanLiteralType {
+                    \((system.members.map { "\($0.typeName).Machine._takesMemberTurns" } + ["false"]).joined(separator: " || "))
+                }
+                @_documentation(visibility: internal)
+                public static func _memberTurns(of _model: Model) -> [SwiftTLA._MemberTurn]? {
+                    guard _takesMemberTurns else { return nil }
+                    var _turns: [SwiftTLA._MemberTurn] = []
+                    SwiftTLA._memberTurns(_model) { _turns.append($0) }
+                    return _turns
+                }
+                @_documentation(visibility: internal)
+                public static func _memberTake(_ _turn: SwiftTLA._MemberTurn, on _model: inout Model)
+                    -> SwiftTLA.TLAValue.BooleanLiteralType? {
+                    guard _takesMemberTurns else { return nil }
+                    return SwiftTLA._memberTake(_turn, on: &_model)
+                }
                 """ : "")
             \(system.holdsOnlyLinked ? """
                 // Held by a model of owned members, it takes its own turns through the one model protocol, so what it
