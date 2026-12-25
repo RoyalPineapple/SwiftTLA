@@ -52,6 +52,8 @@ struct Explore {
     @Owned private(set) var arrival: ArrivalReview
 
     private(set) var phase: Phase = .idle
+    /// The budget is full and the arrival that found it so is not yet reported.
+    private(set) var limited = false
     /// The graph so far: the initial states, and for each expanded state the end of its moves in `targets`.
     private(set) var initial: [Int] = []
     private(set) var offsets: [Int] = [0]
@@ -72,8 +74,6 @@ struct Explore {
     private(set) var stopLeads = false
     private(set) var shorterStop = 0
     private(set) var window = 0
-    /// The budget ran out while the arrival was reviewed: the search ends once the arrival's claims are recorded.
-    private(set) var limited = false
     /// The budget ran out inside the first finding's level: nothing more is admitted, and the rest of the level is
     /// still asked whether it stops, as today's checker does.
     private(set) var full = false
@@ -108,12 +108,12 @@ struct Explore {
         let level = exploration.level + 1
         let frozen = successor && !FreezeRules.permits(firstHits: hits, changed: changed.members, level: level)
         try arrival.arrive(frozen: frozen, permitted: permitted)
-        reportLimit()
         moved = successor
         if successor && !frozen {
             firstHits = FreezeRules.recordedHits(firstHits: hits, containsGoal: containsGoal.members, level: level)
             unfrozenMove = true
         }
+        reportLimit()
     }
 
     /// Each watched field's first-hit level, zero for none.
@@ -168,7 +168,8 @@ struct Explore {
         reportLimit()
     }
 
-    /// Ends the search at the budget, once the arrival that found it full has been reviewed whole.
+    /// An arrival that does not fit the budget ends exploring, with what it broke among the findings, as today's
+    /// checker reports a violation it sees at the arrival before it counts the arrival against the budget.
     private mutating func reportLimit() {
         if limited {
             limited = false
@@ -283,6 +284,7 @@ struct Explore {
             } else if exploration.discovered >= budget {
                 if initialArrival { exploration.initialOverBudget() } else { exploration.successorOverBudget() }
                 phase = .done
+                // Said once the step that decided it has recorded what the arrival broke: see `reportLimit`.
                 limited = true
             } else {
                 if initialArrival { exploration.admitInitial() } else { exploration.discoverSuccessor() }
