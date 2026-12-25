@@ -1,10 +1,11 @@
+import ModelRunSupport
 import Testing
 import SwiftTLA
 
 struct GeneratedSavedValueSwapTests {
     @Test("Saved values preserve a swap in an ordered atomic step")
     func generatedMachineSwapsValues() throws {
-        var machine = try GeneratedSavedValueSwap.Machine.makeMachine()
+        var machine = ModelRun(GeneratedSavedValueSwap())
 
         let transitionBefore = machine.state
         try machine.step(.swap)

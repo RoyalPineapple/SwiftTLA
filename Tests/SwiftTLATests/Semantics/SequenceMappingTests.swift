@@ -1,3 +1,4 @@
+import ModelRunSupport
 import Testing
 import UpstreamParity
 import SwiftSyntax
@@ -21,7 +22,7 @@ struct SequenceMappingTests {
     @Test("an initial mapping over a configured length equals plain Swift's map over one through the length",
           arguments: [-3, 0, 1, 2, 7])
     func configuredInitialArrays(length: Int) throws {
-        let machine = try ConfiguredSequenceMapping.Machine.makeMachine(configuration: .init(length: length, scale: 3))
+        let machine = ModelRun(ConfiguredSequenceMapping(length: length, scale: 3))
         let indices: [Int] = length < 1 ? [] : Array(1...length)
         #expect(machine.state.scaled == indices.map { $0 * 3 })
         #expect(machine.state.even == indices.map { $0 % 2 == 0 })

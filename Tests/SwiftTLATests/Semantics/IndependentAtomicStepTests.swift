@@ -2,6 +2,7 @@ import Foundation
 import SwiftTLACheckedModel
 import SwiftTLAExport
 import SwiftTLAGateCore
+import ModelRunSupport
 import Testing
 import UpstreamParity
 @testable import SwiftTLA
@@ -134,14 +135,14 @@ struct IndependentAtomicStepTests {
         #expect(checked.processes.isEmpty)
         #expect(checked.fields.map(\.name.swift) == ["value", "copied"])
         #expect(checked.actions.map(\.name.swift) == ["advance", "reset", "choose", "blocked"])
-        var machine = try IndependentAtomicSteps.Machine.makeMachine()
-        #expect(try !machine.isEnabled(.reset))
-        #expect(try !machine.isEnabled(.blocked))
+        var machine = ModelRun(IndependentAtomicSteps())
+        #expect(!machine.isEnabled(.reset))
+        #expect(!machine.isEnabled(.blocked))
         try machine.send(.advance)
         #expect(machine.state.value == 1 && machine.state.copied == 1)
         try machine.send(.advance)
         #expect(machine.state.value == 2 && machine.state.copied == 2)
-        #expect(try !machine.isEnabled(.advance))
+        #expect(!machine.isEnabled(.advance))
         try machine.send(.reset)
         #expect(machine.state.value == 0 && machine.state.copied == 0)
     }
