@@ -1080,10 +1080,13 @@ struct FairGroupSearch {
                 return false
             }
             let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
-            guard var _next = try? _step.member._systemModel() else {
+            guard var _next = try? _step.member._systemModel()
+            else {
                 return false
             }
             _next._swiftTLAOutputs = _model._swiftTLAOutputs
+            _next.`splitter` = _model.`splitter`
+            _next.`judge` = _model.`judge`
             for _request in _step.requests where !SwiftTLA._recordDoorMessage(_request) {
                 guard let _output = try? OutputRequests._output(_request) else {
                 return false
@@ -1919,8 +1922,12 @@ struct FairGroupSearch {
     // through it, so each must be one it can read.
     @_documentation(visibility: internal)
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
-        _wiring.owned(self.`splitter`, role: "splitter")
-        _wiring.owned(self.`judge`, role: "judge")
+        _wiring.owned(self.`splitter`, role: "splitter") {
+            $1(&$0.`splitter`)
+        }
+        _wiring.owned(self.`judge`, role: "judge") {
+            $1(&$0.`judge`)
+        }
     }
 
     @_documentation(visibility: internal)
@@ -1936,6 +1943,16 @@ struct FairGroupSearch {
     @_documentation(visibility: internal)
     public static func _linkedOutputFormal(_ _output: _Said) -> SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.message(_Outputs._observation(_output))
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAMostOutputs_findFairGroups: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAMostOutputs_judgeNext: SwiftTLA.TLAValue.IntegerLiteralType {
+        1
     }
 
     init(nodeCount: Int, offsets: [Int], targets: [Int], conditionCount: Int, strong: [Bool], takes: [Bool], enabled: [Bool], splitter: TarjanSplitter, judge: GroupJudge, phase: Phase, waiting: [Set<Int>], retry: Set<Int>, fair: [Set<Int>], rejected: [Set<Int>]) {
@@ -1963,7 +1980,7 @@ struct FairGroupSearch {
         #else
         let _build = "release"
         #endif
-        return ("7496dab82b3e6f885a9126ca604b6fe0db7e3da3237db59af18147ea8ab90057", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("662236224ddbd6958ff46a59ab112ff287d2f4b4027d5ab8a112fb3ba3b1c8dc", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

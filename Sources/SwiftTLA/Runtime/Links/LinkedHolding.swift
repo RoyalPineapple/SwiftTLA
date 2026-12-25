@@ -55,3 +55,63 @@ public enum _LinkedHolding {
         }
     }
 }
+
+/// A turn of a holder's owned member, as the holder lists it among its own (`_LinkedModel._Turn`): the member's own
+/// turn, whatever its type. The holder's generated code is the same for every member; the member's own type decides,
+/// through the overloads below, whether the one model protocol can drive it.
+@_documentation(visibility: internal)
+public struct _MemberTurn: Equatable, Sendable, CustomStringConvertible {
+    @usableFromInline let turn: any Sendable
+    @usableFromInline let same: @Sendable (any Sendable) -> Bool
+
+    @inlinable init<Turn: Equatable & Sendable>(_ turn: Turn) {
+        self.turn = turn
+        same = { ($0 as? Turn) == turn }
+    }
+
+    public var description: String { "\(turn)" }
+
+    public static func == (left: Self, right: Self) -> Bool { left.same(right.turn) }
+}
+
+/// Visits each turn `member` can take in the state it holds.
+@_documentation(visibility: internal)
+@inlinable
+public func _memberTurns<Member: _LinkedModel, E: Error>(_ member: Member, _ visit: (_MemberTurn) throws(E) -> Void) throws(E) {
+    try member._turns { turn throws(E) in try visit(_MemberTurn(turn)) }
+}
+
+/// A member that is no `_LinkedModel` (one that holds linked copies, say) has no turns its holder can take: the composer
+/// does not compose its holder (`_LinkWiring.owned`), and the system machine runs it.
+@_documentation(visibility: internal)
+@inlinable
+public func _memberTurns<Member, E: Error>(_: Member, _: (_MemberTurn) throws(E) -> Void) throws(E) {}
+
+/// Takes `turn`, one `_memberTurns` listed, on `member` in place.
+@_documentation(visibility: internal)
+@inlinable
+public func _memberTake<Member: _LinkedModel>(_ turn: _MemberTurn, on member: inout Member) -> Bool {
+    guard let turn = turn.turn as? Member._Turn else { preconditionFailure("A member takes only its own turns.") }
+    return member._take(turn)
+}
+
+// swiftlint:disable unavailable_function
+/// `_memberTurns` lists no turn of a member that is no `_LinkedModel`, so none is taken.
+@_documentation(visibility: internal)
+public func _memberTake<Member>(_: _MemberTurn, on _: inout Member) -> Bool {
+    preconditionFailure("A member that is no _LinkedModel has no turns to take.")
+}
+// swiftlint:enable unavailable_function
+
+/// The most a member's `turn` sends on each of its links, port 0 its outputs.
+@_documentation(visibility: internal)
+@inlinable
+public func _memberSends<Member: _LinkedModel>(_ turn: _MemberTurn, of _: Member.Type) -> LinkSlots {
+    guard let turn = turn.turn as? Member._Turn else { preconditionFailure("A member takes only its own turns.") }
+    return Member._sends(turn)
+}
+
+/// A member that is no `_LinkedModel` has no turns (`_memberTurns`).
+@_documentation(visibility: internal)
+@inlinable
+public func _memberSends<Member>(_: _MemberTurn, of _: Member.Type) -> LinkSlots { LinkSlots([]) }

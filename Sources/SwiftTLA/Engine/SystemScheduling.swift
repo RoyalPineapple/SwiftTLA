@@ -2852,10 +2852,13 @@ struct SystemScheduling {
                 return false
             }
             let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
-            guard let _next = try? _step.member._systemModel() else {
+            guard let _next = try? _step.member._systemModel()
+            else {
                 return false
             }
-
+            for _request in _step.requests {
+                _ = SwiftTLA._recordDoorMessage(_request)
+            }
             _model = _next
             return true
         }
@@ -3176,6 +3179,38 @@ struct SystemScheduling {
         }
     }
 
+    public static var _swiftTLAMostOutputs_input: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_accept: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_refuse: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_routeReturn: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_answer: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_enable: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_disable: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_pick: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
     init(boxes: Int, senders: [Int], receivers: [Int], processes: Int, capacities: [Int], oldestFirst: Bool, length: [Int], sent: [Int], removed: [Int], queueIDs: [[Int]], lastRemoved: Int, accepting: Set<Int>, replies: [Int], ready: Set<Int>, order: [Int], ran: Int, outcome: Outcome, ranAccepted: Bool, ranSent: Int, ranAdmitted: SwiftTLA.TLAValue.BooleanLiteralType, progress: [Bool], overtaken: [Int]) {
         self.boxes = boxes
         self.senders = senders
@@ -3300,7 +3335,7 @@ struct SystemScheduling {
         #else
         let _build = "release"
         #endif
-        return ("e5f50a11871f708da11aa477ea91468c5a5633fe2205feb0434d571f8a59cda3", _build, [])
+        return ("dd6b0802da4a1409c987b1c9c05c296ec6cfdd5f603dc1a83f7528c77bac0e9f", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -1103,10 +1103,13 @@ struct ClaimReview {
                 return false
             }
             let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
-            guard var _next = try? _step.member._systemModel() else {
+            guard var _next = try? _step.member._systemModel()
+            else {
                 return false
             }
             _next._swiftTLAOutputs = _model._swiftTLAOutputs
+            _next.`inspection` = _model.`inspection`
+            _next.`resolution` = _model.`resolution`
             for _request in _step.requests where !SwiftTLA._recordDoorMessage(_request) {
                 guard let _output = try? OutputRequests._output(_request) else {
                 return false
@@ -2062,8 +2065,12 @@ struct ClaimReview {
     // through it, so each must be one it can read.
     @_documentation(visibility: internal)
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
-        _wiring.owned(self.`inspection`, role: "inspection")
-        _wiring.owned(self.`resolution`, role: "resolution")
+        _wiring.owned(self.`inspection`, role: "inspection") {
+            $1(&$0.`inspection`)
+        }
+        _wiring.owned(self.`resolution`, role: "resolution") {
+            $1(&$0.`resolution`)
+        }
     }
 
     @_documentation(visibility: internal)
@@ -2079,6 +2086,26 @@ struct ClaimReview {
     @_documentation(visibility: internal)
     public static func _linkedOutputFormal(_ _output: _Said) -> SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.message(_Outputs._observation(_output))
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAMostOutputs_begin: SwiftTLA.TLAValue.IntegerLiteralType {
+        (ClaimResolution._swiftTLAMostOutputs_start + (ClaimInspection._swiftTLAMostOutputs_begin * Swift.max(1, ClaimResolution._swiftTLAMostOutputs_resolve)))
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAMostOutputs_observedGoal: SwiftTLA.TLAValue.IntegerLiteralType {
+        (ClaimInspection._swiftTLAMostOutputs_goal * Swift.max(1, ClaimResolution._swiftTLAMostOutputs_resolve))
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAMostOutputs_safety: SwiftTLA.TLAValue.IntegerLiteralType {
+        (ClaimInspection._swiftTLAMostOutputs_safety * Swift.max(1, ClaimResolution._swiftTLAMostOutputs_resolve))
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAMostOutputs_probed: SwiftTLA.TLAValue.IntegerLiteralType {
+        (ClaimInspection._swiftTLAMostOutputs_probed * Swift.max(1, ClaimResolution._swiftTLAMostOutputs_resolve))
     }
 
     init() {
@@ -2145,7 +2172,7 @@ struct ClaimReview {
         #else
         let _build = "release"
         #endif
-        return ("70250833eb46ba13ab3848b55f7d02e93e061edebfcf8187dc65b4db36bbe4f8", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self, ClaimResolution.self])
+        return ("f7aeb9b406c28e4cf8149a4242266a27fb81c4d91f33adb9b77d8938f03eece1", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self, ClaimResolution.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
