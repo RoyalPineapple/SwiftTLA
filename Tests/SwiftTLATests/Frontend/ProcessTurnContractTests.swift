@@ -75,13 +75,18 @@ struct ProcessTurnContractTests {
         #expect(Set(graph.initialStates.map(\.state.count)) == [0, 1])
         try #require(graph.transitions.count == 3)
         for (start, edges) in graph.transitions {
+            // At zero the step waits for ever: a pending turn that changes nothing is no edge.
+            if start.state.count == 0 {
+                #expect(edges.isEmpty)
+                continue
+            }
             try #require(edges.count == 1)
             let edge = try #require(edges.first)
             if start.state.count == 1 {
                 #expect(edge.action == .increment)
                 #expect(edge.target.state.count == 2)
             } else {
-                #expect(edge.action == (start.state.count == 0 ? .increment : .Terminating))
+                #expect(edge.action == .Terminating)
                 #expect(edge.target == start)
             }
         }

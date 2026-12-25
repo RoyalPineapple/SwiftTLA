@@ -636,7 +636,7 @@ test target.
 ```
 
 `CyclingCounter` counts to 2 and resets to 0
-([fixture](../Tests/TestingTests/ChildProcessCheckFixtures.swift)).
+([fixture](../Tests/CheckFixtures/ChildProcessCheckFixtures.swift)).
 
 `#check` starts from every legal start and checks every claim the model
 declares. It runs in a child process, so a trap in your code is a finding: the

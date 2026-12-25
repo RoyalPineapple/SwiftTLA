@@ -1727,6 +1727,7 @@ extension SwiftEmitter {
         }
         // A turn runs only where its process stands at it, then follows the gate's checked continuation.
         var entry = "", destination = "", call = "try SwiftTLA._authoredStep($0.`\(name)`(\(arguments)))"
+        var pends = false
         let reply = returnsValue(name)
         if reply {
             entry = "var _reply: SwiftTLA.TransitionEffectObservation?"
@@ -1755,6 +1756,7 @@ extension SwiftEmitter {
                     entry += "\n" + step.entry
                     call = step.call
                     destination = step.destination
+                    pends = step.pends
                     kept[counter.id] = key.map { "SwiftTLA._nativeFunctionUpdated(\(slot), at: \($0), to: _to)" } ?? "_to"
                     // The procedure stack and the parameter slots follow the location the turn leads to.
                     if let slots = process.procedureSlots {
@@ -1771,10 +1773,12 @@ extension SwiftEmitter {
                     }
                 }
             }
-        } else if turn?.resultKind == .progressUnit {
+        } else if let turn, turn.resultKind == .progressUnit {
             // A one-step endless loop has the same destination for pending and completed.
             // Keep the writes from either result even when the counter is omitted.
-            call = "_ = try SwiftTLA._authoredResult($0.`\(name)`())"
+            entry += (entry.isEmpty ? "" : "\n") + "var _turn = SwiftTLA.Progress<\(turn.payload ?? "Void")>.pending"
+            call = "_turn = try SwiftTLA._authoredResult($0.`\(name)`())"
+            pends = true
         }
         call = try authoredTurnCall(call, turn: turn == nil ? nil : place, binding: action.bindings.first?.binder)
         let hidden = try program.layout.variables.filter { stateMemberNames[$0.id] == nil }.map { field in
@@ -1782,6 +1786,21 @@ extension SwiftEmitter {
             return ", \(variable(field.id)): \(value)"
         }.joined()
         let successor = "Snapshot(state: State(\(fields))\(hidden))"
+        // A pending turn that changes nothing is no step: the process waits (`ProcessReader.pendingWaits` in the export).
+        // Its outputs are a change; the requests the state kept from the step before are not.
+        var waits = ""
+        if pends {
+            var same = ["candidate.state == state.state"]
+            for field in program.layout.variables where stateMemberNames[field.id] == nil {
+                if field.id == effects?.id {
+                    same.append("_effects.isEmpty")
+                } else {
+                    same.append("candidate.\(variable(field.id)) == state.\(variable(field.id))")
+                }
+            }
+            if let effects, stateMemberNames[effects.id] != nil { throw unsupported("requests kept in State") }
+            waits = "\nif case .pending = _turn, \(same.joined(separator: ", ")) { return }"
+        }
         let key = reply ? "SwiftTLA._LinkedCandidate(snapshot: candidate, reply: _reply)" : "candidate"
         let keyType = reply ? "SwiftTLA._LinkedCandidate<Snapshot>" : "Snapshot"
         let visited = reply ? "candidate, _reply" : "candidate"
@@ -1800,7 +1819,7 @@ extension SwiftEmitter {
         \(opening.joined(separator: "\n"))
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, { \(call) }\(visitor)
             \(destination)
-            let candidate = \(successor)
+            let candidate = \(successor)\(waits)
             let retained = SwiftTLA._nativeInsertCandidate(&emitted, \(key))
             SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
             if retained { try visit(\(visited)) }
@@ -2343,6 +2362,21 @@ extension SwiftEmitter {
             methodName: "fairnessConditions", suffix: "Default",
             configurationParameters: configurationParameters, arguments: arguments,
             captureList: captureList)
+        // Clearing the requests the step before made is no move for fairness; making one is (`moves` in the export).
+        if model.surface.authoredStruct != nil,
+           let effects = program.layout.variables.first(where: { $0.declaration.name == TransitionEffectCall.root }),
+           stateMemberNames[effects.id] == nil {
+            var changed = ["before.state != after.state"]
+            for field in program.layout.variables where stateMemberNames[field.id] == nil && field.id != effects.id {
+                changed.append("before.\(variable(field.id)) != after.\(variable(field.id))")
+            }
+            changed.append("!after.\(variable(effects.id)).isEmpty")
+            declarations += try fragments.declarations("""
+            public static func _moves(from before: Snapshot, to after: Snapshot) -> \(nativeBoolType) {
+                before != after && (\(changed.joined(separator: " || ")))
+            }
+            """)
+        }
         for (index, profile) in program.behavior.fairnessProfiles.enumerated() {
             declarations += try fairnessDeclarations(profile.fairness,
                 methodName: "_fairnessProfile\(index)Conditions", suffix: "Profile\(index)",
@@ -2388,7 +2422,7 @@ extension SwiftEmitter {
                 let (projections, (changed, preserved)) = try projectingTransitionOnce { emitter in
                     let changed = try condition.projection.map {
                         "\(try emitter.expression($0)) != \(try emitter.expression($0, state: "nextState."))"
-                    } ?? "state != nextState"
+                    } ?? "Self._moves(from: state, to: nextState)"
                     let preserved = try condition.preserved.map {
                         "\(try emitter.expression($0)) == \(try emitter.expression($0, state: "nextState."))"
                     }
