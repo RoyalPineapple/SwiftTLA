@@ -67,6 +67,47 @@ extension _LinkedComposable {
     public var _finished: Bool { true }
 }
 
+extension _LinkedClaim {
+    /// The claim of a member the holder stores, read through the holder's value: named `member.claim`.
+    func through<Holder>(_ member: KeyPath<Holder, Model>, named role: String) -> _LinkedClaim<Holder> {
+        let holds = holds, from = from, allows = allows
+        return _LinkedClaim<Holder>(
+            name: role + "." + name, kind: kind, holds: { holds($0[keyPath: member]) },
+            from: from.map { from in { from($0[keyPath: member]) } },
+            allows: allows.map { allows in { allows($0[keyPath: member], $1[keyPath: member]) } })
+    }
+
+    private init(name: String, kind: _LinkedClaimKind, holds: @escaping (Model) -> Bool, from: ((Model) -> Bool)?,
+                 allows: ((Model, Model) -> Bool)?) {
+        self.name = name
+        self.kind = kind
+        self.holds = holds
+        self.from = from
+        self.allows = allows
+    }
+}
+
+/// The claims of an `@Owned` member, which its holder stores: each named `member.claim` and read through the
+/// holder's value. The macro writes a call for each owned member of a holder (`_linkedClaims`).
+@_documentation(visibility: internal)
+public func _ownedMemberClaims<Holder, Member: _LinkedComposable>(_ member: KeyPath<Holder, Member>, named role: String)
+    -> [_LinkedClaim<Holder>] {
+    Member._linkedClaims.map { $0.through(member, named: role) }
+}
+
+/// A member the composer can't read yet (it takes no input, so it is not a `_LinkedModel`) answers no claim.
+@_documentation(visibility: internal)
+public func _ownedMemberClaims<Holder, Member>(_ member: KeyPath<Holder, Member>, named role: String)
+    -> [_LinkedClaim<Holder>] { [] }
+
+/// Whether every process of an `@Owned` member has finished.
+@_documentation(visibility: internal)
+public func _ownedMemberFinished<Member: _LinkedComposable>(_ member: Member) -> Bool { member._finished }
+
+/// A member the composer can't read yet has no process the composer knows of.
+@_documentation(visibility: internal)
+public func _ownedMemberFinished<Member>(_ member: Member) -> Bool { true }
+
 /// A claim of one member, over the values the composer stores.
 struct LinkedMemberClaim {
     let name: String

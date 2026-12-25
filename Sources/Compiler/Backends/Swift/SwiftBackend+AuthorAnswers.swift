@@ -1,5 +1,6 @@
 import SwiftSyntax
 import SwiftTLACompilerSupport
+import enum SwiftTLAGateCore.Gate
 
 extension SwiftBackend {
     /// The members of `_LinkedComposable` that answer what the checker asks about the author's model, written on the
@@ -34,6 +35,39 @@ extension SwiftBackend {
             """
             @_documentation(visibility: internal)
             public var _linkedKey: Swift.AnyHashable { \(key) }
+            """
+        ]
+    }
+
+    /// What a holder of only `@Owned` members answers the checker about the author's model: its own claims, then each
+    /// owned member's, named `member.claim` and read through the member's stored value (`_ownedMemberClaims`), and
+    /// whether its own processes and every member's have finished. Its key stays the holding's (`_OwnedHolding.key`).
+    package static func ownedHolderAnswers(
+        of host: StructDeclSyntax, own: StructDeclSyntax?, members: [(handle: String, typeName: String)]
+    ) -> [String] {
+        let positions = own.map { view in
+            Gate.NativeStorage(view, checked: Gate.check(declaration: view)).positions
+        } ?? []
+        let ownFinished = positions.map { position in
+            position.family != nil ? "\(position.storage).values.allSatisfy { $0 == .finished }"
+                : "\(position.storage) == .finished"
+        }
+        let memberFinished = members.map { "SwiftTLA._ownedMemberFinished(self.`\($0.handle)`)" }
+        let finished = ownFinished + memberFinished
+        let memberClaims = members.map {
+            "SwiftTLA._ownedMemberClaims(\\Self.`\($0.handle)`, named: \(String(reflecting: $0.handle)))"
+        }
+        return [
+            """
+            @_documentation(visibility: internal)
+            public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
+                ([\(linkedClaims(of: host).joined(separator: ",\n"))] as [SwiftTLA._LinkedClaim<Self>])
+                \(memberClaims.map { "+ " + $0 }.joined(separator: "\n"))
+            }
+            """,
+            """
+            @_documentation(visibility: internal)
+            public var _finished: SwiftTLA.TLAValue.BooleanLiteralType { \(finished.isEmpty ? "true" : finished.joined(separator: " && ")) }
             """
         ]
     }

@@ -36,7 +36,7 @@ extension SwiftBackend {
         let calls = own?.calledOperations ?? [:]
         let inPlace = own?.surface.authoredStruct?.inPlaceSteps ?? []
         let source = try systemSource(system, host: host.name, sites: sites, queries: queries, calls: calls, inPlace: inPlace)
-            + linkedModelSource(system, host: host.name.text, inPlace: inPlace)
+            + linkedModelSource(system, host: host, inPlace: inPlace)
             + linkedHolderSource(system, host: host, own: own)
         guard let own else { return try nativeDeclarations(source) }
         guard own.isSystemMember else {
@@ -913,10 +913,12 @@ extension SwiftBackend {
     /// inside steps, what it says is its own `@Outputs` enum. A step runs in place where `inPlaceStepSource` has a case
     /// for it, and through `_OwnedHolding` otherwise. A model of owned members sends on no link of its own: everything it
     /// says leaves by link 0, to its holder (`_OwnedHolding.sends`).
-    static func linkedModelSource(_ system: WiredSystemSyntax.System, host: String, inPlace: Set<String>) -> String {
+    static func linkedModelSource(_ system: WiredSystemSyntax.System, host: StructDeclSyntax, inPlace: Set<String>) -> String {
         guard system.holdsOnlyOwned else { return "" }
+        let answers = ownedHolderAnswers(
+            of: host, own: system.own?.view, members: system.members.map { ($0.handle, $0.typeName) })
         let holding = "SwiftTLA._OwnedHolding<\(systemSpecificationName)>"
-        let cases = inPlaceStepSource(system, host: host, inPlace: inPlace)
+        let cases = inPlaceStepSource(system, host: host.name.text, inPlace: inPlace)
         // Without an `@Outputs` enum, `_Said` has no value, and the body of a function taking one is empty.
         let says = saysOwnOutputs(system)
         let said = says ? """
@@ -981,6 +983,7 @@ extension SwiftBackend {
                 if let _ran { return _ran }
             """
         return """
+            \(answers.joined(separator: "\n"))
             @_documentation(visibility: internal)
             public typealias _Input = Machine.Action
             @_documentation(visibility: internal)

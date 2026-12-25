@@ -185,27 +185,6 @@ struct AuthorModelRun {
     }
 }
 
-extension ShapeGraph {
-    /// A state as the composer writes it: the author's fields at any depth and the length of each mailbox that holds a
-    /// message.
-    static func observe(composed record: TLARecord) -> [String] {
-        var found: [String] = []
-        func collect(_ value: TLAValue, named name: String) {
-            if name.hasSuffix("_inbox") || name.hasSuffix("_outbox") {
-                if case .tuple(let items) = value, !items.isEmpty { found.append("queue=\(items.count)") }
-                return
-            }
-            if case .record(let inner) = value {
-                for field in inner.fields { collect(field.value, named: field.name) }
-            } else if authorFields.contains(name) {
-                found.append("\(name)=\(HeldValue(value).canonical)")
-            }
-        }
-        for field in record.fields { collect(field.value, named: field.name) }
-        return found.sorted()
-    }
-}
-
 struct AuthorModelShape: Sendable, CustomTestStringConvertible {
     let name: String
     let composition: @Sendable () -> LinkedComposition?
@@ -220,9 +199,9 @@ struct AuthorModelShape: Sendable, CustomTestStringConvertible {
 
 @Suite("The composed Checker checks a composed model through the composer alone")
 struct AuthorModelCheckTests {
-    /// The shapes whose every model the composer can read: holders of `@Linked` members whose members say nothing back
-    /// and await nothing. NEEDS: models holding `@Owned` members are `_LinkedModel` but not `_LinkedComposable` yet (no
-    /// `_linkedKey`, `_linkedFormal`, `_compose`), so the composer can't compose them without the system machine.
+    /// The shapes whose every model the composer can read: holders of `@Linked` members whose members await nothing,
+    /// and holders of `@Owned` members. NEEDS: an owned holder's key and formal record still go
+    /// through `_OwnedHolding` (the system machine).
     static let shapes: [AuthorModelShape] = [
         .init("T_L1_NLN", { T_L1_NLN() }, inputs: [.ring]),
         .init("T_L1_NNN", { T_L1_NNN() }, inputs: [.ring]),
@@ -230,35 +209,41 @@ struct AuthorModelCheckTests {
         .init("WL_L1_NLN", { WL_L1_NLN() }, inputs: [.ring]),
         .init("WL_L1_NNN", { WL_L1_NNN() }, inputs: [.ring]),
         .init("WL_L1_PNN", { WL_L1_PNN() }, inputs: [.ring]),
-    ]
-
-    /// Linked shapes with a member the composer can't read yet (`_LinkWiring.unread`): it has outputs, sends or awaits.
-    /// NEEDS: `_LinkedComposable` on those members (links thread). A shape that starts composing fails here, so it
-    /// moves to `shapes`.
-    static let unread: [AuthorModelShape] = [
         .init("T_L1_NLS", { T_L1_NLS() }, inputs: [.ring]),
         .init("T_L1_NNS", { T_L1_NNS() }, inputs: [.ring]),
         .init("T_L1_NON", { T_L1_NON() }, inputs: [.ring]),
-        .init("T_L1_NOS", { T_L1_NOS() }, inputs: [.ring]),
-        .init("T_L1_PLA", { T_L1_PLA() }, inputs: [.ring]),
         .init("T_L1_PLN", { T_L1_PLN() }, inputs: [.ring]),
         .init("T_L1_PLS", { T_L1_PLS() }, inputs: [.ring]),
-        .init("T_L1_PNA", { T_L1_PNA() }, inputs: [.ring]),
         .init("T_L1_PNS", { T_L1_PNS() }, inputs: [.ring]),
-        .init("T_L1_POA", { T_L1_POA() }, inputs: [.ring]),
         .init("T_L1_PON", { T_L1_PON() }, inputs: [.ring]),
-        .init("T_L1_POS", { T_L1_POS() }, inputs: [.ring]),
         .init("WL_L1_NLS", { WL_L1_NLS() }, inputs: [.ring]),
         .init("WL_L1_NNS", { WL_L1_NNS() }, inputs: [.ring]),
         .init("WL_L1_NON", { WL_L1_NON() }, inputs: [.ring]),
-        .init("WL_L1_NOS", { WL_L1_NOS() }, inputs: [.ring]),
-        .init("WL_L1_PLA", { WL_L1_PLA() }, inputs: [.ring]),
         .init("WL_L1_PLN", { WL_L1_PLN() }, inputs: [.ring]),
         .init("WL_L1_PLS", { WL_L1_PLS() }, inputs: [.ring]),
-        .init("WL_L1_PNA", { WL_L1_PNA() }, inputs: [.ring]),
         .init("WL_L1_PNS", { WL_L1_PNS() }, inputs: [.ring]),
-        .init("WL_L1_POA", { WL_L1_POA() }, inputs: [.ring]),
         .init("WL_L1_PON", { WL_L1_PON() }, inputs: [.ring]),
+        .init("T_O1_NNN", { T_O1_NNN() }, inputs: [.ring]),
+        .init("T_O1_NON", { T_O1_NON() }, inputs: [.ring]),
+        .init("T_O1_PNN", { T_O1_PNN() }, inputs: [.ring]),
+        .init("WO_O1_NNN", { WO_O1_NNN() }, inputs: [.ring]),
+        .init("WO_O1_NON", { WO_O1_NON() }, inputs: [.ring]),
+        .init("WO_O1_PNN", { WO_O1_PNN() }, inputs: [.ring]),
+    ]
+
+    /// Linked shapes with a member the composer can't read yet (`_LinkWiring.unread`): it awaits, or it both says and sends.
+    /// NEEDS: `_LinkedComposable` on those members (links thread). A shape that starts composing fails here, so it
+    /// moves to `shapes`.
+    static let unread: [AuthorModelShape] = [
+        .init("T_L1_NOS", { T_L1_NOS() }, inputs: [.ring]),
+        .init("T_L1_PLA", { T_L1_PLA() }, inputs: [.ring]),
+        .init("T_L1_PNA", { T_L1_PNA() }, inputs: [.ring]),
+        .init("T_L1_POA", { T_L1_POA() }, inputs: [.ring]),
+        .init("T_L1_POS", { T_L1_POS() }, inputs: [.ring]),
+        .init("WL_L1_NOS", { WL_L1_NOS() }, inputs: [.ring]),
+        .init("WL_L1_PLA", { WL_L1_PLA() }, inputs: [.ring]),
+        .init("WL_L1_PNA", { WL_L1_PNA() }, inputs: [.ring]),
+        .init("WL_L1_POA", { WL_L1_POA() }, inputs: [.ring]),
         .init("WL_L1_POS", { WL_L1_POS() }, inputs: [.ring]),
     ]
 
@@ -300,6 +285,15 @@ struct AuthorModelCheckTests {
         .init("WL_L1_NLN_Broken", WL_L1_NLN_Broken._SwiftTLASystem.self, inputs: [.ring]) { WL_L1_NLN_Broken() },
         .init("WL_L1_NNN_Broken", WL_L1_NNN_Broken._SwiftTLASystem.self, inputs: [.ring]) { WL_L1_NNN_Broken() },
         .init("WL_L1_PNN_Broken", WL_L1_PNN_Broken._SwiftTLASystem.self, inputs: [.ring]) { WL_L1_PNN_Broken() },
+        .init("T_O1_NNN_Broken", T_O1_NNN_Broken._SwiftTLASystem.self, inputs: [.ring]) { T_O1_NNN_Broken() },
+        .init("T_O1_NON_Broken", T_O1_NON_Broken._SwiftTLASystem.self, inputs: [.ring]) { T_O1_NON_Broken() },
+        .init("T_O1_PNN_Broken", T_O1_PNN_Broken._SwiftTLASystem.self, inputs: [.ring]) { T_O1_PNN_Broken() },
+        .init("WO_O1_NNN_Broken", WO_O1_NNN_Broken._SwiftTLASystem.self, inputs: [.ring]) { WO_O1_NNN_Broken() },
+        .init("WO_O1_NON_Broken", WO_O1_NON_Broken._SwiftTLASystem.self, inputs: [.ring]) { WO_O1_NON_Broken() },
+        .init("WO_O1_PNN_Broken", WO_O1_PNN_Broken._SwiftTLASystem.self, inputs: [.ring]) { WO_O1_PNN_Broken() },
+        // A member's own claim, judged through its holder's value and named by where the member sits.
+        .init("T_O1_MemberClaim_Broken", T_O1_MemberClaim_Broken._SwiftTLASystem.self, inputs: [.ring],
+              claim: "m.neverRung") { T_O1_MemberClaim_Broken() },
     ]
 
     @Test("A broken invariant breaks in the Checker as it breaks in today's #check", arguments: twins)
@@ -310,8 +304,10 @@ struct AuthorModelCheckTests {
         let line = "\(twin.name): Checker \(run.verdict.map { "\($0)" } ?? "none"), broken \(run.broken), " +
             "trace \(run.trace.count); today trace \(today)"
         guard case .broken = run.verdict else { Issue.record("\(line)"); return }
-        #expect(run.broken == ["\(twin.name).neverHeard"], "\(line)")
-        #expect(run.trace.count == today, "\(line)")
+        #expect(run.broken == ["\(twin.name).\(twin.claim)"], "\(line)")
+        // The Checker's trace ends at the state before the arrival that broke the claim (Checker.Output.broken);
+        // today's ends at that arrival.
+        #expect(run.trace.count + 1 == today, "\(line)")
     }
 
     @Test("A shape with a member the composer can't read is not composed", arguments: unread)
@@ -324,16 +320,20 @@ struct AuthorModelCheckTests {
 /// system machine.
 struct BrokenTwin: Sendable, CustomTestStringConvertible {
     let name: String
+    /// The claim that breaks, as the holder names it.
+    let claim: String
     let composition: @Sendable () -> LinkedComposition?
     /// The length of today's counterexample, in states.
     let todaysTrace: @Sendable () throws -> Int
     var testDescription: String { name }
 
     init<Top: _LinkedComposable, Spec: SystemSpecification>(
-        _ name: String, _: Spec.Type, inputs: [Top._Action], _ top: @escaping @Sendable () -> Top
+        _ name: String, _: Spec.Type, inputs: [Top._Action], claim: String = "neverHeard",
+        _ top: @escaping @Sendable () -> Top
     ) where Top._Action: Sendable,
             Spec.Configuration == EmptyModelConfiguration, Spec.Property: CaseIterable {
         self.name = name
+        self.claim = claim
         composition = { LinkedComposition(composing: top(), inputs: inputs.map(Top._linkedInput)) }
         todaysTrace = {
             typealias System = SystemMachine<Spec>
