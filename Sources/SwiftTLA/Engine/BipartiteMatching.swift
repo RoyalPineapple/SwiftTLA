@@ -2016,7 +2016,9 @@ struct BipartiteMatching {
             guard let _next = try? _step.member._systemModel() else {
                 return false
             }
-
+            for _request in _step.requests {
+                _ = SwiftTLA._recordDoorMessage(_request)
+            }
             _model = _next
             return true
         }
@@ -2180,7 +2182,7 @@ struct BipartiteMatching {
         #else
         let _build = "release"
         #endif
-        return ("7bc3fc0eb7c3031e17feda4b8df5ecd830d37adb61ed0b157bc8f87f1276f2e9", _build, [])
+        return ("7feb6686f6a02560c78dd951287a4a45d001f751e0ebacf851f68b481ffbb771", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

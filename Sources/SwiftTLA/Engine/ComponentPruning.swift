@@ -1480,7 +1480,9 @@ package struct ComponentPruning {
             guard let _next = try? _step.member._systemModel() else {
                 return false
             }
-
+            for _request in _step.requests {
+                _ = SwiftTLA._recordDoorMessage(_request)
+            }
             _model = _next
             return true
         }
@@ -1631,6 +1633,22 @@ package struct ComponentPruning {
             _all = false
         }
         return _all
+    }
+
+    public static var _swiftTLAMostOutputs_partitioned: SwiftTLA.TLAValue.IntegerLiteralType {
+        4
+    }
+
+    public static var _swiftTLAMostOutputs_advance: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_classify: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_Terminating: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
     }
 
     public typealias _Input = Machine.Action
@@ -1793,7 +1811,7 @@ package struct ComponentPruning {
         #else
         let _build = "release"
         #endif
-        return ("26e209f5dc15f60d2e10b91c66512189053834c1edc8740a162ed7ea807a50a1", _build, [])
+        return ("7f47dbb6daf358ef68c3ea38645f123c436dd3db751d135a9b322062185385e8", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -23,6 +23,9 @@ public enum _LinkedHolding {
         /// Whether the message is a copy's removal (`$ms.removeValue(forKey:)`), in its place among the step's sends.
         public var removes: Bool { message.arguments.isEmpty }
 
+        /// Where the answer goes, when the model's process awaits one: nil for a plain send.
+        public var address: LinkedReturnAddress? { message.address }
+
         /// The member's action the message carries.
         public func action<Action>(as _: Action.Type) -> Action {
             guard let action = try? LinkedDoorSend.action(message, as: Action.self) else {

@@ -1775,7 +1775,9 @@ package struct ReplayControl {
             guard let _next = try? _step.member._systemModel() else {
                 return false
             }
-
+            for _request in _step.requests {
+                _ = SwiftTLA._recordDoorMessage(_request)
+            }
             _model = _next
             return true
         }
@@ -2002,6 +2004,26 @@ package struct ReplayControl {
         return _all
     }
 
+    public static var _swiftTLAMostOutputs_answerShape: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_answerBranch: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_answerDispatch: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_answerConfiguration: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_answerSnapshot: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
     public typealias _Input = Machine.Action
 
     public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
@@ -2124,7 +2146,7 @@ package struct ReplayControl {
         #else
         let _build = "release"
         #endif
-        return ("e7d0d898d8679d3e12469b0fa8563113c519aab0876d78bdf8807fe8d3c71c1e", _build, [])
+        return ("b1b3d745988cfb7e9544e3f880e6c2d77d784bc8581955da4b448f4afa4252f7", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

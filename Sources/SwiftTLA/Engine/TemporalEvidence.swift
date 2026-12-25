@@ -1248,7 +1248,9 @@ package struct TemporalEvidence {
             guard let _next = try? _step.member._systemModel() else {
                 return false
             }
-
+            for _request in _step.requests {
+                _ = SwiftTLA._recordDoorMessage(_request)
+            }
             _model = _next
             return true
         }
@@ -1440,6 +1442,14 @@ package struct TemporalEvidence {
         return _all
     }
 
+    public static var _swiftTLAMostOutputs_decide: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_Terminating: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
     public typealias _Input = Machine.Action
 
     public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
@@ -1553,7 +1563,7 @@ package struct TemporalEvidence {
         #else
         let _build = "release"
         #endif
-        return ("67e7b13c4de81c3a6d34490acc01cf26bc9de3a68e3a0908ce4b522b533ca8ef", _build, [])
+        return ("19c4976951eaa577bf394ef3da37036507d261d680ab6132ffab5c9bc64ead2f", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

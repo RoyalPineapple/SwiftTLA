@@ -98,6 +98,18 @@ struct ProcessReader {
         var absent: Next?
         /// Which of the process's kept values this site sets.
         var local: Int?
+        /// `let path = try await paths.find(...)`, `paths` an `@Owned` member: the region is the call, and the process keeps
+        /// the one output the member says, of this type.
+        var answer: Answer?
+    }
+
+    struct Answer {
+        let member: String
+        /// `paths.find`, as errors name the call, and where the await is.
+        let call: String
+        let span: SourceSpan
+        let type: ModelType
+        let syntax: TypeSyntax
     }
 
     /// A value the process keeps between steps. It is a field of the state, `nil` until the step
@@ -239,9 +251,9 @@ struct ProcessReader {
                 }
                 if let kept = site.kept { site.local = try allocate(kept, type: parts.fields[1].type, syntax: types[1]) }
                 site.caughtLocal = try allocate(caught, type: error.type, syntax: last)
-            } else if let kept = site.kept, let wrapped = site.linked?.returnType ?? site.result.given,
+            } else if let kept = site.kept, let wrapped = site.linked?.returnType ?? site.answer?.type ?? site.result.given,
                let typeSyntax = (kept.conditional ? site.linked?.source.presentTypeSyntax : site.linked?.source.returnTypeSyntax)
-                ?? site.result.signature.payload {
+                ?? site.answer?.syntax ?? site.result.signature.payload {
                 site.local = try allocate(kept, type: wrapped, syntax: typeSyntax)
             }
             for index in site.captures.indices {
@@ -924,6 +936,12 @@ struct ProcessReader {
                             }
                             return body + [.assign(waitingField, pending, at)]
                         }
+                        if let answer = site.answer {
+                            var answering = statements
+                            answering.holding.answers[answer.member] = .init(keep: { value throws(Refusal) in try store(value) },
+                                call: answer.call, span: answer.span)
+                            return try stepBody(block, result: site.result, answering, &stepScope, leave)
+                        }
                         return try stepBody(block, result: site.result, statements, &stepScope, leave)
                     }
                 } catch {
@@ -1248,7 +1266,7 @@ struct ProcessControl {
     mutating func closeRegions() throws(Refusal) {
         for index in sites.indices {
             var seen: Set<Int> = [index]
-            while let prefix = sites[index].region, sites[index].linked == nil,
+            while let prefix = sites[index].region, sites[index].linked == nil, sites[index].answer == nil,
                   case .plain(let following) = sites[index].exit,
                   case .site(let target) = resolve(following), seen.insert(target).inserted,
                   let suffix = sites[target].region, sites[index].calls.count == sites[target].calls.count,
@@ -1266,6 +1284,7 @@ struct ProcessControl {
                 }
                 sites[index].kept = next.kept
                 sites[index].linked = next.linked
+                sites[index].answer = next.answer
                 sites[index].exit = next.exit
             }
         }
@@ -1336,8 +1355,10 @@ struct ProcessControl {
         }
         // A join may have more than one predecessor. Build an executable
         // location for this path without mutating its shared successor.
-        sites.append(.init(step: method, result: result, kept: tail?.kept,
-            calls: calls + [[]], region: merged, linked: tail?.linked, frame: frame, exit: exit))
+        var site = ProcessReader.Site(step: method, result: result, kept: tail?.kept,
+            calls: calls + [[]], region: merged, linked: tail?.linked, frame: frame, exit: exit)
+        site.answer = tail?.answer
+        sites.append(site)
         return .site(sites.count - 1)
     }
 
@@ -1447,6 +1468,40 @@ struct ProcessControl {
         let method = regionMethod([], name: regionName())
         sites.append(.init(step: method, result: try regionResult([]), kept: binding, calls: calls + [[]],
             region: [], linked: linked, frame: frame, exit: exit))
+        return .site(sites.count - 1)
+    }
+
+    /// `let path = try await paths.find(...)`, `paths` an `@Owned` member: one turn of the process calls the member's action
+    /// and keeps the one output it says, in place of an `@Outputs(of:)` method. Code before the await joins that turn, as
+    /// before a linked request; code after it is the next turn.
+    private mutating func ownedWait(
+        _ invocation: Gate.AwaitedCall, held: Held, kept: ProcessReader.Kept?, exit: ProcessReader.Exit, expecting expected: ModelType?
+    ) throws(Refusal) -> ProcessReader.Next {
+        let name = held.name
+        guard held.member.input(named: invocation.name) != nil else {
+            throw expressions.refuse(invocation.reference, "`\(invocation.name)` is not an `@Action` of `\(held.member.model.name.swift)`.")
+        }
+        guard let outputs = held.member.outputs, case .array(let output) = held.member.model.fields[outputs.index].type,
+              case .enumeration(let family) = output else {
+            throw expressions.refuse(invocation.call, "`\(name)` says no output, so there is no answer to await. Call it without `await`.")
+        }
+        guard let kept, !kept.conditional, case .plain = exit else {
+            throw expressions.refuse(invocation.call,
+                "Keep the member's answer with `let`: `let answer = try await \(name).\(invocation.name)(...)`.")
+        }
+        if let expected, expected != output { throw expressions.refuse(invocation.call, "This answer is \(output), not \(expected).") }
+        guard reader.holding.handlers[name] == nil else {
+            throw expressions.refuse(invocation.call,
+                "The process awaits `\(name)`'s answers, so no `@Outputs(of: \\Self.\(name))` method takes them.")
+        }
+        let item = CodeBlockItemSyntax(item: .expr(ExprSyntax(TryExprSyntax(expression: ExprSyntax(invocation.call.trimmed)))))
+        let region = [item]
+        var site = ProcessReader.Site(step: regionMethod(region, name: regionName()), result: try regionResult(region), kept: kept,
+            calls: calls + [[]], region: region, frame: frame, exit: exit)
+        let typeName = family.name.contains(".") ? family.name : held.member.model.name.swift + "." + family.name
+        site.answer = .init(member: name, call: name + "." + invocation.name, span: expressions.span(invocation.call), type: output,
+                            syntax: TypeSyntax(IdentifierTypeSyntax(name: .identifier(typeName))))
+        sites.append(site)
         return .site(sites.count - 1)
     }
 
@@ -1593,6 +1648,9 @@ struct ProcessControl {
                     + "as the first line of a `do`, and catch the error: a process that lets the error escape is not checked yet.")
             }
             return try serviceWait(invocation, step: service.checked, kept: kept, exit: exit, expecting: expected)
+        }
+        if let receiver = invocation.receiver, let held = reader.holding.owned[receiver.text], held.queues == nil, held.copies == nil {
+            return try ownedWait(invocation, held: held, kept: kept, exit: exit, expecting: expected)
         }
         if invocation.receiver != nil { return try linkedWait(invocation, kept: kept, exit: exit, expecting: expected) }
         let call = invocation.call

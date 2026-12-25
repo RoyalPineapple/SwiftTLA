@@ -10,6 +10,8 @@ import SwiftTLAOutputGraph
 struct ModelReader {
     let file: String
     var declarationOnly = false
+    /// Takes a required `@Linked` member whose model it cannot see as given by its holder (`Gate.check(ownPartAwaitingGivenLinks:)`).
+    var linksGiven = false
     /// Read a call on a type no visible declaration names as a placeholder (`ExprReader.opaqueTypeCalls`).
     var opaqueTypeCalls = false
     private(set) var refusals: [Refusal] = []
@@ -213,7 +215,7 @@ struct ModelReader {
                             }
                             let source = binding.initializer?.value ?? assigned.map(ExprSyntax.init)
                             if source == nil, role.isLinked, let type = binding.typeAnnotation?.type.trimmedDescription {
-                                guard role.bound == nil, members[type] != nil else {
+                                guard role.bound == nil, members[type] != nil || linksGiven else {
                                     throw expressions.refuse(variable, "A required link names a linked model. Set capacity on its owner.")
                                 }
                                 requirements[name] = type

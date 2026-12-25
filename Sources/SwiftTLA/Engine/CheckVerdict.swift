@@ -1712,7 +1712,9 @@ package struct CheckVerdict {
             guard let _next = try? _step.member._systemModel() else {
                 return false
             }
-
+            for _request in _step.requests {
+                _ = SwiftTLA._recordDoorMessage(_request)
+            }
             _model = _next
             return true
         }
@@ -2015,6 +2017,18 @@ package struct CheckVerdict {
         return _all
     }
 
+    public static var _swiftTLAMostOutputs_record: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_finish: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_Terminating: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
     public typealias _Input = Machine.Action
 
     public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
@@ -2131,7 +2145,7 @@ package struct CheckVerdict {
         #else
         let _build = "release"
         #endif
-        return ("76c06d15e8a203195a7a7356c371a73b0f6415e34c5e7a63718d6bbc3a20fdc4", _build, [])
+        return ("f238ccb84ef1b838188dee55876e943c17422ad8b5daf06abdb94de93565740b", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

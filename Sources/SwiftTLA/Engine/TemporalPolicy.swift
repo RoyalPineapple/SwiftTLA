@@ -1715,7 +1715,9 @@ package struct TemporalPolicy {
             guard let _next = try? _step.member._systemModel() else {
                 return false
             }
-
+            for _request in _step.requests {
+                _ = SwiftTLA._recordDoorMessage(_request)
+            }
             _model = _next
             return true
         }
@@ -2119,6 +2121,14 @@ package struct TemporalPolicy {
         return _all
     }
 
+    public static var _swiftTLAMostOutputs_decide: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_Terminating: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
     public typealias _Input = Machine.Action
 
     public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
@@ -2232,7 +2242,7 @@ package struct TemporalPolicy {
         #else
         let _build = "release"
         #endif
-        return ("b6fee97d108ce8fcc7c309da387f9b94939aca67e2b139567529f4ebc5c6dc08", _build, [])
+        return ("48574f67746c5089e0adc33cf3764a4398126cb62dcb696d2bde77e2f9ef2dcc", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

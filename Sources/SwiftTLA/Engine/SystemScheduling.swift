@@ -2846,7 +2846,9 @@ struct SystemScheduling {
             guard let _next = try? _step.member._systemModel() else {
                 return false
             }
-
+            for _request in _step.requests {
+                _ = SwiftTLA._recordDoorMessage(_request)
+            }
             _model = _next
             return true
         }
@@ -3291,7 +3293,7 @@ struct SystemScheduling {
         #else
         let _build = "release"
         #endif
-        return ("b8702ce58d7ebf8175fa5482c4a983aa92ef65a85d7312d182d6490a5ca44600", _build, [])
+        return ("b37ad642dd6cbb8662aadfda6dafc639d95788fe86ae0820622918d5d6fc22e8", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

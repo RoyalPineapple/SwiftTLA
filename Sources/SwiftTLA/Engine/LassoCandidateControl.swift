@@ -1671,7 +1671,9 @@ package struct LassoCandidateControl {
             guard let _next = try? _step.member._systemModel() else {
                 return false
             }
-
+            for _request in _step.requests {
+                _ = SwiftTLA._recordDoorMessage(_request)
+            }
             _model = _next
             return true
         }
@@ -1823,6 +1825,30 @@ package struct LassoCandidateControl {
         return _all
     }
 
+    public static var _swiftTLAMostOutputs_advanceRoot: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_answerCycle: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_answerPrefix: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_answerContinuation: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_advancePrefix: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_Terminating: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
     public typealias _Input = Machine.Action
 
     public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
@@ -1948,7 +1974,7 @@ package struct LassoCandidateControl {
         #else
         let _build = "release"
         #endif
-        return ("878cd49192aa03ffca55d362f31cf8ac88562dc101d343969c97a23a664958c3", _build, [])
+        return ("f85092ace405103ab443d77a8a3c71ccaa7665c7a80420200ab33f73bbbe07d3", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

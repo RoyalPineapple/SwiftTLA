@@ -1324,7 +1324,9 @@ package struct OutcomeDispatch {
             guard let _next = try? _step.member._systemModel() else {
                 return false
             }
-
+            for _request in _step.requests {
+                _ = SwiftTLA._recordDoorMessage(_request)
+            }
             _model = _next
             return true
         }
@@ -1486,6 +1488,18 @@ package struct OutcomeDispatch {
         return _all
     }
 
+    public static var _swiftTLAMostOutputs_visit: SwiftTLA.TLAValue.IntegerLiteralType {
+        1
+    }
+
+    public static var _swiftTLAMostOutputs_finish: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_Terminating: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
     public typealias _Input = Machine.Action
 
     public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
@@ -1610,7 +1624,7 @@ package struct OutcomeDispatch {
         #else
         let _build = "release"
         #endif
-        return ("630108ef872ceed165b2f97af976a718ce5606fa770499a3ea138cccd36db237", _build, [])
+        return ("f2e9e06a7e5cc89d8d7bc6540cc9496671aa5e3c9085f7da4ea61b05b3e18dee", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

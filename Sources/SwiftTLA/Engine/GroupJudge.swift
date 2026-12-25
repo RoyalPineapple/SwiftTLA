@@ -959,7 +959,7 @@ struct GroupJudge {
                 return false
             }
             _next._swiftTLAOutputs = _model._swiftTLAOutputs
-            for _request in _step.requests {
+            for _request in _step.requests where !SwiftTLA._recordDoorMessage(_request) {
                 guard let _output = try? OutputRequests._output(_request) else {
                 return false
             }
@@ -992,6 +992,10 @@ struct GroupJudge {
     }
 
     public typealias Effects = OutputRequests.Declaration
+
+    public static var _swiftTLAMostOutputs_judge: SwiftTLA.TLAValue.IntegerLiteralType {
+        1
+    }
 
     public typealias _Input = Machine.Action
 
@@ -1114,7 +1118,7 @@ struct GroupJudge {
         #else
         let _build = "release"
         #endif
-        return ("30a9d36c4dc965da451540d431d4070b11053f398ccac61eddd8f7b62adc0acc", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("d06a241be88d88e86641e417dd99e4e03f1ea4db9d69657f812175704fd87a35", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

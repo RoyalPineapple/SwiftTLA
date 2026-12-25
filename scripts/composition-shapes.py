@@ -226,6 +226,11 @@ def gap(s):
             return "gateRefusesCopiesThatHoldMembers" if member in ("NOS", "POS", "POA") else "copiesThatHoldMembers"
     return None
 
+# Why the new checker (the composer) cannot take a shape yet, by name; see ComposedShapeTests.swift. Shapes with
+# copies are missing for `copiesNeedIDs` unless listed otherwise.
+COMPOSER_GAPS = {
+}
+
 # Shapes whose Swift does not compile: kept as text for the compile-time refusal test.
 def compiles(s):
     return gap(s) != "awaitedActionOfModelWithMembers"
@@ -284,6 +289,18 @@ def main():
         if e["copies"]: args.append(f'copies: ["{e["copies"]}": 2]')
         if e["gap"]: args.append(f'gap: .{e["gap"]}')
         lines.append(f'    .init({", ".join(args)}),')
+    lines += ["]", "", "/// Every shape whose Swift compiles, as the new checker (the composer) explores it, with no system machine.",
+              "let composedShapes: [ComposedCase] = ["]
+    for e in manifest:
+        if not os.path.exists(os.path.join(OUT, "Shapes", e["name"] + ".swift")): continue
+        n = e["name"]
+        g = COMPOSER_GAPS.get(n)
+        if e["copies"]:
+            lines.append(f'    .init("{n}", gap: .{g or "copiesNeedIDs"}),')
+            continue
+        inputs = "[]" if n.startswith("AW_") else f"[{n}.Machine.Action.ring]"
+        gap_arg = f", gap: .{g}" if g else ""
+        lines.append(f'    .init("{n}"{gap_arg}) {{ ({n}(), {inputs}) }},')
     lines += ["]", "", "/// Every shape whose Swift the macro refuses: its source is Refused/<name>.swift.",
               "let refusedShapes: [RefusedShape] = ["]
     for e in manifest:

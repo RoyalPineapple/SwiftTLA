@@ -722,6 +722,8 @@ package enum SwiftBackend {
         }
         let queries = emitter.queries.owner
         if !queries.isEmpty { declarations += try nativeDeclarations(queries) }
+        let kept = emitter.keptDeclarations()
+        if !kept.isEmpty { declarations += try nativeDeclarations(kept) }
         return [DeclSyntax(machine)] + declarations
     }
 }

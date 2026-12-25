@@ -1928,7 +1928,9 @@ package struct PostOrderClosure {
             guard let _next = try? _step.member._systemModel() else {
                 return false
             }
-
+            for _request in _step.requests {
+                _ = SwiftTLA._recordDoorMessage(_request)
+            }
             _model = _next
             return true
         }
@@ -2097,7 +2099,7 @@ package struct PostOrderClosure {
         #else
         let _build = "release"
         #endif
-        return ("551038103c9aa80c8ce8078d3ee5c604c7ed65d2781b278521413004b5a3a901", _build, [])
+        return ("6772ba198d1e103a05642c4c9c53e1afa22cbd79f845c7eac745018021710c12", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

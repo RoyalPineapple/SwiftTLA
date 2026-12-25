@@ -2125,7 +2125,9 @@ package struct RefinementSearch {
             guard let _next = try? _step.member._systemModel() else {
                 return false
             }
-
+            for _request in _step.requests {
+                _ = SwiftTLA._recordDoorMessage(_request)
+            }
             _model = _next
             return true
         }
@@ -2458,6 +2460,30 @@ package struct RefinementSearch {
         return _all
     }
 
+    public static var _swiftTLAMostOutputs_scanInitial: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_scanEdge: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_answerTransition: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_answerFairness: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_answerFairBehavior: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_Terminating: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
     public typealias _Input = Machine.Action
 
     public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
@@ -2583,7 +2609,7 @@ package struct RefinementSearch {
         #else
         let _build = "release"
         #endif
-        return ("a6a0ecb425501d554268cc2d482942d0c929da1e19c8eb3e3cd292995f638295", _build, [])
+        return ("093649fae48dd40e6595cc42ac72f135da52bec55b006bd18793824c6239064c", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

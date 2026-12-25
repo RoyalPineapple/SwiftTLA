@@ -89,6 +89,15 @@ public func _failOwnedOutputs(_ error: any Error) {
     log.fail(error)
 }
 
+/// Passes a message the step sent through a door, or a request it awaits an answer to, to whoever runs the step
+/// (`_LinkedHolding.step`): false for any other request, which is the model's own output.
+@_documentation(visibility: internal)
+public func _recordDoorMessage(_ request: TransitionEffectObservation) -> Bool {
+    guard LinkedDoorSend.isDoorMessage(request), let log = _AuthoredEffectLog.current else { return false }
+    log.append(_AuthoredRequest(requester: 0, output: request))
+    return true
+}
+
 /// Records one request of the model marked `requester`. The `effects` member of a model calls it from inside an action.
 @_documentation(visibility: internal)
 public func _recordAuthoredEffect(_ request: TransitionEffectObservation, requester: Int,

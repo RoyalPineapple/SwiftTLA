@@ -105,6 +105,16 @@ package enum WiredSystemSyntax {
             /// The effects the own part requests (`outputs.name(...)`), in the order first written. Each leaves the
             /// model under its own name.
             package let outputs: [String]
+            /// The own process's `@Step` methods that call or read an `@Owned` member. The own part's machine keeps each
+            /// with an empty body; the step runs in place on the whole struct.
+            package var memberSteps: [String] = []
+            /// `view` with the links its holder gives it that its process awaits, which the gate needs to read the
+            /// awaited calls. Only the gate reads it: a struct with a link is a system, and its own part is `view`.
+            package var checkedView: StructDeclSyntax?
+            /// The gate's reading of the own part, with the links its process awaits.
+            package var gateCheck: Gate.DeclarationResult {
+                checkedView.map { Gate.check(ownPartAwaitingGivenLinks: $0) } ?? Gate.check(declaration: view)
+            }
         }
 
         package let members: [Member]
@@ -135,12 +145,17 @@ package enum WiredSystemSyntax {
         package var holdsOnlyLinked: Bool {
             own != nil && configuration.isEmpty && !(members.isEmpty && requirements.isEmpty)
                 && members.allSatisfy { member in
-                    member.isLinked && !member.requiresLink && handlers.contains { $0.memberHandle == member.handle }
+                    // An owned member lives inside it and needs no link of its own; a linked one, or linked copies,
+                    // need a method for what it says.
+                    !member.requiresLink && !(member.isCopies && !member.isLinked)
+                        && (member.isLinked ? handlers.contains { $0.memberHandle == member.handle } : member.bindings.isEmpty)
                 }
+                // A model of only owned members, with no link of its own, is one already (`holdsOnlyOwned`).
+                && !holdsOnlyOwned
                 && requirements.allSatisfy { $0.isLinked && !$0.isCopies }
                 // Its process's turns run on its own machine loaded from the struct.
                 && (own?.hasProcess != true || own.map {
-                    Gate.check(declaration: $0.view).loadsFromStruct && !WiredSystemSyntax.declaresProcedures($0.view)
+                    $0.gateCheck.loadsFromStruct && !WiredSystemSyntax.declaresProcedures($0.view)
                 } == true)
         }
         /// The system's own configuration fields, in the order written. Its members' Configurations are built from them.
@@ -449,6 +464,10 @@ package enum WiredSystemSyntax {
         // configuration and the init that builds the members.
         let models = system.memberBlock.members.compactMap { $0.decl.as(StructDeclSyntax.self) }
             .filter { ModelSourceCompiler.modelAttribute(in: $0) != nil }.map { Syntax($0).id }
+        // A link its holder gives it that its own process awaits: the gate reads the call through it (`Own.checkedView`).
+        let awaited = Set(system.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }
+            .filter { StructModelSyntax.attribute(named: "Process", in: $0.attributes) != nil }
+            .flatMap { Gate.linkedAwaits(in: $0).compactMap { $0.receiver?.text } })
         let removed = Set(members.map(\.site.id) + claims.map { Syntax($0.declaration).id }
             + models + configuration.map(\.site) + (built.initializer.map { [$0.id] } ?? [])
             + handlers.map { Syntax($0.declaration).id })
@@ -456,8 +475,13 @@ package enum WiredSystemSyntax {
         let receivers = checked.map { Set($0.receivers.keys) } ?? Gate.processReceivers(in: system)
         let sendSites = try checkLinkedReachedByFrontDoor(system, peers: Set(members.filter(\.isLinked).map(\.handle)), handlers: handlers,
             removed: removed.subtracting(handlers.map { Syntax($0.declaration).id } + claims.map { Syntax($0.declaration).id }), receivers: receivers)
-        let own = try ownPart(of: system, members: members, removed: removed, handlers: handlers,
+        var own = try ownPart(of: system, members: members, removed: removed, handlers: handlers,
                               receivers: receivers, settings: Set(configuration.map(\.site)))
+        let asked = Set(members.filter { $0.requiresLink && awaited.contains($0.handle) }.map(\.site.id))
+        if !asked.isEmpty, let view = own?.view {
+            let links = system.memberBlock.members.filter { asked.contains($0.decl.id) }.map { $0.detached }
+            own?.checkedView = view.with(\.memberBlock.members, MemberBlockItemListSyntax(Array(view.memberBlock.members) + links))
+        }
         guard !members.isEmpty else {
             throw SourceParseDiagnostic(message: shapeMessage, source: system.name)
         }
@@ -683,15 +707,38 @@ package enum WiredSystemSyntax {
         let doors = Set(members.filter(\.isLinked).map { "$" + $0.handle })
         let handles = Set(members.map(\.handle)).union(observedNames).union(doors)
         let users = try memberUsers(in: kept, handles: handles, receivers: receivers)
-        // The own part's process runs on the own part's machine, which holds no member and no door. A step that uses
-        // one would be left out of that machine, so refuse it here rather than generate a process without it.
-        func uses(_ mark: String) -> FunctionDeclSyntax? {
-            functions.first { users.helpers.contains($0.id) && StructModelSyntax.attribute(named: mark, in: $0.attributes) != nil }
+        // A `@Step` of the own process may call and read the model's single `@Owned` members: it runs in place on the
+        // whole struct (`SwiftBackend.inPlaceStepSource`, box 0), so the own part's machine keeps the step with an empty
+        // body, for its place in the process only. A process body, or a step that uses a linked member, a door or
+        // copies, would run on the own part's machine, which holds none of them: refuse it here rather than generate
+        // a process without it.
+        let outside = Set(members.filter { $0.isLinked || $0.isCopies }.map(\.handle)).union(observedNames).union(doors)
+        let unseen = outside.isEmpty ? [] : try memberUsers(in: kept, handles: outside, receivers: receivers).helpers
+        // Awaiting a step that uses a member is not a use of the member: read the process without the steps.
+        let isStep = { (item: MemberBlockItemSyntax) in
+            item.decl.as(FunctionDeclSyntax.self).map { StructModelSyntax.attribute(named: "Step", in: $0.attributes) != nil } ?? false
         }
-        if let step = uses("Step") ?? uses("Process") {
-            throw SourceParseDiagnostic(message: "The process step '\(step.name.text)' uses a member of '\(system.name.text)'. "
-                + "A process of a model with members cannot reach them yet: send from an @Action or an @Outputs method.",
-                source: step.name)
+        let direct = try memberUsers(in: kept.filter { !isStep($0) }, handles: handles, receivers: receivers).helpers
+        var memberSteps: [FunctionDeclSyntax] = []
+        for function in functions where users.helpers.contains(function.id) {
+            let name = function.name.text
+            if StructModelSyntax.attribute(named: "Process", in: function.attributes) != nil {
+                guard direct.contains(function.id) else { continue }
+                throw SourceParseDiagnostic(message: "The process '\(name)' uses a member of '\(system.name.text)' in its "
+                    + "own body. Call the member from a @Step that the process awaits.", source: function.name)
+            }
+            guard StructModelSyntax.attribute(named: "Step", in: function.attributes) != nil else { continue }
+            if unseen.contains(function.id) {
+                throw SourceParseDiagnostic(message: "The process step '\(name)' uses a linked member, a door or copies of "
+                    + "'\(system.name.text)'. A process step reaches only single @Owned members yet: send from an @Action or "
+                    + "an @Outputs method.", source: function.name)
+            }
+            let result = function.signature.returnClause?.type.trimmedDescription
+            guard function.signature.parameterClause.parameters.isEmpty, result == nil || result == "Bool" else {
+                throw SourceParseDiagnostic(message: "The process step '\(name)' uses a member of '\(system.name.text)', so it "
+                    + "takes no parameters and returns nothing or a Bool, for now.", source: function.name)
+            }
+            memberSteps.append(function)
         }
         let requests = EffectRequests()
         for item in kept where item.decl.is(FunctionDeclSyntax.self) || item.decl.is(VariableDeclSyntax.self)
@@ -708,11 +755,16 @@ package enum WiredSystemSyntax {
         let labels = actions.map { action in
             action.signature.parameterClause.parameters.map { $0.firstName.tokenKind == .wildcard ? nil : $0.firstName.text }
         }
-        let view = try blanked(system, removing: removed.subtracting(settings).union(users.helpers), emptying: users.actions)
+        let stepIDs = Set(memberSteps.map(\.id))
+        // The process stays whole: it only awaits those steps.
+        let whole = stepIDs.union(process.map { [$0.id] } ?? [])
+        let view = try blanked(system, removing: removed.subtracting(settings).union(users.helpers.subtracting(whole)),
+                               emptying: users.actions.union(stepIDs))
         // A handler can work entirely on the members. It runs on the whole struct and needs no empty machine.
         if !handlers.isEmpty, requests.found.isEmpty, !Gate.isStructModel(view) { return nil }
         return System.Own(view: view, carriesConfiguration: !settings.isEmpty, hasProcess: hasProcess,
-                          actions: names, actionLabels: labels, outputs: requests.found)
+                          actions: names, actionLabels: labels, outputs: requests.found,
+                          memberSteps: memberSteps.map(\.name.sourceIdentifierName))
     }
 
     /// The own code that reads or calls a member, `phone`, `self.phone` or `\.phone`, itself or through another such
@@ -918,7 +970,8 @@ package enum WiredSystemSyntax {
                 if emptied.contains(item.position), var function = item.decl.as(FunctionDeclSyntax.self),
                    var body = function.body {
                     body.rightBrace.leadingTrivia = Self.blank(body.statements.description) + body.rightBrace.leadingTrivia
-                    body.statements = []
+                    // A step that answers the process keeps an answer: the machine's own copy of it is never taken.
+                    body.statements = function.signature.returnClause?.type.trimmedDescription == "Bool" ? ["return false"] : []
                     function.body = body
                     kept.decl = DeclSyntax(function)
                 }
@@ -991,12 +1044,20 @@ package enum WiredSystemSyntax {
 extension Gate.DeclarationResult {
     /// Whether the model's machine loads from the author's struct alone (`SwiftEmitter.heldStored`), so that the one
     /// runtime can take its steps on the struct: the struct's fields, the position of at most one process, each place
-    /// the process stands at one case of its `Position`, and the requests of the last step. A procedure's carried
-    /// locals, an awaited answer or a family of processes have nowhere on the struct to live.
+    /// the process stands at one case of its `Position`, the requests of the last step, and the values the process
+    /// keeps between its turns: its locals and whether it waits for an answer (`SwiftEmitter.keptFields`). A
+    /// procedure's frames, a forwarded result or a family of processes have nowhere on the struct to live.
     package var loadsFromStruct: Bool {
         guard diagnostics.isEmpty, let formal = model, processes.count <= 1, processes.allSatisfy({ $0.family == nil }),
-              formal.fields.allSatisfy({ [.state, .position, .effects].contains($0.storage) })
+              formal.fields.allSatisfy({ [.state, .position, .effects, .carried].contains($0.storage) })
         else { return false }
+        let carried = Set(formal.fields.indices.filter { formal.fields[$0].storage == .carried })
+        if !carried.isEmpty {
+            guard formal.processes.count == 1, let plan = formal.processes.first?.plan, plan.forwarded.isEmpty, !plan.storesFrames,
+                  plan.locals.allSatisfy({ $0.start != nil || $0.storedAsArray || formal.fields[$0.field.index].type.isOptional }),
+                  Set(plan.locals.map(\.field.index) + (plan.waiting.map { [$0.index] } ?? [])) == carried
+            else { return false }
+        }
         return processes.allSatisfy { process in
             let names = process.steps.map { formal.actions[$0].name }.map { $0.tla ?? $0.unescapedSwift } + ["finished"]
             return Set(names).count == names.count
@@ -1013,5 +1074,14 @@ extension WiredSystemSyntax {
                   function.signature.effectSpecifiers?.asyncSpecifier != nil else { return false }
             return !function.attributes.contains { $0.as(AttributeSyntax.self)?.attributeName.trimmedDescription == "Process" }
         }
+    }
+}
+
+extension WiredSystemSyntax {
+    /// The formal name of the position of the model's one process, as the gate and the export name it.
+    package static func positionName(of model: StructDeclSyntax) -> String? {
+        guard let formal = Gate.check(declaration: model).model, let process = formal.processes.first else { return nil }
+        let field = formal.fields[process.position.index].name
+        return field.tla ?? field.unescapedSwift
     }
 }

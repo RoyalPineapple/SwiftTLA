@@ -153,6 +153,14 @@ public func _failInPlaceStep(_ error: any Error) -> Never {
     preconditionFailure("A step of the model failed: \(error)")
 }
 
+/// A turn of a holder's own process whose `@Step` uses a member, and which the own part's machine cannot take in place:
+/// that machine holds the step with an empty body, so the slow path would take a different step. The macro lets such a
+/// step through only when its turn runs in place.
+@_documentation(visibility: internal)
+public func _ownStepNotInPlace(_ turn: Int) -> Never {
+    preconditionFailure("The process turn \(turn) uses a member and does not run in place")
+}
+
 /// One turn of a model that holds owned members (`_LinkedModel._Turn`): its number, as the system machine numbers its
 /// inside steps in the state it was listed in, and the member box and member turn that take it, so the step finds its
 /// member without a lookup. In a dictionary of copies, `copy` is the number of the copy's id; a member whose turns

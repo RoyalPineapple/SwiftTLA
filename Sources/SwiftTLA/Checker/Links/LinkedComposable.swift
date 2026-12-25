@@ -29,6 +29,13 @@ public protocol _LinkedComposable: _LinkedModel {
     static func _linkedOutput(_ said: _Said) -> _Output?
     /// An output in its holder's mailbox, as the export writes it.
     static func _linkedOutputFormal(_ output: _Output) -> TLAValue
+    /// The input that gives the model's process, waiting at `address`, the answer `reply`. Nil for a model that
+    /// awaits nothing.
+    static func _linkedAnswered(_ reply: TransitionEffectObservation, to address: LinkedReturnAddress) -> _Input?
+}
+
+extension _LinkedComposable {
+    public static func _linkedAnswered(_: TransitionEffectObservation, to _: LinkedReturnAddress) -> _Input? { nil }
 }
 
 // What reads the same in every model lives here, not in each model's generated conformance: the macro writes a
@@ -84,9 +91,18 @@ public struct _LinkWiring<Holder: _LinkedComposable> {
         let target: Target
         /// What the holder said on this link, as the member's message.
         let carries: (Holder._Said) -> AnyHashable?
+        /// What the holder's process asked on this link and awaits: the member's message and where the answer goes.
+        let asks: (Holder._Said) -> (message: AnyHashable, address: LinkedReturnAddress)?
     }
 
     var links: [Link] = []
+    /// The call sites at which the holder's process awaits an answer on a link, in order.
+    var sites: [Int] = []
+
+    /// Declares the call sites at which the holder's process awaits an answer on a link.
+    public mutating func awaits(sites: [Int]) {
+        self.sites = sites
+    }
     /// The roles of links to members the composer cannot read yet: they are not `_LinkedComposable`.
     var unread: [String] = []
 
@@ -95,7 +111,8 @@ public struct _LinkWiring<Holder: _LinkedComposable> {
     /// message for what the holder sends on this link.
     public mutating func link<Member: _LinkedComposable>(
         _ member: Member, role: String, capacity: Int, handler: String, given bindings: [String: String],
-        delivers: @escaping (Member._Output) -> Holder._Input, carries: @escaping (Holder._Said) -> Member._Action?
+        delivers: @escaping (Member._Output) -> Holder._Input, carries: @escaping (Holder._Said) -> Member._Action?,
+        asks: @escaping (Holder._Said) -> (Member._Action, LinkedReturnAddress)? = { _ in nil }
     ) {
         links.append(Link(
             role: role,
@@ -111,14 +128,28 @@ public struct _LinkWiring<Holder: _LinkedComposable> {
             }, bindings: bindings),
             carries: { said in
                 carries(said).map(Member._linkedInput).map { AnyHashable(LinkedKeyed($0, key: Member._linkedKey($0))) }
-            }))
+            },
+            asks: Self.asking(Member.self, asks)))
+    }
+
+    /// What the holder awaits on a link to a `Member`, as the member's message.
+    private static func asking<Member: _LinkedComposable>(
+        _: Member.Type, _ asks: @escaping (Holder._Said) -> (Member._Action, LinkedReturnAddress)?
+    ) -> (Holder._Said) -> (message: AnyHashable, address: LinkedReturnAddress)? {
+        { said in
+            asks(said).map { action, address in
+                let input = Member._linkedInput(action)
+                return (AnyHashable(LinkedKeyed(input, key: Member._linkedKey(input))), address)
+            }
+        }
     }
 
     /// A link to a member the composer cannot read yet. The holder still compiles and runs; the composer names the
     /// link instead of composing it (`LinkedComposition(composing:)`).
     public mutating func link<Member, Output, Action>(
         _ member: Member, role: String, capacity: Int, handler: String, given bindings: [String: String],
-        delivers: @escaping (Output) -> Holder._Input, carries: @escaping (Holder._Said) -> Action?
+        delivers: @escaping (Output) -> Holder._Input, carries: @escaping (Holder._Said) -> Action?,
+        asks: @escaping (Holder._Said) -> (Action, LinkedReturnAddress)? = { _ in nil }
     ) {
         unread.append(role)
     }
@@ -126,15 +157,28 @@ public struct _LinkWiring<Holder: _LinkedComposable> {
     /// Declares the link `role` that the holder's own holder gives it, to a `Member`: what it says on the link,
     /// `carries`, goes to that member's inbox.
     public mutating func given<Member: _LinkedComposable>(
-        role: String, to _: Member.Type, carries: @escaping (Holder._Said) -> Member._Action?
+        role: String, to _: Member.Type, carries: @escaping (Holder._Said) -> Member._Action?,
+        asks: @escaping (Holder._Said) -> (Member._Action, LinkedReturnAddress)? = { _ in nil }
     ) {
         links.append(Link(role: role, target: .given, carries: { said in
             carries(said).map(Member._linkedInput).map { AnyHashable(LinkedKeyed($0, key: Member._linkedKey($0))) }
-        }))
+        }, asks: Self.asking(Member.self, asks)))
+    }
+
+    /// An `@Owned` member, `role`: it runs inside the holder's steps, and the composer reads its state through the
+    /// holder's (`_LinkedFormal.owned`).
+    public mutating func owned<Member: _LinkedComposable>(_: Member, role _: String) {}
+
+    /// An `@Owned` member the composer cannot read yet.
+    public mutating func owned<Member>(_: Member, role: String) {
+        unread.append(role)
     }
 
     /// A given link to a member the composer cannot read yet.
-    public mutating func given<Member, Action>(role: String, to _: Member.Type, carries: @escaping (Holder._Said) -> Action?) {
+    public mutating func given<Member, Action>(
+        role: String, to _: Member.Type, carries: @escaping (Holder._Said) -> Action?,
+        asks: @escaping (Holder._Said) -> (Action, LinkedReturnAddress)? = { _ in nil }
+    ) {
         unread.append(role)
     }
 
@@ -251,6 +295,13 @@ extension LinkedComposition {
         model._compose(&wiring)
         unread += wiring.unread
         let number = members.count
+        // Each call site that awaits an answer is one route of the system, numbered as the export numbers them: in the
+        // order the composer meets the callers, from the top.
+        var routes: [Int: Int] = [:]
+        for site in wiring.sites {
+            routes[site] = callers.count
+            callers.append(LinkedCaller(member: number, site: site))
+        }
         func member(_ ports: [LinkedPort<Model._Said>]) -> LinkedMember {
             LinkedMember(composable: model, role: role, holder: holder, capacity: capacity, outputsHandler: outputsHandler,
                          ports: ports)
@@ -300,6 +351,10 @@ extension LinkedComposition {
             }
             reached[link.role] = linked
             ports.append(.to(.inbox(of: linked)) { said in
+                if let (message, address) = link.asks(said) {
+                    guard let route = routes[address.site] else { preconditionFailure("A process awaits only at its declared sites.") }
+                    return LinkedMessage(to: linked, LinkedRequest(input: message, caller: number, route: route, address: address))
+                }
                 guard let message = link.carries(said) else { preconditionFailure("A message is said on its own link.") }
                 return LinkedMessage(to: linked, message)
             })
@@ -324,20 +379,36 @@ extension LinkedMember {
         func keyed(_ model: Model) -> AnyHashable { AnyHashable(LinkedKeyed(model, key: model._linkedKey)) }
         initial = keyed(model)
         self.ports = ports.map(\.lead)
-        func taken(_ model: inout Model, most: LinkSlots) -> Taken {
+        func taken(_ model: inout Model, most: LinkSlots, answering answer: LinkedMessage? = nil) -> Taken {
             let said = LinkedMember.routed(model._said, ports: ports, port: Model._port, most: most)
             model._said.removeAll()
-            return (keyed(model), said)
+            guard let answer, case .box(let outbox) = ports.first?.lead else { return (keyed(model), said) }
+            return (keyed(model), said + [(outbox, answer)])
         }
         func value(_ stored: AnyHashable) -> Model {
             guard let keyed = stored.base as? LinkedKeyed<Model> else { preconditionFailure("A member's value is of its own type.") }
             return keyed.value
         }
         func input(_ stored: AnyHashable) -> Model._Input {
-            guard let keyed = stored.base as? LinkedKeyed<Model._Input> else {
+            if let answer = stored.base as? LinkedAnswer {
+                guard let input = Model._linkedAnswered(answer.reply, to: answer.address) else {
+                    preconditionFailure("An answer goes only to a model that awaits it.")
+                }
+                return input
+            }
+            let message = (stored.base as? LinkedRequest)?.input ?? stored
+            guard let keyed = message.base as? LinkedKeyed<Model._Input> else {
                 preconditionFailure("A message is routed to a member of another type.")
             }
             return keyed.value
+        }
+        /// The most a message's step sends: an awaited request's answer is one more message in the outbox.
+        func sends(_ stored: AnyHashable) -> LinkSlots {
+            let most = Model._sends(input(stored))
+            guard stored.base is LinkedRequest else { return most }
+            var counts = most.counts.isEmpty ? [0] : most.counts
+            counts[0] += 1
+            return LinkSlots(counts)
         }
         turns = { stored in
             let model = value(stored)
@@ -352,12 +423,22 @@ extension LinkedMember {
         apply = { stored, message in
             var model = value(stored)
             let input = input(message)
-            guard model._apply(input) else { return nil }
-            return taken(&model, most: Model._sends(input))
+            guard let request = message.base as? LinkedRequest else {
+                guard model._apply(input) else { return nil }
+                return taken(&model, most: Model._sends(input))
+            }
+            // The answer leaves by the outbox, to the caller, after what the step said.
+            guard let reply = model._answer(input) else { return nil }
+            return taken(&model, most: sends(message), answering: LinkedMessage(to: request.caller,
+                LinkedAnswer(route: request.route, address: request.address, reply: reply)))
         }
-        sendsOfInput = { Model._sends(input($0)) }
+        sendsOfInput = sends
         formal = { value($0)._linkedFormal }
-        inputFormal = { Model._linkedFormal(input($0)) }
+        inputFormal = { stored in
+            if let answer = stored.base as? LinkedAnswer { return answer.formal }
+            let formal = Model._linkedFormal(input(stored))
+            return (stored.base as? LinkedRequest)?.formal(formal) ?? formal
+        }
         inputName = { Model._linkedName(input($0)) }
         waitsForIdle = Model._inputsWaitForIdle
     }
@@ -366,6 +447,15 @@ extension LinkedMember {
 /// The export's spelling of what the macro hands the composer.
 @_documentation(visibility: internal)
 public enum _LinkedFormal {
+    /// Adds an owned member's state, as the export writes it, to its holder's record `formal` under `role`.
+    public static func owned<Member: _LinkedComposable>(_ member: Member, role: String, in formal: inout TLAValue) {
+        guard case .record(let record) = formal else { preconditionFailure("A model's state is a record.") }
+        formal = .record(TLARecord(record.fields + [TLARecord.Field(role, member._linkedFormal)]))
+    }
+
+    /// An owned member the composer cannot read yet: never composed (`_LinkWiring.owned`).
+    public static func owned<Member>(_: Member, role _: String, in _: inout TLAValue) {}
+
     /// A member's output in its holder's mailbox, as the export writes it.
     public static func delivery<Member: _LinkedComposable>(_ output: Member._Output, from _: Member.Type) -> TLAValue {
         Member._linkedOutputFormal(output)
@@ -384,12 +474,19 @@ public enum _LinkedFormal {
 
     /// A model's state: the record of its formal variables.
     /// A model's state as the export writes it, its process's position, the machine's `pc`, named `position`.
-    public static func record(_ projection: TLAStateProjection?, position: String? = nil) -> TLAValue {
+    /// `locals` are the values the process keeps, by the machine's name for each, and whether it may be missing.
+    public static func record(_ projection: TLAStateProjection?, position: String? = nil, locals: [String: Bool] = [:]) -> TLAValue {
         guard let projection else { preconditionFailure("A model's state has a formal projection.") }
         // What the last step said is the checker's bookkeeping, not a variable of the export: the composer keeps it in
         // the mailboxes instead.
         return .record(TLARecord(projection.entries.filter { $0.token.description != effectsVariable }.map { entry in
             let name = entry.token.description
+            if let optional = locals[name] {
+                // The machine keeps a value the process may not have yet as a sequence of at most one; the export
+                // writes it as the value or `None`.
+                let value = !optional ? entry.value : entry.value.tupleElements.flatMap { $0.first } ?? .constant("None")
+                return TLARecord.Field(String(name.dropFirst("process_".count)), value)
+            }
             return TLARecord.Field(name == machinePosition ? position ?? name : name, entry.value)
         }))
     }
@@ -405,4 +502,57 @@ public enum _LinkedFormal {
         guard let value = try? output.formalValue else { preconditionFailure("A model's output has a formal value.") }
         return value
     }
+}
+
+/// A process that awaits an answer, at one call site: one route of the system.
+struct LinkedCaller: Hashable {
+    let member: Int
+    let site: Int
+}
+
+/// A request a caller awaits: the receiver's message, and where its answer goes back to.
+struct LinkedRequest: Hashable {
+    let input: AnyHashable
+    /// The member whose process awaits the answer.
+    let caller: Int
+    /// The system's number for the caller's call site, as the export numbers its return addresses.
+    let route: Int
+    let address: LinkedReturnAddress
+
+    /// The request in its receiver's inbox: the action, with its caller among its arguments.
+    func formal(_ action: TLAValue) -> TLAValue {
+        guard case .record(let record) = action, record.fields.count == 1, let call = record.fields.first else {
+            preconditionFailure("An action is written as a record of its name.")
+        }
+        var fields = [TLARecord.Field("_caller", LinkedAnswer.caller(route: route, site: address.site))]
+        if case .record(let arguments) = call.value { fields += arguments.fields }
+        return .record(TLARecord([.init(call.name, .record(TLARecord(fields)))]))
+    }
+}
+
+/// An answer on its way back to the caller that awaits it.
+struct LinkedAnswer: Hashable {
+    let route: Int
+    let address: LinkedReturnAddress
+    let reply: TransitionEffectObservation
+
+    /// A return address as the export writes it.
+    static func caller(route: Int, site: Int) -> TLAValue {
+        let address = TLARecord([.init("site", .int(site)), .init("retired", .bool(false))])
+        return .record(TLARecord([.init("caller\(route)", .record(address))]))
+    }
+
+    /// The answer in the answering model's outbox: the reply, with its caller.
+    var formal: TLAValue {
+        guard case .record(let record)? = try? reply.formalValue, record.fields.count == 1, let call = record.fields.first,
+              case .record(let fields) = call.value else {
+            preconditionFailure("An answer is written as a record of its name.")
+        }
+        let caller = TLARecord.Field("_caller", Self.caller(route: route, site: address.site))
+        return .record(TLARecord([.init(call.name, .record(TLARecord([caller] + fields.fields)))]))
+    }
+}
+
+private extension TLAValue {
+    var tupleElements: [TLAValue]? { if case .tuple(let elements) = self { elements } else { nil } }
 }

@@ -1901,7 +1901,7 @@ struct TarjanSplitter {
                 return false
             }
             _next._swiftTLAOutputs = _model._swiftTLAOutputs
-            for _request in _step.requests {
+            for _request in _step.requests where !SwiftTLA._recordDoorMessage(_request) {
                 guard let _output = try? OutputRequests._output(_request) else {
                 return false
             }
@@ -2022,6 +2022,10 @@ struct TarjanSplitter {
             _all = false
         }
         return _all
+    }
+
+    public static var _swiftTLAMostOutputs_split: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
     }
 
     public typealias _Input = Machine.Action
@@ -2181,7 +2185,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("8d827a36d65d82face283a003286ef133426e98895276d70c5e50f0585c4b45f", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("d611c303beb90db4ef1e46a5eaddb0be758fb6720a9f162ea62366830f948805", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

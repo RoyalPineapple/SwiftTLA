@@ -944,7 +944,9 @@ package struct OrderedSelection {
             guard let _next = try? _step.member._systemModel() else {
                 return false
             }
-
+            for _request in _step.requests {
+                _ = SwiftTLA._recordDoorMessage(_request)
+            }
             _model = _next
             return true
         }
@@ -999,6 +1001,14 @@ package struct OrderedSelection {
             _all = false
         }
         return _all
+    }
+
+    public static var _swiftTLAMostOutputs_scan: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_Terminating: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
     }
 
     public typealias _Input = Machine.Action
@@ -1114,7 +1124,7 @@ package struct OrderedSelection {
         #else
         let _build = "release"
         #endif
-        return ("683ff2a9298d01ea8d20e1d9457b535ff0bfe3fbb2e69e625dc0c3a328662fed", _build, [])
+        return ("b388995fc19523a5932bc8def710b0a1a81f0aebf9e64e13c2f5ead87a5fb402", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
