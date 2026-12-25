@@ -187,9 +187,6 @@ struct ModelReader {
                             guard let found = members[held.name.text] else {
                                 throw expressions.refuse(held, "'\(held.name.text)' is not a model the gate accepted.")
                             }
-                            guard found.model.takes.isEmpty else {
-                                throw expressions.refuse(variable, "A copy cannot hold `@Linked` members of its own yet.")
-                            }
                             member = found
                             key = .identifier(held.name.text)
                             guard found.model.settings.isEmpty else {
@@ -1417,13 +1414,20 @@ struct ModelReader {
                     let body = try scope.block { (inner: inout Scope) throws(Refusal) -> [Stmt] in
                         try statements.carry(action, of: held, arguments: nil, &inner)
                     }
-                    actions.append(.init(name: Name("\(name).\(action.name.swift)", tla: "\(name)_\(action.name.tla ?? action.name.swift)"),
+                    // In copies, the step runs for the copy whose queue it takes from, under that copy's id.
+                    let step = try held.addressed(.init(name: Name("\(name).\(action.name.swift)",
+                        tla: "\(name)_\(action.name.tla ?? action.name.swift)"),
                         parameters: action.parameters, fairness: action.fairness, body: body, span: action.span))
+                    actions.append(step)
                     guard let position = held.member.positions[take.field.index] else {
                         throw Refusal(message: "A member's queue is not in its state.", span: take.span)
                     }
+                    guard held.copies == nil || take.address == nil else {
+                        throw Refusal(message: "A copy cannot hold copies of linked members yet.", span: take.span)
+                    }
                     takes.append(.init(name: Name("\(name).\(take.name.swift)", tla: "\(name)_\(take.name.tla ?? take.name.swift)"),
-                        field: held.field, path: [position] + take.path, address: take.address, body: body, span: take.span))
+                        field: held.field, path: [position] + take.path, address: held.copies == nil ? take.address : step.parameters.first,
+                        body: step.body, span: take.span))
                 }
             } catch { refusals.append(error) }
         }
@@ -1657,10 +1661,20 @@ struct ModelReader {
         if !rooms.isEmpty {
             do throws(Refusal) {
                 let at = expressions.span(declaration.name)
+                // A queue inside copies is read as one queue for each copy: `[id: queue]`, as a linked copy's own is.
                 func queue(_ field: FieldID, _ path: [Int]) throws(Refusal) -> Expr {
                     var value = Expr.field(field, fields[field.index].type, at: at)
-                    for position in path {
+                    for (index, position) in path.enumerated() {
                         let inner = value
+                        if case .dictionary(let key, .record) = inner.type {
+                            let id = scope.block { $0.bind("copy", key, at: at) }
+                            let rest = Array(path[index...])
+                            return try built(at) { () throws(Expr.Malformed) -> Expr in
+                                var each = try Expr.apply(.dictValue, [inner, .local(id, key, at: at)], at: at)
+                                for step in rest { each = try .recordField(each, step, at: at) }
+                                return try .dictionaryFrom(id, over: .apply(.dictKeys, [inner], at: at), value: each, at: at)
+                            }
+                        }
                         value = try built(at) { () throws(Expr.Malformed) -> Expr in try .recordField(inner, position, at: at) }
                     }
                     return value

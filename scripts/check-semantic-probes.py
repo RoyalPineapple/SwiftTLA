@@ -125,7 +125,7 @@ def cases():
     ):
         yield ("PrimitiveChoiceProcessBindingTests/configuredOptionalLookup", f"Semantic probe · {probe} · TLC={result}")
     yield ("CompositionShapeTLCTests/tlcGraphsAreTheHeldGraphs",
-           "Semantic probe · composition-shapes · TLC=147 of 195 shapes accepted, each graph the held graph")
+           "Semantic probe · composition-shapes · TLC=195 of 195 shapes accepted, each graph the held graph")
     yield ("LinkedCopiesTLCTests/tlcGraphIsTheHeldGraph",
            "Semantic probe · linked-copies-reopen · TLC=the held graph of T_LC_Reopen")
     yield ("ProcessTurnContractTests/formalTransferAfterPending",

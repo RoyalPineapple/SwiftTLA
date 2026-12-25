@@ -220,7 +220,7 @@ def gap(s):
     if s["kind"] == "AW":
         return None if member in ("NNN", "PNN") else "awaitedActionOfModelWithMembers"  # generated code fails to type-check
     if s["count"] == "C":
-        if s["mark"] == "O" and (s["i"] != "N" or s["k"] != "N"):
+        if s["mark"] == "O" and (s["i"] != "N" or s["k"] != "N") and member not in ("PNA", "POA"):
             return "copiesThatHoldMembers"            # runtime throws copiesNotBuilt
         if s["mark"] == "L" and s["i"] != "N" and member not in ("NOS", "POS", "POA"):
             return "copiesThatHoldMembers"
