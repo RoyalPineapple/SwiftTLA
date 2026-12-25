@@ -25,6 +25,7 @@ extension StateMachine {
     public static var hasStateConstraintForReport: Bool? { nil }
     public func describeForReport(_ snapshot: Snapshot) throws -> String { String(describing: snapshot) }
 
+    @_spi(Checking)
     public func checkReport(properties: Set<Property>, checkDeadlock: Bool, maximumStates: Int,
                             stateComparison: NativeStateComparison? = nil) throws -> CheckReport<Self> {
         try CheckReport(initial: [self], checking: .init(properties: properties, checkDeadlock: checkDeadlock,
@@ -576,6 +577,7 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
          scenario: Context.Scenario? = nil,
          requirements: Requirements = .init(),
          search: (identity: NativeSearchIdentity, viewOperator: String?, run: ReachabilityGraph<Machine>.Search)) throws {
+        try StepsCallingMembersRefusal.check(Machine.self)
         publicActions = requirements.publicActions
         guard let machine = initial.first else { throw ExplorationError.noInitialStates }
         self.checking = checking

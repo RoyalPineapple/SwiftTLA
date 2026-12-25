@@ -1,0 +1,5 @@
+heard=FALSE,p=[heard|->{},ms|-><<>>],sentIDs={}
+heard=FALSE,p=[heard|->{},ms|-><<>>],sentIDs={} -add-> heard=TRUE,p=[heard|->{M_NON1},ms|->(M_NON1:>[rung|->TRUE,innerHeard|->TRUE,inner|->[rang|->TRUE]])],sentIDs={M_NON1}
+heard=FALSE,p=[heard|->{},ms|-><<>>],sentIDs={} -add-> heard=TRUE,p=[heard|->{M_NON2},ms|->(M_NON2:>[rung|->TRUE,innerHeard|->TRUE,inner|->[rang|->TRUE]])],sentIDs={M_NON2}
+heard=TRUE,p=[heard|->{M_NON1},ms|->(M_NON1:>[rung|->TRUE,innerHeard|->TRUE,inner|->[rang|->TRUE]])],sentIDs={M_NON1} -add-> heard=TRUE,p=[heard|->{M_NON1,M_NON2},ms|->(M_NON1:>[rung|->TRUE,innerHeard|->TRUE,inner|->[rang|->TRUE]]@@M_NON2:>[rung|->TRUE,innerHeard|->TRUE,inner|->[rang|->TRUE]])],sentIDs={M_NON1,M_NON2}
+heard=TRUE,p=[heard|->{M_NON2},ms|->(M_NON2:>[rung|->TRUE,innerHeard|->TRUE,inner|->[rang|->TRUE]])],sentIDs={M_NON2} -add-> heard=TRUE,p=[heard|->{M_NON1,M_NON2},ms|->(M_NON1:>[rung|->TRUE,innerHeard|->TRUE,inner|->[rang|->TRUE]]@@M_NON2:>[rung|->TRUE,innerHeard|->TRUE,inner|->[rang|->TRUE]])],sentIDs={M_NON1,M_NON2}

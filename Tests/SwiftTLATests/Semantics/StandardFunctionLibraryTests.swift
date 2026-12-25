@@ -1,19 +1,20 @@
 import SwiftTLAGateCore
 import SwiftTLA
 import SwiftTLAMacros
+import ModelRunSupport
 import Testing
 
 struct StandardFunctionLibraryTests {
     @Test("pointwise maps the first domain with the typed callback")
     func pointwiseUsesFirstDomainAndCallback() throws {
-        var machine = try PointwiseFunctionModel.Machine.makeMachine()
+        var machine = ModelRun(PointwiseFunctionModel())
         try machine.send(.combine)
         #expect(machine.state.result == [1: 8, 3: 26])
     }
 
     @Test("range retains only values and restrict returns exactly the requested keys")
     func restrictAndRange() throws {
-        var machine = try PointwiseFunctionModel.Machine.makeMachine()
+        var machine = ModelRun(PointwiseFunctionModel())
         try machine.send(.range)
         #expect(machine.state.image.isEmpty)
         try machine.send(.combine)
@@ -29,7 +30,7 @@ struct StandardFunctionLibraryTests {
 
     @Test("the linked pointwise definition has the first function domain and a two-argument operator")
     func exportsPointwiseDomainAndOperator() throws {
-        let checked = try CheckedTurn(machine: PointwiseFunctionModel.Machine.self, in: "StandardFunctionLibraryFixtures.swift")
+        let checked = try CheckedTurn(model: PointwiseFunctionModel.self, in: "StandardFunctionLibraryFixtures.swift")
         let tla = checked.bundle.tla
         #expect(tla.contains("FunctionOperators_pointwise_combine(argument0, argument1) == argument0 - argument1"))
         #expect(tla.contains("FunctionOperators_pointwise(left2, right2) == [key \\in DOMAIN left2 |-> "
@@ -58,7 +59,7 @@ struct StandardFunctionLibraryTests {
 extension StandardFunctionLibraryTests {
     @Test("typed collection utilities preserve duplicate and empty behavior")
     func collectionUtilities() throws {
-        var machine = try StandardUtilityModel.Machine.makeMachine()
+        var machine = ModelRun(StandardUtilityModel())
         try machine.send(.inspect)
         #expect(machine.state.image == [1, 2])
         #expect(!machine.state.empty)
@@ -74,7 +75,7 @@ extension StandardFunctionLibraryTests {
         try machine.send(.inspect)
         #expect(!machine.state.overlaps)
 
-        let checked = try CheckedTurn(machine: StandardUtilityModel.Machine.self, in: "StandardFunctionLibraryFixtures.swift")
+        let checked = try CheckedTurn(model: StandardUtilityModel.self, in: "StandardFunctionLibraryFixtures.swift")
         let tla = checked.bundle.tla
         #expect(tla.contains("CollectionOperators_sequenceToSet(sequence) == {sequence[i] : i \\in DOMAIN sequence}"))
         #expect(tla.contains("CollectionOperators_last(sequence) == sequence[Len(sequence) - 1 + 1]"))
@@ -85,7 +86,7 @@ extension StandardFunctionLibraryTests {
 extension StandardFunctionLibraryTests {
     @Test("linked recursive lexicographic order decides first differences, equal values and prefixes")
     func recursiveZeroBasedOrder() throws {
-        var machine = try LinkedLexicographicOrderModel.Machine.makeMachine()
+        var machine = ModelRun(LinkedLexicographicOrderModel())
         try machine.send(.compare)
         #expect(machine.state.ordered)
         try machine.send(.exchange)
@@ -101,7 +102,7 @@ extension StandardFunctionLibraryTests {
         try machine.send(.compare)
         #expect(machine.state.ordered)
 
-        let checked = try CheckedTurn(machine: LinkedLexicographicOrderModel.Machine.self, in: "StandardFunctionLibraryFixtures.swift")
+        let checked = try CheckedTurn(model: LinkedLexicographicOrderModel.self, in: "StandardFunctionLibraryFixtures.swift")
         let lines = checked.bundle.tla.split(separator: "\n")
         let recursive = "ZeroBasedSequenceOperators_isLexLeq"
         let entry = "ZeroBasedSequenceOperators_lexicographicallyPrecedesOrEquals"
@@ -124,9 +125,9 @@ extension StandardFunctionLibraryTests {
     @Test("the last element of an empty array stops the process")
     func missingLastStops() async {
         await #expect(processExitsWith: .failure) {
-            var machine = try? StandardUtilityModel.Machine.makeMachine()
-            _ = try? machine?.send(.clear)
-            _ = try? machine?.send(.last)
+            var machine = ModelRun(StandardUtilityModel())
+            _ = try? machine.send(.clear)
+            _ = try? machine.send(.last)
         }
     }
 }

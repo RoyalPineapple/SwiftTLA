@@ -485,7 +485,7 @@ package struct VisibleSymbols {
         try SwiftTLA._when(_swiftTLAPosition == .finished, "The process has not finished")
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldFields {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldMachine {
         public typealias State = VisibleSymbols.State
         public typealias Action = VisibleSymbols.Action
         public typealias Configuration = VisibleSymbols.Configuration
@@ -1229,6 +1229,23 @@ package struct VisibleSymbols {
                 return FormalActionCall(name: "insert", arguments: [])
             case .Terminating:
                 return FormalActionCall(name: "Terminating", arguments: [])
+            }
+        }
+        /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
+        /// writes them as a record (`_LinkedFormal.message`).
+        @_documentation(visibility: internal)
+        public static func _systemFormalLabels(for action: Action) -> [SwiftTLA.TLAValue.StringLiteralType] {
+            switch action {
+            case .nextModule:
+                []
+            case .nextSymbol:
+                []
+            case .qualify:
+                []
+            case .insert:
+                []
+            case .Terminating:
+                []
             }
         }
         private func _successors(for action: Action) throws -> [Snapshot] {
@@ -1982,10 +1999,18 @@ package struct VisibleSymbols {
                                              guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                              committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                              deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, guarded: _guarded, committed: &_committed,
-                                     loaded: try _systemModel(), store: {
+            let _loaded = try _systemModel()
+            var _released = _loaded
+            _released.start = []
+            _released.members = []
+            _released.pairAtoms = []
+            _released.pairSymbols = []
+            self = Self._heldMachine(_released)
+            return try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, guarded: _guarded,
+                                         committed: &_committed, loaded: _loaded, store: {
                     Self._heldMachine($0)
-                }, deliver: _deliver)
+                },
+                                         deliver: _deliver)
         }
         @_documentation(visibility: internal)
         public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
@@ -2037,10 +2062,13 @@ package struct VisibleSymbols {
                 return false
             }
             let _step = _outcomes[_pick]
-            guard let _next = try? _step.member._systemModel() else {
+            guard let _next = try? _step.member._systemModel()
+            else {
                 return false
             }
-
+            for _request in _step.requests {
+                _ = SwiftTLA._recordDoorMessage(_request)
+            }
             _model = _next
             return true
         }
@@ -2156,6 +2184,117 @@ package struct VisibleSymbols {
         }
     }
 
+    public typealias _Input = Machine.Action
+
+    public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
+
+    public typealias _Said = SwiftTLA._NoOutput
+
+    public static var _strong: SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
+    public var _said: [_Said] {
+        get {
+            []
+        }
+        // A model without an `@Outputs` enum says nothing.
+        set {
+        }
+    }
+
+    public func _turns<_E: Error>(_ _visit: (_Turn) throws(_E) -> Void) throws(_E) {
+        for _turn in Machine._heldTurns {
+            try _visit(_turn)
+        }
+    }
+
+    public static func _sends(_ _turn: _Turn) -> SwiftTLA.LinkSlots {
+        switch _turn {
+        case 1:
+            SwiftTLA.LinkSlots([0])
+        case 2:
+            SwiftTLA.LinkSlots([0])
+        case 3:
+            SwiftTLA.LinkSlots([2])
+        case 4:
+            SwiftTLA.LinkSlots([1])
+        default:
+            SwiftTLA.LinkSlots([0])
+        }
+    }
+
+    public static func _sends(_ _input: _Input) -> SwiftTLA.LinkSlots {
+
+        return SwiftTLA.LinkSlots([0])
+    }
+
+    public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType {
+    }
+
+    public static func _mostSaid(byAction _name: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.TLAValue.IntegerLiteralType? {
+        switch _name {
+        default:
+            nil
+        }
+    }
+
+    public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        Machine._heldTake(_turn, on: &self)
+    }
+
+    public mutating func _apply(_ _input: _Input) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        Machine._heldApply(_input, on: &self)
+    }
+
+    public var _linkedKey: SwiftTLA._LinkedKey {
+        SwiftTLA._LinkedKey(SwiftTLA._HeldKey<Machine>(self))
+    }
+
+    public var _linkedFormal: SwiftTLA.TLAValue {
+        SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Machine.self, self), position: "position")
+    }
+
+    public static func _linkedKey(_ _input: _Input) -> SwiftTLA._LinkedKey {
+        SwiftTLA._LinkedKey(_input)
+    }
+
+    public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
+        SwiftTLA._LinkedFormal.message(try? Machine._systemFormalCall(for: _input), labels: Machine._systemFormalLabels(for: _input))
+    }
+
+    public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
+        (try? Machine._systemFormalCall(for: _input).name) ?? "\(_input)"
+    }
+
+    public static func _linkedName(_ _turn: _Turn) -> SwiftTLA.TLAValue.StringLiteralType {
+        switch _turn {
+        case 1:
+            "nextModule"
+        case 2:
+            "nextSymbol"
+        case 3:
+            "qualify"
+        case 4:
+            "insert"
+        default:
+            "\(_turn)"
+        }
+    }
+
+    public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
+    }
+
+    public static func _linkedInput(_ _action: Machine.Action) -> _Input {
+        _action
+    }
+
+    public static func _linkedOutput(_ _said: _Said) -> SwiftTLA._NoOutput? {
+    }
+
+    public static func _linkedOutputFormal(_ _output: SwiftTLA._NoOutput) -> SwiftTLA.TLAValue {
+    }
+
     init(atomCount: Int, chainOffsets: [Int], chainAtoms: [Int], moduleCount: Int, localOffsets: [Int], locals: [Int], edgeOffsets: [Int], edgeTargets: [Int], edgeChains: [Int], start: [Int], members: [Int], pairAtoms: [Int], pairSymbols: [Int], module: Int, local: Int, edge: Int, member: Int, fromEdge: Bool, value: Int, high: Int, low: Int, clash: Int) {
         self.atomCount = atomCount
         self.chainOffsets = chainOffsets
@@ -2200,7 +2339,7 @@ package struct VisibleSymbols {
         #else
         let _build = "release"
         #endif
-        return ("251ec033c79fcec755822b68bd1f4fbd6b2d915c9d8b787cb018327edcf2870a", _build, [])
+        return ("a475eb8e68f1dcb47c3b794469e06c3b0adef7eb4be44d6c409f5c88fcc97100", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -2301,4 +2440,7 @@ extension VisibleSymbols {
             self._swiftTLAPosition = _swiftTLALoadedPosition
         }
     }
+}
+
+extension VisibleSymbols: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }

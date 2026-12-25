@@ -40,7 +40,7 @@ struct DriverExpansionTests {
 
     @Test("the driver takes a message while its model still has turns: it runs them itself")
     func aDriverTakesMessagesAtAnyTime() {
-        #expect(!AuthoredDriver<FadingBell>._inputsWaitForIdle)
+        #expect(!AuthoredDriver<FadingBell>._holdsActions(.own(0)))
     }
 
     @Test("frontIsAccepted fails exactly where a third ring waits, as TLC's invariant check on DrivenBell does")

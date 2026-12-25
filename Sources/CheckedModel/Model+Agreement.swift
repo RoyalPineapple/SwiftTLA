@@ -147,14 +147,36 @@ extension Model {
             try require(process.finished.type == .bool, "\(process.name.swift): finished is \(process.finished.type)")
         }
         for take in takes {
-            var type = try stored(take.field, at: take.path)
+            var type: ModelType
             if let address = take.address {
-                guard address.domain == .wholeType, case .dictionary(let key, let value) = type,
-                    case .identifier(let model) = key, key == address.type, pools.contains(where: { $0.model == model })
+                guard address.domain == .wholeType, case .identifier(let model) = address.type,
+                    pools.contains(where: { $0.model == model })
                 else {
                     throw Expr.Malformed(description: "\(take.name.swift) needs a queue keyed by \(address.type)")
                 }
-                type = value
+                // The copies are keyed where the path meets their dictionary: after it for a copy's own queue, inside
+                // it for a queue in the copy's record.
+                try require(fields.indices.contains(take.field.index), "no field \(take.field.index)")
+                type = fields[take.field.index].type
+                var keyed = false
+                for position in take.path {
+                    if !keyed, case .dictionary(let key, let value) = type, key == address.type {
+                        type = value
+                        keyed = true
+                    }
+                    guard case .record(let declared) = type, declared.fields.indices.contains(position) else {
+                        throw Expr.Malformed(description: "no property at \(take.path)")
+                    }
+                    type = declared.fields[position].type
+                }
+                if !keyed {
+                    guard case .dictionary(let key, let value) = type, key == address.type else {
+                        throw Expr.Malformed(description: "\(take.name.swift) needs a queue keyed by \(address.type)")
+                    }
+                    type = value
+                }
+            } else {
+                type = try stored(take.field, at: take.path)
             }
             guard case .array = type else {
                 throw Expr.Malformed(description: "\(take.name.swift) takes from a \(type), which is no queue")

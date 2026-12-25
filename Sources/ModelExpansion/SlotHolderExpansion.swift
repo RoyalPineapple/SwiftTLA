@@ -223,6 +223,12 @@ struct SlotHolder {
             + fields.map { key($0.name, type: $0.type) } + members.map { "_\($0.name)._linkedKey" }
         let stateFormals = processes.indices.compactMap(at).map { "SwiftTLA.TLAValue.int(\($0))" }
             + fields.map { formal($0.name, type: $0.type) } + members.map { "_\($0.name)._linkedFormal" }
+        // A member the library runs holds back the model's inputs while its turn can run (`~ENABLED` in the export). A
+        // member the model drives with `run` has no turns of its own, and the model's own turns hold nothing back.
+        let holdsActions = free.isEmpty ? "" : """
+            @_documentation(visibility: internal)
+            static func _holdsActions(_ _turn: _Turn) -> Swift.Bool { if case .own = _turn { false } else { true } }
+            """
         let source = """
             \(initializer)
             \(processes.indices.compactMap(at).map { "/// The step its loop takes next.\nprivate var \($0) = 0" }.joined(separator: "\n"))
@@ -250,10 +256,7 @@ struct SlotHolder {
             }
             @_documentation(visibility: internal)
             static var _strong: Swift.Bool { false }
-            /// An input waits until the members whose turns the library runs are idle, as for every model of owned
-            /// members (`~ENABLED` in the export). A member the model drives with `run` has no turns of its own.
-            @_documentation(visibility: internal)
-            static var _inputsWaitForIdle: Swift.Bool { \(!free.isEmpty) }
+            \(holdsActions)
             @_documentation(visibility: internal)
             static func _sends(_ _turn: _Turn) -> SwiftTLA.LinkSlots { .none }
             @_documentation(visibility: internal)

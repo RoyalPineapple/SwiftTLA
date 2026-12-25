@@ -26,7 +26,7 @@ struct RenamedLinkedOperationTests {
         #expect(call.role == "endpoint")
         #expect(call.sourceOperation == "measure")
         #expect(sourceCall.serviceType.trimmedDescription == "RenamedLinkedService")
-        #expect(sourceCall.returnTypeSyntax.trimmedDescription == "RenamedLinkedService.Machine._LinkedResult_measure")
+        #expect(sourceCall.returnTypeSyntax.trimmedDescription == "RenamedLinkedService._LinkedResult_measure")
         #expect(plan.locals.first { $0.field == call.result }?.type == .int)
         #expect(plan.turns[1].sourceLabel == "PublishReading")
         #expect(plan.turns[1].inputs.map(\.name) == ["value"])

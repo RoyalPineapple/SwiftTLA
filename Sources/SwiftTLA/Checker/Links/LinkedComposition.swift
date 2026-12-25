@@ -118,6 +118,9 @@ struct LinkedMember {
     /// declares it itself. An owned member is part of its holder's value, so the link's names and its record sit
     /// inside it (`p_m_receive`, `p.m`).
     let within: [String]
+    /// Whether the member's steps may send more than `_sends` counts: its owned members' sends on their own links,
+    /// which the composer counts once they are made (`LinkedComposition.after`).
+    let sendsUncounted: Bool
     let capacity: Int
     /// The name of the holder's `@Outputs(of:)` method, which takes from this member's outbox.
     let outputsHandler: String?
@@ -132,8 +135,6 @@ struct LinkedMember {
     let formal: (AnyHashable) -> TLAValue
     let inputFormal: (AnyHashable) -> TLAValue
     let inputName: (AnyHashable) -> String
-    /// Whether the member takes no input while one of its turns can run (`_LinkedModel._inputsWaitForIdle`).
-    let waitsForIdle: Bool
 
     init<Model: _LinkedModel & Hashable & TLAValueConvertible>(
         _ model: Model, role: String?, holder: Int?, within: [String] = [], capacity: Int, outputsHandler: String?,
@@ -143,6 +144,7 @@ struct LinkedMember {
         self.role = role
         self.holder = holder
         self.within = within
+        sendsUncounted = false
         self.capacity = capacity
         self.outputsHandler = outputsHandler
         initial = AnyHashable(model)
@@ -155,7 +157,7 @@ struct LinkedMember {
         turns = { value in
             guard let model = value.base as? Model else { preconditionFailure("A member's value is of its own type.") }
             return model._turnList.map { turn in
-                LinkedTurn(name: "\(turn)", sends: Model._sends(turn)) {
+                LinkedTurn(name: "\(turn)", sends: Model._sends(turn), holdsActions: Model._holdsActions(turn)) {
                     everyPick { () -> Outcome? in
                         var model = model
                         let (took, failure) = _firstFailedAssert { model._take(turn) }
@@ -186,7 +188,6 @@ struct LinkedMember {
         formal = { (typed($0) as Model).tlaValue }
         inputFormal = { (typed($0) as Model._Input).tlaValue }
         inputName = { "\(typed($0) as Model._Input)" }
-        waitsForIdle = Model._inputsWaitForIdle
     }
 }
 
@@ -195,6 +196,8 @@ struct LinkedTurn {
     let name: String
     /// The most the turn sends on each of the member's links.
     let sends: LinkSlots
+    /// Whether the member takes no action while the turn can run (`_LinkedModel._holdsActions`).
+    let holdsActions: Bool
     /// Takes the turn on a copy of the value, once for each pick of its `#oneOf`s. Empty: the turn can't run.
     let take: () -> [LinkedMember.Outcome]
 }
@@ -219,6 +222,9 @@ struct LinkedCompositionGraph {
     var edges: [Edge] = []
     /// A member refused the message at the front of a mailbox (`NoUnacceptedMessage`): the state and the mailbox.
     var unaccepted: [(state: Int, box: Int)] = []
+    /// A step that could run whose messages SwiftTLA can't count (`LinkSlots.uncountable`): the state and the step.
+    /// The graph past it is unknown, so a check with any is undecided, never passed.
+    var uncountable: [(state: Int, step: String)] = []
     /// A mailbox holds more than its capacity (`NoQueueOverfill`).
     var overfilled: [Int] = []
     /// A mailbox holds a message and no step at all can run.
@@ -241,6 +247,10 @@ struct LinkedComposition {
     var members: [LinkedMember]
     /// The top model's inputs, as the checker tries them in every state.
     let inputs: [AnyHashable]
+    /// Every call site that awaits an answer, numbered as the routes of the system's return addresses.
+    var callers: [LinkedCaller] = []
+    /// While the composer adds the links of a holder's owned member: that member's role (`_LinkWiring.owned`).
+    var within: [String] = []
     /// The holders' copies links, numbered in the order declared, and the copies met so far.
     var families: [LinkedCopyFamily] = []
     let copies = LinkedCopyNumbering()
@@ -300,15 +310,31 @@ struct LinkedComposition {
     /// front message, taken by the member it is routed to. A step runs only if each mailbox it can send to has room for
     /// the most it can send (the message it takes no longer counted). `refused` gets each mailbox whose front message
     /// its receiver refused.
+    func successors(of state: LinkedState, refused: inout [Int]) -> [(step: String, to: LinkedState)] {
+        var uncountable: [String] = []
+        var failed: [(step: String, reason: NativeMachineEvaluationError)] = []
+        return successors(of: state, refused: &refused, uncountable: &uncountable, failed: &failed)
+    }
+
+    /// As `successors(of:refused:)`; `uncountable` gets each step that could run but whose messages SwiftTLA can't
+    /// count (`LinkSlots.uncountable`): the check can't say what follows it, so it is undecided there. `failed` gets
+    /// each step stopped at a false `assert`.
     func successors(
-        of state: LinkedState, refused: inout [Int], failed: inout [(step: String, reason: NativeMachineEvaluationError)]
+        of state: LinkedState, refused: inout [Int], uncountable: inout [String],
+        failed: inout [(step: String, reason: NativeMachineEvaluationError)]
     ) -> [(step: String, to: LinkedState)] {
         var result: [(String, LinkedState)] = []
-        // The members with a turn that can run: one that waits for idle takes no input in this state.
+        // The members with a turn that holds back their actions (an owned member's) that can run: they take no action
+        // in this state. A message for the holder's `@Outputs(of:)` method or an awaited answer still arrives.
         var busy = Set<Int>()
         for number in state.values.indices where state.values[number] != LinkedCopyNumbering.absent {
-            for turn in member(number).turns(state.values[number])
-            where roomy(state, member: number, sends: turn.sends, popping: nil) {
+            for turn in member(number).turns(state.values[number]) {
+                guard roomy(state, member: number, sends: turn.sends, popping: nil) else {
+                    if asksUncountableRoom(state, member: number, sends: turn.sends) {
+                        uncountable.append(label(path(of: number), turn.name))
+                    }
+                    continue
+                }
                 let step = label(path(of: number), turn.name)
                 let outcomes = turn.take()
                 guard !outcomes.isEmpty else { continue }
@@ -321,12 +347,17 @@ struct LinkedComposition {
                         result.append((step, next))
                     }
                 }
-                busy.insert(number)
+                if turn.holdsActions { busy.insert(number) }
             }
         }
-        func waiting(_ number: Int) -> Bool { member(number).waitsForIdle && busy.contains(number) }
         let top = members[0]
-        for input in inputs where !waiting(0) && roomy(state, member: 0, sends: top.sendsOfInput(input), popping: nil) {
+        for input in inputs where !busy.contains(0) {
+            guard roomy(state, member: 0, sends: top.sendsOfInput(input), popping: nil) else {
+                if asksUncountableRoom(state, member: 0, sends: top.sendsOfInput(input)) {
+                    uncountable.append(top.inputName(input))
+                }
+                continue
+            }
             for outcome in top.apply(state.values[0], input) {
                 switch outcome {
                 case .refused: continue
@@ -338,10 +369,22 @@ struct LinkedComposition {
             }
         }
         for (box, queue) in state.queues.enumerated() {
-            guard let front = queue.first, !waiting(front.receiver) else { continue }
+            // An even mailbox is an inbox, whose messages are the receiver's actions.
+            guard let front = queue.first, box % 2 == 1 || !busy.contains(front.receiver) else { continue }
+            // An answer to a removed copy leaves the outbox for no one.
+            if let answer = front.input.base as? LinkedAnswer, answer.retired {
+                var next = state
+                next.queues[box].removeFirst()
+                result.append((label(path(of: box / 2 + 1), "drop"), next))
+                continue
+            }
             let receiver = member(front.receiver)
-            guard roomy(state, member: front.receiver, sends: receiver.sendsOfInput(front.input), popping: box)
-            else { continue }
+            guard roomy(state, member: front.receiver, sends: receiver.sendsOfInput(front.input), popping: box) else {
+                if asksUncountableRoom(state, member: front.receiver, sends: receiver.sendsOfInput(front.input)) {
+                    uncountable.append(label(path(of: front.receiver), "receive"))
+                }
+                continue
+            }
             let outcomes = receiver.apply(state.values[front.receiver], front.input)
             guard !outcomes.isEmpty else {
                 refused.append(box)
@@ -362,6 +405,17 @@ struct LinkedComposition {
             }
         }
         return result
+    }
+
+    /// Whether the step, which found no room, could put on a mailbox more than SwiftTLA can count
+    /// (`LinkSlots.uncountable`): it would wait forever. An empty mailbox takes any batch, and a port that leaves the
+    /// system (the top's outputs) is never asked for room.
+    private func asksUncountableRoom(_ state: LinkedState, member: Int, sends: LinkSlots) -> Bool {
+        if sends.counted { return false }
+        for (port, lead) in self.member(member).ports.enumerated() where sends[port] >= LinkSlots.uncountable {
+            if case .box = lead { return true }
+        }
+        return false
     }
 
     /// Room first: each link the step can use takes the most it can send, by the runtime's rule, link by link, with
@@ -397,11 +451,16 @@ struct LinkedComposition {
                 // The copy leaves with its mailboxes. Inserted again in this step, it starts fresh (`startCopies`).
                 guard let copy = copies.number(address), copy < next.values.count,
                       next.values[copy] != LinkedCopyNumbering.absent else { continue }
-                next.values[copy] = LinkedCopyNumbering.absent
-                let inbox = LinkedBox.inbox(of: copy).index
-                next.queues[inbox] = []
-                next.queues[inbox + 1] = []
-                toCopies[inbox] = nil
+                let span = copies.spans[copy] ?? 1
+                retireCalls(of: copy ..< copy + span, in: &next)
+                // With the members it links, and theirs.
+                for gone in copy ..< copy + span {
+                    next.values[gone] = LinkedCopyNumbering.absent
+                    let inbox = LinkedBox.inbox(of: gone).index
+                    next.queues[inbox] = []
+                    next.queues[inbox + 1] = []
+                    toCopies[inbox] = nil
+                }
                 continue
             }
             // A copy the step inserted starts before the step's first send to it.
@@ -415,11 +474,36 @@ struct LinkedComposition {
             next.queues[inbox].append(message.delivered(to: copy))
         }
         startCopies(of: member, in: &next)
+        // A member whose owned members send on their own links: every mailbox it put to takes what it sent, by the
+        // same rule.
+        if self.member(member).sendsUncounted {
+            for (box, _) in taken.said {
+                guard let box, toCopies[box] == nil else { continue }
+                toCopies[box] = taken.said.filter { $0.box == box }.count
+            }
+        }
         for (inbox, sent) in toCopies {
             let before = next.queues[inbox].count - sent
             guard linkAdmits(before: before, after: before + sent, capacity: capacity(of: inbox)) else { return nil }
         }
         return next
+    }
+
+    /// Marks retired every call that the members `gone` (a removed copy and the members it links) await, in every
+    /// mailbox: a request still waiting, and an answer on its way back. The export retires them the same way.
+    private func retireCalls(of gone: Range<Int>, in state: inout LinkedState) {
+        for box in state.queues.indices where !gone.contains(box / 2 + 1) {
+            for (index, message) in state.queues[box].enumerated() {
+                if var request = message.input.base as? LinkedRequest, gone.contains(request.caller), !request.retired {
+                    request.retired = true
+                    state.queues[box][index] = LinkedMessage(to: message.receiver, request)
+                } else if var answer = message.input.base as? LinkedAnswer, gone.contains(message.receiver),
+                          !answer.retired {
+                    answer.retired = true
+                    state.queues[box][index] = LinkedMessage(to: message.receiver, answer)
+                }
+            }
+        }
     }
 
     // MARK: Search
@@ -435,9 +519,11 @@ struct LinkedComposition {
             head += 1
             let state = graph.states[from]
             var refused: [Int] = []
+            var uncountable: [String] = []
             var failed: [(step: String, reason: NativeMachineEvaluationError)] = []
-            let next = successors(of: state, refused: &refused, failed: &failed)
+            let next = successors(of: state, refused: &refused, uncountable: &uncountable, failed: &failed)
             for box in refused { graph.unaccepted.append((from, box)) }
+            for step in uncountable { graph.uncountable.append((from, step)) }
             for (step, reason) in failed { graph.failedAsserts.append((from, step, reason)) }
             if state.queues.enumerated().contains(where: { $0.element.count > capacity(of: $0.offset) }) {
                 graph.overfilled.append(from)
@@ -469,8 +555,11 @@ struct LinkedComposition {
             .tuple(state.queues[box.index].map { self.member($0.receiver).inputFormal($0.input) })
         }
         var result = own.fields
-        for (child, linked) in members.enumerated() where linked.holder == member {
-            guard let role = linked.role else { continue }
+        // The members it links: declared ones, and, for a copy, those its copy links. A copy itself is written by its
+        // family below.
+        for child in 0 ..< members.count + copies.members.count where self.member(child).holder == member {
+            let linked = self.member(child)
+            guard let role = linked.role, !copies.isCopy(child) else { continue }
             Self.insert([
                 .init(role, .record(TLARecord(fields(of: child, in: state)))),
                 .init(role + "_inbox", queue(.inbox(of: child))),

@@ -1,7 +1,7 @@
 #if compiler(>=6.2)
-@_spi(NativeCheckConcurrency) import SwiftTLA
+@_spi(Checking) @_spi(NativeCheckConcurrency) import SwiftTLA
 #else
-import SwiftTLA
+@_spi(Checking) import SwiftTLA
 #endif
 
 public enum DraftSaveWalkthrough {

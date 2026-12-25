@@ -11,12 +11,11 @@ import Testing
 struct CompositionShapeTLCTests {
     static let tests = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
     static let shapes = tests.appendingPathComponent("CompositionShapeTests/Shapes")
-    static let refused = tests.appendingPathComponent("CompositionShapeTests/Refused")
     static let graphs = tests.appendingPathComponent("Fixtures/CompositionShapes")
     static let recording = ProcessInfo.processInfo.environment["COMPOSITION_SHAPES_RECORD"] == "1"
 
-    /// Every shape by name with the sources the gate reads for it: a refused shape's file holds everything it uses; a
-    /// compiled shape's file is read with the member it holds and the shared Bell and Svc.
+    /// Every shape by name with the sources the gate reads for it: the shape's file, the member it holds and the shared
+    /// Bell and Svc.
     static func all() throws -> [(name: String, sources: [(file: String, source: String)])] {
         let manager = FileManager.default
         func read(_ url: URL) throws -> (file: String, source: String) {
@@ -31,9 +30,6 @@ struct CompositionShapeTLCTests {
             let used = try shared.filter { $0 == "Common.swift" || own.source.contains(String($0.dropLast(6)) + "(") }
                 .map { try read(shapes.appendingPathComponent($0)) }
             found.append((String(file.dropLast(6)), [own] + used))
-        }
-        for file in try manager.contentsOfDirectory(atPath: refused.path).sorted() where file.hasSuffix(".swift") {
-            found.append((String(file.dropLast(6)), [try read(refused.appendingPathComponent(file))]))
         }
         return found.sorted { $0.name < $1.name }
     }
@@ -68,7 +64,7 @@ struct CompositionShapeTLCTests {
                 #expect(canonical == expected, "\(shape.name): only TLC \(canonical.subtracting(expected).sorted())")
             }
         }
-        #expect(accepted == 126, "the gate accepts \(accepted) shapes; update the receipt in scripts/check-semantic-probes.py")
+        #expect(accepted == 195, "the gate accepts \(accepted) shapes; update the receipt in scripts/check-semantic-probes.py")
         print("Semantic probe · composition-shapes · TLC=\(accepted) of \(shapes.count) shapes accepted, each graph the held graph")
     }
 

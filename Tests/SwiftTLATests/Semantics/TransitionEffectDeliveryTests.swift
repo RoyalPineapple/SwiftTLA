@@ -1,5 +1,5 @@
 import Foundation
-import SwiftTLA
+@_spi(Checking) import SwiftTLA
 import SwiftTLAGateCore
 @testable import UpstreamParity
 import Testing
@@ -87,7 +87,7 @@ struct TransitionEffectDeliveryTests {
             defer { try? FileManager.default.removeItem(at: directory) }
             let result = Gate.check(source: code, file: "CameraWorkflow.swift", values: ["attemptLimit": "2", "mediaLimit": "2"])
             let rendered = try CheckedGraphSpecification(result: result, declaration: "CameraWorkflow")
-            let client = try runExternalGeneratedConsumer(code + "\n" + #"""
+            let client = try runExternalGeneratedConsumer("@_spi(Checking) import SwiftTLA\n" + code + "\n" + #"""
             @main struct Client {
                 static func main() throws {
                     let configuration = CameraWorkflow.Configuration(attemptLimit: 2, mediaLimit: 2)

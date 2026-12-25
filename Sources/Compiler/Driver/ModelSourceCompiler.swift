@@ -162,7 +162,7 @@ package enum ModelSourceCompiler {
         if let wired = try WiredSystemSyntax.read(model, checked: checked) {
             if let own = wired.own {
                 _ = try verifiedModel(own.view, linked: linked, armLocation: armLocation, invariantLocation: invariantLocation,
-                    ownPart: true, checked: checked.forOwnPart(own.view))
+                    ownPart: true, checked: checked.forOwnPart(own.view, memberSteps: own.memberSteps))
             }
             throw SourceParseDiagnostic(message: "`CompiledModel` returns one native program. Check the composed system "
                 + "through its generated `\(model.name.text).Machine`. For TLA+ export, use the module gate through "

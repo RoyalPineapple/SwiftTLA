@@ -54,8 +54,7 @@ extension Gate {
         package var presentTypeSyntax: TypeSyntax { associatedType("_LinkedPresent_") }
 
         private func associatedType(_ prefix: String) -> TypeSyntax {
-            let machine = TypeSyntax(MemberTypeSyntax(baseType: serviceType.trimmed, name: .identifier("Machine")))
-            return TypeSyntax(MemberTypeSyntax(baseType: machine, name: .identifier(prefix + invocation.name)))
+            TypeSyntax(MemberTypeSyntax(baseType: serviceType.trimmed, name: .identifier(prefix + invocation.name)))
         }
 
         func replacing(arguments: LabeledExprListSyntax) -> Self {

@@ -48,6 +48,9 @@ package struct GeneratedSurface: Sendable {
     /// Set when the model is the own part of a model with members: its machine is `OwnMachine`, the box `self` of the
     /// model's `Machine`.
     package var isOwnPart = false
+    /// The own part's `@Owned` members, by property name. Its machine's state does not hold them, so a step it takes
+    /// on the struct keeps them as they were (`SwiftEmitter.heldSource`).
+    package var ownedMembers: [String] = []
     /// The author's struct, when the model is one: what the generated machine needs to build it and call its methods.
     package var authoredStruct: AuthoredStruct?
 
@@ -611,9 +614,10 @@ package final class MacroCompilation: Sendable {
     }
 
     /// The same model as the own part of a model with members (`isOwnPart`).
-    package func ownPart() throws -> MacroCompilation {
+    package func ownPart(owning members: [String]) throws -> MacroCompilation {
         var surface = surface
         surface.isOwnPart = true
+        surface.ownedMembers = members
         return try MacroCompilation(program: program, surface: surface)
     }
     package func containsSourceNominal(_ type: CompiledValueType) -> Bool {
@@ -669,6 +673,21 @@ package enum SwiftBackend {
         return registered ?? "Machine." + name
     }
 
+    /// What a caller that awaits one of the model's actions names on the model's struct, whether or not the model has
+    /// members: the request, the answer's type, an optional answer's present value, and the operation the request
+    /// names, spelled as TLA+ spells the action.
+    package static func answerMembers(for compilation: MacroCompilation) throws -> [DeclSyntax] {
+        let types = compilation.api.actions.flatMap { api -> [DeclSyntax] in
+            let action = compilation.program[api.compiledAction]
+            guard let method = compilation.methods[action.id]?.name,
+                  let answer = compilation.surface.authoredStruct?.actions[method], let type = answer.resultType else { return [] }
+            return ["public typealias _LinkedResult_\(raw: method) = \(raw: type)"]
+                + (answer.presentType.map { ["public typealias _LinkedPresent_\(raw: method) = \(raw: $0)"] } ?? [])
+                + ["public static var _LinkedOperation_\(raw: method): String { \(literal: action.renderedName) }"]
+        }
+        return try SwiftEmitter(model: compilation).linkedRequestMembers().map { DeclSyntax(stringLiteral: $0) } + types
+    }
+
     package static func members(for compilation: MacroCompilation) throws -> [DeclSyntax] {
         // Emission also parses generated declarations. A caller on a cooperative worker
         // can have less stack than the parser needs for a nested action.
@@ -721,7 +740,7 @@ package enum SwiftBackend {
             conformance += compilation.program.layout.parameters.isEmpty
                 ? ", SwiftTLA.UnconfiguredSystemMemberMachine" : ", SwiftTLA.SystemMemberMachine"
             if emitter.heldStored() != nil {
-                conformance += ", SwiftTLA._HeldFields"
+                conformance += ", SwiftTLA._HeldMachine"
             }
         }
         let machine = try StructDeclSyntax("public struct \(raw: compilation.machineName): \(raw: conformance)") {
@@ -730,6 +749,8 @@ package enum SwiftBackend {
         }
         let queries = emitter.queries.owner
         if !queries.isEmpty { declarations += try nativeDeclarations(queries) }
+        let kept = emitter.keptDeclarations()
+        if !kept.isEmpty { declarations += try nativeDeclarations(kept) }
         return [DeclSyntax(machine)] + declarations
     }
 }

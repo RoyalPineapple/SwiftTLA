@@ -537,7 +537,7 @@ package struct ValueNumbering {
         try SwiftTLA._when(_swiftTLAPosition == .finished, "The process has not finished")
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldFields {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldMachine {
         public typealias State = ValueNumbering.State
         public typealias Action = ValueNumbering.Action
         public typealias Configuration = ValueNumbering.Configuration
@@ -1390,6 +1390,27 @@ package struct ValueNumbering {
                 return FormalActionCall(name: "price", arguments: [])
             case .Terminating:
                 return FormalActionCall(name: "Terminating", arguments: [])
+            }
+        }
+        /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
+        /// writes them as a record (`_LinkedFormal.message`).
+        @_documentation(visibility: internal)
+        public static func _systemFormalLabels(for action: Action) -> [SwiftTLA.TLAValue.StringLiteralType] {
+            switch action {
+            case .nextRoot:
+                []
+            case .startWalk:
+                []
+            case .descend:
+                []
+            case .leave:
+                []
+            case .numberNode:
+                []
+            case .price:
+                []
+            case .Terminating:
+                []
             }
         }
         private func _successors(for action: Action) throws -> [Snapshot] {
@@ -2325,10 +2346,22 @@ package struct ValueNumbering {
                                              guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                              committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                              deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, guarded: _guarded, committed: &_committed,
-                                     loaded: try _systemModel(), store: {
+            let _loaded = try _systemModel()
+            var _released = _loaded
+            _released.visited = []
+            _released.value = []
+            _released.frames = []
+            _released.cursors = []
+            _released.classes = [:]
+            _released.counts = []
+            _released.costs = []
+            _released.order = []
+            self = Self._heldMachine(_released)
+            return try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, guarded: _guarded,
+                                         committed: &_committed, loaded: _loaded, store: {
                     Self._heldMachine($0)
-                }, deliver: _deliver)
+                },
+                                         deliver: _deliver)
         }
         @_documentation(visibility: internal)
         public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
@@ -2380,10 +2413,13 @@ package struct ValueNumbering {
                 return false
             }
             let _step = _outcomes[_pick]
-            guard let _next = try? _step.member._systemModel() else {
+            guard let _next = try? _step.member._systemModel()
+            else {
                 return false
             }
-
+            for _request in _step.requests {
+                _ = SwiftTLA._recordDoorMessage(_request)
+            }
             _model = _next
             return true
         }
@@ -2594,7 +2630,7 @@ package struct ValueNumbering {
         #else
         let _build = "release"
         #endif
-        return ("3ce328235fd950d02777e7332d809144eb36749950feda0dcd0c4b4d74d6c46e", _build, [])
+        return ("cb2faaddac8c4b22d885fd9ac0139954a1b07387830610a59980b9aab6d80364", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

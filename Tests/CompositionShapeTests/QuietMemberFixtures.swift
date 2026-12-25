@@ -49,3 +49,40 @@ struct SlowHost {
         pokes = 1
     }
 }
+
+/// A shelf that fills itself once at startup: until its process has run, nothing is on it.
+@TLAModel
+struct StartupShelf {
+    private(set) var stock = 0
+
+    @Action mutating func take() throws {
+        try #when(stock > 0)
+        stock -= 1
+    }
+
+    @Process private static func run() async throws {
+        while try await filling() {}
+    }
+
+    @Step private mutating func filling() -> Bool {
+        guard stock < 1 else { return false }
+        stock += 1
+        return true
+    }
+}
+
+/// Its holder takes from the shelf, or only opens, which needs nothing from it.
+@TLAModel
+struct StartupStore {
+    @Owned private(set) var shelf = StartupShelf()
+    private(set) var open = false
+
+    @Action mutating func take() throws {
+        try shelf.take()
+    }
+
+    @Action mutating func unlock() throws {
+        try #when(!open)
+        open = true
+    }
+}

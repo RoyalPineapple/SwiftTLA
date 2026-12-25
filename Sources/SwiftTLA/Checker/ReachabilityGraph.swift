@@ -267,6 +267,13 @@ public struct SwiftTLAGateRecord: Sendable {
     public init() {}
     public subscript(dynamicMember module: String) -> [String] { [] }
     public subscript(dynamicMember module: String) -> [String: ValueSymmetryRecord] { [:] }
+    /// A model the macro could not read alone asks for the plugin's word that it judged the model. Without the plugin no
+    /// read has judged it, so it does not build.
+    @available(*, unavailable, message: """
+        The macro cannot judge this model alone: it holds members or uses a type from another file.
+        Add `plugins: [.plugin(name: "SwiftTLAGate", package: "SwiftTLA")]` to this target, so the gate reads the whole module.
+        """)
+    public static subscript(dynamicMember model: String) -> Bool { false }
 }
 
 /// The public types chosen by an executable model declaration.
@@ -853,6 +860,7 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
         initialMachines: [Machine], maximumStates: Int, checking: ModelChecks<Machine.Property>?,
         behavior: ModelBehavior, fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>]?,
         search: Search) throws {
+        try StepsCallingMembersRefusal.check(Machine.self)
         guard case .exhausted(let graph) = try Self.run(initialMachines: initialMachines, maximumStates: maximumStates,
             checking: checking, behavior: behavior, fairness: fairness, stopOnViolation: false,
             stopOnReachability: nil, search: search) else {

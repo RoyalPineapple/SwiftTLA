@@ -419,7 +419,7 @@ package struct ReplayControl {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldFields {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldMachine {
         public typealias State = ReplayControl.State
         public typealias Action = ReplayControl.Action
         public typealias Configuration = ReplayControl.Configuration
@@ -1049,6 +1049,23 @@ package struct ReplayControl {
                 return FormalActionCall(name: "answerConfiguration", arguments: [SwiftTLA.TLAValue.bool(_matches_21)])
             case .answerSnapshot(matches: let _matches_27):
                 return FormalActionCall(name: "answerSnapshot", arguments: [SwiftTLA.TLAValue.bool(_matches_27)])
+            }
+        }
+        /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
+        /// writes them as a record (`_LinkedFormal.message`).
+        @_documentation(visibility: internal)
+        public static func _systemFormalLabels(for action: Action) -> [SwiftTLA.TLAValue.StringLiteralType] {
+            switch action {
+            case .answerShape:
+                ["hasAction"]
+            case .answerBranch:
+                ["hasEvidence", "matchesArm"]
+            case .answerDispatch:
+                ["succeeded"]
+            case .answerConfiguration:
+                ["matches"]
+            case .answerSnapshot:
+                ["matches"]
             }
         }
         private func _successors(for action: Action) throws -> [Snapshot] {
@@ -1708,10 +1725,12 @@ package struct ReplayControl {
                                              guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                              committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                              deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, guarded: _guarded, committed: &_committed,
-                                     loaded: try _systemModel(), store: {
+            let _loaded = try _systemModel()
+            return try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, guarded: _guarded,
+                                     committed: &_committed, loaded: _loaded, store: {
                     Self._heldMachine($0)
-                }, deliver: _deliver)
+                },
+                                     deliver: _deliver)
         }
         @_documentation(visibility: internal)
         public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
@@ -1790,10 +1809,13 @@ package struct ReplayControl {
                 return false
             }
             let _step = _outcomes[_pick]
-            guard let _next = try? _step.member._systemModel() else {
+            guard let _next = try? _step.member._systemModel()
+            else {
                 return false
             }
-
+            for _request in _step.requests {
+                _ = SwiftTLA._recordDoorMessage(_request)
+            }
             _model = _next
             return true
         }
@@ -2026,11 +2048,31 @@ package struct ReplayControl {
         return _all
     }
 
+    public static var _swiftTLAMostOutputs_answerShape: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_answerBranch: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_answerDispatch: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_answerConfiguration: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_answerSnapshot: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
     public typealias _Input = Machine.Action
 
     public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
 
-    public typealias _Said = Never
+    public typealias _Said = SwiftTLA._NoOutput
 
     public static var _strong: SwiftTLA.TLAValue.BooleanLiteralType {
         false
@@ -2080,6 +2122,23 @@ package struct ReplayControl {
     public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType {
     }
 
+    public static func _mostSaid(byAction _name: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.TLAValue.IntegerLiteralType? {
+        switch _name {
+        case "answerShape":
+            0
+        case "answerBranch":
+            0
+        case "answerDispatch":
+            0
+        case "answerConfiguration":
+            0
+        case "answerSnapshot":
+            0
+        default:
+            nil
+        }
+    }
+
     public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
         Machine._heldTake(_turn, on: &self)
     }
@@ -2088,20 +2147,20 @@ package struct ReplayControl {
         Machine._heldApply(_input, on: &self)
     }
 
-    public var _linkedKey: Swift.AnyHashable {
-        Swift.AnyHashable(SwiftTLA._HeldKey<Machine>(self))
+    public var _linkedKey: SwiftTLA._LinkedKey {
+        SwiftTLA._LinkedKey(SwiftTLA._HeldKey<Machine>(self))
     }
 
     public var _linkedFormal: SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Machine.self, self))
     }
 
-    public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable {
-        Swift.AnyHashable(_input)
+    public static func _linkedKey(_ _input: _Input) -> SwiftTLA._LinkedKey {
+        SwiftTLA._LinkedKey(_input)
     }
 
     public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
-        SwiftTLA._LinkedFormal.message(try? Machine._systemFormalCall(for: _input))
+        SwiftTLA._LinkedFormal.message(try? Machine._systemFormalCall(for: _input), labels: Machine._systemFormalLabels(for: _input))
     }
 
     public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
@@ -2122,10 +2181,32 @@ package struct ReplayControl {
         _action
     }
 
-    public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
+    public static func _linkedOutput(_ _said: _Said) -> SwiftTLA._NoOutput? {
     }
 
-    public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
+    public static func _linkedOutputFormal(_ _output: SwiftTLA._NoOutput) -> SwiftTLA.TLAValue {
+    }
+
+    package init(traceCount: Int) {
+        self.traceCount = traceCount
+    }
+
+    init(traceCount: Int, phase: Phase, verdict: Verdict, step: Int, dispatched: Int, matched: Int, shapesAccepted: Int, branchesAccepted: Int, configurationsAccepted: Int, observedAction: Bool, observedBranchEvidence: Bool, observedBranchMatch: Bool, observedDispatch: Bool, observedConfiguration: Bool, observedSnapshot: Bool) {
+        self.traceCount = traceCount
+        self.phase = phase
+        self.verdict = verdict
+        self.step = step
+        self.dispatched = dispatched
+        self.matched = matched
+        self.shapesAccepted = shapesAccepted
+        self.branchesAccepted = branchesAccepted
+        self.configurationsAccepted = configurationsAccepted
+        self.observedAction = observedAction
+        self.observedBranchEvidence = observedBranchEvidence
+        self.observedBranchMatch = observedBranchMatch
+        self.observedDispatch = observedDispatch
+        self.observedConfiguration = observedConfiguration
+        self.observedSnapshot = observedSnapshot
     }
 
     static func _swiftTLAProject<_Source, _Result, _Storage>(
@@ -2147,7 +2228,7 @@ package struct ReplayControl {
         #else
         let _build = "release"
         #endif
-        return ("2980230809bad38814da319402da2e1184369f1c07032cec5b03eeda9d3f4bd6", _build, [])
+        return ("4eb98ec4282da21a4573b6f8142b60c22ef577019ab53e709c37dc4d69737016", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

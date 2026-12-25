@@ -234,9 +234,12 @@ extension SwiftEmitter {
         // template, so its own position can be stale.
         let authoredTurn = try authoredTurnSource()
         let moved = try storesPositionFromStruct() ? counter(of: 0)?.id : nil
+        // So are the process's kept values, which the struct stores beside its position (`keptFields`).
+        let kept = keptFields() ?? []
         let stored = hidden.map { field in
             ", \(variable(field.id)): " + (field.id == slot?.id ? "[]"
-                : field.id == moved ? "Self._authoredLocation(_model._swiftTLAPosition)" : "_execution.\(variable(field.id))")
+                : field.id == moved ? "Self._authoredLocation(_model._swiftTLAPosition)"
+                : kept.first(where: { $0.variable == field.id }).map { "_model.\($0.property)" } ?? "_execution.\(variable(field.id))")
         }.joined()
         // A step of an own action of a model holding this one runs on this model's struct and stores it back. A model
         // with effects marks its requests with `_swiftTLARequester`, which its `effects` member passes on.
@@ -324,20 +327,6 @@ extension SwiftEmitter {
         for (api, method) in model.inputActions {
             let name = api.swiftIdentifier
             let bindings = api.bindings.filter(\.isPublic)
-            if returnsValue(method.name) {
-                let parameters = try bindings.enumerated().map { position, binding in
-                    let type = try swiftType(bindingType(binding.binder))
-                    let label = method.labels[position].map { "`\($0)`" } ?? "_"
-                    return "\(label) _a\(position): \(type)"
-                }
-                let arguments = bindings.enumerated().map { "\($1.argumentPrefix)_a\($0)" }
-                let payload = arguments.isEmpty ? "" : "(" + arguments.joined(separator: ", ") + ")"
-                calls.append("""
-                public static func _LinkedRequest_\(method.name)(\(parameters.joined(separator: ", "))) -> Action {
-                    .\(name)\(payload)
-                }
-                """)
-            }
             guard !bindings.isEmpty else {
                 entries.append("public var \(name): SwiftTLA.SystemAction<Action> { .init(Action.\(name)) }")
                 continue
@@ -380,6 +369,29 @@ extension SwiftEmitter {
         }
         \(calls.joined(separator: "\n"))
         """
+    }
+
+    /// A caller's request for each action that answers, on the model's struct, whether or not the model has members:
+    /// the action of its `Machine`, which for a model with members is the own action under its own name.
+    func linkedRequestMembers() throws -> [String] {
+        try model.inputActions.compactMap { api, method -> String? in
+            guard returnsValue(method.name) else { return nil }
+            let bindings = api.bindings.filter(\.isPublic)
+            let parameters = try bindings.enumerated().map { position, binding in
+                let type = try swiftType(bindingType(binding.binder))
+                let label = method.labels[position].map { "`\($0)`" } ?? "_"
+                return "\(label) _a\(position): \(type)"
+            }
+            let arguments = bindings.enumerated().map { "\($1.argumentPrefix)_a\($0)" }
+            let action = ".\(api.swiftIdentifier)" + (arguments.isEmpty ? "" : "(" + arguments.joined(separator: ", ") + ")")
+            let request = model.surface.isOwnPart
+                ? ".`\(WiredSystemSyntax.inputCaseName(method.name))`(\(SwiftBackend.ownMachineName).Action\(action))" : action
+            return """
+                public static func _LinkedRequest_\(method.name)(\(parameters.joined(separator: ", "))) -> Machine.Action {
+                    \(request)
+                }
+                """
+        }
     }
 
     private var inputGuard: String {
@@ -1533,12 +1545,12 @@ extension SwiftEmitter {
                 : "Self._authoredPosition\(suffix)(\(slot))"))
         }
         let load = authoredLoad(model.surface.typeName, arguments: arguments, defaultsChoose: authored.defaultsChoose)
-        let body: String
+        // The struct keeps the process's kept values beside its position (`keptFields`).
+        var setting = (keptFields() ?? []).map { "model.\($0.property) = state.\(variable($0.variable))" }
         if model.effectsType != nil, let slot = program.layout.variables.first(where: { $0.declaration.name == TransitionEffectCall.root }) {
-            body = "var model = \(load)\nmodel._swiftTLAArriving = state.\(variable(slot.id))\nreturn model"
-        } else {
-            body = "return \(load)"
+            setting.append("model._swiftTLAArriving = state.\(variable(slot.id))")
         }
+        let body = setting.isEmpty ? "return \(load)" : "var model = \(load)\n\(setting.joined(separator: "\n"))\nreturn model"
         return """
         private static func _authoredModel(_ state: Snapshot\(configurationParameters)) throws -> \(model.surface.typeName) {
             \(body)
@@ -1925,8 +1937,8 @@ extension SwiftEmitter {
         // asks the same `@In` membership as the visitor first: the app takes no input the check would refuse.
         var admitCases: [String] = []
         var replyCases: [String] = []
-        var resultTypes: [String] = []
         var formalCases: [String] = []
+        var labelCases: [String] = []
         var candidateEnumeration: [String] = []
         // Whether a candidate loop reads an `@In` domain from the author's struct.
         var candidatesLoadModel = false
@@ -1983,16 +1995,13 @@ extension SwiftEmitter {
             }
             let formalName = action.renderedName
             formalCases.append("case \(label): return FormalActionCall(name: \(String(reflecting: formalName)), arguments: [\(formalArguments.joined(separator: ", "))])")
+            let labels = action.bindings.map { String(reflecting: program.binderNames[$0.binder] ?? "") }
+            labelCases.append("case .\(api.swiftIdentifier): [\(labels.joined(separator: ", "))]")
             let visitorArguments = invocation.isEmpty ? "" : ", " + invocation.joined(separator: ", ")
             let visitorStart = "_execution\(visitorArguments)\(configurationArguments), model: _loaded"
             let returns = authoredMethod(of: action.id).map { returnsValue($0.name) } == true
             let visit = hasReplies && !returns ? "{ try visit($0, nil) }" : "visit"
-            if let method = authoredMethod(of: action.id)?.name, let type = model.surface.authoredStruct?.actions[method]?.resultType {
-                resultTypes.append("public typealias _LinkedResult_\(method) = \(type)")
-                if let present = model.surface.authoredStruct?.actions[method]?.presentType {
-                    resultTypes.append("public typealias _LinkedPresent_\(method) = \(present)")
-                }
-                resultTypes.append("public static var _LinkedOperation_\(method): String { \(String(reflecting: formalName)) }")
+            if let method = authoredMethod(of: action.id)?.name, model.surface.authoredStruct?.actions[method]?.resultType != nil {
                 replyCases.append("if case .\(api.swiftIdentifier) = action { return true }")
             }
             visitorCases.append("""
@@ -2016,6 +2025,7 @@ extension SwiftEmitter {
         """ : ""
         if hasUnmodeledCases {
             formalCases.append(#"default: throw GeneratedMachineError.noMatchingSuccessor(reason: "\(action) has no step in this model")"#)
+            labelCases.append("default: []")
             visitorCases.append("default: return []")
         }
         let formalForwarder = model.supportsPublicActions ? """
@@ -2031,7 +2041,6 @@ extension SwiftEmitter {
             _recordReply?(reply)
         """ : "failures = try _visitSuccessors(for: action, \(walkedModel)checking: &context) { execution in"
         let replyTransport = hasReplies && model.isSystemMember ? """
-        \(resultTypes.joined(separator: "\n"))
         public static var _hasReplies: Bool { true }
         public static func _hasReply(_ action: Action) -> Bool {
             \(replyCases.joined(separator: "\n"))
@@ -2081,6 +2090,16 @@ extension SwiftEmitter {
                 \(formalCases.joined(separator: "\n"))
             }
         }
+        \(model.supportsPublicActions && !labelCases.isEmpty ? """
+        /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
+        /// writes them as a record (`_LinkedFormal.message`).
+        @_documentation(visibility: internal)
+        public static func _systemFormalLabels(for action: Action) -> [SwiftTLA.TLAValue.StringLiteralType] {
+            switch action {
+            \(labelCases.joined(separator: "\n"))
+            }
+        }
+        """ : "")
         private func _successors(for action: Action) throws -> [Snapshot] {
             var context: CheckingContext<CheckingRegisters>?
             return try _successors(for: action, checking: &context)

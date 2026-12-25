@@ -424,7 +424,7 @@ package struct LassoCandidateControl {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldFields {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldMachine {
         public typealias State = LassoCandidateControl.State
         public typealias Action = LassoCandidateControl.Action
         public typealias Configuration = LassoCandidateControl.Configuration
@@ -1105,6 +1105,27 @@ package struct LassoCandidateControl {
                 return FormalActionCall(name: "Terminating", arguments: [])
             }
         }
+        /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
+        /// writes them as a record (`_LinkedFormal.message`).
+        @_documentation(visibility: internal)
+        public static func _systemFormalLabels(for action: Action) -> [SwiftTLA.TLAValue.StringLiteralType] {
+            switch action {
+            case .advanceRoot:
+                []
+            case .answerCycle:
+                ["found"]
+            case .skipRoot:
+                ["shortest", "best"]
+            case .answerPrefix:
+                ["found"]
+            case .answerContinuation:
+                ["found"]
+            case .advancePrefix:
+                []
+            case .Terminating:
+                []
+            }
+        }
         private func _successors(for action: Action) throws -> [Snapshot] {
             var context: CheckingContext<CheckingRegisters>?
             return try _successors(for: action, checking: &context)
@@ -1730,10 +1751,12 @@ package struct LassoCandidateControl {
                                              guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                              committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                              deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, guarded: _guarded, committed: &_committed,
-                                     loaded: try _systemModel(), store: {
+            let _loaded = try _systemModel()
+            return try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, guarded: _guarded,
+                                     committed: &_committed, loaded: _loaded, store: {
                     Self._heldMachine($0)
-                }, deliver: _deliver)
+                },
+                                     deliver: _deliver)
         }
         @_documentation(visibility: internal)
         public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
@@ -1817,10 +1840,13 @@ package struct LassoCandidateControl {
                 return false
             }
             let _step = _outcomes[_pick]
-            guard let _next = try? _step.member._systemModel() else {
+            guard let _next = try? _step.member._systemModel()
+            else {
                 return false
             }
-
+            for _request in _step.requests {
+                _ = SwiftTLA._recordDoorMessage(_request)
+            }
             _model = _next
             return true
         }
@@ -1975,11 +2001,39 @@ package struct LassoCandidateControl {
         return _all
     }
 
+    public static var _swiftTLAMostOutputs_advanceRoot: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_answerCycle: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_skipRoot: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_answerPrefix: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_answerContinuation: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_advancePrefix: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_Terminating: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
     public typealias _Input = Machine.Action
 
     public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
 
-    public typealias _Said = Never
+    public typealias _Said = SwiftTLA._NoOutput
 
     public static var _strong: SwiftTLA.TLAValue.BooleanLiteralType {
         false
@@ -2035,6 +2089,27 @@ package struct LassoCandidateControl {
     public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType {
     }
 
+    public static func _mostSaid(byAction _name: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.TLAValue.IntegerLiteralType? {
+        switch _name {
+        case "advanceRoot":
+            0
+        case "answerCycle":
+            0
+        case "skipRoot":
+            0
+        case "answerPrefix":
+            0
+        case "answerContinuation":
+            0
+        case "advancePrefix":
+            0
+        case "Terminating":
+            0
+        default:
+            nil
+        }
+    }
+
     public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
         Machine._heldTake(_turn, on: &self)
     }
@@ -2043,20 +2118,20 @@ package struct LassoCandidateControl {
         Machine._heldApply(_input, on: &self)
     }
 
-    public var _linkedKey: Swift.AnyHashable {
-        Swift.AnyHashable(SwiftTLA._HeldKey<Machine>(self))
+    public var _linkedKey: SwiftTLA._LinkedKey {
+        SwiftTLA._LinkedKey(SwiftTLA._HeldKey<Machine>(self))
     }
 
     public var _linkedFormal: SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Machine.self, self))
     }
 
-    public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable {
-        Swift.AnyHashable(_input)
+    public static func _linkedKey(_ _input: _Input) -> SwiftTLA._LinkedKey {
+        SwiftTLA._LinkedKey(_input)
     }
 
     public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
-        SwiftTLA._LinkedFormal.message(try? Machine._systemFormalCall(for: _input))
+        SwiftTLA._LinkedFormal.message(try? Machine._systemFormalCall(for: _input), labels: Machine._systemFormalLabels(for: _input))
     }
 
     public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
@@ -2077,10 +2152,41 @@ package struct LassoCandidateControl {
         _action
     }
 
-    public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
+    public static func _linkedOutput(_ _said: _Said) -> SwiftTLA._NoOutput? {
     }
 
-    public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
+    public static func _linkedOutputFormal(_ _output: SwiftTLA._NoOutput) -> SwiftTLA.TLAValue {
+    }
+
+    package init(componentSizes: [Int], stateCount: Int, initialCount: Int, requiresPrefix: Bool, requiredPrefixCount: Int) {
+        self.componentSizes = componentSizes
+        self.stateCount = stateCount
+        self.initialCount = initialCount
+        self.requiresPrefix = requiresPrefix
+        self.requiredPrefixCount = requiredPrefixCount
+    }
+
+    init(componentSizes: [Int], stateCount: Int, initialCount: Int, requiresPrefix: Bool, requiredPrefixCount: Int, phase: Phase, component: Int, root: Int, initial: Int, required: Int, cyclesAnswered: Int, skippedRoots: Int, prefixesAnswered: Int, producedCandidate: Bool, candidateCount: Int, cycleFound: Bool, prefixFound: Bool, continuationFound: Bool, continuationAnswered: Bool, successfulAnswers: Int) {
+        self.componentSizes = componentSizes
+        self.stateCount = stateCount
+        self.initialCount = initialCount
+        self.requiresPrefix = requiresPrefix
+        self.requiredPrefixCount = requiredPrefixCount
+        self.phase = phase
+        self.component = component
+        self.root = root
+        self.initial = initial
+        self.required = required
+        self.cyclesAnswered = cyclesAnswered
+        self.skippedRoots = skippedRoots
+        self.prefixesAnswered = prefixesAnswered
+        self.producedCandidate = producedCandidate
+        self.candidateCount = candidateCount
+        self.cycleFound = cycleFound
+        self.prefixFound = prefixFound
+        self.continuationFound = continuationFound
+        self.continuationAnswered = continuationAnswered
+        self.successfulAnswers = successfulAnswers
     }
 
     static func _swiftTLAProject<_Source, _Result, _Storage>(
@@ -2118,7 +2224,7 @@ package struct LassoCandidateControl {
         #else
         let _build = "release"
         #endif
-        return ("3e7d891df607562b23535f00593c4ec6ebbe0c0a5210f18914cb7a2c5bba8636", _build, [])
+        return ("e8e78b6d9b0acb82f2841421828f9df5934a7894ab7000a4a7c1ab691589fe81", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -51,4 +51,14 @@ struct LiveMachineReviewTests {
         #expect(states.contains(machine.snapshot))
         #expect(try machine._systemModel().n == 0)
     }
+
+    @Test("A holder's input refused after silent member turns is refused once, at the state after the turns")
+    func refusedAfterSilentTurns() throws {
+        let start = try ReviewWalkHall.Machine.makeMachine()
+        let states = try reachable(from: start)
+        var machine = start
+        #expect(throws: (any Error).self) { try machine.send(.press) }
+        #expect(states.contains(machine.snapshot))
+        #expect(try machine._systemModel().n == 0)
+    }
 }

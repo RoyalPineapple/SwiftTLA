@@ -5,8 +5,8 @@ struct LinkedKeywordTests {
     @Test func escapedServiceMethodUsesItsTypedActionAndFormalOperation() throws {
         typealias Machine = LinkedKeywordService.Machine
         let action: Machine.Action = .`switch`(amount: 2, by: 4)
-        #expect(Machine._LinkedRequest_switch(2, by: 4) == action)
-        #expect(Machine._LinkedOperation_switch == "RecordSample")
+        #expect(LinkedKeywordService._LinkedRequest_switch(2, by: 4) == action)
+        #expect(LinkedKeywordService._LinkedOperation_switch == "RecordSample")
         let machine = try Machine.makeMachine()
         let formal = try machine.formalCall(for: action)
         #expect(formal.name == "RecordSample")
@@ -16,7 +16,7 @@ struct LinkedKeywordTests {
         #expect(outcome.requests.count == 1)
         let reply = try #require(outcome.requests.first)
         #expect(reply.baseName == "_return_RecordSample")
-        let returned = try reply.value(as: Machine._LinkedResult_switch.self)
+        let returned = try reply.value(as: LinkedKeywordService._LinkedResult_switch.self)
         #expect(returned == 6)
         #expect(machine.state.consumed == 0)
     }
@@ -45,7 +45,7 @@ struct LinkedKeywordTests {
         let reply = try #require(served.snapshot.queues.flatMap { $0 }.first)
         #expect(reply.baseName == "_return_RecordSample")
         #expect(reply.address == address)
-        #expect(try reply.value(as: LinkedKeywordService.Machine._LinkedResult_switch.self) == 6)
+        #expect(try reply.value(as: LinkedKeywordService._LinkedResult_switch.self) == 6)
         let service = try #require(served.snapshot.members.compactMap { $0.base as? LinkedKeywordService.Machine }.first)
         #expect(service.state.consumed == 6)
         let waiting = try served._systemModel()

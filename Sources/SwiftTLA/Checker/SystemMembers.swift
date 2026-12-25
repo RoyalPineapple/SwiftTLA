@@ -30,6 +30,10 @@ public protocol SystemMemberMachine: StateMachine {
     /// The action `action` as a wire's delivery names it: its formal name and values.
     @_documentation(visibility: internal)
     static func _systemFormalCall(for action: Action) throws -> FormalActionCall
+    /// The names of `action`'s arguments, in the order of its formal call's: a message that calls it writes them as a
+    /// record (`_LinkedFormal.message`).
+    @_documentation(visibility: internal)
+    static func _systemFormalLabels(for action: Action) -> [String]
     /// Deliver only to a checked wait slot of this particular machine.
     func _systemReceiving(_ response: TransitionEffectObservation, address: LinkedReturnAddress) throws -> Self
     /// Generated identities and typed bindings for reusable checker evidence.
@@ -65,14 +69,25 @@ public protocol SystemMemberMachine: StateMachine {
     /// process is not at the turn or the turn refuses, nil when the turn runs on a copy (`_runOnModel`).
     @_documentation(visibility: internal)
     static func _authoredTurn(_ number: Int, on model: inout SystemModel) throws -> Bool?
-    /// The turns of `model`, a model whose turns change from state to state (it holds copies), as it lists them in this
-    /// state; nil for a model whose turns are 1 through `_systemInsideStepCount` in every state.
+    /// The turns of `model`, a model of the one model protocol that holds owned members, as it lists them in this state
+    /// (they change from state to state when it holds copies); nil for a model whose turns are 1 through
+    /// `_systemInsideStepCount` in every state.
     @_documentation(visibility: internal)
     static func _ownedTurns(of model: SystemModel) -> [_OwnedTurn]?
     /// Takes `turn`, one of `_ownedTurns(of:)`, on `model` in place: true when it ran, false when it cannot run here,
     /// nil when it is not in place.
     @_documentation(visibility: internal)
     static func _ownedTake(_ turn: _OwnedTurn, on model: inout SystemModel) -> Bool?
+    /// Whether the model is a holder of links that lists its own turns through the one model protocol
+    /// (`_LinkedModel._turns`), so its holder takes them as `_MemberTurn`s rather than by the system machine's numbers.
+    @_documentation(visibility: internal)
+    static var _takesMemberTurns: Bool { get }
+    /// The turns of `model` through the one model protocol, when `_takesMemberTurns`; nil otherwise.
+    @_documentation(visibility: internal)
+    static func _memberTurns(of model: SystemModel) -> [_MemberTurn]?
+    /// Takes `turn`, one of `_memberTurns(of:)`, on `model` in place: whether it ran; nil when the model takes none.
+    @_documentation(visibility: internal)
+    static func _memberTake(_ turn: _MemberTurn, on model: inout SystemModel) -> Bool?
     /// The author's struct at this state, for the claims of a system.
     @_documentation(visibility: internal)
     func _systemModel() throws -> SystemModel
@@ -132,6 +147,8 @@ extension SystemMemberMachine {
         throw LinkedDoorError.cannotSend(String(describing: Self.self))
     }
 
+    public static func _systemFormalLabels(for _: Action) -> [String] { [] }
+
     /// A model without members has no `@Linked` member, so no other actor takes any of its inside steps.
     public static var _systemLinkedRunners: [Set<Int>] { [] }
 
@@ -169,6 +186,12 @@ extension SystemMemberMachine {
     public static func _ownedTurns(of _: SystemModel) -> [_OwnedTurn]? { nil }
 
     public static func _ownedTake(_: _OwnedTurn, on _: inout SystemModel) -> Bool? { nil }
+
+    public static var _takesMemberTurns: Bool { false }
+
+    public static func _memberTurns(of _: SystemModel) -> [_MemberTurn]? { nil }
+
+    public static func _memberTake(_: _MemberTurn, on _: inout SystemModel) -> Bool? { nil }
 
     /// The steps of one turn of the model's process: each of the machine's candidates that `isTurn` selects, taken
     /// where the process stands at that turn. A model with a process declares its inside steps with it.
@@ -241,10 +264,16 @@ public protocol SystemSpecification: Sendable {
     /// Source information used only when explaining a counterexample.
     static var _bindings: [SystemLinkReference] { get }
     static var _requirements: [String] { get }
+    /// The process steps, here and in members at any depth, that call or read an owned member (`_StepsCallingMembers`).
+    static var _stepsCallingMembers: [String] { get }
     static var _links: [SystemLink] { get }
     static var _outputSites: [SystemOutputSite<Self>] { get }
     static func _insideAction(_ action: Action) -> (Int, any Hashable & Sendable)?
     static var wires: [SystemWire<Self>] { get }
+    /// The most the model's own step `action` can send on each of its links, by what the link carries (`_send_` and
+    /// the link's name), from the gate's send sites. The step runs only once each link has room for that much. Empty
+    /// for a step of a member, or one that sends nothing.
+    static func _mostSends(_ action: Action) -> [String: Int]
     /// The `@Outputs` methods for the `@Owned` members, in the order written: each takes its member's outputs inside
     /// the step that makes them. A `@Linked` member's method is a wire: its outputs are in flight.
     static var handlers: [SystemHandler<Self>] { get }
@@ -276,19 +305,29 @@ public protocol SystemSpecification: Sendable {
     /// Takes the model's turn `number` on `model` in place, when the model is held by another: true when it ran, false
     /// when it cannot run here, nil when the turn runs on a copy (`SystemMemberMachine._authoredTurn`).
     static func _authoredTurn(_ number: Int, on model: inout Model) -> Bool?
-    /// The model's turns in the state `model` holds, when they change from state to state; nil when they are the same
-    /// in every state (`SystemMemberMachine._ownedTurns`).
+    /// The model's turns in the state `model` holds, for a model of the one model protocol that holds owned members;
+    /// nil for any other (`SystemMemberMachine._ownedTurns`).
     static func _ownedTurns(of model: Model) -> [_OwnedTurn]?
     /// Takes one of `_ownedTurns(of:)` on `model` in place (`SystemMemberMachine._ownedTake`).
     static func _ownedTake(_ turn: _OwnedTurn, on model: inout Model) -> Bool?
+    /// Whether the model's holder takes its turns through the one model protocol (`SystemMemberMachine._takesMemberTurns`).
+    static var _takesMemberTurns: Bool { get }
+    /// The model's turns through the one model protocol (`SystemMemberMachine._memberTurns`).
+    static func _memberTurns(of model: Model) -> [_MemberTurn]?
+    /// Takes one of `_memberTurns(of:)` on `model` in place (`SystemMemberMachine._memberTake`).
+    static func _memberTake(_ turn: _MemberTurn, on model: inout Model) -> Bool?
 }
 
 extension SystemSpecification {
+    public static func _mostSends(_: Action) -> [String: Int] { [:] }
     /// An own part without an `@Outputs` enum says nothing.
     public static func _said(_ model: inout Model) -> (requester: Int, said: [TransitionEffectObservation]) { (0, []) }
     public static func _authoredTurn(_: Int, on _: inout Model) -> Bool? { nil }
     public static func _ownedTurns(of _: Model) -> [_OwnedTurn]? { nil }
     public static func _ownedTake(_: _OwnedTurn, on _: inout Model) -> Bool? { nil }
+    public static var _takesMemberTurns: Bool { false }
+    public static func _memberTurns(of _: Model) -> [_MemberTurn]? { nil }
+    public static func _memberTake(_: _MemberTurn, on _: inout Model) -> Bool? { nil }
     public static var _bindings: [SystemLinkReference] { [] }
     public static var _requirements: [String] { [] }
     public static var _links: [SystemLink] { [] }
@@ -957,7 +996,15 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         // Defer the lookup until after Spec.members has finished initialization.
         // Each use site supplies exactly this role's required links, independent of
         // any enclosing initialization or TaskLocal active during a query.
+        // The system machine does not step copies that hold members of their own; the composer does. The start holds
+        // no copy, so only a copy's start is refused.
+        @Sendable func built() -> Bool {
+            let boundClient = !SystemLinkReference.supplied.isEmpty
+                && Machine._systemCopyRoles.isEmpty && Machine._systemLinkedRunners.isEmpty
+            return !(Machine.self is any ScheduledSystem.Type) || boundClient
+        }
         @Sendable func starts() throws -> [Machine] {
+            guard built() else { throw SystemMachineError.copiesNotBuilt(role, "copies that hold members of their own") }
             guard let index = Spec.members.firstIndex(where: { $0.role == role }) else {
                 throw SystemMachineError.memberMismatch
             }
@@ -996,12 +1043,7 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
             role + "[" + MemberID<Machine.SystemModel>(number: number).description + "]"
         }
         initial = { _ in
-            let boundClient = !SystemLinkReference.supplied.isEmpty
-                && Machine._systemCopyRoles.isEmpty && Machine._systemLinkedRunners.isEmpty
-            guard !(Machine.self is any ScheduledSystem.Type) || boundClient else {
-                throw SystemMachineError.copiesNotBuilt(role, "copies that hold members of their own")
-            }
-            if !SystemLinkReference.supplied.isEmpty { _ = try starts() }
+            if !SystemLinkReference.supplied.isEmpty, built() { _ = try starts() }
             return [SystemMemberState(copies: [])]
         }
         violated = { state, checking, level in
@@ -1471,6 +1513,10 @@ public struct SystemPassthrough<Spec: SystemSpecification>: Sendable {
         let arguments: @Sendable (SystemMemberState, Spec.Action) throws -> [TLAValue]?
         /// The same without a state, for a message sent to the system through a `@Linked` door. Nil for another action.
         let sentArguments: @Sendable (Spec.Action) throws -> [TLAValue]?
+        /// The names of those arguments (`SystemMemberMachine._systemFormalLabels`).
+        let sentLabels: @Sendable (Spec.Action) -> [String]?
+        /// Whether a caller awaits the member's answer to the system's action; false for another action.
+        let hasReply: @Sendable (Spec.Action) -> Bool
     }
 
     let member: Int
@@ -1499,7 +1545,9 @@ public struct SystemPassthrough<Spec: SystemSpecification>: Sendable {
             guard selected(action) != nil else { return nil }
             return try boxSteps(Spec.self, states, configuration, box: member, Machine.self, for: own)
         }, candidates: { _ in [system] }, memberAction: selected, arguments: Self.arguments(Machine.self, selected),
-            sentArguments: { action in try selected(action).map { try Machine._systemFormalCall(for: $0).arguments } })
+            sentArguments: { action in try selected(action).map { try Machine._systemFormalCall(for: $0).arguments } },
+            sentLabels: { action in selected(action).map(Machine._systemFormalLabels) },
+            hasReply: { action in selected(action).map(Machine._hasReply) ?? false })
     }
 
     /// Passes the action with arguments of the member at `member` through as the system's actions `action(_:)`: one
@@ -1527,7 +1575,9 @@ public struct SystemPassthrough<Spec: SystemSpecification>: Sendable {
         }, candidates: { state in
             try candidates(state.machine(as: Machine.self)).map(action)
         }, memberAction: selected, arguments: Self.arguments(Machine.self, selected),
-            sentArguments: { action in try selected(action).map { try Machine._systemFormalCall(for: $0).arguments } })
+            sentArguments: { action in try selected(action).map { try Machine._systemFormalCall(for: $0).arguments } },
+            sentLabels: { action in selected(action).map(Machine._systemFormalLabels) },
+            hasReply: { action in selected(action).map(Machine._hasReply) ?? false })
     }
 
     /// Passes the effect written `written` of the box at `member` through as the system's effect `name`.

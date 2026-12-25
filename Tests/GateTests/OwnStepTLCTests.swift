@@ -1,0 +1,31 @@
+import Foundation
+import SwiftTLAGateCore
+import Testing
+
+extension CheckedOutputTLCTests {
+    /// TLC's graph of each holder in Tests/CompositionShapeTests/OwnStepShapes.swift is the graph held in
+    /// Tests/Fixtures/OwnStepShapes, which the one runtime is held to (OwnStepShapeTests). The hand counts are in the
+    /// models' comments. With COMPOSITION_SHAPES_RECORD=1 the test writes the graphs instead.
+    @Test(arguments: [("OS_Desk", 4, 3), ("OS_Porter", 2, 1), ("OS_Hall", 3, 2)])
+    func ownStepGraphsAreTheHeldGraphs(name: String, states: Int, edges: Int) throws {
+        let tests = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        let file = tests.appendingPathComponent("CompositionShapeTests/OwnStepShapes.swift")
+        let result = Gate.check(sources: [(file.path, try String(contentsOf: file, encoding: .utf8))])
+        #expect(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        let model = try #require(result.models.first { $0.name.swift == name })
+        let found = try CompositionShapeTLCTests().graph(of: model, using: self)
+        let starts = found.filter { !$0.contains(" -") }
+        #expect(starts.count == 1 && found.count - starts.count == edges, "\(name): \(found.sorted())")
+        let reached = Set(found.flatMap { line in line.components(separatedBy: " -").enumerated().map { index, part in
+            index == 0 ? part : String(part.split(separator: ">", maxSplits: 1).last ?? "").trimmingCharacters(in: .whitespaces)
+        } })
+        #expect(reached.count == states, "\(name): \(reached.sorted())")
+        let held = tests.appendingPathComponent("Fixtures/OwnStepShapes/\(name).graph")
+        if CompositionShapeTLCTests.recording {
+            try Data((found.sorted().joined(separator: "\n") + "\n").utf8).write(to: held)
+        } else {
+            let expected = Set(try String(contentsOf: held, encoding: .utf8).split(separator: "\n").map(String.init))
+            #expect(found == expected, "\(name): only TLC \(found.subtracting(expected).sorted())")
+        }
+    }
+}

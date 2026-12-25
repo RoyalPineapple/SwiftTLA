@@ -819,7 +819,7 @@ struct SystemScheduling {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldFields {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldMachine {
         public typealias State = SystemScheduling.State
         public typealias Action = SystemScheduling.Action
         public typealias Configuration = SystemScheduling.Configuration
@@ -1719,6 +1719,29 @@ struct SystemScheduling {
                 return FormalActionCall(name: "disable", arguments: [SwiftTLA._nativeFormalInt(_step_54)])
             case .pick:
                 return FormalActionCall(name: "pick", arguments: [])
+            }
+        }
+        /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
+        /// writes them as a record (`_LinkedFormal.message`).
+        @_documentation(visibility: internal)
+        public static func _systemFormalLabels(for action: Action) -> [SwiftTLA.TLAValue.StringLiteralType] {
+            switch action {
+            case .input:
+                ["box", "first", "second"]
+            case .accept:
+                ["wire"]
+            case .refuse:
+                ["wire"]
+            case .routeReturn:
+                ["wire", "retired", "operationMatches", "recipientMatches"]
+            case .answer:
+                ["step", "sending"]
+            case .enable:
+                ["step"]
+            case .disable:
+                ["step"]
+            case .pick:
+                []
             }
         }
         private func _successors(for action: Action) throws -> [Snapshot] {
@@ -2777,10 +2800,24 @@ struct SystemScheduling {
                                              guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                              committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                              deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, guarded: _guarded, committed: &_committed,
-                                     loaded: try _systemModel(), store: {
+            let _loaded = try _systemModel()
+            var _released = _loaded
+            _released.length = []
+            _released.sent = []
+            _released.removed = []
+            _released.queueIDs = []
+            _released.accepting = []
+            _released.replies = []
+            _released.ready = []
+            _released.order = []
+            _released.progress = []
+            _released.overtaken = []
+            self = Self._heldMachine(_released)
+            return try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, guarded: _guarded,
+                                         committed: &_committed, loaded: _loaded, store: {
                     Self._heldMachine($0)
-                }, deliver: _deliver)
+                },
+                                         deliver: _deliver)
         }
         @_documentation(visibility: internal)
         public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
@@ -2877,10 +2914,13 @@ struct SystemScheduling {
                 return false
             }
             let _step = _outcomes[_pick]
-            guard let _next = try? _step.member._systemModel() else {
+            guard let _next = try? _step.member._systemModel()
+            else {
                 return false
             }
-
+            for _request in _step.requests {
+                _ = SwiftTLA._recordDoorMessage(_request)
+            }
             _model = _next
             return true
         }
@@ -3204,6 +3244,38 @@ struct SystemScheduling {
         }
     }
 
+    public static var _swiftTLAMostOutputs_input: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_accept: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_refuse: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_routeReturn: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_answer: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_enable: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_disable: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_pick: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
     init(boxes: Int, senders: [Int], receivers: [Int], processes: Int, capacities: [Int], oldestFirst: Bool, length: [Int], sent: [Int], removed: [Int], queueIDs: [[Int]], lastRemoved: Int, accepting: Set<Int>, replies: [Int], ready: Set<Int>, order: [Int], ran: Int, outcome: Outcome, ranAccepted: Bool, ranSent: Int, ranAdmitted: SwiftTLA.TLAValue.BooleanLiteralType, progress: [Bool], overtaken: [Int]) {
         self.boxes = boxes
         self.senders = senders
@@ -3328,7 +3400,7 @@ struct SystemScheduling {
         #else
         let _build = "release"
         #endif
-        return ("2398b2a539dc59cd4a655e39f5b42847af5ee816eebd6b15a7401c00affd736f", _build, [])
+        return ("7b7a6f044b416667d4d8af09b1ee89f46d5ed7aef0fa36a3a82f7f4038c492b1", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

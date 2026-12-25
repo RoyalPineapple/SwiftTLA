@@ -33,6 +33,13 @@ public func _buildAuthoredModel<Model>(_ load: () throws -> Model) rethrows -> M
 @inline(__always)
 public func _authoredStep(_ step: Void) throws {}
 
+/// `_authoredStep` for a method that answers a caller, such as a holder's own action that a caller awaits, taken where
+/// no caller waits: the step keeps what it wrote and drops the answer.
+@_documentation(visibility: internal)
+@inlinable
+@inline(__always)
+public func _authoredStep<Answer>(_ step: Answer) throws {}
+
 /// One request the author's code made through `effects`, with the model that made it: the `requester` mark of the
 /// struct whose `effects` it called. A model's own machine leaves every mark at 0. A step of a model's own action marks
 /// the model's own part and each member with its box (`SystemMemberMachine._systemRequesting`), so that a request a
@@ -95,6 +102,15 @@ public func _failOwnedOutputs(_ error: any Error) {
     if let log = _AuthoredEffectLog.current { return log.fail(error) }
     guard let log = ObservedOutputs.current?.log else { preconditionFailure("Send the action to the machine: \(error)") }
     log.fail(error)
+}
+
+/// Passes a message the step sent through a door, or a request it awaits an answer to, to whoever runs the step
+/// (`_LinkedHolding.step`): false for any other request, which is the model's own output.
+@_documentation(visibility: internal)
+public func _recordDoorMessage(_ request: TransitionEffectObservation) -> Bool {
+    guard LinkedDoorSend.isDoorMessage(request), let log = _AuthoredEffectLog.current else { return false }
+    log.append(_AuthoredRequest(requester: 0, output: request))
+    return true
 }
 
 /// Records one request of the model marked `requester`. The `effects` member of a model calls it from inside an action.

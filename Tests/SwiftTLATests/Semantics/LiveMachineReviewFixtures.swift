@@ -90,3 +90,26 @@ struct ReviewPanel {
     }
     @Invariant var neverPressed: Bool { n == 0 }
 }
+
+/// A member whose process takes two silent steps and stops.
+@TLAModel
+struct ReviewWalker {
+    private(set) var s = 0
+    @Process private static func run() async throws {
+        try await a()
+        try await b()
+    }
+    @Step private mutating func a() { s = 1 }
+    @Step private mutating func b() { s = 2 }
+}
+
+/// A holder whose input refuses, before any write, once the walker is done.
+@TLAModel
+struct ReviewWalkHall {
+    @Owned private(set) var w = ReviewWalker()
+    private(set) var n = 0
+    @Action mutating func press() throws {
+        try #when(w.s == 1)
+        n += 1
+    }
+}

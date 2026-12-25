@@ -1,6 +1,6 @@
 import Foundation
 import GeneratedMachineDocumentation
-import SwiftTLA
+@_spi(Checking) import SwiftTLA
 import Testing
 
 /// A client assertion for an exhaustive graph from one exact start and with no search constraints.

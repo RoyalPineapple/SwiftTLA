@@ -56,7 +56,7 @@ def cases():
     yield ("TypedProcessTransitionTests/configuredCustomerTurns",
            "Semantic probe · typed-customer-turn · TLC=two starts, two advancing turns, terminal self-loop and ordered overflow")
     yield ("ExecutableFieldIdentityTests/configuredRejectingGuards",
-           "Semantic probe · field-identity-constant-guard · TLC=one commit, one disabled guard, one reached overflow before rejection")
+           "Semantic probe · field-identity-constant-guard · TLC=one commit, one disabled guard")
     for selection in ("available", "unselected"):
         yield ("ExecutableFieldIdentityTests/configuredPayloadEnabledness",
                f"Semantic probe · field-identity-payload-{selection} · TLC=three states with only the admitted payload edge and Finish")
@@ -125,7 +125,7 @@ def cases():
     ):
         yield ("PrimitiveChoiceProcessBindingTests/configuredOptionalLookup", f"Semantic probe · {probe} · TLC={result}")
     yield ("CompositionShapeTLCTests/tlcGraphsAreTheHeldGraphs",
-           "Semantic probe · composition-shapes · TLC=126 of 195 shapes accepted, each graph the held graph")
+           "Semantic probe · composition-shapes · TLC=195 of 195 shapes accepted, each graph the held graph")
     yield ("LinkedCopiesTLCTests/tlcGraphIsTheHeldGraph",
            "Semantic probe · linked-copies-reopen · TLC=the held graph of T_LC_Reopen")
     yield ("ProcessTurnContractTests/formalTransferAfterPending",
@@ -157,7 +157,7 @@ def cases():
     yield ("CheckedOutputTLCTests/linkedCopies",
            "Semantic probe · linked-copies · TLC=81 states and 342 labeled edges for 2 ids")
     yield ("CheckedOutputTLCTests/linkedCopyFindings",
-           "Semantic probe · linked-copy-findings · TLC=refusal and overfill detected")
+           "Semantic probe · linked-copy-findings · TLC=refusal detected; the gate refuses the overfilling send")
     yield ("CheckedOutputTLCTests/reinsertingALiveIDKeepsItsQueues",
            "Semantic probe · linked-copy-lifetime · TLC=reinsertion preserves the graph, replacement clears both queues")
     yield ("CheckedOutputTLCTests/roomForTwoAtOneAddress",

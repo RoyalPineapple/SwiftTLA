@@ -107,7 +107,15 @@ let target = sources.map { source -> (file: String, source: String) in
     guard let text = try? String(contentsOf: source, encoding: .utf8) else { fail("cannot read \(source.path)") }
     return (source.path, text)
 }
-let result = Gate.check(sources: target, values: values, copies: copies, libraries: libraries)
+let gaps = module.map { Gate.KnownGaps(sources: target, module: $0) }
+for problem in gaps?.problems ?? [] {
+    print(problem)
+    refused += 1
+}
+if let gaps, !gaps.models.isEmpty {
+    print("warning: \(module ?? ""): \(gaps.models.count) known gap(s) build although no read has judged them")
+}
+let result = Gate.check(sources: target, values: values, copies: copies, libraries: libraries, unread: gaps?.files ?? [])
 for diagnostic in result.diagnostics {
     print(diagnostic)
     refused += 1
@@ -168,10 +176,16 @@ if let record, let module {
     let symmetries = result.declarations.sorted { $0.record.key < $1.record.key }.map { model, record in
         "\(String(reflecting: record.key)): " + symmetryRecord(model)
     }.joined(separator: ",\n        ")
+    // Each model the gate accepted. A model the macro could not read alone names its own, so a target without the
+    // plugin cannot build it.
+    let judged = Set(result.declarations.map(\.record.name) + result.memberRecords.map(\.name)).sorted().map {
+        "nonisolated static var \(Gate.Record.judgedName(module: module, model: $0)): Swift.Bool { true }"
+    }.joined(separator: "\n    ")
     let text = """
         \(recordHeader)
         import SwiftTLA
         extension SwiftTLAGateRecord {
+            \(judged)
             nonisolated var _record_\(module): [Swift.String] { [\(names)] }
             nonisolated var _symmetry_\(module): [Swift.String: SwiftTLA.ValueSymmetryRecord] {
                 [\(symmetries.isEmpty ? ":" : symmetries)]

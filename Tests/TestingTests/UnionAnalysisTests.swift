@@ -1,6 +1,6 @@
 @testable import CheckFixtures
 import Foundation
-@testable import SwiftTLA
+@_spi(Checking) @testable import SwiftTLA
 import SwiftTLAMacros
 @testable import SwiftTLATesting
 import Testing

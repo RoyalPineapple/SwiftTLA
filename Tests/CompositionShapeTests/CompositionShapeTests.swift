@@ -1,5 +1,5 @@
 import Foundation
-@testable import SwiftTLA
+@_spi(Checking) @testable import SwiftTLA
 import SwiftTLACompiler
 import Testing
 
@@ -7,13 +7,13 @@ import Testing
 /// state for state and edge for edge. A shape with a gap must still fail in the listed way, so a fix that closes a gap
 /// fails this test until the gap is removed from scripts/composition-shapes.py.
 enum Gap: Sendable {
-    /// A process awaits an action that returns a value of a model that holds members; the generated Swift does not
-    /// type-check. Held by the list only: this test cannot see a compile error.
-    case awaitedActionOfModelWithMembers
-    /// The runtime builds copies only of models without members of their own (`copiesNotBuilt`).
+    /// The system machine does not run copies that hold members of their own: it refuses to build them
+    /// (`copiesNotBuilt`), or, for a member given a link, cannot resolve that link inside a copy (`unresolvedLink`).
     case copiesThatHoldMembers
-    /// The runtime builds these copies, but the gate refuses them, so there is no TLC graph to hold them to.
-    case gateRefusesCopiesThatHoldMembers
+    /// The system machine delivers to a linked member while one of the member's owned members can still take a turn;
+    /// the member's own export, and TLC's graph, hold the message back until the member is idle. The system machine
+    /// keeps its old meaning until it is deleted; the composer gives TLC's graph.
+    case deliversToABusyMember
 }
 
 struct CompiledShape: Sendable, CustomTestStringConvertible {
@@ -70,19 +70,11 @@ struct CompiledShape: Sendable, CustomTestStringConvertible {
     }
 }
 
-struct RefusedShape: Sendable, CustomTestStringConvertible {
-    let name: String
-    let gap: Gap
-    init(_ name: String, gap: Gap) { self.name = name; self.gap = gap }
-    var testDescription: String { name }
-}
-
 struct Unfinished: Error, CustomStringConvertible { let description: String }
 
 enum ShapeFiles {
     static let tests = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
     static let shapes = tests.appendingPathComponent("Shapes")
-    static let refused = tests.appendingPathComponent("Refused")
     static let golden = tests.deletingLastPathComponent().appendingPathComponent("Fixtures/CompositionShapes")
 
     /// TLC's graph of the shape's export, without TLC's stutter at a finished state. Nil when the gate refuses it.
@@ -113,20 +105,12 @@ struct CompositionShapeTests {
                 _ = try shape.graph(shape.copies)
                 Issue.record("\(shape.name) now builds its copies: remove its gap")
             } catch {
-                #expect("\(error)".contains("copiesNotBuilt"), "\(shape.name): \(error)")
+                #expect(["copiesNotBuilt", "unresolvedLink"].contains { "\(error)".contains($0) }, "\(shape.name): \(error)")
             }
-        case .gateRefusesCopiesThatHoldMembers:
-            #expect(held == nil, "the gate accepts \(shape.name) now: remove its gap")
-            _ = try shape.graph(shape.copies)
-        case .awaitedActionOfModelWithMembers:
-            Issue.record("\(shape.name) compiles: remove its gap")
+        case .deliversToABusyMember:
+            let expected = try #require(held, "no TLC graph for \(shape.name)")
+            #expect(!(try shape.graph(shape.copies)).isIsomorphic(to: expected),
+                "\(shape.name) now holds a message back from a busy member: remove its gap")
         }
-    }
-
-    /// A refused awaited action fails in Swift's type check of the generated code, which this test cannot run, so these
-    /// shapes are held by the list alone.
-    @Test(arguments: refusedShapes)
-    func refusedShape(_ shape: RefusedShape) {
-        #expect(shape.gap == .awaitedActionOfModelWithMembers, "\(shape.name) is refused for an unlisted reason")
     }
 }

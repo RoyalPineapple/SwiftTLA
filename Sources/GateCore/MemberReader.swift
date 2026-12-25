@@ -218,6 +218,15 @@ struct Holding {
 
     /// `@Outputs(of: \\Self.name)` methods, by the member's property name.
     var handlers: [String: Gate.OutputHandler.Bound] = [:]
+    /// A process step that awaits an owned member's answer (`let path = try await paths.find(...)`), by the member's
+    /// property name: what the step does with the one output the member says, in place of an `@Outputs(of:)` method.
+    var answers: [String: Answer] = [:]
+
+    struct Answer {
+        let keep: (Expr) throws(Refusal) -> [Stmt]
+        let call: String
+        let span: SourceSpan
+    }
     /// Output methods in declaration order. The dictionary above also contains
     /// inline owned handlers, which have no queue.
     var linkedHandlers: [String] = []
@@ -692,12 +701,17 @@ extension StmtReader {
         let insert = !infix.rightOperand.is(NilLiteralExprSyntax.self)
         var change: (op: Op, operands: [Expr]) = (.dictRemoving, [whole, address])
         if insert {
-            guard let made = infix.rightOperand.as(FunctionCallExprSyntax.self), made.arguments.isEmpty, made.trailingClosure == nil,
+            guard let made = infix.rightOperand.as(FunctionCallExprSyntax.self), made.trailingClosure == nil,
                 made.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text == model, let fresh = copies.fresh
             else { throw expressions.refuse(infix.rightOperand, form) }
+            // Its only arguments are its required links, the same at every insertion (checked where the copies are read).
+            let links = made.arguments.compactMap(Gate.LinkedBinding.init)
+            guard links.count == made.arguments.count, links.count == held.bindings.count,
+                  links.allSatisfy({ held.bindings[$0.label] == "$" + $0.target }) else {
+                throw expressions.refuse(made, made.arguments.isEmpty ? form : "Use the checked service bindings of this copy role.")
+            }
             change = (.dictSetting, [whole, address, fresh])
-            // A copy's process is the state a new copy must not inherit (`CopyLifetime`). An owned copy holds no
-            // linked member, so it makes no calls of its own.
+            // A copy's process is the state a new copy must not inherit (`CopyLifetime`).
             if !held.member.model.processes.isEmpty {
                 let target = "\(name)[\(only.expression.trimmedDescription)]"
                 switch CopyLifetime.before(infix, target: .init(collection: name, key: only.expression)) {
@@ -899,9 +913,12 @@ extension StmtReader {
 
     /// The member's statements as the holder's. An output is kept until the member's step ends,
     /// on each of its paths; then the holder's method takes each one, in order.
-    private func carry(_ body: [Stmt], _ held: Held, _ move: Move, pending: [Stmt], _ scope: inout Scope) throws(Refusal) -> [Stmt] {
+    private func carry(
+        _ body: [Stmt], _ held: Held, _ move: Move, pending: [Stmt], said: Int = 0, _ scope: inout Scope
+    ) throws(Refusal) -> [Stmt] {
         var result: [Stmt] = []
         var pending = pending
+        var said = said
         for (position, statement) in body.enumerated() {
             switch statement {
             case .assertion(let test, let at): result.append(.assertion(test.moved(move), at))
@@ -935,6 +952,18 @@ extension StmtReader {
                         result.append(try LinkedDelivery.enqueue(message, to: held, queue: outbox, at: at))
                         continue
                     }
+                    if let answer = holding.answers[held.name] {
+                        // An awaited member's answer: the process keeps it when the member's step ends.
+                        said += 1
+                        guard said == 1 else {
+                            throw Refusal(message: "`\(answer.call)` says more than one output on a path, so a process can't "
+                                + "await its answer. Say one output on every path.", span: at)
+                        }
+                        let local = scope.bind("memberAnswer", operands[1].type, at: at)
+                        result.append(.local(local, operands[1].moved(move), at))
+                        pending += try answer.keep(.local(local, operands[1].type, at: at))
+                        continue
+                    }
                     let (bound, handler) = try take(operands[1].moved(move), from: held, at: at, &scope)
                     result += bound
                     pending += handler
@@ -954,10 +983,14 @@ extension StmtReader {
             case .branch(let test, let then, let otherwise, let at):
                 // What follows the `if` runs after either arm, and the outputs wait for its end.
                 let rest = Array(body[(position + 1)...])
-                result.append(.branch(test.moved(move), then: try carry(then + rest, held, move, pending: pending, &scope),
-                    else: try carry(otherwise + rest, held, move, pending: pending, &scope), at))
+                result.append(.branch(test.moved(move), then: try carry(then + rest, held, move, pending: pending, said: said, &scope),
+                    else: try carry(otherwise + rest, held, move, pending: pending, said: said, &scope), at))
                 return result
             }
+        }
+        if let answer = holding.answers[held.name], said == 0 {
+            throw Refusal(message: "`\(answer.call)` can end without saying an output, so a process awaiting it would "
+                + "never get an answer. Say one output on every path.", span: answer.span)
         }
         // The outputs run after the member's step; the step rule keeps every refusal ahead of the first write (`StmtReader.lateWhen`).
         return result + pending

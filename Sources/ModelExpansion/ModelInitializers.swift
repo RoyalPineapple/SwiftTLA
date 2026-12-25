@@ -20,11 +20,13 @@ extension ModelExpansion {
         let stored = members.compactMap(Gate.StoredProperty.init)
         // A handwritten init suppresses Swift's memberwise init. A private stored property restricts
         // access to it, and an owned or linked property stores its value in a private backing field.
+        // Swift's memberwise initializer is internal at most, so another module builds a public or package model
+        // only through an initializer the macro writes (`outsideAccess`).
         let needsInitializer = positionType != nil || !authored.isEmpty || stored.contains { field in
             heldNames.contains(field.name) || field.variable.modifiers.contains {
                 $0.detail == nil && ($0.name.tokenKind == .keyword(.private) || $0.name.tokenKind == .keyword(.fileprivate))
             }
-        }
+        } || outsideAccess(model) != nil
         guard needsInitializer || projectsState else { return [] }
 
         var fields: [InitializerField] = []
@@ -72,14 +74,17 @@ extension ModelExpansion {
         }
         guard needsInitializer else { return projection }
 
+        let settings = fields.filter(\.setting)
         func initializer(_ parameters: [InitializerField]) -> DeclSyntax {
             let inputs = parameters.map { "\($0.name.text): \($0.type)" }.joined(separator: ", ")
             let assignments = parameters.map(\.assignment).joined(separator: "\n")
-            return "init(\(raw: inputs)) { \(raw: assignments) }"
+            // The settings-only start is the one another module builds the struct with (`outsideAccess`).
+            let start = links.isEmpty && parameters.map(\.name.text) == settings.map(\.name.text)
+            let access = start ? outsideAccess(model).map { $0 + " " } ?? "" : ""
+            return "\(raw: access)init(\(raw: inputs)) { \(raw: assignments) }"
         }
         // Adding a member initializer suppresses the synthesized start. Keep its settings-only call
         // and let Swift evaluate the authored property defaults there.
-        let settings = fields.filter(\.setting)
         if authored.isEmpty, fields.count != settings.count {
             signatures.insert(settings, at: 0)
         }
@@ -188,5 +193,34 @@ extension ModelExpansion {
         }
         let access = storage.positions.isEmpty ? "" : "private "
         return "\(access)init(\(parameters.joined(separator: ", "))) {\n\(assignments.joined(separator: "\n"))\n}"
+    }
+}
+
+extension ModelExpansion {
+    /// The access of the settings-only initializer another module builds a public or package model with: the struct's,
+    /// or a setting's if that is narrower, so it reaches no further than the author's own declarations. Nil when that
+    /// is internal or less, where Swift's memberwise initializer already reaches every caller the struct does.
+    static func outsideAccess(_ model: StructDeclSyntax) -> String? {
+        let settings = model.memberBlock.members.compactMap(Gate.StoredProperty.init).filter(\.setting)
+        let access = ([model.modifiers] + settings.map(\.variable.modifiers)).map(accessRank).min() ?? 2
+        return access >= accessRank(.keyword(.public)) ? "public" : access == accessRank(.keyword(.package)) ? "package" : nil
+    }
+
+    /// The access a declaration's modifiers give it, ordered from private to public. A setter's own access
+    /// (`private(set)`) does not count: the initializer only reads the getter's.
+    private static func accessRank(_ modifiers: DeclModifierListSyntax) -> Int {
+        modifiers.lazy.filter { $0.detail == nil }.map { accessRank($0.name.tokenKind) }.first { $0 >= 0 }
+            ?? accessRank(.keyword(.internal))
+    }
+
+    private static func accessRank(_ keyword: TokenKind) -> Int {
+        switch keyword {
+        case .keyword(.private): 0
+        case .keyword(.fileprivate): 1
+        case .keyword(.internal): 2
+        case .keyword(.package): 3
+        case .keyword(.public), .keyword(.open): 4
+        default: -1
+        }
     }
 }

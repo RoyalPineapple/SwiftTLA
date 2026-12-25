@@ -1,5 +1,5 @@
 import Testing
-@testable import SwiftTLA
+@_spi(Checking) @testable import SwiftTLA
 @testable import SwiftTLACompiler
 
 struct StructActionConstraintTests {

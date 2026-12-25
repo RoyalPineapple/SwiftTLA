@@ -10,7 +10,7 @@ Every shape is plain Swift a developer could write, so every shape must either w
 Tests/CompositionShapeTests/shapes.json under a known gap. The test fails when a shape changes in
 either direction, so a fix updates the list.
 
-Usage: scripts/composition-shapes.py   (rewrites Tests/CompositionShapeTests/{Shapes,Refused})
+Usage: scripts/composition-shapes.py   (rewrites Tests/CompositionShapeTests/Shapes)
 """
 import json, os, shutil, sys
 
@@ -217,18 +217,19 @@ def shapes():
 # Why a shape does not work yet. Each gap names the cause; see shapes.json.
 def gap(s):
     member = s["p"] + s["i"] + s["k"]
-    if s["kind"] == "AW":
-        return None if member in ("NNN", "PNN") else "awaitedActionOfModelWithMembers"  # generated code fails to type-check
     if s["count"] == "C":
-        if s["mark"] == "O" and (s["i"] != "N" or s["k"] != "N"):
+        if s["mark"] == "O" and (s["i"] != "N" or s["k"] != "N") and member not in ("PNA", "POA"):
             return "copiesThatHoldMembers"            # runtime throws copiesNotBuilt
-        if s["mark"] == "L" and s["i"] != "N":
-            return "gateRefusesCopiesThatHoldMembers" if member in ("NOS", "POS", "POA") else "copiesThatHoldMembers"
+        if s["mark"] == "L" and s["i"] != "N" and member not in ("NOS", "POS", "POA"):
+            return "copiesThatHoldMembers"
+    if s["name"] in ("WL_OC_PNN", "WL_O1_PNA", "WL_O1_PLA", "WL_O1_POA"):
+        return "deliversToABusyMember"           # the system machine delivers while an owned turn can run
     return None
 
-# Shapes whose Swift does not compile: kept as text for the compile-time refusal test.
-def compiles(s):
-    return gap(s) != "awaitedActionOfModelWithMembers"
+# Why the new checker (the composer) cannot take a shape yet, by name; see ComposedShapeTests.swift. Shapes with
+# copies are missing for `copiesNeedIDs` unless listed otherwise.
+COMPOSER_GAPS = {
+}
 
 def copies_key(s):
     """The path `#check(copies:)` names the copies by: `ms`, or `p.ms` for copies the wrapped member holds."""
@@ -249,10 +250,9 @@ def shape_source(s):
         wrap_src(n, inner, "O" if s["kind"] == "WO" else "L", s["count"], M, False)
 
 def main():
-    for sub in ("Shapes", "Refused"):
-        d = os.path.join(OUT, sub)
-        if os.path.exists(d): shutil.rmtree(d)
-        os.makedirs(d)
+    d = os.path.join(OUT, "Shapes")
+    if os.path.exists(d): shutil.rmtree(d)
+    os.makedirs(d)
     all_shapes = list(shapes())
     used = set()
     manifest = []
@@ -261,40 +261,42 @@ def main():
         g = gap(s)
         entry = {"name": s["name"], "member": M, "copies": copies_key(s), "gap": g}
         manifest.append(entry)
-        if compiles(s):
-            used.add(M)
-            open(os.path.join(OUT, "Shapes", s["name"] + ".swift"), "w").write(IMPORTS + shape_source(s))
-        else:
-            q = M.endswith("_Q")
-            base = M[:-2] if q else M
-            member = member_src(base[2], base[3], base[4], q)
-            text = COMMON + "\n" + member.replace("import SwiftTLA\nimport SwiftTLAMacros\n", "") + "\n" + shape_source(s)
-            open(os.path.join(OUT, "Refused", s["name"] + ".swift"), "w").write(text)
+        used.add(M)
+        open(os.path.join(OUT, "Shapes", s["name"] + ".swift"), "w").write(IMPORTS + shape_source(s))
     open(os.path.join(OUT, "Shapes", "Common.swift"), "w").write(COMMON)
     for M in sorted(used):
         q = M.endswith("_Q")
         base = M[:-2] if q else M
         open(os.path.join(OUT, "Shapes", M + ".swift"), "w").write(member_src(base[2], base[3], base[4], q))
     lines = ["// Written by scripts/composition-shapes.py. Do not edit; edit the script and rerun it.", "",
+             "@testable import SwiftTLA", "",
              "/// Every shape whose Swift compiles, with the machine the checker explores and the gap it has, if any.",
              "let compiledShapes: [CompiledShape] = ["]
     for e in manifest:
-        if not os.path.exists(os.path.join(OUT, "Shapes", e["name"] + ".swift")): continue
         args = [f'{e["name"]}.Machine.self', f'"{e["name"]}"']
         if e["copies"]: args.append(f'copies: ["{e["copies"]}": 2]')
         if e["gap"]: args.append(f'gap: .{e["gap"]}')
         lines.append(f'    .init({", ".join(args)}),')
-    lines += ["]", "", "/// Every shape whose Swift the macro refuses: its source is Refused/<name>.swift.",
-              "let refusedShapes: [RefusedShape] = ["]
+    lines += ["]", "", "/// Every shape whose Swift compiles, as the new checker (the composer) explores it, with no system machine.",
+              "let composedShapes: [ComposedCase] = ["]
     for e in manifest:
-        if os.path.exists(os.path.join(OUT, "Refused", e["name"] + ".swift")):
-            lines.append(f'    .init("{e["name"]}", gap: .{e["gap"]}),')
+        n = e["name"]
+        g = COMPOSER_GAPS.get(n)
+        if g == "copiesNeedIDs":
+            lines.append(f'    .init("{n}", gap: .{g}),')
+            continue
+        if e["copies"]:
+            # Copies are named by ids from a pool of two, as the TLC graphs' `#check(copies:)` bound has them.
+            inputs = f'MemberID<{e["member"]}>.pool(2).map {{ {n}.Machine.Action.add(id: $0) }}'
+        else:
+            inputs = "[]" if n.startswith("AW_") else f"[{n}.Machine.Action.ring]"
+        gap_arg = f", gap: .{g}" if g else ""
+        lines.append(f'    .init("{n}"{gap_arg}) {{ ({n}(), {inputs}) }},')
     lines += ["]", ""]
     open(os.path.join(OUT, "ShapeCatalog.swift"), "w").write("\n".join(lines))
     with open(os.path.join(OUT, "shapes.json"), "w") as f:
         json.dump(manifest, f, indent=1)
         f.write("\n")
-    print(f"{len(manifest)} shapes, {sum(1 for s in all_shapes if compiles(s))} compile, "
-          f"{sum(1 for e in manifest if e['gap'] is None)} expected to work")
+    print(f"{len(manifest)} shapes, {sum(1 for e in manifest if e['gap'] is None)} expected to work")
 
 main()

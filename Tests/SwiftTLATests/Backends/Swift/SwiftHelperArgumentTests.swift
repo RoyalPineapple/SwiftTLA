@@ -1,13 +1,14 @@
 import UpstreamParity
 @testable import SwiftTLA
 @testable import SwiftTLACompiler
+import ModelRunSupport
 import Testing
 
 struct SwiftHelperArgumentTests {
     @Test("A skipped helper call remains unevaluated")
     func evaluatesOnlyReachedCalls() throws {
         for action: SwiftHelperArgumentsModel.Action in [.success, .skipped] {
-            var machine = try SwiftHelperArgumentsModel.Machine.makeMachine()
+            var machine = ModelRun(SwiftHelperArgumentsModel())
             try machine.send(action)
             #expect(machine.state.result == 7)
         }
@@ -15,7 +16,7 @@ struct SwiftHelperArgumentTests {
 
     @Test("The rendered helper call guards eager arguments before entering its body")
     func renderedArgumentOrder() throws {
-        let turn = try CheckedTurn(machine: SwiftHelperArgumentsModel.Machine.self, in: "SwiftHelperArgumentFixtures.swift")
+        let turn = try CheckedTurn(model: SwiftHelperArgumentsModel.self, in: "SwiftHelperArgumentFixtures.swift")
         let report = try turn.definition(turn.failure("competingFailures"))
         #expect(report.contains("integerOverflow.addition"))
         #expect(report.contains("divisionByZero"))
@@ -25,7 +26,7 @@ struct SwiftHelperArgumentTests {
 
     @Test("Pinned TLC observes the leftmost failing argument even when the helper ignores it", .enabled(if: pinnedTLCIsInstalled))
     func firstArgumentFailsBeforeTheSecond() throws {
-        let turn = try CheckedTurn(machine: SwiftHelperArgumentsModel.Machine.self, in: "SwiftHelperArgumentFixtures.swift")
+        let turn = try CheckedTurn(model: SwiftHelperArgumentsModel.self, in: "SwiftHelperArgumentFixtures.swift")
         let name = "ArgumentOrderProbe"
         let one = ConfiguredInt64.literal(1)
         let module = #"""

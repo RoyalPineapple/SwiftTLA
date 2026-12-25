@@ -36,6 +36,8 @@ struct Names {
     let claimsDefined: [TLAName]
     /// Each queue's take (`chime_inbox_takes`), which `NoUnacceptedMessage` asks is possible.
     let takes: [TLAName]
+    /// What must hold before each queue's receiver takes a message (`chime_inbox_takes_idle`): its owned members idle.
+    let takesIdle: [TLAName]
     /// Each `@Refinement`: the property TLC checks, the target's module seen through the
     /// mapping, and when the mapping can trap, the invariant that it does not.
     let refinements: [TLAName]
@@ -149,6 +151,7 @@ struct Names {
         groups = try names(model.fairnessGroups.map(\.name))
         actions = try Self.declarations(model.actions.map(\.name), role: .action)
         takes = try names(model.takes.map(\.name))
+        takesIdle = takes.map { TLAName(known: $0.text + "_idle") }
         var wantedHelpers = try Self.declarations(model.helpers.map(\.name), role: .helper)
         let propertyNames = model.claims.map(\.name) + model.temporals.map(\.name) + model.refinements.map(\.name)
         let declarations = [Prelude.names, constants, keys, settings, pools, actions, takes, symmetries, groups, wantedFields, wantedHelpers]
@@ -177,7 +180,8 @@ struct Names {
         var authored: [TLAName] = []
         let declaredLists = [
             Prelude.names, constants, keys, settings, pools, actions, claims, actionsDefined, claimsDefined, temporals,
-            temporalsDefined, takes, refinements, refinementsDefined, groups, symmetries, symmetries.isEmpty ? [] : [TLAName(known: "Permutations")]
+            temporalsDefined, takes, takesIdle, refinements, refinementsDefined, groups, symmetries,
+            symmetries.isEmpty ? [] : [TLAName(known: "Permutations")]
         ]
         for list in declaredLists {
             authored += list

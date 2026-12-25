@@ -38,6 +38,9 @@ public protocol _LinkedModel: Sendable {
     static func _sends(_ input: _Input) -> LinkSlots
     /// The link `said` leaves by, numbered as `LinkSlots` numbers them.
     static func _port(_ said: _Said) -> Int
+    /// The most one call of the action written `name` says to the model's holder, when the holder calls it in place
+    /// on its owned member; nil when not known, which bounds nothing (`_ownedSaid`).
+    static func _mostSaid(byAction name: String) -> Int?
 
     /// What the step in progress emitted, oldest first. Empty between steps: whoever ran the step takes it out
     /// before the next one.
@@ -47,16 +50,31 @@ public protocol _LinkedModel: Sendable {
     mutating func _take(_ turn: _Turn) -> Bool
     /// Takes `input` in place. False: `#when` refused it before any write, and nothing was written.
     mutating func _apply(_ input: _Input) -> Bool
-    /// Whether the model takes an input only once none of its turns can run, as a holder of owned members does: its
-    /// members run to idle between inputs (`SystemMachine.steps`). Whoever runs the model keeps to it, so `_apply`
-    /// does not look: the composer explores no input while a turn of the model can run, and an actor runs a turn
-    /// before it delivers.
-    static var _inputsWaitForIdle: Bool { get }
+    /// Whether the model takes no action while `turn` can run, as a holder of owned members does for its members'
+    /// turns: they run to idle between its actions, as the export's quiet rule says. Its own process's turns hold
+    /// nothing back, and neither does a turn of a model without owned members. Whoever runs the model keeps to it, so
+    /// `_apply` does not look: the composer explores no action while such a turn can run, and an actor runs such a
+    /// turn before it delivers anything.
+    static func _holdsActions(_ turn: _Turn) -> Bool
+    /// Takes `input` in place as a request a caller awaits: the answer, or nil when `#when` refused it before any
+    /// write, and nothing was written. The answer goes back to the caller through the model's outbox, which counts it
+    /// as one more message on port 0.
+    mutating func _answer(_ input: _Input) -> TransitionEffectObservation?
 }
 
 extension _LinkedModel {
-    /// A model takes its inputs between any of its turns unless it says otherwise.
-    @inlinable public static var _inputsWaitForIdle: Bool { false }
+    /// A model takes its actions between any of its turns unless it says otherwise.
+    @inlinable public static func _holdsActions(_ turn: _Turn) -> Bool { false }
+
+    // swiftlint:disable unavailable_function
+    /// A model whose actions return nothing is never awaited: the gate refuses `await` on such an action.
+    public mutating func _answer(_: _Input) -> TransitionEffectObservation? {
+        preconditionFailure("Only an action that returns a value is awaited.")
+    }
+    // swiftlint:enable unavailable_function
+
+    /// A model whose macro counts nothing for its actions.
+    @inlinable public static func _mostSaid(byAction _: String) -> Int? { nil }
 
     /// Gives the model `input` in place, as a holder that runs it delivers a message (`Driver`'s inbox): a refusal,
     /// with nothing written, when the model does not take it now.
@@ -104,4 +122,11 @@ public struct LinkSlots: Sendable, Equatable {
 
     /// The most the step puts on `link`.
     @inlinable public subscript(_ link: Int) -> Int { link < counts.count ? counts[link] : 0 }
+
+    /// The count the macro writes for a link when owned members' outputs answer each other through a chain it can't
+    /// count (`LinkedSendCount.Count.unbounded`). No mailbox has room for it, so a step with it stops the run by name.
+    public static let uncountable = Int(Int32.max)
+
+    /// Whether every link's count is a real one. A holder's count can be a multiple of a member's uncountable one.
+    @inlinable public var counted: Bool { counts.allSatisfy { $0 < Self.uncountable } }
 }

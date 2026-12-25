@@ -3,7 +3,7 @@
 import Darwin
 #endif
 import Foundation
-@testable import SwiftTLA
+@_spi(Checking) @testable import SwiftTLA
 @testable import SwiftTLATesting
 import Testing
 

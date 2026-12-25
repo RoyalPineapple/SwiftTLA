@@ -3,7 +3,7 @@ import SwiftTLACompilerSupport
 import Testing
 import Foundation
 import SwiftTLAMacros
-@testable import SwiftTLA
+@_spi(Checking) @testable import SwiftTLA
 @testable import SwiftTLAModelExpansion
 @testable import SwiftTLACompiler
 

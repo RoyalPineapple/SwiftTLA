@@ -28,7 +28,8 @@ struct ClosedWorld {
     ]
     static let freeWords: Set<String> = ["min", "max", "abs", "assert"]
     /// What Swift writes itself for a value type; a hand-written one may disagree with the mathematics.
-    static let synthesized: Set<String> = ["==", "<", "hash", "hashValue", "allCases", "~="]
+    /// `_rawHashValue(seed:)` is the hash `Set` and `Dictionary` read.
+    static let synthesized: Set<String> = ["==", "<", "hash", "_rawHashValue", "hashValue", "allCases", "~="]
     static let modules: Set<String> = ["SwiftTLA", "SwiftTLATesting", "SwiftTLAMacros", "SwiftTLADeclarations", "SwiftTLAStandardLibraries"]
 
     let file: String
@@ -95,6 +96,11 @@ struct ClosedWorld {
             }
         }
         for item in tree.statements { scan(item.item, inExtension: false) }
+        // Any declaration named `assert` outside a model's own body, in any spelling, can hide the model's `assert`:
+        // the app then calls it while the check reads the model's. A model's own members are judged where it calls them.
+        let hiding = HidingAssert(models: models)
+        hiding.walk(tree)
+        for name in hiding.found { refuse(name, Self.hidingAssertMessage) }
         // `@_implements` lets a member with any name stand in for `==`, `hash(into:)` or `hashValue`, so the
         // fingerprint search would merge states the mathematics tells apart.
         let implements = Implements(viewMode: .sourceAccurate)
@@ -106,6 +112,58 @@ struct ClosedWorld {
 
     static func handWritten(owner: String, member: String, through: String = "") -> String {
         "`\(owner)` has a hand-written `\(member)`\(through); remove it and let Swift synthesize it."
+    }
+
+    static let hidingAssertMessage = "A declaration named `assert` can hide a model's `assert`, which the check then never sees. Rename it."
+
+    /// The names of declarations, bindings and parameters spelled `assert`, outside the models' own bodies.
+    private final class HidingAssert: SyntaxVisitor {
+        let models: Set<SyntaxIdentifier>
+        var found: [TokenSyntax] = []
+        init(models: Set<SyntaxIdentifier>) {
+            self.models = models
+            super.init(viewMode: .sourceAccurate)
+        }
+
+        /// How many model bodies the walk is inside. There a plain `assert` member is judged where the model calls it,
+        /// but a backticked one is not: the call-site rule looks the name up as written.
+        private var inModel = 0
+
+        private func check(_ name: TokenSyntax?) {
+            guard let name, name.identifier?.name == "assert", inModel == 0 || name.text != "assert" else { return }
+            found.append(name)
+        }
+
+        override func visit(_ node: StructDeclSyntax) -> SyntaxVisitorContinueKind {
+            if models.contains(node.id) {
+                inModel += 1
+            } else {
+                check(node.name)
+            }
+            return .visitChildren
+        }
+        override func visitPost(_ node: StructDeclSyntax) {
+            if models.contains(node.id) { inModel -= 1 }
+        }
+        override func visit(_ node: FunctionDeclSyntax) -> SyntaxVisitorContinueKind { check(node.name); return .visitChildren }
+        override func visit(_ node: EnumDeclSyntax) -> SyntaxVisitorContinueKind { check(node.name); return .visitChildren }
+        override func visit(_ node: ClassDeclSyntax) -> SyntaxVisitorContinueKind { check(node.name); return .visitChildren }
+        override func visit(_ node: ActorDeclSyntax) -> SyntaxVisitorContinueKind { check(node.name); return .visitChildren }
+        override func visit(_ node: ProtocolDeclSyntax) -> SyntaxVisitorContinueKind { check(node.name); return .visitChildren }
+        override func visit(_ node: TypeAliasDeclSyntax) -> SyntaxVisitorContinueKind { check(node.name); return .visitChildren }
+        override func visit(_ node: AssociatedTypeDeclSyntax) -> SyntaxVisitorContinueKind { check(node.name); return .visitChildren }
+        override func visit(_ node: EnumCaseElementSyntax) -> SyntaxVisitorContinueKind { check(node.name); return .visitChildren }
+        override func visit(_ node: IdentifierPatternSyntax) -> SyntaxVisitorContinueKind { check(node.identifier); return .visitChildren }
+        override func visit(_ node: FunctionParameterSyntax) -> SyntaxVisitorContinueKind {
+            check(node.secondName ?? node.firstName)
+            return .visitChildren
+        }
+        override func visit(_ node: ClosureShorthandParameterSyntax) -> SyntaxVisitorContinueKind { check(node.name); return .visitChildren }
+        override func visit(_ node: ClosureParameterSyntax) -> SyntaxVisitorContinueKind {
+            check(node.secondName ?? node.firstName)
+            return .visitChildren
+        }
+        override func visit(_ node: GenericParameterSyntax) -> SyntaxVisitorContinueKind { check(node.name); return .visitChildren }
     }
 
     /// Every `@_implements`, in any spelling, with the type it is written in and the requirement it stands for.
@@ -181,7 +239,8 @@ struct ClosedWorld {
         } else if let alias = node.as(TypeAliasDeclSyntax.self) {
             let name = alias.name.text
             if Self.standardTypes.contains(name) || Self.literalTypes.contains(name) {
-                refuse(alias.name, "`typealias \(name)` changes what a standard name means for every model in the module.")
+                refuse(alias.name, "`typealias \(name)` changes what a standard name means for every model in the module: "
+                    + "give the alias a name of its own.")
             }
         } else if let fileImport = node.as(ImportDeclSyntax.self) {
             let name = fileImport.path.trimmedDescription
@@ -206,7 +265,6 @@ struct ClosedWorld {
             }
         } else if let extended = node.as(ExtensionDeclSyntax.self) {
             marks(in: extended.memberBlock.members)
-            assertions(in: extended.memberBlock.members, of: extended.extendedType.trimmedDescription)
             let name = extended.extendedType.trimmedDescription
             let named = extended.extendedType.is(IdentifierTypeSyntax.self) || extended.extendedType.is(MemberTypeSyntax.self)
             if let reached = standard(extended.extendedType) {
@@ -230,9 +288,9 @@ struct ClosedWorld {
             }
             members(of: type.memberBlock, owner: type.name.text)
         } else if let type = node.as(ClassDeclSyntax.self) {
-            members(of: type.memberBlock, owner: type.name.text)
+            members(type.memberBlock.members, owner: type.name.text, identity: false)
         } else if let type = node.as(ActorDeclSyntax.self) {
-            members(of: type.memberBlock, owner: type.name.text)
+            members(type.memberBlock.members, owner: type.name.text, identity: false)
         }
     }
 
@@ -252,41 +310,23 @@ struct ClosedWorld {
     }
 
     /// A value type in a file with models keeps the equality, hashing and case list Swift writes.
-    /// An `assert` declared in an extension, of a model or of a protocol a model conforms to (`ModelDefinition` for
-    /// every model), hides the model's own `assert` wherever it is in the module, and the check never sees that call.
-    private mutating func assertions(in list: MemberBlockItemListSyntax, of owner: String) {
-        for member in list {
-            if let conditional = member.decl.as(IfConfigDeclSyntax.self) {
-                for clause in conditional.clauses {
-                    if case .decls(let inner)? = clause.elements { assertions(in: inner, of: owner) }
-                }
-            } else if let function = member.decl.as(FunctionDeclSyntax.self), function.name.text == "assert" {
-                refuse(function.name, Self.hidingAssert(owner))
-            } else if let variable = member.decl.as(VariableDeclSyntax.self) {
-                for binding in variable.bindings {
-                    guard let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier, name.text == "assert" else { continue }
-                    refuse(name, Self.hidingAssert(owner))
-                }
-            }
-        }
-    }
-
-    static func hidingAssert(_ owner: String) -> String {
-        "An `assert` in an extension of `\(owner)` can hide a model's `assert`, which the check then never sees. Rename it."
-    }
-
     private mutating func members(of block: MemberBlockSyntax, owner: String) { members(block.members, owner: owner) }
 
-    private mutating func members(_ list: MemberBlockItemListSyntax, owner: String) {
+    /// A class or an actor is never a model's state, so its own methods and properties, `==` and hash among them, are
+    /// not read (`identity` false); the types declared in it still are.
+    private mutating func members(_ list: MemberBlockItemListSyntax, owner: String, identity: Bool = true) {
         for member in list {
-            if let conditional = member.decl.as(IfConfigDeclSyntax.self) {
+            if !identity, member.decl.is(FunctionDeclSyntax.self) || member.decl.is(VariableDeclSyntax.self) {
+                continue
+            } else if let conditional = member.decl.as(IfConfigDeclSyntax.self) {
                 for clause in conditional.clauses {
-                    if case .decls(let inner)? = clause.elements { members(inner, owner: owner) }
+                    if case .decls(let inner)? = clause.elements { members(inner, owner: owner, identity: identity) }
                 }
             } else if let function = member.decl.as(FunctionDeclSyntax.self), Self.synthesized.contains(function.name.spelling) {
                 let name = function.name.spelling
                 if ["hash", "=="].contains(name), !Gate.mayDefineIdentity(function) { continue }
-                refuse(function.name, Self.handWritten(owner: owner, member: name == "hash" ? "hash(into:)" : name))
+                let spelled = ["hash": "hash(into:)", "_rawHashValue": "_rawHashValue(seed:)"][name] ?? name
+                refuse(function.name, Self.handWritten(owner: owner, member: spelled))
             } else if let variable = member.decl.as(VariableDeclSyntax.self) {
                 for binding in variable.bindings {
                     guard let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier else { continue }
