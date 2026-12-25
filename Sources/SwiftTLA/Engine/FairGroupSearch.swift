@@ -1994,7 +1994,7 @@ struct FairGroupSearch {
     }
 
     @_documentation(visibility: internal)
-    public var _linkedKey: Swift.AnyHashable {
+    public var _linkedKey: SwiftTLA._LinkedKey {
         Swift.AnyHashable([Swift.AnyHashable(SwiftTLA._HeldKey<OwnMachine>(self)), SwiftTLA._ownedKey(self.`splitter`), SwiftTLA._ownedKey(self.`judge`)])
     }
 
@@ -2081,7 +2081,7 @@ struct FairGroupSearch {
         #else
         let _build = "release"
         #endif
-        return ("3ef5e9d73b93558ab2cf9dab5898c0e83f339c38b157a2f5640fe8190bc39cc7", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("1c37ed517749326a8367b07fe4199e81504cd76e3a3f9008b0bc18d1a669094e", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -1245,7 +1245,7 @@ package struct ExactExplorationVerdict {
 
     public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
 
-    public typealias _Said = Never
+    public typealias _Said = SwiftTLA._NoOutput
 
     public static var _strong: SwiftTLA.TLAValue.BooleanLiteralType {
         false
@@ -1305,16 +1305,16 @@ package struct ExactExplorationVerdict {
         Machine._heldApply(_input, on: &self)
     }
 
-    public var _linkedKey: Swift.AnyHashable {
-        Swift.AnyHashable(SwiftTLA._HeldKey<Machine>(self))
+    public var _linkedKey: SwiftTLA._LinkedKey {
+        SwiftTLA._LinkedKey(SwiftTLA._HeldKey<Machine>(self))
     }
 
     public var _linkedFormal: SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Machine.self, self))
     }
 
-    public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable {
-        Swift.AnyHashable(_input)
+    public static func _linkedKey(_ _input: _Input) -> SwiftTLA._LinkedKey {
+        SwiftTLA._LinkedKey(_input)
     }
 
     public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
@@ -1339,10 +1339,47 @@ package struct ExactExplorationVerdict {
         _action
     }
 
-    public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
+    public static func _linkedOutput(_ _said: _Said) -> SwiftTLA._NoOutput? {
     }
 
-    public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
+    public static func _linkedOutputFormal(_ _output: SwiftTLA._NoOutput) -> SwiftTLA.TLAValue {
+    }
+
+    package init(projected: Bool, fingerprints: Bool, exhaustiveStarts: Bool, configuredStarts: Bool, startsMatch: Bool, exhausted: Bool, excluded: Bool, traversalDependent: Bool, traversalAvailable: Bool, missingProperties: Bool, unknownProperties: Bool, needsDeadlock: Bool, deadlockSelected: Bool, deadlockDefinite: Bool) {
+        self.projected = projected
+        self.fingerprints = fingerprints
+        self.exhaustiveStarts = exhaustiveStarts
+        self.configuredStarts = configuredStarts
+        self.startsMatch = startsMatch
+        self.exhausted = exhausted
+        self.excluded = excluded
+        self.traversalDependent = traversalDependent
+        self.traversalAvailable = traversalAvailable
+        self.missingProperties = missingProperties
+        self.unknownProperties = unknownProperties
+        self.needsDeadlock = needsDeadlock
+        self.deadlockSelected = deadlockSelected
+        self.deadlockDefinite = deadlockDefinite
+    }
+
+    init(projected: Bool, fingerprints: Bool, exhaustiveStarts: Bool, configuredStarts: Bool, startsMatch: Bool, exhausted: Bool, excluded: Bool, traversalDependent: Bool, traversalAvailable: Bool, missingProperties: Bool, unknownProperties: Bool, needsDeadlock: Bool, deadlockSelected: Bool, deadlockDefinite: Bool, limit: Limit, applies: Bool, finished: Bool) {
+        self.projected = projected
+        self.fingerprints = fingerprints
+        self.exhaustiveStarts = exhaustiveStarts
+        self.configuredStarts = configuredStarts
+        self.startsMatch = startsMatch
+        self.exhausted = exhausted
+        self.excluded = excluded
+        self.traversalDependent = traversalDependent
+        self.traversalAvailable = traversalAvailable
+        self.missingProperties = missingProperties
+        self.unknownProperties = unknownProperties
+        self.needsDeadlock = needsDeadlock
+        self.deadlockSelected = deadlockSelected
+        self.deadlockDefinite = deadlockDefinite
+        self.limit = limit
+        self.applies = applies
+        self.finished = finished
     }
 
     static func _swiftTLAProject<_Source, _Result, _Storage>(
@@ -1364,7 +1401,7 @@ package struct ExactExplorationVerdict {
         #else
         let _build = "release"
         #endif
-        return ("25d5b6fa0f16d9ab6ad5bbd526d8f24fe2c7f324afb8af47e7ad594b71ef3090", _build, [])
+        return ("1dd767bbf769a57e9d2533f039cfeffb526907aed8962b493a96e53e13b31845", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

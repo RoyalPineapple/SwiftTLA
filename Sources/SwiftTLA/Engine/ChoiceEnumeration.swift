@@ -1407,7 +1407,7 @@ package struct ChoiceEnumeration {
 
     public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
 
-    public typealias _Said = Never
+    public typealias _Said = SwiftTLA._NoOutput
 
     public static var _strong: SwiftTLA.TLAValue.BooleanLiteralType {
         false
@@ -1472,16 +1472,16 @@ package struct ChoiceEnumeration {
         Machine._heldApply(_input, on: &self)
     }
 
-    public var _linkedKey: Swift.AnyHashable {
-        Swift.AnyHashable(SwiftTLA._HeldKey<Machine>(self))
+    public var _linkedKey: SwiftTLA._LinkedKey {
+        SwiftTLA._LinkedKey(SwiftTLA._HeldKey<Machine>(self))
     }
 
     public var _linkedFormal: SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Machine.self, self))
     }
 
-    public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable {
-        Swift.AnyHashable(_input)
+    public static func _linkedKey(_ _input: _Input) -> SwiftTLA._LinkedKey {
+        SwiftTLA._LinkedKey(_input)
     }
 
     public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
@@ -1506,10 +1506,10 @@ package struct ChoiceEnumeration {
         _action
     }
 
-    public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
+    public static func _linkedOutput(_ _said: _Said) -> SwiftTLA._NoOutput? {
     }
 
-    public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
+    public static func _linkedOutputFormal(_ _output: SwiftTLA._NoOutput) -> SwiftTLA.TLAValue {
     }
 
     init(offered: [Int], first: [Int], script: [Int], taken: [Int], sizes: [Int], orderCount: Int, orderNodes: [Int], node: Int, ended: [Int], phase: Phase) {
@@ -1544,7 +1544,7 @@ package struct ChoiceEnumeration {
         #else
         let _build = "release"
         #endif
-        return ("8019638aaf9920c3b063ece5fcef1bbbdc23fb228b46b0ea1c6d3351c1ace9e5", _build, [])
+        return ("b1bf38b6e56035ee8a12113a870b3c3ad36780ed1003c701a6ca5dc58327b75f", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

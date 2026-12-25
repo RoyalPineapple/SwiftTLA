@@ -2071,7 +2071,7 @@ package struct ReplayControl {
 
     public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
 
-    public typealias _Said = Never
+    public typealias _Said = SwiftTLA._NoOutput
 
     public static var _strong: SwiftTLA.TLAValue.BooleanLiteralType {
         false
@@ -2146,16 +2146,16 @@ package struct ReplayControl {
         Machine._heldApply(_input, on: &self)
     }
 
-    public var _linkedKey: Swift.AnyHashable {
-        Swift.AnyHashable(SwiftTLA._HeldKey<Machine>(self))
+    public var _linkedKey: SwiftTLA._LinkedKey {
+        SwiftTLA._LinkedKey(SwiftTLA._HeldKey<Machine>(self))
     }
 
     public var _linkedFormal: SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Machine.self, self))
     }
 
-    public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable {
-        Swift.AnyHashable(_input)
+    public static func _linkedKey(_ _input: _Input) -> SwiftTLA._LinkedKey {
+        SwiftTLA._LinkedKey(_input)
     }
 
     public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
@@ -2180,10 +2180,32 @@ package struct ReplayControl {
         _action
     }
 
-    public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
+    public static func _linkedOutput(_ _said: _Said) -> SwiftTLA._NoOutput? {
     }
 
-    public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
+    public static func _linkedOutputFormal(_ _output: SwiftTLA._NoOutput) -> SwiftTLA.TLAValue {
+    }
+
+    package init(traceCount: Int) {
+        self.traceCount = traceCount
+    }
+
+    init(traceCount: Int, phase: Phase, verdict: Verdict, step: Int, dispatched: Int, matched: Int, shapesAccepted: Int, branchesAccepted: Int, configurationsAccepted: Int, observedAction: Bool, observedBranchEvidence: Bool, observedBranchMatch: Bool, observedDispatch: Bool, observedConfiguration: Bool, observedSnapshot: Bool) {
+        self.traceCount = traceCount
+        self.phase = phase
+        self.verdict = verdict
+        self.step = step
+        self.dispatched = dispatched
+        self.matched = matched
+        self.shapesAccepted = shapesAccepted
+        self.branchesAccepted = branchesAccepted
+        self.configurationsAccepted = configurationsAccepted
+        self.observedAction = observedAction
+        self.observedBranchEvidence = observedBranchEvidence
+        self.observedBranchMatch = observedBranchMatch
+        self.observedDispatch = observedDispatch
+        self.observedConfiguration = observedConfiguration
+        self.observedSnapshot = observedSnapshot
     }
 
     static func _swiftTLAProject<_Source, _Result, _Storage>(
@@ -2205,7 +2227,7 @@ package struct ReplayControl {
         #else
         let _build = "release"
         #endif
-        return ("15dae74cafec9a9108ff4388f2a9d21185a8c314a000e98ed6d58f949ca7c925", _build, [])
+        return ("58163aaf1033327c50f2362370041f7136c7e04cac53391e056208245876bbfd", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

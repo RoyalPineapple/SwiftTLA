@@ -2170,7 +2170,7 @@ package struct TemporalPolicy {
 
     public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
 
-    public typealias _Said = Never
+    public typealias _Said = SwiftTLA._NoOutput
 
     public static var _strong: SwiftTLA.TLAValue.BooleanLiteralType {
         false
@@ -2230,16 +2230,16 @@ package struct TemporalPolicy {
         Machine._heldApply(_input, on: &self)
     }
 
-    public var _linkedKey: Swift.AnyHashable {
-        Swift.AnyHashable(SwiftTLA._HeldKey<Machine>(self))
+    public var _linkedKey: SwiftTLA._LinkedKey {
+        SwiftTLA._LinkedKey(SwiftTLA._HeldKey<Machine>(self))
     }
 
     public var _linkedFormal: SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Machine.self, self))
     }
 
-    public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable {
-        Swift.AnyHashable(_input)
+    public static func _linkedKey(_ _input: _Input) -> SwiftTLA._LinkedKey {
+        SwiftTLA._LinkedKey(_input)
     }
 
     public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
@@ -2264,10 +2264,50 @@ package struct TemporalPolicy {
         _action
     }
 
-    public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
+    public static func _linkedOutput(_ _said: _Said) -> SwiftTLA._NoOutput? {
     }
 
-    public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
+    public static func _linkedOutputFormal(_ _output: SwiftTLA._NoOutput) -> SwiftTLA.TLAValue {
+    }
+
+    package init(kind: Kind, safetyPrefixes: Bool, fairnessAvailable: Bool, complete: Bool, initialsValid: Bool, topologyValid: Bool, actionsValid: Bool, previous: Status, child: Status, hasBehavior: Bool, hasWitness: Bool, rootsExist: Bool, fairnessEmpty: Bool) {
+        self.kind = kind
+        self.safetyPrefixes = safetyPrefixes
+        self.fairnessAvailable = fairnessAvailable
+        self.complete = complete
+        self.initialsValid = initialsValid
+        self.topologyValid = topologyValid
+        self.actionsValid = actionsValid
+        self.previous = previous
+        self.child = child
+        self.hasBehavior = hasBehavior
+        self.hasWitness = hasWitness
+        self.rootsExist = rootsExist
+        self.fairnessEmpty = fairnessEmpty
+    }
+
+    init(kind: Kind, safetyPrefixes: Bool, fairnessAvailable: Bool, complete: Bool, initialsValid: Bool, topologyValid: Bool, actionsValid: Bool, previous: Status, child: Status, hasBehavior: Bool, hasWitness: Bool, rootsExist: Bool, fairnessEmpty: Bool, plan: Plan, failure: GraphFailure, selection: Selection, shape: LassoShape, nonviolating: Status, result: Status, behaviorRequest: BehaviorRequest, finished: Bool) {
+        self.kind = kind
+        self.safetyPrefixes = safetyPrefixes
+        self.fairnessAvailable = fairnessAvailable
+        self.complete = complete
+        self.initialsValid = initialsValid
+        self.topologyValid = topologyValid
+        self.actionsValid = actionsValid
+        self.previous = previous
+        self.child = child
+        self.hasBehavior = hasBehavior
+        self.hasWitness = hasWitness
+        self.rootsExist = rootsExist
+        self.fairnessEmpty = fairnessEmpty
+        self.plan = plan
+        self.failure = failure
+        self.selection = selection
+        self.shape = shape
+        self.nonviolating = nonviolating
+        self.result = result
+        self.behaviorRequest = behaviorRequest
+        self.finished = finished
     }
 
     static func _swiftTLAProject<_Source, _Result, _Storage>(
@@ -2289,7 +2329,7 @@ package struct TemporalPolicy {
         #else
         let _build = "release"
         #endif
-        return ("0bd3e6c030dcc3f172f9f4ac7b878fd7b9b54c17550377a60cac8f1d3d9c8c1a", _build, [])
+        return ("c3e3b4d3bbb8b108a2d008b2f475e5ebf53e73d10df327db89accf008039c6d6", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

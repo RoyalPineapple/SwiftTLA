@@ -1689,6 +1689,45 @@ package struct AdmissionPolicy {
         0
     }
 
+    package init(usesView: Bool, actionPermitted: Bool, stateAdmitted: Bool, knownIdentity: Bool, redirected: Bool, failed: Bool, reached: Bool, stopOnViolation: Bool, stopOnReachability: Bool, generated: Bool, word64: Bool, requestedExact: Bool) {
+        self.usesView = usesView
+        self.actionPermitted = actionPermitted
+        self.stateAdmitted = stateAdmitted
+        self.knownIdentity = knownIdentity
+        self.redirected = redirected
+        self.failed = failed
+        self.reached = reached
+        self.stopOnViolation = stopOnViolation
+        self.stopOnReachability = stopOnReachability
+        self.generated = generated
+        self.word64 = word64
+        self.requestedExact = requestedExact
+    }
+
+    init(usesView: Bool, actionPermitted: Bool, stateAdmitted: Bool, knownIdentity: Bool, redirected: Bool, failed: Bool, reached: Bool, stopOnViolation: Bool, stopOnReachability: Bool, generated: Bool, word64: Bool, requestedExact: Bool, viewFirst: Bool, checkInitial: Bool, beforeIdentity: BeforeIdentity, afterIdentity: AfterIdentity, claims: [Claim], finding: Finding, sampled: Sampled, fingerprint: Bool, finished: Bool) {
+        self.usesView = usesView
+        self.actionPermitted = actionPermitted
+        self.stateAdmitted = stateAdmitted
+        self.knownIdentity = knownIdentity
+        self.redirected = redirected
+        self.failed = failed
+        self.reached = reached
+        self.stopOnViolation = stopOnViolation
+        self.stopOnReachability = stopOnReachability
+        self.generated = generated
+        self.word64 = word64
+        self.requestedExact = requestedExact
+        self.viewFirst = viewFirst
+        self.checkInitial = checkInitial
+        self.beforeIdentity = beforeIdentity
+        self.afterIdentity = afterIdentity
+        self.claims = claims
+        self.finding = finding
+        self.sampled = sampled
+        self.fingerprint = fingerprint
+        self.finished = finished
+    }
+
     static func _swiftTLAProject<_Source, _Result, _Storage>(
         _ _carry: (_Source) -> _Storage, usesView _field0: (()) throws -> Bool, actionPermitted _field1: (()) throws -> Bool, stateAdmitted _field2: (()) throws -> Bool, knownIdentity _field3: (()) throws -> Bool, redirected _field4: (()) throws -> Bool, failed _field5: (()) throws -> Bool, reached _field6: (()) throws -> Bool, stopOnViolation _field7: (()) throws -> Bool, stopOnReachability _field8: (()) throws -> Bool, generated _field9: (()) throws -> Bool, word64 _field10: (()) throws -> Bool, requestedExact _field11: (()) throws -> Bool, viewFirst _field12: @escaping (_Source) throws -> Bool, checkInitial _field13: @escaping (_Source) throws -> Bool, beforeIdentity _field14: @escaping (_Source) throws -> BeforeIdentity, afterIdentity _field15: @escaping (_Source) throws -> AfterIdentity, claims _field16: @escaping (_Source) throws -> [Claim], finding _field17: @escaping (_Source) throws -> Finding, sampled _field18: @escaping (_Source) throws -> Sampled, fingerprint _field19: @escaping (_Source) throws -> Bool, finished _field20: @escaping (_Source) throws -> Bool,
         _ check: ([Machine], (_Source) throws -> Machine) throws -> _Result
@@ -1708,7 +1747,7 @@ package struct AdmissionPolicy {
         #else
         let _build = "release"
         #endif
-        return ("d04acc1dcef9426e19bfc3f983141d6501cb48df8e0f5dbbbb759ca9febf7af0", _build, [])
+        return ("83056ad365c7dd783b4d3920f5c41e38d312e689f45cb4175a36f9b05a590100", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

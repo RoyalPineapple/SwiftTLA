@@ -1405,7 +1405,7 @@ struct Scheduler {
 
     public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
 
-    public typealias _Said = Never
+    public typealias _Said = SwiftTLA._NoOutput
 
     public static var _strong: SwiftTLA.TLAValue.BooleanLiteralType {
         false
@@ -1480,16 +1480,16 @@ struct Scheduler {
         Machine._heldApply(_input, on: &self)
     }
 
-    public var _linkedKey: Swift.AnyHashable {
-        Swift.AnyHashable(SwiftTLA._HeldKey<Machine>(self))
+    public var _linkedKey: SwiftTLA._LinkedKey {
+        SwiftTLA._LinkedKey(SwiftTLA._HeldKey<Machine>(self))
     }
 
     public var _linkedFormal: SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Machine.self, self))
     }
 
-    public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable {
-        Swift.AnyHashable(_input)
+    public static func _linkedKey(_ _input: _Input) -> SwiftTLA._LinkedKey {
+        SwiftTLA._LinkedKey(_input)
     }
 
     public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
@@ -1514,10 +1514,10 @@ struct Scheduler {
         _action
     }
 
-    public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
+    public static func _linkedOutput(_ _said: _Said) -> SwiftTLA._NoOutput? {
     }
 
-    public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
+    public static func _linkedOutputFormal(_ _output: SwiftTLA._NoOutput) -> SwiftTLA.TLAValue {
     }
 
     init(count: Int, order: [Int], present: Set<Int>, ready: Set<Int>, ran: SwiftTLA.TLAValue.IntegerLiteralType, overtaken: [Int]) {
@@ -1580,7 +1580,7 @@ struct Scheduler {
         #else
         let _build = "release"
         #endif
-        return ("1e4bc5b6c06c57162737bea37c4725f7efff5997cd7f56cb02c08307b7ea7796", _build, [])
+        return ("eeb41f0a14618778a70340549f8649bdb47260ad564b44ef45396ed9464d667b", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

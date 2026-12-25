@@ -2139,7 +2139,7 @@ struct ClaimReview {
     }
 
     @_documentation(visibility: internal)
-    public var _linkedKey: Swift.AnyHashable {
+    public var _linkedKey: SwiftTLA._LinkedKey {
         Swift.AnyHashable([Swift.AnyHashable(SwiftTLA._HeldKey<OwnMachine>(self)), SwiftTLA._ownedKey(self.`inspection`), SwiftTLA._ownedKey(self.`resolution`)])
     }
 
@@ -2275,7 +2275,7 @@ struct ClaimReview {
         #else
         let _build = "release"
         #endif
-        return ("69c6599430ab5ef0243b8ab6e0cccf8544e48bd3707dd069a48b611f0f13c81e", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self, ClaimResolution.self])
+        return ("3fbc8dda249b5e2af67cd433d863cf4a87af32f25a8fa6ad9c9a7f7423c14970", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self, ClaimResolution.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

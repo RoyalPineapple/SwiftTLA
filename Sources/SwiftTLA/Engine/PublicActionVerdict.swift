@@ -1309,7 +1309,7 @@ package struct PublicActionVerdict {
 
     public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
 
-    public typealias _Said = Never
+    public typealias _Said = SwiftTLA._NoOutput
 
     public static var _strong: SwiftTLA.TLAValue.BooleanLiteralType {
         false
@@ -1369,16 +1369,16 @@ package struct PublicActionVerdict {
         Machine._heldApply(_input, on: &self)
     }
 
-    public var _linkedKey: Swift.AnyHashable {
-        Swift.AnyHashable(SwiftTLA._HeldKey<Machine>(self))
+    public var _linkedKey: SwiftTLA._LinkedKey {
+        SwiftTLA._LinkedKey(SwiftTLA._HeldKey<Machine>(self))
     }
 
     public var _linkedFormal: SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Machine.self, self))
     }
 
-    public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable {
-        Swift.AnyHashable(_input)
+    public static func _linkedKey(_ _input: _Input) -> SwiftTLA._LinkedKey {
+        SwiftTLA._LinkedKey(_input)
     }
 
     public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
@@ -1403,10 +1403,22 @@ package struct PublicActionVerdict {
         _action
     }
 
-    public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
+    public static func _linkedOutput(_ _said: _Said) -> SwiftTLA._NoOutput? {
     }
 
-    public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
+    public static func _linkedOutputFormal(_ _output: SwiftTLA._NoOutput) -> SwiftTLA.TLAValue {
+    }
+
+    package init() {
+    }
+
+    init(expectedKind: Kind, observedKind: Kind, payloadMatches: Bool, snapshotUnchanged: Bool, evaluated: Bool, verdict: Verdict) {
+        self.expectedKind = expectedKind
+        self.observedKind = observedKind
+        self.payloadMatches = payloadMatches
+        self.snapshotUnchanged = snapshotUnchanged
+        self.evaluated = evaluated
+        self.verdict = verdict
     }
 
     static func _swiftTLAProject<_Source, _Result, _Storage>(
@@ -1428,7 +1440,7 @@ package struct PublicActionVerdict {
         #else
         let _build = "release"
         #endif
-        return ("c2dd1cc1206f343bb1b45370ff163459852fdb86f7dd9af81f8310e1dca1a8be", _build, [])
+        return ("0b68db7d1d762eb31e20bae432f88261e1b3404697dadde6a66f3e0fdf38db6d", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

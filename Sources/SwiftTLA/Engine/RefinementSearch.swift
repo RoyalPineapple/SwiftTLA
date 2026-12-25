@@ -2534,7 +2534,7 @@ package struct RefinementSearch {
 
     public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
 
-    public typealias _Said = Never
+    public typealias _Said = SwiftTLA._NoOutput
 
     public static var _strong: SwiftTLA.TLAValue.BooleanLiteralType {
         false
@@ -2614,16 +2614,16 @@ package struct RefinementSearch {
         Machine._heldApply(_input, on: &self)
     }
 
-    public var _linkedKey: Swift.AnyHashable {
-        Swift.AnyHashable(SwiftTLA._HeldKey<Machine>(self))
+    public var _linkedKey: SwiftTLA._LinkedKey {
+        SwiftTLA._LinkedKey(SwiftTLA._HeldKey<Machine>(self))
     }
 
     public var _linkedFormal: SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Machine.self, self))
     }
 
-    public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable {
-        Swift.AnyHashable(_input)
+    public static func _linkedKey(_ _input: _Input) -> SwiftTLA._LinkedKey {
+        SwiftTLA._LinkedKey(_input)
     }
 
     public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
@@ -2648,10 +2648,42 @@ package struct RefinementSearch {
         _action
     }
 
-    public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
+    public static func _linkedOutput(_ _said: _Said) -> SwiftTLA._NoOutput? {
     }
 
-    public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
+    public static func _linkedOutputFormal(_ _output: SwiftTLA._NoOutput) -> SwiftTLA.TLAValue {
+    }
+
+    package init(initialAllowed: [Bool], offsets: [Int], targets: [Int], projections: [Int], fairnessCount: Int, scope: Scope, fairnessUnavailable: Bool) {
+        self.initialAllowed = initialAllowed
+        self.offsets = offsets
+        self.targets = targets
+        self.projections = projections
+        self.fairnessCount = fairnessCount
+        self.scope = scope
+        self.fairnessUnavailable = fairnessUnavailable
+    }
+
+    init(initialAllowed: [Bool], offsets: [Int], targets: [Int], projections: [Int], fairnessCount: Int, scope: Scope, fairnessUnavailable: Bool, phase: Phase, verdict: Verdict, initial: Int, source: Int, edge: Int, condition: Int, approvedEdges: Int, approvedConditions: Int, approvedProbes: Int, rejectedEdge: Int, rejectedCondition: Int, behaviorAnswer: Int) {
+        self.initialAllowed = initialAllowed
+        self.offsets = offsets
+        self.targets = targets
+        self.projections = projections
+        self.fairnessCount = fairnessCount
+        self.scope = scope
+        self.fairnessUnavailable = fairnessUnavailable
+        self.phase = phase
+        self.verdict = verdict
+        self.initial = initial
+        self.source = source
+        self.edge = edge
+        self.condition = condition
+        self.approvedEdges = approvedEdges
+        self.approvedConditions = approvedConditions
+        self.approvedProbes = approvedProbes
+        self.rejectedEdge = rejectedEdge
+        self.rejectedCondition = rejectedCondition
+        self.behaviorAnswer = behaviorAnswer
     }
 
     static func _swiftTLAProject<_Source, _Result, _Storage>(
@@ -2673,7 +2705,7 @@ package struct RefinementSearch {
         #else
         let _build = "release"
         #endif
-        return ("47fa8708165b91fda3e433eb6b8f951053eaa60120d3daebb8a5a7c0645f85d7", _build, [])
+        return ("9d25f3e6eb33b85c195c44d65676424f5f2c21d0435b0add193029180df6bba2", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
