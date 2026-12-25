@@ -664,6 +664,18 @@ public enum _LinkedFormal {
         formal = .record(TLARecord(record.fields + [TLARecord.Field(role, member._linkedFormal)]))
     }
 
+    /// Adds owned copies' states to their holder's record under `role`: a function from each copy's id to its state, as
+    /// the export writes a dictionary of copies (an empty one is the empty function, `<<>>`).
+    public static func owned<Member: _LinkedComposable>(
+        _ copies: [MemberID<Member>: Member], role: String, in formal: inout TLAValue
+    ) {
+        guard case .record(let record) = formal else { preconditionFailure("A model's state is a record.") }
+        let value: TLAValue = copies.isEmpty
+            ? .tuple([])
+            : .function(Dictionary(uniqueKeysWithValues: copies.map { ($0.key.tlaValue, $0.value._linkedFormal) }))
+        formal = .record(TLARecord(record.fields + [TLARecord.Field(role, value)]))
+    }
+
     /// An owned member the composer cannot read yet: never composed (`_LinkWiring.owned`).
     public static func owned<Member>(_: Member, role _: String, in _: inout TLAValue) {}
 
