@@ -37,7 +37,8 @@ enum Spread {
                                      run: ReachabilityGraph.search(machines, maximumStates: budget)))
                         switch report.outcome {
                         case .exhausted(let graph): todayVerdict = "holds \(graph.stateCount)"
-                        case .counterexample: todayVerdict = "broken"
+                        case .counterexample(let example):
+                            todayVerdict = example.violations.contains(.deadlock) ? "deadlock" : "broken"
                         case .incomplete: todayVerdict = "undecided"
                         }
                     })

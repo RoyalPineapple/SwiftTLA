@@ -449,7 +449,7 @@ struct ComposedRun<Machine: StateMachine> {
 }
 
 /// What a check found, in words both checkers can fill in. Counts are compared only when the search finished.
-private struct Finding: Equatable {
+struct Finding: Equatable {
     var kind: String
     var states = 0
     var edges = 0
@@ -470,7 +470,7 @@ private struct Finding: Equatable {
     }
 }
 
-private func todaysCheck<Machine: StateMachine>(_ machines: [Machine], checking: ModelChecks<Machine.Property>,
+func todaysCheck<Machine: StateMachine>(_ machines: [Machine], checking: ModelChecks<Machine.Property>,
                                                 budget: Int) throws -> Finding {
     let start = Date()
     let report = try CheckReport(initial: machines, checking: checking, maximumStates: budget, behavior: .specification,
