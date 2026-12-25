@@ -36,6 +36,9 @@ public protocol LiveMachine: StateMachine {
     /// without running anything.
     @_documentation(visibility: internal)
     static func _isInput(_ action: Action) -> Bool
+    /// The error a send of `action`, which is not an input, throws.
+    @_documentation(visibility: internal)
+    static func _notAnInput(_ action: Action) -> any Error
     /// The inside steps that each `@Linked` member's actor takes, one set for each linked member at any depth: the
     /// messages arriving at its door and its own inside steps. A `MachineActor` leaves them to those actors; a `send` on
     /// a value takes them in its run.
@@ -235,7 +238,7 @@ struct MachineRun<Machine: LiveMachine> {
         var step: Taken?
         // An action that is a step inside the model is refused before anything runs, so a refused send changes nothing.
         if let input, !Machine._isInput(input) {
-            throw GeneratedMachineError.noMatchingSuccessor(reason: "\(input) is a step inside the model, not an input")
+            throw Machine._notAnInput(input)
         }
         // A model that runs on its own struct (`_runOnModel`) takes the whole run there: a single model, and a holder
         // of `@Owned` members. A run without a picker, as the checker runs its engine models, stops there before a
@@ -311,6 +314,11 @@ extension LiveMachine {
     /// A model whose every action is an input.
     @_documentation(visibility: internal)
     public static func _isInput(_: Action) -> Bool { true }
+
+    @_documentation(visibility: internal)
+    public static func _notAnInput(_ action: Action) -> any Error {
+        GeneratedMachineError.noMatchingSuccessor(reason: "\(action) is a step inside the model, not an input")
+    }
 
     /// A model without `@Linked` members: its own actor takes every inside step.
     @_documentation(visibility: internal)

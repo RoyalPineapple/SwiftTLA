@@ -26,7 +26,9 @@ struct LateRefusalCaseTests {
         ("ThreeDown", "#when(open)", inOutputs),
         // Two member calls in a row; the second refuses through a helper (G26) or a nested member (G27).
         ("G26", "try b.bump()", atCall),
-        ("G27", "try mid.bump()", atCall)
+        ("G27", "try mid.bump()", atCall),
+        // The review of the app entry points: a holder writes, then its member's action refuses once the member ticked.
+        ("Clock2", "try k.reset()", atCall)
     ])
     func aRefusalAfterAWriteIsACompileError(file: String, line: String, message: String) throws {
         let source = try String(contentsOf: Self.cases.appendingPathComponent(file + ".swift"), encoding: .utf8)
