@@ -133,6 +133,8 @@ struct ComposedRun<Machine: StateMachine> {
     typealias Output = SwiftTLA.Checker.Machine.Output
     var stored: [Machine] = []
     var ids: [AnyHashable: Int] = [:]
+    /// The same, by snapshot, when there is no view: a typed key skips AnyHashable's boxing and dynamic compare.
+    var snapshotIDs: [Machine.Snapshot: Int] = [:]
     var levels: [Int] = []
     var edges = 0
     var sends = 0
@@ -326,7 +328,8 @@ struct ComposedRun<Machine: StateMachine> {
             case .checkConstraint: try send(.constraint(holds: try current!.satisfiesStateConstraint()))
             case .lookUpIdentity:
                 // A view can make the arrival the same state as one stored with a different snapshot: it moved.
-                let seen = ids[try identity(current!, atLevel: level)] ?? 0
+                let seen = identify == nil ? snapshotIDs[current!.snapshot] ?? 0
+                    : ids[try identity(current!, atLevel: level)] ?? 0
                 try send(.identity(seen: seen, moved: seen > 0 && stored[seen - 1].snapshot != current!.snapshot))
             case .probeTemporal, .temporal:
                 // An arrival the graph will not keep: its `always` parts are checked here, at the state and on the move.
@@ -457,7 +460,11 @@ struct ComposedRun<Machine: StateMachine> {
             case .admitted(let id):
                 let state = id.number
                 stored.append(current!)
-                ids[try identity(current!, atLevel: level)] = state
+                if identify == nil {
+                    snapshotIDs[current!.snapshot] = state
+                } else {
+                    ids[try identity(current!, atLevel: level)] = state
+                }
                 levels.append(level)
                 if expanding > 0 {
                     edges += 1
