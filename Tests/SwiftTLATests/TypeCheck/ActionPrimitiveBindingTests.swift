@@ -18,30 +18,19 @@ struct ActionPrimitiveBindingTests {
                 .replacingOccurrences(of: "try #when(count == 0)\n        count += 1\n    }\n}\n\n@TLAModel\nstruct Labelled",
                     with: "\(statement)\n        count += 1\n    }\n}\n\n@TLAModel\nstruct Labelled")
         }
+        // The module gate refuses both, at the call, when the model builds.
         func refusals(_ source: String) -> [String] {
             Gate.check(source: source, file: "Shadow.swift").diagnostics.map(\.message)
-        }
-        func macroRefusals(_ source: String) throws -> [String] {
-            let declaration = try #require(Parser.parse(source: source).statements.compactMap { $0.item.as(StructDeclSyntax.self) }
-                .first { $0.name.text == "QualifiedRequirementModel" })
-            let attribute = try #require(declaration.attributes.first?.as(AttributeSyntax.self))
-            let context = BasicMacroExpansionContext()
-            let members = try MacroExpansionHost.ModelMacro.expansion(of: attribute, providingMembersOf: declaration,
-                conformingTo: [], in: context)
-            #expect(members.isEmpty)
-            return context.diagnostics.map(\.message)
         }
         // `Swift.assert` is left out of release builds, so the check could not see it: the model writes `assert`.
         let qualified = swapped("Swift.assert(count == 0)")
         try #require(qualified.contains("Swift.assert(count == 0)"))
         let written = "Write `assert(condition)`: the model's `assert` is the one the check sees."
         #expect(refusals(qualified).contains { $0.contains(written) })
-        #expect(try macroRefusals(qualified).contains { $0.contains(written) })
         // A method named `assert` would hide the model's own.
         let shadowed = swapped("assert(count == 0)", helper: "assert")
         let rename = "The model declares its own `assert`, which hides the model's `assert`. Rename that method."
         #expect(refusals(shadowed).contains { $0.contains(rename) })
-        #expect(try macroRefusals(shadowed).contains { $0.contains(rename) })
     }
 
     @Test func ordinaryAndQualifiedGuardsReachTheSameState() throws {
