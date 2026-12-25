@@ -91,10 +91,9 @@ public enum _OwnedHolding<Spec: SystemSpecification> {
 /// reads from the struct (`SwiftBackend.ownedKey`, `ownedFormal`).
 extension _OwnedHolding {
     /// A turn's name, as the export writes it: the role of the member that takes it, then the member's own name for
-    /// the turn, `own` (`_ownedTurnName`), and a copy's id. A holder of links that takes its member's turn
-    /// (`member`) names it by that turn.
+    /// the turn, `own` (`_ownedTurnName`), and a copy's id.
     public static func name(_ turn: _OwnedTurn, _ own: String) -> String {
-        Spec.members[turn.box].role + "_" + (turn.member?.description ?? own) + (turn.copy.map { "(\($0))" } ?? "")
+        Spec.members[turn.box].role + "_" + own + (turn.copy.map { "(\($0))" } ?? "")
     }
 }
 
@@ -353,6 +352,15 @@ where Member._Turn == Int {
 public func _ownedTurnName<Member: _LinkedComposable>(_: Member.Type, _ turn: _OwnedTurn) -> String
 where Member._Turn == _OwnedTurn {
     Member._linkedName(turn.inner.first ?? turn)
+}
+
+/// A member that holds links: the holder takes the member's own turn (`_OwnedTurn.member`), named as the member names
+/// it.
+@_documentation(visibility: internal)
+@inlinable
+public func _ownedTurnName<Member: _LinkedComposable>(_: Member.Type, _ turn: _OwnedTurn) -> String {
+    guard let member = turn.member else { return String(turn.turn) }
+    return _memberTurnName(member, of: Member.self)
 }
 
 /// A member whose turns the holder lists by number alone.
