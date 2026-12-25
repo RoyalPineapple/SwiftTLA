@@ -418,7 +418,7 @@ struct ClaimInspection {
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.phase, right.phase, ClaimInspection.Machine._nativeFormalVisit6)
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), left.probe, right.probe, ClaimInspection.Machine._nativeFormalVisit1)
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), left.reached, right.reached, ClaimInspection.Machine._nativeFormalVisit1)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), left._swiftTLAOutputs._said.map(type(of: left._swiftTLAOutputs)._observation), right._swiftTLAOutputs._said.map(type(of: right._swiftTLAOutputs)._observation), {
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), SwiftTLA._heldOutputs(left._swiftTLAOutputs), SwiftTLA._heldOutputs(right._swiftTLAOutputs), {
                     try $1.projected(.tuple(try $0.map {
                                 try $0.formalValue
                             }))
@@ -1434,7 +1434,7 @@ struct ClaimInspection {
         #else
         let _build = "release"
         #endif
-        return ("2408ce0a7e0bbe31dacd89dd9c933ac806f4b1009a68e7b161913b18f9fef64c", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("7d2f89bfbe11607c64bc90395a692424055736eaaa003741c937109c0b2706e4", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

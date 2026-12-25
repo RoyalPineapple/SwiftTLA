@@ -398,7 +398,7 @@ struct GroupJudge {
         @_documentation(visibility: internal)
         public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
             _ left: GroupJudge, _ right: GroupJudge, into visitor: inout Visitor) throws {
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left._swiftTLAOutputs._said.map(type(of: left._swiftTLAOutputs)._observation), right._swiftTLAOutputs._said.map(type(of: right._swiftTLAOutputs)._observation), {
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), SwiftTLA._heldOutputs(left._swiftTLAOutputs), SwiftTLA._heldOutputs(right._swiftTLAOutputs), {
                     try $1.projected(.tuple(try $0.map {
                                 try $0.formalValue
                             }))
@@ -1106,7 +1106,7 @@ struct GroupJudge {
         #else
         let _build = "release"
         #endif
-        return ("f34f6db0a1e69c1c9c845c7677836c60d5f46feea76dabdda4d5a678b64a6990", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("c13749f3f17089b968302a180b8ecd4015a0f4755cec0cd60170daa10c694418", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

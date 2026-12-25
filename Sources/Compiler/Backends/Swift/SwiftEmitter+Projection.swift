@@ -88,7 +88,7 @@ extension SwiftEmitter {
             if let field = stateMemberNames[id] { return try nativeStateValue(id, from: "\(model).\(field)") }
             if id == counter { return "Self._authoredLocation(\(model)._swiftTLAPosition)" }
             return self.model.effectsType == nil ? "[SwiftTLA.TransitionEffectObservation]()"
-                : "\(model)._swiftTLAOutputs._said.map(type(of: \(model)._swiftTLAOutputs)._observation)"
+                : "SwiftTLA._heldOutputs(\(model)._swiftTLAOutputs)"
         }
         let order = fields.indices.sorted { fields[$0].formalName.utf8.lexicographicallyPrecedes(fields[$1].formalName.utf8) }
         let visits = try order.map { index in

@@ -311,7 +311,7 @@ struct ClaimResolution {
         public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
             _ left: ClaimResolution, _ right: ClaimResolution, into visitor: inout Visitor) throws {
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), left.pending, right.pending, ClaimResolution.Machine._nativeFormalVisit0)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), left._swiftTLAOutputs._said.map(type(of: left._swiftTLAOutputs)._observation), right._swiftTLAOutputs._said.map(type(of: right._swiftTLAOutputs)._observation), {
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), SwiftTLA._heldOutputs(left._swiftTLAOutputs), SwiftTLA._heldOutputs(right._swiftTLAOutputs), {
                     try $1.projected(.tuple(try $0.map {
                                 try $0.formalValue
                             }))
@@ -1052,7 +1052,7 @@ struct ClaimResolution {
         #else
         let _build = "release"
         #endif
-        return ("9a16ed99a82c2a27ca08f0ca0292c9ba786b603731a347b2aa4ecdd50a8f5841", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("3522b11db7de201185415ee4e0e42abd8454c1ee01287cbc800f5286a22a4450", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

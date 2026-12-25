@@ -685,7 +685,7 @@ struct TarjanSplitter {
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), left.path, right.path, TarjanSplitter.Machine._nativeFormalVisit7)
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 15), Self._authoredLocation(left._swiftTLAPosition), Self._authoredLocation(right._swiftTLAPosition), TarjanSplitter.Machine._nativeFormalVisit14)
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), left.reached, right.reached, TarjanSplitter.Machine._nativeFormalVisit4)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 14), left._swiftTLAOutputs._said.map(type(of: left._swiftTLAOutputs)._observation), right._swiftTLAOutputs._said.map(type(of: right._swiftTLAOutputs)._observation), {
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 14), SwiftTLA._heldOutputs(left._swiftTLAOutputs), SwiftTLA._heldOutputs(right._swiftTLAOutputs), {
                     try $1.projected(.tuple(try $0.map {
                                 try $0.formalValue
                             }))
@@ -2184,7 +2184,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("35d544cea8c89358dd4e340199efcb2a8b879c8dc32bcd3b564a9cba1b0a5f47", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("7e1a0d6e34cf788e7f71b28b7f4ff9f026f5d56e5c104e66d857a56ee22682f8", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

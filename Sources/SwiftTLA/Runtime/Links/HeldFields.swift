@@ -99,3 +99,11 @@ public func _heldFormal<Fields: _HeldFields>(_: Fields.Type, _ model: Fields.Hel
     try Fields._heldFields(model, model, into: &export)
     return try export.sink.projection()
 }
+
+/// What a model said in its last step, as its state holds it (`_HeldFields`'s outputs field). Here, the `map` is the
+/// array's own: in a model's extension the name could also mean the model language's `map`.
+@_documentation(visibility: internal)
+@inlinable
+public func _heldOutputs<Outputs: _OutputBinding>(_ outputs: Outputs) -> [TransitionEffectObservation] {
+    outputs._said.map(Outputs._observation)
+}
