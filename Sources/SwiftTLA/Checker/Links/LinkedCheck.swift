@@ -7,8 +7,6 @@
 /// what the composer can answer today: invariants, `@Reachable` claims over a finished search, constraints, action
 /// constraints, assumptions and stops. A temporal claim is left undecided (`temporalNotJudged`).
 package struct LinkedCheck {
-    typealias Verdict = Checker.Machine.Output
-
     /// How a check ended, in the words of its report.
     package enum Ending: Equatable, Sendable {
         /// The search finished, and nothing it judges failed.
@@ -30,26 +28,14 @@ package struct LinkedCheck {
     private(set) var states: [LinkedState] = []
     private var numbers: [LinkedState: Int] = [:]
 
-    /// How the Checker ended: `.holds`, `.broken`, `.deadlock`, `.undecided` (the state limit), or `.noInitialStates`
-    /// when an `@Assumption` fails at the start.
-    private(set) var verdict: Verdict?
-
     /// How the check ended.
-    package var ending: Ending {
-        switch verdict {
-        case .holds: .holds
-        case .broken: .broken
-        case .deadlock: .stopped
-        case .undecided: .stateLimit
-        case .noInitialStates: .assumptionFails
-        default: .checkerBug
-        }
-    }
+    package private(set) var ending: Ending = .checkerBug
+
     package private(set) var starts: Set<Int> = []
     package private(set) var edges: [(from: Int, to: Int)] = []
-    /// The states of the finding's trace, numbered as `states` numbers them; for a broken claim, the arrival that
-    /// broke it is the last.
-    package private(set) var trace: [Int] = []
+    /// The states of the finding's trace, from a start; for a broken claim, the arrival that broke it is the last.
+    private(set) var traceStates: [LinkedState] = []
+    package var traceLength: Int { traceStates.count }
     /// The claims broken at the arrival the Checker stopped at, by where their model sits: `Holder.lamp.neverLit`.
     package private(set) var broken: [String] = []
 
@@ -62,24 +48,38 @@ package struct LinkedCheck {
     init(_ composition: LinkedComposition, maximumStates: Int) throws {
         self.composition = composition
         guard assumptionsHold() else {
-            verdict = .noInitialStates
+            ending = .assumptionFails
             return
         }
-        var checker = try Checker.Machine.makeMachine(configuration: .init(budget: maximumStates))
-        var pending: [Verdict] = []
+        let invariants = composition.claims.filter { $0.kind == .invariant }
+        // Temporal claims and goals are judged outside the Checker for now (`temporalNotJudged`, `reached`).
+        var checker = try Checker.Machine.makeMachine(configuration: .init(
+            budget: maximumStates, goals: 0, invariants: invariants.count, usesView: false, frozenFields: 0,
+            shorterStops: false, temporalClaims: 0))
+        var pending: [Checker.Machine.Output] = []
         var arrivals: [LinkedState] = []
         var current: LinkedState?
         var expanding = 0
+        // The arrival whose invariants were asked last, and the ones it broke; each finding's, in order.
+        var lastArrival: LinkedState?
+        var lastBroken: [String] = []
+        var findingArrivals: [LinkedState] = []
+        var findingClaims: [[String]] = []
+        var findingTraces: [Int: [LinkedState]] = [:]
+        var stopTraces: [Int: [LinkedState]] = [:]
+        var findings: Findings?
         func send(_ action: Checker.Machine.Action) throws { pending += try checker.send(action) }
         func next() throws {
             guard !arrivals.isEmpty else {
                 current = nil
-                try send(expanding == 0 ? .initialsDone : .expanded(stopped: isStopped(expanding)))
+                guard expanding > 0 else { return try send(.initialsDone) }
+                // A state with a move is never stopped; without one, it is stopped while some process can't finish.
+                try send(.expanded(stoppedWithMoves: false, stoppedWithout: !composition.finished(states[expanding - 1])))
                 return
             }
             current = arrivals.removeFirst()
             let permitted = expanding == 0 || composition.allows(from: states[expanding - 1], to: current!)
-            try send(.arrive(frozen: false, permitted: permitted))
+            try send(.arrive(changed: FieldSet(members: []), containsGoal: FieldSet(members: []), permitted: permitted))
         }
         func reached(_ number: Int) {
             if expanding == 0 { starts.insert(number) } else { edges.append((expanding, number)) }
@@ -101,12 +101,24 @@ package struct LinkedCheck {
                 try send(.constraint(holds: holds))
             case .lookUpIdentity: try send(.identity(seen: numbers[current!] ?? 0, moved: false))
             case .probeTemporal, .temporal: try send(.probed)
-            case .reachability: try send(.observedGoal(found: false))
+            case .reachability: try send(.observedGoals(found: GoalSet(members: [])))
             case .invariants:
-                let broken = composition.claims
-                    .filter { $0.kind == .invariant && !composition.holds($0, in: current!) }.map(\.name)
-                if !broken.isEmpty { self.broken = broken }
-                try send(.safety(violation: !broken.isEmpty))
+                let held = invariants.map { composition.holds($0, in: current!) }
+                lastArrival = current
+                lastBroken = zip(invariants, held).filter { !$0.1 }.map(\.0.name)
+                try send(.safety(broken: InvariantSet(members: held.map { !$0 })))
+            case .found:
+                findingArrivals.append(lastArrival!)
+                findingClaims.append(lastBroken)
+            case .findings(let found):
+                findings = found
+                for number in 1..<found.sources.count + 1 where found.sources[number - 1] == 0 {
+                    findingTraces[number] = [findingArrivals[number - 1]]
+                }
+            case .finding(let number, let path):
+                findingTraces[number] = path.path.map { states[$0 - 1] } + [findingArrivals[number - 1]]
+            case .stopped(let at, let path):
+                stopTraces[at.number] = path.path.map { states[$0 - 1] }
             case .admitted(let id):
                 states.append(current!)
                 numbers[current!] = states.count
@@ -119,16 +131,23 @@ package struct LinkedCheck {
             case .skipped: try next()
             case .confirm(let from, let to):
                 try send(.stepped(taken: steps(of: from.number).contains { $0.to == states[to.number - 1] }))
-            case .broken(let found):
-                verdict = output
-                // The Checker's trace ends at the state before the arrival that broke the claim: add the arrival.
-                states.append(current!)
-                trace = found.path + [states.count]
-            case .goal(let found), .deadlock(let found):
-                verdict = output
-                trace = found.path
-            case .holds, .undecided, .noInitialStates, .checkerBug:
-                verdict = output
+            case .fairness:
+                try send(.promised(fairness: Fairness(strong: [], takes: [], enabled: [])))
+            case .temporalClaim, .temporalVerdict: break
+            case .verdict(.broken, _):
+                guard let findings else { break }
+                if findings.lead == 0 {
+                    ending = .stopped
+                    traceStates = stopTraces[findings.leadStop] ?? []
+                } else {
+                    ending = .broken
+                    traceStates = findingTraces[findings.lead] ?? []
+                    broken = findingClaims[findings.lead - 1]
+                }
+            case .verdict(.holds, _): ending = .holds
+            case .verdict(.undecided, _): ending = .stateLimit
+            case .noInitialStates: ending = .assumptionFails
+            case .checkerBug: ending = .checkerBug
             }
         }
     }
@@ -164,14 +183,14 @@ package struct LinkedCheck {
             .map(\.name)
     }
 
-    /// The state as the export writes it, field by field.
-    package func fields(_ state: Int) -> [(name: String, value: String)] {
-        composition.formal(states[state - 1]).fields.map { ($0.name, "\($0.value)") }
-    }
-
-    /// The name of the step from one state to the next, as the export writes it.
-    package func move(from: Int, to: Int) -> String {
-        steps(of: from).first { $0.to == states[to - 1] }?.step ?? "?"
+    /// The trace's states, each field as the export writes it, with the name of the step into it (none for the start).
+    package var traceSteps: [(step: String?, fields: [(name: String, value: String)])] {
+        traceStates.indices.map { index in
+            var refused: [Int] = []
+            let step = index == 0 ? nil : composition.successors(of: traceStates[index - 1], refused: &refused)
+                .first { $0.to == traceStates[index] }?.step ?? "?"
+            return (step, composition.formal(traceStates[index]).fields.map { ($0.name, "\($0.value)") })
+        }
     }
 
     /// The state, as the export writes it.

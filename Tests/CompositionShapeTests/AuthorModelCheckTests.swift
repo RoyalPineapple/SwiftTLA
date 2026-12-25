@@ -80,12 +80,12 @@ struct AuthorModelCheckTests {
         let today = try compiledShapes.first { $0.name == shape.name }.map { try $0.graph(nil) }
         let tlc = try ShapeFiles.golden(shape.name).map(ShapeGraph.init(held:))
         let line = """
-            \(shape.name): verdict \(run.verdict.map { "\($0)" } ?? "none"); Checker \(found.states.count) states \
+            \(shape.name): verdict \(run.ending); Checker \(found.states.count) states \
             \(found.edgeCount) edges; composer \(explored.states.count) states \(Set(explored.edges.map { "\($0.from)>\($0.to)" }).count) edges; \
             today \(today.map { "\($0.states.count) states \($0.edgeCount) edges" } ?? "-"); \
             TLC \(tlc.map { "\($0.states.count) states \($0.edgeCount) edges" } ?? "-")
             """
-        #expect(run.verdict == .holds, "\(line)")
+        #expect(run.ending == .holds, "\(line)")
         #expect(found.states.count == explored.states.count, "\(line)")
         if let tlc { #expect(found.isIsomorphic(to: tlc), "\(line)") }
         if let today { #expect(found.isIsomorphic(to: today), "\(line)") }
@@ -125,12 +125,12 @@ struct AuthorModelCheckTests {
         let composition = try #require(twin.composition(), "\(twin.name): a member the composer can't read")
         let run = try LinkedCheck(composition, maximumStates: 100_000)
         let today = try twin.todaysTrace()
-        let line = "\(twin.name): Checker \(run.verdict.map { "\($0)" } ?? "none"), broken \(run.broken), " +
-            "trace \(run.trace.count); today trace \(today)"
-        guard case .broken = run.verdict else { Issue.record("\(line)"); return }
+        let line = "\(twin.name): Checker \(run.ending), broken \(run.broken), " +
+            "trace \(run.traceLength); today trace \(today)"
+        guard run.ending == .broken else { Issue.record("\(line)"); return }
         #expect(run.broken == ["\(twin.name).\(twin.claim)"], "\(line)")
         // Both traces end at the arrival that broke the claim.
-        #expect(run.trace.count == today, "\(line)")
+        #expect(run.traceLength == today, "\(line)")
     }
 
     @Test("A shape with a member the composer can't read is not composed", arguments: unread)

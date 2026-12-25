@@ -58,11 +58,10 @@ func composedReport(_ check: LinkedCheck, model: String, maximumStates: Int) thr
             claims[name] = finished ? .held : .undetermined
         }
     }
-    let trace = check.trace.isEmpty ? nil : CheckReport.Trace(steps: check.trace.indices.map { index in
-        let state = check.trace[index]
-        return CheckReport.Step(action: index == 0 ? nil : check.move(from: check.trace[index - 1], to: state),
-                                arguments: [:], state: Dictionary(check.fields(state).map { ($0.name, $0.value) },
-                                                                  uniquingKeysWith: { first, _ in first }))
+    let steps = check.traceSteps
+    let trace = steps.isEmpty ? nil : CheckReport.Trace(steps: steps.map { step in
+        CheckReport.Step(action: step.step, arguments: [:],
+                         state: Dictionary(step.fields.map { ($0.name, $0.value) }, uniquingKeysWith: { first, _ in first }))
     })
     var report = CheckReport(
         model: model, outcome: outcome, claims: claims, claimsLeftOut: [], constraintsApplied:
