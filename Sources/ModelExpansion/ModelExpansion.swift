@@ -269,7 +269,8 @@ extension ModelExpansion {
                 // Blanking the members preserves offsets but creates a new syntax tree.
                 let ownContext = RecoveredExpansionContext(base: context, original: declaration, reparsed: own.view)
                 return try compiledMembers(model: own.view, declaration: declaration,
-                    includeSurface: includeSurface, ownPart: true, system: system, checked: checked?.forOwnPart(own.view, memberSteps: own.memberSteps), in: ownContext) { model in
+                    includeSurface: includeSurface, ownPart: true, system: system,
+                    checked: checked?.forOwnPart(own.view, memberSteps: own.memberSteps), in: ownContext) { model in
                     try linkedStorage(system) + holdsNoServiceCalls(system)
                         + SwiftBackend.systemMembers(system, host: host, model: checked?.model, own: model, sites: sites)
                         + serviceInterfaces(system, for: checked?.witnessServices ?? [])
@@ -283,7 +284,9 @@ extension ModelExpansion {
             in: context) { compiled in
             // The one model protocol's members, when the extension macro gives the conformance for the same answer.
             let linked = checked.flatMap { singleLinkedMembers(of: declaration, checked: $0) }?.map { DeclSyntax(stringLiteral: $0) }
-            return try SwiftBackend.members(for: compiled) + (linked ?? [])
+            // A holder that owns the model counts its actions' outputs, whether or not the model is a `_LinkedModel`.
+            let counts = linked == nil ? (checked.map { mostOutputs(of: declaration, checked: $0) } ?? []) : []
+            return try SwiftBackend.members(for: compiled) + (linked ?? []) + counts.map { DeclSyntax(stringLiteral: $0) }
         }
     }
 
@@ -703,6 +706,24 @@ extension ModelExpansion {
     /// (`Stmt.mostMessages`), so the checker and the actors wait for the same room. An action's answer to an awaiting
     /// caller is not composed yet: a holder that awaits one is not a `_LinkedComposable`, so the composer never reads
     /// it here. Nil for a model with more than one process.
+    /// The most outputs each action of a model without members makes, for a holder that calls it on this model as its
+    /// owned member (`LinkedSendCount`): each output goes to the holder's method, inside the same step.
+    static func mostOutputs(of model: some DeclGroupSyntax, checked _: Gate.DeclarationResult) -> [String] {
+        // Counted from the source as a holder counts its own (`LinkedSendCount`), so a model the gate reads only with
+        // the rest of its module still has its counts.
+        guard !Gate.hasMembers(model), let model = model.as(StructDeclSyntax.self) else { return [] }
+        let count = LinkedSendCount(links: [], in: model)
+        return model.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }
+            .filter { function in
+                function.attributes.contains { $0.as(AttributeSyntax.self)?.attributeName.trimmedDescription == "Action" }
+            }
+            .map { action -> String in
+                let name = String(action.name.text.filter { $0 != "`" })
+                let most = count.most(in: action)[0].description
+                return "public static var _swiftTLAMostOutputs_\(name): SwiftTLA.TLAValue.IntegerLiteralType { \(most) }"
+            }
+    }
+
     static func singleLinkedMembers(of model: some DeclGroupSyntax, checked: Gate.DeclarationResult) -> [String]? {
         // A refinement target's machine is no system member (`MacroCompilation.isSystemMember`): it has no `_held*`.
         guard !Gate.hasMembers(model), !ModelSourceCompiler.isParameterlessRefinementTarget(model), checked.loadsFromStruct,
@@ -721,11 +742,7 @@ extension ModelExpansion {
         // A model that takes no input has no `Action` to send it: nothing can be linked to it.
         guard !inputs.isEmpty else { return nil }
         let inputSends = inputs.map { "if case .`\($0.name.unescapedSwift)` = _input { return SwiftTLA.LinkSlots([\(most($0))]) }" }
-        // The most outputs each action makes, for a holder that calls it on this model as its owned member
-        // (`LinkedSendCount`): each output goes to the holder's method, inside the same step.
-        let mostOutputs = inputs.map { input in
-            "public static var _swiftTLAMostOutputs_\(input.name.unescapedSwift): SwiftTLA.TLAValue.IntegerLiteralType { \(most(input)) }"
-        }
+        let mostOutputs = Self.mostOutputs(of: model, checked: checked)
         let saidByAction = inputs.map { "case \(String(reflecting: $0.name.unescapedSwift)): \(most($0))" }
         let turnSends = turns.enumerated().map { "case \($0.offset + 1): SwiftTLA.LinkSlots([\(most($0.element))])" }
         let turnNames = turns.enumerated().map { turn in

@@ -1097,7 +1097,8 @@ package struct LinkedPartition {
                 return false
             }
             let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
-            guard let _next = try? _step.member._systemModel() else {
+            guard let _next = try? _step.member._systemModel()
+            else {
                 return false
             }
             for _request in _step.requests {
@@ -1348,7 +1349,7 @@ package struct LinkedPartition {
     }
 
     public static var _swiftTLAMostOutputs_classify: SwiftTLA.TLAValue.IntegerLiteralType {
-        1
+        0
     }
 
     public static var _swiftTLAMostOutputs_finishRound: SwiftTLA.TLAValue.IntegerLiteralType {
@@ -1486,7 +1487,7 @@ package struct LinkedPartition {
         #else
         let _build = "release"
         #endif
-        return ("0f4dd6c39e50885f3294954d8c259757f4e3028bdc4a7fcf388bec33779b49e0", _build, [])
+        return ("f0812a646a4034eb3c1b409c6d855ad9311c81b004221e6154b0ab17749d4f67", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

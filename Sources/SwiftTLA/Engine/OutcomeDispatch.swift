@@ -1321,7 +1321,8 @@ package struct OutcomeDispatch {
                 return false
             }
             let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
-            guard let _next = try? _step.member._systemModel() else {
+            guard let _next = try? _step.member._systemModel()
+            else {
                 return false
             }
             for _request in _step.requests {
@@ -1489,7 +1490,7 @@ package struct OutcomeDispatch {
     }
 
     public static var _swiftTLAMostOutputs_visit: SwiftTLA.TLAValue.IntegerLiteralType {
-        1
+        0
     }
 
     public static var _swiftTLAMostOutputs_finish: SwiftTLA.TLAValue.IntegerLiteralType {
@@ -1624,7 +1625,7 @@ package struct OutcomeDispatch {
         #else
         let _build = "release"
         #endif
-        return ("f2e9e06a7e5cc89d8d7bc6540cc9496671aa5e3c9085f7da4ea61b05b3e18dee", _build, [])
+        return ("66370f4d9a844055aee41b6b399dd4bb9a58f443c45bbca2461fd530e1f8ee32", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
