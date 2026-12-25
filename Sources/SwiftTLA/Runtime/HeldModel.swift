@@ -39,7 +39,9 @@ struct _ModelRun<Model: _LinkedModel, Machine: LiveMachine> {
 
     /// Whether no turn of the model can run now: each is tried on a copy.
     func isQuiet(_ turns: [Model._Turn]) -> Bool {
-        !turns.contains { turn in
+        // A turn tried on a copy reads a reply under no turn's number, so taking another turn never uses it up.
+        ServiceCalls.current?.reading(0)
+        return !turns.contains { turn in
             var copy = model
             return copy._take(turn)
         }
