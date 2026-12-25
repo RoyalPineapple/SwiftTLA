@@ -259,9 +259,6 @@ public struct _LinkWiring<Holder: _LinkedComposable> {
         unread.append(role)
     }
 
-    // TEMPORARY-REGEN-STUB: the engine before regeneration declares owned members without `access`.
-    public mutating func owned<Member>(_: Member, role _: String) {}
-
     /// A given link to a member the composer cannot read yet.
     public mutating func given<Member, Action>(
         role: String, to _: Member.Type, carries: @escaping (Holder._Said) -> Action?,

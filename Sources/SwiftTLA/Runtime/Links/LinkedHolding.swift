@@ -78,7 +78,7 @@ public struct _MemberTurn: Equatable, Sendable, CustomStringConvertible {
 @_documentation(visibility: internal)
 @inlinable
 public func _memberTurns<Member: _LinkedModel, E: Error>(_ member: Member, _ visit: (_MemberTurn) throws(E) -> Void) throws(E) {
-    try member._turns { (turn) throws(E) in try visit(_MemberTurn(turn)) }
+    try member._turns { turn throws(E) in try visit(_MemberTurn(turn)) }
 }
 
 /// A member that is no `_LinkedModel` (one that holds linked copies, say) has no turns its holder can take: the composer

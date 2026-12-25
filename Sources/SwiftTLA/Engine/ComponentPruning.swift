@@ -1477,7 +1477,8 @@ package struct ComponentPruning {
                 return false
             }
             let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
-            guard let _next = try? _step.member._systemModel() else {
+            guard let _next = try? _step.member._systemModel()
+            else {
                 return false
             }
             for _request in _step.requests {
@@ -1636,7 +1637,7 @@ package struct ComponentPruning {
     }
 
     public static var _swiftTLAMostOutputs_partitioned: SwiftTLA.TLAValue.IntegerLiteralType {
-        4
+        0
     }
 
     public static var _swiftTLAMostOutputs_advance: SwiftTLA.TLAValue.IntegerLiteralType {
@@ -1811,7 +1812,7 @@ package struct ComponentPruning {
         #else
         let _build = "release"
         #endif
-        return ("7f47dbb6daf358ef68c3ea38645f123c436dd3db751d135a9b322062185385e8", _build, [])
+        return ("049ff666aa4b5cc4744d9a290dd7ec706c45b12459f8fc3021144c84484a69b1", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
