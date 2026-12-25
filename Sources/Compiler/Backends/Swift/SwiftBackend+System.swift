@@ -52,7 +52,7 @@ extension SwiftBackend {
         }
         // A step that uses a member runs only in place, on the whole struct: every turn of such a model must, or its
         // run would stop where a turn cannot be taken.
-        if system.own?.memberSteps.isEmpty == false, let stuck = SwiftEmitter(model: try own.ownPart()).turnsNotInPlace().first {
+        if system.own?.memberSteps.isEmpty == false, let stuck = SwiftEmitter(model: try own.ownPart(owning: system.members.filter { !$0.isLinked }.map(\.handle))).turnsNotInPlace().first {
             throw SourceParseDiagnostic(message: "The process of a model whose steps use a member runs each turn on the "
                 + "model's struct, and the turn of '\(stuck)' cannot run that way yet, such as a turn that takes a value "
                 + "an earlier turn kept or that follows a branch on a step's answer. Such a model cannot be built yet.",
