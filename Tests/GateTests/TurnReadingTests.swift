@@ -295,6 +295,47 @@ struct TurnReadingTests {
         #expect(!checked.inPlaceSteps.contains("enter"))
     }
 
+    @Test("The own part of a holder with its own process reads which of its steps run in place from its view")
+    func ownPartWithAProcessRunsInPlace() throws {
+        let source = """
+            @TLAModel struct Desk {
+                @Outputs enum Output: Hashable, Sendable { case done }
+                private(set) var rung = false
+                @Linked var bell: Bell
+                @Action mutating func ring() throws {
+                    try $bell.send(.ring)
+                    rung = true
+                }
+                @Process private static func run() async throws { try await finish() }
+                @Step private mutating func finish() throws {
+                    try #when(rung)
+                    outputs.done()
+                }
+            }
+            """
+        // The own part's view, as `WiredSystemSyntax` writes it: no member, and an action that reaches one is empty.
+        let view = """
+            @TLAModel struct Desk {
+                @Outputs enum Output: Hashable, Sendable { case done }
+                private(set) var rung = false
+                @Action mutating func ring() throws {}
+                @Process private static func run() async throws { try await finish() }
+                @Step private mutating func finish() throws {
+                    try #when(rung)
+                    outputs.done()
+                }
+            }
+            """
+        func parsed(_ text: String) throws -> StructDeclSyntax {
+            try #require(Parser.parse(source: text).statements.first?.item.as(StructDeclSyntax.self))
+        }
+        let own = try #require(try Gate.check(declaration: parsed(source)).forOwnPart(parsed(view)))
+        #expect(own.inPlaceSteps.contains("finish"))
+        #expect(own.inPlaceSteps.contains("ring"))
+        // `finish` writes nothing but its output: a turn of it that stayed put would compare what it said.
+        #expect(own.writtenFields["finish"] == [])
+    }
+
     @Test("The copy of a step with a raw identifier keeps its backticks")
     func rawIdentifierCopy() throws {
         let source = """

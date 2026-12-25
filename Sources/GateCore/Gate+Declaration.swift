@@ -14,6 +14,8 @@ extension Gate {
         /// `model` could not be read for that reason alone. Only the shape of its steps is used: `inPlaceSteps` and
         /// `stillSteps`. The module gate, which sees every file, checks the real model.
         package var shapeModel: Model?
+        /// `shapeModel` is a whole read, with no placeholder: an own part's view (`forOwnPart`). Its writes are exact.
+        package var shapeIsWhole = false
 
         /// A method without a resolved body must keep the machine's rollback copy.
         /// If a method is reached in several contexts, all of them must be safe.
@@ -102,7 +104,7 @@ extension Gate {
         /// fields keep their values and it said nothing, so a run that takes it in place compares them and counts what it
         /// said (`stillSteps` need no comparison).
         package var writtenFields: [String: Set<String>] {
-            guard let model else { return [:] }
+            guard let model = model ?? (shapeIsWhole ? shapeModel : nil) else { return [:] }
             let methods = Dictionary(grouping: model.actions, by: { $0.name.unescapedSwift })
             let requests = Set(model.fields.indices.filter { model.fields[$0].storage == .effects }.map(FieldID.init))
             func writes(_ body: [Stmt]) -> Set<FieldID>? {
@@ -170,6 +172,11 @@ extension Gate {
                 stepResults: stepResults, implicitSteps: implicitSteps, assertionMethods: assertionMethods, linkedCalls: linkedCalls,
                 diagnostics: diagnostics, unresolved: unresolved, undeclared: undeclared)
             own.serviceSteps = serviceSteps
+            // Which steps run in place is read from the view's own methods: an action that reaches a member reads as
+            // empty there, and the whole model decides whether it picks (`WiredSystemSyntax.System.Own`).
+            let read = Gate.check(declaration: view)
+            own.shapeModel = read.model ?? read.shapeModel
+            own.shapeIsWhole = read.model != nil
             return own
         }
     }
