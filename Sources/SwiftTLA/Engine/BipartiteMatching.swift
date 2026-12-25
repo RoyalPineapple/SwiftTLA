@@ -1289,6 +1289,10 @@ struct BipartiteMatching {
             return nil
         }
         private func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<BipartiteMatching>, _ visit: (Action) throws -> Void) throws {
+            try Self._visitInputs(of: nil, visit)
+        }
+        /// Every input the model takes in the state `_model` holds: each action with each argument in its `@In` values.
+        public static func _visitInputs(of _model: BipartiteMatching?, _ visit: (Action) throws -> Void) throws {
 
             do {
                 try visit(.nextLeft)
@@ -2231,6 +2235,10 @@ struct BipartiteMatching {
         SwiftTLA._LinkedKey(_input)
     }
 
+    public func _visitInputs(_ _visit: (_Input) throws -> Void) throws {
+        try Machine._visitInputs(of: self, _visit)
+    }
+
     public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.message(try? Machine._systemFormalCall(for: _input))
     }
@@ -2305,7 +2313,7 @@ struct BipartiteMatching {
         #else
         let _build = "release"
         #endif
-        return ("f16387818013b37a87b8f73926f4c9accac8b38dc1da2b02293859527bf023a8", _build, [])
+        return ("7c2914f72388ba0bf25f618b2b82bbee28a25a69a253dfc1ab84efa5dd447419", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -2386,5 +2394,5 @@ extension BipartiteMatching {
     }
 }
 
-extension BipartiteMatching: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
+extension BipartiteMatching: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable, SwiftTLA._InputDomain {
 }

@@ -35,6 +35,24 @@ func forEachSuccessor<Model>(
     }
 }
 
+/// Every start of a model: `make`, which calls the author's init, run once for each combination of the `#anyOf`
+/// values the struct starts from, in the order a check takes them. A combination the init refuses is no start.
+@inlinable
+public func _everyStart<Model>(_ make: () throws -> Model) throws -> [Model] {
+    let script = ChoiceScript()
+    return try ChoiceScript.$current.withValue(script) {
+        var starts: [Model] = []
+        repeat {
+            do {
+                starts.append(try make())
+            } catch let refusal as Refusal {
+                RefusalReasons.note(refusal.reason)
+            }
+        } while script.advance()
+        return starts
+    }
+}
+
 /// Runs `body` with every choice at its first value. A generated machine loads a state into the author's struct this
 /// way when a stored property starts at `#anyOf`: Swift takes that start in every initializer, and the loading one
 /// replaces it at once.

@@ -689,7 +689,8 @@ extension ModelExpansion {
         var extensions = [try loadingExtension(of: type, members: [loadingInitializer(storage)])]
         // The member macro writes the protocol's members for the same answer (`singleLinkedMembers`).
         if linkedModel, singleLinkedMembers(of: model, checked: checked) != nil {
-            extensions.append(try ExtensionDeclSyntax("extension \(type): SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {}"))
+            extensions.append(try ExtensionDeclSyntax(
+                "extension \(type): SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable, SwiftTLA._InputDomain {}"))
         }
         guard conforming else { return extensions }
         let member = systemMember && !ModelSourceCompiler.isParameterlessRefinementTarget(model) ? ", SwiftTLA.SystemMemberModel" : ""
@@ -781,6 +782,7 @@ extension ModelExpansion {
             }
             """,
             "public static func _linkedKey(_ _input: _Input) -> SwiftTLA._LinkedKey { SwiftTLA._LinkedKey(_input) }",
+            "public func _visitInputs(_ _visit: (_Input) throws -> Void) throws { try Machine._visitInputs(of: self, _visit) }",
             """
             public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
                 SwiftTLA._LinkedFormal.message(try? Machine._systemFormalCall(for: _input))

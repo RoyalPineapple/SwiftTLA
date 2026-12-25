@@ -1091,6 +1091,10 @@ package struct InitializationCertificate {
             return nil
         }
         private func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<InitializationCertificate>, _ visit: (Action) throws -> Void) throws {
+            try Self._visitInputs(of: nil, visit)
+        }
+        /// Every input the model takes in the state `_model` holds: each action with each argument in its `@In` values.
+        public static func _visitInputs(of _model: InitializationCertificate?, _ visit: (Action) throws -> Void) throws {
 
             do {
                 try visit(.nextToAdmit)
@@ -2000,6 +2004,10 @@ package struct InitializationCertificate {
         SwiftTLA._LinkedKey(_input)
     }
 
+    public func _visitInputs(_ _visit: (_Input) throws -> Void) throws {
+        try Machine._visitInputs(of: self, _visit)
+    }
+
     public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.message(try? Machine._systemFormalCall(for: _input))
     }
@@ -2071,7 +2079,7 @@ package struct InitializationCertificate {
         #else
         let _build = "release"
         #endif
-        return ("858d7613ea4e05e579d705000647af6dfad918730863488a41618d3d2058a7a8", _build, [])
+        return ("ddcce4032d22b003cf3e168f8da2f1d1b5e2087af49152d5222899431a9635de", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -2149,5 +2157,5 @@ extension InitializationCertificate {
     }
 }
 
-extension InitializationCertificate: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
+extension InitializationCertificate: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable, SwiftTLA._InputDomain {
 }

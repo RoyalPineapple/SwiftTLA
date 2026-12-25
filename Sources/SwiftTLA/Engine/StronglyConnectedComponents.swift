@@ -1299,6 +1299,10 @@ package struct StronglyConnectedComponents {
             return nil
         }
         private func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<StronglyConnectedComponents>, _ visit: (Action) throws -> Void) throws {
+            try Self._visitInputs(of: nil, visit)
+        }
+        /// Every input the model takes in the state `_model` holds: each action with each argument in its `@In` values.
+        public static func _visitInputs(of _model: StronglyConnectedComponents?, _ visit: (Action) throws -> Void) throws {
 
             do {
                 try visit(.nextRoot)
@@ -2217,6 +2221,10 @@ package struct StronglyConnectedComponents {
         SwiftTLA._LinkedKey(_input)
     }
 
+    public func _visitInputs(_ _visit: (_Input) throws -> Void) throws {
+        try Machine._visitInputs(of: self, _visit)
+    }
+
     public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.message(try? Machine._systemFormalCall(for: _input))
     }
@@ -2286,7 +2294,7 @@ package struct StronglyConnectedComponents {
         #else
         let _build = "release"
         #endif
-        return ("62b8812ec334720cf4bff1312233d4add052582b1f93368e1b9ad72d122b2322", _build, [])
+        return ("8900043c2ea3974e0787cc60c95ceb2387939d54df7611a522c44b2ba798bdbe", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -2365,5 +2373,5 @@ extension StronglyConnectedComponents {
     }
 }
 
-extension StronglyConnectedComponents: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
+extension StronglyConnectedComponents: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable, SwiftTLA._InputDomain {
 }

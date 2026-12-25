@@ -1245,7 +1245,11 @@ struct TarjanSplitter {
             return nil
         }
         private func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<TarjanSplitter>, _ visit: (Action) throws -> Void) throws {
-            let _model = try _loaded.get()
+            try Self._visitInputs(of: _loaded.get(), visit)
+        }
+        /// Every input the model takes in the state `_model` holds: each action with each argument in its `@In` values.
+        public static func _visitInputs(of _model: TarjanSplitter?, _ visit: (Action) throws -> Void) throws {
+            let _model = _model!
             do {
                 for ___binder_4_1_20_0_4_0_1_0_s0_3 in _model._swiftTLADomain_split_0() {
                     try visit(.split(nodes: ___binder_4_1_20_0_4_0_1_0_s0_3))
@@ -2125,6 +2129,10 @@ struct TarjanSplitter {
         SwiftTLA._LinkedKey(_input)
     }
 
+    public func _visitInputs(_ _visit: (_Input) throws -> Void) throws {
+        try Machine._visitInputs(of: self, _visit)
+    }
+
     public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.message(try? Machine._systemFormalCall(for: _input))
     }
@@ -2210,7 +2218,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("3b4aab875791f9abe300920bcd78df8161305065f88a92c9d7563869c00448cf", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("e609a5124042ff0b4302f56b25fcd13dc3311b1120ee96d201eed6c4869246fa", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -2276,7 +2284,7 @@ extension TarjanSplitter {
     }
 }
 
-extension TarjanSplitter: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
+extension TarjanSplitter: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable, SwiftTLA._InputDomain {
 }
 
 extension TarjanSplitter: SwiftTLA._SaysOutputs {

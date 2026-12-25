@@ -685,6 +685,10 @@ package struct LinkedPartition {
             return nil
         }
         private func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<LinkedPartition>, _ visit: (Action) throws -> Void) throws {
+            try Self._visitInputs(of: nil, visit)
+        }
+        /// Every input the model takes in the state `_model` holds: each action with each argument in its `@In` values.
+        public static func _visitInputs(of _model: LinkedPartition?, _ visit: (Action) throws -> Void) throws {
 
             do {
                 try visit(.classify)
@@ -1425,6 +1429,10 @@ package struct LinkedPartition {
         SwiftTLA._LinkedKey(_input)
     }
 
+    public func _visitInputs(_ _visit: (_Input) throws -> Void) throws {
+        try Machine._visitInputs(of: self, _visit)
+    }
+
     public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.message(try? Machine._systemFormalCall(for: _input))
     }
@@ -1483,7 +1491,7 @@ package struct LinkedPartition {
         #else
         let _build = "release"
         #endif
-        return ("7b1116bc3758c67d185ad952c95c1be02152faa32afeaf65ab77ee5e0fe37d34", _build, [])
+        return ("6b70651cd8a9a8624ef227df242ee1e9e84a0b40755ec9fb355faf2019ba3c0f", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1661,5 +1669,5 @@ extension LinkedPartition {
     }
 }
 
-extension LinkedPartition: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
+extension LinkedPartition: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable, SwiftTLA._InputDomain {
 }

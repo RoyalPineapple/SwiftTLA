@@ -777,7 +777,11 @@ struct Scheduler {
             return nil
         }
         private func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<Scheduler>, _ visit: (Action) throws -> Void) throws {
-            let _model = try _loaded.get()
+            try Self._visitInputs(of: _loaded.get(), visit)
+        }
+        /// Every input the model takes in the state `_model` holds: each action with each argument in its `@In` values.
+        public static func _visitInputs(of _model: Scheduler?, _ visit: (Action) throws -> Void) throws {
+            let _model = _model!
             do {
                 for _turn_3 in _model._swiftTLADomain_join_0() {
                     try visit(.join(turn: _turn_3))
@@ -1435,6 +1439,10 @@ struct Scheduler {
         SwiftTLA._LinkedKey(_input)
     }
 
+    public func _visitInputs(_ _visit: (_Input) throws -> Void) throws {
+        try Machine._visitInputs(of: self, _visit)
+    }
+
     public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.message(try? Machine._systemFormalCall(for: _input))
     }
@@ -1523,7 +1531,7 @@ struct Scheduler {
         #else
         let _build = "release"
         #endif
-        return ("260c68b8f4dad8ce50e4a5704eb8ab74445149be7033a7f9e8d6ba3a8c40ef1c", _build, [])
+        return ("9e6417d056975bfb53a1e61877aecbacdfd33fd53551bde61dcaad5fc099a56c", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1575,5 +1583,5 @@ extension Scheduler {
     }
 }
 
-extension Scheduler: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
+extension Scheduler: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable, SwiftTLA._InputDomain {
 }

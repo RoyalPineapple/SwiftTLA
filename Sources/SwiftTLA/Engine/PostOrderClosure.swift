@@ -1260,6 +1260,10 @@ package struct PostOrderClosure {
             return nil
         }
         private func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<PostOrderClosure>, _ visit: (Action) throws -> Void) throws {
+            try Self._visitInputs(of: nil, visit)
+        }
+        /// Every input the model takes in the state `_model` holds: each action with each argument in its `@In` values.
+        public static func _visitInputs(of _model: PostOrderClosure?, _ visit: (Action) throws -> Void) throws {
 
             do {
                 try visit(.walk)
@@ -2146,6 +2150,10 @@ package struct PostOrderClosure {
         SwiftTLA._LinkedKey(_input)
     }
 
+    public func _visitInputs(_ _visit: (_Input) throws -> Void) throws {
+        try Machine._visitInputs(of: self, _visit)
+    }
+
     public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.message(try? Machine._systemFormalCall(for: _input))
     }
@@ -2219,7 +2227,7 @@ package struct PostOrderClosure {
         #else
         let _build = "release"
         #endif
-        return ("5f2b1aa228452f96b5b8aa83e948469fd854518e7b07eaa7a2ed17c54da23b6b", _build, [])
+        return ("ccf31760835123db96a0c0dd85d112d1cd248bb75108e639bb05356a004cafbe", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -2301,5 +2309,5 @@ extension PostOrderClosure {
     }
 }
 
-extension PostOrderClosure: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
+extension PostOrderClosure: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable, SwiftTLA._InputDomain {
 }

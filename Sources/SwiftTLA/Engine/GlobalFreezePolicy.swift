@@ -591,6 +591,10 @@ package struct GlobalFreezePolicy {
             return nil
         }
         private func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<GlobalFreezePolicy>, _ visit: (Action) throws -> Void) throws {
+            try Self._visitInputs(of: nil, visit)
+        }
+        /// Every input the model takes in the state `_model` holds: each action with each argument in its `@In` values.
+        public static func _visitInputs(of _model: GlobalFreezePolicy?, _ visit: (Action) throws -> Void) throws {
 
             do {
                 try visit(.decide)
@@ -1134,6 +1138,10 @@ package struct GlobalFreezePolicy {
         SwiftTLA._LinkedKey(_input)
     }
 
+    public func _visitInputs(_ _visit: (_Input) throws -> Void) throws {
+        try Machine._visitInputs(of: self, _visit)
+    }
+
     public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.message(try? Machine._systemFormalCall(for: _input))
     }
@@ -1198,7 +1206,7 @@ package struct GlobalFreezePolicy {
         #else
         let _build = "release"
         #endif
-        return ("0e5bf62bc4e3114512370b84aeb05eac4f6310c125f60d754a4c88dd4291d7ee", _build, [])
+        return ("11d96b23c4e837a3778d8ae9ed757aeab99eb5a4a84130bd17cbbcf06ef87a2a", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1251,5 +1259,5 @@ extension GlobalFreezePolicy {
     }
 }
 
-extension GlobalFreezePolicy: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
+extension GlobalFreezePolicy: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable, SwiftTLA._InputDomain {
 }

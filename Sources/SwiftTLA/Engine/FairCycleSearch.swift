@@ -1641,6 +1641,10 @@ package struct FairCycleSearch {
             return nil
         }
         private func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<FairCycleSearch>, _ visit: (Action) throws -> Void) throws {
+            try Self._visitInputs(of: nil, visit)
+        }
+        /// Every input the model takes in the state `_model` holds: each action with each argument in its `@In` values.
+        public static func _visitInputs(of _model: FairCycleSearch?, _ visit: (Action) throws -> Void) throws {
 
             do {
                 try visit(.start)
@@ -2808,6 +2812,10 @@ package struct FairCycleSearch {
         SwiftTLA._LinkedKey(_input)
     }
 
+    public func _visitInputs(_ _visit: (_Input) throws -> Void) throws {
+        try Machine._visitInputs(of: self, _visit)
+    }
+
     public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.message(try? Machine._systemFormalCall(for: _input))
     }
@@ -2894,7 +2902,7 @@ package struct FairCycleSearch {
         #else
         let _build = "release"
         #endif
-        return ("18b7809dcd687ea8f481927086e89e389dc0ac46d7ce3c05e36332863c1057f9", _build, [])
+        return ("d7aa8076a069efc7ef04d8f5215cf726b8a61157f766ab4305eb5fc9c117cb28", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -3054,5 +3062,5 @@ extension FairCycleSearch {
     }
 }
 
-extension FairCycleSearch: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
+extension FairCycleSearch: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable, SwiftTLA._InputDomain {
 }

@@ -2004,6 +2004,10 @@ struct SimulationControl {
             return nil
         }
         private func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<SimulationControl>, _ visit: (Action) throws -> Void) throws {
+            try Self._visitInputs(of: nil, visit)
+        }
+        /// Every input the model takes in the state `_model` holds: each action with each argument in its `@In` values.
+        public static func _visitInputs(of _model: SimulationControl?, _ visit: (Action) throws -> Void) throws {
 
             do {
                 try visit(.admitInitial)
@@ -3364,6 +3368,10 @@ struct SimulationControl {
         SwiftTLA._LinkedKey(_input)
     }
 
+    public func _visitInputs(_ _visit: (_Input) throws -> Void) throws {
+        try Machine._visitInputs(of: self, _visit)
+    }
+
     public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.message(try? Machine._systemFormalCall(for: _input))
     }
@@ -3411,7 +3419,7 @@ struct SimulationControl {
         #else
         let _build = "release"
         #endif
-        return ("f90797f52f302cc79fc4d439ea6069b51579ec3e9fb5308888097229a05d526f", _build, [])
+        return ("af58dc85926a4c460c8018c37297865980be1e33cdaf477a1310ce941e5d4318", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -3483,5 +3491,5 @@ extension SimulationControl {
     }
 }
 
-extension SimulationControl: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
+extension SimulationControl: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable, SwiftTLA._InputDomain {
 }

@@ -861,6 +861,10 @@ package struct TemporalEvidence {
             return nil
         }
         private func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<TemporalEvidence>, _ visit: (Action) throws -> Void) throws {
+            try Self._visitInputs(of: nil, visit)
+        }
+        /// Every input the model takes in the state `_model` holds: each action with each argument in its `@In` values.
+        public static func _visitInputs(of _model: TemporalEvidence?, _ visit: (Action) throws -> Void) throws {
 
             do {
                 try visit(.decide)
@@ -1524,6 +1528,10 @@ package struct TemporalEvidence {
         SwiftTLA._LinkedKey(_input)
     }
 
+    public func _visitInputs(_ _visit: (_Input) throws -> Void) throws {
+        try Machine._visitInputs(of: self, _visit)
+    }
+
     public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.message(try? Machine._systemFormalCall(for: _input))
     }
@@ -1602,7 +1610,7 @@ package struct TemporalEvidence {
         #else
         let _build = "release"
         #endif
-        return ("7a5b91cb085d251631df8b0602845b484be356907c65400ae11a17bb36eaedfc", _build, [])
+        return ("5441212252e7281aa8a898e8287eef47e43032dbb0d1f09a143123f94cc7e15a", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1672,5 +1680,5 @@ extension TemporalEvidence {
     }
 }
 
-extension TemporalEvidence: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
+extension TemporalEvidence: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable, SwiftTLA._InputDomain {
 }

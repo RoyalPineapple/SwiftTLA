@@ -703,6 +703,10 @@ package struct ExactExplorationVerdict {
             return nil
         }
         private func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<ExactExplorationVerdict>, _ visit: (Action) throws -> Void) throws {
+            try Self._visitInputs(of: nil, visit)
+        }
+        /// Every input the model takes in the state `_model` holds: each action with each argument in its `@In` values.
+        public static func _visitInputs(of _model: ExactExplorationVerdict?, _ visit: (Action) throws -> Void) throws {
 
             do {
                 for _reason_14 in Self._domain_assess_0 {
@@ -1284,6 +1288,10 @@ package struct ExactExplorationVerdict {
         SwiftTLA._LinkedKey(_input)
     }
 
+    public func _visitInputs(_ _visit: (_Input) throws -> Void) throws {
+        try Machine._visitInputs(of: self, _visit)
+    }
+
     public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.message(try? Machine._systemFormalCall(for: _input))
     }
@@ -1368,7 +1376,7 @@ package struct ExactExplorationVerdict {
         #else
         let _build = "release"
         #endif
-        return ("e97ebcc12866ad6d3d8047b148aa65aadba0c4d1b36329000b75b148fd92f1c3", _build, [])
+        return ("5b0b54f6b2e2b28b2ba015c77ce248ea54e130f5afec9560cf4f2da9834111f5", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1434,5 +1442,5 @@ extension ExactExplorationVerdict {
     }
 }
 
-extension ExactExplorationVerdict: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
+extension ExactExplorationVerdict: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable, SwiftTLA._InputDomain {
 }

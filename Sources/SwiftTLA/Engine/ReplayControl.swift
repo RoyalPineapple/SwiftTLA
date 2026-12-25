@@ -1156,6 +1156,10 @@ package struct ReplayControl {
             return nil
         }
         private func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<ReplayControl>, _ visit: (Action) throws -> Void) throws {
+            try Self._visitInputs(of: nil, visit)
+        }
+        /// Every input the model takes in the state `_model` holds: each action with each argument in its `@In` values.
+        public static func _visitInputs(of _model: ReplayControl?, _ visit: (Action) throws -> Void) throws {
 
             do {
                 for _hasAction_1 in Self._domain_answerShape_0 {
@@ -2101,6 +2105,10 @@ package struct ReplayControl {
         SwiftTLA._LinkedKey(_input)
     }
 
+    public func _visitInputs(_ _visit: (_Input) throws -> Void) throws {
+        try Machine._visitInputs(of: self, _visit)
+    }
+
     public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.message(try? Machine._systemFormalCall(for: _input))
     }
@@ -2170,7 +2178,7 @@ package struct ReplayControl {
         #else
         let _build = "release"
         #endif
-        return ("d03b382929650f57a6ca0b4b58cf843bc58bbab4d71ddb475dfe913e331c6d1a", _build, [])
+        return ("41d8a0134c025006d3089d6653c4538efc2dba1bcae82d5d3e28f70edc9bc852", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -2237,5 +2245,5 @@ extension ReplayControl {
     }
 }
 
-extension ReplayControl: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
+extension ReplayControl: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable, SwiftTLA._InputDomain {
 }

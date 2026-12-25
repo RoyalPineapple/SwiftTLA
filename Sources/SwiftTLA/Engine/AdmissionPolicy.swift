@@ -1018,6 +1018,10 @@ package struct AdmissionPolicy {
             return nil
         }
         private func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<AdmissionPolicy>, _ visit: (Action) throws -> Void) throws {
+            try Self._visitInputs(of: nil, visit)
+        }
+        /// Every input the model takes in the state `_model` holds: each action with each argument in its `@In` values.
+        public static func _visitInputs(of _model: AdmissionPolicy?, _ visit: (Action) throws -> Void) throws {
 
             do {
                 try visit(.decide)
@@ -1731,7 +1735,7 @@ package struct AdmissionPolicy {
         #else
         let _build = "release"
         #endif
-        return ("a5c9c14e6d14367c575bd4c5f0ea371bbdc97bf8f2f2913ac732ae9fbae0ce18", _build, [])
+        return ("19c6f3d0f5ec0791bb5afb9476fada0ce3b2e6a8b7a2b7b808f5d5945b2287c3", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -703,7 +703,11 @@ struct ClaimReview {
             return nil
         }
         private func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<ClaimReview>, _ visit: (Action) throws -> Void) throws {
-            let _model = try _loaded.get()
+            try Self._visitInputs(of: _loaded.get(), visit)
+        }
+        /// Every input the model takes in the state `_model` holds: each action with each argument in its `@In` values.
+        public static func _visitInputs(of _model: ClaimReview?, _ visit: (Action) throws -> Void) throws {
+            let _model = _model!
             do {
                 for _excluded_1 in _model._swiftTLADomain_begin_0() {
                     for _redirected_3 in _model._swiftTLADomain_begin_1() {
@@ -2150,7 +2154,7 @@ struct ClaimReview {
         #else
         let _build = "release"
         #endif
-        return ("44f496782fb02660f20772e13a7e8faf39179f92a0055f76ea13f03ccbe50613", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self, ClaimResolution.self])
+        return ("28cdf508338c4a191584cfd13119c16a4407c9c7a8921d49e2cafa86dcd754f4", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self, ClaimResolution.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

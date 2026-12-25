@@ -582,6 +582,10 @@ package struct OrderedSelection {
             return nil
         }
         private func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<OrderedSelection>, _ visit: (Action) throws -> Void) throws {
+            try Self._visitInputs(of: nil, visit)
+        }
+        /// Every input the model takes in the state `_model` holds: each action with each argument in its `@In` values.
+        public static func _visitInputs(of _model: OrderedSelection?, _ visit: (Action) throws -> Void) throws {
 
             do {
                 try visit(.scan)
@@ -1074,6 +1078,10 @@ package struct OrderedSelection {
         SwiftTLA._LinkedKey(_input)
     }
 
+    public func _visitInputs(_ _visit: (_Input) throws -> Void) throws {
+        try Machine._visitInputs(of: self, _visit)
+    }
+
     public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.message(try? Machine._systemFormalCall(for: _input))
     }
@@ -1121,7 +1129,7 @@ package struct OrderedSelection {
         #else
         let _build = "release"
         #endif
-        return ("039835c5cf60be8b3813542d9d88978d7a4815738fb988df2e8989454b2604f8", _build, [])
+        return ("428d6acd7764fc11234aa7c58de44778902cfe3cd7e5e38864e4f2895fb389a4", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1174,5 +1182,5 @@ extension OrderedSelection {
     }
 }
 
-extension OrderedSelection: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
+extension OrderedSelection: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable, SwiftTLA._InputDomain {
 }

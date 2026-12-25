@@ -2126,7 +2126,11 @@ extension SwiftEmitter {
             return nil
         }
         private func _visitActionCandidates(\(routedModel)_ visit: (Action) throws -> Void) throws {
-            \(candidatesLoadModel ? "let _model = try _loaded.get()" : "")
+            try Self._visitInputs(of: \(candidatesLoadModel ? "_loaded.get()" : "nil"), visit)
+        }
+        /// Every input the model takes in the state `_model` holds: each action with each argument in its `@In` values.
+        public static func _visitInputs(of _model: \(model.surface.typeName)?, _ visit: (Action) throws -> Void) throws {
+            \(candidatesLoadModel ? "let _model = _model!" : "")
             \(candidateEnumeration.joined(separator: "\n"))
         }
         public func actionCandidates() throws -> [Action] {

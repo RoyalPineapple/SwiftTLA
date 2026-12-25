@@ -718,6 +718,10 @@ package struct WitnessSelection {
             return nil
         }
         private func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<WitnessSelection>, _ visit: (Action) throws -> Void) throws {
+            try Self._visitInputs(of: nil, visit)
+        }
+        /// Every input the model takes in the state `_model` holds: each action with each argument in its `@In` values.
+        public static func _visitInputs(of _model: WitnessSelection?, _ visit: (Action) throws -> Void) throws {
 
             do {
                 try visit(.consider)
@@ -1270,6 +1274,10 @@ package struct WitnessSelection {
         SwiftTLA._LinkedKey(_input)
     }
 
+    public func _visitInputs(_ _visit: (_Input) throws -> Void) throws {
+        try Machine._visitInputs(of: self, _visit)
+    }
+
     public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.message(try? Machine._systemFormalCall(for: _input))
     }
@@ -1328,7 +1336,7 @@ package struct WitnessSelection {
         #else
         let _build = "release"
         #endif
-        return ("f1a912887f9066d7ae916822fa34704ad0f9bb9a1a43612ba239958932ad9a8b", _build, [])
+        return ("07a099ef1e4456593438f4a5122d36be08af1339dc88a7db70592809949cf6f4", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1381,5 +1389,5 @@ extension WitnessSelection {
     }
 }
 
-extension WitnessSelection: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
+extension WitnessSelection: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable, SwiftTLA._InputDomain {
 }

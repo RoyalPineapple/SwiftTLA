@@ -1211,7 +1211,11 @@ package struct LassoCandidateControl {
             return nil
         }
         private func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<LassoCandidateControl>, _ visit: (Action) throws -> Void) throws {
-            let _model = try _loaded.get()
+            try Self._visitInputs(of: _loaded.get(), visit)
+        }
+        /// Every input the model takes in the state `_model` holds: each action with each argument in its `@In` values.
+        public static func _visitInputs(of _model: LassoCandidateControl?, _ visit: (Action) throws -> Void) throws {
+            let _model = _model!
             do {
                 try visit(.advanceRoot)
             }
@@ -2056,6 +2060,10 @@ package struct LassoCandidateControl {
         SwiftTLA._LinkedKey(_input)
     }
 
+    public func _visitInputs(_ _visit: (_Input) throws -> Void) throws {
+        try Machine._visitInputs(of: self, _visit)
+    }
+
     public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.message(try? Machine._systemFormalCall(for: _input))
     }
@@ -2150,7 +2158,7 @@ package struct LassoCandidateControl {
         #else
         let _build = "release"
         #endif
-        return ("9555ba36264833e62331b61161bfffcebacca10e22a3e57c80fc1be1f7bbb7b4", _build, [])
+        return ("d0c7caff73bc122a8c8519093a58f02db266b1606e2181aac187a075a69019de", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -2219,5 +2227,5 @@ extension LassoCandidateControl {
     }
 }
 
-extension LassoCandidateControl: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
+extension LassoCandidateControl: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable, SwiftTLA._InputDomain {
 }

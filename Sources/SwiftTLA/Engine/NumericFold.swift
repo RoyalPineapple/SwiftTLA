@@ -849,6 +849,10 @@ package struct NumericFold {
             return nil
         }
         private func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<NumericFold>, _ visit: (Action) throws -> Void) throws {
+            try Self._visitInputs(of: nil, visit)
+        }
+        /// Every input the model takes in the state `_model` holds: each action with each argument in its `@In` values.
+        public static func _visitInputs(of _model: NumericFold?, _ visit: (Action) throws -> Void) throws {
 
             do {
                 try visit(.cancel)
@@ -1620,6 +1624,10 @@ package struct NumericFold {
         SwiftTLA._LinkedKey(_input)
     }
 
+    public func _visitInputs(_ _visit: (_Input) throws -> Void) throws {
+        try Machine._visitInputs(of: self, _visit)
+    }
+
     public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.message(try? Machine._systemFormalCall(for: _input))
     }
@@ -1682,7 +1690,7 @@ package struct NumericFold {
         #else
         let _build = "release"
         #endif
-        return ("d279ad35330db8c52c34b26c54ba4e1a6889872a0ad3142376bc502619c09a7f", _build, [])
+        return ("6d49a8261bcbf9ba07c37111aaa97979e3dddbabcfd7919ba9becb290abfbc55", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1739,5 +1747,5 @@ extension NumericFold {
     }
 }
 
-extension NumericFold: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
+extension NumericFold: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable, SwiftTLA._InputDomain {
 }

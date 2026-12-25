@@ -1303,6 +1303,10 @@ package struct VisibleSymbols {
             return nil
         }
         private func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<VisibleSymbols>, _ visit: (Action) throws -> Void) throws {
+            try Self._visitInputs(of: nil, visit)
+        }
+        /// Every input the model takes in the state `_model` holds: each action with each argument in its `@In` values.
+        public static func _visitInputs(of _model: VisibleSymbols?, _ visit: (Action) throws -> Void) throws {
 
             do {
                 try visit(.nextModule)
@@ -2225,6 +2229,10 @@ package struct VisibleSymbols {
         SwiftTLA._LinkedKey(_input)
     }
 
+    public func _visitInputs(_ _visit: (_Input) throws -> Void) throws {
+        try Machine._visitInputs(of: self, _visit)
+    }
+
     public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.message(try? Machine._systemFormalCall(for: _input))
     }
@@ -2305,7 +2313,7 @@ package struct VisibleSymbols {
         #else
         let _build = "release"
         #endif
-        return ("71a3205bfbb753f5e54fc0773ee362f636ce3dfe157808343aae37b4fdca2463", _build, [])
+        return ("0a51be505711c5381ffb62b7bb21bda142f2795d1b0144f3a56857ad81190f31", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -2408,5 +2416,5 @@ extension VisibleSymbols {
     }
 }
 
-extension VisibleSymbols: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
+extension VisibleSymbols: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable, SwiftTLA._InputDomain {
 }

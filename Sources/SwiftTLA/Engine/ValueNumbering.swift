@@ -1470,6 +1470,10 @@ package struct ValueNumbering {
             return nil
         }
         private func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<ValueNumbering>, _ visit: (Action) throws -> Void) throws {
+            try Self._visitInputs(of: nil, visit)
+        }
+        /// Every input the model takes in the state `_model` holds: each action with each argument in its `@In` values.
+        public static func _visitInputs(of _model: ValueNumbering?, _ visit: (Action) throws -> Void) throws {
 
             do {
                 try visit(.nextRoot)
@@ -2595,7 +2599,7 @@ package struct ValueNumbering {
         #else
         let _build = "release"
         #endif
-        return ("02fb1644929f3dd8bbd1f92c6067d540d11b600f61dfb8b33d30bb4239f156e4", _build, [])
+        return ("5fd5282b74b954faa3476d48b7015b340d28cc7c6383ca922ad48180313f9a4b", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

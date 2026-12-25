@@ -15,6 +15,13 @@ public struct ModelRun<Model: _LinkedComposable> {
 
     public init(_ model: Model) { state = model }
 
+    /// A run from each start of the model: `make` calls the author's init, once for each combination of the `#anyOf`
+    /// values the struct starts from. Equal starts count once.
+    public static func starts(_ make: () throws -> Model) throws -> [ModelRun] {
+        var seen = Set<SwiftTLA._LinkedKey>()
+        return try _everyStart(make).filter { seen.insert($0._linkedKey).inserted }.map(ModelRun.init)
+    }
+
     /// Takes `input`, then the model's own steps until none can run, as the app does, and returns what they emitted,
     /// oldest first. Where several of the model's steps can run, one is taken at random.
     @discardableResult
@@ -99,4 +106,16 @@ public struct ModelRun<Model: _LinkedComposable> {
         defer { state._said = [] }
         return state._said
     }
+}
+
+extension ModelRun where Model: _InputDomain {
+    /// Every input the model takes in this state: each action with each argument in its `@In` values.
+    public func inputs() throws -> [Model._Input] {
+        var inputs: [Model._Input] = []
+        try state._visitInputs { inputs.append($0) }
+        return inputs
+    }
+
+    /// The inputs that can run now, in the order `inputs` lists them.
+    public func enabledInputs() throws -> [Model._Input] { try inputs().filter(isEnabled) }
 }

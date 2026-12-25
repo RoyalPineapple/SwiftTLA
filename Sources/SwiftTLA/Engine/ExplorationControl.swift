@@ -1513,6 +1513,10 @@ struct ExplorationControl {
             return nil
         }
         private func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<ExplorationControl>, _ visit: (Action) throws -> Void) throws {
+            try Self._visitInputs(of: nil, visit)
+        }
+        /// Every input the model takes in the state `_model` holds: each action with each argument in its `@In` values.
+        public static func _visitInputs(of _model: ExplorationControl?, _ visit: (Action) throws -> Void) throws {
 
             do {
                 try visit(.admitInitial)
@@ -2522,6 +2526,10 @@ struct ExplorationControl {
         SwiftTLA._LinkedKey(_input)
     }
 
+    public func _visitInputs(_ _visit: (_Input) throws -> Void) throws {
+        try Machine._visitInputs(of: self, _visit)
+    }
+
     public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.message(try? Machine._systemFormalCall(for: _input))
     }
@@ -2569,7 +2577,7 @@ struct ExplorationControl {
         #else
         let _build = "release"
         #endif
-        return ("5ee35aa03cff24ed47ad6f0cfc04a09f708ca1bbdd10784007187a8cb5ffa989", _build, [])
+        return ("0d2e4eaab4046eed6e75dbf2717c7af5d60041314b12ee76b4ebc3612132ef8b", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -2631,5 +2639,5 @@ extension ExplorationControl {
     }
 }
 
-extension ExplorationControl: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
+extension ExplorationControl: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable, SwiftTLA._InputDomain {
 }

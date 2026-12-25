@@ -1004,6 +1004,10 @@ package struct FairComponentVerdict {
             return nil
         }
         private func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<FairComponentVerdict>, _ visit: (Action) throws -> Void) throws {
+            try Self._visitInputs(of: nil, visit)
+        }
+        /// Every input the model takes in the state `_model` holds: each action with each argument in its `@In` values.
+        public static func _visitInputs(of _model: FairComponentVerdict?, _ visit: (Action) throws -> Void) throws {
 
             do {
                 try visit(.findFailingStrong)
@@ -1896,6 +1900,10 @@ package struct FairComponentVerdict {
         SwiftTLA._LinkedKey(_input)
     }
 
+    public func _visitInputs(_ _visit: (_Input) throws -> Void) throws {
+        try Machine._visitInputs(of: self, _visit)
+    }
+
     public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.message(try? Machine._systemFormalCall(for: _input))
     }
@@ -1963,7 +1971,7 @@ package struct FairComponentVerdict {
         #else
         let _build = "release"
         #endif
-        return ("c7d647dbea8d679096eba855e5add83f2756d82885d845f7d6ffb9a26bc1b45f", _build, [])
+        return ("640cbf950b46aec8087e1f6b4eacec2ab46775e9bf469522f40f04ac7c4857dd", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -2031,5 +2039,5 @@ extension FairComponentVerdict {
     }
 }
 
-extension FairComponentVerdict: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
+extension FairComponentVerdict: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable, SwiftTLA._InputDomain {
 }

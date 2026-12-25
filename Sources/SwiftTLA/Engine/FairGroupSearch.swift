@@ -790,6 +790,10 @@ struct FairGroupSearch {
             return nil
         }
         private func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<FairGroupSearch>, _ visit: (Action) throws -> Void) throws {
+            try Self._visitInputs(of: nil, visit)
+        }
+        /// Every input the model takes in the state `_model` holds: each action with each argument in its `@In` values.
+        public static func _visitInputs(of _model: FairGroupSearch?, _ visit: (Action) throws -> Void) throws {
 
             do {
                 try visit(.findFairGroups)
@@ -1980,7 +1984,7 @@ struct FairGroupSearch {
         #else
         let _build = "release"
         #endif
-        return ("1d6510c7b9e8675fde38fbeb3e57467c6d6ce281c854e05b4c1b07f1612ae448", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("c0ed73b01ffcb8e5130c8ddc921ef1ec2d4cbaaf563f73517c9d60c320790299", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

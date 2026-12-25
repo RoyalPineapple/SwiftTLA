@@ -1874,7 +1874,11 @@ struct SystemScheduling {
             return nil
         }
         private func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<SystemScheduling>, _ visit: (Action) throws -> Void) throws {
-            let _model = try _loaded.get()
+            try Self._visitInputs(of: _loaded.get(), visit)
+        }
+        /// Every input the model takes in the state `_model` holds: each action with each argument in its `@In` values.
+        public static func _visitInputs(of _model: SystemScheduling?, _ visit: (Action) throws -> Void) throws {
+            let _model = _model!
             do {
                 for _box_24 in _model._swiftTLADomain_input_0() {
                     for _first_25 in _model._swiftTLADomain_input_1() {
@@ -3329,7 +3333,7 @@ struct SystemScheduling {
         #else
         let _build = "release"
         #endif
-        return ("877b2386baa78166664ea6698bb2607c2dd43e91c26ba82cdd399199bb7fab7b", _build, [])
+        return ("de54713b0590353814a0d5c9660abb51441c505b57ea23269d72305efd370a1d", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

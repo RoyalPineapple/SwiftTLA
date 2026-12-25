@@ -601,7 +601,11 @@ struct GroupJudge {
             return nil
         }
         private func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<GroupJudge>, _ visit: (Action) throws -> Void) throws {
-            let _model = try _loaded.get()
+            try Self._visitInputs(of: _loaded.get(), visit)
+        }
+        /// Every input the model takes in the state `_model` holds: each action with each argument in its `@In` values.
+        public static func _visitInputs(of _model: GroupJudge?, _ visit: (Action) throws -> Void) throws {
+            let _model = _model!
             do {
                 for _group_7 in _model._swiftTLADomain_judge_0() {
                     try visit(.judge(group: _group_7))
@@ -1075,6 +1079,10 @@ struct GroupJudge {
         SwiftTLA._LinkedKey(_input)
     }
 
+    public func _visitInputs(_ _visit: (_Input) throws -> Void) throws {
+        try Machine._visitInputs(of: self, _visit)
+    }
+
     public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.message(try? Machine._systemFormalCall(for: _input))
     }
@@ -1132,7 +1140,7 @@ struct GroupJudge {
         #else
         let _build = "release"
         #endif
-        return ("7da332a630e259c75f03b1ab80a522987d3200678dc7365ea2358b0708c5c592", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("29ba39bd4dec5d796a37c4ca4f67f55b7d8392aeae0e42aaff65ca22ae6b11a0", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1185,7 +1193,7 @@ extension GroupJudge {
     }
 }
 
-extension GroupJudge: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
+extension GroupJudge: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable, SwiftTLA._InputDomain {
 }
 
 extension GroupJudge: SwiftTLA._SaysOutputs {

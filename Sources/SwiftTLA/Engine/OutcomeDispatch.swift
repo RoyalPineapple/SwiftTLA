@@ -875,7 +875,11 @@ package struct OutcomeDispatch {
             return nil
         }
         private func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<OutcomeDispatch>, _ visit: (Action) throws -> Void) throws {
-            let _model = try _loaded.get()
+            try Self._visitInputs(of: _loaded.get(), visit)
+        }
+        /// Every input the model takes in the state `_model` holds: each action with each argument in its `@In` values.
+        public static func _visitInputs(of _model: OutcomeDispatch?, _ visit: (Action) throws -> Void) throws {
+            let _model = _model!
             do {
                 for _succeeds_2 in _model._swiftTLADomain_visit_0() {
                     try visit(.visit(succeeds: _succeeds_2))
@@ -1566,6 +1570,10 @@ package struct OutcomeDispatch {
         SwiftTLA._LinkedKey(_input)
     }
 
+    public func _visitInputs(_ _visit: (_Input) throws -> Void) throws {
+        try Machine._visitInputs(of: self, _visit)
+    }
+
     public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.message(try? Machine._systemFormalCall(for: _input))
     }
@@ -1621,7 +1629,7 @@ package struct OutcomeDispatch {
         #else
         let _build = "release"
         #endif
-        return ("7b343d31ea1dbe14001339a381b9584bce013852eb4765ae27b89ee68ed0e5dd", _build, [])
+        return ("33b6d1ddeb13d2a2e4400801ef014426bf30277a309929cea3cdb578dd625ee5", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1684,5 +1692,5 @@ extension OutcomeDispatch {
     }
 }
 
-extension OutcomeDispatch: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
+extension OutcomeDispatch: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable, SwiftTLA._InputDomain {
 }

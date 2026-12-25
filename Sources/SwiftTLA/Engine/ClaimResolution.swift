@@ -584,7 +584,11 @@ struct ClaimResolution {
             return nil
         }
         private func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<ClaimResolution>, _ visit: (Action) throws -> Void) throws {
-            let _model = try _loaded.get()
+            try Self._visitInputs(of: _loaded.get(), visit)
+        }
+        /// Every input the model takes in the state `_model` holds: each action with each argument in its `@In` values.
+        public static func _visitInputs(of _model: ClaimResolution?, _ visit: (Action) throws -> Void) throws {
+            let _model = _model!
             do {
                 for _violations_1 in _model._swiftTLADomain_start_0() {
                     for _goals_3 in _model._swiftTLADomain_start_1() {
@@ -1078,7 +1082,7 @@ struct ClaimResolution {
         #else
         let _build = "release"
         #endif
-        return ("e351171ed04c21822ed55650ac13cc0245d6976ddc23ad5e3ea82844157bf710", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("ff5206d0a845728e816adbb8ed14228ec022a47846a265c6a73f55b9bfe3ff8a", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

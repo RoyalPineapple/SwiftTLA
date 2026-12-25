@@ -1230,6 +1230,10 @@ package struct CheckVerdict {
             return nil
         }
         private func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<CheckVerdict>, _ visit: (Action) throws -> Void) throws {
+            try Self._visitInputs(of: nil, visit)
+        }
+        /// Every input the model takes in the state `_model` holds: each action with each argument in its `@In` values.
+        public static func _visitInputs(of _model: CheckVerdict?, _ visit: (Action) throws -> Void) throws {
 
             do {
                 for _observed_4 in Self._domain_record_0 {
@@ -2107,6 +2111,10 @@ package struct CheckVerdict {
         SwiftTLA._LinkedKey(_input)
     }
 
+    public func _visitInputs(_ _visit: (_Input) throws -> Void) throws {
+        try Machine._visitInputs(of: self, _visit)
+    }
+
     public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.message(try? Machine._systemFormalCall(for: _input))
     }
@@ -2181,7 +2189,7 @@ package struct CheckVerdict {
         #else
         let _build = "release"
         #endif
-        return ("fda8d373e9d6eb99e43e08444907f394d80bbee3b00f7be45ccd65250aeb9f58", _build, [])
+        return ("6274a270cd04175a340acdf1b61f6547fb9dd10b64cf033bfd5462d0b1a46a1d", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -2259,5 +2267,5 @@ extension CheckVerdict {
     }
 }
 
-extension CheckVerdict: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
+extension CheckVerdict: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable, SwiftTLA._InputDomain {
 }

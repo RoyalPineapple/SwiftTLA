@@ -1,3 +1,8 @@
+/// A model that lists the inputs it takes: each action with each argument in its `@In` values, read from the struct.
+public protocol _InputDomain: _LinkedModel {
+    func _visitInputs(_ visit: (_Input) throws -> Void) throws
+}
+
 /// The key the checker tells states and messages apart by. Generated code names it through the library, so a model
 /// that declares its own type named `Swift` still compiles.
 public typealias _LinkedKey = AnyHashable

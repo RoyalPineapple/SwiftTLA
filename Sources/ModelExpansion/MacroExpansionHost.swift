@@ -19,7 +19,8 @@ import SwiftTLA
 /// engine generator delegates the other roles to SwiftSyntax and writes the model's formatted members directly.
 package enum MacroExpansionHost {
     fileprivate static let modelConformances: [TypeSyntax] = [
-        "ModelDefinition", "StateMachine", "ConfiguredGeneratedModel", "SystemMemberModel", "_SaysOutputs", "_LinkedModel", "_LinkedComposable"
+        "ModelDefinition", "StateMachine", "ConfiguredGeneratedModel", "SystemMemberModel", "_SaysOutputs", "_LinkedModel",
+        "_LinkedComposable", "_InputDomain"
     ]
 
     // The same one-line macro types the compiler plugin declares, except the model macro, which checks the nesting.

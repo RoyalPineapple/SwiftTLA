@@ -934,7 +934,11 @@ package struct LiveExecution {
             return nil
         }
         private func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<LiveExecution>, _ visit: (Action) throws -> Void) throws {
-            let _model = try _loaded.get()
+            try Self._visitInputs(of: _loaded.get(), visit)
+        }
+        /// Every input the model takes in the state `_model` holds: each action with each argument in its `@In` values.
+        public static func _visitInputs(of _model: LiveExecution?, _ visit: (Action) throws -> Void) throws {
+            let _model = _model!
             do {
                 for _inDomain_2 in _model._swiftTLADomain_begin_0() {
                     try visit(.begin(inDomain: _inDomain_2))
@@ -1606,6 +1610,10 @@ package struct LiveExecution {
         SwiftTLA._LinkedKey(_input)
     }
 
+    public func _visitInputs(_ _visit: (_Input) throws -> Void) throws {
+        try Machine._visitInputs(of: self, _visit)
+    }
+
     public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.message(try? Machine._systemFormalCall(for: _input))
     }
@@ -1661,7 +1669,7 @@ package struct LiveExecution {
         #else
         let _build = "release"
         #endif
-        return ("e2f1d74d744e231a94fe91b880b1860f6e96edf1b800faacc22b6601fb10abcc", _build, [])
+        return ("d93bc2ac58fb3e816ba8b8e6d23f3ca444afa407625fab098a644495113c947a", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1724,5 +1732,5 @@ extension LiveExecution {
     }
 }
 
-extension LiveExecution: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
+extension LiveExecution: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable, SwiftTLA._InputDomain {
 }

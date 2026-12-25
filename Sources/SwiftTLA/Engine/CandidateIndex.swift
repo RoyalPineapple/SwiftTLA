@@ -1029,6 +1029,10 @@ package struct CandidateIndex {
             return nil
         }
         private func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<CandidateIndex>, _ visit: (Action) throws -> Void) throws {
+            try Self._visitInputs(of: nil, visit)
+        }
+        /// Every input the model takes in the state `_model` holds: each action with each argument in its `@In` values.
+        public static func _visitInputs(of _model: CandidateIndex?, _ visit: (Action) throws -> Void) throws {
 
             do {
                 try visit(.begin)
@@ -1762,6 +1766,10 @@ package struct CandidateIndex {
         SwiftTLA._LinkedKey(_input)
     }
 
+    public func _visitInputs(_ _visit: (_Input) throws -> Void) throws {
+        try Machine._visitInputs(of: self, _visit)
+    }
+
     public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.message(try? Machine._systemFormalCall(for: _input))
     }
@@ -1809,7 +1817,7 @@ package struct CandidateIndex {
         #else
         let _build = "release"
         #endif
-        return ("e8d7c23e5d22e85a9a2b2625d29786ac7248c92e896648c45a9bc588c6e9e250", _build, [])
+        return ("09934ef37ce0766a8340bf3769fcc3fd7582977167e714f5e71c2396055fd746", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1867,5 +1875,5 @@ extension CandidateIndex {
     }
 }
 
-extension CandidateIndex: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
+extension CandidateIndex: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable, SwiftTLA._InputDomain {
 }

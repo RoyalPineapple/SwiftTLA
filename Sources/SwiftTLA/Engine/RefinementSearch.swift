@@ -1476,6 +1476,10 @@ package struct RefinementSearch {
             return nil
         }
         private func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<RefinementSearch>, _ visit: (Action) throws -> Void) throws {
+            try Self._visitInputs(of: nil, visit)
+        }
+        /// Every input the model takes in the state `_model` holds: each action with each argument in its `@In` values.
+        public static func _visitInputs(of _model: RefinementSearch?, _ visit: (Action) throws -> Void) throws {
 
             do {
                 try visit(.scanInitial)
@@ -2561,6 +2565,10 @@ package struct RefinementSearch {
         SwiftTLA._LinkedKey(_input)
     }
 
+    public func _visitInputs(_ _visit: (_Input) throws -> Void) throws {
+        try Machine._visitInputs(of: self, _visit)
+    }
+
     public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.message(try? Machine._systemFormalCall(for: _input))
     }
@@ -2640,7 +2648,7 @@ package struct RefinementSearch {
         #else
         let _build = "release"
         #endif
-        return ("0bb1ec7c2c1981f98c78b5ce535df897c9d6750c5896d6100f37308b28b4a45d", _build, [])
+        return ("6a707ee186d929dc265de235058e1dc74a2081075c710bf013442243fc119c17", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -2717,5 +2725,5 @@ extension RefinementSearch {
     }
 }
 
-extension RefinementSearch: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
+extension RefinementSearch: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable, SwiftTLA._InputDomain {
 }
