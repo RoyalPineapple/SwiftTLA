@@ -426,13 +426,21 @@ final class SharedMachine<Machine: ActorMachine>: Sendable {
             defer { state.updateActors(self) }
             var steps: [(outputs: [Machine.Output], after: Machine)] = []
             var committed = 0
+            // A run someone watches hands over every step, also one that said nothing, so that each is told.
+            var before = observer == nil ? nil : state.machine.snapshot
             do {
                 // A service call's step reads the gateway's reply from the actor's service calls, and asks for one when
                 // none is here, as the run on a copy does (`MachineRun.take`).
                 let ran = try ServiceCalls.$current.withValue(services) {
                     try ChoicePicker.$current.withValue(picker) {
-                        try state.machine._liveRunOnModel(input, everyStep: false, guarded: true, committed: &committed) {
-                            steps.append(($0, $1))
+                        try state.machine._liveRunOnModel(input, everyStep: observer != nil, guarded: true,
+                                                          committed: &committed) { outputs, after in
+                            steps.append((outputs, after))
+                            if let observer, let from = before {
+                                let to = after.snapshot
+                                observer(CommittedStep(input: steps.count == 1 ? input : nil, before: from, after: to))
+                                before = to
+                            }
                         }
                     }
                 }
