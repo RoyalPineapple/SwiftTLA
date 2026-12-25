@@ -65,8 +65,9 @@ public protocol SystemMemberMachine: StateMachine {
     /// process is not at the turn or the turn refuses, nil when the turn runs on a copy (`DirectRun`).
     @_documentation(visibility: internal)
     static func _authoredTurn(_ number: Int, on model: inout SystemModel) throws -> Bool?
-    /// The turns of `model`, a model whose turns change from state to state (it holds copies), as it lists them in this
-    /// state; nil for a model whose turns are 1 through `_systemInsideStepCount` in every state.
+    /// The turns of `model`, a model of the one model protocol that holds owned members, as it lists them in this state
+    /// (they change from state to state when it holds copies); nil for a model whose turns are 1 through
+    /// `_systemInsideStepCount` in every state.
     @_documentation(visibility: internal)
     static func _ownedTurns(of model: SystemModel) -> [_OwnedTurn]?
     /// Takes `turn`, one of `_ownedTurns(of:)`, on `model` in place: true when it ran, false when it cannot run here,
@@ -285,8 +286,8 @@ public protocol SystemSpecification: Sendable {
     /// Takes the model's turn `number` on `model` in place, when the model is held by another: true when it ran, false
     /// when it cannot run here, nil when the turn runs on a copy (`SystemMemberMachine._authoredTurn`).
     static func _authoredTurn(_ number: Int, on model: inout Model) -> Bool?
-    /// The model's turns in the state `model` holds, when they change from state to state; nil when they are the same
-    /// in every state (`SystemMemberMachine._ownedTurns`).
+    /// The model's turns in the state `model` holds, for a model of the one model protocol that holds owned members;
+    /// nil for any other (`SystemMemberMachine._ownedTurns`).
     static func _ownedTurns(of model: Model) -> [_OwnedTurn]?
     /// Takes one of `_ownedTurns(of:)` on `model` in place (`SystemMemberMachine._ownedTake`).
     static func _ownedTake(_ turn: _OwnedTurn, on model: inout Model) -> Bool?

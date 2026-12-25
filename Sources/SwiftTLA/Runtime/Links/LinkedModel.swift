@@ -38,6 +38,9 @@ public protocol _LinkedModel: Sendable {
     static func _sends(_ input: _Input) -> LinkSlots
     /// The link `said` leaves by, numbered as `LinkSlots` numbers them.
     static func _port(_ said: _Said) -> Int
+    /// The most one call of the action written `name` says to the model's holder, when the holder calls it in place
+    /// on its owned member; nil when not known, which bounds nothing (`_ownedSaid`).
+    static func _mostSaid(byAction name: String) -> Int?
 
     /// What the step in progress emitted, oldest first. Empty between steps: whoever ran the step takes it out
     /// before the next one.
@@ -69,6 +72,9 @@ extension _LinkedModel {
         preconditionFailure("Only an action that returns a value is awaited.")
     }
     // swiftlint:enable unavailable_function
+
+    /// A model whose macro counts nothing for its actions.
+    @inlinable public static func _mostSaid(byAction _: String) -> Int? { nil }
 
     /// The value's turns now, in reading order, as a list.
     @inlinable public var _turnList: [_Turn] {
