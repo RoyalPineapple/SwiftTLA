@@ -220,9 +220,8 @@ extension Gate {
                 case let type?:
                     // A reply of a type a check cannot list is one of the values the request is handed: the one
                     // parameter that is a collection of the reply's type.
-                    let sources = requirement.signature.parameterClause.parameters.indices.filter { index in
-                        collectionElement(Array(requirement.signature.parameterClause.parameters)[index].type) == type
-                    }
+                    let parameters = Array(requirement.signature.parameterClause.parameters)
+                    let sources = parameters.indices.filter { collectionElement(parameters[$0].type) == type }
                     guard sources.count == 1, let source = sources.first else {
                         throw HeaderError(message: "A request answered in place replies with `Bool`, nothing, a "
                             + "`CaseIterable` enum the model declares, or one of the values it is handed: a parameter "
