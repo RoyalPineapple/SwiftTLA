@@ -50,7 +50,8 @@ extension SwiftBackend {
         guard own.isSystemMember else {
             throw SourceParseDiagnostic(message: "The model's own state cannot be stored as a system member.", source: host.name)
         }
-        return try members(for: own.ownPart()) + nativeDeclarations(source)
+        return try members(for: own.ownPart(owning: system.members.filter { !$0.isLinked }.map(\.handle)))
+            + nativeDeclarations(source)
     }
 
     /// The `@Outputs` methods of the `@Linked` members: each is a wire, since the member's outputs are in flight. An
@@ -1332,9 +1333,10 @@ extension SwiftBackend {
             inputCases.append("case _answer(SwiftTLA.TransitionEffectObservation, SwiftTLA.LinkedReturnAddress)")
             applies.append("""
                 case ._answer(let _reply, let _address):
-                    guard let _next = try? OwnMachine._heldMachine(self)._systemReceiving(_reply, address: _address)._systemModel()
+                    guard \(owned.isEmpty ? "let" : "var") _next = try? OwnMachine._heldMachine(self)
+                        ._systemReceiving(_reply, address: _address)._systemModel()
                     else { return false }
-                    self = _next
+                    \(owned.map { "_next.\(name($0.handle)) = \(name($0.handle))\n" }.joined())self = _next
                     _sent = []
                 """)
             formals.append("case ._answer(let _reply, _): (try? _reply.formalValue) ?? SwiftTLA.TLAValue.tuple([])")
