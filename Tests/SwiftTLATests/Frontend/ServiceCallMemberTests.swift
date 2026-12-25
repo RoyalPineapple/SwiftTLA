@@ -4,8 +4,9 @@ import SwiftSyntaxMacroExpansion
 import Testing
 @testable import SwiftTLAModelExpansion
 
-/// A model that makes service calls can't be a member until a holder's gateway is built. Swift refuses it at the
-/// holder: the model's `_SwiftTLAHoldable` is unavailable, and the holder names it for each member's model.
+/// A model that awaits a service's reply can't be a member yet; one whose requests are all answered in place can. Swift
+/// refuses the first at the holder: the model's `_SwiftTLAHoldable` is unavailable, and the holder names it for each
+/// member's model.
 @Suite("A model that makes service calls can't be held as a member yet")
 struct ServiceCallMemberTests {
     private static func expand(_ source: String) throws -> String {
@@ -15,7 +16,7 @@ struct ServiceCallMemberTests {
         return expanded.filter { !$0.isWhitespace }
     }
 
-    @Test("a model with a service property can't be held, with a message that says why")
+    @Test("a model that awaits a service's reply can't be held, with a message that says why")
     func serviceModelIsNotHoldable() throws {
         let expanded = try Self.expand("""
             @TLAModel
@@ -36,7 +37,7 @@ struct ServiceCallMemberTests {
             }
             """)
         #expect(expanded.contains("""
-            @available(*,unavailable,message:"Lockmakesservicecalls,soitcannotbeamemberyet.Runitonitsownactor,startedwith`services:`.")\
+            @available(*,unavailable,message:"Lockawaitsaservice'sreply,soitcannotbeamemberyet.Runitonitsownactor,startedwith`services:`.")\
             typealias_SwiftTLAHoldable=Void
             """), "\(expanded)")
     }

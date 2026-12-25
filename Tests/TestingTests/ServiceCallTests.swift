@@ -1,5 +1,10 @@
 import Foundation
 @testable import CheckFixtures
+#if canImport(os)
+import os
+#else
+import Synchronization
+#endif
 @testable import SwiftTLA
 import SwiftTLATesting
 import Testing
@@ -71,16 +76,19 @@ struct ServiceCallTests {
     }
 
     /// Answers a library visit's requests and records each, in order.
-    final class Shelves: LibraryVisit.Services, @unchecked Sendable {
-        private let lock = NSLock()
-        private var asked: [String] = []
+    final class Shelves: LibraryVisit.Services, Sendable {
+        #if canImport(os)
+        private let asked = OSAllocatedUnfairLock(initialState: [String]())
+        #else
+        private let asked = Mutex([String]())
+        #endif
         let open: Bool
         init(open: Bool) { self.open = open }
         func note(visit: Int) { record("note \(visit)") }
         func isOpen() -> Bool { record("open"); return open }
         func shelf(for genre: LibraryVisit.Genre) -> LibraryVisit.Shelf { record("shelf"); return .top }
-        var calls: [String] { lock.lock(); defer { lock.unlock() }; return asked }
-        private func record(_ call: String) { lock.lock(); asked.append(call); lock.unlock() }
+        var calls: [String] { asked.withLock { $0 } }
+        private func record(_ call: String) { asked.withLock { $0.append(call) } }
     }
 
     @Test("An actor asks its gateway once per request answered in place, inside the step", arguments: [true, false])
