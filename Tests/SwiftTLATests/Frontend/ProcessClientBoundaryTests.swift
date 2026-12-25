@@ -5,7 +5,7 @@ import Testing
 /// cannot call them: AuthoringRestrictionTests checks that rule.
 struct ProcessClientBoundaryTests {
     private static let processSource = """
-        import SwiftTLA
+        @_spi(Checking) import SwiftTLA
         import SwiftTLAMacros
 
         @TLAModel
@@ -30,7 +30,7 @@ struct ProcessClientBoundaryTests {
     @Test("External clients send generated turns and can still call ordinary async methods")
     func generatedProcessRemainsCallable() throws {
         let client = """
-            import SwiftTLA
+            @_spi(Checking) import SwiftTLA
 
             @main struct Client {
                 static func main() async throws {
@@ -56,7 +56,7 @@ struct ProcessClientBoundaryTests {
     @Test("A disabled guard has no edge while an enabled no-op has a labeled self-loop")
     func disabledGuardAndEnabledNoOp() throws {
         let source = #"""
-            import SwiftTLA
+            @_spi(Checking) import SwiftTLA
             import SwiftTLAMacros
 
             @TLAModel

@@ -114,7 +114,7 @@ struct NestedWiredModelTests {
     @Test("A model with members declared in another file is a member, and its own output is taken by type")
     func wiredMemberInAnotherFile() throws {
         let system = """
-            import SwiftTLA
+            @_spi(Checking) import SwiftTLA
             import SwiftTLAMacros
 
             @TLAModel
@@ -142,7 +142,7 @@ struct NestedWiredModelTests {
             }
             """
         let client = """
-            import SwiftTLA
+            @_spi(Checking) import SwiftTLA
 
             @main struct Client {
                 static func main() throws {
@@ -224,7 +224,7 @@ struct NestedWiredModelTests {
     /// The members of `Home` in a file of their own: a `Handset` with its phone, which passes the phone's request out
     /// as its own `request`, and forwards the phone's actions `tapPair` and `paired`.
     private static let handsetMembers = """
-        import SwiftTLA
+        @_spi(Checking) import SwiftTLA
         import SwiftTLAMacros
 
         \(WiredSystemSourceFixture.phone)
@@ -269,7 +269,7 @@ struct NestedWiredModelTests {
     @Test("Checked by Swift: a model's method names every output of a member with members")
     func forgottenEffectOfWiredMember() throws {
         let system = """
-            import SwiftTLA
+            @_spi(Checking) import SwiftTLA
             import SwiftTLAMacros
 
             @TLAModel

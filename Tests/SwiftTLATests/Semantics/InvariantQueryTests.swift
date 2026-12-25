@@ -93,7 +93,7 @@ struct InvariantQueryTests {
         let examples = try String(contentsOf: package.appendingPathComponent("Sources/GeneratedMachineDocumentation/ReservationExamples.swift"),
             encoding: .utf8)
         let client = """
-            import SwiftTLA
+            @_spi(Checking) import SwiftTLA
             @main struct Client {
                 static func main() throws {
                     precondition(Seat.State().satisfiesAll)
@@ -116,7 +116,7 @@ struct InvariantQueryTests {
     @Test(arguments: [false, true])
     func oneGetterMutation(mutated: Bool) throws {
         let source = #"""
-            import SwiftTLA
+            @_spi(Checking) import SwiftTLA
             import SwiftTLAMacros
             @TLAModel struct Booking {
                 private(set) var sales = 0
@@ -150,7 +150,7 @@ struct InvariantQueryTests {
 
     @Test func wrongReceiversAndWrongKindsDoNotCompile() throws {
         let source = #"""
-            import SwiftTLA
+            @_spi(Checking) import SwiftTLA
             import SwiftTLAMacros
             @TLAModel struct Configured {
                 let maximum: Int

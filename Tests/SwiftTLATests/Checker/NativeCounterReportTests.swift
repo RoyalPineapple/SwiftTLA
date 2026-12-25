@@ -11,7 +11,7 @@ struct NativeCounterReportTests {
         let guardSource = "#when(value < limit)"
         try #require(source.components(separatedBy: guardSource).count == 2)
         let mutant = source.replacingOccurrences(of: guardSource, with: "#when(value < limit - 1)")
-        let client = try runExternalGeneratedConsumer(mutant + "\n" + #"""
+        let client = try runExternalGeneratedConsumer("@_spi(Checking) import SwiftTLA\n" + mutant + "\n" + #"""
         @main struct Client {
             static func main() throws {
                 let machine = try ConfiguredCounter.Machine.makeMachine(configuration: .init(limit: 2, stopAtLimit: true))

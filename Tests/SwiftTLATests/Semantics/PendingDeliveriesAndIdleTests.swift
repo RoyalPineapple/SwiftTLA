@@ -111,7 +111,7 @@ struct PendingDeliveriesAndIdleTests {
     @Test("pendingDeliveries is the model's: code outside it cannot read it")
     func pendingDeliveriesIsPrivate() throws {
         let system = """
-            import SwiftTLA
+            @_spi(Checking) import SwiftTLA
             import SwiftTLAMacros
 
             \(WiredSystemSourceFixture.phone)
