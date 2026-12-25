@@ -1460,7 +1460,12 @@ extension SwiftBackend {
             }
             return "case \(turn.offset + 1): \(slots(most))"
         }
-        let turnNames = turnMethods.enumerated().map { "case \($0.offset + 1): \(String(reflecting: $0.element ?? "\($0.offset + 1)"))" }
+        // Each turn's name, as the export writes it: its `@Step` method's (as `ownTurnNames` names a holder's of owned members).
+        let turnNames = turnMethods.indices.map { index -> String in
+            let step = plan?.turns.indices.contains(index) == true ? plan?.turns[index] : nil
+            let name = step.map { $0.method.tla ?? $0.name } ?? turnMethods[index] ?? "\(index + 1)"
+            return "case \(index + 1): \(String(reflecting: name))"
+        }
         // With owned members, a turn is the own process's or an owned member's (`ownedTurnMembers`).
         let ownedTurns = owned.isEmpty ? nil : ownedTurnMembers(owned, system: system, hasTurns: hasTurns, count: count,
                                                                   nothing: nothing, slots: slots, turnSends: turnSends,
