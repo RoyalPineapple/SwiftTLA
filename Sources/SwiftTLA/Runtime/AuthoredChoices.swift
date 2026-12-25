@@ -92,6 +92,22 @@ public func _pickInPlace<Result>(_ step: () throws -> Result) throws -> Result {
     }
 }
 
+/// A member's turn whose outputs reach an `@Outputs(of:)` method, taken through `_pickInPlace`: a turn that refuses
+/// (false) tries the next value of the choices it made, as a refused step does. False when every value refuses.
+@_documentation(visibility: internal)
+@inlinable
+public func _pickTurnInPlace(_ turn: () throws -> Bool?) throws -> Bool? {
+    do {
+        return try _pickInPlace { () throws -> Bool? in
+            let taken = try turn()
+            if taken == false { throw Refusal(reason: "The member's turn refused") }
+            return taken
+        }
+    } catch is Refusal {
+        return false
+    }
+}
+
 /// Each outcome of `run` over every combination of the choices it makes, in the check's order: `run` takes one step on a
 /// fresh copy and gives nil when the step is refused. A step that picks in place (`_pickInPlace`) takes the values of
 /// the current run of this script, so the checker sees every pick without a machine around the step.

@@ -300,3 +300,41 @@ struct BellCounter {
         }
     }
 }
+
+/// A member whose turn picks and refuses one value, heard by its holder's `@Outputs(of:)` method: the run tries the
+/// next value, so the holder's input waits until the member has talked, as in the check.
+@TLAModel
+struct PickTalker {
+    @Outputs enum Output: Hashable, Sendable { case said(n: Int) }
+    private(set) var said = 0
+
+    @Process private static func run() async throws {
+        try await talk()
+    }
+
+    @Step private mutating func talk() throws {
+        let value = try #oneOf([1, 2, 3])
+        try #when(value != 2, "two is refused")
+        said = value
+        outputs.said(n: value)
+    }
+}
+
+@TLAModel
+struct PickTalkDesk {
+    @Owned private(set) var talker = PickTalker()
+    private(set) var heard = 0
+    private(set) var rings = 0
+
+    @Action mutating func ring() throws {
+        try #when(rings == 0)
+        rings += 1
+    }
+
+    @Outputs(of: \Self.talker)
+    private mutating func talkerSaid(_ output: PickTalker.Output) {
+        switch output {
+        case .said(let value): heard = value
+        }
+    }
+}

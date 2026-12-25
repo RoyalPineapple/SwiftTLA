@@ -891,7 +891,7 @@ extension SwiftBackend {
         let heard = Set(system.handlers.map(\.memberHandle))
         let turns = boxes.enumerated().filter { $0.element.handle != ownRole }.map { position, member in
             let turn = "try \(member.machine)._authoredTurn(_number, on: &_model.\(name(member.handle)))"
-            return "case \(position): return " + (heard.contains(member.handle) ? "try SwiftTLA._pickInPlace({ \(turn) })" : turn)
+            return "case \(position): return " + (heard.contains(member.handle) ? "try SwiftTLA._pickTurnInPlace({ \(turn) })" : turn)
         }
         return """
             @_documentation(visibility: internal)
@@ -944,7 +944,7 @@ extension SwiftBackend {
             let turn = member.isCopies
                 ? "try SwiftTLA._takeOwnedCopyTurn(\(machine), _turn, on: \(property))"
                 : "try SwiftTLA._takeOwnedTurn(\(machine), _turn, on: \(property))"
-            return "case \(first + offset): return " + (heard.contains(member.handle) ? "try SwiftTLA._pickInPlace({ \(turn) })" : turn)
+            return "case \(first + offset): return " + (heard.contains(member.handle) ? "try SwiftTLA._pickTurnInPlace({ \(turn) })" : turn)
         }
         let apply = (system.own?.actions ?? []).filter { inPlace.contains($0) || picking.contains($0) }.map { action in
             let input = name(WiredSystemSyntax.inputCaseName(action))

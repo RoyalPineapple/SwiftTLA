@@ -118,6 +118,11 @@ struct InPlacePickTests {
         }
     }
 
+    @Test("a heard member's turn that picks a refused value tries the next one before the holder takes its input")
+    func heardMemberTurnRetriesARefusedPick() throws {
+        try runsStayInTheCheck(PickTalkDesk.Machine.makeMachine(), .ring, times: 1, states: 5)
+    }
+
     @Test("a holder's action whose member picks runs in place")
     func memberPicks() throws {
         try runsStayInTheCheck(DiceCup.Machine.makeMachine(), .shake, times: 2, states: 5)
