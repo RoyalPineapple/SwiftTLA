@@ -19,6 +19,11 @@ public func _runOnModel<Machine: LiveMachine, Author>(
     loaded: Author, store: (Author) throws -> Machine, deliver: ([Machine.Output], Machine) throws -> Void
 ) throws -> Bool {
     guard let model = loaded as? any _LinkedModel else { return false }
+    // A run of the app answers a service call only from its gateway: without one it stops before any step, rather than
+    // wait for a reply that cannot come.
+    if Machine.self is any ServiceMachine.Type, ServiceCalls.current == nil, ChoicePicker.current != nil {
+        throw ServiceWithoutGateway(call: "\(Author.self)")
+    }
     func opened<Model: _LinkedModel>(_ model: Model) throws -> Bool {
         guard Model._Input.self == Machine.Action.self, Model._Said.self == Machine.Output.self else { return false }
         var run = _ModelRun<Model, Machine>(model: model)
@@ -75,6 +80,17 @@ struct _ModelRun<Model: _LinkedModel, Machine: LiveMachine> {
         // so itself: `_take` is false for it, in place (`_authoredTurn` compares what it wrote) and on a copy (which
         // keeps only the outcomes that move). So `taken` counts steps, and at the guard the run stops only when a turn
         // could still move.
+        // A turn that read a service's reply has heard from outside, so it is a step even when it changes nothing, and
+        // taking it uses the reply up: its process asks again (`MachineRun.moves`).
+        let services = ServiceCalls.current
+        func turn(_ position: Int) throws -> Bool {
+            guard let services else { return try taking { $0._take(turns[position - 1]) } }
+            services.reading(position)
+            let read = services.answersRead
+            guard try taking({ $0._take(turns[position - 1]) }) || services.answersRead > read else { return false }
+            services.taken(position)
+            return true
+        }
         func runTurns() throws {
             running: while true {
                 // At the budget the run stops before taking another step, so the steps it took stand and no more.
@@ -83,8 +99,7 @@ struct _ModelRun<Model: _LinkedModel, Machine: LiveMachine> {
                     machine = try last ?? store(model)
                     throw MachineRunError.stillRunning(steps: taken)
                 }
-                for position in SystemScheduling.tryingOrder(order: order, oldestFirst: false)
-                where try taking({ $0._take(turns[position - 1]) }) {
+                for position in SystemScheduling.tryingOrder(order: order, oldestFirst: false) where try turn(position) {
                     order = SystemScheduling.afterRunning(position, in: order)
                     taken += 1
                     committed += 1
