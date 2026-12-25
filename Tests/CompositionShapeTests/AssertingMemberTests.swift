@@ -79,23 +79,6 @@ struct GuardedWrite {
     }
 }
 
-/// From the soundness review: an assert in a closure of the turn, which SwiftTLA does not read as an assertion. Built
-/// without the gate's plugin, the model compiles; its second turn's closure assert is false.
-@TLAModel
-struct AssertInClosure {
-    private(set) var xs: [Int] = [0]
-
-    @Process private static func run() async throws {
-        while true { try await go() }
-    }
-
-    @Step private mutating func go() throws {
-        try #when(xs.count < 3)
-        assert(xs.count < 10)
-        xs = xs.map { v in assert(v < 1); return v + 1 } + [0]
-    }
-}
-
 /// From the soundness review: a false assert in a plain action, which has no claim of its own.
 @TLAModel
 struct AssertInAction {
@@ -105,23 +88,6 @@ struct AssertInAction {
         try #when(n < 3)
         n += 1
         assert(n < 3)
-    }
-}
-
-/// From the soundness review: a nested type's plain `assert` finds the model's, and SwiftTLA does not read it either.
-@TLAModel
-struct AssertInNestedType {
-    struct Box { static func f(_ value: Int) -> Int { assert(value < 2); return value } }
-    private(set) var n = 0
-
-    @Process private static func run() async throws {
-        while true { try await go() }
-    }
-
-    @Step private mutating func go() throws {
-        try #when(n < 3)
-        assert(n < 10)
-        n = Box.f(n) + 1
     }
 }
 
@@ -189,20 +155,6 @@ struct AssertingMemberTests {
         }
         Issue.record("The check passed")
         return ""
-    }
-
-    /// A false assert in a closure, which no claim knows, fails the check at its line rather than passing.
-    @Test func closureAssertFailsTheCheck() throws {
-        _ = try reportedAssert {
-            _ = try ReachabilityGraph.check(initialMachines: AssertInClosure.Machine.initialMachines(), maximumStates: 16)
-        }
-    }
-
-    /// The same for a nested type's assert.
-    @Test func nestedTypeAssertFailsTheCheck() throws {
-        _ = try reportedAssert {
-            _ = try ReachabilityGraph.check(initialMachines: AssertInNestedType.Machine.initialMachines(), maximumStates: 16)
-        }
     }
 
     /// A false assert in a plain action fails the check at its line, rather than stopping the checker.

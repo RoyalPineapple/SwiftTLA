@@ -375,6 +375,36 @@ struct TurnReadingTests {
         #expect(messages.contains { $0.contains("comes after the step has changed the model") }, "\(messages)")
     }
 
+    /// From the soundness review: an assert SwiftTLA cannot read, in a closure or a nested type, is refused at compile
+    /// time, by the gate and by the macro (a step it cannot read cannot run in place).
+    @Test("An assert in a closure or a nested type is refused", arguments: [
+        """
+        @TLAModel struct AssertInClosure {
+            private(set) var xs: [Int] = [0]
+            @Process private static func run() async throws { while true { try await go() } }
+            @Step private mutating func go() throws {
+                try #when(xs.count < 3)
+                xs = xs.map { v in assert(v < 1); return v + 1 } + [0]
+            }
+        }
+        """,
+        """
+        @TLAModel struct AssertInNestedType {
+            struct Box { static func f(_ value: Int) -> Int { assert(value < 2); return value } }
+            private(set) var n = 0
+            @Process private static func run() async throws { while true { try await go() } }
+            @Step private mutating func go() throws {
+                try #when(n < 3)
+                n = Box.f(n) + 1
+            }
+        }
+        """
+    ])
+    func unreadAssertRefused(_ model: String) throws {
+        let result = Gate.check(source: "import SwiftTLA\n" + model, file: "Unread.swift")
+        #expect(!result.diagnostics.isEmpty)
+    }
+
     /// Reports and the generated Swift both show these names, so each must be an identifier.
     @Test("An unnamed step is named for where it is, and testing an awaited value is not a step", arguments: [
         ("while true { count += 1; try await serve() }",
