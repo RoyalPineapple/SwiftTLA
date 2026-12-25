@@ -1764,12 +1764,18 @@ package struct LassoCandidateControl {
         }
         private static func _heldStep(
             _ _model: inout LassoCandidateControl,
+            moving: SwiftTLA.TLAValue.BooleanLiteralType = false,
             _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
         ) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
+            let _here = _heldMachine(_model)
+            // A turn that changes nothing and says nothing is no step, so a turn takes only its moves.
+            guard let _found = try? _steps(_here) else {
                 return false
             }
-            guard let _pick = SwiftTLA._heldPick(below: _outcomes.count) else {
+            let _outcomes = !moving ? _found : _found.filter {
+                SwiftTLA._isMove(changed: $0.member.snapshot != _here.snapshot, said: !$0.requests.isEmpty)
+            }
+            guard !_outcomes.isEmpty, let _pick = SwiftTLA._heldPick(below: _outcomes.count) else {
                 return false
             }
             let _step = _outcomes[_pick]
@@ -2072,7 +2078,7 @@ package struct LassoCandidateControl {
         #else
         let _build = "release"
         #endif
-        return ("1c8160990e288ce568f1226dfa0ff263a1869bf6c6f1f82a1b5081dc4d09e7b3", _build, [])
+        return ("20708be2115ab0e9a310421c7194ed173c3331a51c035cc369991ac8f663bc03", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

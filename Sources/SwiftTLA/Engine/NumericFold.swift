@@ -1280,8 +1280,8 @@ package struct NumericFold {
         public mutating func _systemTakeInPlace(_ number: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType? {
             var _at = _execution._value_pc_5
             switch number {
-            case 1:
-            guard case .location0 = _at else {
+            case 2:
+            guard case .location1 = _at else {
                 return false
             }
             var _model = try Self._authoredModel(_execution, configuration: configuration)
@@ -1289,31 +1289,20 @@ package struct NumericFold {
             defer {
                 _execution = Snapshot(state: State(negative: _model.negative, nonnegative: _model.nonnegative, total: _model.total, accumulated: _model.accumulated, overflow: _model.overflow), _value_pc_5: _at)
             }
+            let _was0 = _model.accumulated
+            let _was1 = _model.overflow
+            let _was2 = _model.total
             var _turn = false
-            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`cancel`())
-                }) else {
-                return false
-            }
-            _at = _turn ? _ControlLocation.location0 : _ControlLocation.location1
-            _model._swiftTLAPosition = Self._authoredPosition(_at)
-            return true
-            case 2:
-                guard case .location1 = _at else {
-                return false
-            }
-                var _model = try Self._authoredModel(_execution, configuration: configuration)
-                _execution = Snapshot(state: State(negative: [], nonnegative: [], total: _model.total, accumulated: _model.accumulated, overflow: _model.overflow), _value_pc_5: _at)
-                defer {
-                _execution = Snapshot(state: State(negative: _model.negative, nonnegative: _model.nonnegative, total: _model.total, accumulated: _model.accumulated, overflow: _model.overflow), _value_pc_5: _at)
-            }
-                var _turn = false
             guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`accumulate`())
                 }) else {
                 return false
             }
             _at = _turn ? _ControlLocation.location1 : _ControlLocation.location2
-                _model._swiftTLAPosition = Self._authoredPosition(_at)
-                return true
+            if case .location1 = _at, _model.accumulated == _was0, _model.overflow == _was1, _model.total == _was2 {
+                return false
+            }
+            _model._swiftTLAPosition = Self._authoredPosition(_at)
+            return true
             default:
                 return nil
             }
@@ -1322,32 +1311,25 @@ package struct NumericFold {
         public static func _authoredTurn(_ number: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout NumericFold)
             throws -> SwiftTLA.TLAValue.BooleanLiteralType? {
             switch number {
-            case 1:
-            guard _model._swiftTLAPosition == Self._authoredPosition(.location0) else {
-                return false
-            }
-            var _at = _ControlLocation.location0
-            var _turn = false
-            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`cancel`())
-                }) else {
-                return false
-            }
-            _at = _turn ? _ControlLocation.location0 : _ControlLocation.location1
-            _model._swiftTLAPosition = Self._authoredPosition(_at)
-            return true
             case 2:
-                guard _model._swiftTLAPosition == Self._authoredPosition(.location1) else {
-                    return false
-                }
-                var _at = _ControlLocation.location1
-                var _turn = false
+            guard _model._swiftTLAPosition == Self._authoredPosition(.location1) else {
+                return false
+            }
+            var _at = _ControlLocation.location1
+            let _was0 = _model.accumulated
+            let _was1 = _model.overflow
+            let _was2 = _model.total
+            var _turn = false
             guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`accumulate`())
                 }) else {
                 return false
             }
             _at = _turn ? _ControlLocation.location1 : _ControlLocation.location2
-                _model._swiftTLAPosition = Self._authoredPosition(_at)
-                return true
+            if case .location1 = _at, _model.accumulated == _was0, _model.overflow == _was1, _model.total == _was2 {
+                return false
+            }
+            _model._swiftTLAPosition = Self._authoredPosition(_at)
+            return true
             default:
                 return nil
             }
@@ -1388,7 +1370,7 @@ package struct NumericFold {
             } catch {
             return false
             }
-            return _heldStep(&_model) {
+            return _heldStep(&_model, moving: true) {
                 try $0._systemInsideSteps(_turn).map {
                     ($0.member, $0.requests)
                 }
@@ -1405,12 +1387,18 @@ package struct NumericFold {
         }
         private static func _heldStep(
             _ _model: inout NumericFold,
+            moving: SwiftTLA.TLAValue.BooleanLiteralType = false,
             _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
         ) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
+            let _here = _heldMachine(_model)
+            // A turn that changes nothing and says nothing is no step, so a turn takes only its moves.
+            guard let _found = try? _steps(_here) else {
                 return false
             }
-            guard let _pick = SwiftTLA._heldPick(below: _outcomes.count) else {
+            let _outcomes = !moving ? _found : _found.filter {
+                SwiftTLA._isMove(changed: $0.member.snapshot != _here.snapshot, said: !$0.requests.isEmpty)
+            }
+            guard !_outcomes.isEmpty, let _pick = SwiftTLA._heldPick(below: _outcomes.count) else {
                 return false
             }
             let _step = _outcomes[_pick]
@@ -1552,7 +1540,7 @@ package struct NumericFold {
         #else
         let _build = "release"
         #endif
-        return ("cb3305169e44395cf3df07e70248fc4d3fc96cc77d10561f7c4132036cd6dac0", _build, [])
+        return ("1be05aeb7a9d1e5bc2fdf1587fc9d8f854a2311d2b9ac7783bdcb81c03ecfa74", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

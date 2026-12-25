@@ -2789,12 +2789,18 @@ struct SimulationControl {
         }
         private static func _heldStep(
             _ _model: inout SimulationControl,
+            moving: SwiftTLA.TLAValue.BooleanLiteralType = false,
             _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
         ) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
+            let _here = _heldMachine(_model)
+            // A turn that changes nothing and says nothing is no step, so a turn takes only its moves.
+            guard let _found = try? _steps(_here) else {
                 return false
             }
-            guard let _pick = SwiftTLA._heldPick(below: _outcomes.count) else {
+            let _outcomes = !moving ? _found : _found.filter {
+                SwiftTLA._isMove(changed: $0.member.snapshot != _here.snapshot, said: !$0.requests.isEmpty)
+            }
+            guard !_outcomes.isEmpty, let _pick = SwiftTLA._heldPick(below: _outcomes.count) else {
                 return false
             }
             let _step = _outcomes[_pick]
@@ -3373,7 +3379,7 @@ struct SimulationControl {
         #else
         let _build = "release"
         #endif
-        return ("f84ac037d178a5da3fcebd0c5fe5064b1bcbbed57c37de004a4afc222a2da7e2", _build, [])
+        return ("01ec1a151e80848c99cd7973165e61be534df0cdd1052b1846db5e482e419aa0", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

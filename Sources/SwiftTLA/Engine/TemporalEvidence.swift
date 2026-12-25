@@ -1215,12 +1215,18 @@ package struct TemporalEvidence {
         }
         private static func _heldStep(
             _ _model: inout TemporalEvidence,
+            moving: SwiftTLA.TLAValue.BooleanLiteralType = false,
             _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
         ) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
+            let _here = _heldMachine(_model)
+            // A turn that changes nothing and says nothing is no step, so a turn takes only its moves.
+            guard let _found = try? _steps(_here) else {
                 return false
             }
-            guard let _pick = SwiftTLA._heldPick(below: _outcomes.count) else {
+            let _outcomes = !moving ? _found : _found.filter {
+                SwiftTLA._isMove(changed: $0.member.snapshot != _here.snapshot, said: !$0.requests.isEmpty)
+            }
+            guard !_outcomes.isEmpty, let _pick = SwiftTLA._heldPick(below: _outcomes.count) else {
                 return false
             }
             let _step = _outcomes[_pick]
@@ -1532,7 +1538,7 @@ package struct TemporalEvidence {
         #else
         let _build = "release"
         #endif
-        return ("2bf50d1aea96087b1913f348df52ed1d5509c8c14301d51947d04dc72584a85d", _build, [])
+        return ("f63c8be59d7bf57d2cdeece9c0df2c8a11d33d71e64147b07a092158677cae6b", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

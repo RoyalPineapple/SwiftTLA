@@ -1602,7 +1602,7 @@ package struct FairComponentVerdict {
             } catch {
             return false
             }
-            return _heldStep(&_model) {
+            return _heldStep(&_model, moving: true) {
                 try $0._systemInsideSteps(_turn).map {
                     ($0.member, $0.requests)
                 }
@@ -1619,12 +1619,18 @@ package struct FairComponentVerdict {
         }
         private static func _heldStep(
             _ _model: inout FairComponentVerdict,
+            moving: SwiftTLA.TLAValue.BooleanLiteralType = false,
             _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
         ) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
+            let _here = _heldMachine(_model)
+            // A turn that changes nothing and says nothing is no step, so a turn takes only its moves.
+            guard let _found = try? _steps(_here) else {
                 return false
             }
-            guard let _pick = SwiftTLA._heldPick(below: _outcomes.count) else {
+            let _outcomes = !moving ? _found : _found.filter {
+                SwiftTLA._isMove(changed: $0.member.snapshot != _here.snapshot, said: !$0.requests.isEmpty)
+            }
+            guard !_outcomes.isEmpty, let _pick = SwiftTLA._heldPick(below: _outcomes.count) else {
                 return false
             }
             let _step = _outcomes[_pick]
@@ -1826,7 +1832,7 @@ package struct FairComponentVerdict {
         #else
         let _build = "release"
         #endif
-        return ("086d31e6f52d1f45d733bf54874bfae59cdbd2ea4c62f91419624a55b7681089", _build, [])
+        return ("4f5777175dcc716e2dda3551ca9226ce287cec89fcb4e269eee2618dbf58dd01", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

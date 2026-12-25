@@ -1830,23 +1830,6 @@ package struct VisibleSymbols {
             _at = _turn ? _ControlLocation.location2 : _ControlLocation.location0
                 _model._swiftTLAPosition = Self._authoredPosition(_at)
                 return true
-            case 3:
-                guard case .location2 = _at else {
-                return false
-            }
-                var _model = try Self._authoredModel(_execution, configuration: configuration)
-                _execution = Snapshot(state: State(start: [], members: [], pairAtoms: [], pairSymbols: [], module: _model.module, local: _model.local, edge: _model.edge, member: _model.member, fromEdge: _model.fromEdge, value: _model.value, high: _model.high, low: _model.low, clash: _model.clash), _value_pc_13: _at)
-                defer {
-                _execution = Snapshot(state: State(start: _model.start, members: _model.members, pairAtoms: _model.pairAtoms, pairSymbols: _model.pairSymbols, module: _model.module, local: _model.local, edge: _model.edge, member: _model.member, fromEdge: _model.fromEdge, value: _model.value, high: _model.high, low: _model.low, clash: _model.clash), _value_pc_13: _at)
-            }
-                var _turn = false
-            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`qualify`())
-                }) else {
-                return false
-            }
-            _at = _turn ? _ControlLocation.location2 : _ControlLocation.location3
-                _model._swiftTLAPosition = Self._authoredPosition(_at)
-                return true
             case 4:
                 guard case .location3 = _at else {
                 return false
@@ -1896,19 +1879,6 @@ package struct VisibleSymbols {
                 return false
             }
             _at = _turn ? _ControlLocation.location2 : _ControlLocation.location0
-                _model._swiftTLAPosition = Self._authoredPosition(_at)
-                return true
-            case 3:
-                guard _model._swiftTLAPosition == Self._authoredPosition(.location2) else {
-                    return false
-                }
-                var _at = _ControlLocation.location2
-                var _turn = false
-            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`qualify`())
-                }) else {
-                return false
-            }
-            _at = _turn ? _ControlLocation.location2 : _ControlLocation.location3
                 _model._swiftTLAPosition = Self._authoredPosition(_at)
                 return true
             case 4:
@@ -1964,7 +1934,7 @@ package struct VisibleSymbols {
             } catch {
             return false
             }
-            return _heldStep(&_model) {
+            return _heldStep(&_model, moving: true) {
                 try $0._systemInsideSteps(_turn).map {
                     ($0.member, $0.requests)
                 }
@@ -1981,12 +1951,18 @@ package struct VisibleSymbols {
         }
         private static func _heldStep(
             _ _model: inout VisibleSymbols,
+            moving: SwiftTLA.TLAValue.BooleanLiteralType = false,
             _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
         ) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
+            let _here = _heldMachine(_model)
+            // A turn that changes nothing and says nothing is no step, so a turn takes only its moves.
+            guard let _found = try? _steps(_here) else {
                 return false
             }
-            guard let _pick = SwiftTLA._heldPick(below: _outcomes.count) else {
+            let _outcomes = !moving ? _found : _found.filter {
+                SwiftTLA._isMove(changed: $0.member.snapshot != _here.snapshot, said: !$0.requests.isEmpty)
+            }
+            guard !_outcomes.isEmpty, let _pick = SwiftTLA._heldPick(below: _outcomes.count) else {
                 return false
             }
             let _step = _outcomes[_pick]
@@ -2153,7 +2129,7 @@ package struct VisibleSymbols {
         #else
         let _build = "release"
         #endif
-        return ("03e10554df48c2d755fb1b1d0209cf715c5d97f5632628938c97e35677043a22", _build, [])
+        return ("495a929ffa4a110354641a83f8a15d23ffb0a348b77cd3df5438f771246e4cb8", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

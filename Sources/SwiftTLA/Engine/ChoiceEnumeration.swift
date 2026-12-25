@@ -1227,12 +1227,18 @@ package struct ChoiceEnumeration {
         }
         private static func _heldStep(
             _ _model: inout ChoiceEnumeration,
+            moving: SwiftTLA.TLAValue.BooleanLiteralType = false,
             _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
         ) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
+            let _here = _heldMachine(_model)
+            // A turn that changes nothing and says nothing is no step, so a turn takes only its moves.
+            guard let _found = try? _steps(_here) else {
                 return false
             }
-            guard let _pick = SwiftTLA._heldPick(below: _outcomes.count) else {
+            let _outcomes = !moving ? _found : _found.filter {
+                SwiftTLA._isMove(changed: $0.member.snapshot != _here.snapshot, said: !$0.requests.isEmpty)
+            }
+            guard !_outcomes.isEmpty, let _pick = SwiftTLA._heldPick(below: _outcomes.count) else {
                 return false
             }
             let _step = _outcomes[_pick]
@@ -1469,7 +1475,7 @@ package struct ChoiceEnumeration {
         #else
         let _build = "release"
         #endif
-        return ("8c833b62f8ce4f6e8f13cb302e67a4e586f1510772339e3d2072700531fa7879", _build, [])
+        return ("e8c2f6552807c9d2397add62cbdbfce8b0d3503c5bedc58ea3cecca5ea0a7267", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

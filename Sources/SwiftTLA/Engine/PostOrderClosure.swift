@@ -1740,8 +1740,8 @@ package struct PostOrderClosure {
         public mutating func _systemTakeInPlace(_ number: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType? {
             var _at = _execution._value_pc_13
             switch number {
-            case 1:
-            guard case .location0 = _at else {
+            case 2:
+            guard case .location1 = _at else {
                 return false
             }
             var _model = try Self._authoredModel(_execution, configuration: configuration)
@@ -1750,47 +1750,13 @@ package struct PostOrderClosure {
                 _execution = Snapshot(state: State(discovered: _model.discovered, onStack: _model.onStack, cursor: _model.cursor, foundBy: _model.foundBy, stack: _model.stack, depth: _model.depth, preorder: _model.preorder, order: _model.order, edges: _model.edges, rootsRead: _model.rootsRead, candidate: _model.candidate, copied: _model.copied, cycle: _model.cycle), _value_pc_13: _at)
             }
             var _turn = false
-            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`walk`())
-                }) else {
-                return false
-            }
-            _at = _turn ? _ControlLocation.location0 : _ControlLocation.location1
-            _model._swiftTLAPosition = Self._authoredPosition(_at)
-            return true
-            case 2:
-                guard case .location1 = _at else {
-                return false
-            }
-                var _model = try Self._authoredModel(_execution, configuration: configuration)
-                _execution = Snapshot(state: State(discovered: [], onStack: [], cursor: [], foundBy: [], stack: [], depth: _model.depth, preorder: [], order: [], edges: [], rootsRead: _model.rootsRead, candidate: _model.candidate, copied: _model.copied, cycle: []), _value_pc_13: _at)
-                defer {
-                _execution = Snapshot(state: State(discovered: _model.discovered, onStack: _model.onStack, cursor: _model.cursor, foundBy: _model.foundBy, stack: _model.stack, depth: _model.depth, preorder: _model.preorder, order: _model.order, edges: _model.edges, rootsRead: _model.rootsRead, candidate: _model.candidate, copied: _model.copied, cycle: _model.cycle), _value_pc_13: _at)
-            }
-                var _turn = false
             guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`stoppedAtCycle`())
                 }) else {
                 return false
             }
             _at = _turn ? _ControlLocation.location2 : _ControlLocation.location3
-                _model._swiftTLAPosition = Self._authoredPosition(_at)
-                return true
-            case 3:
-                guard case .location2 = _at else {
-                return false
-            }
-                var _model = try Self._authoredModel(_execution, configuration: configuration)
-                _execution = Snapshot(state: State(discovered: [], onStack: [], cursor: [], foundBy: [], stack: [], depth: _model.depth, preorder: [], order: [], edges: [], rootsRead: _model.rootsRead, candidate: _model.candidate, copied: _model.copied, cycle: []), _value_pc_13: _at)
-                defer {
-                _execution = Snapshot(state: State(discovered: _model.discovered, onStack: _model.onStack, cursor: _model.cursor, foundBy: _model.foundBy, stack: _model.stack, depth: _model.depth, preorder: _model.preorder, order: _model.order, edges: _model.edges, rootsRead: _model.rootsRead, candidate: _model.candidate, copied: _model.copied, cycle: _model.cycle), _value_pc_13: _at)
-            }
-                var _turn = false
-            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`copy`())
-                }) else {
-                return false
-            }
-            _at = _turn ? _ControlLocation.location2 : _ControlLocation.location3
-                _model._swiftTLAPosition = Self._authoredPosition(_at)
-                return true
+            _model._swiftTLAPosition = Self._authoredPosition(_at)
+            return true
             default:
                 return nil
             }
@@ -1799,45 +1765,19 @@ package struct PostOrderClosure {
         public static func _authoredTurn(_ number: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout PostOrderClosure)
             throws -> SwiftTLA.TLAValue.BooleanLiteralType? {
             switch number {
-            case 1:
-            guard _model._swiftTLAPosition == Self._authoredPosition(.location0) else {
-                return false
-            }
-            var _at = _ControlLocation.location0
-            var _turn = false
-            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`walk`())
-                }) else {
-                return false
-            }
-            _at = _turn ? _ControlLocation.location0 : _ControlLocation.location1
-            _model._swiftTLAPosition = Self._authoredPosition(_at)
-            return true
             case 2:
-                guard _model._swiftTLAPosition == Self._authoredPosition(.location1) else {
-                    return false
-                }
-                var _at = _ControlLocation.location1
-                var _turn = false
+            guard _model._swiftTLAPosition == Self._authoredPosition(.location1) else {
+                return false
+            }
+            var _at = _ControlLocation.location1
+            var _turn = false
             guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`stoppedAtCycle`())
                 }) else {
                 return false
             }
             _at = _turn ? _ControlLocation.location2 : _ControlLocation.location3
-                _model._swiftTLAPosition = Self._authoredPosition(_at)
-                return true
-            case 3:
-                guard _model._swiftTLAPosition == Self._authoredPosition(.location2) else {
-                    return false
-                }
-                var _at = _ControlLocation.location2
-                var _turn = false
-            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`copy`())
-                }) else {
-                return false
-            }
-            _at = _turn ? _ControlLocation.location2 : _ControlLocation.location3
-                _model._swiftTLAPosition = Self._authoredPosition(_at)
-                return true
+            _model._swiftTLAPosition = Self._authoredPosition(_at)
+            return true
             default:
                 return nil
             }
@@ -1878,7 +1818,7 @@ package struct PostOrderClosure {
             } catch {
             return false
             }
-            return _heldStep(&_model) {
+            return _heldStep(&_model, moving: true) {
                 try $0._systemInsideSteps(_turn).map {
                     ($0.member, $0.requests)
                 }
@@ -1895,12 +1835,18 @@ package struct PostOrderClosure {
         }
         private static func _heldStep(
             _ _model: inout PostOrderClosure,
+            moving: SwiftTLA.TLAValue.BooleanLiteralType = false,
             _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
         ) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
+            let _here = _heldMachine(_model)
+            // A turn that changes nothing and says nothing is no step, so a turn takes only its moves.
+            guard let _found = try? _steps(_here) else {
                 return false
             }
-            guard let _pick = SwiftTLA._heldPick(below: _outcomes.count) else {
+            let _outcomes = !moving ? _found : _found.filter {
+                SwiftTLA._isMove(changed: $0.member.snapshot != _here.snapshot, said: !$0.requests.isEmpty)
+            }
+            guard !_outcomes.isEmpty, let _pick = SwiftTLA._heldPick(below: _outcomes.count) else {
                 return false
             }
             let _step = _outcomes[_pick]
@@ -2076,7 +2022,7 @@ package struct PostOrderClosure {
         #else
         let _build = "release"
         #endif
-        return ("d265238ad29278d9caa2ba39343af77579e88edb3629123c49011a9f7deb85b4", _build, [])
+        return ("53dcd8053c4eb4c61fe147790dd20a75ac238c83eb7953d0ee2bc82dc540f3c9", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

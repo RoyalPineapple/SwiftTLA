@@ -1067,12 +1067,18 @@ package struct LinkedPartition {
         }
         private static func _heldStep(
             _ _model: inout LinkedPartition,
+            moving: SwiftTLA.TLAValue.BooleanLiteralType = false,
             _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
         ) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
+            let _here = _heldMachine(_model)
+            // A turn that changes nothing and says nothing is no step, so a turn takes only its moves.
+            guard let _found = try? _steps(_here) else {
                 return false
             }
-            guard let _pick = SwiftTLA._heldPick(below: _outcomes.count) else {
+            let _outcomes = !moving ? _found : _found.filter {
+                SwiftTLA._isMove(changed: $0.member.snapshot != _here.snapshot, said: !$0.requests.isEmpty)
+            }
+            guard !_outcomes.isEmpty, let _pick = SwiftTLA._heldPick(below: _outcomes.count) else {
                 return false
             }
             let _step = _outcomes[_pick]
@@ -1451,7 +1457,7 @@ package struct LinkedPartition {
         #else
         let _build = "release"
         #endif
-        return ("3624d4f4d4491207726b03e158ac38f7fa5d2273df6cc2e677e08ed5c2ee97b0", _build, [])
+        return ("e93a4530f9e7cc2e07c1c46c5ef7fdb655549bd4916ea70738218ad365ca012a", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

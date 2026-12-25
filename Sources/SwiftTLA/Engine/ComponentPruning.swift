@@ -1447,12 +1447,18 @@ package struct ComponentPruning {
         }
         private static func _heldStep(
             _ _model: inout ComponentPruning,
+            moving: SwiftTLA.TLAValue.BooleanLiteralType = false,
             _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
         ) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
+            let _here = _heldMachine(_model)
+            // A turn that changes nothing and says nothing is no step, so a turn takes only its moves.
+            guard let _found = try? _steps(_here) else {
                 return false
             }
-            guard let _pick = SwiftTLA._heldPick(below: _outcomes.count) else {
+            let _outcomes = !moving ? _found : _found.filter {
+                SwiftTLA._isMove(changed: $0.member.snapshot != _here.snapshot, said: !$0.requests.isEmpty)
+            }
+            guard !_outcomes.isEmpty, let _pick = SwiftTLA._heldPick(below: _outcomes.count) else {
                 return false
             }
             let _step = _outcomes[_pick]
@@ -1772,7 +1778,7 @@ package struct ComponentPruning {
         #else
         let _build = "release"
         #endif
-        return ("9eb7d49f7f933b759c2b2cff14e387fdc84dd2a747eceb2849687a3b3585fa4d", _build, [])
+        return ("c5c282b8e55d21023f52f02de724e5001900c3f079b3b6adcda93d0642c6922f", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

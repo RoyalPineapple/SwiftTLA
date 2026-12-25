@@ -1810,23 +1810,6 @@ package struct StronglyConnectedComponents {
             _at = _turn ? _ControlLocation.location1 : _ControlLocation.location2
             _model._swiftTLAPosition = Self._authoredPosition(_at)
             return true
-            case 2:
-                guard case .location1 = _at else {
-                return false
-            }
-                var _model = try Self._authoredModel(_execution, configuration: configuration)
-                _execution = Snapshot(state: State(index: [], lowlink: [], component: [], parent: [], cursor: [], stack: [], top: _model.top, discovered: _model.discovered, components: _model.components, root: _model.root, current: _model.current, candidate: _model.candidate), _value_pc_12: _at)
-                defer {
-                _execution = Snapshot(state: State(index: _model.index, lowlink: _model.lowlink, component: _model.component, parent: _model.parent, cursor: _model.cursor, stack: _model.stack, top: _model.top, discovered: _model.discovered, components: _model.components, root: _model.root, current: _model.current, candidate: _model.candidate), _value_pc_12: _at)
-            }
-                var _turn = false
-            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`walk`())
-                }) else {
-                return false
-            }
-            _at = _turn ? _ControlLocation.location1 : _ControlLocation.location0
-                _model._swiftTLAPosition = Self._authoredPosition(_at)
-                return true
             default:
                 return nil
             }
@@ -1848,19 +1831,6 @@ package struct StronglyConnectedComponents {
             _at = _turn ? _ControlLocation.location1 : _ControlLocation.location2
             _model._swiftTLAPosition = Self._authoredPosition(_at)
             return true
-            case 2:
-                guard _model._swiftTLAPosition == Self._authoredPosition(.location1) else {
-                    return false
-                }
-                var _at = _ControlLocation.location1
-                var _turn = false
-            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`walk`())
-                }) else {
-                return false
-            }
-            _at = _turn ? _ControlLocation.location1 : _ControlLocation.location0
-                _model._swiftTLAPosition = Self._authoredPosition(_at)
-                return true
             default:
                 return nil
             }
@@ -1901,7 +1871,7 @@ package struct StronglyConnectedComponents {
             } catch {
             return false
             }
-            return _heldStep(&_model) {
+            return _heldStep(&_model, moving: true) {
                 try $0._systemInsideSteps(_turn).map {
                     ($0.member, $0.requests)
                 }
@@ -1918,12 +1888,18 @@ package struct StronglyConnectedComponents {
         }
         private static func _heldStep(
             _ _model: inout StronglyConnectedComponents,
+            moving: SwiftTLA.TLAValue.BooleanLiteralType = false,
             _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
         ) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
+            let _here = _heldMachine(_model)
+            // A turn that changes nothing and says nothing is no step, so a turn takes only its moves.
+            guard let _found = try? _steps(_here) else {
                 return false
             }
-            guard let _pick = SwiftTLA._heldPick(below: _outcomes.count) else {
+            let _outcomes = !moving ? _found : _found.filter {
+                SwiftTLA._isMove(changed: $0.member.snapshot != _here.snapshot, said: !$0.requests.isEmpty)
+            }
+            guard !_outcomes.isEmpty, let _pick = SwiftTLA._heldPick(below: _outcomes.count) else {
                 return false
             }
             let _step = _outcomes[_pick]
@@ -2149,7 +2125,7 @@ package struct StronglyConnectedComponents {
         #else
         let _build = "release"
         #endif
-        return ("23859029568f3b48e68e31886e72877c3c5d16bc7747df86e80b30119eae95a0", _build, [])
+        return ("701494fdaa42313ab12283ebba1790d864e48e6ea6f46915e925b9916b71539c", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

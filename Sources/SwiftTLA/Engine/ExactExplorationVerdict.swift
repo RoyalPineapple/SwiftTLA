@@ -1032,12 +1032,18 @@ package struct ExactExplorationVerdict {
         }
         private static func _heldStep(
             _ _model: inout ExactExplorationVerdict,
+            moving: SwiftTLA.TLAValue.BooleanLiteralType = false,
             _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
         ) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
+            let _here = _heldMachine(_model)
+            // A turn that changes nothing and says nothing is no step, so a turn takes only its moves.
+            guard let _found = try? _steps(_here) else {
                 return false
             }
-            guard let _pick = SwiftTLA._heldPick(below: _outcomes.count) else {
+            let _outcomes = !moving ? _found : _found.filter {
+                SwiftTLA._isMove(changed: $0.member.snapshot != _here.snapshot, said: !$0.requests.isEmpty)
+            }
+            guard !_outcomes.isEmpty, let _pick = SwiftTLA._heldPick(below: _outcomes.count) else {
                 return false
             }
             let _step = _outcomes[_pick]
@@ -1289,7 +1295,7 @@ package struct ExactExplorationVerdict {
         #else
         let _build = "release"
         #endif
-        return ("8f0c6e9b61c660b1136d324e7c53d1036ef74a86eae44cd895259394c3f3f009", _build, [])
+        return ("f409d8209bebab8e6d0aed13f0a47db778960851c58c37f326731ba5bbbcb205", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

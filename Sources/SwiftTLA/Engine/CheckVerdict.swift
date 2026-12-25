@@ -1679,12 +1679,18 @@ package struct CheckVerdict {
         }
         private static func _heldStep(
             _ _model: inout CheckVerdict,
+            moving: SwiftTLA.TLAValue.BooleanLiteralType = false,
             _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
         ) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
+            let _here = _heldMachine(_model)
+            // A turn that changes nothing and says nothing is no step, so a turn takes only its moves.
+            guard let _found = try? _steps(_here) else {
                 return false
             }
-            guard let _pick = SwiftTLA._heldPick(below: _outcomes.count) else {
+            let _outcomes = !moving ? _found : _found.filter {
+                SwiftTLA._isMove(changed: $0.member.snapshot != _here.snapshot, said: !$0.requests.isEmpty)
+            }
+            guard !_outcomes.isEmpty, let _pick = SwiftTLA._heldPick(below: _outcomes.count) else {
                 return false
             }
             let _step = _outcomes[_pick]
@@ -2110,7 +2116,7 @@ package struct CheckVerdict {
         #else
         let _build = "release"
         #endif
-        return ("130feff0b6712ada9d553706c1a3d766d7fa009123eea6cd9536b4dc157ed135", _build, [])
+        return ("b14b8e6af50468adc32a63f8b86e35f38a6f0a2e7fca8538e5b09ae7f0ecae42", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

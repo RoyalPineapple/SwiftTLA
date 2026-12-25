@@ -1455,12 +1455,18 @@ package struct FiniteDomainOperations {
         }
         private static func _heldStep(
             _ _model: inout FiniteDomainOperations,
+            moving: SwiftTLA.TLAValue.BooleanLiteralType = false,
             _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
         ) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
+            let _here = _heldMachine(_model)
+            // A turn that changes nothing and says nothing is no step, so a turn takes only its moves.
+            guard let _found = try? _steps(_here) else {
                 return false
             }
-            guard let _pick = SwiftTLA._heldPick(below: _outcomes.count) else {
+            let _outcomes = !moving ? _found : _found.filter {
+                SwiftTLA._isMove(changed: $0.member.snapshot != _here.snapshot, said: !$0.requests.isEmpty)
+            }
+            guard !_outcomes.isEmpty, let _pick = SwiftTLA._heldPick(below: _outcomes.count) else {
                 return false
             }
             let _step = _outcomes[_pick]
@@ -1747,7 +1753,7 @@ package struct FiniteDomainOperations {
         #else
         let _build = "release"
         #endif
-        return ("eeace28a0f7c7662ad593d5de7eb8f8cfb7f8f9af4c897de0a63897034704c56", _build, [])
+        return ("9563afbbe557a6f28c1fbaa190202424816a9836ba542d7560bab9fd1bf9e59b", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

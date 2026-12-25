@@ -1291,12 +1291,18 @@ package struct OutcomeDispatch {
         }
         private static func _heldStep(
             _ _model: inout OutcomeDispatch,
+            moving: SwiftTLA.TLAValue.BooleanLiteralType = false,
             _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
         ) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
+            let _here = _heldMachine(_model)
+            // A turn that changes nothing and says nothing is no step, so a turn takes only its moves.
+            guard let _found = try? _steps(_here) else {
                 return false
             }
-            guard let _pick = SwiftTLA._heldPick(below: _outcomes.count) else {
+            let _outcomes = !moving ? _found : _found.filter {
+                SwiftTLA._isMove(changed: $0.member.snapshot != _here.snapshot, said: !$0.requests.isEmpty)
+            }
+            guard !_outcomes.isEmpty, let _pick = SwiftTLA._heldPick(below: _outcomes.count) else {
                 return false
             }
             let _step = _outcomes[_pick]
@@ -1589,7 +1595,7 @@ package struct OutcomeDispatch {
         #else
         let _build = "release"
         #endif
-        return ("e75f685eb518cd62f8c23d54ede7b2ef4172bd0a6f59327d789db1feae7f598d", _build, [])
+        return ("8bd74d21599f2aaa4e00f5d599f2f1558a3f99de08c42f42ea73f1d7e70e541c", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
