@@ -1761,6 +1761,23 @@ struct TarjanSplitter {
             _at = _turn ? _ControlLocation.location2 : _ControlLocation.location3
                 _model._swiftTLAPosition = Self._authoredPosition(_at)
                 return true
+            case 3:
+                guard case .location2 = _at else {
+                return false
+            }
+                var _model = try Self._authoredModel(_execution, configuration: configuration)
+                _execution = Snapshot(state: State(asked: _model.asked, nodes: [], index: [], lowlink: [], next: [], slot: [], reached: _model.reached, base: _model.base, order: [], tried: _model.tried, stack: [], height: _model.height, path: [], groups: []), _value__swiftTLA_effects_14: [], _value_pc_15: _at)
+                defer {
+                _execution = Snapshot(state: State(asked: _model.asked, nodes: _model.nodes, index: _model.index, lowlink: _model.lowlink, next: _model.next, slot: _model.slot, reached: _model.reached, base: _model.base, order: _model.order, tried: _model.tried, stack: _model.stack, height: _model.height, path: _model.path, groups: _model.groups), _value__swiftTLA_effects_14: [], _value_pc_15: _at)
+            }
+                var _turn = false
+            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`walk`())
+                }) else {
+                return false
+            }
+            _at = _turn ? _ControlLocation.location2 : _ControlLocation.location1
+                _model._swiftTLAPosition = Self._authoredPosition(_at)
+                return true
             default:
                 return nil
             }
@@ -1792,6 +1809,19 @@ struct TarjanSplitter {
                 return false
             }
             _at = _turn ? _ControlLocation.location2 : _ControlLocation.location3
+                _model._swiftTLAPosition = Self._authoredPosition(_at)
+                return true
+            case 3:
+                guard _model._swiftTLAPosition == Self._authoredPosition(.location2) else {
+                    return false
+                }
+                var _at = _ControlLocation.location2
+                var _turn = false
+            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`walk`())
+                }) else {
+                return false
+            }
+            _at = _turn ? _ControlLocation.location2 : _ControlLocation.location1
                 _model._swiftTLAPosition = Self._authoredPosition(_at)
                 return true
             case 4:
@@ -2174,7 +2204,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("36e630c7e4bebc3694f4d3210dd45e7a340717853344decda55cb9480de41463", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("3a703dcb2f4d1e8c21da08994b64790b74f5640a383eff42fbc54a7a0d5d338b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

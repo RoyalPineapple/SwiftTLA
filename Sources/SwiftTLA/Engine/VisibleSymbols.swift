@@ -1871,6 +1871,23 @@ package struct VisibleSymbols {
             _at = _turn ? _ControlLocation.location2 : _ControlLocation.location0
                 _model._swiftTLAPosition = Self._authoredPosition(_at)
                 return true
+            case 3:
+                guard case .location2 = _at else {
+                return false
+            }
+                var _model = try Self._authoredModel(_execution, configuration: configuration)
+                _execution = Snapshot(state: State(start: [], members: [], pairAtoms: [], pairSymbols: [], module: _model.module, local: _model.local, edge: _model.edge, member: _model.member, fromEdge: _model.fromEdge, value: _model.value, high: _model.high, low: _model.low, clash: _model.clash), _value_pc_13: _at)
+                defer {
+                _execution = Snapshot(state: State(start: _model.start, members: _model.members, pairAtoms: _model.pairAtoms, pairSymbols: _model.pairSymbols, module: _model.module, local: _model.local, edge: _model.edge, member: _model.member, fromEdge: _model.fromEdge, value: _model.value, high: _model.high, low: _model.low, clash: _model.clash), _value_pc_13: _at)
+            }
+                var _turn = false
+            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`qualify`())
+                }) else {
+                return false
+            }
+            _at = _turn ? _ControlLocation.location2 : _ControlLocation.location3
+                _model._swiftTLAPosition = Self._authoredPosition(_at)
+                return true
             case 4:
                 guard case .location3 = _at else {
                 return false
@@ -1920,6 +1937,19 @@ package struct VisibleSymbols {
                 return false
             }
             _at = _turn ? _ControlLocation.location2 : _ControlLocation.location0
+                _model._swiftTLAPosition = Self._authoredPosition(_at)
+                return true
+            case 3:
+                guard _model._swiftTLAPosition == Self._authoredPosition(.location2) else {
+                    return false
+                }
+                var _at = _ControlLocation.location2
+                var _turn = false
+            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`qualify`())
+                }) else {
+                return false
+            }
+            _at = _turn ? _ControlLocation.location2 : _ControlLocation.location3
                 _model._swiftTLAPosition = Self._authoredPosition(_at)
                 return true
             case 4:
@@ -2170,7 +2200,7 @@ package struct VisibleSymbols {
         #else
         let _build = "release"
         #endif
-        return ("5d9c4f5bf8af448d3bb93d9e440cb306c9dc041e062243b1e29c72f7da662567", _build, [])
+        return ("251ec033c79fcec755822b68bd1f4fbd6b2d915c9d8b787cb018327edcf2870a", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
