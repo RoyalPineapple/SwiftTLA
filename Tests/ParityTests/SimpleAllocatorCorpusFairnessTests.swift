@@ -36,7 +36,10 @@ struct SimpleAllocatorCorpusFairnessTests {
         try machine.send(.allocate(client: .c1, granted: [.r1]))
         #expect(machine.state.sched == [.c1, .c2])
         let waiting = machine.snapshot
-        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "sched[index] == client does not hold")) { try machine.send(.allocate(client: .c2, granted: [.r2])) }
+        // Index 0 holds c1; index 1 holds c2 but c1, ahead of it, still wants r2. Both reasons are given, sorted.
+        let refused = "(0..<index).allSatisfy { prior in unsat[sched[prior]].intersection(granted).isEmpty } does not hold; "
+            + "sched[index] == client does not hold"
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: refused)) { try machine.send(.allocate(client: .c2, granted: [.r2])) }
         #expect(machine.snapshot == waiting)
         try machine.send(.allocate(client: .c1, granted: [.r2]))
         #expect(machine.state.sched == [.c2])

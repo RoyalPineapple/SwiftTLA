@@ -15,7 +15,7 @@
 /// explains the refusal.
 @_documentation(visibility: internal)
 public func _runOnModel<Machine: LiveMachine, Author>(
-    _ machine: inout Machine, input: Machine.Action?, everyStep: Bool = false, committed: inout Int,
+    _ machine: inout Machine, input: Machine.Action?, everyStep: Bool = false, guarded: Bool = true, committed: inout Int,
     loaded: Author, store: (Author) throws -> Machine, deliver: ([Machine.Output], Machine) throws -> Void
 ) throws -> Bool {
     guard let model = loaded as? any _LinkedModel else { return false }
@@ -79,7 +79,7 @@ struct _ModelRun<Model: _LinkedModel, Machine: LiveMachine> {
             var silent: (since: Machine, steps: Int)?
             running: while true {
                 // At the budget the run stops before taking another step, so the steps it took stand and no more.
-                if !SystemScheduling.continuesRun(taken: taken) {
+                if !SystemScheduling.continuesRun(taken: taken, guarded: guarded) {
                     if isQuiet(turns) { return }
                     machine = try last ?? store(model)
                     throw MachineRunError.stillRunning(steps: taken)

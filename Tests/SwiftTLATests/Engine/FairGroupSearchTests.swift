@@ -199,7 +199,7 @@ struct FairGroupSearchTests {
             while let action = input {
                 var probe = authored
                 var ignored = 0
-                if try probe._liveRunOnModel(action, everyStep: false, committed: &ignored, deliver: { _, _ in }) {
+                if try probe._liveRunOnModel(action, everyStep: false, guarded: false, committed: &ignored, deliver: { _, _ in }) {
                     direct += 1
                 }
                 let ran = try run(&authored, action, holding: [])
