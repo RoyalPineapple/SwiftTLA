@@ -41,26 +41,25 @@ struct ServiceCallTests {
 
     @Test("A model that awaits a service runs on its struct: the turn waits for the answer, then uses it up")
     func awaitingModelRunsOnItsStruct() throws {
-        #expect(ServicePayment.self is any _LinkedModel.Type)
+        #expect(ServiceLock.self is any _LinkedModel.Type)
         let services = ServiceCalls()
-        var machine = try ServicePayment.Machine.makeMachine()
+        var machine = try ServiceLock.Machine.makeMachine()
         var committed = 0
-        var said: [ServicePayment.Machine.Output] = []
-        func run(_ input: ServicePayment.Machine.Action?) throws -> Bool {
+        func run(_ input: ServiceLock.Machine.Action?) throws -> Bool {
             try ServiceCalls.$current.withValue(services) {
-                try machine._liveRunOnModel(input, everyStep: false, guarded: true, committed: &committed) { outputs, _ in said += outputs }
+                try machine._liveRunOnModel(input, everyStep: false, guarded: true, committed: &committed) { _, _ in }
             }
         }
-        #expect(try run(.pay))
+        #expect(try run(.unlock))
         let questions = services.takeQuestions()
-        #expect(questions.count == 1 && said.isEmpty && committed == 2)
+        #expect(questions.count == 1 && committed == 2, "\(committed)")
         let site = try #require(questions.first?.site)
-        services.give(ServicePayment.Receipt.declined, at: site)
+        #expect(try !machine._systemModel().locked)
+        services.give((), at: site)
         #expect(try run(nil))
-        let model = try machine._systemModel()
-        #expect(model.declined && !model.paying && said.count == 1)
-        // The answer was used up: the next payment asks again.
-        #expect(try run(.pay))
+        #expect(try machine._systemModel().locked)
+        // The answer was used up: the next unlock asks again.
+        #expect(try run(.unlock))
         #expect(services.takeQuestions().map(\.site) == [site])
     }
 
