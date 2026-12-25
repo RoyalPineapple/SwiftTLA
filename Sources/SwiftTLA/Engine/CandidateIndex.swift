@@ -1832,6 +1832,39 @@ package struct CandidateIndex {
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
     }
 
+    @_documentation(visibility: internal)
+    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
+        [SwiftTLA._LinkedClaim("validConfiguration", .assumption, holds: {
+                    $0.`validConfiguration`
+                }),
+            SwiftTLA._LinkedClaim("representativesAreUnique", .invariant, holds: {
+                    $0.`representativesAreUnique`
+                }),
+            SwiftTLA._LinkedClaim("representativesBelongToConsideredPrefix", .invariant, holds: {
+                    $0.`representativesBelongToConsideredPrefix`
+                }),
+            SwiftTLA._LinkedClaim("everyConsideredValueIsKept", .invariant, holds: {
+                    $0.`everyConsideredValueIsKept`
+                }),
+            SwiftTLA._LinkedClaim("completedIndexHasEveryValue", .invariant, holds: {
+                    $0.`completedIndexHasEveryValue`
+                }),
+            SwiftTLA._LinkedClaim("occupiedSlotsAreUnique", .invariant, holds: {
+                    $0.`occupiedSlotsAreUnique`
+                }),
+            SwiftTLA._LinkedClaim("completedTableHasRoomAndAllEntries", .invariant, holds: {
+                    $0.`completedTableHasRoomAndAllEntries`
+                }),
+            SwiftTLA._LinkedClaim("keptCandidatesHaveReachableSlots", .invariant, holds: {
+                    $0.`keptCandidatesHaveReachableSlots`
+                })]
+    }
+
+    @_documentation(visibility: internal)
+    public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
+        true
+    }
+
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
         _action
     }
@@ -1861,7 +1894,7 @@ package struct CandidateIndex {
         #else
         let _build = "release"
         #endif
-        return ("650e7a48c28b33b7e0f342f805bb24d3f52cb4868341ee58d3c3e58c4f446bd9", _build, [])
+        return ("c06baeedfb2e63dbfae41a555553571f9646ca753e26c2a2601cfb44bc15bc0e", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

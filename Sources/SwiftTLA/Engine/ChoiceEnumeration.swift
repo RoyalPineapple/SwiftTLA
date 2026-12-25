@@ -1489,6 +1489,30 @@ package struct ChoiceEnumeration {
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
     }
 
+    @_documentation(visibility: internal)
+    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
+        [SwiftTLA._LinkedClaim("validConfiguration", .assumption, holds: {
+                    $0.`validConfiguration`
+                }),
+            SwiftTLA._LinkedClaim("scriptNamesOfferedValues", .invariant, holds: {
+                    $0.`scriptNamesOfferedValues`
+                }),
+            SwiftTLA._LinkedClaim("cachedOrdersFollowTheScript", .invariant, holds: {
+                    $0.`cachedOrdersFollowTheScript`
+                }),
+            SwiftTLA._LinkedClaim("noCombinationRunsTwice", .invariant, holds: {
+                    $0.`noCombinationRunsTwice`
+                }),
+            SwiftTLA._LinkedClaim("everyCombinationRuns", .invariant, holds: {
+                    $0.`everyCombinationRuns`
+                })]
+    }
+
+    @_documentation(visibility: internal)
+    public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
+        true
+    }
+
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
         _action
     }
@@ -1531,7 +1555,7 @@ package struct ChoiceEnumeration {
         #else
         let _build = "release"
         #endif
-        return ("74f750f0b47d4484e6279275f73a7b7bb30ad6a7bfaae5d425aca1fc43f279f3", _build, [])
+        return ("9c501e3dbbd4c3d02af513ee2ee35f9575e9d79421dc7cc687a62eff960a0b77", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

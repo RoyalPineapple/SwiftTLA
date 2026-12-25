@@ -2153,6 +2153,42 @@ package struct CheckVerdict {
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
     }
 
+    @_documentation(visibility: internal)
+    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
+        [SwiftTLA._LinkedClaim("validBound", .assumption, holds: {
+                    $0.`validBound`
+                }),
+            SwiftTLA._LinkedClaim("failedRequirementDecidesSummary", .invariant, holds: {
+                    $0.`failedRequirementDecidesSummary`
+                }),
+            SwiftTLA._LinkedClaim("missingObservationDecidesUnfailedSummary", .invariant, holds: {
+                    $0.`missingObservationDecidesUnfailedSummary`
+                }),
+            SwiftTLA._LinkedClaim("matchedRequirementsDecideSummary", .invariant, holds: {
+                    $0.`matchedRequirementsDecideSummary`
+                }),
+            SwiftTLA._LinkedClaim("explicitExpectationsAndGoalObservations", .invariant, holds: {
+                    $0.`explicitExpectationsAndGoalObservations`
+                }),
+            SwiftTLA._LinkedClaim("firstFindingIsSelectedInNameOrder", .invariant, holds: {
+                    $0.`firstFindingIsSelectedInNameOrder`
+                }),
+            SwiftTLA._LinkedClaim("omittedSnapshotsWithholdSafetyProof", .invariant, holds: {
+                    $0.`omittedSnapshotsWithholdSafetyProof`
+                }),
+            SwiftTLA._LinkedClaim("missingReachabilityWithholdsProof", .invariant, holds: {
+                    $0.`missingReachabilityWithholdsProof`
+                }),
+            SwiftTLA._LinkedClaim("completedReportHasPriority", .invariant, holds: {
+                    $0.`completedReportHasPriority`
+                })]
+    }
+
+    @_documentation(visibility: internal)
+    public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
+        true
+    }
+
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
         _action
     }
@@ -2182,7 +2218,7 @@ package struct CheckVerdict {
         #else
         let _build = "release"
         #endif
-        return ("64289401fefe227ac3bf30f2fb16612723c0e11e6bfe084762d5a4bc8e51d521", _build, [])
+        return ("25d583bb410db532c5a96f8a0da0f05f6858c3867563d89bbb82e65fad3283d5", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

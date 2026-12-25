@@ -1775,6 +1775,30 @@ package struct ComponentPruning {
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
     }
 
+    @_documentation(visibility: internal)
+    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
+        [SwiftTLA._LinkedClaim("validNodes", .assumption, holds: {
+                    $0.`validNodes`
+                }),
+            SwiftTLA._LinkedClaim("framesAreConsistent", .invariant, holds: {
+                    $0.`framesAreConsistent`
+                }),
+            SwiftTLA._LinkedClaim("classificationMatchesObservation", .invariant, holds: {
+                    $0.`classificationMatchesObservation`
+                }),
+            SwiftTLA._LinkedClaim("classificationsConsumeNodes", .invariant, holds: {
+                    $0.`classificationsConsumeNodes`
+                }),
+            SwiftTLA._LinkedClaim("finishedHasNoPendingComponents", .invariant, holds: {
+                    $0.`finishedHasNoPendingComponents`
+                })]
+    }
+
+    @_documentation(visibility: internal)
+    public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
+        true
+    }
+
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
         _action
     }
@@ -1845,7 +1869,7 @@ package struct ComponentPruning {
         #else
         let _build = "release"
         #endif
-        return ("212fe88a99a5f46db7477ae77ce43df3ca59410c0e01c490398384e2e479e96f", _build, [])
+        return ("d52f82e8013efde9b4a2cd51919327e9d03c11a19eea167705c7ea106eba78c9", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -2625,6 +2625,69 @@ package struct RefinementSearch {
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
     }
 
+    @_documentation(visibility: internal)
+    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
+        [SwiftTLA._LinkedClaim("concreteRefinementEvidenceIsDecisive", .invariant, holds: {
+                    $0.`concreteRefinementEvidenceIsDecisive`
+                }),
+            SwiftTLA._LinkedClaim("validGraph", .assumption, holds: {
+                    $0.`validGraph`
+                }),
+            SwiftTLA._LinkedClaim("cursorsInRange", .invariant, holds: {
+                    $0.`cursorsInRange`
+                }),
+            SwiftTLA._LinkedClaim("previousInitialsAreAllowed", .invariant, holds: {
+                    $0.`previousInitialsAreAllowed`
+                }),
+            SwiftTLA._LinkedClaim("initialsPrecedeTransitionChecks", .invariant, holds: {
+                    $0.`initialsPrecedeTransitionChecks`
+                }),
+            SwiftTLA._LinkedClaim("everyPreviousEdgeWasApproved", .invariant, holds: {
+                    $0.`everyPreviousEdgeWasApproved`
+                }),
+            SwiftTLA._LinkedClaim("everyNonstutterWasProbed", .invariant, holds: {
+                    $0.`everyNonstutterWasProbed`
+                }),
+            SwiftTLA._LinkedClaim("failedObservationsAreDecisive", .invariant, holds: {
+                    $0.`failedObservationsAreDecisive`
+                }),
+            SwiftTLA._LinkedClaim("onlyNonstutteringEdgesRequireProbe", .invariant, holds: {
+                    $0.`onlyNonstutteringEdgesRequireProbe`
+                }),
+            SwiftTLA._LinkedClaim("everyPreviousConditionWasApproved", .invariant, holds: {
+                    $0.`everyPreviousConditionWasApproved`
+                }),
+            SwiftTLA._LinkedClaim("fairnessFollowsTransitionChecks", .invariant, holds: {
+                    $0.`fairnessFollowsTransitionChecks`
+                }),
+            SwiftTLA._LinkedClaim("doneHasVerdict", .invariant, holds: {
+                    $0.`doneHasVerdict`
+                }),
+            SwiftTLA._LinkedClaim("initialFailureIsFirstRejected", .invariant, holds: {
+                    $0.`initialFailureIsFirstRejected`
+                }),
+            SwiftTLA._LinkedClaim("satisfiedExhaustsEveryCheck", .invariant, holds: {
+                    $0.`satisfiedExhaustsEveryCheck`
+                }),
+            SwiftTLA._LinkedClaim("scopeLimitKeepsFirstOmission", .invariant, holds: {
+                    $0.`scopeLimitKeepsFirstOmission`
+                }),
+            SwiftTLA._LinkedClaim("scopeVerdictFollowsChecks", .invariant, holds: {
+                    $0.`scopeVerdictFollowsChecks`
+                }),
+            SwiftTLA._LinkedClaim("fairnessUnavailableHasPrecedence", .invariant, holds: {
+                    $0.`fairnessUnavailableHasPrecedence`
+                }),
+            SwiftTLA._LinkedClaim("fairBehaviorRequiresAllConditions", .invariant, holds: {
+                    $0.`fairBehaviorRequiresAllConditions`
+                })]
+    }
+
+    @_documentation(visibility: internal)
+    public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
+        true
+    }
+
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
         _action
     }
@@ -2654,7 +2717,7 @@ package struct RefinementSearch {
         #else
         let _build = "release"
         #endif
-        return ("7658d070b1fff809ab947bad29af26f74c2b5032accd0228017177dc58dfcb21", _build, [])
+        return ("386a850cbd7fa5f5606140afeb3e1b2db51126ff479d6259cf7308b445c26bbb", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

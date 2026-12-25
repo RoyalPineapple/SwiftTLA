@@ -2126,6 +2126,36 @@ package struct LassoCandidateControl {
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
     }
 
+    @_documentation(visibility: internal)
+    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
+        [SwiftTLA._LinkedClaim("validCounts", .assumption, holds: {
+                    $0.`validCounts`
+                }),
+            SwiftTLA._LinkedClaim("rootRequestsAreInOrder", .invariant, holds: {
+                    $0.`rootRequestsAreInOrder`
+                }),
+            SwiftTLA._LinkedClaim("prefixRequestsAreInOrder", .invariant, holds: {
+                    $0.`prefixRequestsAreInOrder`
+                }),
+            SwiftTLA._LinkedClaim("candidatesMatchSearchAnswers", .invariant, holds: {
+                    $0.`candidatesMatchSearchAnswers`
+                }),
+            SwiftTLA._LinkedClaim("everyCandidateHasAPrefix", .invariant, holds: {
+                    $0.`everyCandidateHasAPrefix`
+                }),
+            SwiftTLA._LinkedClaim("eligibilityHonorsRequirements", .invariant, holds: {
+                    $0.`eligibilityHonorsRequirements`
+                }),
+            SwiftTLA._LinkedClaim("finishedAnsweredEveryRoot", .invariant, holds: {
+                    $0.`finishedAnsweredEveryRoot`
+                })]
+    }
+
+    @_documentation(visibility: internal)
+    public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
+        true
+    }
+
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
         _action
     }
@@ -2171,7 +2201,7 @@ package struct LassoCandidateControl {
         #else
         let _build = "release"
         #endif
-        return ("39c0273f11e09091cf13623e6c1a58113b11f2fc619dc62891ccfd92027879c5", _build, [])
+        return ("911595fe50a10dc26656797c9f9d47ac66392a0d27b2171a6ecc526ca95fc407", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

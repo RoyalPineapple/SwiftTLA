@@ -1316,6 +1316,30 @@ package struct WitnessSelection {
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
     }
 
+    @_documentation(visibility: internal)
+    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
+        [SwiftTLA._LinkedClaim("validKeys", .assumption, holds: {
+                    $0.`validKeys`
+                }),
+            SwiftTLA._LinkedClaim("lengthAndTieHonorWitnessOrder", .invariant, holds: {
+                    $0.`lengthAndTieHonorWitnessOrder`
+                }),
+            SwiftTLA._LinkedClaim("rankingHonorsWitnessOrder", .invariant, holds: {
+                    $0.`rankingHonorsWitnessOrder`
+                }),
+            SwiftTLA._LinkedClaim("firstMinimumOfConsidered", .invariant, holds: {
+                    $0.`firstMinimumOfConsidered`
+                }),
+            SwiftTLA._LinkedClaim("finishedConsidersEveryKey", .invariant, holds: {
+                    $0.`finishedConsidersEveryKey`
+                })]
+    }
+
+    @_documentation(visibility: internal)
+    public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
+        true
+    }
+
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
         _action
     }
@@ -1345,7 +1369,7 @@ package struct WitnessSelection {
         #else
         let _build = "release"
         #endif
-        return ("27dd3350d74b7aca7eafa6b1d0e67e8d916ddd85ade78210677f931f258107e9", _build, [])
+        return ("8deaa66aa0fae6bbba6f3f712c41f2adefa570d70762bb86630c397b6238a2f0", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

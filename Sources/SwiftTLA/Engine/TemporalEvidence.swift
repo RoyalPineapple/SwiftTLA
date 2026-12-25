@@ -1564,6 +1564,30 @@ package struct TemporalEvidence {
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
     }
 
+    @_documentation(visibility: internal)
+    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
+        [SwiftTLA._LinkedClaim("missingGoalRespectsSearchScope", .invariant, holds: {
+                    $0.`missingGoalRespectsSearchScope`
+                }),
+            SwiftTLA._LinkedClaim("traversalPrecludesGraphAnalysis", .invariant, holds: {
+                    $0.`traversalPrecludesGraphAnalysis`
+                }),
+            SwiftTLA._LinkedClaim("shortestConcreteBoundaryIsRetained", .invariant, holds: {
+                    $0.`shortestConcreteBoundaryIsRetained`
+                }),
+            SwiftTLA._LinkedClaim("omittedSnapshotsWithholdProof", .invariant, holds: {
+                    $0.`omittedSnapshotsWithholdProof`
+                }),
+            SwiftTLA._LinkedClaim("requiredIdentityMustBePresent", .invariant, holds: {
+                    $0.`requiredIdentityMustBePresent`
+                })]
+    }
+
+    @_documentation(visibility: internal)
+    public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
+        true
+    }
+
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
         _action
     }
@@ -1593,7 +1617,7 @@ package struct TemporalEvidence {
         #else
         let _build = "release"
         #endif
-        return ("9fdf39ba2daa517138e26974c7f9f872fb0a63ce7816808e4c50f9d8f2b0b6df", _build, [])
+        return ("a74c1fdbd9a7be5fede95eb76b83793d126e2a843f92c21810554538a41c8693", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -2249,6 +2249,42 @@ package struct TemporalPolicy {
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
     }
 
+    @_documentation(visibility: internal)
+    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
+        [SwiftTLA._LinkedClaim("completionAndFairnessShapes", .invariant, holds: {
+                    $0.`completionAndFairnessShapes`
+                }),
+            SwiftTLA._LinkedClaim("routeHonorsFormula", .invariant, holds: {
+                    $0.`routeHonorsFormula`
+                }),
+            SwiftTLA._LinkedClaim("graphFailuresHaveFirstCause", .invariant, holds: {
+                    $0.`graphFailuresHaveFirstCause`
+                }),
+            SwiftTLA._LinkedClaim("violativeChildStops", .invariant, holds: {
+                    $0.`violativeChildStops`
+                }),
+            SwiftTLA._LinkedClaim("replacementPreservesChildPriority", .invariant, holds: {
+                    $0.`replacementPreservesChildPriority`
+                }),
+            SwiftTLA._LinkedClaim("shapeMatchesFormula", .invariant, holds: {
+                    $0.`shapeMatchesFormula`
+                }),
+            SwiftTLA._LinkedClaim("concreteWitnessIsDecisive", .invariant, holds: {
+                    $0.`concreteWitnessIsDecisive`
+                }),
+            SwiftTLA._LinkedClaim("nonviolationNeedsFairBehavior", .invariant, holds: {
+                    $0.`nonviolationNeedsFairBehavior`
+                }),
+            SwiftTLA._LinkedClaim("behaviorRequestHonorsRoots", .invariant, holds: {
+                    $0.`behaviorRequestHonorsRoots`
+                })]
+    }
+
+    @_documentation(visibility: internal)
+    public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
+        true
+    }
+
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
         _action
     }
@@ -2278,7 +2314,7 @@ package struct TemporalPolicy {
         #else
         let _build = "release"
         #endif
-        return ("28f5d2ff0485e60aa7a305ade14bf8c63b7e7ec86367d8eab8ebde03cd3e1a5b", _build, [])
+        return ("48d7583c92d59e212ed789d24d6f22937f46825be8cdc03247582b9015f34cc9", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

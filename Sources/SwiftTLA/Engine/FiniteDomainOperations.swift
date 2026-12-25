@@ -1789,6 +1789,36 @@ package struct FiniteDomainOperations {
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
     }
 
+    @_documentation(visibility: internal)
+    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
+        [SwiftTLA._LinkedClaim("validConfiguration", .assumption, holds: {
+                    $0.`validConfiguration`
+                }),
+            SwiftTLA._LinkedClaim("enumerationHasNoDuplicates", .invariant, holds: {
+                    $0.`enumerationHasNoDuplicates`
+                }),
+            SwiftTLA._LinkedClaim("everyPointInDomain", .invariant, holds: {
+                    $0.`everyPointInDomain`
+                }),
+            SwiftTLA._LinkedClaim("ranksAndPointsAgree", .invariant, holds: {
+                    $0.`ranksAndPointsAgree`
+                }),
+            SwiftTLA._LinkedClaim("completedEnumerationHasEveryPoint", .invariant, holds: {
+                    $0.`completedEnumerationHasEveryPoint`
+                }),
+            SwiftTLA._LinkedClaim("sampleContainsDistinctRanks", .invariant, holds: {
+                    $0.`sampleContainsDistinctRanks`
+                }),
+            SwiftTLA._LinkedClaim("sampleHasRequestedCardinality", .invariant, holds: {
+                    $0.`sampleHasRequestedCardinality`
+                })]
+    }
+
+    @_documentation(visibility: internal)
+    public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
+        true
+    }
+
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
         _action
     }
@@ -1826,7 +1856,7 @@ package struct FiniteDomainOperations {
         #else
         let _build = "release"
         #endif
-        return ("d7764b214f53d3679b42bfaf0fff1ee3c45598debde2602445b5d09c789ba711", _build, [])
+        return ("a054853919fe3629fc91e77faa369f18018c6ec9b8c0bb9a6fbbe1ff2db88ecf", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

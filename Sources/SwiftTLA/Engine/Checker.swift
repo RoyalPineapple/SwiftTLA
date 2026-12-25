@@ -538,7 +538,7 @@ struct Checker {
     private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch step {
         case .action(let action):
-            return SwiftTLA._authoredIsEnabled(action)
+            return SwiftTLA._authoredIsEnabled(action, in: self)
         }
     }
 
@@ -570,7 +570,7 @@ struct Checker {
         _ = Replay._SwiftTLAHoldable.self
     }
 
-    public struct OwnMachine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning {
+    public struct OwnMachine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning, SwiftTLA._HeldFields {
         public typealias State = Checker.State
         public typealias Action = Checker.Action
         public typealias Configuration = Checker.Configuration
@@ -692,6 +692,17 @@ struct Checker {
                         }))
             }
             return true
+        }
+        @_documentation(visibility: internal)
+        public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
+            _ left: Checker, _ right: Checker, into visitor: inout Visitor) throws {
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.finding, right.finding, Checker.OwnMachine._nativeFormalVisit5)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), left._swiftTLAOutputs._said.map(type(of: left._swiftTLAOutputs)._observation), right._swiftTLAOutputs._said.map(type(of: right._swiftTLAOutputs)._observation), {
+                    try $1.projected(.tuple(try $0.map {
+                                try $0.formalValue
+                            }))
+                })
+            try visitor.setting(left.`budget`, right.`budget`)
         }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
             ["arrive": .init(file: "Checker.swift", line: 53, column: 5, endLine: 55, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
@@ -1192,6 +1203,32 @@ struct Checker {
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
         }
+        /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
+        @_documentation(visibility: internal)
+        public static func _admits(_ _input: Action, on _model: Checker) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            if case .arrive(frozen: let _frozen_3, permitted: let _permitted_5) = _input {
+                return _model._swiftTLADomain_arrive_0(contains: _frozen_3) && _model._swiftTLADomain_arrive_1(contains: _permitted_5)
+            }
+            if case .constraint(holds: let _holds_8) = _input {
+                return _model._swiftTLADomain_constraint_0(contains: _holds_8)
+            }
+            if case .identity(seen: let _seen_10, moved: let _moved_12) = _input {
+                return _model._swiftTLADomain_identity_0(contains: _seen_10) && _model._swiftTLADomain_identity_1(contains: _moved_12)
+            }
+            if case .observedGoal(found: let _found_16) = _input {
+                return _model._swiftTLADomain_observedGoal_0(contains: _found_16)
+            }
+            if case .safety(violation: let _violation_19) = _input {
+                return _model._swiftTLADomain_safety_0(contains: _violation_19)
+            }
+            if case .expanded(stopped: let _stopped_23) = _input {
+                return _model._swiftTLADomain_expanded_0(contains: _stopped_23)
+            }
+            if case .stepped(taken: let _taken_26) = _input {
+                return _model._swiftTLADomain_stepped_0(contains: _taken_26)
+            }
+            return true
+        }
         public func successors(for action: Action) throws -> [Self] {
             try SwiftTLA._nativeMap(_successors(for: action)) { execution in
                 return Self(execution: execution, configuration: configuration)
@@ -1427,6 +1464,9 @@ struct Checker {
             return _fairness.sorted {
                 $0.name < $1.name
             }
+        }
+        public static func _moves(from before: Snapshot, to after: Snapshot) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            before != after && (before.state != after.state || !after._value__swiftTLA_effects_1.isEmpty)
         }
         public func assumptionsHold() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             true
@@ -1728,11 +1768,15 @@ struct Checker {
                 return false
             }
             let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
-            guard var _next = try? _step.member._systemModel() else {
+            guard var _next = try? _step.member._systemModel()
+            else {
                 return false
             }
             _next._swiftTLAOutputs = _model._swiftTLAOutputs
-            for _request in _step.requests {
+            _next.`explore` = _model.`explore`
+            _next.`paths` = _model.`paths`
+            _next.`replay` = _model.`replay`
+            for _request in _step.requests where !SwiftTLA._recordDoorMessage(_request) {
                 guard let _output = try? OutputRequests._output(_request) else {
                 return false
             }
@@ -2724,6 +2768,9 @@ struct Checker {
         public static var _requirements: [String] {
             []
         }
+        public static var _stepsCallingMembers: [String] {
+            [] + SwiftTLA._stepsCallingMembers(of: Explore.self) + SwiftTLA._stepsCallingMembers(of: PathSearch.self) + SwiftTLA._stepsCallingMembers(of: Replay.self)
+        }
         public static var _bindings: [SwiftTLA.SystemLinkReference] {
             []
         }
@@ -3165,6 +3212,18 @@ struct Checker {
         -> SwiftTLA.TLAValue.BooleanLiteralType? {
         _model._swiftTLAAuthoredTurn(_number)
         }
+        // Held by another model, it lists its own turns, so that its holder names each turn as this model
+        // does (`_ownedTurnSaid` asks it for the turn's count), and takes them in place
+        // (`SystemSpecification._ownedTurns`).
+        @_documentation(visibility: internal)
+        public static func _ownedTurns(of _model: Model) -> [SwiftTLA._OwnedTurn]? {
+            _model._turnList
+        }
+        @_documentation(visibility: internal)
+        public static func _ownedTake(_ _turn: SwiftTLA._OwnedTurn, on _model: inout Model)
+            -> SwiftTLA.TLAValue.BooleanLiteralType? {
+            _model._swiftTLAOwnedTake(_turn)
+        }
     }
 
     @_documentation(visibility: internal)
@@ -3196,12 +3255,79 @@ struct Checker {
 
     @_documentation(visibility: internal)
     public static func _sends(_ _turn: _Turn) -> SwiftTLA.LinkSlots {
-        SwiftTLA._OwnedHolding<_SwiftTLASystem>.sends
+        switch _turn.box {
+        case 1:
+            SwiftTLA.LinkSlots([SwiftTLA._saidTimes(SwiftTLA._ownedTurnSaid(Explore.self, _turn), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), 1))), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), 1))), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), 1)))))])
+        case 2:
+            SwiftTLA.LinkSlots([SwiftTLA._saidTimes(SwiftTLA._ownedTurnSaid(PathSearch.self, _turn), SwiftTLA._saidLargest(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), 1))])
+        case 3:
+            SwiftTLA.LinkSlots([SwiftTLA._ownedTurnSaid(Replay.self, _turn)])
+        default:
+            SwiftTLA._OwnedHolding<_SwiftTLASystem>.sends
+        }
     }
 
     @_documentation(visibility: internal)
     public static func _sends(_ _input: _Input) -> SwiftTLA.LinkSlots {
-        SwiftTLA._OwnedHolding<_SwiftTLASystem>.sends
+        if case .`_input_start` = _input {
+            return SwiftTLA.LinkSlots([SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Explore.self, action: "start"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), 1))), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), 1))), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), 1)))))])
+        }
+        if case .`_input_arrive` = _input {
+            return SwiftTLA.LinkSlots([SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Explore.self, action: "arrive"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), 1))), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), 1))), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), 1)))))])
+        }
+        if case .`_input_constraint` = _input {
+            return SwiftTLA.LinkSlots([SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Explore.self, action: "constraint"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), 1))), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), 1))), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), 1)))))])
+        }
+        if case .`_input_identity` = _input {
+            return SwiftTLA.LinkSlots([SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Explore.self, action: "identity"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), 1))), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), 1))), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), 1)))))])
+        }
+        if case .`_input_probed` = _input {
+            return SwiftTLA.LinkSlots([SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Explore.self, action: "probed"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), 1))), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), 1))), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), 1)))))])
+        }
+        if case .`_input_observedGoal` = _input {
+            return SwiftTLA.LinkSlots([SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Explore.self, action: "observedGoal"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), 1))), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), 1))), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), 1)))))])
+        }
+        if case .`_input_safety` = _input {
+            return SwiftTLA.LinkSlots([SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Explore.self, action: "safety"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), 1))), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), 1))), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), 1)))))])
+        }
+        if case .`_input_initialsDone` = _input {
+            return SwiftTLA.LinkSlots([SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Explore.self, action: "initialsDone"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), 1))), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), 1))), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), 1)))))])
+        }
+        if case .`_input_expanded` = _input {
+            return SwiftTLA.LinkSlots([SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Explore.self, action: "expanded"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), 1))), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), 1))), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), 1)))))])
+        }
+        if case .`_input_stepped` = _input {
+            return SwiftTLA.LinkSlots([SwiftTLA._ownedSaid(by: Replay.self, action: "stepped")])
+        }
+        return SwiftTLA._OwnedHolding<_SwiftTLASystem>.sends
+    }
+
+    @_documentation(visibility: internal)
+    public static func _mostSaid(byAction _name: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.TLAValue.IntegerLiteralType? {
+        switch _name {
+        case "start":
+            SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Explore.self, action: "start"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), 1))), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), 1))), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), 1)))))
+        case "arrive":
+            SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Explore.self, action: "arrive"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), 1))), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), 1))), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), 1)))))
+        case "constraint":
+            SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Explore.self, action: "constraint"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), 1))), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), 1))), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), 1)))))
+        case "identity":
+            SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Explore.self, action: "identity"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), 1))), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), 1))), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), 1)))))
+        case "probed":
+            SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Explore.self, action: "probed"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), 1))), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), 1))), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), 1)))))
+        case "observedGoal":
+            SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Explore.self, action: "observedGoal"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), 1))), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), 1))), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), 1)))))
+        case "safety":
+            SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Explore.self, action: "safety"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), 1))), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), 1))), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), 1)))))
+        case "initialsDone":
+            SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Explore.self, action: "initialsDone"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), 1))), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), 1))), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), 1)))))
+        case "expanded":
+            SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Explore.self, action: "expanded"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), 1))), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), 1))), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), 1)))))
+        case "stepped":
+            SwiftTLA._ownedSaid(by: Replay.self, action: "stepped")
+        default:
+            nil
+        }
     }
 
     @_documentation(visibility: internal)
@@ -3219,26 +3345,42 @@ struct Checker {
         }
     }
 
-    /// The model's turns, each with the member box and member turn that take it: worked out once, since a
-    /// holder of owned members has the same turns in every state.
+    /// The model's turns, each with the member box and member turn that take it: worked out once for a model
+    /// that has the same turns in every state.
     private static let _swiftTLATurns: [_Turn] = SwiftTLA._OwnedHolding<_SwiftTLASystem>.turns
+
+    /// Whether the model has the same turns in every state: it holds no copies at any depth.
+    @_documentation(visibility: internal)
+    public static let _swiftTLAFixedShape = SwiftTLA._OwnedHolding<_SwiftTLASystem>.hasFixedShape
 
     @_documentation(visibility: internal)
     public func _turns<_E: Error>(_ _visit: (_Turn) throws(_E) -> Void) throws(_E) {
-        for _turn in Self._swiftTLATurns {
-            try _visit(_turn)
+        guard !Self._swiftTLAFixedShape else {
+            for _turn in Self._swiftTLATurns {
+                try _visit(_turn)
+            }
+            return
         }
+        // Each box's turns in this state, numbered as the system machine numbers them.
+        var _number = 1
+        for _turn in Self._swiftTLATurns where _turn.box == 0 {
+            try _visit(_turn);
+            _number += 1
+        }
+        try SwiftTLA._visitOwnedTurns(Explore.Machine.self, self.`_explore`, box: 1, copy: nil, number: &_number, _visit)
+        try SwiftTLA._visitOwnedTurns(PathSearch.Machine.self, self.`_paths`, box: 2, copy: nil, number: &_number, _visit)
+        try SwiftTLA._visitOwnedTurns(Replay.Machine.self, self.`_replay`, box: 3, copy: nil, number: &_number, _visit)
     }
 
     private mutating func _swiftTLATakeInPlace(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType? {
         SwiftTLA._stepInPlace {
             switch _turn.box {
             case 1:
-                return try Explore.Machine._authoredTurn(_turn.turn, on: &self.`explore`)
+                return try SwiftTLA._takeOwnedTurn(Explore.Machine.self, _turn, on: &self.`explore`)
             case 2:
-                return try PathSearch.Machine._authoredTurn(_turn.turn, on: &self.`paths`)
+                return try SwiftTLA._takeOwnedTurn(PathSearch.Machine.self, _turn, on: &self.`paths`)
             case 3:
-                return try Replay.Machine._authoredTurn(_turn.turn, on: &self.`replay`)
+                return try SwiftTLA._takeOwnedTurn(Replay.Machine.self, _turn, on: &self.`replay`)
             default:
                 return nil
             }
@@ -3248,12 +3390,24 @@ struct Checker {
     @_documentation(visibility: internal)
     public mutating func _swiftTLAAuthoredTurn(_ _number: SwiftTLA.TLAValue.IntegerLiteralType)
         -> SwiftTLA.TLAValue.BooleanLiteralType? {
-        _swiftTLATakeInPlace(Self._swiftTLATurns[_number - 1])
+        guard !Self._swiftTLAFixedShape else {
+            return _swiftTLATakeInPlace(Self._swiftTLATurns[_number - 1])
+        }
+        guard let _turn = _turnList.first(where: { $0.number == _number
+            }) else {
+            return false
+        }
+        return _swiftTLATakeInPlace(_turn)
     }
 
     @_documentation(visibility: internal)
-    public static var _inputsWaitForIdle: SwiftTLA.TLAValue.BooleanLiteralType {
-        true
+    public mutating func _swiftTLAOwnedTake(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType? {
+        _swiftTLATakeInPlace(_turn)
+    }
+
+    @_documentation(visibility: internal)
+    public static func _holdsActions(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        _turn.box >= 1
     }
 
     @_documentation(visibility: internal)
@@ -3280,37 +3434,38 @@ struct Checker {
 
     @_documentation(visibility: internal)
     public var _linkedKey: Swift.AnyHashable {
-        SwiftTLA._OwnedHolding<_SwiftTLASystem>.key(self)
+        SwiftTLA._OwnedHolding<_SwiftTLASystem>.key(self, own: OwnMachine.self, members: [SwiftTLA._ownedKey(self.`_explore`), SwiftTLA._ownedKey(self.`_paths`), SwiftTLA._ownedKey(self.`_replay`)])
     }
 
     @_documentation(visibility: internal)
     public var _linkedFormal: SwiftTLA.TLAValue {
-        SwiftTLA._OwnedHolding<_SwiftTLASystem>.formal(self)
+        let _machine = OwnMachine._heldMachine(self)
+        var _formal = SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot))
+        SwiftTLA._LinkedFormal.owned(self.`explore`, role: "explore", in: &_formal)
+        SwiftTLA._LinkedFormal.owned(self.`paths`, role: "paths", in: &_formal)
+        SwiftTLA._LinkedFormal.owned(self.`replay`, role: "replay", in: &_formal)
+        return _formal
     }
 
-    @_documentation(visibility: internal)
-    public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable {
-        Swift.AnyHashable(_input)
-    }
-
-    @_documentation(visibility: internal)
-    public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
-        SwiftTLA._OwnedHolding<_SwiftTLASystem>.formal(_input)
-    }
-
-    @_documentation(visibility: internal)
-    public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
-        SwiftTLA._OwnedHolding<_SwiftTLASystem>.name(_input)
-    }
-
+    // Its inputs' key, formal value and name are the runtime's (`_LinkedComposable`'s extensions).
     @_documentation(visibility: internal)
     public static func _linkedName(_ _turn: _Turn) -> SwiftTLA.TLAValue.StringLiteralType {
         SwiftTLA._OwnedHolding<_SwiftTLASystem>.name(_turn)
     }
 
-    // Its members are owned: they live inside it, and it declares no link.
+    // Its members are owned: they live inside it, and it declares no link. The composer reads each one's state
+    // through it, so each must be one it can read.
     @_documentation(visibility: internal)
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
+        _wiring.owned(self.`explore`, role: "explore") {
+            $1(&$0.`explore`)
+        }
+        _wiring.owned(self.`paths`, role: "paths") {
+            $1(&$0.`paths`)
+        }
+        _wiring.owned(self.`replay`, role: "replay") {
+            $1(&$0.`replay`)
+        }
     }
 
     @_documentation(visibility: internal)
@@ -3326,6 +3481,56 @@ struct Checker {
     @_documentation(visibility: internal)
     public static func _linkedOutputFormal(_ _output: _Said) -> SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.message(_Outputs._observation(_output))
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAMostOutputs_start: SwiftTLA.TLAValue.IntegerLiteralType {
+        (Explore._swiftTLAMostOutputs_start * Swift.max(Swift.max(Swift.max(1, Swift.max(1, (PathSearch._swiftTLAMostOutputs_find * Swift.max(Replay._swiftTLAMostOutputs_replay, 1)))), Swift.max(1, (PathSearch._swiftTLAMostOutputs_find * Swift.max(Replay._swiftTLAMostOutputs_replay, 1)))), Swift.max(1, (PathSearch._swiftTLAMostOutputs_find * Swift.max(Replay._swiftTLAMostOutputs_replay, 1)))))
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAMostOutputs_arrive: SwiftTLA.TLAValue.IntegerLiteralType {
+        (Explore._swiftTLAMostOutputs_arrive * Swift.max(Swift.max(Swift.max(1, Swift.max(1, (PathSearch._swiftTLAMostOutputs_find * Swift.max(Replay._swiftTLAMostOutputs_replay, 1)))), Swift.max(1, (PathSearch._swiftTLAMostOutputs_find * Swift.max(Replay._swiftTLAMostOutputs_replay, 1)))), Swift.max(1, (PathSearch._swiftTLAMostOutputs_find * Swift.max(Replay._swiftTLAMostOutputs_replay, 1)))))
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAMostOutputs_constraint: SwiftTLA.TLAValue.IntegerLiteralType {
+        (Explore._swiftTLAMostOutputs_constraint * Swift.max(Swift.max(Swift.max(1, Swift.max(1, (PathSearch._swiftTLAMostOutputs_find * Swift.max(Replay._swiftTLAMostOutputs_replay, 1)))), Swift.max(1, (PathSearch._swiftTLAMostOutputs_find * Swift.max(Replay._swiftTLAMostOutputs_replay, 1)))), Swift.max(1, (PathSearch._swiftTLAMostOutputs_find * Swift.max(Replay._swiftTLAMostOutputs_replay, 1)))))
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAMostOutputs_identity: SwiftTLA.TLAValue.IntegerLiteralType {
+        (Explore._swiftTLAMostOutputs_identity * Swift.max(Swift.max(Swift.max(1, Swift.max(1, (PathSearch._swiftTLAMostOutputs_find * Swift.max(Replay._swiftTLAMostOutputs_replay, 1)))), Swift.max(1, (PathSearch._swiftTLAMostOutputs_find * Swift.max(Replay._swiftTLAMostOutputs_replay, 1)))), Swift.max(1, (PathSearch._swiftTLAMostOutputs_find * Swift.max(Replay._swiftTLAMostOutputs_replay, 1)))))
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAMostOutputs_probed: SwiftTLA.TLAValue.IntegerLiteralType {
+        (Explore._swiftTLAMostOutputs_probed * Swift.max(Swift.max(Swift.max(1, Swift.max(1, (PathSearch._swiftTLAMostOutputs_find * Swift.max(Replay._swiftTLAMostOutputs_replay, 1)))), Swift.max(1, (PathSearch._swiftTLAMostOutputs_find * Swift.max(Replay._swiftTLAMostOutputs_replay, 1)))), Swift.max(1, (PathSearch._swiftTLAMostOutputs_find * Swift.max(Replay._swiftTLAMostOutputs_replay, 1)))))
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAMostOutputs_observedGoal: SwiftTLA.TLAValue.IntegerLiteralType {
+        (Explore._swiftTLAMostOutputs_observedGoal * Swift.max(Swift.max(Swift.max(1, Swift.max(1, (PathSearch._swiftTLAMostOutputs_find * Swift.max(Replay._swiftTLAMostOutputs_replay, 1)))), Swift.max(1, (PathSearch._swiftTLAMostOutputs_find * Swift.max(Replay._swiftTLAMostOutputs_replay, 1)))), Swift.max(1, (PathSearch._swiftTLAMostOutputs_find * Swift.max(Replay._swiftTLAMostOutputs_replay, 1)))))
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAMostOutputs_safety: SwiftTLA.TLAValue.IntegerLiteralType {
+        (Explore._swiftTLAMostOutputs_safety * Swift.max(Swift.max(Swift.max(1, Swift.max(1, (PathSearch._swiftTLAMostOutputs_find * Swift.max(Replay._swiftTLAMostOutputs_replay, 1)))), Swift.max(1, (PathSearch._swiftTLAMostOutputs_find * Swift.max(Replay._swiftTLAMostOutputs_replay, 1)))), Swift.max(1, (PathSearch._swiftTLAMostOutputs_find * Swift.max(Replay._swiftTLAMostOutputs_replay, 1)))))
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAMostOutputs_initialsDone: SwiftTLA.TLAValue.IntegerLiteralType {
+        (Explore._swiftTLAMostOutputs_initialsDone * Swift.max(Swift.max(Swift.max(1, Swift.max(1, (PathSearch._swiftTLAMostOutputs_find * Swift.max(Replay._swiftTLAMostOutputs_replay, 1)))), Swift.max(1, (PathSearch._swiftTLAMostOutputs_find * Swift.max(Replay._swiftTLAMostOutputs_replay, 1)))), Swift.max(1, (PathSearch._swiftTLAMostOutputs_find * Swift.max(Replay._swiftTLAMostOutputs_replay, 1)))))
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAMostOutputs_expanded: SwiftTLA.TLAValue.IntegerLiteralType {
+        (Explore._swiftTLAMostOutputs_expanded * Swift.max(Swift.max(Swift.max(1, Swift.max(1, (PathSearch._swiftTLAMostOutputs_find * Swift.max(Replay._swiftTLAMostOutputs_replay, 1)))), Swift.max(1, (PathSearch._swiftTLAMostOutputs_find * Swift.max(Replay._swiftTLAMostOutputs_replay, 1)))), Swift.max(1, (PathSearch._swiftTLAMostOutputs_find * Swift.max(Replay._swiftTLAMostOutputs_replay, 1)))))
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAMostOutputs_stepped: SwiftTLA.TLAValue.IntegerLiteralType {
+        Replay._swiftTLAMostOutputs_stepped
     }
 
     init(budget: Int, explore: Explore, paths: PathSearch, replay: Replay, finding: Finding) {
@@ -3416,7 +3621,7 @@ struct Checker {
         #else
         let _build = "release"
         #endif
-        return ("ec026b94b4dbb9823492af7e337ac45bb674ef823817b6c9146d2b2c60a574c6", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self])
+        return ("fba414eb16eb528034f2dec16e071070bed0a17fcc4b9cbe5ad23761dce6c483", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -1612,6 +1612,36 @@ package struct OutcomeDispatch {
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
     }
 
+    @_documentation(visibility: internal)
+    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
+        [SwiftTLA._LinkedClaim("validAlternatives", .assumption, holds: {
+                    $0.`validAlternatives`
+                }),
+            SwiftTLA._LinkedClaim("saturatedCountIsCorrect", .invariant, holds: {
+                    $0.`saturatedCountIsCorrect`
+                }),
+            SwiftTLA._LinkedClaim("firstFailureWasVisited", .invariant, holds: {
+                    $0.`firstFailureWasVisited`
+                }),
+            SwiftTLA._LinkedClaim("visitsEveryAlternativeBeforeFinishing", .invariant, holds: {
+                    $0.`visitsEveryAlternativeBeforeFinishing`
+                }),
+            SwiftTLA._LinkedClaim("failuresPrecedeAllSuccesses", .invariant, holds: {
+                    $0.`failuresPrecedeAllSuccesses`
+                }),
+            SwiftTLA._LinkedClaim("onlyOneSuccessIsSelected", .invariant, holds: {
+                    $0.`onlyOneSuccessIsSelected`
+                }),
+            SwiftTLA._LinkedClaim("emptyOrAmbiguousAreDistinguished", .invariant, holds: {
+                    $0.`emptyOrAmbiguousAreDistinguished`
+                })]
+    }
+
+    @_documentation(visibility: internal)
+    public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
+        true
+    }
+
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
         _action
     }
@@ -1649,7 +1679,7 @@ package struct OutcomeDispatch {
         #else
         let _build = "release"
         #endif
-        return ("8e71428d528ca25234d820241fa02f52d53a66bf9ee6d0cb8489cea443dbbe6b", _build, [])
+        return ("da4dfd10e28d7fe960ec71844fd4d6ded6dc428ed0e4a7f80ef47729e612f675", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

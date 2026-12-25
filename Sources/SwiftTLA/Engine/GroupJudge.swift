@@ -1107,6 +1107,16 @@ struct GroupJudge {
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
     }
 
+    @_documentation(visibility: internal)
+    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
+        []
+    }
+
+    @_documentation(visibility: internal)
+    public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
+        true
+    }
+
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
         _action
     }
@@ -1146,7 +1156,7 @@ struct GroupJudge {
         #else
         let _build = "release"
         #endif
-        return ("cf21b362c8e7183e41c9be6afe26535502a82cb9ff7c8ac782ca8c3b1770a359", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("f527723dd6296a83274bfdef2baa5b55397f3b5c66162f5b9e09e54189a67943", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

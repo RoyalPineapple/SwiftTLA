@@ -1493,6 +1493,24 @@ struct Scheduler {
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
     }
 
+    @_documentation(visibility: internal)
+    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
+        [SwiftTLA._LinkedClaim("orderHoldsEachTurnOnce", .invariant, holds: {
+                    $0.`orderHoldsEachTurnOnce`
+                }),
+            SwiftTLA._LinkedClaim("lastToRunEndsTheOrder", .invariant, holds: {
+                    $0.`lastToRunEndsTheOrder`
+                }),
+            SwiftTLA._LinkedClaim("overtakingUsesEarlierPlaces", .invariant, holds: {
+                    $0.`overtakingUsesEarlierPlaces`
+                })]
+    }
+
+    @_documentation(visibility: internal)
+    public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
+        true
+    }
+
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
         _action
     }
@@ -1563,7 +1581,7 @@ struct Scheduler {
         #else
         let _build = "release"
         #endif
-        return ("c19440c30e3d7dd966827323bde4474a38706a1455676e775e9e231569b69c3c", _build, [])
+        return ("113f93facba854a714eff1400b7a92a220005b08cfec682273ed5f254f832cd5", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

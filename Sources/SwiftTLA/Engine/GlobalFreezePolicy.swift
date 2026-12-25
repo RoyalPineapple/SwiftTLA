@@ -1168,6 +1168,33 @@ package struct GlobalFreezePolicy {
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
     }
 
+    @_documentation(visibility: internal)
+    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
+        [SwiftTLA._LinkedClaim("validObservation", .assumption, holds: {
+                    $0.`validObservation`
+                }),
+            SwiftTLA._LinkedClaim("admissibleExactlyWhenFrozenFieldsMatch", .invariant, holds: {
+                    $0.`admissibleExactlyWhenFrozenFieldsMatch`
+                }),
+            SwiftTLA._LinkedClaim("eachFieldRetainsOneHitLevel", .invariant, holds: {
+                    $0.`eachFieldRetainsOneHitLevel`
+                }),
+            SwiftTLA._LinkedClaim("rejectedMoveRecordsNoHits", .invariant, holds: {
+                    $0.`rejectedMoveRecordsNoHits`
+                }),
+            SwiftTLA._LinkedClaim("existingHitsNeverChange", .invariant, holds: {
+                    $0.`existingHitsNeverChange`
+                }),
+            SwiftTLA._LinkedClaim("admittedMoveRecordsExactlyNewHits", .invariant, holds: {
+                    $0.`admittedMoveRecordsExactlyNewHits`
+                })]
+    }
+
+    @_documentation(visibility: internal)
+    public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
+        true
+    }
+
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
         _action
     }
@@ -1197,7 +1224,7 @@ package struct GlobalFreezePolicy {
         #else
         let _build = "release"
         #endif
-        return ("1d7eb7dd555094a2c19bb3201920d1fa89557fb57f8c5ddeebe144f746a6b1a1", _build, [])
+        return ("d3d8c3cc5ec3a2556da23e6c7f641601e00c5c7c7f874aa087d536d3b47c4634", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

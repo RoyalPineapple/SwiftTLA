@@ -1658,6 +1658,39 @@ package struct LiveExecution {
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
     }
 
+    @_documentation(visibility: internal)
+    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
+        [SwiftTLA._LinkedClaim("validLimit", .assumption, holds: {
+                    $0.`validLimit`
+                }),
+            SwiftTLA._LinkedClaim("commitWithinBudget", .invariant, holds: {
+                    $0.`commitWithinBudget`
+                }),
+            SwiftTLA._LinkedClaim("failureBeforeCommitIsRecoverable", .invariant, holds: {
+                    $0.`failureBeforeCommitIsRecoverable`
+                }),
+            SwiftTLA._LinkedClaim("committedFailureStops", .invariant, holds: {
+                    $0.`committedFailureStops`
+                }),
+            SwiftTLA._LinkedClaim("stoppingIsPermanent", .invariant, holds: {
+                    $0.`stoppingIsPermanent`
+                }),
+            SwiftTLA._LinkedClaim("rejectsStoppedOrOutOfDomainInputs", .invariant, holds: {
+                    $0.`rejectsStoppedOrOutOfDomainInputs`
+                }),
+            SwiftTLA._LinkedClaim("rejectsClosedOrReentrantSessions", .invariant, holds: {
+                    $0.`rejectsClosedOrReentrantSessions`
+                }),
+            SwiftTLA._LinkedClaim("cancellationPrecedesBudget", .invariant, holds: {
+                    $0.`cancellationPrecedesBudget`
+                })]
+    }
+
+    @_documentation(visibility: internal)
+    public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
+        true
+    }
+
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
         _action
     }
@@ -1695,7 +1728,7 @@ package struct LiveExecution {
         #else
         let _build = "release"
         #endif
-        return ("ea3716c2276e99003fb3cedc9cf3ec9b458e94266f663008d1c9712aeacba827", _build, [])
+        return ("2ef6881b8aac2dc62a94303cd127334218e2e9a5cf836339ddaee2ccebbf5a08", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

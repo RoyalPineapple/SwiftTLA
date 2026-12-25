@@ -2159,6 +2159,45 @@ package struct ReplayControl {
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
     }
 
+    @_documentation(visibility: internal)
+    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
+        [SwiftTLA._LinkedClaim("validTraceCount", .assumption, holds: {
+                    $0.`validTraceCount`
+                }),
+            SwiftTLA._LinkedClaim("cursorCountsMatchedPrefix", .invariant, holds: {
+                    $0.`cursorCountsMatchedPrefix`
+                }),
+            SwiftTLA._LinkedClaim("dispatchFollowsPrecedingMatches", .invariant, holds: {
+                    $0.`dispatchFollowsPrecedingMatches`
+                }),
+            SwiftTLA._LinkedClaim("arrivalChecksFollowDispatch", .invariant, holds: {
+                    $0.`arrivalChecksFollowDispatch`
+                }),
+            SwiftTLA._LinkedClaim("acceptedChecksFollowTraceOrder", .invariant, holds: {
+                    $0.`acceptedChecksFollowTraceOrder`
+                }),
+            SwiftTLA._LinkedClaim("failureReasonsMatchObservations", .invariant, holds: {
+                    $0.`failureReasonsMatchObservations`
+                }),
+            SwiftTLA._LinkedClaim("approvalsRequireMatchingObservations", .invariant, holds: {
+                    $0.`approvalsRequireMatchingObservations`
+                }),
+            SwiftTLA._LinkedClaim("successMatchesWholeTrace", .invariant, holds: {
+                    $0.`successMatchesWholeTrace`
+                }),
+            SwiftTLA._LinkedClaim("branchFailurePrecedesDispatch", .invariant, holds: {
+                    $0.`branchFailurePrecedesDispatch`
+                }),
+            SwiftTLA._LinkedClaim("doneHasVerdict", .invariant, holds: {
+                    $0.`doneHasVerdict`
+                })]
+    }
+
+    @_documentation(visibility: internal)
+    public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
+        true
+    }
+
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
         _action
     }
@@ -2188,7 +2227,7 @@ package struct ReplayControl {
         #else
         let _build = "release"
         #endif
-        return ("f85846b9d48c746eabc32fad4a6b9b4890ec141e5611e81ecbd879776fefbb71", _build, [])
+        return ("4780366635490d7c20712318529e0ac75ff1a450ef71fdcc730f28defbe10df3", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

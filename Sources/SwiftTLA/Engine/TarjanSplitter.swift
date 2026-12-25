@@ -2165,6 +2165,27 @@ struct TarjanSplitter {
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
     }
 
+    @_documentation(visibility: internal)
+    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
+        [SwiftTLA._LinkedClaim("stackHoldsOpenStates", .invariant, holds: {
+                    $0.`stackHoldsOpenStates`
+                }),
+            SwiftTLA._LinkedClaim("groupsAreComponents", .invariant, holds: {
+                    $0.`groupsAreComponents`
+                }),
+            SwiftTLA._LinkedClaim("pathIsInDiscoveryOrder", .invariant, holds: {
+                    $0.`pathIsInDiscoveryOrder`
+                }),
+            SwiftTLA._LinkedClaim("answerCoversTheRequest", .invariant, holds: {
+                    $0.`answerCoversTheRequest`
+                })]
+    }
+
+    @_documentation(visibility: internal)
+    public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
+        _swiftTLAPosition == .finished
+    }
+
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
         _action
     }
@@ -2224,7 +2245,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("980dd4188783c9a764d269ff24c018a70ccb295501646da4d6abef401c436e2d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("6cd8d427ca1e6a5a37dc1ea98ab1a296b9b8b898b691e4bddbb733d2a8a5c6fb", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

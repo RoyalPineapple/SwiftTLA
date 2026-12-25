@@ -1388,6 +1388,24 @@ package struct PublicActionVerdict {
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
     }
 
+    @_documentation(visibility: internal)
+    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
+        [SwiftTLA._LinkedClaim("evaluatedInteractionHasAVerdict", .invariant, holds: {
+                    $0.`evaluatedInteractionHasAVerdict`
+                }),
+            SwiftTLA._LinkedClaim("invalidStartIsSeparate", .invariant, holds: {
+                    $0.`invalidStartIsSeparate`
+                }),
+            SwiftTLA._LinkedClaim("passedRequiresCorrectResultAndRollback", .invariant, holds: {
+                    $0.`passedRequiresCorrectResultAndRollback`
+                })]
+    }
+
+    @_documentation(visibility: internal)
+    public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
+        true
+    }
+
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
         _action
     }
@@ -1417,7 +1435,7 @@ package struct PublicActionVerdict {
         #else
         let _build = "release"
         #endif
-        return ("5bd0875af440a34fd5792d66009a4397d911b7bc8fd5731ba3213bdcaef8c7cf", _build, [])
+        return ("74a58622ba7c61367a28348dd94020f1b97723fcf778c845495e71244e571f57", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

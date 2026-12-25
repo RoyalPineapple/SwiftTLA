@@ -1471,6 +1471,24 @@ package struct LinkedPartition {
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
     }
 
+    @_documentation(visibility: internal)
+    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
+        [SwiftTLA._LinkedClaim("validGraph", .assumption, holds: {
+                    $0.`validGraph`
+                }),
+            SwiftTLA._LinkedClaim("phaseMatchesRows", .invariant, holds: {
+                    $0.`phaseMatchesRows`
+                }),
+            SwiftTLA._LinkedClaim("stable", .invariant, holds: {
+                    $0.`stable`
+                })]
+    }
+
+    @_documentation(visibility: internal)
+    public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
+        true
+    }
+
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
         _action
     }
@@ -1511,7 +1529,7 @@ package struct LinkedPartition {
         #else
         let _build = "release"
         #endif
-        return ("fc701183b8c5cff0960e16d26fdb6253ae0a7e72348ecc9c835d688c234cddec", _build, [])
+        return ("9875cd075fa76e237510f170ed30b57cc435af7ce8039faaa41c8a3dfbdb1663", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

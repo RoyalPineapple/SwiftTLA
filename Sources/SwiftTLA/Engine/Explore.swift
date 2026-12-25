@@ -567,7 +567,7 @@ struct Explore {
     private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch step {
         case .action(let action):
-            return SwiftTLA._authoredIsEnabled(action)
+            return SwiftTLA._authoredIsEnabled(action, in: self)
         }
     }
 
@@ -598,7 +598,7 @@ struct Explore {
         _ = ArrivalReview._SwiftTLAHoldable.self
     }
 
-    public struct OwnMachine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning {
+    public struct OwnMachine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning, SwiftTLA._HeldFields {
         public typealias State = Explore.State
         public typealias Action = Explore.Action
         public typealias Configuration = Explore.Configuration
@@ -730,6 +730,22 @@ struct Explore {
             }
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), snapshot.state.targets, Explore.OwnMachine._nativeFormalVisit3)
             return true
+        }
+        @_documentation(visibility: internal)
+        public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
+            _ left: Explore, _ right: Explore, into visitor: inout Visitor) throws {
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), left.initial, right.initial, Explore.OwnMachine._nativeFormalVisit3)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), left.offsets, right.offsets, Explore.OwnMachine._nativeFormalVisit3)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.phase, right.phase, Explore.OwnMachine._nativeFormalVisit8)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), left._swiftTLAOutputs._said.map(type(of: left._swiftTLAOutputs)._observation), right._swiftTLAOutputs._said.map(type(of: right._swiftTLAOutputs)._observation), {
+                    try $1.projected(.tuple(try $0.map {
+                                try $0.formalValue
+                            }))
+                })
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), left.targets, right.targets, Explore.OwnMachine._nativeFormalVisit3)
+            try visitor.setting(left.`budget`, right.`budget`)
+            try visitor.setting(left.`stopOnViolation`, right.`stopOnViolation`)
+            try visitor.setting(left.`stopOnReachability`, right.`stopOnReachability`)
         }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
             ["arrive": .init(file: "Explore.swift", line: 67, column: 5, endLine: 70, endColumn: 6, fileID: "SwiftTLA/Explore.swift"),
@@ -1220,6 +1236,29 @@ struct Explore {
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
         }
+        /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
+        @_documentation(visibility: internal)
+        public static func _admits(_ _input: Action, on _model: Explore) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            if case .arrive(frozen: let _frozen_7, permitted: let _permitted_9) = _input {
+                return _model._swiftTLADomain_arrive_0(contains: _frozen_7) && _model._swiftTLADomain_arrive_1(contains: _permitted_9)
+            }
+            if case .constraint(holds: let _holds_12) = _input {
+                return _model._swiftTLADomain_constraint_0(contains: _holds_12)
+            }
+            if case .identity(seen: let _seen_14, moved: let _moved_16) = _input {
+                return _model._swiftTLADomain_identity_0(contains: _seen_14) && _model._swiftTLADomain_identity_1(contains: _moved_16)
+            }
+            if case .observedGoal(found: let _found_20) = _input {
+                return _model._swiftTLADomain_observedGoal_0(contains: _found_20)
+            }
+            if case .safety(violation: let _violation_23) = _input {
+                return _model._swiftTLADomain_safety_0(contains: _violation_23)
+            }
+            if case .expanded(stopped: let _stopped_27) = _input {
+                return _model._swiftTLADomain_expanded_0(contains: _stopped_27)
+            }
+            return true
+        }
         public func successors(for action: Action) throws -> [Self] {
             try SwiftTLA._nativeMap(_successors(for: action)) { execution in
                 return Self(execution: execution, configuration: configuration)
@@ -1449,6 +1488,9 @@ struct Explore {
             return _fairness.sorted {
                 $0.name < $1.name
             }
+        }
+        public static func _moves(from before: Snapshot, to after: Snapshot) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            before != after && (before.state != after.state || !after._value__swiftTLA_effects_4.isEmpty)
         }
         public func assumptionsHold() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             true
@@ -1732,11 +1774,14 @@ struct Explore {
                 return false
             }
             let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
-            guard var _next = try? _step.member._systemModel() else {
+            guard var _next = try? _step.member._systemModel()
+            else {
                 return false
             }
             _next._swiftTLAOutputs = _model._swiftTLAOutputs
-            for _request in _step.requests {
+            _next.`exploration` = _model.`exploration`
+            _next.`arrival` = _model.`arrival`
+            for _request in _step.requests where !SwiftTLA._recordDoorMessage(_request) {
                 guard let _output = try? OutputRequests._output(_request) else {
                 return false
             }
@@ -2630,6 +2675,9 @@ struct Explore {
         public static var _requirements: [String] {
             []
         }
+        public static var _stepsCallingMembers: [String] {
+            [] + SwiftTLA._stepsCallingMembers(of: ExplorationControl.self) + SwiftTLA._stepsCallingMembers(of: ArrivalReview.self)
+        }
         public static var _bindings: [SwiftTLA.SystemLinkReference] {
             []
         }
@@ -3026,6 +3074,18 @@ struct Explore {
         -> SwiftTLA.TLAValue.BooleanLiteralType? {
         _model._swiftTLAAuthoredTurn(_number)
         }
+        // Held by another model, it lists its own turns, so that its holder names each turn as this model
+        // does (`_ownedTurnSaid` asks it for the turn's count), and takes them in place
+        // (`SystemSpecification._ownedTurns`).
+        @_documentation(visibility: internal)
+        public static func _ownedTurns(of _model: Model) -> [SwiftTLA._OwnedTurn]? {
+            _model._turnList
+        }
+        @_documentation(visibility: internal)
+        public static func _ownedTake(_ _turn: SwiftTLA._OwnedTurn, on _model: inout Model)
+            -> SwiftTLA.TLAValue.BooleanLiteralType? {
+            _model._swiftTLAOwnedTake(_turn)
+        }
     }
 
     @_documentation(visibility: internal)
@@ -3061,12 +3121,72 @@ struct Explore {
 
     @_documentation(visibility: internal)
     public static func _sends(_ _turn: _Turn) -> SwiftTLA.LinkSlots {
-        SwiftTLA._OwnedHolding<_SwiftTLASystem>.sends
+        switch _turn.box {
+        case 1:
+            SwiftTLA.LinkSlots([0])
+        case 2:
+            SwiftTLA.LinkSlots([SwiftTLA._ownedTurnSaid(ArrivalReview.self, _turn)])
+        default:
+            SwiftTLA._OwnedHolding<_SwiftTLASystem>.sends
+        }
     }
 
     @_documentation(visibility: internal)
     public static func _sends(_ _input: _Input) -> SwiftTLA.LinkSlots {
-        SwiftTLA._OwnedHolding<_SwiftTLASystem>.sends
+        if case .`_input_start` = _input {
+            return SwiftTLA.LinkSlots([1])
+        }
+        if case .`_input_arrive` = _input {
+            return SwiftTLA.LinkSlots([SwiftTLA._ownedSaid(by: ArrivalReview.self, action: "arrive")])
+        }
+        if case .`_input_constraint` = _input {
+            return SwiftTLA.LinkSlots([SwiftTLA._ownedSaid(by: ArrivalReview.self, action: "constraint")])
+        }
+        if case .`_input_identity` = _input {
+            return SwiftTLA.LinkSlots([SwiftTLA._ownedSaid(by: ArrivalReview.self, action: "identity")])
+        }
+        if case .`_input_probed` = _input {
+            return SwiftTLA.LinkSlots([SwiftTLA._ownedSaid(by: ArrivalReview.self, action: "probed")])
+        }
+        if case .`_input_observedGoal` = _input {
+            return SwiftTLA.LinkSlots([SwiftTLA._ownedSaid(by: ArrivalReview.self, action: "observedGoal")])
+        }
+        if case .`_input_safety` = _input {
+            return SwiftTLA.LinkSlots([SwiftTLA._ownedSaid(by: ArrivalReview.self, action: "safety")])
+        }
+        if case .`_input_initialsDone` = _input {
+            return SwiftTLA.LinkSlots([1])
+        }
+        if case .`_input_expanded` = _input {
+            return SwiftTLA.LinkSlots([1])
+        }
+        return SwiftTLA._OwnedHolding<_SwiftTLASystem>.sends
+    }
+
+    @_documentation(visibility: internal)
+    public static func _mostSaid(byAction _name: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.TLAValue.IntegerLiteralType? {
+        switch _name {
+        case "start":
+            1
+        case "arrive":
+            SwiftTLA._ownedSaid(by: ArrivalReview.self, action: "arrive")
+        case "constraint":
+            SwiftTLA._ownedSaid(by: ArrivalReview.self, action: "constraint")
+        case "identity":
+            SwiftTLA._ownedSaid(by: ArrivalReview.self, action: "identity")
+        case "probed":
+            SwiftTLA._ownedSaid(by: ArrivalReview.self, action: "probed")
+        case "observedGoal":
+            SwiftTLA._ownedSaid(by: ArrivalReview.self, action: "observedGoal")
+        case "safety":
+            SwiftTLA._ownedSaid(by: ArrivalReview.self, action: "safety")
+        case "initialsDone":
+            1
+        case "expanded":
+            1
+        default:
+            nil
+        }
     }
 
     @_documentation(visibility: internal)
@@ -3084,24 +3204,39 @@ struct Explore {
         }
     }
 
-    /// The model's turns, each with the member box and member turn that take it: worked out once, since a
-    /// holder of owned members has the same turns in every state.
+    /// The model's turns, each with the member box and member turn that take it: worked out once for a model
+    /// that has the same turns in every state.
     private static let _swiftTLATurns: [_Turn] = SwiftTLA._OwnedHolding<_SwiftTLASystem>.turns
+
+    /// Whether the model has the same turns in every state: it holds no copies at any depth.
+    @_documentation(visibility: internal)
+    public static let _swiftTLAFixedShape = SwiftTLA._OwnedHolding<_SwiftTLASystem>.hasFixedShape
 
     @_documentation(visibility: internal)
     public func _turns<_E: Error>(_ _visit: (_Turn) throws(_E) -> Void) throws(_E) {
-        for _turn in Self._swiftTLATurns {
-            try _visit(_turn)
+        guard !Self._swiftTLAFixedShape else {
+            for _turn in Self._swiftTLATurns {
+                try _visit(_turn)
+            }
+            return
         }
+        // Each box's turns in this state, numbered as the system machine numbers them.
+        var _number = 1
+        for _turn in Self._swiftTLATurns where _turn.box == 0 {
+            try _visit(_turn);
+            _number += 1
+        }
+        try SwiftTLA._visitOwnedTurns(ExplorationControl.Machine.self, self.`_exploration`, box: 1, copy: nil, number: &_number, _visit)
+        try SwiftTLA._visitOwnedTurns(ArrivalReview.Machine.self, self.`_arrival`, box: 2, copy: nil, number: &_number, _visit)
     }
 
     private mutating func _swiftTLATakeInPlace(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType? {
         SwiftTLA._stepInPlace {
             switch _turn.box {
             case 1:
-                return try ExplorationControl.Machine._authoredTurn(_turn.turn, on: &self.`exploration`)
+                return try SwiftTLA._takeOwnedTurn(ExplorationControl.Machine.self, _turn, on: &self.`exploration`)
             case 2:
-                return try ArrivalReview.Machine._authoredTurn(_turn.turn, on: &self.`arrival`)
+                return try SwiftTLA._takeOwnedTurn(ArrivalReview.Machine.self, _turn, on: &self.`arrival`)
             default:
                 return nil
             }
@@ -3111,12 +3246,24 @@ struct Explore {
     @_documentation(visibility: internal)
     public mutating func _swiftTLAAuthoredTurn(_ _number: SwiftTLA.TLAValue.IntegerLiteralType)
         -> SwiftTLA.TLAValue.BooleanLiteralType? {
-        _swiftTLATakeInPlace(Self._swiftTLATurns[_number - 1])
+        guard !Self._swiftTLAFixedShape else {
+            return _swiftTLATakeInPlace(Self._swiftTLATurns[_number - 1])
+        }
+        guard let _turn = _turnList.first(where: { $0.number == _number
+            }) else {
+            return false
+        }
+        return _swiftTLATakeInPlace(_turn)
     }
 
     @_documentation(visibility: internal)
-    public static var _inputsWaitForIdle: SwiftTLA.TLAValue.BooleanLiteralType {
-        true
+    public mutating func _swiftTLAOwnedTake(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType? {
+        _swiftTLATakeInPlace(_turn)
+    }
+
+    @_documentation(visibility: internal)
+    public static func _holdsActions(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        _turn.box >= 1
     }
 
     @_documentation(visibility: internal)
@@ -3143,37 +3290,34 @@ struct Explore {
 
     @_documentation(visibility: internal)
     public var _linkedKey: Swift.AnyHashable {
-        SwiftTLA._OwnedHolding<_SwiftTLASystem>.key(self)
+        SwiftTLA._OwnedHolding<_SwiftTLASystem>.key(self, own: OwnMachine.self, members: [SwiftTLA._ownedKey(self.`_exploration`), SwiftTLA._ownedKey(self.`_arrival`)])
     }
 
     @_documentation(visibility: internal)
     public var _linkedFormal: SwiftTLA.TLAValue {
-        SwiftTLA._OwnedHolding<_SwiftTLASystem>.formal(self)
+        let _machine = OwnMachine._heldMachine(self)
+        var _formal = SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot))
+        SwiftTLA._LinkedFormal.owned(self.`exploration`, role: "exploration", in: &_formal)
+        SwiftTLA._LinkedFormal.owned(self.`arrival`, role: "arrival", in: &_formal)
+        return _formal
     }
 
-    @_documentation(visibility: internal)
-    public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable {
-        Swift.AnyHashable(_input)
-    }
-
-    @_documentation(visibility: internal)
-    public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
-        SwiftTLA._OwnedHolding<_SwiftTLASystem>.formal(_input)
-    }
-
-    @_documentation(visibility: internal)
-    public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
-        SwiftTLA._OwnedHolding<_SwiftTLASystem>.name(_input)
-    }
-
+    // Its inputs' key, formal value and name are the runtime's (`_LinkedComposable`'s extensions).
     @_documentation(visibility: internal)
     public static func _linkedName(_ _turn: _Turn) -> SwiftTLA.TLAValue.StringLiteralType {
         SwiftTLA._OwnedHolding<_SwiftTLASystem>.name(_turn)
     }
 
-    // Its members are owned: they live inside it, and it declares no link.
+    // Its members are owned: they live inside it, and it declares no link. The composer reads each one's state
+    // through it, so each must be one it can read.
     @_documentation(visibility: internal)
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
+        _wiring.owned(self.`exploration`, role: "exploration") {
+            $1(&$0.`exploration`)
+        }
+        _wiring.owned(self.`arrival`, role: "arrival") {
+            $1(&$0.`arrival`)
+        }
     }
 
     @_documentation(visibility: internal)
@@ -3189,6 +3333,51 @@ struct Explore {
     @_documentation(visibility: internal)
     public static func _linkedOutputFormal(_ _output: _Said) -> SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.message(_Outputs._observation(_output))
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAMostOutputs_start: SwiftTLA.TLAValue.IntegerLiteralType {
+        1
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAMostOutputs_arrive: SwiftTLA.TLAValue.IntegerLiteralType {
+        ArrivalReview._swiftTLAMostOutputs_arrive
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAMostOutputs_constraint: SwiftTLA.TLAValue.IntegerLiteralType {
+        ArrivalReview._swiftTLAMostOutputs_constraint
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAMostOutputs_identity: SwiftTLA.TLAValue.IntegerLiteralType {
+        ArrivalReview._swiftTLAMostOutputs_identity
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAMostOutputs_probed: SwiftTLA.TLAValue.IntegerLiteralType {
+        ArrivalReview._swiftTLAMostOutputs_probed
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAMostOutputs_observedGoal: SwiftTLA.TLAValue.IntegerLiteralType {
+        ArrivalReview._swiftTLAMostOutputs_observedGoal
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAMostOutputs_safety: SwiftTLA.TLAValue.IntegerLiteralType {
+        ArrivalReview._swiftTLAMostOutputs_safety
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAMostOutputs_initialsDone: SwiftTLA.TLAValue.IntegerLiteralType {
+        1
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAMostOutputs_expanded: SwiftTLA.TLAValue.IntegerLiteralType {
+        1
     }
 
     init(budget: Int, stopOnViolation: Bool, stopOnReachability: Bool, exploration: ExplorationControl, arrival: ArrivalReview, phase: Phase, initial: [Int], offsets: [Int], targets: [Int]) {
@@ -3275,7 +3464,7 @@ struct Explore {
         #else
         let _build = "release"
         #endif
-        return ("596a13200b3639468a8a68fe2e8b33e9e9d4cf008c3fa1015e865529cda2debb", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
+        return ("6bf79c67f5328dc6fce17da85584ef0ae7a86d2e27ddb2ba79ba4c7e310cf31b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

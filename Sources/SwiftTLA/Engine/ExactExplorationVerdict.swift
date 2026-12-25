@@ -1324,6 +1324,18 @@ package struct ExactExplorationVerdict {
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
     }
 
+    @_documentation(visibility: internal)
+    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
+        [SwiftTLA._LinkedClaim("limitsDescribeEvidence", .invariant, holds: {
+                    $0.`limitsDescribeEvidence`
+                })]
+    }
+
+    @_documentation(visibility: internal)
+    public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
+        true
+    }
+
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
         _action
     }
@@ -1353,7 +1365,7 @@ package struct ExactExplorationVerdict {
         #else
         let _build = "release"
         #endif
-        return ("6efa4e372d25a1299e9af260d3c766fe62a9bdd32fbb21fd45d609ede113f48a", _build, [])
+        return ("f1691feb5e4e19d0d0cadd074bae0aceb3f79b5a7306e7839b2794536f3a672b", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

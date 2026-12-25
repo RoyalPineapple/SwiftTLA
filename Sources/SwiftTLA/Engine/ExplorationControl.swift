@@ -2658,6 +2658,51 @@ struct ExplorationControl {
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
     }
 
+    @_documentation(visibility: internal)
+    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
+        [SwiftTLA._LinkedClaim("positiveBudget", .assumption, holds: {
+                    $0.`positiveBudget`
+                }),
+            SwiftTLA._LinkedClaim("ordered", .invariant, holds: {
+                    $0.`ordered`
+                }),
+            SwiftTLA._LinkedClaim("doneHasOutcome", .invariant, holds: {
+                    $0.`doneHasOutcome`
+                }),
+            SwiftTLA._LinkedClaim("everyLayerIsNonempty", .invariant, holds: {
+                    $0.`everyLayerIsNonempty`
+                }),
+            SwiftTLA._LinkedClaim("exhaustedMeansNothingPending", .invariant, holds: {
+                    $0.`exhaustedMeansNothingPending`
+                }),
+            SwiftTLA._LinkedClaim("exhaustedMeansNoRecordedFailure", .invariant, holds: {
+                    $0.`exhaustedMeansNoRecordedFailure`
+                }),
+            SwiftTLA._LinkedClaim("visitingOnlyWhileExpanding", .invariant, holds: {
+                    $0.`visitingOnlyWhileExpanding`
+                }),
+            SwiftTLA._LinkedClaim("admissionHasNoActiveLayer", .invariant, holds: {
+                    $0.`admissionHasNoActiveLayer`
+                }),
+            SwiftTLA._LinkedClaim("startedLayerContainsASource", .invariant, holds: {
+                    $0.`startedLayerContainsASource`
+                }),
+            SwiftTLA._LinkedClaim("initialAbsenceHasNoAdmissions", .invariant, holds: {
+                    $0.`initialAbsenceHasNoAdmissions`
+                }),
+            SwiftTLA._LinkedClaim("stateLimitRequiresFullBudget", .invariant, holds: {
+                    $0.`stateLimitRequiresFullBudget`
+                }),
+            SwiftTLA._LinkedClaim("completedSearchHasFinishedLayer", .invariant, holds: {
+                    $0.`completedSearchHasFinishedLayer`
+                })]
+    }
+
+    @_documentation(visibility: internal)
+    public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
+        true
+    }
+
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
         _action
     }
@@ -2687,7 +2732,7 @@ struct ExplorationControl {
         #else
         let _build = "release"
         #endif
-        return ("31cadc4069a06fb875fedcfa4674fe257c504727c9f68d3ee25acda69312febd", _build, [])
+        return ("370ee679cc27424f7f7660bbceb02a1adbb355efbcdfd787fd80ce9f907d0422", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

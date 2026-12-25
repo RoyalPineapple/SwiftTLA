@@ -1114,6 +1114,21 @@ package struct OrderedSelection {
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
     }
 
+    @_documentation(visibility: internal)
+    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
+        [SwiftTLA._LinkedClaim("earlierMembersDidNotMatch", .invariant, holds: {
+                    $0.`earlierMembersDidNotMatch`
+                }),
+            SwiftTLA._LinkedClaim("selectedIsFirstMatch", .invariant, holds: {
+                    $0.`selectedIsFirstMatch`
+                })]
+    }
+
+    @_documentation(visibility: internal)
+    public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
+        true
+    }
+
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
         _action
     }
@@ -1143,7 +1158,7 @@ package struct OrderedSelection {
         #else
         let _build = "release"
         #endif
-        return ("34460e712bc4f69a1068d98a296900693e0e817be0eef7fc894f46eae6557e2d", _build, [])
+        return ("fc39312fc0f6d1d60719e079c366bcac06b223e73e4ae4cfbf0ceef76d52e5e4", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
