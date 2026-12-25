@@ -546,7 +546,7 @@ struct Explore {
             if !initialArrival { targets.append(state) }
             outputs.retained()
         case .admit:
-            if !ExplorationControl.hasRoom(discovered: exploration.discovered, budget: budget) {
+            if exploration.discovered >= budget {
                 if initialArrival { exploration.initialOverBudget() } else { exploration.successorOverBudget() }
                 phase = .done
                 outputs.stateLimit(graph: graph, findings: findings)
@@ -3685,7 +3685,7 @@ struct Explore {
         #else
         let _build = "release"
         #endif
-        return ("eee999a354fca1e249977bdaa9518e4ae2d31b23a70572593d33c28dfc6a917c", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
+        return ("afb87284680e2ea7a0fca7cce13534cddcc788689af920c1556bbfb403b35dcf", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -3706,18 +3706,18 @@ struct Explore {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("Explore.swift:Explore:d2f4c794e054c57a")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("Explore.swift:Explore:82bfa6e5604dbd6b")
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
         let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
-        return records["Explore.swift:Explore:d2f4c794e054c57a"]
+        return records["Explore.swift:Explore:82bfa6e5604dbd6b"]
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
-        ("Explore", "d2f4c794e054c57a")
+        ("Explore", "82bfa6e5604dbd6b")
     }
 }
 

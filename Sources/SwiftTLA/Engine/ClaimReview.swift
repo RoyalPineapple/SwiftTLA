@@ -181,13 +181,13 @@ struct ClaimReview {
     mutating func probed() throws {
         try inspection.probed()
     }
-    private mutating func inspected(_ output: ClaimInspection.Output) throws {
+    private mutating func inspected(_ output: ClaimInspection.Output) {
         switch output {
         case .reachability: outputs.reachability()
         case .invariants: outputs.invariants()
         case .temporal: outputs.temporal()
         case .complete(let reached, let failed):
-            if resolution.pending { try resolution.resolve(reached: reached, failed: failed) }
+            if resolution.pending { resolution.resolve(reached: reached, failed: failed) }
         }
     }
     private mutating func resolved(_ output: ClaimResolution.Output) {
@@ -2079,7 +2079,7 @@ struct ClaimReview {
         #else
         let _build = "release"
         #endif
-        return ("e44e88da5ce6bd9e8e29198640c161593d0c23e2ec99b204dddc9691c279b01a", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self, ClaimResolution.self])
+        return ("7e5ce5a2452a4b3965d436f0ca9c1851e32edb54192dac4ebff4db75592e955c", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self, ClaimResolution.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -2100,18 +2100,18 @@ struct ClaimReview {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("ClaimReview.swift:ClaimReview:a87ac2e34cae02d8")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("ClaimReview.swift:ClaimReview:5b2fe16e9a3bb936")
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
         let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
-        return records["ClaimReview.swift:ClaimReview:a87ac2e34cae02d8"]
+        return records["ClaimReview.swift:ClaimReview:5b2fe16e9a3bb936"]
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
-        ("ClaimReview", "a87ac2e34cae02d8")
+        ("ClaimReview", "5b2fe16e9a3bb936")
     }
 }
 
