@@ -11,7 +11,11 @@ struct StructStateComparisonTests {
     func compare() throws {
         try row("PublicActionVerdict", try SwiftTLAEngineModels.PublicActionVerdict.Machine.makeMachine(), runs: 2_000,
                 model: { try $0._systemModel() }, successors: { try $0.successors() }, key: { AnyHashable($0.snapshot) })
-        try row("ClaimResolution", try SwiftTLAEngineModels.ClaimResolution.Machine.makeMachine(), runs: 2_000,
+        // Three states in a cycle, two promises: one strong, one weak.
+        let judge = SwiftTLAEngineModels.GroupJudge.Configuration(
+            nodeCount: 3, offsets: [0, 1, 2, 3], targets: [2, 3, 1], conditionCount: 2, strong: [true, false],
+            takes: [true, false, false, false, false, true], enabled: [true, true, false, true, true, false])
+        try row("GroupJudge", try SwiftTLAEngineModels.GroupJudge.Machine.makeMachine(configuration: judge), runs: 2_000,
                 model: { try $0._systemModel() }, successors: { try $0.successors() }, key: { AnyHashable($0.snapshot) })
         try row("ExplorationControl", try SwiftTLAEngineModels.ExplorationControl.Machine.makeMachine(configuration: SwiftTLAEngineModels.ExplorationControl.Configuration(budget: 3)), runs: 20,
                 model: { try $0._systemModel() }, successors: { try $0.successors() }, key: { AnyHashable($0.snapshot) })
