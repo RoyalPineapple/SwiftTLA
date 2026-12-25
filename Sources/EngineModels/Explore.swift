@@ -52,6 +52,8 @@ struct Explore {
     @Owned private(set) var arrival: ArrivalReview
 
     private(set) var phase: Phase = .idle
+    /// The budget is full and the arrival that found it so is not yet reported.
+    private(set) var limited = false
     /// The graph so far: the initial states, and for each expanded state the end of its moves in `targets`.
     private(set) var initial: [Int] = []
     private(set) var offsets: [Int] = [0]
@@ -108,6 +110,7 @@ struct Explore {
             firstHits = FreezeRules.recordedHits(firstHits: hits, containsGoal: containsGoal.members, level: level)
             unfrozenMove = true
         }
+        reportLimit()
     }
 
     /// Each watched field's first-hit level, zero for none.
@@ -115,16 +118,19 @@ struct Explore {
 
     @Action mutating func constraint(@In([false, true]) holds: Bool) throws {
         try arrival.constraint(holds: holds)
+        reportLimit()
     }
 
     /// `seen`: the state the arrival is, or zero for a new one. Only a state already found can be seen again.
     @Action mutating func identity(@In(0...3) seen: Int, @In([false, true]) moved: Bool) throws {
         try #when(seen <= exploration.discovered)
         try arrival.identity(state: seen, moved: moved)
+        reportLimit()
     }
 
     @Action mutating func probed() throws {
         try arrival.probed()
+        reportLimit()
     }
 
     /// The goals the arrival meets. Each one is reached from now on, whatever happens to the arrival.
@@ -132,6 +138,7 @@ struct Explore {
         try #when(found.members.count == goals)
         try arrival.observedGoal(found: found.members.contains(true))
         reached = GoalSet(members: (0..<goals).map { goal in met.members[goal] || found.members[goal] })
+        reportLimit()
     }
 
     /// Each goal, and whether some arrival has met it.
@@ -152,6 +159,16 @@ struct Explore {
                 window = exploration.layerEnd
             }
             outputs.found(number: sources.count)
+        }
+        reportLimit()
+    }
+
+    /// An arrival that does not fit the budget ends exploring, with what it broke among the findings, as today's
+    /// checker reports a violation it sees at the arrival before it counts the arrival against the budget.
+    private mutating func reportLimit() {
+        if limited {
+            limited = false
+            outputs.stateLimit(graph: graph, findings: findings)
         }
     }
 
@@ -248,7 +265,8 @@ struct Explore {
             if exploration.discovered >= budget {
                 if initialArrival { exploration.initialOverBudget() } else { exploration.successorOverBudget() }
                 phase = .done
-                outputs.stateLimit(graph: graph, findings: findings)
+                // Said once the step that decided it has recorded what the arrival broke: see `reportLimit`.
+                limited = true
             } else {
                 if initialArrival { exploration.admitInitial() } else { exploration.discoverSuccessor() }
                 let admitted = exploration.discovered
