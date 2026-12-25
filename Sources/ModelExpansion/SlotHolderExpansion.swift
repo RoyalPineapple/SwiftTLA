@@ -174,12 +174,12 @@ struct SlotHolder {
             processes[process].enumerated().map { index, step in
                 let turn = starts[process] + index
                 guard let at = at(process) else {
-                    return "case \(turn): return SwiftTLA._stepInPlace { try self.\(step)(); return true } ?? false"
+                    return "case \(turn): return SwiftTLA._stepInPlace { try SwiftTLA._pickInPlace { try self.\(step)() }; return true } ?? false"
                 }
                 return """
                     case \(turn):
                         guard \(at) == \(index) else { return false }
-                        guard SwiftTLA._stepInPlace({ try self.\(step)(); return true }) == true else { return false }
+                        guard SwiftTLA._stepInPlace({ try SwiftTLA._pickInPlace { try self.\(step)() }; return true }) == true else { return false }
                         \(at) = \((index + 1) % processes[process].count)
                         return true
                     """
@@ -202,7 +202,8 @@ struct SlotHolder {
         }
         let applies = actions.map { action in
             let (bind, pass, _) = arguments(action)
-            return "case .\(action.name)\(bind): return SwiftTLA._stepInPlace { try self.\(action.name)(\(pass)); return true } ?? false"
+            let call = "try SwiftTLA._pickInPlace { try self.\(action.name)(\(pass)) }"
+            return "case .\(action.name)\(bind): return SwiftTLA._stepInPlace { \(call); return true } ?? false"
         }
         let inputKeys = actions.map { action in
             let (bind, _, values) = arguments(action)

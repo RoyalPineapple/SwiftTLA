@@ -341,8 +341,8 @@ extension StmtReader {
     private func invoke(_ call: FunctionCallExprSyntax, _ access: MemberAccessExprSyntax, on held: Held,
                         _ scope: inout Scope) throws(Refusal) -> (statements: [Stmt], value: Expr?) {
         let method = access.declName.baseName.text
-        if method == "take", held.member.input(named: method) == nil { return try take(call, on: held, &scope) }
-        if method == "run", held.member.input(named: method) == nil { return try run(call, on: held, &scope) }
+        if method == "take", held.member.input(named: method) == nil { return (try take(call, on: held, &scope), nil) }
+        if method == "run", held.member.input(named: method) == nil { return (try run(call, on: held, &scope), nil) }
         guard let (action, labels) = held.member.input(named: method) else {
             throw expressions.refuse(access.declName, "`\(method)` is not an `@Action` of `\(held.member.model.name.swift)`.")
         }
