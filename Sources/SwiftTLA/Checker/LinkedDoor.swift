@@ -39,6 +39,12 @@ public struct LinkedDoor<Member: SystemMemberModel>: Sendable where Member: Send
     /// Sends `action` to the member. It waits on the member's wire and the member takes it later, on its own: the
     /// step that sends it does not wait for it.
     public func send(_ action: Member.Machine.Action) throws {
+        // A send to a copy waits for room in that copy's inbox here, where it is said: with no room the step refuses,
+        // as a `#when` does. The gate keeps such a send before the step's first write.
+        if let copyNumber, let room = _LinkedCopyRoom.current,
+           !room(role, AnyHashable(MemberID<Member>(number: copyNumber))) {
+            throw Refusal(reason: "the copy's inbox has no room")
+        }
         // The message carries the action itself; its checked fields are the action's name and its values.
         guard !Member.Machine._hasReply(action) else { throw LinkedDoorError.requiresCaller }
         let call = try Member.Machine._systemFormalCall(for: action)
@@ -65,6 +71,14 @@ public struct LinkedDoor<Member: SystemMemberModel>: Sendable where Member: Send
         guard let instance else { return Self(_requiring: role, sender: sender) }
         return Self(Member.Machine._systemRequesting(instance, as: mark), role: role, sender: sender)
     }
+}
+
+/// Whether a linked copy's inbox has room for one more message, as whoever runs the step reads it: the link's role
+/// and the copy's id (`_LinkedModel._copy`). A copy the step inserted has no inbox yet, so it has room. Nil: nothing
+/// is checked at the send (the composer checks the copy's inbox once the step has said where it sends).
+@_documentation(visibility: internal)
+public enum _LinkedCopyRoom {
+    @TaskLocal public static var current: (@Sendable (_ role: String, _ copy: AnyHashable) -> Bool)?
 }
 
 /// A property of a linked member as a step of a key path through its door, `\.$kitchen.cooks`. It holds no value and
@@ -116,6 +130,10 @@ public struct LinkedCopies<Member: SystemMemberModel & Sendable>: Sendable {
 
     @_documentation(visibility: internal)
     public mutating func _mark(_ sender: Int) { self.sender = sender }
+
+    /// The copies as inserted, by id: the composer starts each copy from its value here (`_LinkWiring.copies`).
+    @_documentation(visibility: internal)
+    public var _models: [MemberID<Member>: Member] { models }
 
     public subscript(id: MemberID<Member>) -> LinkedDoor<Member>? {
         guard let member = models[id] else { return nil }

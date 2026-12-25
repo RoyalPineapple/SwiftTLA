@@ -38,6 +38,9 @@ public protocol _LinkedModel: Sendable {
     static func _sends(_ input: _Input) -> LinkSlots
     /// The link `said` leaves by, numbered as `LinkSlots` numbers them.
     static func _port(_ said: _Said) -> Int
+    /// The id of the copy `said` goes to, when it is a send on a copies link (`@Linked var ms: [MemberID<M>: M]`):
+    /// `_port` names the link, this the copy. Nil for anything else said.
+    static func _copy(_ said: _Said) -> AnyHashable?
 
     /// What the step in progress emitted, oldest first. Empty between steps: whoever ran the step takes it out
     /// before the next one.
@@ -57,6 +60,9 @@ public protocol _LinkedModel: Sendable {
 extension _LinkedModel {
     /// A model takes its inputs between any of its turns unless it says otherwise.
     @inlinable public static var _inputsWaitForIdle: Bool { false }
+
+    /// A model without a copies link sends to no copy.
+    @inlinable public static func _copy(_ said: _Said) -> AnyHashable? { nil }
 
     /// The value's turns now, in reading order, as a list.
     @inlinable public var _turnList: [_Turn] {

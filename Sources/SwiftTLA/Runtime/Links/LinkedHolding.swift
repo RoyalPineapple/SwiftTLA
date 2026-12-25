@@ -21,6 +21,14 @@ public enum _LinkedHolding {
             }
             return action
         }
+
+        /// The copy the message goes to, for a send through a door of a copies link (`$ms[id]?.send(...)`).
+        public func copy<Member>(of _: Member.Type) -> MemberID<Member> {
+            guard let number = message.copyNumber else {
+                preconditionFailure("A message sent to '\(role)' names the copy it goes to.")
+            }
+            return MemberID(number: number)
+        }
     }
 
     /// Runs `body`, one step written by the author, on `model`: the messages it sent through doors, in order, or nil,
