@@ -1444,10 +1444,18 @@ extension SwiftBackend {
             }
             return take
         }
+        // A message on none of its links is an owned member's, on one of the member's own links, sent by a method of the
+        // member the step called: it is the member's send, which the composer takes through its door.
+        let ownedLinkSend = owned.isEmpty ? "default: preconditionFailure(\"A model sends only on its own links.\")" : """
+            default:
+                guard SwiftTLA._LinkedHolding.forward(_message) else {
+                    preconditionFailure("A model sends only on its own links and its owned members'.")
+                }
+            """
         let record = """
             for _message in _sent {
                 switch _message.role {
-                \((takes + ["default: preconditionFailure(\"A model sends only on its own links.\")"]).joined(separator: "\n"))
+                \((takes + [ownedLinkSend]).joined(separator: "\n"))
                 }
             }
             """
