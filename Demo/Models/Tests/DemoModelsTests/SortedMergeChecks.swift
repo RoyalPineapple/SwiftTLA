@@ -1,4 +1,5 @@
 import MergeAlgorithm
+import SwiftTLA
 import SwiftTLATesting
 import Testing
 
