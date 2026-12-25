@@ -1006,8 +1006,10 @@ struct ProcessReader {
                 throw expressions.refuse(step.name, "SwiftTLA read this turn's assertions two ways and they disagree. Please report it.")
             }
             let position = shape.positions.cases[index].text
-            actions.append(.init(name: position == source ? label : Name(label.swift, tla: position),
-                parameters: family, fairness: fairness, body: reset + body, span: at))
+            var action = Model.Action(name: position == source ? label : Name(label.swift, tla: position),
+                parameters: family, fairness: fairness, body: reset + body, span: at)
+            action.waits = waits
+            actions.append(action)
         }
         let locals = shape.locals.enumerated().map { index, local in
             Model.Process.Plan.Local(field: FieldID(position.index + 1 + index), name: local.storage, type: local.wrapped,

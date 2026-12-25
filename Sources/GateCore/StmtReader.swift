@@ -57,8 +57,9 @@ struct StmtReader {
     /// `strict` reads a model whose calls on types from other files are placeholders (`ExprReader.opaqueTypeCalls`):
     /// two different calls can read as the same placeholder, so no test proves a later one, and a `#when` after a write
     /// is never in place there, even in a target the module gate does not check.
-    static func canRunInPlace(_ body: [Stmt], allowingPicks: Bool = false, strict: Bool = false) -> Bool {
-        var progress = Progress()
+    static func canRunInPlace(_ body: [Stmt], waits: Set<SourceSpan> = [], allowingPicks: Bool = false,
+                              strict: Bool = false) -> Bool {
+        var progress = Progress(waits: waits)
         progress.strict = strict
         return lateWhen(body, &progress, inPlace: true, allowingPicks: allowingPicks) == nil
     }

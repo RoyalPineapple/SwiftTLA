@@ -68,7 +68,8 @@ extension Gate {
                     && actions.allSatisfy { action in
                         var written = false
                         let body = authored(action.body)
-                        return StmtReader.canRunInPlace(body, allowingPicks: picking, strict: self.model == nil)
+                        return StmtReader.canRunInPlace(body, waits: action.waits, allowingPicks: picking,
+                                                            strict: self.model == nil)
                             && asksBeforeWriting(body, &written)
                     } ? name : nil
             })

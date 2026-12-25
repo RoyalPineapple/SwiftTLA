@@ -205,6 +205,9 @@ public struct Model: Hashable, Sendable {
         public let fairnessProjection: Expr?
         /// A synchronous action returns this expression after the accepted body, in its local scope.
         public let result: Expr?
+        /// Where a process turn's `return .pending` reads as a `#when`: a wait, which may follow a write, since a turn
+        /// that changes nothing is no step (`StmtReader.Progress.waits`).
+        package var waits: Set<SourceSpan> = []
         public init(name: Name, parameters: [Parameter], fairness: Fairness, body: [Stmt], span: SourceSpan,
                     fairnessProjection: Expr? = nil, result: Expr? = nil) {
             self.result = result
