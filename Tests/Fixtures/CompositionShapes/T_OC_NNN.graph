@@ -1,5 +1,0 @@
-heard={M_NNN1},ms=(M_NNN1:>[rung|->TRUE]) -add-> heard={M_NNN1,M_NNN2},ms=(M_NNN1:>[rung|->TRUE]@@M_NNN2:>[rung|->TRUE])
-heard={M_NNN2},ms=(M_NNN2:>[rung|->TRUE]) -add-> heard={M_NNN1,M_NNN2},ms=(M_NNN1:>[rung|->TRUE]@@M_NNN2:>[rung|->TRUE])
-heard={},ms=<<>>
-heard={},ms=<<>> -add-> heard={M_NNN1},ms=(M_NNN1:>[rung|->TRUE])
-heard={},ms=<<>> -add-> heard={M_NNN2},ms=(M_NNN2:>[rung|->TRUE])

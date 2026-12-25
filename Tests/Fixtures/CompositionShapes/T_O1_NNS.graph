@@ -1,4 +1,0 @@
-heard=FALSE,m=[rung|->FALSE],ponged=FALSE,sent=FALSE,svc=[pinged|->FALSE,asked|->FALSE],svc_inbox=<<>>,svc_outbox=<<>>
-heard=FALSE,m=[rung|->FALSE],ponged=FALSE,sent=FALSE,svc=[pinged|->FALSE,asked|->FALSE],svc_inbox=<<>>,svc_outbox=<<>> -ring-> heard=TRUE,m=[rung|->TRUE],ponged=FALSE,sent=TRUE,svc=[pinged|->FALSE,asked|->FALSE],svc_inbox=<<[ping|-><<>>]>>,svc_outbox=<<>>
-heard=TRUE,m=[rung|->TRUE],ponged=FALSE,sent=TRUE,svc=[pinged|->FALSE,asked|->FALSE],svc_inbox=<<[ping|-><<>>]>>,svc_outbox=<<>> -svc_receive-> heard=TRUE,m=[rung|->TRUE],ponged=FALSE,sent=TRUE,svc=[pinged|->TRUE,asked|->FALSE],svc_inbox=<<>>,svc_outbox=<<[pong|-><<>>]>>
-heard=TRUE,m=[rung|->TRUE],ponged=FALSE,sent=TRUE,svc=[pinged|->TRUE,asked|->FALSE],svc_inbox=<<>>,svc_outbox=<<[pong|-><<>>]>> -svcSaid-> heard=TRUE,m=[rung|->TRUE],ponged=TRUE,sent=TRUE,svc=[pinged|->TRUE,asked|->FALSE],svc_inbox=<<>>,svc_outbox=<<>>

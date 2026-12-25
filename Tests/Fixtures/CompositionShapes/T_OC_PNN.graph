@@ -1,9 +1,0 @@
-heard={M_PNN1},ms=(M_PNN1:>[position|->"Done",rung|->TRUE]) -add-> heard={M_PNN1},ms=(M_PNN1:>[position|->"Done",rung|->TRUE]@@M_PNN2:>[position|->"finish",rung|->TRUE])
-heard={M_PNN1},ms=(M_PNN1:>[position|->"Done",rung|->TRUE]@@M_PNN2:>[position|->"finish",rung|->TRUE]) -ms_finish-> heard={M_PNN1,M_PNN2},ms=(M_PNN1:>[position|->"Done",rung|->TRUE]@@M_PNN2:>[position|->"Done",rung|->TRUE])
-heard={M_PNN2},ms=(M_PNN1:>[position|->"finish",rung|->TRUE]@@M_PNN2:>[position|->"Done",rung|->TRUE]) -ms_finish-> heard={M_PNN1,M_PNN2},ms=(M_PNN1:>[position|->"Done",rung|->TRUE]@@M_PNN2:>[position|->"Done",rung|->TRUE])
-heard={M_PNN2},ms=(M_PNN2:>[position|->"Done",rung|->TRUE]) -add-> heard={M_PNN2},ms=(M_PNN1:>[position|->"finish",rung|->TRUE]@@M_PNN2:>[position|->"Done",rung|->TRUE])
-heard={},ms=(M_PNN1:>[position|->"finish",rung|->TRUE]) -ms_finish-> heard={M_PNN1},ms=(M_PNN1:>[position|->"Done",rung|->TRUE])
-heard={},ms=(M_PNN2:>[position|->"finish",rung|->TRUE]) -ms_finish-> heard={M_PNN2},ms=(M_PNN2:>[position|->"Done",rung|->TRUE])
-heard={},ms=<<>>
-heard={},ms=<<>> -add-> heard={},ms=(M_PNN1:>[position|->"finish",rung|->TRUE])
-heard={},ms=<<>> -add-> heard={},ms=(M_PNN2:>[position|->"finish",rung|->TRUE])

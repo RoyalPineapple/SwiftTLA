@@ -1,3 +1,4 @@
+import Foundation
 import SwiftTLA
 
 /// A state graph in a form both TLC's export and the Swift checker can be written in, so the two can be compared
@@ -133,6 +134,53 @@ struct ShapeGraph: Equatable {
             return false
         }
         return place(0)
+    }
+
+    /// The graph written so that two graphs read the same exactly when `isIsomorphic` holds between them: one line per
+    /// state, in an order that depends only on the graph's shape, each with whether it is a start, its observation and
+    /// its successors by that order. The order comes from colour refinement; where a class does not split, each of its
+    /// states is set apart in turn and the smallest text found wins.
+    var canonicalForm: String {
+        let predecessors = Self.predecessors(self)
+        let own = states.indices.map { "\(starts.contains($0))|" + states[$0].joined(separator: ",") }
+        var best: String?
+        func search(_ colours: [String]) {
+            let numbered = Self.refine(colours, successors: successors, predecessors: predecessors)
+            var classes: [Int: [Int]] = [:]
+            for (state, colour) in numbered.enumerated() { classes[colour, default: []].append(state) }
+            if let tied = classes.filter({ $0.value.count > 1 }).min(by: { $0.key < $1.key }) {
+                for state in tied.value {
+                    var apart = numbered.map { String(format: "%08d", $0) }
+                    apart[state] += "*"
+                    search(apart)
+                }
+                return
+            }
+            let order = numbered.indices.sorted { numbered[$0] < numbered[$1] }
+            let text = order.map { state in
+                own[state] + " -> " + successors[state].map { numbered[$0] }.sorted().map(String.init).joined(separator: ",")
+            }.joined(separator: "\n") + "\n"
+            if best.map({ text < $0 }) ?? true { best = text }
+        }
+        search(own)
+        return best ?? ""
+    }
+
+    /// Colour refinement of one graph from `colours`: each state's colour, numbered in the order of the colours' text, is
+    /// refined by its successors' and predecessors' colours until no class splits.
+    private static func refine(_ colours: [String], successors: [Set<Int>], predecessors: [Set<Int>]) -> [Int] {
+        var colours = colours
+        while true {
+            let palette = Array(Set(colours)).sorted()
+            let number = Dictionary(uniqueKeysWithValues: palette.enumerated().map { ($1, $0) })
+            let numbered = colours.map { number[$0]! }
+            let refined = colours.indices.map { state in
+                "\(String(format: "%08d", numbered[state]));\(successors[state].map { numbered[$0] }.sorted());"
+                    + "\(predecessors[state].map { numbered[$0] }.sorted())"
+            }
+            if Set(refined).count == palette.count { return numbered }
+            colours = refined
+        }
     }
 
     private static func predecessors(_ graph: ShapeGraph) -> [Set<Int>] {

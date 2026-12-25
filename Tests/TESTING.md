@@ -61,12 +61,24 @@ copy for the batch. Run focused tests before publication. Remove this mode and i
 `CompositionShapeTests` holds every way of composing models: a top model, or one wrapped in an owned or a
 linked model, holding an `@Owned` or `@Linked` member or copies of it, where the member has a process or not, holds
 nothing, an owned or a linked model, and sends to or awaits a link it is given (195 shapes, written by
-`scripts/composition-shapes.py`). Each shape that compiles must have the graph TLC finds for its export, held in
-`Tests/Fixtures/CompositionShapes`, state for state and edge for edge (`ShapeGraph` says what the comparison
-sees), or fail the way its listed gap says. A fix that closes a gap fails the test until the script's list drops
-it; rerun the script and, if the gate's verdict changed, record the graphs again with
-`FINITE_GRAPH_TOOL_ROOT=… COMPOSITION_SHAPES_RECORD=1 swift test --filter CompositionShapeTLCTests`.
-`CompositionShapeTLCTests` holds TLC to the same graphs in the semantic probe step.
+`scripts/composition-shapes.py`). Each shape that compiles must have the graph TLC finds for its export, state for
+state and edge for edge (`ShapeGraph` says what the comparison sees), or fail the way its listed gap says. The
+repository holds a digest of each TLC graph, not the graph: `Tests/Fixtures/CompositionShapes.digests` gives its
+states, its edges, the SHA-256 of its text (lines sorted, starts and step names included) and the SHA-256 of its
+`ShapeGraph.canonicalForm`, which two graphs share exactly when they are isomorphic. A shape whose graph differs
+leaves its Swift graph in `.build/test-diagnostics/composition-shapes`. To see which states differ, name a folder of
+TLC's full graphs, `<shape>.graph` each, in `COMPOSITION_SHAPES_GRAPHS`: the test then compares with the full graph
+as before. A fix that closes a gap fails the test until the script's list drops it; rerun the script and, if the
+gate's verdict changed, record again, the full graphs and then their digests:
+
+```
+COMPOSITION_SHAPES_GRAPHS=/path/to/graphs COMPOSITION_SHAPES_RECORD=1 FINITE_GRAPH_TOOL_ROOT=… \
+    swift test --filter CompositionShapeTLCTests
+COMPOSITION_SHAPES_GRAPHS=/path/to/graphs COMPOSITION_SHAPES_RECORD=1 swift test --filter CompositionShapeDigestTests
+```
+
+`CompositionShapeTLCTests` holds TLC to the same digests in the semantic probe step, and leaves a graph that differs
+in `.build/test-diagnostics/composition-shapes`, which CI uploads.
 
 `SwiftTLAParityTests` contains the slower upstream corpus, finite-graph,
 and temporal/symmetry conformance checks:
