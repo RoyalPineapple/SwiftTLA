@@ -84,7 +84,7 @@ extension SwiftBackend {
         for member in model.memberBlock.members {
             if let variable = member.decl.as(VariableDeclSyntax.self),
                let binding = variable.bindings.first, variable.bindings.count == 1,
-               let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text,
+               let name = (binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text).map(bare),
                binding.typeAnnotation?.type.trimmedDescription == "Bool",
                let (attribute, kind) = kinds.lazy.compactMap({ entry in
                    StructModelSyntax.attribute(named: entry.attribute, in: variable.attributes).map { ($0, entry.kind) }
@@ -102,13 +102,18 @@ extension SwiftBackend {
                       StructModelSyntax.attribute(named: "ActionConstraint", in: method.attributes) != nil,
                       let parameter = method.signature.parameterClause.parameters.first,
                       method.signature.parameterClause.parameters.count == 1 {
-                let label = parameter.firstName.text == "_" ? "" : parameter.firstName.text + ": "
-                let call = "$0.`\(method.name.text)`(\(label)$1)"
+                let label = parameter.firstName.text == "_" ? "" : bare(parameter.firstName.text) + ": "
+                let call = "$0.`\(bare(method.name.text))`(\(label)$1)"
                 let throwing = method.signature.effectSpecifiers?.throwsClause != nil
-                claims.append("SwiftTLA._LinkedClaim(actionConstraint: \(String(reflecting: method.name.text)), "
+                claims.append("SwiftTLA._LinkedClaim(actionConstraint: \(String(reflecting: bare(method.name.text))), "
                     + "allows: { \(throwing ? "(try? \(call)) ?? false" : call) })")
             }
         }
         return claims
+    }
+
+    /// A name as Swift spells it without backticks: `` `defer` `` is `defer`.
+    private static func bare(_ name: String) -> String {
+        name.hasPrefix("`") && name.hasSuffix("`") && name.count > 1 ? String(name.dropFirst().dropLast()) : name
     }
 }
