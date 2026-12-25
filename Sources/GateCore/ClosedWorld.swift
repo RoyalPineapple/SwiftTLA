@@ -182,7 +182,8 @@ struct ClosedWorld {
         } else if let alias = node.as(TypeAliasDeclSyntax.self) {
             let name = alias.name.text
             if Self.standardTypes.contains(name) || Self.literalTypes.contains(name) {
-                refuse(alias.name, "`typealias \(name)` changes what a standard name means for every model in the module.")
+                refuse(alias.name, "`typealias \(name)` changes what a standard name means for every model in the module: "
+                    + "give the alias a name of its own.")
             }
         } else if let fileImport = node.as(ImportDeclSyntax.self) {
             let name = fileImport.path.trimmedDescription

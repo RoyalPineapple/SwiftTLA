@@ -155,6 +155,13 @@ func runExternalGeneratedConsumer(files: [(name: String, source: String)], packa
 /// built here goes through the gate as a package's target does. Nil when the gate refuses the sources, so the compile
 /// shows the macro's own diagnostics.
 private func gateRecord(for inputs: [URL], module: String, in directory: URL) throws -> URL? {
+    let record = directory.appendingPathComponent("SwiftTLAGateRecord.swift")
+    let run = try runGate(on: inputs, module: module, record: record, in: directory)
+    return run.status == 0 && FileManager.default.fileExists(atPath: record.path) ? record : nil
+}
+
+/// `swifttla-export` on `inputs`, as the gate plugin runs it on a target, writing the gate's record to `record`.
+private func runGate(on inputs: [URL], module: String, record: URL, in directory: URL) throws -> (status: Int32, output: String) {
     #if os(macOS)
     let products = Bundle(for: ExternalConsumerBundleAnchor.self).bundleURL.deletingLastPathComponent()
     #else
@@ -162,11 +169,25 @@ private func gateRecord(for inputs: [URL], module: String, in directory: URL) th
     #endif
     let exporter = products.appendingPathComponent("swifttla-export")
     guard FileManager.default.isExecutableFile(atPath: exporter.path) else { throw CocoaError(.fileNoSuchFile) }
-    let record = directory.appendingPathComponent("SwiftTLAGateRecord.swift")
     let exported = directory.appendingPathComponent("Exported")
-    let run = try runExternalConsumerProcess([exporter.path, "--output", exported.path, "--record", record.path,
-                                              "--module", module] + inputs.map(\.path))
-    return run.status == 0 && FileManager.default.fileExists(atPath: record.path) ? record : nil
+    return try runExternalConsumerProcess([exporter.path, "--output", exported.path, "--record", record.path,
+                                           "--module", module] + inputs.map(\.path))
+}
+
+/// What the gate says of a client's files, as a package with the gate plugin would show it when it builds: the
+/// refusals, each at its authored line, with `status` 0 only when the gate accepts every model.
+func runGateOnly(files: [(name: String, source: String)]) throws -> (status: Int32, output: String) {
+    let fm = FileManager.default
+    let directory = fm.temporaryDirectory.appendingPathComponent("generated-consumer-gate-\(UUID().uuidString)")
+    try fm.createDirectory(at: directory, withIntermediateDirectories: false)
+    defer { try? fm.removeItem(at: directory) }
+    let inputs = try files.map { file in
+        let input = directory.appendingPathComponent(file.name)
+        try file.source.write(to: input, atomically: true, encoding: .utf8)
+        return input
+    }
+    return try runGate(on: inputs, module: "GeneratedConsumer",
+                       record: directory.appendingPathComponent("SwiftTLAGateRecord.swift"), in: directory)
 }
 
 private func compileAgainstTestProducts(

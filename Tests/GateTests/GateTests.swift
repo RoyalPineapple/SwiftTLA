@@ -351,9 +351,9 @@ import Testing
 
     /// The reader knows which operation Swift runs only while the standard words keep their meaning.
     @Test(arguments: [
-        ("typealias Int = Int8", "`typealias Int` changes what a standard name means for every model in the module.", "Int"),
+        ("typealias Int = Int8", "`typealias Int` changes what a standard name means for every model in the module: give the alias a name of its own.", "Int"),
         ("typealias IntegerLiteralType = Int16",
-            "`typealias IntegerLiteralType` changes what a standard name means for every model in the module.", "IntegerLiteralType"),
+            "`typealias IntegerLiteralType` changes what a standard name means for every model in the module: give the alias a name of its own.", "IntegerLiteralType"),
         ("extension Set where Element == Int { func contains(_ x: Int) -> Bool { false } }",
             "An extension of `Set` can give a standard word another meaning for every model in the module.", "Set"),
         ("extension [Int] { var count: Int { 0 } }",
@@ -376,7 +376,7 @@ import Testing
         ("#if DEBUG\nextension Set where Element == Int { func contains(_ x: Int) -> Bool { false } }\n#endif",
             "An extension of `Set` can give a standard word another meaning for every model in the module.", "Set"),
         ("#if DEBUG\n#else\ntypealias Int = Int8\n#endif",
-            "`typealias Int` changes what a standard name means for every model in the module.", "Int"),
+            "`typealias Int` changes what a standard name means for every model in the module: give the alias a name of its own.", "Int"),
         ("#if os(Linux)\nfunc max(_ a: Int, _ b: Int) -> Int { a }\n#endif",
             "A function named `max` hides the standard one the subset reads.", "max"),
         ("enum Light: CaseIterable { case red, green\n#if DEBUG\n    static var allCases: [Light] { [.red] }\n#endif\n}",
