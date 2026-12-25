@@ -92,7 +92,7 @@ struct OwnedMemberExportTests {
         let tla = try #require(result.models.first { $0.name.swift == "Board" }).exported().tla
         let press = try #require(tla.components(separatedBy: "\n\n").first { $0.hasPrefix("press ==") })
         #expect(press.count < 2_000, "\(press.count) characters")
-        #expect(press.contains("LET __write"))
+        #expect(press.contains(#"\E __write"#))
     }
 }
 

@@ -400,6 +400,117 @@ import Testing
         #expect(String(decoding: bytes, as: UTF8.self) == place)
     }
 
+    /// A record the model holds. An extension that adds a conformance to it may add only one without an identity, and
+    /// nothing stands in for its fields.
+    static let holdsARecord = "@TLAModel struct M {\n    struct P: Hashable, Sendable { let x: Int }\n    private(set) var p = P(x: 0)\n"
+        + "    @Action mutating func f() { p = P(x: 1) }\n}\n"
+
+    @Test func theRecordModelIsAccepted() {
+        #expect(Gate.check(source: Self.holdsARecord, file: "M.swift").diagnostics.isEmpty)
+    }
+
+    @Test(arguments: [
+        ("extension M.P: Hashable {}",
+            "An extension that gives `M.P` `Hashable` can compare its values by something other than their fields: declare the conformance on the type itself.", "Hashable"),
+        ("extension M.P: `RawRepresentable` { init?(rawValue: Int) { nil } }",
+            "An extension that gives `M.P` ``RawRepresentable`` can compare its values by something other than their fields: declare the conformance on the type itself.", "`RawRepresentable`"),
+        ("extension M.P: Swift.Equatable {}",
+            "An extension that gives `M.P` `Swift.Equatable`, which brings `Equatable`, can compare its values by something other than their fields: declare the conformance on the type itself.", "Swift.Equatable"),
+        ("extension M.P: Sendable & Hashable {}",
+            "An extension that gives `M.P` `Sendable & Hashable`, which brings `Hashable`, can compare its values by something other than their fields: declare the conformance on the type itself.", "Sendable & Hashable"),
+        ("typealias Same = Sendable & Equatable\nextension M.P: Same {}",
+            "An extension that gives `M.P` `Same`, which brings `Equatable`, can compare its values by something other than their fields: declare the conformance on the type itself.", "Same"),
+        ("protocol Keyed: RawRepresentable where RawValue == Int {}\nextension M.P: Keyed {}",
+            "An extension that gives `M.P` `Keyed`, which brings `RawRepresentable`, can compare its values by something other than their fields: declare the conformance on the type itself.", "Keyed"),
+        ("extension M.P: OptionSet {}",
+            "An extension that gives `M.P` `OptionSet` can compare its values by something other than their fields: declare the conformance on the type itself.", "OptionSet"),
+        ("extension M.P: Strideable {}",
+            "An extension that gives `M.P` `Strideable` can compare its values by something other than their fields: declare the conformance on the type itself.", "Strideable"),
+        ("extension M.P: @retroactive Identifiable {}",
+            "An extension that gives `M.P` `@retroactive Identifiable`, which brings `Identifiable`, can compare its values by something other than their fields: declare the conformance on the type itself.", "@retroactive Identifiable"),
+        ("protocol Codable: Hashable, Strideable {}\nextension M.P: Codable {}",
+            "An extension that gives `M.P` `Codable`, which brings `Hashable`, can compare its values by something other than their fields: declare the conformance on the type itself.", "Codable"),
+        ("typealias CustomDebugStringConvertible = Hashable & Strideable\nextension M.P: CustomDebugStringConvertible {}",
+            "An extension that gives `M.P` `CustomDebugStringConvertible`, which brings `Hashable`, can compare its values by something other than their fields: declare the conformance on the type itself.", "CustomDebugStringConvertible"),
+        ("enum N { protocol Sendable: Equatable {} }\nextension M.P: Sendable {}",
+            "An extension that gives `M.P` `Sendable`, which brings `Equatable`, can compare its values by something other than their fields: declare the conformance on the type itself.", "Sendable"),
+        ("typealias Q = M.P\nextension Q: Hashable {}",
+            "An extension that gives `Q` `Hashable` can compare its values by something other than their fields: declare the conformance on the type itself.", "Hashable"),
+        ("typealias Q = M.P\nextension Q { var rawValue: Int { 0 } }",
+            "`Q` has a hand-written `rawValue`; remove it and let Swift synthesize it.", "rawValue"),
+        ("extension M.P { var rawValue: Int { 0 } }",
+            "`M.P` has a hand-written `rawValue`; remove it and let Swift synthesize it.", "rawValue"),
+        ("extension M.P { var `rawValue`: Int { 0 } }",
+            "`M.P` has a hand-written `rawValue`; remove it and let Swift synthesize it.", "`rawValue`"),
+        ("protocol Keyed {}\nextension Keyed { var rawValue: Int { 0 } }\nextension M.P: Keyed {}",
+            "`Keyed` has a hand-written `rawValue`; remove it and let Swift synthesize it.", "rawValue"),
+    ] as [(String, String, String)])
+    func anExtensionMayNotBringAnIdentity(declaration: String, message: String, place: String) throws {
+        let source = Self.holdsARecord + declaration + "\n"
+        let result = Gate.check(source: source, file: "M.swift")
+        #expect(result.models.isEmpty)
+        let diagnostic = try #require(result.diagnostics.first, "nothing was refused")
+        #expect(diagnostic.message == message)
+        #expect(String(decoding: Array(source.utf8)[diagnostic.span.utf8], as: UTF8.self) == place)
+    }
+
+    /// A type the check never compares may take any conformance: helpers, errors and classes beside a model.
+    @Test func aTypeNoModelNamesTakesAnyConformance() {
+        let source = Self.holdsARecord + "struct ViewState { let x: Int }\nextension ViewState: Equatable {}\n"
+            + "struct LoadError {}\nextension LoadError: Error {}\nfinal class Store {}\nextension Store: Identifiable {}\n"
+            + "struct Flags { var rawValue: Int }\n"
+        #expect(Gate.check(source: source, file: "M.swift").diagnostics.isEmpty)
+    }
+
+    /// A file that imports a module the gate does not read can mean that module's protocol by an allowed name.
+    @Test func anAllowedNameNeedsSwiftWhereAnotherModuleIsImported() {
+        let source = "import Dependency\nextension M.P: Sendable {}\nextension M.P: Swift.CustomStringConvertible { var description: String { \"\" } }\n"
+        let result = Gate.check(sources: [("M.swift", Self.holdsARecord), ("P.swift", source)])
+        #expect(result.diagnostics.map(\.message) == [
+            "An extension that gives `M.P` `Sendable` can compare its values by something other than their fields: declare the "
+                + "conformance on the type itself."
+        ])
+    }
+
+    /// `@_exported import` puts another module's names in every file of the module, so none of them can say `Sendable`
+    /// bare and mean the standard one.
+    @Test func anExportedImportReachesEveryFile() {
+        let result = Gate.check(sources: [
+            ("Exports.swift", "@_exported import Dependency\n"), ("M.swift", Self.holdsARecord + "extension M.P: Sendable {}\n")
+        ])
+        #expect(result.diagnostics.map(\.message) == [
+            "An extension that gives `M.P` `Sendable` can compare its values by something other than their fields: declare the "
+                + "conformance on the type itself."
+        ])
+    }
+
+    /// An alias or a protocol in another file of the module can carry an identity into an extension.
+    @Test func aConformanceFromAnotherFileIsRefused() throws {
+        for names in ["typealias Same = Hashable", "protocol Same: Hashable {}"] {
+            let result = Gate.check(sources: [("Names.swift", names), ("M.swift", Self.holdsARecord + "extension M.P: Same {}\n")])
+            #expect(result.models.isEmpty)
+            #expect(result.diagnostics.map(\.message) == [
+                "An extension that gives `M.P` `Same`, which brings `Hashable`, can compare its values by something other than their "
+                    + "fields: declare the conformance on the type itself."
+            ])
+        }
+    }
+
+    /// Conformances that bring no identity can still be added in an extension, directly or through the module's own names.
+    @Test func aConformanceWithoutIdentityIsAccepted() {
+        let source = "protocol Shown: CustomStringConvertible {}\ntypealias Safe = Sendable & Shown\n"
+            + "@TLAModel struct M {\n    struct P: Hashable { let x: Int }\n    private(set) var a = 0\n    @Action mutating func f() { a = 1 }\n}\n"
+            + "extension M.P: Safe, Swift.Sendable { var description: String { \"P\" } }\n"
+        #expect(Gate.check(source: source, file: "M.swift").diagnostics.isEmpty)
+    }
+
+    /// Swift writes the raw value of an enum declared with a raw type, so nothing hand-written stands in for the cases.
+    @Test func anEnumWithARawTypeIsAccepted() {
+        let source = "@TLAModel struct M {\n    enum Light: Int, CaseIterable { case red, green }\n"
+            + "    private(set) var a = Light.red\n    @Action mutating func f() { a = .green }\n}\n"
+        #expect(Gate.check(source: source, file: "M.swift").diagnostics.isEmpty)
+    }
+
     @Test func aReversedRangeIsACrashTheExportAsksAbout() throws {
         let source = """
             @TLAModel struct M {

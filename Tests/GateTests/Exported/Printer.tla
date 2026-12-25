@@ -44,7 +44,7 @@ print ==
 
 print_defined == (Len(queue) = 0 \/ 0 \in 0..Len(queue) - 1) /\ (~(IF Len(queue) = 0 THEN None ELSE queue[0 + 1]) = None => 0 \in 0..Len(queue) - 1 /\ queue /= <<>>)
 
-recall(job) == LET __write == done \ {job} IN done' = __write \union (waiting \intersect {job}) /\ UNCHANGED <<queue, tray>>
+recall(job) == \E __write \in {done \ {job}} : done' = __write \union (waiting \intersect {job}) /\ UNCHANGED <<queue, tray>>
 
 Next ==
     \/ \E job \in jobs : submit(job)

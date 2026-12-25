@@ -238,3 +238,25 @@ struct NarrowedReply {
 
     @Reachable var canHearNo: Bool { heardNo }
 }
+
+/// A request answered in place inside an `if` arm, followed by another `if` that joins both arms: the export turns the
+/// request into a pick, which the arm's join must see (PR 710's review case Q1; TLC reaches 4 states).
+@TLAModel
+struct ShelfVisit {
+    protocol Library: Sendable {
+        func shelf() -> Shelf
+    }
+    enum Shelf: Hashable, Sendable, CaseIterable { case top, missing }
+    @Service var library: any Library
+    private(set) var visits = 0
+    private(set) var found = false
+    @Action mutating func visit() throws {
+        try #when(visits < 2)
+        visits += 1
+        if visits > 1 {
+            let shelf = library.shelf()
+            found = shelf == .top
+        }
+        if found { visits += 5 }
+    }
+}
