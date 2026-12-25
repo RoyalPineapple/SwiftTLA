@@ -15,11 +15,23 @@ public struct ModelRun<Model: _LinkedComposable> {
 
     public init(_ model: Model) { state = model }
 
-    /// Takes `input` and returns what the step emitted, oldest first.
+    /// Takes `input`, then the model's own steps until none can run, as the app does, and returns what they emitted,
+    /// oldest first. Where several of the model's steps can run, one is taken at random.
     @discardableResult
-    public mutating func send(_ input: Model._Input) throws -> [Model._Said] {
+    public mutating func send(_ input: Model._Input, maximumSteps: Int = 100_000) throws -> [Model._Said] {
         guard state._apply(input) else { throw Refused(step: Model._linkedName(input)) }
-        return taken()
+        var said = taken()
+        var ran = 0
+        while let turn = state._turnList.filter({ turn in
+            var copy = state
+            return copy._take(turn)
+        }).randomElement() {
+            guard ran < maximumSteps else { throw Refused(step: "step \(ran + 1) of at most \(maximumSteps)") }
+            _ = state._take(turn)
+            said += taken()
+            ran += 1
+        }
+        return said
     }
 
     /// Takes the process step that `input` names and returns what it emitted, oldest first.
