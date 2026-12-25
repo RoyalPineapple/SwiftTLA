@@ -252,6 +252,10 @@ struct MachineRun<Machine: LiveMachine> {
                     deliver: ([Machine.Output], Machine) throws -> Void) throws {
         var run = MachineRun<Machine>(holding: held, picking: picker, guarded: guarded)
         var step: Taken?
+        // An action that is a step inside the model is refused before anything runs, so a refused send changes nothing.
+        if let input, !Machine._isInput(input) {
+            throw GeneratedMachineError.noMatchingSuccessor(reason: "\(input) is a step inside the model, not an input")
+        }
         // A model that runs on its own struct (`_runOnModel`) takes the whole run there: a single model, and a holder
         // of `@Owned` members. A run without a picker, as the checker runs its engine models, stops there before a
         // step with several outcomes.
