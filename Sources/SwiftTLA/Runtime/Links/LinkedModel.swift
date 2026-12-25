@@ -64,6 +64,16 @@ extension _LinkedModel {
         guard _apply(input) else { throw Refused(reason: "The model does not take this input now") }
     }
 
+    /// The turns of the model's own process now, for a holder that runs them itself (`Driver`): it picks one and
+    /// passes it to `run(_:)`. A model a holder drives this way has no turns of its own in the holder.
+    @inlinable public var turns: [_Turn] { _turnList }
+
+    /// Runs `turn` in place, as a holder that drives the model's process does: a refusal, with nothing written, when
+    /// the turn can't run now.
+    @inlinable public mutating func run(_ turn: _Turn) throws {
+        guard _take(turn) else { throw Refused(reason: "The model's turn can't run now") }
+    }
+
     /// The value's turns now, in reading order, as a list.
     @inlinable public var _turnList: [_Turn] {
         var turns: [_Turn] = []

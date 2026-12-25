@@ -43,6 +43,8 @@ struct ModelReader {
     /// The models a holder names for this model's model parameters (`<Model: LinkedModel>`), when this reading is a
     /// specialization.
     var modelArguments: [String: Member] = [:]
+    /// The members whose turns the model runs itself (`Gate.drivenMembers`): their processes are not steps of their own.
+    var driven: Set<String> = []
     /// A generic member read with the holder's type arguments, by the generic model's name.
     /// Nil when the counts of type parameters and arguments differ; otherwise the member, or why that reading refused it.
     var specialize: ((String, [ModelType]) -> Result<Member, Specialization>?)?
@@ -77,7 +79,12 @@ struct ModelReader {
         expressions.opaqueTypeCalls = opaqueTypeCalls
         for parameter in header.keyParameters { expressions.aliases[parameter] = typeArguments[parameter] ?? .key(parameter) }
         // What a member of a model parameter takes, `Model._Input`, is one case for each of its actions.
-        for (parameter, member) in modelArguments { expressions.aliases[parameter + "._Input"] = .enumeration(member.inputs) }
+        for (parameter, member) in modelArguments {
+            expressions.aliases[parameter + "._Input"] = .enumeration(member.inputs)
+            expressions.aliases[parameter + "._Turn"] = .enumeration(member.turns)
+        }
+        for member in Array(members.values) + Array(modelArguments.values) { expressions.memberTurns[member.record.name] = member.turns }
+        driven = Gate.drivenMembers(of: declaration)
         // A struct may contain an enum and an enum may carry a struct declared later.
         let nested = declaration.memberBlock.members.compactMap { $0.decl.as(EnumDeclSyntax.self) }
         let ownStructs = declaration.memberBlock.members.compactMap { $0.decl.as(StructDeclSyntax.self) }
@@ -1498,7 +1505,7 @@ struct ModelReader {
 
         // All process steps follow the queue takes, including those of nested members.
         var processList: [Model.Process] = []
-        for held in holding.owned.values.sorted(by: { $0.field.index < $1.field.index }) {
+        for held in holding.owned.values.sorted(by: { $0.field.index < $1.field.index }) where !driven.contains(held.name) {
             for memberProcess in held.member.model.processes {
                 do throws(Refusal) {
                     let (carried, steps, calls) = try statements.carry(memberProcess, of: held, startingAt: actions.count, reset: reset, &scope)
