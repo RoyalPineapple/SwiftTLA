@@ -185,9 +185,3 @@ public func _heldPick(below count: Int) -> Int? {
     precondition(count == 1, "A step with several outcomes ran with neither an application's picker nor a check's script.")
     return 0
 }
-
-/// Whether a turn that ran is a step (`SystemScheduling.isMove`): it changed the state or said something.
-@_documentation(visibility: internal)
-public func _isMove(changed: Bool, said: Bool) -> Bool {
-    SystemScheduling.isMove(changed: changed, said: said)
-}

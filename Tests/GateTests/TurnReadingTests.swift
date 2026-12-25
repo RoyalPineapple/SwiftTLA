@@ -353,6 +353,28 @@ struct TurnReadingTests {
         #expect(messages.contains { $0.contains("`Swift.assert` is left out of release builds") }, "\(messages)")
     }
 
+    @Test("`isEnabled` after a write is refused: Swift would ask about a half-made state")
+    func enabledAfterAWriteRefused() throws {
+        let source = """
+            import SwiftTLA
+            @TLAModel struct AsksLate {
+                private(set) var opened = false
+                private(set) var count = 0
+                @Action mutating func open() throws {
+                    try #when(!opened)
+                    opened = true
+                }
+                @Action mutating func late() throws {
+                    try #when(count < 3)
+                    count += 1
+                    if isEnabled(.action(.open)) { count += 10 }
+                }
+            }
+            """
+        let messages = Gate.check(source: source, file: "AsksLate.swift").diagnostics.map(\.message)
+        #expect(messages.contains { $0.contains("comes after the step has changed the model") }, "\(messages)")
+    }
+
     /// Reports and the generated Swift both show these names, so each must be an identifier.
     @Test("An unnamed step is named for where it is, and testing an awaited value is not a step", arguments: [
         ("while true { count += 1; try await serve() }",
