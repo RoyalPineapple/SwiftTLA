@@ -246,7 +246,7 @@ extension SwiftBackend {
         func reservation(_ function: FunctionDeclSyntax) -> String? {
             let most = sendCount.most(in: function)
             let entries = sendLinks.enumerated().compactMap { link, handle in
-                most[link + 1] > 0 ? "\(String(reflecting: "_send_" + handle)): \(most[link + 1])" : nil
+                most[link + 1] != .known(0) ? "\(String(reflecting: "_send_" + handle)): \(most[link + 1])" : nil
             }
             return entries.isEmpty ? nil : "[" + entries.joined(separator: ", ") + "]"
         }

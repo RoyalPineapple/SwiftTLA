@@ -1382,6 +1382,7 @@ struct FairGroupSearch {
             invariant._property
         }
         public typealias Model = FairGroupSearch
+
         public typealias Gateway = any FairGroupSearch.Services
         public typealias Configuration = FairGroupSearch.Configuration
         public static func _refinementConfiguration(of model: Model) -> Configuration {
