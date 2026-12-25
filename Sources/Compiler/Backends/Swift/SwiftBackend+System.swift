@@ -938,7 +938,7 @@ extension SwiftBackend {
                 : "case \(first + offset): return try SwiftTLA._takeOwnedTurn(\(machine), _turn, on: \(property))"
         }
         if let own = system.own, own.hasProcess {
-            let machine = host + "." + ownMachineName
+            let machine = host.name.text + "." + ownMachineName
             let notInPlace = own.memberSteps.isEmpty ? "" : "\nif _ran == nil { SwiftTLA._ownStepNotInPlace(_turn.turn) }"
             // A refusal comes before the step's first write (the gate's rule), so the step runs on the struct itself.
             take.insert(own.memberSteps.isEmpty ? "case 0: return try \(machine)._authoredTurn(_turn.turn, on: &self)" : """
