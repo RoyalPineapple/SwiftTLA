@@ -31,7 +31,7 @@ struct InPlaceRequestGateTests {
         return Gate.check(source: source, file: "Visit.swift").diagnostics.map(\.message)
     }
 
-    @Test("a reply a check cannot list is refused until stand-ins are built")
+    @Test("a reply a check cannot list, with nothing handed to draw it from, is refused")
     func unlisted() {
         let source = """
             import SwiftTLA
@@ -46,8 +46,47 @@ struct InPlaceRequestGateTests {
             }
             """
         let found = Gate.check(source: source, file: "Visit.swift").diagnostics.map(\.message)
-        #expect(found.contains { $0.hasSuffix("A reply a check cannot list needs a stand-in in the check, which is not built yet.") },
-            "\(found)")
+        #expect(found.contains { $0.hasSuffix("`count` has no such parameter.") }, "\(found)")
+    }
+
+    @Test("a reply drawn from the values handed is read as a choice of them, and a fair step may ask it")
+    func replyFromArgument() throws {
+        let source = """
+            import SwiftTLA
+            import SwiftTLAMacros
+
+            @TLAModel
+            struct Turns {
+                protocol Order: Sendable { func next(of ready: [Int]) -> Int }
+                @Service var order: any Order
+                private(set) var last = 0
+                @Fair @Action mutating func step() throws {
+                    try #when(last < 3)
+                    let turn = order.next(of: [1, 2])
+                    if turn == 1 && last < 3 { last += turn } else { last += 2 }
+                }
+            }
+            """
+        let found = Gate.check(source: source, file: "Turns.swift").diagnostics.map(\.message)
+        #expect(found.isEmpty, "\(found)")
+    }
+
+    @Test("a reply of a type a check cannot list, with two collections of it, is refused")
+    func replyFromTwoArguments() throws {
+        let source = """
+            import SwiftTLA
+            import SwiftTLAMacros
+
+            @TLAModel
+            struct Turns {
+                protocol Order: Sendable { func next(of ready: [Int], or other: Set<Int>) -> Int }
+                @Service var order: any Order
+                private(set) var last = 0
+                @Action mutating func step() throws { last += 1 }
+            }
+            """
+        let found = Gate.check(source: source, file: "Turns.swift").diagnostics.map(\.message)
+        #expect(found.contains { $0.hasSuffix("`next` has several; keep one.") }, "\(found)")
     }
 
     @Test("a step that keeps, tests and makes requests answered in place reads")
