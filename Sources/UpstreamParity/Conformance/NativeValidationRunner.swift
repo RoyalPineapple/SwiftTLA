@@ -28,7 +28,8 @@ package struct NativeValidationSearch: Codable, Equatable, Sendable {
         for scenario: Scenario, stateComparison: NativeStateComparison?
     ) -> Self {
         .init(identity: scenario.usesView ? .view : .fullSnapshot,
-            comparison: .effective(for: Scenario.Machine.self, usesView: scenario.usesView,
+            // A scenario's VIEW is read by the generated machine's own code, like its full snapshot.
+            comparison: .effective(generatedIdentity: Scenario.Machine.self is any GeneratedModelMachine.Type,
                 requested: stateComparison ?? scenario.checking.stateComparison))
     }
 }
@@ -49,6 +50,8 @@ package struct NativeValidationReport: Codable, Sendable {
     package let properties: [String: ValidationVerdict]
     package let deadlock: ValidationVerdict?
     package let deadlockSelected: Bool
+    /// Fingerprints kept for states a `@Constraint` turned away. Nil when the search kept none.
+    package var excludedFingerprints: Int?
 }
 
 package enum NativeValidationRunnerError: Error, Equatable {
@@ -174,7 +177,7 @@ package enum NativeValidationRunner {
         }
         // An observed collision invalidates a claim of graph completeness. A
         // decisive concrete counterexample still stands on its own.
-        if !decisive && batch.stateComparison == .fingerprint64 && batch.identityEvidence?.omittedSnapshots == true {
+        if !decisive && batch.stateComparison == .fingerprint64 && batch.identityEvidence?.fingerprintCollided == true {
             throw NativeValidationRunnerError.unavailable("distinct snapshots share a fingerprint")
         }
         let graph: ReachabilityGraph<Scenario.Machine>?
@@ -259,7 +262,9 @@ package enum NativeValidationRunner {
             initialEvaluationFailure: !preparation.initialFailureChecked ? nil
                 : (preparation.initialOutcomes.firstFailure == nil ? .satisfied : .violated),
             properties: properties, deadlock: deadlock,
-            deadlockSelected: scenario.checking.checkDeadlock)
+            deadlockSelected: scenario.checking.checkDeadlock,
+            excludedFingerprints: batch.rememberedExclusions.fingerprints == 0
+                ? nil : batch.rememberedExclusions.fingerprints)
     }
 
     package static func run<Scenario: ModelValidationScenario>(

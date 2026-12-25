@@ -509,8 +509,10 @@
         {
           "path": "specifications/allocator/AllocatorImplementation.tla",
           "role": "configured root",
-          "reason": "Published configuration binding.",
-          "implementations": [],
+          "reason": "Published configuration binding. The port keeps the scheduling allocator's steps, adds the clients' state and the message network, and refines the SchedulingAllocator port with its fairness.",
+          "implementations": [
+            "Sources/UpstreamPorts/allocator/AllocatorImplementation.swift"
+          ],
           "dispositionComplete": false
         },
         {
@@ -560,10 +562,16 @@
           "module": "specifications/allocator/AllocatorImplementation.tla",
           "configuration": "specifications/allocator/AllocatorImplementation.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "success",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamPorts/allocator/AllocatorImplementation.swift",
+              "scenario": "Upstream",
+              "caseID": "allocator-implementation"
+            }
+          ],
           "evidence": []
         },
         {
@@ -1236,14 +1244,16 @@
       "path": "specifications/byzpaxos",
       "name": "Byzantizing Paxos by Refinement",
       "audit": "reference update pending validation",
-      "gap": "Changed reference inputs require fresh comparisons. BPConProof.cfg is not ported: SwiftTLA cannot declare the TLA+ variable name 2avSent, because a declaration name cannot start with a digit. Its state space is also unbounded, because the fake acceptor can forge any of 2,316 messages and bmsgs can hold any subset of them. Native machines cannot hold an optional of a plain enum, so PConProof keeps the model value None as an enum case.",
+      "gap": "Changed reference inputs require fresh comparisons. BPConProof.cfg is ported, but no exhaustive comparison is possible: the fake acceptor can forge any of 2,316 messages and bmsgs can hold any subset of them, so the state space is finite but far beyond any check, and upstream publishes no result. Native machines cannot hold an optional of a plain enum, so PConProof keeps the model value None as an enum case. Two smaller cases, neither an upstream configuration, are compared instead: byzpaxos-bpconproof-forger-small (one real acceptor, one fake acceptor, one value, one ballot; two real acceptors did not finish in an hour) and byzpaxos-bpconproof-honest-small (no fake acceptor, two acceptors, two values, two ballots). A match there is a match at those sizes only.",
       "legacyCleanupComplete": false,
       "modules": [
         {
           "path": "specifications/byzpaxos/BPConProof.tla",
           "role": "configured root",
           "reason": "The configuration binds two values, three acceptors, one fake acceptor, four Byzantine quorums, six weak quorums, ballots 0 through 2, and None. It selects Spec and Inv. Deadlock checking remains enabled by default.",
-          "implementations": [],
+          "implementations": [
+            "Sources/UpstreamPorts/byzpaxos/BPConProof.swift"
+          ],
           "dispositionComplete": false
         },
         {
@@ -1279,10 +1289,16 @@
           "module": "specifications/byzpaxos/BPConProof.tla",
           "configuration": "specifications/byzpaxos/BPConProof.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "unknown",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamPorts/byzpaxos/BPConProof.swift",
+              "scenario": "published",
+              "caseID": "byzpaxos-bpconproof"
+            }
+          ],
           "evidence": []
         },
         {
@@ -1340,7 +1356,7 @@
       "path": "specifications/c1cs",
       "name": "Consensus in One Communication Step",
       "audit": "not audited",
-      "gap": "Audit existing Swift sources, module roles, configuration semantics, and retained evidence.",
+      "gap": "c1cs.cfg is ported as Sources/UpstreamPorts/c1cs/ConsensusInOneStep.swift (case c1cs). Upstream publishes result unknown and no state count. Hosted run 51469366845 (19611a9b): TLC on the generated module timed out at the case's 4-hour limit after 49,800,698 distinct states, with 29,157,695 still queued at depth 18. Neither TLC on the pinned module nor the native comparison ran, so this is bounded and unfinished, not a match. As written upstream, Crash(i) needs fewer than F uncrashed processes, so with N = 4 and F = 1 no process ever crashes; the port keeps that guard. Case c1cs-small compares the port with N = 3 and T = F = 0 (fixture c1cs_small.cfg, not an upstream configuration), so both sides can finish; a match there is a match at the smaller size only.",
       "legacyCleanupComplete": false,
       "modules": [
         {
@@ -1354,7 +1370,9 @@
           "path": "specifications/c1cs/c1cs.tla",
           "role": "configured root",
           "reason": "Published configuration binding.",
-          "implementations": [],
+          "implementations": [
+            "Sources/UpstreamPorts/c1cs/ConsensusInOneStep.swift"
+          ],
           "dispositionComplete": false
         }
       ],
@@ -1373,10 +1391,16 @@
           "module": "specifications/c1cs/c1cs.tla",
           "configuration": "specifications/c1cs/c1cs.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "unknown",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamPorts/c1cs/ConsensusInOneStep.swift",
+              "scenario": "c1cs",
+              "caseID": "c1cs"
+            }
+          ],
           "evidence": []
         }
       ],
@@ -2201,28 +2225,34 @@
       "path": "specifications/detector_chan96",
       "name": "Failure Detector",
       "audit": "not audited",
-      "gap": "Audit existing Swift sources, module roles, configuration semantics, and retained evidence.",
+      "gap": "Ported as one Swift model of EnvironmentController with the Age_Channel and EPFailureDetector instances inlined. Upstream's single Next action is split into Crash, EnvTick and the ProcTick branches; each ends with DELTAConstraint and PHIConstraint on the new state, and the reference is compared with unnamed actions. Upstream publishes success after about 2 hours with no state count. Hosted run 51469345341 on 386e789f did not finish: TLC on the generated TLA+ with the two temporal properties timed out after 4 h at 256,764 distinct states, so the upstream and native comparisons did not run. No match is claimed. Case detector-chan96-small compares the port with N = 2 and T = 0 (no crash; a crashed process never receives, so the ages of messages sent to it grow without bound) (fixture EnvironmentController_small.cfg, not an upstream configuration), so both sides can finish; a match there is a match at the smaller size only.",
       "legacyCleanupComplete": false,
       "modules": [
         {
           "path": "specifications/detector_chan96/Age_Channel.tla",
           "role": "unclassified",
           "reason": "No standalone configuration in the upstream manifest. Dependency or variant review remains open.",
-          "implementations": [],
+          "implementations": [
+            "Sources/UpstreamPorts/detector_chan96/EnvironmentController.swift"
+          ],
           "dispositionComplete": false
         },
         {
           "path": "specifications/detector_chan96/EnvironmentController.tla",
           "role": "configured root",
           "reason": "Published configuration binding.",
-          "implementations": [],
+          "implementations": [
+            "Sources/UpstreamPorts/detector_chan96/EnvironmentController.swift"
+          ],
           "dispositionComplete": false
         },
         {
           "path": "specifications/detector_chan96/EPFailureDetector.tla",
           "role": "unclassified",
           "reason": "No standalone configuration in the upstream manifest. Dependency or variant review remains open.",
-          "implementations": [],
+          "implementations": [
+            "Sources/UpstreamPorts/detector_chan96/EnvironmentController.swift"
+          ],
           "dispositionComplete": false
         }
       ],
@@ -2231,10 +2261,16 @@
           "module": "specifications/detector_chan96/EnvironmentController.tla",
           "configuration": "specifications/detector_chan96/EnvironmentController.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "success",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamPorts/detector_chan96/EnvironmentController.swift",
+              "scenario": "EnvironmentController",
+              "caseID": "detector-chan96"
+            }
+          ],
           "evidence": []
         }
       ],
@@ -2916,35 +2952,43 @@
       "path": "specifications/diskpaxos",
       "name": "SWMR Shared Memory Disk Paxos",
       "audit": "not audited",
-      "gap": "Audit existing Swift sources, module roles, configuration semantics, and retained evidence.",
+      "gap": "Ported as one Swift model of HDiskSynod (DiskSynod plus the chosen and allInput history variables) under the MC_HDiskSynod binding. Upstream publishes no result or state count for MC_HDiskSynod.cfg (result unknown). Hosted run 51477025029 on 65ed37c4 did not finish: TLC on the generated TLA+ timed out after 3 h at 14,111,843 distinct states (depth 21, 5,440,803 queued, no violation), so the upstream and native comparisons did not run. No match is claimed. Synod's SynodSpec refinement (temporal existential hiding) is not selected by the configuration and is not ported. Case diskpaxos-hdisksynod-small compares the port with N = 2 and one ballot per process (fixture MC_HDiskSynod_small.cfg, not an upstream configuration), so both sides can finish; a match there is a match at the smaller size only.",
       "legacyCleanupComplete": false,
       "modules": [
         {
           "path": "specifications/diskpaxos/DiskSynod.tla",
           "role": "unclassified",
           "reason": "No standalone configuration in the upstream manifest. Dependency or variant review remains open.",
-          "implementations": [],
+          "implementations": [
+            "Sources/UpstreamPorts/diskpaxos/HDiskSynod.swift"
+          ],
           "dispositionComplete": false
         },
         {
           "path": "specifications/diskpaxos/HDiskSynod.tla",
           "role": "unclassified",
           "reason": "No standalone configuration in the upstream manifest. Dependency or variant review remains open.",
-          "implementations": [],
+          "implementations": [
+            "Sources/UpstreamPorts/diskpaxos/HDiskSynod.swift"
+          ],
           "dispositionComplete": false
         },
         {
           "path": "specifications/diskpaxos/MC_HDiskSynod.tla",
           "role": "configured root",
           "reason": "Published configuration binding.",
-          "implementations": [],
+          "implementations": [
+            "Sources/UpstreamPorts/diskpaxos/HDiskSynod.swift"
+          ],
           "dispositionComplete": false
         },
         {
           "path": "specifications/diskpaxos/Synod.tla",
           "role": "unclassified",
           "reason": "No standalone configuration in the upstream manifest. Dependency or variant review remains open.",
-          "implementations": [],
+          "implementations": [
+            "Sources/UpstreamPorts/diskpaxos/HDiskSynod.swift"
+          ],
           "dispositionComplete": false
         }
       ],
@@ -2953,10 +2997,16 @@
           "module": "specifications/diskpaxos/MC_HDiskSynod.tla",
           "configuration": "specifications/diskpaxos/MC_HDiskSynod.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "unknown",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamPorts/diskpaxos/HDiskSynod.swift",
+              "scenario": "MC_HDiskSynod",
+              "caseID": "diskpaxos-hdisksynod"
+            }
+          ],
           "evidence": []
         }
       ],
@@ -3238,7 +3288,7 @@
       "path": "specifications/ewd687a",
       "name": "EWD687a: Detecting Termination in Distributed Computations",
       "audit": "Counters locally compared",
-      "gap": "Counters has exact local parity. Hosted admission, the animation configuration, and disposition of the remaining modules are open.",
+      "gap": "Counters runs the published MCEWD687a configuration unchanged. Hosted admission, the animation configuration, and disposition of the remaining modules are open.",
       "legacyCleanupComplete": false,
       "modules": [
         {
@@ -3272,7 +3322,7 @@
         {
           "path": "specifications/ewd687a/MCEWD687a.tla",
           "role": "configured root",
-          "reason": "The stock TLC adapter binds Graphs!AreConnectedIn to the published Graphs module's finite ConnectionsIn operator. It retains the published model, constants, state constraint, and all five selected checks.",
+          "reason": "Published configuration binding. The reference run uses the pinned Community Modules release, whose Graphs override evaluates AreConnectedIn as upstream TLC does.",
           "implementations": ["Sources/UpstreamPorts/ewd687a/DijkstraScholten.swift"],
           "dispositionComplete": false
         }
@@ -3566,8 +3616,10 @@
         {
           "path": "specifications/ewd998/EWD998PCal.tla",
           "role": "configured root",
-          "reason": "Deferred to the EWD998 family-specific PR. Earlier focused runs are historical diagnostics, not implementation or admission evidence for this revision.",
-          "implementations": [],
+          "reason": "One fair process per node whose channel is a bag of messages. The port keeps each bag as a dictionary from message to its number of copies, and refines EWD998 without fairness as upstream does. The ALIAS only renders states.",
+          "implementations": [
+            "Sources/UpstreamPorts/ewd998/EWD998Bags.swift"
+          ],
           "dispositionComplete": false
         },
         {
@@ -3687,10 +3739,16 @@
           "module": "specifications/ewd998/EWD998PCal.tla",
           "configuration": "specifications/ewd998/EWD998PCal.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "success",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamPorts/ewd998/EWD998Bags.swift",
+              "scenario": "Upstream",
+              "caseID": "ewd998-pcal"
+            }
+          ],
           "evidence": [],
           "gap": "Deferred to the EWD998 family-specific PR; prior focused results and the incomplete N=4 run do not qualify this revision."
         },
@@ -3732,7 +3790,7 @@
       "path": "specifications/FiniteMonotonic",
       "name": "Finitizing Monotonic Systems",
       "audit": "not audited",
-      "gap": "Audit existing Swift sources, module roles, configuration semantics, and retained evidence.",
+      "gap": "MCCRDT and MCReplicatedLog are ported. Not covered: their Convergence property, which upstream checks under a fairness conjunct SwiftTLA cannot state yet (<>[][\\E n, o : Gossip(n, o)]_vars in CRDT FairSpec, \\A n, tx : <>[][WriteTx(n, tx)]_vars in ReplicatedLog WriteFairSpec). Both cases list Convergence under notCoveredChecks, so the comparison leaves it out and reports it as not covered. MCDistributedReplicatedLog is not ported here: it needs the action-level property AllExtending ([]<><<A>>_v) and a temporal verdict under a @StateView. The AP configurations (Apalache) are not ported.",
       "legacyCleanupComplete": false,
       "modules": [
         {
@@ -3765,9 +3823,11 @@
         },
         {
           "path": "specifications/FiniteMonotonic/CRDT.tla",
-          "role": "unclassified",
-          "reason": "No standalone configuration in the upstream manifest. Dependency or variant review remains open.",
-          "implementations": [],
+          "role": "imported dependency",
+          "reason": "MCCRDT.tla EXTENDS this module; the port is written against MCCRDT.",
+          "implementations": [
+            "Sources/UpstreamPorts/FiniteMonotonic/CRDT.swift"
+          ],
           "dispositionComplete": false
         },
         {
@@ -3781,7 +3841,9 @@
           "path": "specifications/FiniteMonotonic/MCCRDT.tla",
           "role": "configured root",
           "reason": "Published configuration binding.",
-          "implementations": [],
+          "implementations": [
+            "Sources/UpstreamPorts/FiniteMonotonic/CRDT.swift"
+          ],
           "dispositionComplete": false
         },
         {
@@ -3795,14 +3857,18 @@
           "path": "specifications/FiniteMonotonic/MCReplicatedLog.tla",
           "role": "configured root",
           "reason": "Published configuration binding.",
-          "implementations": [],
+          "implementations": [
+            "Sources/UpstreamPorts/FiniteMonotonic/ReplicatedLog.swift"
+          ],
           "dispositionComplete": false
         },
         {
           "path": "specifications/FiniteMonotonic/ReplicatedLog.tla",
-          "role": "unclassified",
-          "reason": "No standalone configuration in the upstream manifest. Dependency or variant review remains open.",
-          "implementations": [],
+          "role": "imported dependency",
+          "reason": "MCReplicatedLog.tla EXTENDS this module; the port is written against MCReplicatedLog.",
+          "implementations": [
+            "Sources/UpstreamPorts/FiniteMonotonic/ReplicatedLog.swift"
+          ],
           "dispositionComplete": false
         }
       ],
@@ -3831,10 +3897,16 @@
           "module": "specifications/FiniteMonotonic/MCCRDT.tla",
           "configuration": "specifications/FiniteMonotonic/MCCRDT.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "success",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamPorts/FiniteMonotonic/CRDT.swift",
+              "scenario": "MCCRDT",
+              "caseID": "finite-monotonic-mccrdt"
+            }
+          ],
           "evidence": []
         },
         {
@@ -3851,10 +3923,16 @@
           "module": "specifications/FiniteMonotonic/MCReplicatedLog.tla",
           "configuration": "specifications/FiniteMonotonic/MCReplicatedLog.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "success",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamPorts/FiniteMonotonic/ReplicatedLog.swift",
+              "scenario": "MCReplicatedLog",
+              "caseID": "finite-monotonic-mcreplicatedlog"
+            }
+          ],
           "evidence": []
         }
       ],
@@ -6650,35 +6728,43 @@
       "path": "specifications/SDP_Verification",
       "name": "Software-Defined Perimeter",
       "audit": "not audited",
-      "gap": "Audit existing Swift sources, module roles, configuration semantics, and retained evidence.",
+      "gap": "Both published configurations have typed ports, SPAAttackNew.swift and SPAAttack.swift; hosted parity evidence is not yet retained. The ports keep upstream's records, including AttackerProbeSvr refilling DataKnowledge from AuthKnowledge, so DataKnowledge holds packets or SPA messages (OneOf). The model language reads a OneOf payload only with a force unwrap and refuses a switch over one, so the ports find the chosen item in the attacker's never-shrinking capture logs to read its dIP and dPort. Bitwise XOR (Encrypt) is a doubling recursion over naturals. The two modules share no Swift types: the language shares a type between models only through a separate linked module, and the SPA message and user link records differ.",
       "legacyCleanupComplete": false,
       "modules": [
         {
           "path": "specifications/SDP_Verification/SDP_Attack_New_Solution_Spec/MC.tla",
           "role": "configured root",
           "reason": "Published configuration binding.",
-          "implementations": [],
+          "implementations": [
+            "Sources/UpstreamPorts/SDP_Verification/SPAAttackNew.swift"
+          ],
           "dispositionComplete": false
         },
         {
           "path": "specifications/SDP_Verification/SDP_Attack_New_Solution_Spec/SPA_Attack_New.tla",
-          "role": "unclassified",
-          "reason": "No standalone configuration in the upstream manifest. Dependency or variant review remains open.",
-          "implementations": [],
+          "role": "configured dependency and behavioral source",
+          "reason": "MC.tla extends SPA_Attack_New and binds its nine constants; MC.cfg selects FairSpec, SPASafeLaw, DataAccessSafeLaw and six eventually-always properties with deadlock checking off.",
+          "implementations": [
+            "Sources/UpstreamPorts/SDP_Verification/SPAAttackNew.swift"
+          ],
           "dispositionComplete": false
         },
         {
           "path": "specifications/SDP_Verification/SDP_Attack_Spec/MC.tla",
           "role": "configured root",
           "reason": "Published configuration binding.",
-          "implementations": [],
+          "implementations": [
+            "Sources/UpstreamPorts/SDP_Verification/SPAAttack.swift"
+          ],
           "dispositionComplete": false
         },
         {
           "path": "specifications/SDP_Verification/SDP_Attack_Spec/SPA_Attack.tla",
-          "role": "unclassified",
-          "reason": "No standalone configuration in the upstream manifest. Dependency or variant review remains open.",
-          "implementations": [],
+          "role": "configured dependency and behavioral source",
+          "reason": "MC.tla extends SPA_Attack and binds its nine constants; MC.cfg selects FairSpec, SPASafeLaw, DataAccessSafeLaw and six eventually-always properties with deadlock checking off.",
+          "implementations": [
+            "Sources/UpstreamPorts/SDP_Verification/SPAAttack.swift"
+          ],
           "dispositionComplete": false
         }
       ],
@@ -6687,20 +6773,32 @@
           "module": "specifications/SDP_Verification/SDP_Attack_New_Solution_Spec/MC.tla",
           "configuration": "specifications/SDP_Verification/SDP_Attack_New_Solution_Spec/MC.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "success",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamPorts/SDP_Verification/SPAAttackNew.swift",
+              "scenario": "MC",
+              "caseID": "spa-attack-new-mc"
+            }
+          ],
           "evidence": []
         },
         {
           "module": "specifications/SDP_Verification/SDP_Attack_Spec/MC.tla",
           "configuration": "specifications/SDP_Verification/SDP_Attack_Spec/MC.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "safety failure",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamPorts/SDP_Verification/SPAAttack.swift",
+              "scenario": "MC",
+              "caseID": "spa-attack-mc"
+            }
+          ],
           "evidence": []
         }
       ],
@@ -6828,15 +6926,17 @@
     {
       "path": "specifications/SlidingPuzzles",
       "name": "Sliding Block Puzzle",
-      "audit": "Base Klotski configuration implemented and compared locally. Animation configuration remains open.",
-      "gap": "The base model preserves the published one-cell moves and the KlotskiGoal violation. The animation variant still needs its SVG trace alias. Hosted comparison remains open.",
+      "audit": "Base Klotski configuration implemented and compared locally. The animation configuration reuses the same scenario.",
+      "gap": "The base model preserves the published one-cell moves and the KlotskiGoal violation. The animation configuration's SVG alias renders counterexample states and changes no state, so the comparison runs it unchanged with the pinned Community Modules. Hosted comparison remains open.",
       "legacyCleanupComplete": false,
       "modules": [
         {
           "path": "specifications/SlidingPuzzles/SlidingPuzzles_anim.tla",
           "role": "configured root",
           "reason": "Extends the core sliding-puzzle module and adds the published SVG trace alias while checking the same Init, Next, TypeOK, and KlotskiGoal.",
-          "implementations": [],
+          "implementations": [
+            "Sources/UpstreamPorts/SlidingPuzzles/SlidingPuzzles.swift"
+          ],
           "dispositionComplete": false
         },
         {
@@ -6870,10 +6970,16 @@
           "module": "specifications/SlidingPuzzles/SlidingPuzzles_anim.tla",
           "configuration": "specifications/SlidingPuzzles/SlidingPuzzles_anim.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "safety failure",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamPorts/SlidingPuzzles/SlidingPuzzles.swift",
+              "scenario": "Upstream",
+              "caseID": "sliding-puzzles-animation"
+            }
+          ],
           "evidence": []
         }
       ],
@@ -8904,7 +9010,7 @@
       "path": "specifications/tower_of_hanoi",
       "name": "The Tower of Hanoi Puzzle",
       "audit": "The five-disk Swift machine was compared locally with the published Toolbox model.",
-      "gap": "The Toolbox case selects NotSolved and reaches a 31-move counterexample. The separate three-disk configuration selects an SVG alias; display parity is open. HanoiSeq is a separate, unconfigured model. Hosted validation is pending.",
+      "gap": "The Toolbox case selects NotSolved and reaches a 31-move counterexample. The three-disk animation configuration runs unchanged; its SVG alias renders counterexample states and changes no state, so the comparison runs it with the pinned Community Modules and the port leaves the drawing out. HanoiSeq is a separate, unconfigured model. Hosted validation is pending.",
       "legacyCleanupComplete": false,
       "modules": [
         {
@@ -8917,8 +9023,10 @@
         {
           "path": "specifications/tower_of_hanoi/Hanoi_anim.tla",
           "role": "configured root",
-          "reason": "The published D=3/N=3 configuration selects Hanoi's Init, Next, NotSolved, and an SVG-producing trace alias.",
-          "implementations": [],
+          "reason": "The published D=3/N=3 configuration selects Hanoi's Init, Next, NotSolved, and an SVG-producing trace alias. The alias renders states and adds none, so the port checks the same Init, Next and NotSolved.",
+          "implementations": [
+            "Sources/UpstreamPorts/tower_of_hanoi/TowerOfHanoi.swift"
+          ],
           "dispositionComplete": false
         },
         {
@@ -8984,10 +9092,16 @@
           "module": "specifications/tower_of_hanoi/Hanoi_anim.tla",
           "configuration": "specifications/tower_of_hanoi/Hanoi_anim.cfg",
           "required": true,
-          "status": "missing",
+          "status": "implemented",
           "upstreamMode": "exhaustive search",
           "upstreamExpectedResult": "safety failure",
-          "implementations": [],
+          "implementations": [
+            {
+              "file": "Sources/UpstreamPorts/tower_of_hanoi/TowerOfHanoi.swift",
+              "scenario": "Animation",
+              "caseID": "hanoi-animation"
+            }
+          ],
           "evidence": []
         }
       ],

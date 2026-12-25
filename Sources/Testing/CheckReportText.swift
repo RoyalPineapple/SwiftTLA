@@ -1,3 +1,4 @@
+import Foundation
 import SwiftTLA
 
 /// The text of a `CheckReport`: the report's `description` and the issue `#check` records.
@@ -53,11 +54,15 @@ enum CheckReportText {
             if let reason = report.claimsNotJudged { reached.append("Not judged: \(reason)") }
             sections.append(lines("Reached", reached))
         } else if let states = report.distinctStates, let transitions = report.transitions, let depth = report.depth {
-            sections.append(lines("Reached", [
-                "Distinct states: \(states)", "Transitions: \(transitions)", "Depth: \(depth)"
-            ] + (report.longestRun.map { ["Longest run after an input: \($0) inside steps"] } ?? [])
-              + (report.idleNotJudged.map { ["Every input leads to idle: not judged, \($0)"] } ?? [])
-              + (report.claimsNotJudged.map { ["Not judged: \($0)"] } ?? [])))
+            var reached = ["Distinct states: \(states)", "Transitions: \(transitions)", "Depth: \(depth)"]
+            if let odds = report.viewFingerprintCollisionOdds {
+                reached.append("VIEW fingerprints: about " + String(format: "%.1e", odds) + " chance that two of the \(states) "
+                    + "states' 64-bit fingerprints are equal, which would merge two different VIEW values")
+            }
+            if let longest = report.longestRun { reached.append("Longest run after an input: \(longest) inside steps") }
+            if let reason = report.idleNotJudged { reached.append("Every input leads to idle: not judged, \(reason)") }
+            if let reason = report.claimsNotJudged { reached.append("Not judged: \(reason)") }
+            sections.append(lines("Reached", reached))
         } else {
             sections.append(lines("Reached", ["Not counted: the check crashed before the search finished"]))
         }

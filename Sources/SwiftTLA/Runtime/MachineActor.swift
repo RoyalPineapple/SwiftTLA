@@ -223,8 +223,13 @@ public actor MachineActor<Machine: ActorMachine> {
     private func answered(_ answer: any Sendable, at site: String) {
         guard shared.stopReason == nil else { return }
         shared.services.give(answer, at: site)
-        // A step after the first that fails stops the actor; `run` records it.
-        try? run(nil)
+        // A step after the first that fails stops the actor; `run` records it. A reply the check never tried stops it
+        // even before any step is taken: the step that reads it can never be taken.
+        do {
+            try run(nil)
+        } catch let error as ServiceReplyOutsideDomain {
+            _ = shared.stop(error)
+        } catch {}
     }
 
     private func deliver(_ outputs: [Machine.Output], after: Machine) throws {

@@ -18,8 +18,8 @@
 public func _serviceAnswer<Domain: Collection>(
     _ domain: @autoclosure () throws(Refusal) -> Domain, site: String,
     _ call: @escaping @Sendable (any Sendable) async -> Domain.Element
-) throws -> Domain.Element where Domain.Element: Sendable {
-    if let calls = ServiceCalls.current { return try calls.answer(site: site, call) }
+) throws -> Domain.Element where Domain.Element: Sendable & Equatable {
+    if let calls = ServiceCalls.current { return try _checked(calls.answer(site: site, call), in: domain(), site: site) }
     ServiceReads.note()
     return try _oneOf(domain())
 }
@@ -29,6 +29,19 @@ enum ServiceReads {
     @TaskLocal static var current: Locked<Bool>?
 
     static func note() { current?.withLock { $0 = true } }
+}
+
+/// A gateway's reply that the check never tried stops the actor: the model would go where no check went.
+struct ServiceReplyOutsideDomain: Error, CustomStringConvertible {
+    let site: String
+    let reply: String
+    var description: String { "The gateway replied \(reply) at `\(site)`, a value the check never tried." }
+}
+
+private func _checked<Domain: Collection>(_ reply: Domain.Element, in domain: Domain, site: String) throws -> Domain.Element
+where Domain.Element: Equatable {
+    guard domain.contains(reply) else { throw ServiceReplyOutsideDomain(site: site, reply: String(describing: reply)) }
+    return reply
 }
 
 /// A service call that gives nothing back: a step that waits for the gateway's call to return.
@@ -43,14 +56,16 @@ public func _serviceReturn(site: String, _ call: @escaping @Sendable (any Sendab
 public func _serviceAttempt<Domain: Collection, Failure: Error & Sendable>(
     _ domain: @autoclosure () throws(Refusal) -> Domain, site: String,
     _ call: @escaping @Sendable (any Sendable) async throws(Failure) -> Domain.Element
-) throws -> Domain.Element? where Domain.Element: Sendable {
+) throws -> Domain.Element? where Domain.Element: Sendable & Equatable {
     guard let calls = ServiceCalls.current else {
         ServiceReads.note()
         guard try !_oneOf([false, true]) else { return nil }
         return try _oneOf(domain())
     }
-    let outcome = try calls.attempt(site: site, call)
-    return try? outcome.get()
+    switch try calls.attempt(site: site, call) {
+    case .success(let reply): return try _checked(reply, in: domain(), site: site)
+    case .failure: return nil
+    }
 }
 
 /// A service call that replies with nothing and can fail with a typed error: `true` when the call returned, `false`
@@ -74,7 +89,8 @@ public func _serviceAttemptReturn<Failure: Error & Sendable>(
 public func _serviceAttempt<Domain: Collection, Failures: Collection>(
     _ domain: @autoclosure () throws(Refusal) -> Domain, _ failures: @autoclosure () throws(Refusal) -> Failures, site: String,
     _ call: @escaping @Sendable (any Sendable) async throws(Failures.Element) -> Domain.Element
-) throws -> (Bool, Domain.Element, Failures.Element) where Domain.Element: Sendable, Failures.Element: Error & Sendable {
+) throws -> (Bool, Domain.Element, Failures.Element)
+where Domain.Element: Sendable & Equatable, Failures.Element: Error & Sendable & Equatable {
     let outcome: Result<Domain.Element, Failures.Element>
     if let calls = ServiceCalls.current {
         outcome = try calls.attempt(site: site, call)
@@ -83,8 +99,8 @@ public func _serviceAttempt<Domain: Collection, Failures: Collection>(
         outcome = try _oneOf([false, true]) ? .failure(try _oneOf(failures())) : .success(try _oneOf(domain()))
     }
     switch outcome {
-    case .success(let reply): return (true, reply, try _first(failures()))
-    case .failure(let error): return (false, try _first(domain()), error)
+    case .success(let reply): return (true, try _checked(reply, in: domain(), site: site), try _first(failures()))
+    case .failure(let error): return (false, try _first(domain()), try _checked(error, in: failures(), site: site))
     }
 }
 
@@ -94,7 +110,7 @@ public func _serviceAttempt<Domain: Collection, Failures: Collection>(
 public func _serviceAttemptReturn<Failures: Collection>(
     _ failures: @autoclosure () throws(Refusal) -> Failures, site: String,
     _ call: @escaping @Sendable (any Sendable) async throws(Failures.Element) -> Void
-) throws -> (Bool, Failures.Element) where Failures.Element: Error & Sendable {
+) throws -> (Bool, Failures.Element) where Failures.Element: Error & Sendable & Equatable {
     let outcome: Result<Void, Failures.Element>
     if let calls = ServiceCalls.current {
         outcome = try calls.attempt(site: site, call)
@@ -104,7 +120,7 @@ public func _serviceAttemptReturn<Failures: Collection>(
     }
     switch outcome {
     case .success: return (true, try _first(failures()))
-    case .failure(let error): return (false, error)
+    case .failure(let error): return (false, try _checked(error, in: failures(), site: site))
     }
 }
 

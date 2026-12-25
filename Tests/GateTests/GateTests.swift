@@ -45,6 +45,23 @@ import Testing
         }
         """
 
+    @Test func aTLANameMayStartWithADigit() throws {
+        let model = try Self.model("""
+            @TLAModel struct Example {
+                @TLAName("2avSent") private(set) var twoAVSent: Set<Int> = []
+                @TLAName("1cSend") @Action mutating func send() throws {
+                    try #when(twoAVSent.isEmpty)
+                    twoAVSent.insert(1)
+                }
+                @TLAName("2avBounded") @Invariant var bounded: Bool { twoAVSent.count <= 1 }
+            }
+            """)
+        let tla = try model.exported().tla
+        #expect(tla.contains("VARIABLE 2avSent"))
+        #expect(tla.contains("1cSend =="))
+        #expect(tla.contains("2avBounded =="))
+    }
+
     @Test func aKeywordFieldIsOneNameWithOrWithoutBackticks() throws {
         let model = try Self.model("""
             @TLAModel struct Example {
@@ -270,7 +287,8 @@ import Testing
         ("private(set) var a = 0\n    @Action mutating func f() { var t = 1 }", "A local is `let name = value` in the subset; a model changes only its own properties.", "var t = 1"),
         ("private(set) var a = 0\n    @Action mutating func f() { while a < 3 { a += 1 } }", "This kind of statement is not in the subset.", "while a < 3 { a += 1 }"),
         ("private(set) var a = 0\n    @Action mutating func f() throws { a = 1; throw CancellationError() }",
-            "An action says no with `try #when(condition)`; `throw` is not in the subset.", "throw CancellationError()"),
+            "A step says no with `guard condition else { throw reason }` or `try #when(condition)`, before its first change.",
+            "throw CancellationError()"),
         ("private(set) var a = 0\n    @Action mutating func f() { a = true ? 1 : false }", "This does not type-check in the subset: the arms differ: int and bool.", "true ? 1 : false"),
         ("private(set) var a = 0\n    @Action func f() { }", "An action is a `mutating func` with a body.", "f"),
         ("private(set) var s: Set<Int> = Set(1...3)\n    @Action mutating func f() { s = s.unsupported() }", "`.unsupported(...)` on set(int) is not in the subset.",

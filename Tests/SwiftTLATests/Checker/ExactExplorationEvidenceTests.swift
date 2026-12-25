@@ -34,8 +34,15 @@ struct ExactExplorationEvidenceTests {
 
         let view = try Scenario("by parity", checking: [.Bounded], deadlock: nil, view: "parity")
             .checkReport(maximumStates: 3, stateComparison: .fingerprint64)
-        #expect(view.stateComparison == .exact)
-        #expect(view.coverage.exactExplorationUnmetReasons(requiring: [.Bounded]) == [.projectedSearch])
+        #expect(view.stateComparison == .fingerprint64)
+        #expect(view.coverage.exactExplorationUnmetReasons(requiring: [.Bounded]) == [.projectedSearch, .fingerprintComparison])
+        // Snapshots that a VIEW merges on purpose are not fingerprint collisions.
+        #expect(view.coverage.context.traversal?.viewOmittedSnapshots == true)
+        #expect(view.coverage.context.traversal?.fingerprintOmittedSnapshots == false)
+        let exactView = try Scenario("by parity", checking: [.Bounded], deadlock: nil, view: "parity")
+            .checkReport(maximumStates: 3, stateComparison: .exact)
+        #expect(exactView.stateComparison == .exact)
+        #expect(exactView.coverage.exactExplorationUnmetReasons(requiring: [.Bounded]) == [.projectedSearch])
 
         let start = try Machine.makeMachine(.init(value: 0))
         let single = try start.checkReport(properties: [.Bounded], checkDeadlock: false, maximumStates: 3,

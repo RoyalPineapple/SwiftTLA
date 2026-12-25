@@ -112,12 +112,12 @@ struct Kitchen {
         }
     }
 
-    /// The van fills every bin back to two portions.
+    /// The van fills every bin back to two portions. Slips on the rail have already claimed theirs.
     @Outputs(of: \Self.$van)
     private mutating func unload(_ arrival: Van.Output) {
         switch arrival {
         case .arrived:
-            onHand = TotalMap(repeating: 2)
+            onHand = TotalMap { item in 2 - rail.filter { slip in slip.item == item }.count }
             vanCalled = false
         }
     }
@@ -128,7 +128,9 @@ struct Kitchen {
 
     /// Never promise a portion that is not in the walk-in.
     @Invariant var neverOversold: Bool {
-        MenuItem.allCases.allSatisfy { item in onHand[item] >= 0 }
+        MenuItem.allCases.allSatisfy { item in
+            onHand[item] >= 0 && onHand[item] + rail.filter { slip in slip.item == item }.count <= 2
+        }
     }
 
     @AlwaysEventually var everySlipIsCalled: TotalMap<Buzzer, Bool> {

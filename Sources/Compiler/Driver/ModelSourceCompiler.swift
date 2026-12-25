@@ -153,6 +153,10 @@ package enum ModelSourceCompiler {
         let checked = checked ?? Gate.check(declaration: model)
         // The attached macro stops at the same refusals.
         if let issue = checked.undeclared.first { throw SourceParseDiagnostic(message: issue.message, source: issue.node) }
+        // The gate reads a typed `throws(SomeError)`, but the generated machine takes only the library's refusal so far.
+        if let typed = Self.typedThrows(in: model) {
+            throw SourceParseDiagnostic(message: Self.typedThrowsMessage, source: typed)
+        }
         // This entry point returns one native program. The macro composes member
         // machines and the module gate resolves their declarations for export.
         if let wired = try WiredSystemSyntax.read(model, checked: checked) {
@@ -543,5 +547,17 @@ private enum CustomEqualityFinder {
 
     private static func hasPossibleWitness(in members: MemberBlockItemListSyntax) -> Bool {
         members.contains { $0.decl.as(FunctionDeclSyntax.self).map(Gate.mayDefineIdentity) == true }
+    }
+}
+
+extension ModelSourceCompiler {
+    package static let typedThrowsMessage = "A model's generated machine does not yet take a typed `throws(SomeError)`; write `throws`."
+
+    /// The first thrown type written on a method of `model`, outside its nested models.
+    package static func typedThrows(in model: StructDeclSyntax) -> TypeSyntax? {
+        for member in model.memberBlock.members {
+            if let thrown = member.decl.as(FunctionDeclSyntax.self)?.signature.effectSpecifiers?.throwsClause?.type { return thrown }
+        }
+        return nil
     }
 }

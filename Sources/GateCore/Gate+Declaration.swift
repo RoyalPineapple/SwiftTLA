@@ -55,7 +55,8 @@ extension Gate {
             return Set(methods.compactMap { name, actions in
                 actions.allSatisfy { action in
                     var written = false
-                    return StmtReader.canRunInPlace(authored(action.body)) && asksBeforeWriting(authored(action.body), &written)
+                    let body = authored(action.body)
+                    return StmtReader.canRunInPlace(body, strict: self.model == nil) && asksBeforeWriting(body, &written)
                 } ? name : nil
             })
         }
