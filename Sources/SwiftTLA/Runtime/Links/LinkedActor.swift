@@ -7,6 +7,9 @@ public enum LinkStop: Error, Equatable, Sendable {
     case stillRunning(model: String)
     /// A step sent to a copy whose inbox had no room (`LinkCopyPut.noRoom`).
     case noRoomForCopy(model: String)
+    /// A step of the model could say more messages than SwiftTLA can count (`LinkSlots.uncountable`): its owned
+    /// members' outputs answer each other through a chain. The check reports the same step as undecided.
+    case uncountableSends(model: String)
 }
 
 /// What every actor of one running system shares: how many runs are in flight (for `settle`), the steps taken since
@@ -379,6 +382,10 @@ public final actor LinkedActor<Model: _LinkedModel> {
         _ turn: Model._Turn, index: Int, _: Observing.Type
     ) -> Bool {
         let most = Model._sends(turn)
+        guard most.counted else {
+            system.stop(.uncountableSends(model: name))
+            return false
+        }
         // A holder of copies publishes every step: one that sends nothing can still insert or remove a copy.
         if most.sendsNothing && copies.isEmpty {
             if Observing.observed, let observer = system.observer { return observedSilentTurn(index, observer) }
@@ -407,6 +414,10 @@ public final actor LinkedActor<Model: _LinkedModel> {
         // Only this actor takes the front message when it names this actor, so it stays put until this step takes it.
         guard let message = inbox.front() else { return false }
         let most = Model._sends(message)
+        guard most.counted else {
+            system.stop(.uncountableSends(model: name))
+            return false
+        }
         if most.sendsNothing && copies.isEmpty {
             if Observing.observed, let observer = system.observer {
                 return observedSilentDelivery(message, from: inbox, observer)
