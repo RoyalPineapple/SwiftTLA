@@ -30,6 +30,10 @@ public protocol SystemMemberMachine: StateMachine {
     /// The action `action` as a wire's delivery names it: its formal name and values.
     @_documentation(visibility: internal)
     static func _systemFormalCall(for action: Action) throws -> FormalActionCall
+    /// The names of `action`'s arguments, in the order of its formal call's: a message that calls it writes them as a
+    /// record (`_LinkedFormal.message`).
+    @_documentation(visibility: internal)
+    static func _systemFormalLabels(for action: Action) -> [String]
     /// Deliver only to a checked wait slot of this particular machine.
     func _systemReceiving(_ response: TransitionEffectObservation, address: LinkedReturnAddress) throws -> Self
     /// Generated identities and typed bindings for reusable checker evidence.
@@ -146,6 +150,8 @@ extension SystemMemberMachine {
     public static func _systemFormalCall(for action: Action) throws -> FormalActionCall {
         throw LinkedDoorError.cannotSend(String(describing: Self.self))
     }
+
+    public static func _systemFormalLabels(for _: Action) -> [String] { [] }
 
     /// A model without members has no `@Linked` member, so no other actor takes any of its inside steps.
     public static var _systemLinkedRunners: [Set<Int>] { [] }
@@ -1516,6 +1522,8 @@ public struct SystemPassthrough<Spec: SystemSpecification>: Sendable {
         let arguments: @Sendable (SystemMemberState, Spec.Action) throws -> [TLAValue]?
         /// The same without a state, for a message sent to the system through a `@Linked` door. Nil for another action.
         let sentArguments: @Sendable (Spec.Action) throws -> [TLAValue]?
+        /// The names of those arguments (`SystemMemberMachine._systemFormalLabels`).
+        let sentLabels: @Sendable (Spec.Action) -> [String]?
     }
 
     let member: Int
@@ -1544,7 +1552,8 @@ public struct SystemPassthrough<Spec: SystemSpecification>: Sendable {
             guard selected(action) != nil else { return nil }
             return try boxSteps(Spec.self, states, configuration, box: member, Machine.self, for: own)
         }, candidates: { _ in [system] }, memberAction: selected, arguments: Self.arguments(Machine.self, selected),
-            sentArguments: { action in try selected(action).map { try Machine._systemFormalCall(for: $0).arguments } })
+            sentArguments: { action in try selected(action).map { try Machine._systemFormalCall(for: $0).arguments } },
+            sentLabels: { action in selected(action).map(Machine._systemFormalLabels) })
     }
 
     /// Passes the action with arguments of the member at `member` through as the system's actions `action(_:)`: one
@@ -1572,7 +1581,8 @@ public struct SystemPassthrough<Spec: SystemSpecification>: Sendable {
         }, candidates: { state in
             try candidates(state.machine(as: Machine.self)).map(action)
         }, memberAction: selected, arguments: Self.arguments(Machine.self, selected),
-            sentArguments: { action in try selected(action).map { try Machine._systemFormalCall(for: $0).arguments } })
+            sentArguments: { action in try selected(action).map { try Machine._systemFormalCall(for: $0).arguments } },
+            sentLabels: { action in selected(action).map(Machine._systemFormalLabels) })
     }
 
     /// Passes the effect written `written` of the box at `member` through as the system's effect `name`.

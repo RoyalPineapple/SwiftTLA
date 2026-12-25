@@ -269,10 +269,6 @@ struct ClaimReview {
         _ = ClaimResolution._SwiftTLAHoldable.self
     }
 
-    /// The services this model and its members send requests to. The app's gateway conforms to it, and Swift
-    /// refuses a gateway that leaves out a request.
-    typealias Services = ClaimInspection.Services & ClaimResolution.Services & Sendable
-
     public struct OwnMachine: SwiftTLA.PublicDispatchMachine, SwiftTLA.UnconfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.UnconfiguredSystemMemberMachine, SwiftTLA._HeldRunning, SwiftTLA._HeldFields {
         public typealias State = ClaimReview.State
         public typealias Action = ClaimReview.Action
@@ -604,6 +600,21 @@ struct ClaimReview {
                 return FormalActionCall(name: "safety", arguments: [SwiftTLA.TLAValue.bool(_violation_13)])
             case .probed:
                 return FormalActionCall(name: "probed", arguments: [])
+            }
+        }
+        /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
+        /// writes them as a record (`_LinkedFormal.message`).
+        @_documentation(visibility: internal)
+        public static func _systemFormalLabels(for action: Action) -> [Swift.String] {
+            switch action {
+            case .begin:
+                ["excluded", "redirected", "violations", "goals"]
+            case .observedGoal:
+                ["found"]
+            case .safety:
+                ["violation"]
+            case .probed:
+                []
             }
         }
         private func _successors(for action: Action) throws -> [Snapshot] {
@@ -1263,7 +1274,6 @@ struct ClaimReview {
             invariant._property
         }
         public typealias Model = ClaimReview
-        public typealias Gateway = any ClaimReview.Services
 
 
         public typealias OwnAction = ClaimReview.OwnMachine.Action
@@ -1903,7 +1913,6 @@ struct ClaimReview {
             -> SwiftTLA.TLAValue.BooleanLiteralType? {
             _model._swiftTLAOwnedTake(_turn)
         }
-
     }
 
     @_documentation(visibility: internal)
@@ -1986,7 +1995,7 @@ struct ClaimReview {
 
     /// Whether the model has the same turns in every state: it holds no copies at any depth.
     @_documentation(visibility: internal)
-    public static let _swiftTLAFixedShape = SwiftTLA._OwnedHolding<_SwiftTLASystem>.hasFixedShape && !ClaimInspection.Machine._takesMemberTurns && !ClaimResolution.Machine._takesMemberTurns
+    public static let _swiftTLAFixedShape = SwiftTLA._OwnedHolding<_SwiftTLASystem>.hasFixedShape
 
     @_documentation(visibility: internal)
     public func _turns<_E: Error>(_ _visit: (_Turn) throws(_E) -> Void) throws(_E) {
@@ -2114,7 +2123,14 @@ struct ClaimReview {
     // Its inputs' key, formal value and name are the runtime's (`_LinkedComposable`'s extensions).
     @_documentation(visibility: internal)
     public static func _linkedName(_ _turn: _Turn) -> SwiftTLA.TLAValue.StringLiteralType {
-        SwiftTLA._OwnedHolding<_SwiftTLASystem>.name(_turn)
+        switch _turn.box {
+        case 1:
+            SwiftTLA._OwnedHolding<_SwiftTLASystem>.name(_turn, SwiftTLA._ownedTurnName(ClaimInspection.self, _turn))
+        case 2:
+            SwiftTLA._OwnedHolding<_SwiftTLASystem>.name(_turn, SwiftTLA._ownedTurnName(ClaimResolution.self, _turn))
+        default:
+            "\(_turn)"
+        }
     }
 
     // Its members are owned: they live inside it, and it declares no link. The composer reads each one's state
@@ -2228,7 +2244,7 @@ struct ClaimReview {
         #else
         let _build = "release"
         #endif
-        return ("ffceed9f7761474ec6853abda54dd294262040e20f46c02303dfcd17799fe52a", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self, ClaimResolution.self])
+        return ("9d24f42153f3654af0a293311e5b109c0ada4f0b82933f31c0e2b3dcebd19db4", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self, ClaimResolution.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

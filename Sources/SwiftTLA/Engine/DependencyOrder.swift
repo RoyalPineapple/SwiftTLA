@@ -1087,6 +1087,23 @@ package struct DependencyOrder {
                 return FormalActionCall(name: "Terminating", arguments: [])
             }
         }
+        /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
+        /// writes them as a record (`_LinkedFormal.message`).
+        @_documentation(visibility: internal)
+        public static func _systemFormalLabels(for action: Action) -> [Swift.String] {
+            switch action {
+            case .placeFirstReady:
+                []
+            case .startCycle:
+                []
+            case .extendPath:
+                []
+            case .copy:
+                []
+            case .Terminating:
+                []
+            }
+        }
         private func _successors(for action: Action) throws -> [Snapshot] {
             var context: CheckingContext<CheckingRegisters>?
             return try _successors(for: action, checking: &context)
@@ -2087,7 +2104,7 @@ package struct DependencyOrder {
         #else
         let _build = "release"
         #endif
-        return ("aed8e741d814249a0b97e2e362a82ded5126c34d31881fecd60997111f8b0d28", _build, [])
+        return ("881e5d0f76bdfbcf551e66ea6622d1ca664ea5a0c203a39c74cc11d7d45fbd7d", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

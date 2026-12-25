@@ -1233,6 +1233,19 @@ package struct StronglyConnectedComponents {
                 return FormalActionCall(name: "Terminating", arguments: [])
             }
         }
+        /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
+        /// writes them as a record (`_LinkedFormal.message`).
+        @_documentation(visibility: internal)
+        public static func _systemFormalLabels(for action: Action) -> [Swift.String] {
+            switch action {
+            case .nextRoot:
+                []
+            case .walk:
+                []
+            case .Terminating:
+                []
+            }
+        }
         private func _successors(for action: Action) throws -> [Snapshot] {
             var context: CheckingContext<CheckingRegisters>?
             return try _successors(for: action, checking: &context)
@@ -2193,7 +2206,7 @@ package struct StronglyConnectedComponents {
         #else
         let _build = "release"
         #endif
-        return ("9d910c32ad186bee2b6f8d1d5f45b3df3a6a7f2d1e42d9d30b48d86bb7b5ce86", _build, [])
+        return ("7a9c64f57ad5609a9e1ea7c36a87f1c2b16578672d0f5cef1b000321ec97b7cf", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

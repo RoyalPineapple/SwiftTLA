@@ -90,10 +90,11 @@ public enum _OwnedHolding<Spec: SystemSpecification> {
 /// What the composer reads of a model whose members are all `@Owned` (`_LinkedComposable`) besides its state, which it
 /// reads from the struct (`SwiftBackend.ownedKey`, `ownedFormal`).
 extension _OwnedHolding {
-    /// A turn's name: the member that takes it and the member's own turn number.
-    public static func name(_ turn: _OwnedTurn) -> String {
-        let member = Spec.members[turn.box].role + (turn.copy.map { "[\($0)]" } ?? "")
-        return "\(member).\(turn.member?.description ?? turn.inner.first.map { "\($0.box).\($0.turn)" } ?? String(turn.turn))"
+    /// A turn's name, as the export writes it: the role of the member that takes it, then the member's own name for
+    /// the turn, `own` (`_ownedTurnName`), and a copy's id. A holder of links that takes its member's turn
+    /// (`member`) names it by that turn.
+    public static func name(_ turn: _OwnedTurn, _ own: String) -> String {
+        Spec.members[turn.box].role + "_" + (turn.member?.description ?? own) + (turn.copy.map { "(\($0))" } ?? "")
     }
 }
 
@@ -335,4 +336,29 @@ private func _takeOpenedHeldTurn<Held: _HeldMachine, Model>(_: Held.Type, _ turn
     guard let back = typed as? Model else { return nil }
     model = back
     return true
+}
+
+/// The name the export gives an owned member's turn, without the member's role: the member's own name for it. A
+/// single model numbers its turns as the holder's machine does; a holder of owned members names the turn it listed
+/// (`_OwnedTurn.inner`).
+@_documentation(visibility: internal)
+@inlinable
+public func _ownedTurnName<Member: _LinkedComposable>(_: Member.Type, _ turn: _OwnedTurn) -> String
+where Member._Turn == Int {
+    Member._linkedName(turn.turn)
+}
+
+@_documentation(visibility: internal)
+@inlinable
+public func _ownedTurnName<Member: _LinkedComposable>(_: Member.Type, _ turn: _OwnedTurn) -> String
+where Member._Turn == _OwnedTurn {
+    Member._linkedName(turn.inner.first ?? turn)
+}
+
+/// A member whose turns the holder lists by number alone.
+@_documentation(visibility: internal)
+@_disfavoredOverload
+@inlinable
+public func _ownedTurnName<Member>(_: Member.Type, _ turn: _OwnedTurn) -> String {
+    turn.inner.first.map { "\($0.box).\($0.turn)" } ?? String(turn.turn)
 }
