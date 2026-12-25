@@ -67,7 +67,7 @@ package struct LinkedSendCount {
         }
         guard let call = expression.as(FunctionCallExprSyntax.self) else { return none }
         if let access = call.calledExpression.as(MemberAccessExprSyntax.self),
-           let base = access.base?.as(DeclReferenceExprSyntax.self) {
+           let base = Self.door(access.base) {
             let target = base.baseName.text
             if access.declName.baseName.text == "send", target.hasPrefix("$"), let link = links.firstIndex(of: String(target.dropFirst())) {
                 var counted = none
@@ -89,6 +89,20 @@ package struct LinkedSendCount {
             return most(in: helper.body?.statements, depth: depth + 1)
         }
         return none
+    }
+
+    /// The receiver of a call: a name, or the door of one copy, `$ms[id]?` or `$ms[id]!`, named by its copies' door.
+    private static func door(_ base: ExprSyntax?) -> DeclReferenceExprSyntax? {
+        var base = base
+        if let chained = base?.as(OptionalChainingExprSyntax.self) { base = chained.expression }
+        if let forced = base?.as(ForceUnwrapExprSyntax.self) { base = forced.expression }
+        if let copy = base?.as(SubscriptCallExprSyntax.self) {
+            guard let door = copy.calledExpression.as(DeclReferenceExprSyntax.self), door.baseName.text.hasPrefix("$") else {
+                return nil
+            }
+            return door
+        }
+        return base?.as(DeclReferenceExprSyntax.self)
     }
 
     private static func expression(of item: CodeBlockItemSyntax) -> ExprSyntax? {

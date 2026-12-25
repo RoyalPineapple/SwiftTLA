@@ -1127,7 +1127,38 @@ extension SwiftBackend {
                 + "try _SwiftTLASystem.perform(_own, on: &$0) }")
             if let method = methods[action] { sends.append("if case ._action(.\(input)) = _input { return \(slots(count.most(in: method))) }") }
         }
+        // For each copies link, the id of the copy a send goes to (`_copy`).
+        var copyIDs: [String] = []
         for member in links {
+            if member.isCopies, let handler = system.handlers.first(where: { $0.memberHandle == member.handle }) {
+                // `@Linked var ms: [MemberID<M>: M]`: each send names its copy, and each output comes with the copy's id.
+                let role = name(member.handle), type = member.typeName, id = "SwiftTLA.MemberID<\(type)>"
+                saidCases.append("case \(role)(\(id), \(type).Machine.Action)")
+                takes.append("case \(String(reflecting: member.handle)): _swiftTLALinkSaid.append(.\(role)("
+                    + "_message.copy(of: \(type).self), _message.action(as: \(type).Machine.Action.self)))")
+                copyIDs.append("if case .\(role)(let _id, _) = _said { return Swift.AnyHashable(_id) }")
+                inputCases.append("case \(role)(\(id), \(type)._Outputs.Output)")
+                // The method takes the output first and the copy's id second, each under the label the author wrote.
+                let labels = handler.declaration.signature.parameterClause.parameters.map(\.firstName.text)
+                func argument(_ index: Int, _ value: String) -> String {
+                    let label = index < labels.count ? labels[index] : "_"
+                    return label == "_" ? value : "\(label): \(value)"
+                }
+                applies.append("case .\(role)(let _id, let _output): _sent = SwiftTLA._LinkedHolding.step(&self) { "
+                    + "try SwiftTLA._authoredStep($0.\(name(handler.method))(\(argument(0, "_output")), \(argument(1, "_id")))) }")
+                sends.append("if case .\(role) = _input { return \(slots(count.most(in: handler.declaration))) }")
+                formals.append("case .\(role)(_, let _output): SwiftTLA._LinkedFormal.delivery(_output, from: \(type).self)")
+                names.append("case .\(role): \(String(reflecting: handler.method))")
+                let given = (system.copyBindings[member.handle] ?? [:]).sorted { $0.key < $1.key }
+                    .map { "\(String(reflecting: $0.key)): \(String(reflecting: $0.value))" }
+                wiring.append("""
+                    _wiring.copies(role: \(String(reflecting: member.handle)), capacity: \(member.capacity),
+                                   handler: \(String(reflecting: handler.method)), given: [\(given.isEmpty ? ":" : given.joined(separator: ", "))],
+                                   members: { $0.$\(member.handle)._models }, delivers: { _Input.\(role)($0, $1) },
+                                   carries: { if case .\(role)(let _id, let _action) = $0 { (_id, _action) } else { nil } })
+                    """)
+                continue
+            }
             let role = name(member.handle), type = member.typeName
             saidCases.append("case \(role)(\(type).Machine.Action)")
             takes.append("case \(String(reflecting: member.handle)): "
@@ -1212,6 +1243,13 @@ extension SwiftBackend {
             @_documentation(visibility: internal)
             public static func _linkedName(_ _turn: _Turn) -> SwiftTLA.TLAValue.StringLiteralType {}
             """
+        let copySource = copyIDs.isEmpty ? "" : """
+            @_documentation(visibility: internal)
+            public static func _copy(_ _said: _Said) -> Swift.AnyHashable? {
+                \(copyIDs.joined(separator: "\n"))
+                return nil
+            }
+            """
         let ports = (says ? ["case ._output: 0"] : []) + links.enumerated().map { "case .\(name($0.element.handle)): \($0.offset + 1)" }
         let said = says ? """
             public var _said: [_Said] {
@@ -1265,6 +1303,7 @@ extension SwiftBackend {
                 \(ports.joined(separator: "\n"))
                 }
             }
+            \(copySource)
             @_documentation(visibility: internal)
             public mutating func _apply(_ _input: _Input) -> SwiftTLA.TLAValue.BooleanLiteralType {
                 let _sent: [SwiftTLA._LinkedHolding.Sent]?

@@ -129,14 +129,15 @@ package enum WiredSystemSyntax {
                 && members.allSatisfy { !$0.isLinked && !$0.requiresLink }
         }
         /// Whether the model is one model of the one model protocol as a holder of linked members: every member is a
-        /// single `@Linked` model with an `@Outputs(of:)` method or a link its holder gives it, the model has no
+        /// `@Linked` model or dictionary of copies with an `@Outputs(of:)` method or a link its holder gives it, the model has no
         /// configuration, and each step is the author's method on the struct (`SwiftBackend.linkedHolderSource`).
         package var holdsOnlyLinked: Bool {
             own != nil && configuration.isEmpty && !(members.isEmpty && requirements.isEmpty)
                 && members.allSatisfy { member in
-                    member.isLinked && !member.isCopies && !member.requiresLink
-                        && handlers.contains { $0.memberHandle == member.handle }
+                    member.isLinked && !member.requiresLink && handlers.contains { $0.memberHandle == member.handle }
                 }
+                // A linked copy lives from the step that inserts it on: removing one is not taken here.
+                && !removesLinkedCopies
                 && requirements.allSatisfy { $0.isLinked && !$0.isCopies }
                 // Its process's turns run on its own machine loaded from the struct.
                 && (own?.hasProcess != true || own.map {
@@ -145,6 +146,11 @@ package enum WiredSystemSyntax {
         }
         /// The system's own configuration fields, in the order written. Its members' Configurations are built from them.
         package let configuration: [ConfigurationField]
+        /// Whether a step removes a linked copy (`$ms.removeValue(forKey:)`): the one model protocol does not take it.
+        package var removesLinkedCopies = false
+        /// For each linked copies link, the links each inserted copy is given, by label, each the holder's link it is:
+        /// `$ms.insert(M(svc: \Self.$svc), forKey: id)` gives `svc` the holder's `svc`.
+        package var copyBindings: [String: [String: String]] = [:]
     }
 
     /// The role of the model's own part, as a box of its system: `self`.
@@ -463,10 +469,18 @@ package enum WiredSystemSyntax {
         }
         // The own actions and outputs are the model's inputs and outputs, under their own names.
         let ownLines = ownPassthroughs(own, in: system)
-        return System(members: instances, requirements: requirements, handlers: handlers, sendSites: sendSites.sites,
+        var result = System(members: instances, requirements: requirements, handlers: handlers, sendSites: sendSites.sites,
             sentOperations: sendSites.operations,
             passthroughs: ownLines, claims: claims, own: own,
             configuration: configuration.map(\.field))
+        let linkedCopies = Set(members.filter { $0.isLinked && $0.isCopies }.map { "$" + $0.handle })
+        if !linkedCopies.isEmpty {
+            let finder = LinkedCopyInsertFinder(doors: linkedCopies)
+            finder.walk(system)
+            result.removesLinkedCopies = finder.removes
+            result.copyBindings = finder.bindings
+        }
+        return result
     }
 
     /// The case of a system's `Action` that holds the member's action that the passthrough `publicName` passes through.
@@ -1013,5 +1027,40 @@ extension WiredSystemSyntax {
                   function.signature.effectSpecifiers?.asyncSpecifier != nil else { return false }
             return !function.attributes.contains { $0.as(AttributeSyntax.self)?.attributeName.trimmedDescription == "Process" }
         }
+    }
+}
+
+/// The calls of a model's steps on its linked copies' doors: whether one removes a copy, and the links each inserted
+/// copy is given (`$ms.insert(M(svc: \Self.$svc), forKey: id)`).
+private final class LinkedCopyInsertFinder: SyntaxVisitor {
+    let doors: Set<String>
+    var removes = false
+    var bindings: [String: [String: String]] = [:]
+
+    init(doors: Set<String>) {
+        self.doors = doors
+        super.init(viewMode: .sourceAccurate)
+    }
+
+    override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
+        guard let access = node.calledExpression.as(MemberAccessExprSyntax.self),
+              let door = access.base?.as(DeclReferenceExprSyntax.self)?.baseName.text, doors.contains(door) else {
+            return .visitChildren
+        }
+        let role = String(door.dropFirst())
+        switch access.declName.baseName.text {
+        case "removeValue": removes = true
+        case "insert":
+            guard let built = node.arguments.first?.expression.as(FunctionCallExprSyntax.self) else { break }
+            for argument in built.arguments {
+                guard let label = argument.label?.text, let path = argument.expression.as(KeyPathExprSyntax.self),
+                      let component = path.components.last?.component.as(KeyPathPropertyComponentSyntax.self) else { continue }
+                let name = component.declName.baseName.text
+                guard name.hasPrefix("$") else { continue }
+                bindings[role, default: [:]][label] = String(name.dropFirst())
+            }
+        default: break
+        }
+        return .visitChildren
     }
 }
