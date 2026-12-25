@@ -1,3 +1,4 @@
+@_spi(Checking) import SwiftTLA
 import Testing
 
 /// A client of a process model sends the generated turns. The process function and its steps are private, so a client

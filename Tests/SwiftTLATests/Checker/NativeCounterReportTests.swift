@@ -1,4 +1,5 @@
 import Foundation
+@_spi(Checking) import SwiftTLA
 import Testing
 
 struct NativeCounterReportTests {
