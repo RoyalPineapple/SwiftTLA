@@ -221,6 +221,30 @@ struct TurnReadingTests {
         #expect(checked.inPlaceSteps == ["bump", "toggle"])
     }
 
+    @Test("Two calls on other files' types read as one placeholder, so neither proves the other: a late test is not in place")
+    func placeholdersProveNothing() throws {
+        let source = """
+            @TLAModel struct M {
+                private(set) var count = 0
+                @Action mutating func go() throws {
+                    try #when(Rules.a(count))
+                    count += 1
+                    try #when(Rules.b(count))
+                }
+                @Action mutating func branch() throws {
+                    if Rules.a(count) {
+                        count += 1
+                        try #when(Rules.b(count))
+                    }
+                }
+            }
+            """
+        let model = try #require(Parser.parse(source: source).statements.first?.item.as(StructDeclSyntax.self))
+        let checked = Gate.check(declaration: model)
+        #expect(checked.shapeModel != nil)
+        #expect(checked.inPlaceSteps.isEmpty)
+    }
+
     @Test("The copy of a step with a raw identifier keeps its backticks")
     func rawIdentifierCopy() throws {
         let source = """
