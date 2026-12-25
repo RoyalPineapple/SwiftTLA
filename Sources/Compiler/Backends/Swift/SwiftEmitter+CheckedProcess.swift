@@ -130,7 +130,7 @@ extension SwiftEmitter {
                 return "_model." + stored.property
             }
         }
-        guard let arguments = arguments ?? nil else { return nil }
+        guard let arguments else { return nil }
         return arguments.map { input, value in input.label.map { "\($0): \(value)" } ?? value }.joined(separator: ", ")
     }
 

@@ -991,12 +991,21 @@ package enum WiredSystemSyntax {
 extension Gate.DeclarationResult {
     /// Whether the model's machine loads from the author's struct alone (`SwiftEmitter.heldStored`), so that the one
     /// runtime can take its steps on the struct: the struct's fields, the position of at most one process, each place
-    /// the process stands at one case of its `Position`, and the requests of the last step. A procedure's carried
-    /// locals, an awaited answer or a family of processes have nowhere on the struct to live.
+    /// the process stands at one case of its `Position`, the requests of the last step, and the values the process
+    /// keeps between its turns (`SwiftEmitter.keptFields`). A procedure's frames, a forwarded result, a wait for a
+    /// linked member's answer or a family of processes have nowhere on the struct to live.
     package var loadsFromStruct: Bool {
         guard diagnostics.isEmpty, let formal = model, processes.count <= 1, processes.allSatisfy({ $0.family == nil }),
-              formal.fields.allSatisfy({ [.state, .position, .effects].contains($0.storage) })
+              formal.fields.allSatisfy({ [.state, .position, .effects, .carried].contains($0.storage) })
         else { return false }
+        let carried = Set(formal.fields.indices.filter { formal.fields[$0].storage == .carried })
+        if !carried.isEmpty {
+            guard formal.processes.count == 1, let plan = formal.processes.first?.plan, plan.waiting == nil,
+                  plan.forwarded.isEmpty, !plan.storesFrames,
+                  plan.locals.allSatisfy({ $0.start != nil || $0.storedAsArray || formal.fields[$0.field.index].type.isOptional }),
+                  Set(plan.locals.map(\.field.index)) == carried
+            else { return false }
+        }
         return processes.allSatisfy { process in
             let names = process.steps.map { formal.actions[$0].name }.map { $0.tla ?? $0.unescapedSwift } + ["finished"]
             return Set(names).count == names.count
