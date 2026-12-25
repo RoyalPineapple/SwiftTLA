@@ -14,6 +14,9 @@ indirect enum Transition {
     case branch(TLA, Transition, Transition)
     /// A `let`: the name holds the value in everything that follows.
     case bind(TLAName, TLA, Transition)
+    /// A value the export names because the step reads it more than once. TLC evaluates a `LET` again at each read
+    /// while it computes a step, so it is written `\E name \in {value}`, which TLC evaluates once.
+    case once(TLAName, TLA, Transition)
     /// The end of a path: the new value of each field that was assigned, by field position.
     case update([Int: TLA])
 }
@@ -140,7 +143,9 @@ struct Sequencer {
             if translate.reportingFailures { prefix.writes.append((target: field.index, value: saved)) }
             let after = try step(rest, next, path: prefix)
             if let name {
-                return Step(transition: path.guarded(assigned.defined, .bind(name, assigned.tla, after.transition)),
+                let bound: Transition = translate.reportingFailures
+                    ? .bind(name, assigned.tla, after.transition) : .once(name, assigned.tla, after.transition)
+                return Step(transition: path.guarded(assigned.defined, bound),
                     defined: Defined.all([here(assigned.defined, target: field.index), Defined.binding(name, assigned.tla, after.defined)]),
                     assertions: after.assertions.mapValues { reached(assigned.defined, .letIn(name, assigned.tla, $0)) })
             }
@@ -175,6 +180,7 @@ struct Sequencer {
                 defined: Defined.all([here(bound.defined), Defined.binding(name, bound.tla, after.defined)]),
                 assertions: after.assertions.mapValues { reached(bound.defined, .letIn(name, bound.tla, $0)) })
         case .branch(let condition, let yes, let no, _):
+            if let joined = try join(condition, yes, no, rest, scope, path: path) { return joined }
             // What follows the `if` runs after either arm, so it continues both.
             let test = try translate.expression(condition, scope)
             var lhs = path, rhs = path
@@ -190,5 +196,122 @@ struct Sequencer {
                 transition: path.guarded(test.defined, .branch(test.tla, taken.transition, other.transition)),
                 defined: Defined.all([here(test.defined), Defined.either(test.tla, taken.defined, other.defined)]), assertions: assertions)
         }
+    }
+}
+
+extension Sequencer {
+    /// What follows an `if` is written once, not once in each arm. The arms become one value, named once: the record
+    /// of every field either arm changes, as each path through the arms leaves it, and whether the path let the step
+    /// through. What follows reads those fields from the record. Copying what follows into both arms instead doubles
+    /// the text at every `if` that another `if` follows.
+    ///
+    /// `nil` keeps the copies: when nothing that follows branches again (two copies at most), when an arm picks (a
+    /// picked value is bound only inside its arm), and in a comparison, whose failure reports name the branch path of
+    /// every site.
+    private func join(
+        _ condition: Expr, _ yes: [Stmt], _ no: [Stmt], _ rest: [Stmt], _ scope: Translator.Scope, path: Path
+    ) throws(ExportDefect) -> Step? {
+        guard !translate.reportingFailures, rest.contains(where: \.branches),
+            !(yes + no).contains(where: \.picks) else { return nil }
+        // Swift scopes a `let` in an arm to the arm. Keep the copies if what follows still reads one.
+        let armLocals = Set((yes + no).flatMap(\.boundLocals))
+        guard !rest.flatMap(\.expressions).contains(where: { $0.reads(armLocals) }) else { return nil }
+        let test = try translate.expression(condition, scope)
+        let taken = try step(yes, scope, path: path)
+        let other = try step(no, scope, path: path)
+        // Every field some path leaves with a value other than the one it had before the `if`.
+        func changed(_ transition: Transition, into fields: inout Set<Int>, refuses: inout Bool) {
+            switch transition {
+            case .guarded(_, let rest), .checked(_, let rest):
+                refuses = true
+                changed(rest, into: &fields, refuses: &refuses)
+            case .pick(_, _, let rest), .bind(_, _, let rest), .once(_, _, let rest): changed(rest, into: &fields, refuses: &refuses)
+            case .branch(_, let lhs, let rhs):
+                changed(lhs, into: &fields, refuses: &refuses)
+                changed(rhs, into: &fields, refuses: &refuses)
+            case .update(let assigned):
+                for (field, value) in assigned where scope.assigned[field]?.text != value.text { fields.insert(field) }
+            }
+        }
+        var fields: Set<Int> = []
+        var refuses = false
+        changed(taken.transition, into: &fields, refuses: &refuses)
+        changed(other.transition, into: &fields, refuses: &refuses)
+        let order = fields.sorted()
+        let labels = order.map { translate.names.fields[$0] }
+        var allowedLabel = TLAName(known: "allowed")
+        var suffix = 1
+        while labels.contains(allowedLabel) {
+            suffix += 1
+            allowedLabel = TLAName(known: "allowed\(suffix)")
+        }
+        func before(_ field: Int) -> TLA { scope.assigned[field] ?? translate.current(field) }
+        func outcome(_ allowed: Bool, _ value: (Int) -> TLA) -> TLA {
+            let values = zip(labels, order).map { ($0, value($1)) }
+            return .record(refuses ? [(allowedLabel, .bool(allowed))] + values : values)
+        }
+        func value(_ transition: Transition) throws(ExportDefect) -> TLA {
+            switch transition {
+            case .guarded(let condition, let rest), .checked(let condition, let rest):
+                return .ifThenElse(condition, try value(rest), outcome(false, before))
+            case .pick: throw ExportDefect("An arm with a pick reached the join of an if.")
+            case .bind(let name, let bound, let rest), .once(let name, let bound, let rest): return .letIn(name, bound, try value(rest))
+            case .branch(let condition, let lhs, let rhs): return .ifThenElse(condition, try value(lhs), try value(rhs))
+            case .update(let assigned): return outcome(true) { assigned[$0] ?? before($0) }
+            }
+        }
+        let joined = try TLA.ifThenElse(test.tla, value(taken.transition), value(other.transition))
+        let name = translate.fresh("__join")
+        var next = scope
+        for (label, field) in zip(labels, order) { next.assigned[field] = .field(.name(name), label) }
+        let after = try step(rest, next, path: path)
+        let allowed = TLA.field(.name(name), allowedLabel)
+        let continued = refuses ? Transition.guarded(allowed, after.transition) : after.transition
+        let restDefined = refuses ? Defined.when(allowed, after.defined) : after.defined
+        let armsDefined = Defined.either(test.tla, taken.defined, other.defined)
+        var assertions: [SourceSpan: TLA] = [:]
+        for site in Set(taken.assertions.keys).union(other.assertions.keys) {
+            assertions[site] = Defined.either(test.tla, taken.assertions[site], other.assertions[site])
+        }
+        for (site, check) in after.assertions {
+            let reached = refuses ? TLA.infix(.implies, allowed, check) : check
+            let bound = TLA.letIn(name, joined, reached)
+            assertions[site] = armsDefined.map { .infix(.implies, $0, bound) } ?? bound
+        }
+        if let guardDefined = test.defined { assertions = assertions.mapValues { .infix(.implies, guardDefined, $0) } }
+        return Step(transition: .once(name, joined, continued),
+            defined: Defined.all([test.defined, armsDefined, Defined.binding(name, joined, restDefined)]),
+            assertions: assertions)
+    }
+}
+
+private extension Stmt {
+    var branches: Bool {
+        if case .branch = self { return true }
+        return false
+    }
+
+    var picks: Bool {
+        switch self {
+        case .pick, .request(_?, _?, _): true
+        case .branch(_, let yes, let no, _): yes.contains(where: \.picks) || no.contains(where: \.picks)
+        default: false
+        }
+    }
+
+    var boundLocals: [LocalID] {
+        switch self {
+        case .local(let local, _, _), .pick(let local, _, _), .request(let local?, _, _): [local]
+        case .branch(_, let yes, let no, _): (yes + no).flatMap(\.boundLocals)
+        default: []
+        }
+    }
+}
+
+private extension Expr {
+    func reads(_ locals: Set<LocalID>) -> Bool {
+        guard !locals.isEmpty else { return false }
+        if case .local(let id) = kind, locals.contains(id) { return true }
+        return children.contains { $0.reads(locals) }
     }
 }
