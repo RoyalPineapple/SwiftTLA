@@ -76,7 +76,12 @@ struct _ModelRun<Model: _LinkedModel, Machine: LiveMachine> {
         // round of them leaves the state as it was, it stops there. Steps that change the state and change it back stop
         // there too: the app may do less than the check allows.
         func runTurns() throws {
-            var silent: (since: Machine, steps: Int)?
+            // The state a round is compared by: the author's struct where the model keys by it, else the machine.
+            func key() throws -> AnyHashable {
+                if let model = model as? any _LinkedComposable { return model._linkedKey }
+                return AnyHashable(try store(model).snapshot)
+            }
+            var silent: (since: AnyHashable, steps: Int)?
             running: while true {
                 // At the budget the run stops before taking another step, so the steps it took stand and no more.
                 if !SystemScheduling.continuesRun(taken: taken, guarded: guarded) {
@@ -92,11 +97,11 @@ struct _ModelRun<Model: _LinkedModel, Machine: LiveMachine> {
                     if try publish() {
                         silent = nil
                     } else if let round = silent, round.steps >= turns.count {
-                        let now = try store(model)
-                        if now.snapshot == round.since.snapshot { return }
+                        let now = try key()
+                        if now == round.since { return }
                         silent = (now, 1)
                     } else {
-                        silent = try silent.map { ($0.since, $0.steps + 1) } ?? (store(model), 1)
+                        silent = try silent.map { ($0.since, $0.steps + 1) } ?? (key(), 1)
                     }
                     // A holder of copies has other turns once a copy comes or goes.
                     let now = model._turnList
