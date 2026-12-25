@@ -1,0 +1,3 @@
+flips=0,light=[lamp|->[on|->FALSE],presses|->0],position="press"
+flips=0,light=[lamp|->[on|->FALSE],presses|->0],position="press" -press-> flips=1,light=[lamp|->[on|->TRUE],presses|->1],position="press"
+flips=1,light=[lamp|->[on|->TRUE],presses|->1],position="press" -press-> flips=1,light=[lamp|->[on|->FALSE],presses|->2],position="press"

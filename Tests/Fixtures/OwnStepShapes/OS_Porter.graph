@@ -1,0 +1,2 @@
+gate=[opened|->FALSE],position="first",tries=0
+gate=[opened|->FALSE],position="first",tries=0 -first-> gate=[opened|->TRUE],position="second",tries=1
