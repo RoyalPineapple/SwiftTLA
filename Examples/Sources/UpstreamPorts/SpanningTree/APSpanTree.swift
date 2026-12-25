@@ -7,15 +7,21 @@ import SwiftTLAMacros
 @Fair
 @TLAName("APSpanTree") @TLAModel
 package struct APSpanTreeModel {
-    @TLAName("Nodes") package let nodes: Set<String>
-    @TLAName("Root") package let root: String
+    /// A graph node: upstream's Apalache strings, and the port's two-node check.
+    package enum Node: String, CaseIterable, Sendable {
+        case n1 = "n1_OF_NODE", n2 = "n2_OF_NODE", n3 = "n3_OF_NODE"
+        case east, west
+    }
+
+    @TLAName("Nodes") package let nodes: Set<Node>
+    @TLAName("Root") package let root: Node
     @TLAName("MaxCardinality") package let maxCardinality: Int
-    @TLAName("Edges") package let edges: Set<Set<String>>
+    @TLAName("Edges") package let edges: Set<Set<Node>>
 
-    @TLAName("mom") private(set) package var parent: TotalMap<String, String>
-    @TLAName("dist") private(set) package var distanceFromRoot: TotalMap<String, Int>
+    @TLAName("mom") private(set) package var parent: TotalMap<Node, Node>
+    @TLAName("dist") private(set) package var distanceFromRoot: TotalMap<Node, Int>
 
-    init(nodes: Set<String>, root: String, maxCardinality: Int, edges: Set<Set<String>>) {
+    init(nodes: Set<Node>, root: Node, maxCardinality: Int, edges: Set<Set<Node>>) {
         self.nodes = nodes
         self.root = root
         self.maxCardinality = maxCardinality

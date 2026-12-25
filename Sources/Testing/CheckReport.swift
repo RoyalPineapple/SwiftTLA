@@ -149,10 +149,18 @@ public struct CheckReport: Sendable, Equatable, Codable, CustomStringConvertible
         /// For a behavior that repeats forever (a failing `@Temporal` claim): the position in `steps` of the state the
         /// cycle starts from. The last step returns to that state, and the steps after it repeat forever.
         public let cycleStart: Int?
+        /// For a behavior that repeats forever: the actions possible in every state of the repeating part and never
+        /// taken there, by Swift name. `@Fair` on one of them rules the behavior out.
+        public let alwaysPossible: [String]
+        /// For a behavior that repeats forever: the actions possible in some states of the repeating part and never
+        /// taken there. `@Fair(.strong)` on one of them rules the behavior out.
+        public let repeatedlyPossible: [String]
 
-        public init(steps: [Step], cycleStart: Int? = nil) {
+        public init(steps: [Step], cycleStart: Int? = nil, alwaysPossible: [String] = [], repeatedlyPossible: [String] = []) {
             self.steps = steps
             self.cycleStart = cycleStart
+            self.alwaysPossible = alwaysPossible
+            self.repeatedlyPossible = repeatedlyPossible
         }
     }
 

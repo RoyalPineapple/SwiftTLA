@@ -18,26 +18,17 @@ package enum TLAExpressionSource: CustomStringConvertible, Equatable, Sendable {
         lhs.description.utf8.elementsEqual(rhs.description.utf8)
     }
 
-    package static func reference(_ name: String) throws -> Self {
+    package static func reference(_ name: String) throws(TLASyntaxAssemblyError) -> Self {
         guard let reference = ExprSyntax.reference(name) else { throw TLASyntaxAssemblyError(spelling: name) }
         return .syntax(reference)
     }
 
-    /// The one expression `spelling` reads as: a name, a field of one, or a short flat expression.
-    ///
-    /// Nested expressions are built from spellings instead, so the parser's default nesting
-    /// limit always suffices here.
-    package static func parsed(_ spelling: String) throws -> Self {
-        guard let expression = ExprSyntax.parsed(spelling) else { throw TLASyntaxAssemblyError(spelling: spelling) }
-        return .syntax(expression)
-    }
-
-    package static func literal(_ value: TLAValue) throws -> Self {
+    package static func literal(_ value: TLAValue) throws(TLASyntaxAssemblyError) -> Self {
         try value._tlaForm()
     }
 
     /// The one expression a template spells, keeping each operand's grouping.
-    package static func assembled(_ template: TLASourceTemplate) throws -> Self {
+    package static func assembled(_ template: TLASourceTemplate) throws(TLASyntaxAssemblyError) -> Self {
         guard let expression = ExprSyntax.assembled(template) else {
             throw TLASyntaxAssemblyError(spelling: template.text)
         }
@@ -59,11 +50,11 @@ package enum TLAExpressionSource: CustomStringConvertible, Equatable, Sendable {
         return ExprSyntax.assembled(template)
     }
 
-    package static func tuple(_ elements: [Self]) throws -> Self {
+    package static func tuple(_ elements: [Self]) throws(TLASyntaxAssemblyError) -> Self {
         try assembled(.list(elements, open: "<<", separator: ", ", close: ">>"))
     }
 
-    package func applying(_ arguments: [Self], explicitEmptyList: Bool = false) throws -> Self {
+    package func applying(_ arguments: [Self], explicitEmptyList: Bool = false) throws(TLASyntaxAssemblyError) -> Self {
         if arguments.isEmpty, !explicitEmptyList { return self }
         // Typed applications require a name and a nonempty argument list.
         var template: TLASourceTemplate = "\(self)"
@@ -71,19 +62,19 @@ package enum TLAExpressionSource: CustomStringConvertible, Equatable, Sendable {
         return try Self.assembled(template)
     }
 
-    package func parenthesized() throws -> Self {
+    package func parenthesized() throws(TLASyntaxAssemblyError) -> Self {
         try Self.assembled("(\(self))")
     }
 
-    package func infix(_ operation: TLAInfixOperator, _ rhs: Self) throws -> Self {
+    package func infix(_ operation: TLAInfixOperator, _ rhs: Self) throws(TLASyntaxAssemblyError) -> Self {
         try Self.assembled("\(self) \(raw: operation.rawValue) \(rhs)")
     }
 
-    package func prefixed(_ operation: TLAPrefixOperator, separator: String = "") throws -> Self {
+    package func prefixed(_ operation: TLAPrefixOperator, separator: String = "") throws(TLASyntaxAssemblyError) -> Self {
         try Self.assembled("\(raw: operation.rawValue + separator)\(self)")
     }
 
-    package func binding(_ name: String, to value: Self) throws -> Self {
+    package func binding(_ name: String, to value: Self) throws(TLASyntaxAssemblyError) -> Self {
         guard isTLADeclarationName(name) else { throw TLASyntaxAssemblyError(spelling: name) }
         return try Self.assembled("(LET \(raw: name) == \(value) IN \(self))")
     }
@@ -91,14 +82,14 @@ package enum TLAExpressionSource: CustomStringConvertible, Equatable, Sendable {
     package func quantified(
         _ quantifier: TLAQuantifier, name: String, in domain: Self, spacedColon: Bool,
         parenthesized: Bool = true
-    ) throws -> Self {
+    ) throws(TLASyntaxAssemblyError) -> Self {
         try quantified(quantifier, bindings: [(name, domain)], spacedColon: spacedColon, parenthesized: parenthesized)
     }
 
     package func quantified(
         _ quantifier: TLAQuantifier, bindings: [(String, Self)], spacedColon: Bool,
         parenthesized: Bool = true
-    ) throws -> Self {
+    ) throws(TLASyntaxAssemblyError) -> Self {
         var template: TLASourceTemplate = "\(raw: quantifier.rawValue) "
         for (index, (name, domain)) in bindings.enumerated() {
             template.append(index == 0 ? "" : ", ")
@@ -114,33 +105,33 @@ package enum TLAExpressionSource: CustomStringConvertible, Equatable, Sendable {
         return parenthesized ? try body.parenthesized() : body
     }
 
-    package static func joined(_ children: [Self], by operation: TLAInfixOperator) throws -> Self {
+    package static func joined(_ children: [Self], by operation: TLAInfixOperator) throws(TLASyntaxAssemblyError) -> Self {
         try assembled(.list(children, open: "", separator: " \(operation.rawValue) ", close: ""))
     }
 
-    package static func orderedSet(_ elements: [Self]) throws -> Self {
+    package static func orderedSet(_ elements: [Self]) throws(TLASyntaxAssemblyError) -> Self {
         try set(orderedLiteralElements(elements.map(\.expression)).map(Self.syntax))
     }
 
-    package static func set(_ elements: [Self]) throws -> Self {
+    package static func set(_ elements: [Self]) throws(TLASyntaxAssemblyError) -> Self {
         try assembled(.list(elements, open: "{", separator: ", ", close: "}"))
     }
 
     package var domain: Self {
-        get throws { try Self.assembled("DOMAIN \(self)") }
+        get throws(TLASyntaxAssemblyError) { try Self.assembled("DOMAIN \(self)") }
     }
 
     package subscript(index: Self) -> Self {
-        get throws {
+        get throws(TLASyntaxAssemblyError) {
             try Self.assembled("\(self)[\(index)]")
         }
     }
 
-    package func membership(in set: Self) throws -> Self {
+    package func membership(in set: Self) throws(TLASyntaxAssemblyError) -> Self {
         try infix(.member, set)
     }
 
-    package func equal(to other: Self) throws -> Self {
+    package func equal(to other: Self) throws(TLASyntaxAssemblyError) -> Self {
         try infix(.equal, other)
     }
 }

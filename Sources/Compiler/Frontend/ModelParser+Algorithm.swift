@@ -49,8 +49,9 @@ extension ParserSession {
         let name = member.declName.baseName.sourceIdentifierName
         var fields: [StateRecordExpression.Field] = []
         var types: [CompiledFieldType] = []
-        for argument in call.arguments {
-            guard let label = argument.label else { return nil }
+        // An unlabeled value is `value0`, `value1`, ..., as the gate and the `@Outputs` expansion name it.
+        for (index, argument) in call.arguments.enumerated() {
+            let label = argument.label?.sourceIdentifierName ?? "value\(index)"
             let value: StateExpr
             let type: CompiledValueType
             // The attached declaration has no access to the peer enum. Swift supplies the argument
@@ -68,8 +69,8 @@ extension ParserSession {
                 value = expression
                 type = resolved
             }
-            fields.append(.init(name: label.sourceIdentifierName, value: value))
-            types.append(.init(name: label.sourceIdentifierName, type: type))
+            fields.append(.init(name: label, value: value))
+            types.append(.init(name: label, type: type))
         }
         let payload = types.isEmpty ? CompiledValueType.tuple([]) : .record(types.sorted { $0.name < $1.name })
         let message = CompiledValueType.record([.init(name: name, type: payload)])
