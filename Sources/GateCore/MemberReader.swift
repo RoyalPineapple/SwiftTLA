@@ -407,6 +407,67 @@ extension StmtReader {
         return [.local(input, value, at)] + result
     }
 
+    /// `model.accepts(input)`: whether the owned member would take `input` now, nil when the call is not on a member.
+    /// A refusal comes before a step's first write, so it is the action's tests up to that write
+    /// (`enabled(before:)`).
+    func accepts(_ call: FunctionCallExprSyntax, _ scope: inout Scope) throws(Refusal) -> Expr? {
+        guard let held = held(call, scope), held.member.input(named: "accepts") == nil else { return nil }
+        guard held.copies == nil, held.queues == nil, call.arguments.count == 1, let only = call.arguments.first,
+              only.label == nil, call.trailingClosure == nil else {
+            throw expressions.refuse(call, "Ask an owned member whether it takes one of its inputs: `\(held.name).accepts(input)`.")
+        }
+        let inputs = held.member.inputs
+        let at = expressions.span(call)
+        let value = try expressions.read(only.expression, &scope, expecting: .enumeration(inputs))
+        guard value.type == .enumeration(inputs) else {
+            throw expressions.refuse(only.expression, "`accepts` is given an input of `\(held.member.model.name.swift)`, not \(value.type).")
+        }
+        return try scope.block { (inner: inout Scope) throws(Refusal) -> Expr in
+            let input = inner.block { $0.bind("input", value.type, at: value.span) }
+            let subject = Expr.local(input, value.type, at: at)
+            var result = Expr.bool(false, at: at)
+            for (index, choice) in inputs.cases.enumerated().reversed() {
+                guard let (action, _) = held.member.input(named: choice.name) else { continue }
+                let carried = try inner.block { (body: inout Scope) throws(Refusal) -> [Stmt] in
+                    var statements: [Stmt] = []
+                    var arguments: [LocalID] = []
+                    for (position, parameter) in action.parameters.enumerated() {
+                        let field = try malformed(call) { () throws(Expr.Malformed) in try Expr.caseField(subject, index, position, at: at) }
+                        let id = body.block { $0.bind(parameter.name.swift, parameter.type, at: at) }
+                        statements.append(.local(id, field, at))
+                        arguments.append(id)
+                    }
+                    return statements + (try carry(action, of: held, arguments: arguments, &body))
+                }
+                result = try malformed(call) { () throws(Expr.Malformed) in
+                    try .conditional(.isCase(subject, index, at: at), StmtReader.enabled(before: carried, at: at), result, at: at)
+                }
+            }
+            return .binding(input, value: value, body: result, at: at)
+        }
+    }
+
+    /// Whether `statements` get past their tests: every `#when` up to the first write, through the branches and locals
+    /// before it. No step refuses after a write, so the rest cannot say no.
+    static func enabled(before statements: [Stmt], at span: SourceSpan) throws(Expr.Malformed) -> Expr {
+        guard let first = statements.first else { return .bool(true, at: span) }
+        let rest = Array(statements.dropFirst())
+        switch first {
+        case .when(let condition, _):
+            return try .apply(.and, [condition, enabled(before: rest, at: span)], at: span)
+        case .local(let id, let value, _):
+            return .binding(id, value: value, body: try enabled(before: rest, at: span), at: span)
+        case .branch(let condition, let yes, let no, _):
+            return try .conditional(condition, enabled(before: yes + rest, at: span), enabled(before: no + rest, at: span), at: span)
+        case .pick(let id, let values, _):
+            return try .quantified(.containsWhere, id, over: values, body: enabled(before: rest, at: span), at: span)
+        case .assertion:
+            return try enabled(before: rest, at: span)
+        case .assign, .send, .request:
+            return .bool(true, at: span)
+        }
+    }
+
     /// `try model.run(turn)`: the member's process step that `turn` names, as the library would take it. The holder
     /// runs this member's turns itself (`Gate.drivenMembers`), so they are not steps of their own.
     private func run(_ call: FunctionCallExprSyntax, on held: Held, _ scope: inout Scope) throws(Refusal) -> [Stmt] {

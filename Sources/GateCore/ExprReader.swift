@@ -36,6 +36,9 @@ struct ExprReader {
     /// The turns of each member's process, by the member's record name: `model.turns` lists them for a holder that
     /// runs them itself (`try model.run(turn)`).
     var memberTurns: [String: ModelType.Enumeration] = [:]
+    /// `model.accepts(input)` in a claim: whether the owned member would take `input` now (`StmtReader.accepts`).
+    /// Set once the model's members are read.
+    var memberAccepts: ((FunctionCallExprSyntax, inout Scope) throws(Refusal) -> Expr?)?
 
     func span(_ node: some SyntaxProtocol) -> SourceSpan {
         SourceSpan(
@@ -730,6 +733,10 @@ struct ExprReader {
             }
             let qualified = scope.library.map { "\($0).\(name)" } ?? name
             if scope.specializations.templates[qualified] != nil { return try helperCall(qualified, call, &scope) }
+        }
+        if call.calledExpression.as(MemberAccessExprSyntax.self)?.declName.baseName.text == "accepts",
+           let accepted = try memberAccepts?(call, &scope) {
+            return accepted
         }
         if !selectedActions.isEmpty, call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text == "isEnabled",
             scope.functions("isEnabled").isEmpty {

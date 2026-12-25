@@ -42,4 +42,16 @@ struct DriverExpansionTests {
     func aDriverTakesMessagesAtAnyTime() {
         #expect(!AuthoredDriver<FadingBell>._inputsWaitForIdle)
     }
+
+    @Test("frontIsAccepted fails exactly where a third ring waits, as TLC's invariant check on DrivenBell does")
+    func frontIsAcceptedCatchesTheRefusedRing() throws {
+        let graph = try #require(LinkedComposition(
+            composing: AuthoredDriver(model: FadingBell()), inputs: [.send(FadingBell._linkedInput(.ring))])).explore()
+        let failing = Set(graph.states.compactMap { state -> DrivenState? in
+            guard let keyed = state.values[0].base as? LinkedKeyed<AuthoredDriver<FadingBell>> else { return nil }
+            let driver = keyed.value
+            return driver.frontIsAccepted ? nil : DrivenState(driver.model.rings, driver.model.faded, driver.inbox.count)
+        })
+        #expect(failing == [DrivenState(2, 0, 1), DrivenState(2, 1, 1), DrivenState(2, 2, 1)])
+    }
 }

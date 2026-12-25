@@ -28,6 +28,9 @@ struct AuthoredDriver<Model: LinkedModel> {
         inbox.removeFirst()
     }
 
+    /// The oldest message is one the model takes: otherwise it waits in the inbox for ever.
+    @Invariant var frontIsAccepted: Bool { inbox.isEmpty || model.accepts(inbox[0]) }
+
     @Step private mutating func runTurn() throws {
         let turn = try #oneOf(model.turns)
         try model.run(turn)

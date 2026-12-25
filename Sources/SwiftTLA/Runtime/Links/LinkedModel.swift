@@ -64,6 +64,13 @@ extension _LinkedModel {
         guard _apply(input) else { throw Refused(reason: "The model does not take this input now") }
     }
 
+    /// Whether the model takes `input` now, as `take(_:)` would: for a claim, such as that a holder's oldest message
+    /// is one its model takes. The model is not changed.
+    @inlinable public func accepts(_ input: _Input) -> Bool {
+        var model = self
+        return model._apply(input)
+    }
+
     /// The turns of the model's own process now, for a holder that runs them itself (`Driver`): it picks one and
     /// passes it to `run(_:)`. A model a holder drives this way has no turns of its own in the holder.
     @inlinable public var turns: [_Turn] { _turnList }

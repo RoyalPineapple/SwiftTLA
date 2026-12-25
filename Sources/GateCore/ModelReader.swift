@@ -1366,6 +1366,9 @@ struct ModelReader {
             claimIndices[check.member] = claims.count
             claims.append(.init(name: label, role: role, condition: condition, span: expressions.span(variable)))
         }
+        var memberReader = statements
+        memberReader.holding = holding
+        expressions.memberAccepts = { call, scope throws(Refusal) in try memberReader.accepts(call, &scope) }
         for variable in others {
             do { try readClaim(variable) } catch { refusals.append(error) }
         }
