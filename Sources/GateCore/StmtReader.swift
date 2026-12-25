@@ -109,6 +109,8 @@ struct StmtReader {
         var tested: [Expr] = []
         /// No test proves another (`canRunInPlace(_:strict:)`).
         var strict = false
+        /// The `#when(false)` a process turn's `return .pending` reads as: a wait, not a refusal, so it may follow a write.
+        var waits: Set<SourceSpan> = []
 
         func proves(_ test: Expr) -> Bool {
             !strict && test.calledHelpers.isEmpty && !Self.readsLocal(test)
@@ -172,6 +174,8 @@ struct StmtReader {
                 if progress.assigned, choices || !Self.neverEmpty(values) {
                     return Refusal(message: choiceAfterAssignment, span: at)
                 }
+            case .when(_, let at) where progress.waits.contains(at):
+                continue
             case .when(let test, let at):
                 // An inlined call binds its arguments before the guard. Those bindings
                 // cannot invalidate the enclosing branch condition. A field write can.
