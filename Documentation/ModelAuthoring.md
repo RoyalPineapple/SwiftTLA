@@ -489,7 +489,7 @@ of a model without members. A time mark on a property of type
 `TotalMap<Id, Bool>` is one claim for each id, `\A id : <>P(id)`. The ids come
 from a type's cases, a setting or a constant, so that every state has the same
 ones. `@Eventually` may instead read its ids from state and return
-`[Id: Bool]`, with a `Bool` or `CaseIterable` key: for each value,
+`[Id: Bool]`, with a `Bool` key or an enum without payloads: for each value,
 `(<>present) => <>(present /\ P)`, so an id that shows up is later there with
 its Bool true and an id that never shows up owes nothing. A failed claim names
 its id in the report: `everyoneEats[ann]`.
