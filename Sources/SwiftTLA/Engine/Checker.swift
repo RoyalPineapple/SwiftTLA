@@ -470,10 +470,10 @@ struct Checker {
         try explore.identity(seen: seen, moved: moved)
     }
     mutating func probed() throws { try explore.probed() }
-    mutating func observedGoals(@In([GoalSet(members: [false]), GoalSet(members: [true])]) found: GoalSet) throws {
+    mutating func observedGoals(@In([GoalSet(members: []), GoalSet(members: [false]), GoalSet(members: [true])]) found: GoalSet) throws {
         try explore.observedGoals(found: found)
     }
-    mutating func safety(@In([InvariantSet(members: [false]), InvariantSet(members: [true])]) broken: InvariantSet) throws {
+    mutating func safety(@In([InvariantSet(members: []), InvariantSet(members: [false]), InvariantSet(members: [true])]) broken: InvariantSet) throws {
         try explore.safety(broken: broken)
     }
     mutating func initialsDone() throws { try explore.initialsDone() }
@@ -745,7 +745,7 @@ struct Checker {
         public typealias Configuration = Checker.Configuration
         public typealias Effects = Checker.Effects
         fileprivate static var _configurationIdentity: String {
-            "86fd36611374547ee38b071b13016337458eb5b9caebb9b09a2cefca911aea1d"
+            "3291cd72db1b50946ff3af9674c42a4890d1893910572ad98b48a004e5d4b1c0"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`budget`: .init(swiftName: "budget", formalName: "budget"),
@@ -803,7 +803,7 @@ struct Checker {
             "Checker"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "86fd36611374547ee38b071b13016337458eb5b9caebb9b09a2cefca911aea1d"
+            "3291cd72db1b50946ff3af9674c42a4890d1893910572ad98b48a004e5d4b1c0"
         }
         public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -4770,19 +4770,19 @@ struct Checker {
     }
 
     private func _swiftTLADomain_observedGoals_0() -> [GoalSet] {
-        SwiftTLA._authoredDomain([GoalSet(members: [false]), GoalSet(members: [true])])
+        SwiftTLA._authoredDomain([GoalSet(members: []), GoalSet(members: [false]), GoalSet(members: [true])])
     }
 
     private func _swiftTLADomain_observedGoals_0(contains _swiftTLAValue: GoalSet) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        ([GoalSet(members: [false]), GoalSet(members: [true])]).contains(_swiftTLAValue)
+        ([GoalSet(members: []), GoalSet(members: [false]), GoalSet(members: [true])]).contains(_swiftTLAValue)
     }
 
     private func _swiftTLADomain_safety_0() -> [InvariantSet] {
-        SwiftTLA._authoredDomain([InvariantSet(members: [false]), InvariantSet(members: [true])])
+        SwiftTLA._authoredDomain([InvariantSet(members: []), InvariantSet(members: [false]), InvariantSet(members: [true])])
     }
 
     private func _swiftTLADomain_safety_0(contains _swiftTLAValue: InvariantSet) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        ([InvariantSet(members: [false]), InvariantSet(members: [true])]).contains(_swiftTLAValue)
+        ([InvariantSet(members: []), InvariantSet(members: [false]), InvariantSet(members: [true])]).contains(_swiftTLAValue)
     }
 
     private func _swiftTLADomain_expanded_0() -> [Bool] {
@@ -4865,7 +4865,7 @@ struct Checker {
         #else
         let _build = "release"
         #endif
-        return ("82e44b712735eb3862a8bcecd9804d69c08eaca3ed483cc88ee918aa7c5a400b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalCheck.self])
+        return ("261f8a36ef5aba0c818f132157c9eec6dea590ae4a78d913e3e90e4a0e92b4cf", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalCheck.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -4890,18 +4890,18 @@ struct Checker {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("Checker.swift:Checker:532a7ab75c3d4de7")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("Checker.swift:Checker:a4204dc10ed65e84")
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
         let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
-        return records["Checker.swift:Checker:532a7ab75c3d4de7"]
+        return records["Checker.swift:Checker:a4204dc10ed65e84"]
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
-        ("Checker", "532a7ab75c3d4de7")
+        ("Checker", "a4204dc10ed65e84")
     }
 }
 

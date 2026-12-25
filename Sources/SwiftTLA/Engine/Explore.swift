@@ -440,7 +440,7 @@ struct Explore {
     }
 
     /// The goals the arrival meets. Each one is reached from now on, whatever happens to the arrival.
-    mutating func observedGoals(@In([GoalSet(members: [false]), GoalSet(members: [true])]) found: GoalSet) throws {
+    mutating func observedGoals(@In([GoalSet(members: []), GoalSet(members: [false]), GoalSet(members: [true])]) found: GoalSet) throws {
         try SwiftTLA._when(found.members.count == goals, "found.members.count == goals does not hold")
         try arrival.observedGoal(found: found.members.contains(true))
         reached = GoalSet(members: (0..<goals).map { goal in met.members[goal] || found.members[goal] })
@@ -453,7 +453,7 @@ struct Explore {
     }
 
     /// The invariants the arrival breaks. The first arrival to break an invariant is a finding.
-    mutating func safety(@In([InvariantSet(members: [false]), InvariantSet(members: [true])]) broken: InvariantSet) throws {
+    mutating func safety(@In([InvariantSet(members: []), InvariantSet(members: [false]), InvariantSet(members: [true])]) broken: InvariantSet) throws {
         try SwiftTLA._when(broken.members.count == invariants, "broken.members.count == invariants does not hold")
         let from = source
         let expanding = phase == .expanding
@@ -723,7 +723,7 @@ struct Explore {
         public typealias Configuration = Explore.Configuration
         public typealias Effects = Explore.Effects
         fileprivate static var _configurationIdentity: String {
-            "2c2081dfcb289c26a9e5895acf09a18df953803cfb00f9b65129447cbdbe1942"
+            "76cd990995cd54b4fcd4a9833aed35df51a085d74e532333b03f0c1b67131f1e"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`budget`: .init(swiftName: "budget", formalName: "budget"),
@@ -769,7 +769,7 @@ struct Explore {
             "Explore"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "2c2081dfcb289c26a9e5895acf09a18df953803cfb00f9b65129447cbdbe1942"
+            "76cd990995cd54b4fcd4a9833aed35df51a085d74e532333b03f0c1b67131f1e"
         }
         public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -3803,19 +3803,19 @@ struct Explore {
     }
 
     private func _swiftTLADomain_observedGoals_0() -> [GoalSet] {
-        SwiftTLA._authoredDomain([GoalSet(members: [false]), GoalSet(members: [true])])
+        SwiftTLA._authoredDomain([GoalSet(members: []), GoalSet(members: [false]), GoalSet(members: [true])])
     }
 
     private func _swiftTLADomain_observedGoals_0(contains _swiftTLAValue: GoalSet) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        ([GoalSet(members: [false]), GoalSet(members: [true])]).contains(_swiftTLAValue)
+        ([GoalSet(members: []), GoalSet(members: [false]), GoalSet(members: [true])]).contains(_swiftTLAValue)
     }
 
     private func _swiftTLADomain_safety_0() -> [InvariantSet] {
-        SwiftTLA._authoredDomain([InvariantSet(members: [false]), InvariantSet(members: [true])])
+        SwiftTLA._authoredDomain([InvariantSet(members: []), InvariantSet(members: [false]), InvariantSet(members: [true])])
     }
 
     private func _swiftTLADomain_safety_0(contains _swiftTLAValue: InvariantSet) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        ([InvariantSet(members: [false]), InvariantSet(members: [true])]).contains(_swiftTLAValue)
+        ([InvariantSet(members: []), InvariantSet(members: [false]), InvariantSet(members: [true])]).contains(_swiftTLAValue)
     }
 
     private func _swiftTLADomain_expanded_0() -> [Bool] {
@@ -3842,7 +3842,7 @@ struct Explore {
         #else
         let _build = "release"
         #endif
-        return ("35183555dfc806d00fd4b0f14c7bdbf6cbac1e5e73e350ab90d9749dd95aae07", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
+        return ("c873bac6af02d62ae3e8dddb8ca08bfa4a8f81253716288b0f4b07745b1b6791", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -3863,18 +3863,18 @@ struct Explore {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("Explore.swift:Explore:9b5541553061ffab")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("Explore.swift:Explore:de238563f16befa4")
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
         let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
-        return records["Explore.swift:Explore:9b5541553061ffab"]
+        return records["Explore.swift:Explore:de238563f16befa4"]
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
-        ("Explore", "9b5541553061ffab")
+        ("Explore", "de238563f16befa4")
     }
 }
 

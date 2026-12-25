@@ -537,10 +537,17 @@ struct TemporalCheck {
 
     /// The states `seen` reaches inside `allowed` by at most `rounds` moves.
     func reach(_ seen: Set<Int>, inside allowed: Set<Int>, rounds: Int) -> Set<Int> {
-        rounds == 0 ? seen
-            : reach(seen.union(Set(seen.flatMap { source in
-                (graph.offsets[source - 1]..<graph.offsets[source]).map { edge in graph.targets[edge] }
-            }).filter { state in allowed.contains(state) }), inside: allowed, rounds: rounds - 1)
+        spread(seen, frontier: seen, inside: allowed, rounds: rounds)
+    }
+
+    /// `seen`, grown round by round by the moves out of the states the last round added (`frontier`), until a round
+    /// adds nothing: as deep as the graph is, not as large, and each move followed once.
+    func spread(_ seen: Set<Int>, frontier: Set<Int>, inside allowed: Set<Int>, rounds: Int) -> Set<Int> {
+        let next = Set(frontier.flatMap { source in
+            (graph.offsets[source - 1]..<graph.offsets[source]).map { edge in graph.targets[edge] }
+        }).filter { state in allowed.contains(state) && !seen.contains(state) }
+        return rounds == 0 || next.isEmpty ? seen
+            : spread(seen.union(next), frontier: next, inside: allowed, rounds: rounds - 1)
     }
 
     /// Every state reachable from `seen`.

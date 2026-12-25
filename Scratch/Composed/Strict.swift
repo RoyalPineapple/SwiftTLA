@@ -540,6 +540,11 @@ let confirmedElsewhere: [String: [String: String]] = [
     "SelectedChecksModel/All": ["Safe": "held", "StaysZero": "violated", "deadlock": "present"],
 ]
 
+/// Claims today's checker gets wrong, with its wrong answer; TLC on the exported module gives the right one.
+let todayWrong: [String: [String: String]] = [
+    "PlantedConstrainedRefinement": ["refines": "held"],
+]
+
 /// Counts the strict comparison's outcomes. A model matches only when both checkers decide every claim the same way;
 /// agreeing on "undecided" is not a match.
 struct StrictTally {
@@ -572,6 +577,12 @@ struct StrictTally {
         let more = today.claims.filter { $0.value == "undecided" && agreed.claims[$0.key] != "undecided" }
             .map(\.key).sorted()
         for claim in more { agreed.claims[claim] = "undecided" }
+        // A claim today's checker is known to get wrong (TLC says otherwise) compares as today's answer when the
+        // composed Checker gives the right one.
+        for (claim, wrong) in todayWrong[name] ?? [:]
+            where today.claims[claim] == wrong && composedExpected?.claims[claim] == composed.claims[claim] {
+            agreed.claims[claim] = wrong
+        }
         // Each extra answer must be one TLC or the hand-worked table gave; any other is a difference.
         let unconfirmed = more.filter { claim in
             (composedExpected ?? expected)?.claims[claim] != composed.claims[claim]
@@ -633,11 +644,12 @@ enum PlantedCases {
                     composedExpected: ClaimTable(claims: ["belowThree": "violated"], trace: ["0", "1", "2", "3"], confirms: 2),
                     describe: { "\($0.state.value)" })
         func viewed<Machine: GeneratedModelMachine>(_ name: String, _ request: CheckRequest<Machine>,
-                                                    expected: ClaimTable,
+                                                    expected: ClaimTable, composedExpected: ClaimTable? = nil,
                                                     describe: @escaping (Machine.Snapshot) -> String) throws
             where Machine.Configuration == EmptyModelConfiguration {
             let machines = try request.initialMachines()
             try tally.compare(name, machines, checking: request.checking, budget: 1_000, expected: expected,
+                              composedExpected: composedExpected,
                               identify: { machine, level in
                                   AnyHashable(try request.formalIdentityProjection(of: machine.snapshot, using: machine,
                                                                                    atLevel: level))
@@ -794,6 +806,16 @@ enum PlantedCases {
         try live("RefinedFinishUnfair", try RefinedFinishUnfair.Machine.makeMachine(), expected: ["refines": "violated"])
         try live("RefinedFinishFair", try RefinedFinishFair.Machine.makeMachine(), expected: ["refines": "held"])
         try live("RefinedStrongByWeak", try RefinedStrongByWeak.Machine.makeMachine(), expected: ["refines": "violated"])
+        // Refinement checked on the steps the search turns away, and under a view (review of PR 696).
+        // Today's checker never checks the step the constraint turns away and says held; TLC says violated.
+        try compare("PlantedConstrainedRefinement", [try PlantedConstrainedRefinement.Machine.makeMachine()],
+                    checkDeadlock: false, expected: ClaimTable(claims: ["refines": "held"]),
+                    composedExpected: ClaimTable(claims: ["refines": "violated"]), describe: { "\($0.state.n)" })
+        try viewed("PlantedViewRefinement", CheckRequest<PlantedViewRefinement.Machine>("view", checking: [.refines],
+                                                                                       deadlock: nil, view: "nothing"),
+                   // Today's checker leaves a refinement under a view undecided.
+                   expected: ClaimTable(claims: ["refines": "undecided"]),
+                   composedExpected: ClaimTable(claims: ["refines": "violated"]), describe: { "\($0.state.n)" })
         try live("RefinedStrongByStrong", try RefinedStrongByStrong.Machine.makeMachine(), expected: ["refines": "held"])
         try compare("PlantedUnreachedGoal", [try PlantedUnreachedGoal.Machine.makeMachine()], checkDeadlock: false,
                     expected: ClaimTable(claims: ["seven": "unreached"], states: 4, edges: 3),

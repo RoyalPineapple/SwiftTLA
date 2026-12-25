@@ -201,6 +201,8 @@ struct ComposedRun<Machine: StateMachine> {
         var moveActions: [Machine.Action] = []
         // Claims whose `always` part an arrival outside the graph broke.
         var brokenOutside: Set<Machine.Property> = []
+        // Refinement claims whose mapping failed on an arrival outside the graph.
+        var refinementsUnknown: Set<Machine.Property> = []
         func holds(_ predicate: @Sendable (Machine.Snapshot, Machine.Snapshot) throws -> Bool) throws -> StateSet {
             StateSet(members: try stored.map { try predicate($0.snapshot, $0.snapshot) })
         }
@@ -329,7 +331,23 @@ struct ComposedRun<Machine: StateMachine> {
             case .probeTemporal, .temporal:
                 // An arrival the graph will not keep: its `always` parts are checked here, at the state and on the move.
                 let source = expanding > 0 ? stored[expanding - 1] : nil
-                for property in temporalOrder where !brokenOutside.contains(property) {
+                if !refinementClaims.isEmpty {
+                    // A refinement claim is broken by the arrival when it starts or steps outside the abstract model.
+                    let facts = RefinementFacts<Machine>(
+                        states: (source.map { [$0.snapshot] } ?? []) + [current!.snapshot],
+                        initial: source == nil ? [0] : [], moves: source == nil ? [] : [(source: 0, target: 1)])
+                    try current!._visitRefinements(checking: refinementClaims, facts)
+                    for (property, result) in facts.claims {
+                        switch result {
+                        case .success(let claim):
+                            if claim.starts.contains(false) || claim.steps.contains(false) {
+                                brokenOutside.insert(property)
+                            }
+                        case .failure: refinementsUnknown.insert(property)
+                        }
+                    }
+                }
+                for property in temporalOrder where !brokenOutside.contains(property) && conditions[property] != nil {
                     let broken = try conditions[property]!.safetyPredicates.contains { predicate in
                         try !predicate(current!.snapshot, current!.snapshot)
                             || (source != nil && !predicate(source!.snapshot, current!.snapshot))
@@ -391,7 +409,8 @@ struct ComposedRun<Machine: StateMachine> {
                     try send(.answered(claim: TemporalClaim(
                         parts: [TemporalPart(kind: .conjunction, holds: all, trigger: none, steps: [],
                                              parts: Array(1..<promises.count + 2)), steps] + promises,
-                        settled: .none)))
+                        settled: brokenOutside.contains(property) ? .violated
+                            : refinementsUnknown.contains(property) ? .unavailable : .none)))
                 case .failure:
                     try send(.answered(claim: TemporalClaim(
                         parts: [TemporalPart(kind: .conjunction, holds: all, trigger: none, steps: [], parts: [])],

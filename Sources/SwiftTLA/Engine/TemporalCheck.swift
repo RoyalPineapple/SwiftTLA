@@ -752,10 +752,17 @@ struct TemporalCheck {
 
     /// The states `seen` reaches inside `allowed` by at most `rounds` moves.
     func reach(_ seen: Set<Int>, inside allowed: Set<Int>, rounds: Int) -> Set<Int> {
-        rounds == 0 ? seen
-            : reach(seen.union(Set(seen.flatMap { source in
-                (graph.offsets[source - 1]..<graph.offsets[source]).map { edge in graph.targets[edge] }
-            }).filter { state in allowed.contains(state) }), inside: allowed, rounds: rounds - 1)
+        spread(seen, frontier: seen, inside: allowed, rounds: rounds)
+    }
+
+    /// `seen`, grown round by round by the moves out of the states the last round added (`frontier`), until a round
+    /// adds nothing: as deep as the graph is, not as large, and each move followed once.
+    func spread(_ seen: Set<Int>, frontier: Set<Int>, inside allowed: Set<Int>, rounds: Int) -> Set<Int> {
+        let next = Set(frontier.flatMap { source in
+            (graph.offsets[source - 1]..<graph.offsets[source]).map { edge in graph.targets[edge] }
+        }).filter { state in allowed.contains(state) && !seen.contains(state) }
+        return rounds == 0 || next.isEmpty ? seen
+            : spread(seen.union(next), frontier: next, inside: allowed, rounds: rounds - 1)
     }
 
     /// Every state reachable from `seen`.
@@ -3819,7 +3826,7 @@ struct TemporalCheck {
         #else
         let _build = "release"
         #endif
-        return ("ff4af2fa1131a804ef6ecd705298f912b58cb26a0a28e2882d73fa95ab399249", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairLoopSearch.self, PathSearch.self])
+        return ("40ea6a4be7ce9d76053634d22de4a213d78b605a815e64d60dd1cd42bf6b1740", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairLoopSearch.self, PathSearch.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -3840,18 +3847,18 @@ struct TemporalCheck {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("TemporalCheck.swift:TemporalCheck:7a6c075ab06ec26e")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("TemporalCheck.swift:TemporalCheck:c64efceaa06080b8")
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
         let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
-        return records["TemporalCheck.swift:TemporalCheck:7a6c075ab06ec26e"]
+        return records["TemporalCheck.swift:TemporalCheck:c64efceaa06080b8"]
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
-        ("TemporalCheck", "7a6c075ab06ec26e")
+        ("TemporalCheck", "c64efceaa06080b8")
     }
 }
 

@@ -137,7 +137,7 @@ struct Explore {
     }
 
     /// The goals the arrival meets. Each one is reached from now on, whatever happens to the arrival.
-    @Action mutating func observedGoals(@In([GoalSet(members: [false]), GoalSet(members: [true])]) found: GoalSet) throws {
+    @Action mutating func observedGoals(@In([GoalSet(members: []), GoalSet(members: [false]), GoalSet(members: [true])]) found: GoalSet) throws {
         try #when(found.members.count == goals)
         try arrival.observedGoal(found: found.members.contains(true))
         reached = GoalSet(members: (0..<goals).map { goal in met.members[goal] || found.members[goal] })
@@ -150,7 +150,7 @@ struct Explore {
     }
 
     /// The invariants the arrival breaks. The first arrival to break an invariant is a finding.
-    @Action mutating func safety(@In([InvariantSet(members: [false]), InvariantSet(members: [true])]) broken: InvariantSet) throws {
+    @Action mutating func safety(@In([InvariantSet(members: []), InvariantSet(members: [false]), InvariantSet(members: [true])]) broken: InvariantSet) throws {
         try #when(broken.members.count == invariants)
         let from = source
         let expanding = phase == .expanding

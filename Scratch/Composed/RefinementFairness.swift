@@ -124,3 +124,50 @@ struct RefinedStrongByStrong {
 
     @Refinement var refines: AbstractStrongFinish { AbstractStrongFinish(phase: phase, done: done) }
 }
+
+/// Counts up by one, to 5.
+@TLAModel
+struct AbstractUnitSteps {
+    private(set) var n = 0
+
+    @Action mutating func up() throws {
+        try #when(n < 5)
+        n += 1
+    }
+}
+
+/// Counts up by one, except from 1, where it jumps to 3; the constraint keeps the search at 0 and 1. By hand: the
+/// jump is a step of the behavior even though the search does not go on from 3, and the abstract model has no such
+/// step, so `refines` is violated (review of PR 696, F2: a turned-away step never checked).
+@TLAModel
+struct PlantedConstrainedRefinement {
+    private(set) var n = 0
+
+    @Action mutating func up() throws {
+        try #when(n < 5 && n != 1)
+        n += 1
+    }
+
+    @Action mutating func jump() throws {
+        try #when(n == 1)
+        n = 3
+    }
+
+    @Constraint var small: Bool { n <= 1 }
+    @Refinement var refines: AbstractUnitSteps { AbstractUnitSteps(n: n) }
+}
+
+/// Jumps from 0 to 2, seen through a view that shows nothing. By hand: the jump is no step of the abstract model, so
+/// `refines` is violated; under the view the jump lands on the state it left (review of PR 696, F2 with a view).
+@TLAModel
+struct PlantedViewRefinement {
+    private(set) var n = 0
+
+    @Action mutating func jump() throws {
+        try #when(n == 0)
+        n = 2
+    }
+
+    @Refinement var refines: AbstractUnitSteps { AbstractUnitSteps(n: n) }
+    @StateView var nothing: Int { 0 }
+}
