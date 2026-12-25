@@ -2290,23 +2290,6 @@ package struct FairCycleSearch {
             _at = _turn ? _ControlLocation.location2 : _ControlLocation.location3
                 _model._swiftTLAPosition = Self._authoredPosition(_at)
                 return true
-            case 3:
-                guard case .location2 = _at else {
-                return false
-            }
-                var _model = try Self._authoredModel(_execution, configuration: configuration)
-                _execution = Snapshot(state: State(node: [], visited: [], status: [], level: [], parent: [], parentEdge: [], numbered: [:], head: _model.head, current: _model.current, edge: _model.edge, bestParent: _model.bestParent, bestEdge: _model.bestEdge, found: _model.found, walker: _model.walker, cycle: [], cycleEdges: []), _value_pc_16: _at)
-                defer {
-                _execution = Snapshot(state: State(node: _model.node, visited: _model.visited, status: _model.status, level: _model.level, parent: _model.parent, parentEdge: _model.parentEdge, numbered: _model.numbered, head: _model.head, current: _model.current, edge: _model.edge, bestParent: _model.bestParent, bestEdge: _model.bestEdge, found: _model.found, walker: _model.walker, cycle: _model.cycle, cycleEdges: _model.cycleEdges), _value_pc_16: _at)
-            }
-                var _turn = false
-            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`scan`())
-                }) else {
-                return false
-            }
-            _at = _turn ? _ControlLocation.location2 : _ControlLocation.location1
-                _model._swiftTLAPosition = Self._authoredPosition(_at)
-                return true
             case 4:
                 guard case .location3 = _at else {
                 return false
@@ -2318,23 +2301,6 @@ package struct FairCycleSearch {
             }
                 var _turn = false
             guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`startCycle`())
-                }) else {
-                return false
-            }
-            _at = _turn ? _ControlLocation.location4 : _ControlLocation.location5
-                _model._swiftTLAPosition = Self._authoredPosition(_at)
-                return true
-            case 5:
-                guard case .location4 = _at else {
-                return false
-            }
-                var _model = try Self._authoredModel(_execution, configuration: configuration)
-                _execution = Snapshot(state: State(node: [], visited: [], status: [], level: [], parent: [], parentEdge: [], numbered: [:], head: _model.head, current: _model.current, edge: _model.edge, bestParent: _model.bestParent, bestEdge: _model.bestEdge, found: _model.found, walker: _model.walker, cycle: [], cycleEdges: []), _value_pc_16: _at)
-                defer {
-                _execution = Snapshot(state: State(node: _model.node, visited: _model.visited, status: _model.status, level: _model.level, parent: _model.parent, parentEdge: _model.parentEdge, numbered: _model.numbered, head: _model.head, current: _model.current, edge: _model.edge, bestParent: _model.bestParent, bestEdge: _model.bestEdge, found: _model.found, walker: _model.walker, cycle: _model.cycle, cycleEdges: _model.cycleEdges), _value_pc_16: _at)
-            }
-                var _turn = false
-            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`extendCycle`())
                 }) else {
                 return false
             }
@@ -2374,19 +2340,6 @@ package struct FairCycleSearch {
             _at = _turn ? _ControlLocation.location2 : _ControlLocation.location3
                 _model._swiftTLAPosition = Self._authoredPosition(_at)
                 return true
-            case 3:
-                guard _model._swiftTLAPosition == Self._authoredPosition(.location2) else {
-                    return false
-                }
-                var _at = _ControlLocation.location2
-                var _turn = false
-            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`scan`())
-                }) else {
-                return false
-            }
-            _at = _turn ? _ControlLocation.location2 : _ControlLocation.location1
-                _model._swiftTLAPosition = Self._authoredPosition(_at)
-                return true
             case 4:
                 guard _model._swiftTLAPosition == Self._authoredPosition(.location3) else {
                     return false
@@ -2394,19 +2347,6 @@ package struct FairCycleSearch {
                 var _at = _ControlLocation.location3
                 var _turn = false
             guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`startCycle`())
-                }) else {
-                return false
-            }
-            _at = _turn ? _ControlLocation.location4 : _ControlLocation.location5
-                _model._swiftTLAPosition = Self._authoredPosition(_at)
-                return true
-            case 5:
-                guard _model._swiftTLAPosition == Self._authoredPosition(.location4) else {
-                    return false
-                }
-                var _at = _ControlLocation.location4
-                var _turn = false
-            guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`extendCycle`())
                 }) else {
                 return false
             }
@@ -2442,10 +2382,6 @@ package struct FairCycleSearch {
             false
         }
         @_documentation(visibility: internal)
-        public func _heldSame(as _other: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            _execution == _other._execution
-        }
-        @_documentation(visibility: internal)
         public mutating func _liveRunHeld(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                           committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                           deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -2469,7 +2405,7 @@ package struct FairCycleSearch {
             } catch {
             return false
             }
-            return _heldStep(&_model) {
+            return _heldStep(&_model, moving: true) {
                 try $0._systemInsideSteps(_turn).map {
                     ($0.member, $0.requests)
                 }
@@ -2487,16 +2423,27 @@ package struct FairCycleSearch {
         @_documentation(visibility: internal)
         public static func _heldIsQuiet(_ _model: FairCycleSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _machine = _heldMachine(_model)
-            for _turn in _heldTurns where (try? _machine._systemInsideSteps(_turn).isEmpty) == false {
+            for _turn in _heldTurns where (try? _machine._systemInsideSteps(_turn).contains {
+                SwiftTLA._isMove(changed: $0.member.snapshot != _machine.snapshot, said: !$0.requests.isEmpty)
+            }) == true {
                 return false
             }
             return true
         }
         private static func _heldStep(
             _ _model: inout FairCycleSearch,
+            moving: SwiftTLA.TLAValue.BooleanLiteralType = false,
             _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
         ) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
+            let _here = _heldMachine(_model)
+            // A turn that changes nothing and says nothing is no step, so a turn takes only its moves.
+            guard let _found = try? _steps(_here) else {
+                return false
+            }
+            let _outcomes = !moving ? _found : _found.filter {
+                SwiftTLA._isMove(changed: $0.member.snapshot != _here.snapshot, said: !$0.requests.isEmpty)
+            }
+            guard !_outcomes.isEmpty else {
                 return false
             }
             let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
@@ -2755,7 +2702,7 @@ package struct FairCycleSearch {
         #else
         let _build = "release"
         #endif
-        return ("2959be6658f04ff8d08e6257eee1ee2c950ef057b4a80f69f3f45dad73d3f4b5", _build, [])
+        return ("223ccccc42d7c064c0eee3dcdc8465eb02eda86bf5c035000a6c57eec72c0da1", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

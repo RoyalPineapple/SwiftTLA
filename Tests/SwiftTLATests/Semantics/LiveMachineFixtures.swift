@@ -560,3 +560,44 @@ struct CollectorHost {
         pokes = 1
     }
 }
+
+/// A member that counts to 3, then keeps writing 3 back: from there its turn is a stutter, no step, so it keeps its
+/// holder from no input.
+@TLAModel
+struct RepeatCapCounter {
+    private(set) var armed = false
+    private(set) var count = 0
+
+    @Action mutating func arm() {
+        armed = true
+    }
+
+    @Process private static func run() async throws {
+        while try await counting() {}
+    }
+
+    @Step private mutating func counting() throws -> Bool {
+        try #when(armed)
+        if count < 3 {
+            count += 1
+        } else {
+            count = 3
+        }
+        return true
+    }
+}
+
+/// Its holder may be poked again once the member has settled, which breaks `pokedOnce`.
+@TLAModel
+struct RePokeHost {
+    @Owned private(set) var counter = RepeatCapCounter()
+    private(set) var pokes = 0
+
+    @Invariant var pokedOnce: Bool { pokes < 2 }
+
+    @Action mutating func poke() throws {
+        try #when(pokes < 2)
+        counter.arm()
+        pokes += 1
+    }
+}

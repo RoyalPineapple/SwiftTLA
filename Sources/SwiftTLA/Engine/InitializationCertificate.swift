@@ -1643,12 +1643,19 @@ package struct InitializationCertificate {
                 defer {
                 _execution = Snapshot(state: State(initializedBy: _model.initializedBy, admitted: _model.admitted, cursor: _model.cursor, reason: _model.reason, offendingEntry: _model.offendingEntry, offender: _model.offender), _value_pc_6: _at)
             }
-                var _turn = false
+                let _was0 = _model.cursor
+            let _was1 = _model.offender
+            let _was2 = _model.offendingEntry
+            let _was3 = _model.reason
+            var _turn = false
             guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`certify`())
                 }) else {
                 return false
             }
             _at = _turn ? _ControlLocation.location3 : _ControlLocation.location4
+            if case .location3 = _at, _model.cursor == _was0, _model.offender == _was1, _model.offendingEntry == _was2, _model.reason == _was3 {
+                return false
+            }
                 _model._swiftTLAPosition = Self._authoredPosition(_at)
                 return true
             default:
@@ -1703,12 +1710,19 @@ package struct InitializationCertificate {
                     return false
                 }
                 var _at = _ControlLocation.location3
-                var _turn = false
+                let _was0 = _model.cursor
+            let _was1 = _model.offender
+            let _was2 = _model.offendingEntry
+            let _was3 = _model.reason
+            var _turn = false
             guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`certify`())
                 }) else {
                 return false
             }
             _at = _turn ? _ControlLocation.location3 : _ControlLocation.location4
+            if case .location3 = _at, _model.cursor == _was0, _model.offender == _was1, _model.offendingEntry == _was2, _model.reason == _was3 {
+                return false
+            }
                 _model._swiftTLAPosition = Self._authoredPosition(_at)
                 return true
             default:
@@ -1740,10 +1754,6 @@ package struct InitializationCertificate {
             false
         }
         @_documentation(visibility: internal)
-        public func _heldSame(as _other: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            _execution == _other._execution
-        }
-        @_documentation(visibility: internal)
         public mutating func _liveRunHeld(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                           committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                           deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1767,7 +1777,7 @@ package struct InitializationCertificate {
             } catch {
             return false
             }
-            return _heldStep(&_model) {
+            return _heldStep(&_model, moving: true) {
                 try $0._systemInsideSteps(_turn).map {
                     ($0.member, $0.requests)
                 }
@@ -1785,16 +1795,27 @@ package struct InitializationCertificate {
         @_documentation(visibility: internal)
         public static func _heldIsQuiet(_ _model: InitializationCertificate) -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _machine = _heldMachine(_model)
-            for _turn in _heldTurns where (try? _machine._systemInsideSteps(_turn).isEmpty) == false {
+            for _turn in _heldTurns where (try? _machine._systemInsideSteps(_turn).contains {
+                SwiftTLA._isMove(changed: $0.member.snapshot != _machine.snapshot, said: !$0.requests.isEmpty)
+            }) == true {
                 return false
             }
             return true
         }
         private static func _heldStep(
             _ _model: inout InitializationCertificate,
+            moving: SwiftTLA.TLAValue.BooleanLiteralType = false,
             _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
         ) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
+            let _here = _heldMachine(_model)
+            // A turn that changes nothing and says nothing is no step, so a turn takes only its moves.
+            guard let _found = try? _steps(_here) else {
+                return false
+            }
+            let _outcomes = !moving ? _found : _found.filter {
+                SwiftTLA._isMove(changed: $0.member.snapshot != _here.snapshot, said: !$0.requests.isEmpty)
+            }
+            guard !_outcomes.isEmpty else {
                 return false
             }
             let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
@@ -1949,7 +1970,7 @@ package struct InitializationCertificate {
         #else
         let _build = "release"
         #endif
-        return ("eaa90b7d4f825ecf9dad89a1784c9044b715c2a28b4d09d7108f748914ae3204", _build, [])
+        return ("4de6f32c3043ce1a95397b54b8cb4eca350662ac70ef178779e7ff3e72c0de5d", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

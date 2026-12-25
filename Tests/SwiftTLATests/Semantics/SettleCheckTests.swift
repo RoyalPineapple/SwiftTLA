@@ -125,6 +125,16 @@ struct SettleCheckTests {
         #expect(throws: Never.self) { try host.send(.poke) }
     }
 
+    @Test("A member turn that can only write back what it holds keeps its holder from no input")
+    func stutteringMemberLeavesHolderFree() throws {
+        let graph = try ReachabilityGraph(initialMachines: RePokeHost.Machine.initialMachines(), maximumStates: 64)
+        #expect(!graph.safetyViolations.isEmpty)
+        var machine = try RePokeHost.Machine.makeMachine()
+        try machine.send(.poke)
+        // The member settles at 3, so the second poke is taken, as the check allows.
+        try machine.send(.poke)
+    }
+
     @Test("A turn that writes back the values it found is no step, in place or on a copy, so the run ends")
     func sameValueWrites() throws {
         var counter = try CappedCounter.Machine.makeMachine()
