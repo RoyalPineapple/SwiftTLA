@@ -128,6 +128,8 @@ def cases():
            "Semantic probe · composition-shapes · TLC=195 of 195 shapes accepted, each graph the held graph")
     yield ("LinkedCopiesTLCTests/tlcGraphIsTheHeldGraph",
            "Semantic probe · linked-copies-reopen · TLC=the held graph of T_LC_Reopen")
+    yield ("LinkedCopiesTLCTests/tlcGraphIsTheHeldGraph",
+           "Semantic probe · linked-copies-uneven · TLC=the held graph of T_LC_Uneven")
     yield ("ProcessTurnContractTests/formalTransferAfterPending",
            "Semantic probe · process-transfer-after-pending · TLC=completed")
     yield ("ContinuationFamilyTests/configuredContinuations",
