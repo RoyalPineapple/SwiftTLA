@@ -63,6 +63,12 @@ public struct ModelRun<Model: _LinkedComposable> {
     /// The state as the export writes it.
     public var formal: TLAValue { state._linkedFormal }
 
+    /// One variable of the state, by its export name, as the export writes it.
+    public func formal(_ variable: String) -> TLAValue? {
+        guard case .record(let record) = formal else { return nil }
+        return record.value(named: variable)
+    }
+
     /// Every state one step away, with the step's export name: each of `inputs` the model takes, then each turn.
     public func successors(over inputs: [Model._Input]) -> [(step: String, state: Model)] {
         var found: [(step: String, state: Model)] = []

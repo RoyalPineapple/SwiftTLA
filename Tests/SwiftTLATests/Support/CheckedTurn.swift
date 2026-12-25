@@ -41,6 +41,11 @@ struct CheckedTurn {
             identity: CompilationIdentity(value: machine._compilationIdentity))
     }
 
+    init<Model>(model: Model.Type, in file: String) throws {
+        let source = try String(contentsOf: testSourceFile(file), encoding: .utf8)
+        try self.init(source: source, declaration: String(describing: model), file: file)
+    }
+
     init(source: String, declaration: String, file: String = "Model.swift", identity: CompilationIdentity? = nil,
          values: [String: String] = [:]) throws {
         let match = try checkedDeclaration(source: source, declaration: declaration, file: file, values: values)
