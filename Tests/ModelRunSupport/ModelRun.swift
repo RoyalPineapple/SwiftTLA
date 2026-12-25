@@ -19,27 +19,32 @@ public struct ModelRun<Model: _LinkedComposable> {
     /// oldest first. Where several of the model's steps can run, one is taken at random.
     @discardableResult
     public mutating func send(_ input: Model._Input, maximumSteps: Int = 100_000) throws -> [Model._Said] {
-        guard state._apply(input) else { throw Refused(step: Model._linkedName(input)) }
-        var said = taken()
-        var ran = 0
-        while let turn = state._turnList.filter({ turn in
-            var copy = state
-            return copy._take(turn)
-        }).randomElement() {
-            guard ran < maximumSteps else { throw Refused(step: "step \(ran + 1) of at most \(maximumSteps)") }
-            _ = state._take(turn)
-            said += taken()
-            ran += 1
+        // A step that picks (`#oneOf`) takes a random value, as the app's does.
+        try _pickingChoices {
+            guard state._apply(input) else { throw Refused(step: Model._linkedName(input)) }
+            var said = taken()
+            var ran = 0
+            while let turn = state._turnList.filter({ turn in
+                var copy = state
+                return copy._take(turn)
+            }).randomElement() {
+                guard ran < maximumSteps else { throw Refused(step: "step \(ran + 1) of at most \(maximumSteps)") }
+                _ = state._take(turn)
+                said += taken()
+                ran += 1
+            }
+            return said
         }
-        return said
     }
 
     /// Takes the process step that `input` names and returns what it emitted, oldest first.
     @discardableResult
     public mutating func step(_ input: Model._Input) throws -> [Model._Said] {
         let name = Model._linkedName(input)
-        for turn in state._turnList where Model._linkedName(turn) == name && state._take(turn) { return taken() }
-        throw Refused(step: name)
+        return try _pickingChoices {
+            for turn in state._turnList where Model._linkedName(turn) == name && state._take(turn) { return taken() }
+            throw Refused(step: name)
+        }
     }
 
     /// Takes the model's one possible process step again and again until none can run, and returns how many ran.

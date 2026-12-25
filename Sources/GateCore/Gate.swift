@@ -239,7 +239,8 @@ public enum Gate {
         let declarations = order.compactMap { id, record in read[id].map { ($0, record) } }
         let records = order.compactMap { id, record in members[id].map { _ in record } }
         var result = Result(declarations: declarations, memberRecords: records, diagnostics: diagnostics, warnings: warnings)
-        result.mostSends = Dictionary(uniqueKeysWithValues: order.compactMap { id, record in mostSends[id].map { (record.key, $0) } })
+        result.mostSends = Dictionary(order.compactMap { id, record in mostSends[id].map { (record.key, $0) } },
+            uniquingKeysWith: { first, _ in first })
         return result
     }
 }

@@ -208,7 +208,7 @@ extension ModelExpansion {
             """
         // The gate counts what each own step can send on each link from its carried body; the machines read that count.
         let mostSendsKey = "_mostSends_" + (file.split(separator: "/").first.map(String.init) ?? "")
-        let sendsOnLinks = system?.members.contains { $0.isLinked || $0.requiresLink } == true
+        let sendsOnLinks = system.map { $0.members.contains(where: \.isLinked) || !$0.requirements.isEmpty } ?? false
         let mostSends: [DeclSyntax] = sendsOnLinks ? ["""
             @_documentation(visibility: internal)
             public static var _swiftTLAMostSends: [Swift.String: [Swift.String: Swift.Int]] {
