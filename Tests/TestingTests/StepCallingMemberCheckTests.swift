@@ -8,7 +8,7 @@ import Testing
 struct StepCallingMemberCheckTests {
     @Test("The holder whose own step calls its member", arguments: ["desk", "office"])
     func refused(_ which: String) async throws {
-        await withKnownIssue {
+        try await withKnownIssue {
             switch which {
             case "desk": _ = try await #check(StepDesk.self)
             default: _ = try await #check(StepOffice.self)
