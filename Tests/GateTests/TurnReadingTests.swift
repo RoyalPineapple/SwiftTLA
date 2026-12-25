@@ -336,23 +336,21 @@ struct TurnReadingTests {
         #expect(own.writtenFields["finish"] == [])
     }
 
-    @Test("The copy of a step with a raw identifier keeps its backticks")
-    func rawIdentifierCopy() throws {
+    @Test("`Swift.assert` in a model is refused: the model's `assert` is the one the check sees")
+    func qualifiedAssertRefused() throws {
         let source = """
             @TLAModel struct M {
                 private(set) var count = 0
-                @Process private static func run() async throws { try await `my step`() }
-                @Step private mutating func `my step`() {
+                @Process private static func run() async throws { try await step() }
+                @Step private mutating func step() {
                     count = 1
-                    assert(count == 1)
+                    Swift.assert(count == 1)
                 }
             }
             """
         let model = try #require(Parser.parse(source: source).statements.first?.item.as(StructDeclSyntax.self))
-        let checked = Gate.check(declaration: model)
-        let copy = try #require(checked.assertionMethods.first, "\(checked.diagnostics)")
-        #expect(copy.name.text == "`_swiftTLAAsserting_my step`")
-        #expect(!Parser.parse(source: "struct S {\n\(copy.description)\n}").hasError)
+        let messages = Gate.check(declaration: model).diagnostics.map(\.message)
+        #expect(messages.contains { $0.contains("`Swift.assert` is left out of release builds") }, "\(messages)")
     }
 
     /// Reports and the generated Swift both show these names, so each must be an identifier.

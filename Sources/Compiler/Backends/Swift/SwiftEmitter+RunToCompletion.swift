@@ -1,7 +1,6 @@
 import SwiftSyntax
 import SwiftTLA
 import enum SwiftTLACheckedModel.Stmt
-import enum SwiftTLAGateCore.Gate
 
 /// How the generated machine runs each action, and whether it can run its algorithm to the end.
 /// The report is a function of the compiled program. The generated code carries none of it.
@@ -317,12 +316,8 @@ extension SwiftEmitter {
         guard let turn = step.turn, let process = model.surface.authoredStruct?.processes.first, let checked = process.plan,
               checked.turns.indices.contains(turn.index)
         else { throw unsupported("an in-place process turn without a checked plan") }
-        // A turn that asserts runs its asserting copy on the struct, which stops the program at a false assertion: the
-        // check reports that assertion at the state the turn starts from, before any run takes the turn.
-        let call = turnAsserts(.init(process: 0, index: turn.index))
-            ? "SwiftTLA._assertingInPlace(\(String(reflecting: model.typeName + "." + step.method))) { "
-                + "try _model.\(Gate.assertionMethod(checked.turns[turn.index].name))() }"
-            : "_model.`\(step.method)`()"
+        // A false `assert` in the turn stops the program; under a check it is recorded instead.
+        let call = "_model.`\(step.method)`()"
         let paths = checked.turns[turn.index]
         var before = "", stutter = "", standing: String?
         if let check = step.stutter {

@@ -316,10 +316,12 @@ extension LinkedMember {
             let model = value(stored)
             return model._turnList.map { turn in
                 LinkedTurn(name: Model._linkedName(turn), sends: Model._sends(turn)) {
-                    everyPick {
+                    everyPick { () -> LinkedMember.Outcome? in
                         var model = model
-                        guard model._take(turn) else { return nil }
-                        return taken(&model, most: Model._sends(turn))
+                        let (took, failure) = _firstFailedAssert { model._take(turn) }
+                        if let failure { return .failed(failure) }
+                        guard took else { return nil }
+                        return .took(taken(&model, most: Model._sends(turn)))
                     }
                 }
             }
@@ -327,10 +329,12 @@ extension LinkedMember {
         apply = { stored, message in
             let model = value(stored)
             let input = input(message)
-            return everyPick {
+            return everyPick { () -> LinkedMember.Outcome? in
                 var model = model
-                guard model._apply(input) else { return nil }
-                return taken(&model, most: Model._sends(input))
+                let (took, failure) = _firstFailedAssert { model._apply(input) }
+                if let failure { return .failed(failure) }
+                guard took else { return nil }
+                return .took(taken(&model, most: Model._sends(input)))
             }
         }
         sendsOfInput = { Model._sends(input($0)) }

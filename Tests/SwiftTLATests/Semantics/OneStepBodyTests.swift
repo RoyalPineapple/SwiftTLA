@@ -303,15 +303,12 @@ struct OneStepBodyTests {
         #expect(plan.assertionSites.count == assertions)
         #expect(plan.turns.flatMap(\.choiceArms).count == arms)
 
-        // The machine calls the author's method once per turn, and asks the asserting copy first only when it asserts.
+        // The machine calls the author's method once per turn. A turn that asserts runs under the check's record of
+        // its asserts, so a false assertion removes only the path it is on; the invariant asks the same method.
         let generated = try model.nativeMembers().map(\.description).joined().filter { !$0.isWhitespace }
-        #expect(generated.components(separatedBy: "trySwiftTLA._authoredStep($0.`advance`())").count == 2)
-        // The invariant asks each assertion of every path. Before the author's turn runs on a path, the copy runs on
-        // the same choices, so a false assertion removes only that path.
-        let asks = "trySwiftTLA._assertionHolds(0,in:_model,{trySwiftTLA._authoredStep($0._swiftTLAAsserting_advance())})"
-        #expect(generated.components(separatedBy: asks).count == assertions + 1)
-        let copy = "trySwiftTLA._assertionsHold(on:$0,{trySwiftTLA._authoredStep($0._swiftTLAAsserting_advance())})"
-        #expect(generated.components(separatedBy: copy + "trySwiftTLA._authoredStep($0.`advance`())").count == (assertions > 0 ? 2 : 1))
+        #expect(generated.components(separatedBy: "trySwiftTLA._authoredStep($0.`advance`())").count == 2 + assertions)
+        #expect(generated.contains("_forEachAuthoredSuccessor(of:_model,sites:") == (assertions > 0))
+        #expect(!generated.contains("_swiftTLAAsserting"))
         #expect(generated.contains("_assertionHolds") == (assertions > 0))
     }
 

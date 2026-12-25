@@ -33,27 +33,17 @@ struct StepAssertionTests {
         return result
     }
 
-    @Test("Gate finds each assertion a turn reaches, the arms a choice selects and the steps that assert", arguments: [
-        ("QualifiedAssertionModel", 1, 0, ["_swiftTLAAsserting_write"]),
-        ("SelfHelperAssertionModel", 1, 0, ["_swiftTLAAsserting_write", "_swiftTLAAsserting_check"])
-    ] as [(String, Int, Int, [String])])
-    func sites(model: String, assertions: Int, arms: Int, copies: [String]) throws {
+    @Test("Gate finds each assertion a turn reaches and the arms a choice selects", arguments: [
+        ("SelfHelperAssertionModel", 1, 0)
+    ] as [(String, Int, Int)])
+    func sites(model: String, assertions: Int, arms: Int) throws {
         let result = try checked(model)
         let plan = try #require(result.processes.first?.plan)
         #expect(plan.assertionSites.count == assertions)
         #expect(plan.turns.flatMap(\.choiceArms).count == arms)
-        #expect(result.assertionMethods.map(\.name.text) == copies)
     }
 
     #if os(macOS) || os(Linux)
-    @Test("`Swift.assert` is the same primitive as `assert`")
-    func qualifiedAssert() async {
-        await #expect(processExitsWith: .success) {
-            exit(counterexampleStatus({ try QualifiedAssertionModel.Machine.initialMachines() },
-                violating: .__pcal_assert_0, after: [nil]))
-        }
-    }
-
     @Test("An assertion reached through `self.helper()` is checked")
     func selfHelperAssert() async {
         await #expect(processExitsWith: .success) {
@@ -134,13 +124,13 @@ struct StepAssertionTests {
         #expect(messages.contains { $0.contains("The helper `check` calls itself, directly or through another helper") }, "\(messages)")
     }
 
-    @Test("An assertion takes one unlabeled condition", arguments: [
-        ("assert(value == 1)", false),
-        ("Swift.assert(value == 1)", false),
-        ("assert(value == 1, \"message\")", true),
-        ("Swift.assert(value == 1, \"message\")", true)
-    ])
-    func oneArgumentRule(statement: String, refused: Bool) throws {
+    @Test("An assertion takes one unlabeled condition, and a model uses its own `assert`", arguments: [
+        ("assert(value == 1)", nil),
+        ("Swift.assert(value == 1)", "`Swift.assert` is left out of release builds"),
+        ("assert(value == 1, \"message\")", "Write `assert(condition)` with a Boolean condition."),
+        ("Swift.assert(value == 1, \"message\")", "`Swift.assert` is left out of release builds")
+    ] as [(String, String?)])
+    func oneArgumentRule(statement: String, refusal: String?) throws {
         let file = Parser.parse(source: """
             @TLAModel struct Asserting {
                 private(set) var value = 0
@@ -160,8 +150,8 @@ struct StepAssertionTests {
         let context = BasicMacroExpansionContext()
         _ = try MacroExpansionHost.ModelMacro.expansion(of: mark, providingMembersOf: model, conformingTo: [], in: context)
         let messages = context.diagnostics.map(\.message)
-        if refused {
-            #expect(messages.contains("Write `assert(condition)` with a Boolean condition."), "\(messages)")
+        if let refusal {
+            #expect(messages.contains { $0.contains(refusal) }, "\(messages)")
         } else {
             #expect(messages.isEmpty, "\(messages)")
         }

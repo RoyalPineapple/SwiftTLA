@@ -153,7 +153,6 @@ extension Gate {
         package let implicitSteps: [String: FunctionDeclSyntax]
         /// The steps written for service calls, as the machine runs them: they ask the app's gateway on an actor.
         package var serviceSteps: [String: FunctionDeclSyntax] = [:]
-        package let assertionMethods: [FunctionDeclSyntax]
         package let linkedCalls: [String: LinkedAwaitSyntax]
         package let diagnostics: [SwiftDiagnostics.Diagnostic]
         /// Why the body could not be resolved in isolation. The module reader has all the
@@ -170,7 +169,7 @@ extension Gate {
             guard header?.processes.isEmpty == false else { return nil }
             var own = Self(header: try Gate.modelHeader(view), model: nil, claimIndices: [:], processes: processes, receivers: receivers,
                 procedureNames: procedureNames,
-                stepResults: stepResults, implicitSteps: implicitSteps, assertionMethods: assertionMethods, linkedCalls: linkedCalls,
+                stepResults: stepResults, implicitSteps: implicitSteps, linkedCalls: linkedCalls,
                 diagnostics: diagnostics, unresolved: unresolved, undeclared: undeclared)
             own.serviceSteps = serviceSteps
             // Which steps run in place is read from the view's own methods: an action that reaches a member reads as
@@ -192,13 +191,13 @@ extension Gate {
         do { header = try modelHeader(declaration) } catch {
             let issue = SwiftDiagnostics.Diagnostic(node: error.source, message: error)
             return .init(header: nil, model: nil, claimIndices: [:], processes: [],
-                receivers: [:], procedureNames: [], stepResults: [:], implicitSteps: [:], assertionMethods: [], linkedCalls: [:],
+                receivers: [:], procedureNames: [], stepResults: [:], implicitSteps: [:], linkedCalls: [:],
                 diagnostics: [issue], unresolved: [])
         }
         let (issues, _, receivers) = authoring(in: declaration, nestedInModel: nestedInModel)
         guard issues.isEmpty else {
             return .init(header: header, model: nil, claimIndices: [:], processes: [],
-                receivers: receivers, procedureNames: [], stepResults: [:], implicitSteps: [:], assertionMethods: [], linkedCalls: [:],
+                receivers: receivers, procedureNames: [], stepResults: [:], implicitSteps: [:], linkedCalls: [:],
                 diagnostics: issues, unresolved: [])
         }
         let source = declaration.detached
@@ -215,7 +214,7 @@ extension Gate {
         var checked = DeclarationResult(header: header, model: result?.model, claimIndices: result?.claimIndices ?? [:],
             processes: reader.resolvedProcesses, receivers: receivers, procedureNames: reader.procedureNames,
             stepResults: reader.stepResults, implicitSteps: reader.implicitSteps,
-            assertionMethods: reader.assertionMethods, linkedCalls: reader.linkedCalls,
+            linkedCalls: reader.linkedCalls,
             diagnostics: definite, unresolved: unresolved, undeclared: definite)
         checked.serviceSteps = reader.serviceSteps
         // A name only another file declares stops the read here, though the steps' shape is plain. Read that shape.
