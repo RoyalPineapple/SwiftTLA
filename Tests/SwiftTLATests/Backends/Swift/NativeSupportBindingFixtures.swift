@@ -80,15 +80,16 @@ private extension Array where Element: Sendable {
     }
 }
 
-/// Caller overloads above and the private `_NativeMachineOperations` below shadow library support names; the
-/// generated machine must still bind to the library.
+/// The file's own `_NativeMachineOperations` shadows the library's for the generated code in this file. A model may
+/// not declare it itself: an enum with no case is refused.
+private enum _NativeMachineOperations {
+    static func add(_ lhs: Int, _ rhs: Int) throws -> Int { -1 }
+}
+
+/// Caller overloads above and the private `_NativeMachineOperations` shadow library support names; the generated
+/// machine must still bind to the library.
 @TLAModel
 struct NativeSupportBindingModel {
-
-    private enum _NativeMachineOperations {
-        static func add(_ lhs: Int, _ rhs: Int) throws -> Int { -1 }
-    }
-
     private(set) var seed: Int
     private(set) var count: Int
     private(set) var minimum: Int

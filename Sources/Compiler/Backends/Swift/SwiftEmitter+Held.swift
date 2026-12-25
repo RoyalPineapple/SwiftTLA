@@ -85,12 +85,12 @@ extension SwiftEmitter {
     }
 
     /// The cases of `_heldApply` that call the author's action once on the struct, in place: actions whose every
-    /// refusal comes before their first write (`inPlaceSteps`, and `pickingSteps` through `_pickInPlace`) and that ask
+    /// refusal comes before their first write (`inPlaceSteps`, and `pickingSteps` through `_pickInPlace`); an input asks
     /// no service. Each returns true; a refusal is false (`_stepInPlace`). Keyed by the input's case.
     func inPlaceInputs() -> [String: String] {
         let inPlace = model.surface.authoredStruct?.inPlaceSteps ?? []
         let picking = model.surface.authoredStruct?.pickingSteps ?? []
-        guard !inPlace.isEmpty || !picking.isEmpty, model.authoredHeader?.awaitsServices != true else { return [:] }
+        guard !inPlace.isEmpty || !picking.isEmpty else { return [:] }
         return Dictionary(uniqueKeysWithValues: model.api.actions.compactMap { action -> (String, String)? in
             guard let method = authoredMethod(of: action.compiledAction), method.turn == nil,
                   inPlace.contains(method.name) || picking.contains(method.name) else { return nil }
