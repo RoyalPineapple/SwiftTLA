@@ -35,6 +35,14 @@ public enum _LinkedHolding {
         }
     }
 
+    /// Inside a step of a holder that owns this model, a message the model sent on a link the holder gives it is the
+    /// holder's: it joins the holder's step, as if the holder had sent it. False outside such a step.
+    public static func forward(_ sent: Sent) -> Bool {
+        guard let log = _AuthoredEffectLog.current else { return false }
+        log.append(_AuthoredRequest(requester: 0, output: sent.message))
+        return true
+    }
+
     /// Runs `body`, one step written by the author, on `model`: the messages it sent through doors, in order, or nil,
     /// with `model` unchanged, when a `#when` refused it. The step runs on a copy only so that a refusal leaves the
     /// model as it was.

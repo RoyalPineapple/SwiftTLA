@@ -1286,6 +1286,8 @@ extension SwiftBackend {
         let count = LinkedSendCount(links: links.map(\.handle), owned: Dictionary(uniqueKeysWithValues: owned.map { member in
             (member.handle, (type: member.typeName, handler: system.handlers.first { $0.memberHandle == member.handle }
                 .flatMap { methodsByName[$0.method] }))
+        }), given: Dictionary(uniqueKeysWithValues: owned.map { member in
+            (member.handle, member.bindings.map { (label: $0.label, target: $0.target) })
         }), in: host)
         func slots(_ counts: [LinkedSendCount.Count]) -> String {
             "SwiftTLA.LinkSlots([\(counts.map(\.description).joined(separator: ", "))])"
@@ -1361,6 +1363,11 @@ extension SwiftBackend {
                         _swiftTLALinkSaid.append(_message.address.map { .\(asked)(_action, $0) } ?? .\(role)(_action))
                     """)
                 carries += ", asks: { if case .\(asked)(let _action, let _address) = $0 { (_action, _address) } else { nil } }"
+            } else if member.requiresLink {
+                // A link its holder gives it: inside a step of a holder that owns it, the send is the holder's.
+                takes.append("case \(String(reflecting: member.handle)): "
+                    + "if !SwiftTLA._LinkedHolding.forward(_message) { "
+                    + "_swiftTLALinkSaid.append(.\(role)(_message.action(as: \(type).Machine.Action.self))) }")
             } else {
                 takes.append("case \(String(reflecting: member.handle)): "
                     + "_swiftTLALinkSaid.append(.\(role)(_message.action(as: \(type).Machine.Action.self)))")
@@ -1418,6 +1425,20 @@ extension SwiftBackend {
                 """)
             formals.append("case ._answer(let _reply, _): (try? _reply.formalValue) ?? SwiftTLA.TLAValue.tuple([])")
             names.append("case ._answer(let _reply, _): \"_answer_\\(_reply)\"")
+        }
+        // An owned member sends on a link the model gives it under its own name for the link.
+        var aliases: [String: [String]] = [:]
+        for member in owned {
+            for link in member.bindings where link.label != link.target && aliases[link.target]?.contains(link.label) != true {
+                aliases[link.target, default: []].append(link.label)
+            }
+        }
+        takes = takes.map { take in
+            for (target, labels) in aliases where take.hasPrefix("case \(String(reflecting: target)):") {
+                let names = ([target] + labels).map { String(reflecting: $0) }.joined(separator: ", ")
+                return "case \(names):" + take.dropFirst("case \(String(reflecting: target)):".count)
+            }
+            return take
         }
         let record = """
             for _message in _sent {
@@ -1573,6 +1594,24 @@ extension SwiftBackend {
             }
             @_documentation(visibility: internal)
             public static func _linkedInput(_ _action: Machine.Action) -> _Input { ._action(_action) }
+            /// The port of the link `role`, as `_port` numbers what is said on it.
+            @_documentation(visibility: internal)
+            public static func _linkPort(_ _role: Swift.String) -> SwiftTLA.TLAValue.IntegerLiteralType {
+                switch _role {
+                \((links.enumerated().map { "case \(String(reflecting: $0.element.handle)): \($0.offset + 1)" }
+                    + ["default: preconditionFailure(\"No link \\(_role).\")"]).joined(separator: "\n"))
+                }
+            }
+            /// The most one of its actions sends on the link `role`.
+            @_documentation(visibility: internal)
+            public static func _linkMost(_ _role: Swift.String) -> SwiftTLA.TLAValue.IntegerLiteralType {
+                switch _role {
+                \((links.enumerated().map { link in
+                    let counts = own.actions.compactMap { methods[$0] }.map { count.most(in: $0)[link.offset + 1].description }
+                    return "case \(String(reflecting: link.element.handle)): Swift.max(0, \(counts.joined(separator: ", ")))"
+                } + ["default: 0"]).joined(separator: "\n"))
+                }
+            }
             \(awaits.isEmpty ? "" : """
             @_documentation(visibility: internal)
             public static func _linkedAnswered(_ _reply: SwiftTLA.TransitionEffectObservation, to _address: SwiftTLA.LinkedReturnAddress)
@@ -1626,9 +1665,13 @@ extension SwiftBackend {
                         guard SwiftTLA._memberTake(_turn, on: &$0.\(role)) else { throw SwiftTLA._LinkedHolding.Declined() }
                     }
                 """)
-            // Each output of the member's turn goes to the holder's method.
-            let each = count.most(ofOutputOf: member.handle).map { $0.times("SwiftTLA._memberSends(_turn, of: \(type).self)[0]") }
-            let most = handler == nil ? nothing : slots(each)
+            // Each output of the member's turn goes to the holder's method, and what it sends on a link the holder gives
+            // it goes on that link (`_LinkedHolding.forward`).
+            let sent = "SwiftTLA._memberSends(_turn, of: \(type).self)"
+            let each = handler == nil ? count.none : count.most(ofOutputOf: member.handle).map { $0.times("\(sent)[0]") }
+            let given = count.given(to: member.handle) { "\(sent)[\(type)._linkPort(\(String(reflecting: $0)))]" }
+            let total = zip(each, given).map(+)
+            let most = total.allSatisfy { $0 == .known(0) } ? nothing : slots(total)
             sends.append("case .\(role)\(most.contains("_turn") ? "(let _turn)" : ""): \(most)")
             names.append("case .\(role)(let _turn): \"\(member.handle).\\(_turn)\"")
         }
