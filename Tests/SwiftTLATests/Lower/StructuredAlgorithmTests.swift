@@ -1,3 +1,4 @@
+import ModelRunSupport
 import Testing
 @testable import SwiftTLA
 @testable import SwiftTLACompiler
@@ -53,7 +54,7 @@ struct StructuredCarModel {
 struct StructuredAlgorithmTests {
     @Test("record-valued map updates survive the reader, lowering, and generated state")
     func generatedStateRetainsNestedTypedRecordUpdate() throws {
-        var machine = try StructuredCarModel.Machine.makeMachine()
+        var machine = ModelRun(StructuredCarModel())
         let transitionBefore = machine.state
         try machine.step(.open(process: .north))
 

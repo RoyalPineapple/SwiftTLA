@@ -1,4 +1,5 @@
 import SwiftTLACompilerSupport
+import ModelRunSupport
 import Testing
 @testable import SwiftTLAModelExpansion
 @testable import SwiftTLACompiler
@@ -994,10 +995,10 @@ struct CompilerPipelineCanonicalizationTests {
         let repeatedModel = try compiledFixture(CompilerPipelineAlgorithmModel.self, in: "CompilerPipelineModels.swift")
         let compilation = model.program
         let repeated = repeatedModel.program
-        let rendered = try CheckedTurn(machine: CompilerPipelineAlgorithmModel.Machine.self, in: "CompilerPipelineModels.swift").bundle
-        let repeatedRendered = try CheckedTurn(machine: CompilerPipelineAlgorithmModel.Machine.self, in: "CompilerPipelineModels.swift").bundle
+        let rendered = try CheckedTurn(model: CompilerPipelineAlgorithmModel.self, in: "CompilerPipelineModels.swift").bundle
+        let repeatedRendered = try CheckedTurn(model: CompilerPipelineAlgorithmModel.self, in: "CompilerPipelineModels.swift").bundle
         #expect(rendered.tla.contains("increment =="))
-        var machine = try CompilerPipelineAlgorithmModel.Machine.makeMachine()
+        var machine = ModelRun(CompilerPipelineAlgorithmModel())
         let transitionBefore = machine.state
         try machine.step(.increment)
 
@@ -1297,8 +1298,8 @@ struct CompilerPipelineCanonicalizationTests {
         let repeatedModel = try compiledFixture(CompilerPipelineGeneratedModel.self, in: "CompilerPipelineModels.swift")
         let compilation = model.program
         let repeated = repeatedModel.program
-        let rendered = try CheckedTurn(machine: CompilerPipelineGeneratedModel.Machine.self, in: "CompilerPipelineModels.swift").bundle
-        let repeatedRendered = try CheckedTurn(machine: CompilerPipelineGeneratedModel.Machine.self, in: "CompilerPipelineModels.swift").bundle
+        let rendered = try CheckedTurn(model: CompilerPipelineGeneratedModel.self, in: "CompilerPipelineModels.swift").bundle
+        let repeatedRendered = try CheckedTurn(model: CompilerPipelineGeneratedModel.self, in: "CompilerPipelineModels.swift").bundle
         #expect(rendered.tla.contains("increment =="))
 
         #expect(repeated.identity == compilation.identity)
