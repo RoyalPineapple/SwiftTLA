@@ -353,8 +353,7 @@ package struct StructModelSyntax {
     static func serviceAnswers(
         for property: Gate.ServiceProperty, requests: [String: Gate.InPlaceRequest], in model: StructDeclSyntax, access: String
     ) -> String {
-        guard let declared = model.memberBlock.members.lazy.compactMap({ $0.decl.as(ProtocolDeclSyntax.self) })
-            .first(where: { $0.name.text == property.requirement }) else { return "" }
+        guard let declared = property.declared(in: model) else { return "" }
         var witnesses: [String] = []
         // Requests whose reply is drawn from an argument, as the connected gateway is asked them: through a check of
         // the reply. Empty when no request draws its reply from an argument.
@@ -422,6 +421,44 @@ package struct StructModelSyntax {
             }
 
             """
+    }
+
+    /// A model's `@Service` properties: the gateway each asks, what each answers in a check, the `Services` an app's
+    /// gateway conforms to, and the connection to it. Empty for a model without services. A holder of members names
+    /// its members' services too, in its own `Services`.
+    package static func serviceDeclarations(of model: StructDeclSyntax, access: String, holdsMembers: Bool) -> String {
+        var seen: Set<String> = []
+        let serviceNeeds = Gate.ServiceProperty.all(in: model).map(\.requirement).filter { seen.insert($0).inserted }
+        guard !serviceNeeds.isEmpty else { return "" }
+        var source = ""
+        source += """
+            /// The services this model sends requests to: the protocols of its `@Service` properties. The app's gateway
+            /// conforms to it, and Swift refuses a gateway that leaves out a call.
+            \(holdsMembers ? "" : "\(access)typealias Services = \(serviceNeeds.joined(separator: " & ")) & Sendable")
+
+            """
+        // Swift checks each service call in the process against the model's protocol, as it checks a linked call.
+        let requests = (try? Gate.inPlaceRequests(in: model)) ?? [:]
+        let properties = Gate.ServiceProperty.all(in: model)
+        for property in properties {
+            source += "typealias _SwiftTLAService_\(property.name) = \(property.requirement)\n"
+            source += Self.serviceAnswers(for: property, requests: requests[property.name] ?? [:], in: model, access: access)
+        }
+        // Whoever runs the model for an app connects it once, before its first step: each property's requests
+        // answered in place then go to the app's gateway, which conforms to `Services`.
+        source += """
+            /// Connects the model to the app's gateway: each `@Service` property's requests answered in place go to it.
+            \(access)mutating func _swiftTLAConnect(_ gateway: any Services) {
+            \(properties.map { property in
+                // A property with a reply drawn from an argument asks the gateway through the check of that reply.
+                let checks = requests[property.name]?.values.contains { $0.repliesFromArgument != nil } == true
+                return "    _swiftTLAGateway_\(property.name) = "
+                    + (checks ? "_SwiftTLAChecked_\(property.name)(gateway: gateway)" : "gateway")
+            }.joined(separator: "\n"))
+            }
+
+            """
+        return source
     }
 
     var serviceNeeds: [String] {
@@ -648,35 +685,7 @@ package struct StructModelSyntax {
             source += "\(access)enum \(Self.actionTypeName): Hashable, Sendable\(conformance) {\n\(cases.joined(separator: "\n"))\n\(selectors)}\n"
         }
         if !allActions.isEmpty { source += Self.enablednessDeclarations }
-        if !serviceNeeds.isEmpty {
-            source += """
-                /// The services this model sends requests to: the protocols of its `@Service` properties. The app's gateway
-                /// conforms to it, and Swift refuses a gateway that leaves out a call.
-                \(holdsMembers ? "" : "\(access)typealias Services = \(serviceNeeds.joined(separator: " & ")) & Sendable")
-
-                """
-            // Swift checks each service call in the process against the model's protocol, as it checks a linked call.
-            let requests = (try? Gate.inPlaceRequests(in: model)) ?? [:]
-            let properties = Gate.ServiceProperty.all(in: model)
-            for property in properties {
-                source += "typealias _SwiftTLAService_\(property.name) = \(property.requirement)\n"
-                source += Self.serviceAnswers(for: property, requests: requests[property.name] ?? [:], in: model, access: access)
-            }
-            // Whoever runs the model for an app connects it once, before its first step: each property's requests
-            // answered in place then go to the app's gateway, which conforms to `Services`.
-            source += """
-                /// Connects the model to the app's gateway: each `@Service` property's requests answered in place go to it.
-                \(access)mutating func _swiftTLAConnect(_ gateway: any Services) {
-                \(properties.map { property in
-                    // A property with a reply drawn from an argument asks the gateway through the check of that reply.
-                    let checks = requests[property.name]?.values.contains { $0.repliesFromArgument != nil } == true
-                    return "    _swiftTLAGateway_\(property.name) = "
-                        + (checks ? "_SwiftTLAChecked_\(property.name)(gateway: gateway)" : "gateway")
-                }.joined(separator: "\n"))
-                }
-
-                """
-        }
+        source += Self.serviceDeclarations(of: model, access: access, holdsMembers: holdsMembers)
         if let reason = notHoldableReason(typeName: typeName) {
             // A holder names each member's `_SwiftTLAHoldable`, so Swift refuses, at the holder, a member it cannot hold.
             // It has the model's access, or a holder in another module would find the library's public default.

@@ -1,3 +1,6 @@
+import Foundation
+import SwiftParser
+import SwiftSyntax
 import SwiftTLAGateCore
 import Testing
 
@@ -69,6 +72,49 @@ struct InPlaceRequestGateTests {
             """
         let found = Gate.check(source: source, file: "Turns.swift").diagnostics.map(\.message)
         #expect(found.isEmpty, "\(found)")
+    }
+
+    @Test("the library's TurnOrder is read without a declaration in the model, as the library declares it")
+    func libraryTurnOrder() throws {
+        let source = """
+            import SwiftTLA
+            import SwiftTLAMacros
+
+            @TLAModel
+            struct Turns {
+                @Service var order: any TurnOrder
+                private(set) var last = 0
+                @Fair @Action mutating func step() throws {
+                    try #when(last < 3)
+                    let turn = order.next(of: [1, 2])
+                    if turn == 1 && last < 3 { last += turn } else { last += 2 }
+                }
+            }
+            """
+        let found = Gate.check(source: source, file: "Turns.swift").diagnostics.map(\.message)
+        #expect(found.isEmpty, "\(found)")
+        // The gate's copy of the requirement is the library's, word for word.
+        let library = try String(contentsOf: URL(filePath: #filePath).deletingLastPathComponent()
+            .appending(path: "../../Sources/SwiftTLA/Runtime/Links/TurnOrder.swift").standardized, encoding: .utf8)
+        let declared = try #require(Gate.libraryServices["TurnOrder"]).trimmedDescription
+        #expect(library.contains(declared), "\(declared)")
+    }
+
+    @Test("a model's own protocol named TurnOrder is its own, not the library's")
+    func ownTurnOrder() throws {
+        let parsed = Parser.parse(source: """
+            struct Turns {
+                protocol TurnOrder: Sendable { func next(of ready: [Int]) -> Int }
+                @Service var order: any TurnOrder
+            }
+            """)
+        let model = try #require(parsed.statements.first?.item.as(StructDeclSyntax.self))
+        let property = try #require(Gate.ServiceProperty.all(in: model).first)
+        #expect(property.requirement == "TurnOrder")
+        let bare = try #require(Parser.parse(source: "struct Turns { @Service var order: any TurnOrder }")
+            .statements.first?.item.as(StructDeclSyntax.self))
+        let library = try #require(Gate.ServiceProperty.all(in: bare).first)
+        #expect(library.requirement == "SwiftTLA.TurnOrder")
     }
 
     @Test("a reply of a type a check cannot list, with two collections of it, is refused")

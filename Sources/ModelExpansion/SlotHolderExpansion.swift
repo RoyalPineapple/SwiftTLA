@@ -3,6 +3,7 @@ import SwiftSyntax
 import SwiftSyntaxBuilder
 import SwiftTLACompilerSupport
 import enum SwiftTLAGateCore.Gate
+import struct SwiftTLACompiler.StructModelSyntax
 
 /// A model whose members are of its type parameters, `struct Driver<Model: LinkedModel>`, written straight on the
 /// author's struct as the one model protocol (`_LinkedModel`, `_LinkedComposable`): no machine and no second state
@@ -32,6 +33,8 @@ struct SlotHolder {
     let processes: [[String]]
     /// The members whose turns the model runs itself (`Gate.drivenMembers`); the library runs the others'.
     let driven: Set<String>
+    /// The `@Service` properties' gateways and what they answer in a check (`StructModelSyntax.serviceDeclarations`).
+    let services: String
     /// Every step of every loop, numbered across the processes: `_Turn.own`'s value.
     var steps: [String] { processes.flatMap { $0 } }
 
@@ -67,6 +70,7 @@ struct SlotHolder {
                 guard let type = binding.typeAnnotation?.type.trimmedDescription else {
                     throw refuse(binding, "Give `\(name)` its type.")
                 }
+                if attribute("Service", on: variable.attributes) { continue }
                 if attribute("Owned", on: variable.attributes) {
                     guard slots.contains(type), binding.initializer == nil else {
                         throw refuse(binding, "`\(name)` is a member of a type parameter, `@Owned private(set) var \(name): \(slots[0])`.")
@@ -119,6 +123,8 @@ struct SlotHolder {
         self.actions = actions
         self.processes = processes
         driven = Gate.drivenMembers(of: model).intersection(members.map(\.name))
+        // A slot holder's `Services` are its own: a member of a type parameter asks for nothing yet.
+        services = StructModelSyntax.serviceDeclarations(of: model, access: "", holdsMembers: false)
     }
 
     /// The slot type of `type` when it is a slot's input, `Model._Input`: its key and formal value are the member's.
@@ -231,6 +237,7 @@ struct SlotHolder {
             """
         let source = """
             \(initializer)
+            \(services)
             \(processes.indices.compactMap(at).map { "/// The step its loop takes next.\nprivate var \($0) = 0" }.joined(separator: "\n"))
             \(stepOverloads.joined(separator: "\n"))
             \(takeOutputs.joined(separator: "\n"))

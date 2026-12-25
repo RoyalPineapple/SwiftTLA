@@ -6,7 +6,7 @@ extension Gate {
     package struct ServiceProperty: Sendable {
         package let name: String
         /// The protocol, as the model names it: `PaymentProcessor`.
-        package let requirement: String
+        package private(set) var requirement: String
         /// `@Service @Fair`: every call is answered. Without it a call may never be.
         package let fair: Bool
 
@@ -23,8 +23,26 @@ extension Gate {
             fair = variable.attributes.has(Vocabulary.fair)
         }
 
+        /// A protocol the model doesn't declare but the library does is the library's, spelled `SwiftTLA.TurnOrder`, so
+        /// Swift refuses an author's own type of that name where the generated code asks for the library's.
         package static func all(in model: StructDeclSyntax) -> [ServiceProperty] {
-            model.memberBlock.members.compactMap { $0.decl.as(VariableDeclSyntax.self).flatMap(ServiceProperty.init) }
+            let declared = Set(model.memberBlock.members.compactMap { $0.decl.as(ProtocolDeclSyntax.self)?.name.text })
+            return model.memberBlock.members.compactMap { $0.decl.as(VariableDeclSyntax.self).flatMap(ServiceProperty.init) }
+                .map { property in
+                    guard !declared.contains(property.requirement), libraryServices[property.requirement] != nil else {
+                        return property
+                    }
+                    var library = property
+                    library.requirement = "SwiftTLA." + property.requirement
+                    return library
+                }
+        }
+
+        /// The protocol the property names: the model's own, or the library's.
+        package func declared(in model: StructDeclSyntax) -> ProtocolDeclSyntax? {
+            if requirement.hasPrefix("SwiftTLA.") { return libraryServices[String(requirement.dropFirst("SwiftTLA.".count))] }
+            return model.memberBlock.members.lazy.compactMap { $0.decl.as(ProtocolDeclSyntax.self) }
+                .first { $0.name.text == requirement } ?? libraryServices[requirement]
         }
     }
 
@@ -62,8 +80,7 @@ extension Gate {
             }
             // A holder's own requests answered in place run in its own steps, like its members'. One awaited by a
             // process would need the holder's machine to wait, which it cannot yet.
-            if holdsMembers, model.memberBlock.members.lazy.compactMap({ $0.decl.as(ProtocolDeclSyntax.self) })
-                .first(where: { $0.name.text == property.requirement })?.memberBlock.members.contains(where: {
+            if holdsMembers, property.declared(in: model)?.memberBlock.members.contains(where: {
                     $0.decl.as(FunctionDeclSyntax.self)?.signature.effectSpecifiers?.asyncSpecifier != nil
                 }) != false {
                 throw HeaderError(message: "A model that holds members can't await a service yet. Answer its requests "
@@ -71,8 +88,7 @@ extension Gate {
                     source: mark)
             }
             names.insert(property.name)
-            if property.fair, let declared = model.memberBlock.members.lazy.compactMap({ $0.decl.as(ProtocolDeclSyntax.self) })
-                .first(where: { $0.name.text == property.requirement }),
+            if property.fair, let declared = property.declared(in: model),
                !declared.memberBlock.members.contains(where: {
                    $0.decl.as(FunctionDeclSyntax.self)?.signature.effectSpecifiers?.asyncSpecifier != nil
                }) {
@@ -188,12 +204,9 @@ extension Gate {
     package static func inPlaceRequests(in model: StructDeclSyntax) throws(HeaderError) -> [String: [String: InPlaceRequest]] {
         let properties = ServiceProperty.all(in: model)
         guard !properties.isEmpty else { return [:] }
-        let protocols = Dictionary(model.memberBlock.members.compactMap { $0.decl.as(ProtocolDeclSyntax.self) }.map {
-            ($0.name.text, $0)
-        }, uniquingKeysWith: { first, _ in first })
         var requests: [String: [String: InPlaceRequest]] = [:]
         for property in properties {
-            guard let declared = protocols[property.requirement] else { continue }
+            guard let declared = property.declared(in: model) else { continue }
             let functions = declared.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }
             for requirement in functions where requirement.signature.effectSpecifiers?.asyncSpecifier == nil {
                 let name = requirement.name.text
@@ -241,7 +254,7 @@ extension Gate {
         }
         // A model's requests are answered all in place or all by await: an app runs the two on different paths, and
         // the in-place one does not yet carry the replies a process waits for.
-        if !requests.isEmpty, let awaited = properties.lazy.compactMap({ protocols[$0.requirement] })
+        if !requests.isEmpty, let awaited = properties.lazy.compactMap({ $0.declared(in: model) })
             .flatMap({ $0.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) } })
             .first(where: { $0.signature.effectSpecifiers?.asyncSpecifier != nil }) {
             throw HeaderError(message: "A model's services answer every request inside the step that asks it, or every "
@@ -276,11 +289,9 @@ extension Gate {
     /// Whether every request the model's services take is answered in place: the model has services, and none of their
     /// requirements is `async`. An app runs such a model on its own struct, with the gateway connected to it.
     package static func answersEveryRequestInPlace(_ model: StructDeclSyntax) -> Bool {
-        let needed = Set(ServiceProperty.all(in: model).map(\.requirement))
-        guard !needed.isEmpty else { return false }
-        return model.memberBlock.members.compactMap { $0.decl.as(ProtocolDeclSyntax.self) }
-            .filter { needed.contains($0.name.text) }
-            .flatMap { $0.memberBlock.members }
+        let properties = ServiceProperty.all(in: model)
+        guard !properties.isEmpty else { return false }
+        return properties.compactMap { $0.declared(in: model) }.flatMap { $0.memberBlock.members }
             .allSatisfy { $0.decl.as(FunctionDeclSyntax.self)?.signature.effectSpecifiers?.asyncSpecifier == nil }
     }
 
@@ -288,9 +299,6 @@ extension Gate {
     package static func serviceCalls(in model: StructDeclSyntax) throws(HeaderError) -> [SyntaxIdentifier: ServiceCall] {
         let properties = Dictionary(ServiceProperty.all(in: model).map { ($0.name, $0) }, uniquingKeysWith: { first, _ in first })
         guard !properties.isEmpty else { return [:] }
-        let protocols = Dictionary(model.memberBlock.members.compactMap { $0.decl.as(ProtocolDeclSyntax.self) }.map {
-            ($0.name.text, $0)
-        }, uniquingKeysWith: { first, _ in first })
         var calls: [SyntaxIdentifier: ServiceCall] = [:]
         var count = 0
         var formal: [String: Int] = [:]
@@ -299,7 +307,7 @@ extension Gate {
                   function.signature.effectSpecifiers?.asyncSpecifier != nil else { continue }
             for awaited in AwaitedCalls(in: body).linked {
                 guard let receiver = awaited.receiver, let property = properties[receiver.text] else { continue }
-                guard let declared = protocols[property.requirement] else {
+                guard let declared = property.declared(in: model) else {
                     throw HeaderError(message: "Declare `protocol \(property.requirement)` inside the model, so the gate can read "
                         + "what the service can reply.", source: awaited.call)
                 }
