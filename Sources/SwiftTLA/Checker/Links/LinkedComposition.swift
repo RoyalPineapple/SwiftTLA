@@ -311,6 +311,13 @@ struct LinkedComposition {
         for (box, queue) in state.queues.enumerated() {
             // An even mailbox is an inbox, whose messages are the receiver's actions.
             guard let front = queue.first, box % 2 == 1 || !busy.contains(front.receiver) else { continue }
+            // An answer to a removed copy leaves the outbox for no one.
+            if let answer = front.input.base as? LinkedAnswer, answer.retired {
+                var next = state
+                next.queues[box].removeFirst()
+                result.append((label(path(of: box / 2 + 1), "drop"), next))
+                continue
+            }
             let receiver = member(front.receiver)
             guard roomy(state, member: front.receiver, sends: receiver.sendsOfInput(front.input), popping: box)
             else { continue }
@@ -361,11 +368,16 @@ struct LinkedComposition {
                 // The copy leaves with its mailboxes. Inserted again in this step, it starts fresh (`startCopies`).
                 guard let copy = copies.number(address), copy < next.values.count,
                       next.values[copy] != LinkedCopyNumbering.absent else { continue }
-                next.values[copy] = LinkedCopyNumbering.absent
-                let inbox = LinkedBox.inbox(of: copy).index
-                next.queues[inbox] = []
-                next.queues[inbox + 1] = []
-                toCopies[inbox] = nil
+                let span = copies.spans[copy] ?? 1
+                retireCalls(of: copy ..< copy + span, in: &next)
+                // With the members it links, and theirs.
+                for gone in copy ..< copy + span {
+                    next.values[gone] = LinkedCopyNumbering.absent
+                    let inbox = LinkedBox.inbox(of: gone).index
+                    next.queues[inbox] = []
+                    next.queues[inbox + 1] = []
+                    toCopies[inbox] = nil
+                }
                 continue
             }
             // A copy the step inserted starts before the step's first send to it.
@@ -392,6 +404,23 @@ struct LinkedComposition {
             guard linkAdmits(before: before, after: before + sent, capacity: capacity(of: inbox)) else { return nil }
         }
         return next
+    }
+
+    /// Marks retired every call that the members `gone` (a removed copy and the members it links) await, in every
+    /// mailbox: a request still waiting, and an answer on its way back. The export retires them the same way.
+    private func retireCalls(of gone: Range<Int>, in state: inout LinkedState) {
+        for box in state.queues.indices where !gone.contains(box / 2 + 1) {
+            for (index, message) in state.queues[box].enumerated() {
+                if var request = message.input.base as? LinkedRequest, gone.contains(request.caller), !request.retired {
+                    request.retired = true
+                    state.queues[box][index] = LinkedMessage(to: message.receiver, request)
+                } else if var answer = message.input.base as? LinkedAnswer, gone.contains(message.receiver),
+                          !answer.retired {
+                    answer.retired = true
+                    state.queues[box][index] = LinkedMessage(to: message.receiver, answer)
+                }
+            }
+        }
     }
 
     // MARK: Search
@@ -439,8 +468,11 @@ struct LinkedComposition {
             .tuple(state.queues[box.index].map { self.member($0.receiver).inputFormal($0.input) })
         }
         var result = own.fields
-        for (child, linked) in members.enumerated() where linked.holder == member {
-            guard let role = linked.role else { continue }
+        // The members it links: declared ones, and, for a copy, those its copy links. A copy itself is written by its
+        // family below.
+        for child in 0 ..< members.count + copies.members.count where self.member(child).holder == member {
+            let linked = self.member(child)
+            guard let role = linked.role, !copies.isCopy(child) else { continue }
             Self.insert([
                 .init(role, .record(TLARecord(fields(of: child, in: state)))),
                 .init(role + "_inbox", queue(.inbox(of: child))),

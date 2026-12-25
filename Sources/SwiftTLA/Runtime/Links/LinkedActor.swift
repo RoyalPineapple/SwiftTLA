@@ -388,7 +388,7 @@ public final actor LinkedActor<Model: _LinkedModel> {
         }
         return system.publishing.withLock { published in
             guard hasRoom(most, popping: nil) else { return false }
-            guard model._take(turn) else { return false }
+            guard copies.isEmpty ? model._take(turn) : roomed({ $0._take(turn) }) == true else { return false }
             published &+= 1
             var puts: Puts = []
             let number = Observing.observed ? system.numbering.add(1) &+ 1 : 0
@@ -424,7 +424,12 @@ public final actor LinkedActor<Model: _LinkedModel> {
         }
         let taken = system.publishing.withLock { published -> Bool? in
             guard hasRoom(most, popping: inbox.id) else { return false }
-            guard model._apply(message) else { return nil }
+            if copies.isEmpty {
+                guard model._apply(message) else { return nil }
+            } else {
+                guard let applied = roomed({ $0._apply(message) }) else { return false }
+                guard applied else { return nil }
+            }
             published &+= 1
             var puts: Puts = []
             let number = Observing.observed ? system.numbering.add(1) &+ 1 : 0
@@ -519,6 +524,14 @@ public final actor LinkedActor<Model: _LinkedModel> {
             }
         }
         for link in copies { link.start(model, &woken) }
+    }
+
+    /// Runs a step of a holder of copies, where a send to a copy reads room in its inbox (`LinkCopyRoom`). Nil: a send
+    /// found no room, so the step waits.
+    @usableFromInline mutating func roomed(_ step: (inout Model) -> Bool) -> Bool? {
+        let room = LinkCopyRoom(copies.map(\.room), holder: waker)
+        let taken = LinkCopyRoom.$current.withValue(room) { step(&model) }
+        return taken || !room.waited.withLock({ $0 }) ? taken : nil
     }
 
     /// Whether every link has room for the most the step may send there, counting what it may send on earlier links
