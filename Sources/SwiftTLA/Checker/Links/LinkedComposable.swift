@@ -253,8 +253,12 @@ public struct _LinkWiring<Holder: _LinkedComposable> {
         })
     }
 
-    /// Owned copies of a model the composer can read: the holder lists each copy's turns itself.
-    public mutating func owned<Member: _LinkedComposable>(_: [MemberID<Member>: Member], role _: String) {}
+    /// Owned copies of a model the composer can read: the holder lists each copy's turns itself, and sends what a copy
+    /// sends on a link the holder gives it (`_LinkedHolding.forward`). An answer a copy's process awaits on such a link
+    /// has no way back to the copy yet: such a holder is not composed.
+    public mutating func owned<Member: _LinkedComposable>(_: [MemberID<Member>: Member], role: String) {
+        if !Member._linkedAwaitSites.isEmpty { unread.append(role) }
+    }
 
     /// An `@Owned` member the composer cannot read yet.
     public mutating func owned<Member>(_: Member, role: String, access _: @escaping (inout Holder, (inout Member) -> Void) -> Void) {

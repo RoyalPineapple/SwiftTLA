@@ -33,27 +33,29 @@ struct OneModelProtocolTests {
         .init(WL_OC_PON._SwiftTLASystem.self, "WL_OC_PON", { WL_OC_PON() }, copies: ["p.ms": 2], inPlace: true, sibling: "WL_OC_PNN"),
         // Copies given their holder's link (`M(svc: \Self.$svc)`) beside it: what a copy sends on the link is the
         // holder's send (`_LinkedHolding.forward`). The gate refuses their export (copies that hold members), so TLC
-        // has no graph of them: each count is by hand (`OwnedShape.counts`). A copy that also owns a Bell
+        // has no graph of them: each count is by hand (`OwnedShape.counts`), from a model of the export's rules
+        // (copies-new-path/handcount-shapes.py in the project files) that gives TLC's counts for every T, WO and WL
+        // shape of O1 (NNS to POA) and of OC (NNN, PNN). A copy that also owns a Bell
         // (NOS, POS, POA) has, without the Bell's fields, the graph of the same shape with copies without it (`like`):
         // the Bell rings inside the copy's own action and says `rang` to the copy inside that step.
-        .init(T_OC_NNS._SwiftTLASystem.self, "T_OC_NNS", { T_OC_NNS() }, copies: ["ms": 2], inPlace: true),
-        .init(WO_OC_NNS._SwiftTLASystem.self, "WO_OC_NNS", { WO_OC_NNS() }, copies: ["p.ms": 2], inPlace: true),
-        .init(WL_OC_NNS._SwiftTLASystem.self, "WL_OC_NNS", { WL_OC_NNS() }, copies: ["p.ms": 2], inPlace: true),
-        .init(T_OC_PNS._SwiftTLASystem.self, "T_OC_PNS", { T_OC_PNS() }, copies: ["ms": 2], inPlace: true),
-        .init(WO_OC_PNS._SwiftTLASystem.self, "WO_OC_PNS", { WO_OC_PNS() }, copies: ["p.ms": 2], inPlace: true),
-        .init(WL_OC_PNS._SwiftTLASystem.self, "WL_OC_PNS", { WL_OC_PNS() }, copies: ["p.ms": 2], inPlace: true),
-        .init(T_OC_PNA._SwiftTLASystem.self, "T_OC_PNA", { T_OC_PNA() }, copies: ["ms": 2], inPlace: true),
-        .init(WO_OC_PNA._SwiftTLASystem.self, "WO_OC_PNA", { WO_OC_PNA() }, copies: ["p.ms": 2], inPlace: true),
-        .init(WL_OC_PNA._SwiftTLASystem.self, "WL_OC_PNA", { WL_OC_PNA() }, copies: ["p.ms": 2], inPlace: true),
-        .init(T_OC_NOS._SwiftTLASystem.self, "T_OC_NOS", { T_OC_NOS() }, copies: ["ms": 2], inPlace: true, like: "T_OC_NNS"),
-        .init(WO_OC_NOS._SwiftTLASystem.self, "WO_OC_NOS", { WO_OC_NOS() }, copies: ["p.ms": 2], inPlace: true, like: "WO_OC_NNS"),
-        .init(WL_OC_NOS._SwiftTLASystem.self, "WL_OC_NOS", { WL_OC_NOS() }, copies: ["p.ms": 2], inPlace: true, like: "WL_OC_NNS"),
-        .init(T_OC_POS._SwiftTLASystem.self, "T_OC_POS", { T_OC_POS() }, copies: ["ms": 2], inPlace: true, like: "T_OC_PNS"),
-        .init(WO_OC_POS._SwiftTLASystem.self, "WO_OC_POS", { WO_OC_POS() }, copies: ["p.ms": 2], inPlace: true, like: "WO_OC_PNS"),
-        .init(WL_OC_POS._SwiftTLASystem.self, "WL_OC_POS", { WL_OC_POS() }, copies: ["p.ms": 2], inPlace: true, like: "WL_OC_PNS"),
-        .init(T_OC_POA._SwiftTLASystem.self, "T_OC_POA", { T_OC_POA() }, copies: ["ms": 2], inPlace: true, like: "T_OC_PNA"),
-        .init(WO_OC_POA._SwiftTLASystem.self, "WO_OC_POA", { WO_OC_POA() }, copies: ["p.ms": 2], inPlace: true, like: "WO_OC_PNA"),
-        .init(WL_OC_POA._SwiftTLASystem.self, "WL_OC_POA", { WL_OC_POA() }, copies: ["p.ms": 2], inPlace: true, like: "WL_OC_PNA"),
+        .init(T_OC_NNS._SwiftTLASystem.self, "T_OC_NNS", { T_OC_NNS() }, copies: ["ms": 2], inPlace: true, counts: (11, 13)),
+        .init(WO_OC_NNS._SwiftTLASystem.self, "WO_OC_NNS", { WO_OC_NNS() }, copies: ["p.ms": 2], inPlace: true, counts: (11, 13)),
+        .init(WL_OC_NNS._SwiftTLASystem.self, "WL_OC_NNS", { WL_OC_NNS() }, copies: ["p.ms": 2], inPlace: true, counts: (35, 58)),
+        .init(T_OC_PNS._SwiftTLASystem.self, "T_OC_PNS", { T_OC_PNS() }, copies: ["ms": 2], inPlace: true, counts: (25, 37)),
+        .init(WO_OC_PNS._SwiftTLASystem.self, "WO_OC_PNS", { WO_OC_PNS() }, copies: ["p.ms": 2], inPlace: true, counts: (25, 37)),
+        .init(WL_OC_PNS._SwiftTLASystem.self, "WL_OC_PNS", { WL_OC_PNS() }, copies: ["p.ms": 2], inPlace: true, counts: (67, 131)),
+        .init(T_OC_PNA._SwiftTLASystem.self, "T_OC_PNA", { T_OC_PNA() }, copies: ["ms": 2], inPlace: true, counts: (33, 46)),
+        .init(WO_OC_PNA._SwiftTLASystem.self, "WO_OC_PNA", { WO_OC_PNA() }, copies: ["p.ms": 2], inPlace: true, counts: (33, 46)),
+        .init(WL_OC_PNA._SwiftTLASystem.self, "WL_OC_PNA", { WL_OC_PNA() }, copies: ["p.ms": 2], inPlace: true, counts: (59, 95)),
+        .init(T_OC_NOS._SwiftTLASystem.self, "T_OC_NOS", { T_OC_NOS() }, copies: ["ms": 2], inPlace: true, counts: (11, 13), like: "T_OC_NNS"),
+        .init(WO_OC_NOS._SwiftTLASystem.self, "WO_OC_NOS", { WO_OC_NOS() }, copies: ["p.ms": 2], inPlace: true, counts: (11, 13), like: "WO_OC_NNS"),
+        .init(WL_OC_NOS._SwiftTLASystem.self, "WL_OC_NOS", { WL_OC_NOS() }, copies: ["p.ms": 2], inPlace: true, counts: (35, 58), like: "WL_OC_NNS"),
+        .init(T_OC_POS._SwiftTLASystem.self, "T_OC_POS", { T_OC_POS() }, copies: ["ms": 2], inPlace: true, counts: (25, 37), like: "T_OC_PNS"),
+        .init(WO_OC_POS._SwiftTLASystem.self, "WO_OC_POS", { WO_OC_POS() }, copies: ["p.ms": 2], inPlace: true, counts: (25, 37), like: "WO_OC_PNS"),
+        .init(WL_OC_POS._SwiftTLASystem.self, "WL_OC_POS", { WL_OC_POS() }, copies: ["p.ms": 2], inPlace: true, counts: (67, 131), like: "WL_OC_PNS"),
+        .init(T_OC_POA._SwiftTLASystem.self, "T_OC_POA", { T_OC_POA() }, copies: ["ms": 2], inPlace: true, counts: (33, 46), like: "T_OC_PNA"),
+        .init(WO_OC_POA._SwiftTLASystem.self, "WO_OC_POA", { WO_OC_POA() }, copies: ["p.ms": 2], inPlace: true, counts: (33, 46), like: "WO_OC_PNA"),
+        .init(WL_OC_POA._SwiftTLASystem.self, "WL_OC_POA", { WL_OC_POA() }, copies: ["p.ms": 2], inPlace: true, counts: (59, 95), like: "WL_OC_PNA"),
         // Holders of one linked member. Not yet: a member that holds an owned member and a given link (NOS, POS,
         // POA), or that awaits its given link's answer (PNA, PLA).
         .init(T_L1_NNN._SwiftTLASystem.self, "T_L1_NNN"),
