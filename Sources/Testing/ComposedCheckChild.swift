@@ -27,7 +27,7 @@ func composedReport(_ check: LinkedCheck, model: String, maximumStates: Int) thr
     var claims: [String: CheckReport.ClaimResult] = [:]
     let finished: Bool
     let outcome: CheckReport.Outcome
-    switch check.verdict {
+    switch check.ending {
     case .holds:
         finished = true
         // A temporal claim the run did not judge keeps the check from holding.
@@ -35,15 +35,15 @@ func composedReport(_ check: LinkedCheck, model: String, maximumStates: Int) thr
     case .broken:
         finished = false
         outcome = .violated(swiftName(check.broken.sorted().first ?? "?"))
-    case .deadlock:
+    case .stopped:
         finished = false
         outcome = .stopped
-    case .undecided:
+    case .stateLimit:
         finished = false
         outcome = .stateLimitReached
-    case .noInitialStates:
+    case .assumptionFails:
         throw ComposedCheckUnavailable(reason: "an @Assumption of \(model) does not hold of its start")
-    default:
+    case .checkerBug:
         throw ComposedCheckUnavailable(reason: "the composed Checker contradicted itself on \(model)")
     }
     for claim in check.claims where claim.kind != .constraint && claim.kind != .actionConstraint && claim.kind != .assumption {

@@ -7,7 +7,23 @@
 /// what the composer can answer today: invariants, `@Reachable` claims over a finished search, constraints, action
 /// constraints, assumptions and stops. A temporal claim is left undecided (`temporalNotJudged`).
 package struct LinkedCheck {
-    package typealias Verdict = Checker.Machine.Output
+    typealias Verdict = Checker.Machine.Output
+
+    /// How a check ended, in the words of its report.
+    package enum Ending: Equatable, Sendable {
+        /// The search finished, and nothing it judges failed.
+        case holds
+        /// An invariant broke (`broken` names it).
+        case broken
+        /// A process has not finished and no step can run.
+        case stopped
+        /// The search reached its state limit.
+        case stateLimit
+        /// An `@Assumption` fails at the start.
+        case assumptionFails
+        /// The Checker contradicted itself.
+        case checkerBug
+    }
 
     let composition: LinkedComposition
     /// The admitted states, numbered from 1 in the order the Checker admitted them.
@@ -16,7 +32,19 @@ package struct LinkedCheck {
 
     /// How the Checker ended: `.holds`, `.broken`, `.deadlock`, `.undecided` (the state limit), or `.noInitialStates`
     /// when an `@Assumption` fails at the start.
-    package private(set) var verdict: Verdict?
+    private(set) var verdict: Verdict?
+
+    /// How the check ended.
+    package var ending: Ending {
+        switch verdict {
+        case .holds: .holds
+        case .broken: .broken
+        case .deadlock: .stopped
+        case .undecided: .stateLimit
+        case .noInitialStates: .assumptionFails
+        default: .checkerBug
+        }
+    }
     package private(set) var starts: Set<Int> = []
     package private(set) var edges: [(from: Int, to: Int)] = []
     /// The states of the finding's trace, numbered as `states` numbers them; for a broken claim, the arrival that
@@ -111,7 +139,7 @@ package struct LinkedCheck {
     }
 
     /// Every step the composer finds from the state, in its order: turns, inputs from outside, deliveries.
-    package func steps(of state: Int) -> [(step: String, to: LinkedState)] {
+    func steps(of state: Int) -> [(step: String, to: LinkedState)] {
         var refused: [Int] = []
         return composition.successors(of: states[state - 1], refused: &refused)
     }
@@ -147,7 +175,7 @@ package struct LinkedCheck {
     }
 
     /// The state, as the export writes it.
-    package func formal(_ state: Int) -> TLARecord { composition.formal(states[state - 1]) }
+    func formal(_ state: Int) -> TLARecord { composition.formal(states[state - 1]) }
 
     package var stateCount: Int { states.count }
     package var edgeCount: Int { edges.count }
