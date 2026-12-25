@@ -1,5 +1,6 @@
 import enum SwiftTLACheckedModel.LinkedWire
 import struct SwiftTLACheckedModel.Model
+import enum SwiftTLAGateCore.Gate
 import SwiftSyntax
 import SwiftTLA
 import SwiftTLACompilerSupport
@@ -35,7 +36,7 @@ extension SwiftBackend {
         let calls = own?.calledOperations ?? [:]
         let inPlace = own?.surface.authoredStruct?.inPlaceSteps ?? []
         let source = try systemSource(system, host: host.name, sites: sites, queries: queries, calls: calls, inPlace: inPlace)
-            + linkedModelSource(system, host: host.name.text, inPlace: inPlace)
+            + linkedModelSource(system, host: host, inPlace: inPlace)
             + linkedHolderSource(system, host: host, own: own)
         guard let own else { return try nativeDeclarations(source) }
         guard own.isSystemMember else {
@@ -912,10 +913,12 @@ extension SwiftBackend {
     /// inside steps, what it says is its own `@Outputs` enum. A step runs in place where `inPlaceStepSource` has a case
     /// for it, and through `_OwnedHolding` otherwise. A model of owned members sends on no link of its own: everything it
     /// says leaves by link 0, to its holder (`_OwnedHolding.sends`).
-    static func linkedModelSource(_ system: WiredSystemSyntax.System, host: String, inPlace: Set<String>) -> String {
+    static func linkedModelSource(_ system: WiredSystemSyntax.System, host: StructDeclSyntax, inPlace: Set<String>) -> String {
         guard system.holdsOnlyOwned else { return "" }
+        let answers = ownedHolderAnswers(
+            of: host, own: system.own?.view, members: system.members.map { ($0.handle, $0.typeName) })
         let holding = "SwiftTLA._OwnedHolding<\(systemSpecificationName)>"
-        let cases = inPlaceStepSource(system, host: host, inPlace: inPlace)
+        let cases = inPlaceStepSource(system, host: host.name.text, inPlace: inPlace)
         // Without an `@Outputs` enum, `_Said` has no value, and the body of a function taking one is empty.
         let says = saysOwnOutputs(system)
         let said = says ? """
@@ -980,6 +983,7 @@ extension SwiftBackend {
                 if let _ran { return _ran }
             """
         return """
+            \(answers.joined(separator: "\n"))
             @_documentation(visibility: internal)
             public typealias _Input = Machine.Action
             @_documentation(visibility: internal)
@@ -1187,7 +1191,11 @@ extension SwiftBackend {
             public static func _linkedOutput(_ _said: _Said) -> Swift.Never? { nil }
             public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {}
             """
+        let ownStorage = Gate.NativeStorage(own.view, checked: Gate.check(declaration: own.view))
+        // A holder of linked members has no process of its own: its members' values are the composer's, not its key's.
+        let answers = authorAnswers(of: host, positions: [], keyFields: ownStorage.state + ownStorage.settings)
         return """
+            \(answers.joined(separator: "\n"))
             @_documentation(visibility: internal)
             public enum _Input: Sendable {
                 case _action(Machine.Action)
@@ -1228,8 +1236,6 @@ extension SwiftBackend {
                 \(record)
                 return true
             }
-            @_documentation(visibility: internal)
-            public var _linkedKey: Swift.AnyHashable { Swift.AnyHashable(OwnMachine._heldMachine(self).snapshot) }
             @_documentation(visibility: internal)
             public var _linkedFormal: SwiftTLA.TLAValue {
                 let _machine = OwnMachine._heldMachine(self)

@@ -747,6 +747,10 @@ extension ModelExpansion {
             "case \(turn.offset + 1): \(String(reflecting: turn.element.name.tla ?? turn.element.name.unescapedSwift))"
         }
         let says = declaresOutputs(model)
+        let storage = model.as(StructDeclSyntax.self).map { Gate.NativeStorage($0, checked: checked) }
+        let answers = SwiftBackend.authorAnswers(
+            of: model, positions: storage?.positions.map { ($0.storage, $0.family != nil) } ?? [],
+            keyFields: (storage?.state ?? []) + (storage?.settings ?? []))
         let said = says ? """
             public var _said: [_Said] {
                 get { _swiftTLAOutputs._said }
@@ -795,7 +799,6 @@ extension ModelExpansion {
             }
             """,
             // What the checker reads to compose the model (`_LinkedComposable`).
-            "public var _linkedKey: Swift.AnyHashable { Swift.AnyHashable(Machine._heldMachine(self).snapshot) }",
             """
             public var _linkedFormal: SwiftTLA.TLAValue {
                 let _machine = Machine._heldMachine(self)
@@ -820,7 +823,8 @@ extension ModelExpansion {
                 }
             }
             """,
-            "public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {}",
+            "public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {}"
+        ] + answers + [
             // How a holder hands this model its messages and takes its outputs (`_LinkWiring.link`).
             "public static func _linkedInput(_ _action: Machine.Action) -> _Input { _action }"
         ] + (says ? [
@@ -832,6 +836,7 @@ extension ModelExpansion {
             }
             """
         ] : [
+            // `_Said` is `Never` too: a function taking one has an empty body.
             "public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {}",
             "public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {}"
         ])

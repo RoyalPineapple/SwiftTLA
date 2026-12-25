@@ -1689,10 +1689,6 @@ package struct FiniteDomainOperations {
         Machine._heldApply(_input, on: &self)
     }
 
-    public var _linkedKey: Swift.AnyHashable {
-        Swift.AnyHashable(Machine._heldMachine(self).snapshot)
-    }
-
     public var _linkedFormal: SwiftTLA.TLAValue {
         let _machine = Machine._heldMachine(self)
         return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot))
@@ -1718,6 +1714,41 @@ package struct FiniteDomainOperations {
     }
 
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
+    }
+
+    @_documentation(visibility: internal)
+    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
+        [SwiftTLA._LinkedClaim("validConfiguration", .assumption, holds: {
+                    $0.`validConfiguration`
+                }),
+            SwiftTLA._LinkedClaim("enumerationHasNoDuplicates", .invariant, holds: {
+                    $0.`enumerationHasNoDuplicates`
+                }),
+            SwiftTLA._LinkedClaim("everyPointInDomain", .invariant, holds: {
+                    $0.`everyPointInDomain`
+                }),
+            SwiftTLA._LinkedClaim("ranksAndPointsAgree", .invariant, holds: {
+                    $0.`ranksAndPointsAgree`
+                }),
+            SwiftTLA._LinkedClaim("completedEnumerationHasEveryPoint", .invariant, holds: {
+                    $0.`completedEnumerationHasEveryPoint`
+                }),
+            SwiftTLA._LinkedClaim("sampleContainsDistinctRanks", .invariant, holds: {
+                    $0.`sampleContainsDistinctRanks`
+                }),
+            SwiftTLA._LinkedClaim("sampleHasRequestedCardinality", .invariant, holds: {
+                    $0.`sampleHasRequestedCardinality`
+                })]
+    }
+
+    @_documentation(visibility: internal)
+    public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
+        true
+    }
+
+    @_documentation(visibility: internal)
+    public var _linkedKey: Swift.AnyHashable {
+        Swift.AnyHashable([Swift.AnyHashable(self.`phase`), Swift.AnyHashable(self.`rank`), Swift.AnyHashable(self.`points`), Swift.AnyHashable(self.`picked`), Swift.AnyHashable(self.`dimensions`), Swift.AnyHashable(self.`radix`), Swift.AnyHashable(self.`bound`), Swift.AnyHashable(self.`requested`), Swift.AnyHashable(self.`sample`)] as [Swift.AnyHashable])
     }
 
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
@@ -1757,7 +1788,7 @@ package struct FiniteDomainOperations {
         #else
         let _build = "release"
         #endif
-        return ("64fb4444b6920637bd07eab3dc142a798d868529186429dc97a4bd05dc63fb7d", _build, [])
+        return ("d70408f7e3199c79a7951054c17b341c408266b1deab56bf5e1255ce482c2129", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

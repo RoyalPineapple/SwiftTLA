@@ -1395,10 +1395,6 @@ package struct LinkedPartition {
         Machine._heldApply(_input, on: &self)
     }
 
-    public var _linkedKey: Swift.AnyHashable {
-        Swift.AnyHashable(Machine._heldMachine(self).snapshot)
-    }
-
     public var _linkedFormal: SwiftTLA.TLAValue {
         let _machine = Machine._heldMachine(self)
         return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot))
@@ -1424,6 +1420,29 @@ package struct LinkedPartition {
     }
 
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
+    }
+
+    @_documentation(visibility: internal)
+    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
+        [SwiftTLA._LinkedClaim("validGraph", .assumption, holds: {
+                    $0.`validGraph`
+                }),
+            SwiftTLA._LinkedClaim("phaseMatchesRows", .invariant, holds: {
+                    $0.`phaseMatchesRows`
+                }),
+            SwiftTLA._LinkedClaim("stable", .invariant, holds: {
+                    $0.`stable`
+                })]
+    }
+
+    @_documentation(visibility: internal)
+    public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
+        true
+    }
+
+    @_documentation(visibility: internal)
+    public var _linkedKey: Swift.AnyHashable {
+        Swift.AnyHashable([Swift.AnyHashable(self.`blocks`), Swift.AnyHashable(self.`next`), Swift.AnyHashable(self.`representatives`), Swift.AnyHashable(self.`pc`), Swift.AnyHashable(self.`observations`), Swift.AnyHashable(self.`offsets`), Swift.AnyHashable(self.`labels`), Swift.AnyHashable(self.`targets`)] as [Swift.AnyHashable])
     }
 
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
@@ -1466,7 +1485,7 @@ package struct LinkedPartition {
         #else
         let _build = "release"
         #endif
-        return ("fe95c7d90bf12cdf5b365a378c944f393e0a576299c33ce5497c682ac6d7f15c", _build, [])
+        return ("797060e1f4a5c69601b0d3543dde35c7551bf9686c5e9261c4f1f0267a5e30ee", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
