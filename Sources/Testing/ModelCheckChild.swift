@@ -27,28 +27,8 @@ public func _runCheckInChild<Machine: StateMachine>(
     maximumStates: Int, _ initialMachines: @escaping @Sendable () throws -> [Machine]
 ) -> Never {
     do {
-        let claims = try ClaimSelection<Machine>(model: model, selection: selection, failing: failing)
-        try PropertySelectionError.check(fairness, of: model, kind: "@Fairness group", among: Machine._fairnessGroupNames)
-        // A stop is a finding only for a model with a process: a state where a process has not finished and no step is
-        // possible. A state where every process has finished steps to itself, so it is never a stop.
-        func request(_ claims: ClaimSelection<Machine>, stopping: Bool) -> CheckRequest<Machine> {
-            CheckRequest<Machine>(model, checking: claims.checked, expectingViolations: claims.failing,
-                deadlock: stopping && Machine._checksStopping ? .satisfied : nil, fairness: fairness,
-                starts: { _ in .init(states: try initialMachines(), failures: []) })
-        }
-        let whole = request(claims, stopping: true)
-        let initial = try whole.initialMachines()
-        var report: CheckReport
-        if !recovering,
-           var swapped = try SwappedCheck(initial: initial, claims: claims, maximumStates: maximumStates,
-                                          request: request) {
-            report = try swapped.report()
-                ?? linkedReport(whole, initial: initial, claims: claims, maximumStates: maximumStates, recovering: false)
-            report.swapsUnavailable = swapped.unavailable
-        } else {
-            report = try linkedReport(whole, initial: initial, claims: claims, maximumStates: maximumStates,
-                                      recovering: recovering)
-        }
+        let report = try checkReport(recovering: recovering, named: model, claims: selection, failing: failing,
+                                     fairness: fairness, maximumStates: maximumStates, initialMachines)
         try writeUnbuffered(ReportOutput.text(report), to: 1)
         finishChild(.reported)
     } catch let error as ClaimSelectionError {
@@ -58,6 +38,37 @@ public func _runCheckInChild<Machine: StateMachine>(
     } catch {
         finishChild(.failed, message: "\(model) could not be checked: \(error)")
     }
+}
+
+/// Today's checker's report of a model, with `#check`'s arguments: swaps when the compiler proved some values alike,
+/// otherwise the linked search.
+package func checkReport<Machine: StateMachine>(
+    recovering: Bool = false, named model: String, claims selection: [String], failing: [String], fairness: String?,
+    maximumStates: Int, _ initialMachines: @escaping @Sendable () throws -> [Machine]
+) throws -> CheckReport {
+    let claims = try ClaimSelection<Machine>(model: model, selection: selection, failing: failing)
+    try PropertySelectionError.check(fairness, of: model, kind: "@Fairness group", among: Machine._fairnessGroupNames)
+    // A stop is a finding only for a model with a process: a state where a process has not finished and no step is
+    // possible. A state where every process has finished steps to itself, so it is never a stop.
+    func request(_ claims: ClaimSelection<Machine>, stopping: Bool) -> CheckRequest<Machine> {
+        CheckRequest<Machine>(model, checking: claims.checked, expectingViolations: claims.failing,
+            deadlock: stopping && Machine._checksStopping ? .satisfied : nil, fairness: fairness,
+            starts: { _ in .init(states: try initialMachines(), failures: []) })
+    }
+    let whole = request(claims, stopping: true)
+    let initial = try whole.initialMachines()
+    var report: CheckReport
+    if !recovering,
+       var swapped = try SwappedCheck(initial: initial, claims: claims, maximumStates: maximumStates,
+                                      request: request) {
+        report = try swapped.report()
+            ?? linkedReport(whole, initial: initial, claims: claims, maximumStates: maximumStates, recovering: false)
+        report.swapsUnavailable = swapped.unavailable
+    } else {
+        report = try linkedReport(whole, initial: initial, claims: claims, maximumStates: maximumStates,
+                                  recovering: recovering)
+    }
+    return report
 }
 
 /// Speculative execution can visit inputs no reachable parent ever sends. A Swift trap
@@ -384,6 +395,11 @@ struct SearchTraces<Machine: StateMachine> {
     }
 
     func trace(_ path: Path, cycleStart: Int? = nil) throws -> CheckReport.Trace {
+        try Self.trace(path, cycleStart: cycleStart, describedBy: machine)
+    }
+
+    /// The steps of `path`, each state described by `machine`.
+    static func trace(_ path: Path, cycleStart: Int? = nil, describedBy machine: Machine) throws -> CheckReport.Trace {
         var previous: Machine.Snapshot?
         let steps = try path.map { entry in
             defer { previous = entry.state }
@@ -514,7 +530,7 @@ struct CheckSetup: Codable, Equatable {
 
 /// Writes the message for the parent and ends the child. The bytes go straight to the file descriptor, unbuffered, so
 /// nothing is lost when `exit` runs.
-private func finishChild(_ outcome: CheckChildExit, message: String? = nil) -> Never {
+func finishChild(_ outcome: CheckChildExit, message: String? = nil) -> Never {
     if let message { writeToStandardError(ChildOutput.begin + "\n" + message + "\n" + ChildOutput.end + "\n") }
     exit(outcome.rawValue)
 }
@@ -525,7 +541,7 @@ func writeToStandardError(_ text: String) {
 }
 
 /// Writes all of `text` to a file descriptor, unbuffered, so nothing waits in a buffer when the process ends.
-private func writeUnbuffered(_ text: String, to descriptor: CInt) {
+func writeUnbuffered(_ text: String, to descriptor: CInt) {
     var bytes = Array(text.utf8)[...]
     while !bytes.isEmpty {
         let written = bytes.withUnsafeBytes { write(descriptor, $0.baseAddress, $0.count) }

@@ -11,4 +11,5 @@ if ProcessInfo.processInfo.environment["SELFCHECK"] != nil {
     if strict != nil { try PlantedCases.run(&strict!) }
     try ComposedFirstRun.run(strict: &strict)
     if let strict { print(strict.summary) }
+    if Reports.on { print(Reports.tally.summary()) }
 }

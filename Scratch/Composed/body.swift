@@ -205,6 +205,7 @@ enum ComposedFirstRun {
                                             identify: ((Machine, Int) throws -> AnyHashable)? = nil,
                                             report: (() throws -> CheckReport<Machine>)? = nil,
                                             fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>]? = nil) throws {
+            if Reports.on { return Reports.tally.compare(name, machines, checking: checking.properties, budget: budget) }
             if strict != nil {
                 return try strict!.compare(name, machines, checking: checking, budget: budget, identify: identify,
                                            report: report, fairness: fairness)

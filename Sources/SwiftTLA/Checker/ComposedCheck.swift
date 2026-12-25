@@ -32,6 +32,14 @@ package struct ComposedCheck<Machine: StateMachine> {
     package var findingClaims: [[Machine.Property]] = []
     package var findingTraces: [Int: [Machine.Snapshot]] = [:]
     package var stopTraces: [Int: [Machine.Snapshot]] = [:]
+    /// The same paths as state numbers, from a start, for the report's steps: a finding's ends before its arrival.
+    package var findingPaths: [Int: [Int]] = [:]
+    package var stopPaths: [Int: [Int]] = [:]
+    /// The state each stored state was first reached from, 0 for a start, so a met goal has a shortest path.
+    /// [dent] The Checker's PathSearch should give a goal's path, as it gives a finding's.
+    package var parents: [Int] = []
+    /// For each goal some arrival met first: the path to the state it was reached from, and the arrival.
+    package var goalWitnesses: [Machine.Property: (path: [Int], arrival: Machine.Snapshot)] = [:]
     /// Every invariant some finding broke.
     package var broken: Set<Machine.Property> { Set(findingClaims.joined()) }
     /// The goals some state met, and whether the search went through every state.
@@ -313,6 +321,9 @@ package struct ComposedCheck<Machine: StateMachine> {
                 }
             case .reachability:
                 let met = try current!.matchedReachabilityProperties(checking: properties)
+                for property in met where goalWitnesses[property] == nil {
+                    goalWitnesses[property] = (path(to: expanding), current!.snapshot)
+                }
                 try send(.observedGoals(found: GoalSet(members: Machine.reachabilityProperties.map(met.contains))))
             case .invariants:
                 lastViolation = try current!.violatedInvariants(checking: properties, atLevel: level)
@@ -327,14 +338,18 @@ package struct ComposedCheck<Machine: StateMachine> {
                 // A finding at an initial arrival has no path: its trace is the arrival alone.
                 for number in 1..<found.sources.count + 1 where found.sources[number - 1] == 0 {
                     findingTraces[number] = [findingArrivals[number - 1]]
+                    findingPaths[number] = []
                 }
             case .finding(let number, let path):
                 findingTraces[number] = path.path.map { stored[$0 - 1].snapshot } + [findingArrivals[number - 1]]
+                findingPaths[number] = path.path
             case .stopped(let at, let path):
                 stopTraces[at.number] = path.path.map { stored[$0 - 1].snapshot }
+                stopPaths[at.number] = path.path
             case .admitted(let id):
                 let state = id.number
                 stored.append(current!)
+                parents.append(expanding)
                 if identify == nil {
                     snapshotIDs[current!.snapshot] = state
                 } else {
@@ -375,6 +390,39 @@ package struct ComposedCheck<Machine: StateMachine> {
             case .checkerBug: verdict = "checker bug"
             }
         }
+    }
+
+    /// The states from a start to `state`, by number, along the way each was first reached. Empty for 0.
+    package func path(to state: Int) -> [Int] {
+        var path: [Int] = []
+        var at = state
+        while at > 0 {
+            path.append(at)
+            at = parents[at - 1]
+        }
+        return path.reversed()
+    }
+
+    /// The states along `path`, then `arrival` when there is one, each with the move into it: nil for the start, and
+    /// for a step that stays where it is.
+    package func steps(_ path: [Int], then arrival: Machine.Snapshot? = nil) throws
+        -> [(action: Machine.Action?, state: Machine.Snapshot)] {
+        var steps: [(action: Machine.Action?, state: Machine.Snapshot)] = []
+        var previous: Machine?
+        let machines: [Machine?] = path.map { stored[$0 - 1] } + (arrival == nil ? [] : [nil])
+        for (index, machine) in machines.enumerated() {
+            let state = machine?.snapshot ?? arrival!
+            var action: Machine.Action?
+            if let from = previous, from.snapshot != state {
+                guard let move = try from.successors().first(where: { $0.machine.snapshot == state }) else {
+                    throw ComposedRefusal(action: "a path with no move from \(from.snapshot) to \(state) at \(index)")
+                }
+                action = move.action
+            }
+            steps.append((action, state))
+            previous = machine
+        }
+        return steps
     }
 }
 
