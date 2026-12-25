@@ -41,4 +41,14 @@ struct LiveMachineReviewTests {
             #expect(try machine._systemModel().worker.rolled != 2)
         }
     }
+
+    @Test("A holder's input waits while a member cycles without saying anything, as the check does")
+    func silentMemberCycleIsNotQuiet() throws {
+        let start = try ReviewPanel.Machine.makeMachine()
+        let states = try reachable(from: start)
+        var machine = start
+        #expect(throws: (any Error).self) { try machine.send(.press) }
+        #expect(states.contains(machine.snapshot))
+        #expect(try machine._systemModel().n == 0)
+    }
 }

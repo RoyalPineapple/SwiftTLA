@@ -64,3 +64,29 @@ struct ReviewSeededGenerator: RandomNumberGenerator {
         return z ^ (z >> 31)
     }
 }
+
+/// A member whose process cycles between two states forever and says nothing.
+@TLAModel
+struct ReviewUpDown {
+    private(set) var x = 0
+    @Process private static func run() async throws {
+        while true {
+            try await up()
+            try await down()
+        }
+    }
+    @Step private mutating func up() { x = 1 }
+    @Step private mutating func down() { x = 0 }
+}
+
+/// The check never lets `press` run, because the member is never idle.
+@TLAModel
+struct ReviewPanel {
+    @Owned private(set) var u = ReviewUpDown()
+    private(set) var n = 0
+    @Action mutating func press() throws {
+        try #when(n < 1)
+        n += 1
+    }
+    @Invariant var neverPressed: Bool { n == 0 }
+}

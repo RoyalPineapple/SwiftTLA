@@ -328,6 +328,11 @@ extension SystemMachine: LiveMachine {
 
     public static var _liveLinkedRunners: [Set<Int>] { _systemLinkedRunners }
 
+    /// Only an action a passed-through input names is sent from outside; a member's turn is a step inside.
+    public static func _isInput(_ action: Action) -> Bool { (try? _systemFormalCall(for: action)) != nil }
+
+    public static func _notAnInput(_: Action) -> any Error { LinkedDoorError.cannotSend(String(describing: Spec.Model.self)) }
+
     public func _liveInputOutcomes(_ action: Action) throws
         -> [(machine: Self, requests: [TransitionEffectObservation])] {
         try turnOutcomes(action, inputOnly: true)

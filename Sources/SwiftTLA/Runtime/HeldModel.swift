@@ -54,10 +54,14 @@ struct _ModelRun<Model: _LinkedModel, Machine: LiveMachine> {
         // the outputs leave the struct. A step that said nothing is delivered only when the caller watches every step.
         // The machine left at the end is the state after the last step, with what that step said, as the check's is.
         var last: Machine?
+        // The last state delivered, and the steps counted up to it.
+        var delivered: Machine?
+        var committedAtLast = committed
         func publish() throws -> Bool {
             let said = !model._said.isEmpty
             let after = said || everyStep ? try store(model) : nil
             last = said ? after : nil
+            if let after { delivered = after; committedAtLast = committed }
             let outputs = said ? model._said as! [Machine.Output] : []
             model._said.removeAll(keepingCapacity: true)
             if let after { try deliver(outputs, after) }
@@ -122,10 +126,13 @@ struct _ModelRun<Model: _LinkedModel, Machine: LiveMachine> {
             // run first, until none can, and the input after them, as the check also allows.
             if Model._inputsWaitForIdle, !isQuiet(turns) { try runTurns() }
             guard try taking({ $0._apply(input) }) else {
-                model._said.removeAll()
+                // An input that says no stores nothing: the struct it may have written before a member said no is
+                // dropped, never stored or undone (such a step is a compile error). The machine stays at the last
+                // delivered state, the one after the last step that said something, or the one the run was given.
                 guard taken > 0 else { return false }
-                // The turns ran and the input still does not: the generic run, from the quiet state, says why.
-                machine = try last ?? store(model)
+                if let delivered { machine = delivered }
+                committed = committedAtLast
+                // From there the generic run takes the silent turns again and says why the input does not run.
                 try MachineRun.run(&machine, input: input as? Machine.Action, committed: &committed,
                                    picking: ChoicePicker.picking, deliver: deliver)
                 return true
