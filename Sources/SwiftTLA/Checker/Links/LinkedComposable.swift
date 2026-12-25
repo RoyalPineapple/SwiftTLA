@@ -315,7 +315,7 @@ extension LinkedMember {
         turns = { stored in
             let model = value(stored)
             return model._turnList.map { turn in
-                LinkedTurn(name: Model._linkedName(turn), sends: Model._sends(turn)) {
+                LinkedTurn(name: Model._linkedName(turn), sends: Model._sends(turn), holdsActions: Model._holdsActions(turn)) {
                     var model = model
                     guard model._take(turn) else { return nil }
                     return taken(&model, most: Model._sends(turn))
@@ -342,7 +342,6 @@ extension LinkedMember {
             return (stored.base as? LinkedRequest)?.formal(formal) ?? formal
         }
         inputName = { Model._linkedName(input($0)) }
-        waitsForIdle = Model._inputsWaitForIdle
     }
 }
 

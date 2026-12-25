@@ -1058,7 +1058,7 @@ extension SwiftBackend {
             }
             """
         // The model takes no input while one of its members can take a turn, as the system machine refuses it
-        // (`SystemMachine.steps`). Whoever runs it keeps to that (`_inputsWaitForIdle`), so the step does not look.
+        // (`SystemMachine.steps`). Whoever runs it keeps to that (`_holdsActions`), so the step does not look.
         let apply = cases.apply.isEmpty ? "" : """
                 // An `if case` for each input that runs in place, so that one for every input leaves no dead `default`.
                 let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
@@ -1102,7 +1102,9 @@ extension SwiftBackend {
             \(inPlaceTurn)
             \(authoredTurn)
             @_documentation(visibility: internal)
-            public static var _inputsWaitForIdle: SwiftTLA.TLAValue.BooleanLiteralType { true }
+            public static func _holdsActions(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
+                _turn.box >= \(system.own == nil ? 0 : 1)
+            }
             @_documentation(visibility: internal)
             public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
                 \(take)
@@ -1120,7 +1122,9 @@ extension SwiftBackend {
             @_documentation(visibility: internal)
             public var _linkedKey: Swift.AnyHashable { \(holding).key(self) }
             @_documentation(visibility: internal)
-            public var _linkedFormal: SwiftTLA.TLAValue { \(holding).formal(self) }
+            public var _linkedFormal: SwiftTLA.TLAValue {
+                \(ownedFormal(system))
+            }
             // Its inputs' key, formal value and name are the runtime's (`_LinkedComposable`'s extensions).
             @_documentation(visibility: internal)
             public static func _linkedName(_ _turn: _Turn) -> SwiftTLA.TLAValue.StringLiteralType { \(holding).name(_turn) }
@@ -1469,7 +1473,9 @@ extension SwiftBackend {
                 \(cases.joined(separator: "\n"))
             }
             @_documentation(visibility: internal)
-            public static var _inputsWaitForIdle: SwiftTLA.TLAValue.BooleanLiteralType { true }
+            public static func _holdsActions(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
+                \(hasTurns ? "if case ._own = _turn { return false }\nreturn true" : "true")
+            }
             @_documentation(visibility: internal)
             public func _turns<_E: Error>(_ _visit: (_Turn) throws(_E) -> Void) throws(_E) {
                 \(visits.joined(separator: "\n"))

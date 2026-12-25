@@ -124,8 +124,6 @@ struct LinkedMember {
     let formal: (AnyHashable) -> TLAValue
     let inputFormal: (AnyHashable) -> TLAValue
     let inputName: (AnyHashable) -> String
-    /// Whether the member takes no input while one of its turns can run (`_LinkedModel._inputsWaitForIdle`).
-    let waitsForIdle: Bool
 
     init<Model: _LinkedModel & Hashable & TLAValueConvertible>(
         _ model: Model, role: String?, holder: Int?, within: [String] = [], capacity: Int, outputsHandler: String?,
@@ -147,7 +145,7 @@ struct LinkedMember {
         turns = { value in
             guard let model = value.base as? Model else { preconditionFailure("A member's value is of its own type.") }
             return model._turnList.map { turn in
-                LinkedTurn(name: "\(turn)", sends: Model._sends(turn)) {
+                LinkedTurn(name: "\(turn)", sends: Model._sends(turn), holdsActions: Model._holdsActions(turn)) {
                     var model = model
                     guard model._take(turn) else { return nil }
                     return taken(&model, most: Model._sends(turn))
@@ -169,7 +167,6 @@ struct LinkedMember {
         formal = { (typed($0) as Model).tlaValue }
         inputFormal = { (typed($0) as Model._Input).tlaValue }
         inputName = { "\(typed($0) as Model._Input)" }
-        waitsForIdle = Model._inputsWaitForIdle
     }
 }
 
@@ -178,6 +175,8 @@ struct LinkedTurn {
     let name: String
     /// The most the turn sends on each of the member's links.
     let sends: LinkSlots
+    /// Whether the member takes no action while the turn can run (`_LinkedModel._holdsActions`).
+    let holdsActions: Bool
     /// Takes the turn on a copy of the value. Nil: the turn can't run.
     let take: () -> LinkedMember.Taken?
 }
@@ -285,26 +284,27 @@ struct LinkedComposition {
     /// its receiver refused.
     func successors(of state: LinkedState, refused: inout [Int]) -> [(step: String, to: LinkedState)] {
         var result: [(String, LinkedState)] = []
-        // The members with a turn that can run: one that waits for idle takes no input in this state.
+        // The members with a turn that holds back their actions (an owned member's) that can run: they take no action
+        // in this state. A message for the holder's `@Outputs(of:)` method or an awaited answer still arrives.
         var busy = Set<Int>()
         for number in state.values.indices where state.values[number] != LinkedCopyNumbering.absent {
             for turn in member(number).turns(state.values[number]) {
                 guard roomy(state, member: number, sends: turn.sends, popping: nil), let taken = turn.take(),
                       let next = after(state, member: number, taken, popping: nil) else { continue }
-                busy.insert(number)
+                if turn.holdsActions { busy.insert(number) }
                 result.append((label(path(of: number), turn.name), next))
             }
         }
-        func waiting(_ number: Int) -> Bool { member(number).waitsForIdle && busy.contains(number) }
         let top = members[0]
-        for input in inputs where !waiting(0) {
+        for input in inputs where !busy.contains(0) {
             guard roomy(state, member: 0, sends: top.sendsOfInput(input), popping: nil),
                   let taken = top.apply(state.values[0], input),
                   let next = after(state, member: 0, taken, popping: nil) else { continue }
             result.append((top.inputName(input), next))
         }
         for (box, queue) in state.queues.enumerated() {
-            guard let front = queue.first, !waiting(front.receiver) else { continue }
+            // An even mailbox is an inbox, whose messages are the receiver's actions.
+            guard let front = queue.first, box % 2 == 1 || !busy.contains(front.receiver) else { continue }
             let receiver = member(front.receiver)
             guard roomy(state, member: front.receiver, sends: receiver.sendsOfInput(front.input), popping: box)
             else { continue }
