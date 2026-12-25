@@ -399,7 +399,7 @@ package struct LiveExecution {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldFields {
         public typealias State = LiveExecution.State
         public typealias Action = LiveExecution.Action
         public typealias Configuration = LiveExecution.Configuration
@@ -1312,10 +1312,6 @@ package struct LiveExecution {
 
 
         @_documentation(visibility: internal)
-        public func _systemReleased() -> Self {
-            self
-        }
-        @_documentation(visibility: internal)
         public func _systemModel() throws -> LiveExecution {
             try Self._authoredModel(_execution, configuration: configuration)
         }
@@ -1324,22 +1320,13 @@ package struct LiveExecution {
             Self(execution: Snapshot(state: State(phase: _model.phase, committed: _model.committed, failed: _model.failed, everStopped: _model.everStopped)), configuration: configuration)
         }
         @_documentation(visibility: internal)
-        public func _heldLoaded() throws -> LiveExecution {
-            try _systemModel()
-        }
-        @_documentation(visibility: internal)
-        public static func _heldTakeOutputs(_ _model: inout LiveExecution) -> [Output] {
-            []
-        }
-        @_documentation(visibility: internal)
-        public static func _heldSaid(_ _model: LiveExecution) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            false
-        }
-        @_documentation(visibility: internal)
-        public mutating func _liveRunHeld(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
-                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
-                                          deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try SwiftTLA._runHeld(&self, input: _action, everyStep: _everyStep, committed: &_committed, deliver: _deliver)
+        public mutating func _liveRunOnModel(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+                                             committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
+                                             deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, committed: &_committed,
+                                     loaded: try _systemModel(), store: {
+                    Self._heldMachine($0)
+                }, deliver: _deliver)
         }
         @_documentation(visibility: internal)
         public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
@@ -1385,14 +1372,6 @@ package struct LiveExecution {
                 try $0._systemSteps(for: _input)
             }
         }
-        @_documentation(visibility: internal)
-        public static func _heldIsQuiet(_ _model: LiveExecution) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _machine = _heldMachine(_model)
-            for _turn in _heldTurns where (try? _machine._systemInsideSteps(_turn).isEmpty) == false {
-                return false
-            }
-            return true
-        }
         private static func _heldStep(
             _ _model: inout LiveExecution,
             _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
@@ -1400,7 +1379,10 @@ package struct LiveExecution {
             guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
                 return false
             }
-            let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
+            guard let _pick = SwiftTLA._heldPick(below: _outcomes.count) else {
+                return false
+            }
+            let _step = _outcomes[_pick]
             guard let _next = try? _step.member._systemModel() else {
                 return false
             }
@@ -1657,7 +1639,7 @@ package struct LiveExecution {
         #else
         let _build = "release"
         #endif
-        return ("1fb55f44ddf0f8cc1bccedfa1b36f203bcc2d3d81a627f8a5929107a11c854c8", _build, [])
+        return ("78df452e07703bc8bbfe2c9b14943e8979d590b508a13dbac0fd5bb9291f9390", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

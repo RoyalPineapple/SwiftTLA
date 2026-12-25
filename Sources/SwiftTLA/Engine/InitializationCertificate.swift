@@ -383,7 +383,7 @@ package struct InitializationCertificate {
         try SwiftTLA._when(_swiftTLAPosition == .finished, "The process has not finished")
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldFields {
         public typealias State = InitializationCertificate.State
         public typealias Action = InitializationCertificate.Action
         public typealias Configuration = InitializationCertificate.Configuration
@@ -1734,10 +1734,6 @@ package struct InitializationCertificate {
             }
         }
         @_documentation(visibility: internal)
-        public func _systemReleased() -> Self {
-            Self(execution: Snapshot(state: State(initializedBy: [], admitted: _execution.state.admitted, cursor: _execution.state.cursor, reason: _execution.state.reason, offendingEntry: _execution.state.offendingEntry, offender: _execution.state.offender), _value_pc_6: _execution._value_pc_6), configuration: configuration)
-        }
-        @_documentation(visibility: internal)
         public func _systemModel() throws -> InitializationCertificate {
             try Self._authoredModel(_execution, configuration: configuration)
         }
@@ -1746,22 +1742,13 @@ package struct InitializationCertificate {
             Self(execution: Snapshot(state: State(initializedBy: _model.initializedBy, admitted: _model.admitted, cursor: _model.cursor, reason: _model.reason, offendingEntry: _model.offendingEntry, offender: _model.offender), _value_pc_6: Self._authoredLocation(_model._swiftTLAPosition)), configuration: configuration)
         }
         @_documentation(visibility: internal)
-        public func _heldLoaded() throws -> InitializationCertificate {
-            try _systemModel()
-        }
-        @_documentation(visibility: internal)
-        public static func _heldTakeOutputs(_ _model: inout InitializationCertificate) -> [Output] {
-            []
-        }
-        @_documentation(visibility: internal)
-        public static func _heldSaid(_ _model: InitializationCertificate) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            false
-        }
-        @_documentation(visibility: internal)
-        public mutating func _liveRunHeld(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
-                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
-                                          deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try SwiftTLA._runHeld(&self, input: _action, everyStep: _everyStep, committed: &_committed, deliver: _deliver)
+        public mutating func _liveRunOnModel(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+                                             committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
+                                             deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, committed: &_committed,
+                                     loaded: try _systemModel(), store: {
+                    Self._heldMachine($0)
+                }, deliver: _deliver)
         }
         @_documentation(visibility: internal)
         public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
@@ -1796,14 +1783,6 @@ package struct InitializationCertificate {
                 try $0._systemSteps(for: _input)
             }
         }
-        @_documentation(visibility: internal)
-        public static func _heldIsQuiet(_ _model: InitializationCertificate) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _machine = _heldMachine(_model)
-            for _turn in _heldTurns where (try? _machine._systemInsideSteps(_turn).isEmpty) == false {
-                return false
-            }
-            return true
-        }
         private static func _heldStep(
             _ _model: inout InitializationCertificate,
             _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
@@ -1811,7 +1790,10 @@ package struct InitializationCertificate {
             guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
                 return false
             }
-            let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
+            guard let _pick = SwiftTLA._heldPick(below: _outcomes.count) else {
+                return false
+            }
+            let _step = _outcomes[_pick]
             guard let _next = try? _step.member._systemModel() else {
                 return false
             }
@@ -1963,7 +1945,7 @@ package struct InitializationCertificate {
         #else
         let _build = "release"
         #endif
-        return ("4371f8ca66df6b5c0f344c8236cd4529a924f4326e57dc252913f478e3200b67", _build, [])
+        return ("6e29b6e7a11d7541318d14c5bb81b5906b27926d38d8ef41d331c8e36f29f68b", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

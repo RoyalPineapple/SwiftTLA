@@ -534,7 +534,7 @@ package struct ShortestTraceSearch {
         try SwiftTLA._when(_swiftTLAPosition == .finished, "The process has not finished")
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldFields {
         public typealias State = ShortestTraceSearch.State
         public typealias Action = ShortestTraceSearch.Action
         public typealias Configuration = ShortestTraceSearch.Configuration
@@ -2294,10 +2294,6 @@ package struct ShortestTraceSearch {
             }
         }
         @_documentation(visibility: internal)
-        public func _systemReleased() -> Self {
-            Self(execution: Snapshot(state: State(level: [], parent: [], parentEdge: [], queue: [], admitted: _execution.state.admitted, head: _execution.state.head, current: _execution.state.current, edge: _execution.state.edge, candidate: _execution.state.candidate, found: _execution.state.found, walker: _execution.state.walker, trace: [], traceEdges: []), _value_pc_13: _execution._value_pc_13), configuration: configuration)
-        }
-        @_documentation(visibility: internal)
         public func _systemModel() throws -> ShortestTraceSearch {
             try Self._authoredModel(_execution, configuration: configuration)
         }
@@ -2306,22 +2302,13 @@ package struct ShortestTraceSearch {
             Self(execution: Snapshot(state: State(level: _model.level, parent: _model.parent, parentEdge: _model.parentEdge, queue: _model.queue, admitted: _model.admitted, head: _model.head, current: _model.current, edge: _model.edge, candidate: _model.candidate, found: _model.found, walker: _model.walker, trace: _model.trace, traceEdges: _model.traceEdges), _value_pc_13: Self._authoredLocation(_model._swiftTLAPosition)), configuration: configuration)
         }
         @_documentation(visibility: internal)
-        public func _heldLoaded() throws -> ShortestTraceSearch {
-            try _systemModel()
-        }
-        @_documentation(visibility: internal)
-        public static func _heldTakeOutputs(_ _model: inout ShortestTraceSearch) -> [Output] {
-            []
-        }
-        @_documentation(visibility: internal)
-        public static func _heldSaid(_ _model: ShortestTraceSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            false
-        }
-        @_documentation(visibility: internal)
-        public mutating func _liveRunHeld(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
-                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
-                                          deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try SwiftTLA._runHeld(&self, input: _action, everyStep: _everyStep, committed: &_committed, deliver: _deliver)
+        public mutating func _liveRunOnModel(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+                                             committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
+                                             deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, committed: &_committed,
+                                     loaded: try _systemModel(), store: {
+                    Self._heldMachine($0)
+                }, deliver: _deliver)
         }
         @_documentation(visibility: internal)
         public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
@@ -2356,14 +2343,6 @@ package struct ShortestTraceSearch {
                 try $0._systemSteps(for: _input)
             }
         }
-        @_documentation(visibility: internal)
-        public static func _heldIsQuiet(_ _model: ShortestTraceSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _machine = _heldMachine(_model)
-            for _turn in _heldTurns where (try? _machine._systemInsideSteps(_turn).isEmpty) == false {
-                return false
-            }
-            return true
-        }
         private static func _heldStep(
             _ _model: inout ShortestTraceSearch,
             _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
@@ -2371,7 +2350,10 @@ package struct ShortestTraceSearch {
             guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
                 return false
             }
-            let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
+            guard let _pick = SwiftTLA._heldPick(below: _outcomes.count) else {
+                return false
+            }
+            let _step = _outcomes[_pick]
             guard let _next = try? _step.member._systemModel() else {
                 return false
             }
@@ -2619,7 +2601,7 @@ package struct ShortestTraceSearch {
         #else
         let _build = "release"
         #endif
-        return ("5c7316c03af6a1833445f9bf0fe38f389ce3c2bedecdaba812587a740d73b64d", _build, [])
+        return ("4feecf5ee07d983a5b6c31c56f365849fab377e90d8268c46d8dc087e7a88da8", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

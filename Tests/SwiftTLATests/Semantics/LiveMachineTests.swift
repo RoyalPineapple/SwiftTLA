@@ -47,7 +47,7 @@ struct LiveMachineTests {
     @Test("The one runtime keeps a process's place on the author's struct between sends")
     func processKeepsItsPlaceBetweenSends() async throws {
         // The model runs on its own struct, which says where its process stands.
-        let _: any _HeldRunning.Type = TwoGates.Machine.self
+        let _: any _LinkedModel.Type = TwoGates.self
         var machine = try TwoGates.Machine.makeMachine()
         // The first opening lets the process past its first step, and it stops at the second.
         #expect(try machine.send(.open) == [.first])
@@ -68,7 +68,7 @@ struct LiveMachineTests {
 
     @Test("A turn that waits with .pending, changing nothing, is no step: the run settles instead of running on")
     func waitingTurnIsNoStep() async throws {
-        let _: any _HeldRunning.Type = Doorman.Machine.self
+        let _: any _LinkedModel.Type = Doorman.self
         var machine = try Doorman.Machine.makeMachine()
         try machine.send(.knock)
         #expect(machine.state.knocks == 1 && !machine.state.entered)

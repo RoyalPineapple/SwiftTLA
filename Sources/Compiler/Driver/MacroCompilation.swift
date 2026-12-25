@@ -711,10 +711,8 @@ package enum SwiftBackend {
         if compilation.isSystemMember {
             conformance += compilation.program.layout.parameters.isEmpty
                 ? ", SwiftTLA.UnconfiguredSystemMemberMachine" : ", SwiftTLA.SystemMemberMachine"
-            if emitter.heldStored() != nil {
-                let runs = !compilation.api.actions.isEmpty && header?.serviceNeeds.isEmpty != false
-                conformance += runs ? ", SwiftTLA._HeldRunning" : ", SwiftTLA._HeldMachine"
-            }
+            // The struct holds every field, so its key and export are read from it (`_heldFields`).
+            if emitter.heldStored() != nil { conformance += ", SwiftTLA._HeldFields" }
         }
         let machine = try StructDeclSyntax("public struct \(raw: compilation.machineName): \(raw: conformance)") {
             for alias in aliases { alias }

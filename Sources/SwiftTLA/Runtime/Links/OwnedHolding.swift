@@ -82,7 +82,8 @@ public enum _OwnedHolding<Spec: SystemSpecification> {
         // move there either. An input that changes nothing was still taken.
         if turn { found.removeAll { $0.1.isEmpty && $0.0.snapshot == machine.snapshot } }
         guard !found.isEmpty else { return nil }
-        let (after, requests) = found[_heldPick(below: found.count)]
+        guard let pick = _heldPick(below: found.count) else { return nil }
+        let (after, requests) = found[pick]
         guard let next = try? after._systemModel(), let said = try? requests.map(Spec.output) else { return nil }
         model = next
         return said
