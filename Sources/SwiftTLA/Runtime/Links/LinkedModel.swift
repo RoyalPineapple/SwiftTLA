@@ -58,6 +58,12 @@ extension _LinkedModel {
     /// A model takes its inputs between any of its turns unless it says otherwise.
     @inlinable public static var _inputsWaitForIdle: Bool { false }
 
+    /// Gives the model `input` in place, as a holder that runs it delivers a message (`Driver`'s inbox): a refusal,
+    /// with nothing written, when the model does not take it now.
+    @inlinable public mutating func take(_ input: _Input) throws {
+        guard _apply(input) else { throw Refused(reason: "The model does not take this input now") }
+    }
+
     /// The value's turns now, in reading order, as a list.
     @inlinable public var _turnList: [_Turn] {
         var turns: [_Turn] = []

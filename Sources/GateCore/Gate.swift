@@ -208,6 +208,8 @@ public enum Gate {
                     let member = specialized.read(generic, header: header)?.member
                     return member.map { .success($0) } ?? .failure(ModelReader.Specialization(messages: specialized.refusals.map(\.message)))
                 }
+                // A model with a member of a type parameter is read where a holder names that type.
+                guard header.modelParameters.isEmpty else { continue }
                 let nested = owners[declaration.id].map(modelIDs.contains) ?? false
                 let issues = authoringDiagnostics(in: declaration, nestedInModel: nested, modelNames: macros.names)
                 for issue in issues {
