@@ -1,14 +1,15 @@
 /// Lexical escaping and standard-module bindings shared by the Swift and TLA+ writers.
 package enum DeclarationNames {
+    /// TLA+ builds a name from letters, digits and `_`, and needs a letter somewhere in it, so `2avSent` is a name.
+    /// A name may also start with `_` and hold no letter, as Swift-side names like `_1` do.
     package static func isFormalIdentifier(_ name: String) -> Bool {
         func isLetter(_ scalar: Unicode.Scalar) -> Bool {
             (65...90).contains(scalar.value) || (97...122).contains(scalar.value)
         }
 
-        guard let first = name.unicodeScalars.first, first == "_" || isLetter(first) else { return false }
-        return name.unicodeScalars.dropFirst().allSatisfy {
-            $0 == "_" || isLetter($0) || (48...57).contains($0.value)
-        }
+        guard let first = name.unicodeScalars.first,
+            name.unicodeScalars.allSatisfy({ $0 == "_" || isLetter($0) || (48...57).contains($0.value) }) else { return false }
+        return first == "_" || isLetter(first) || name.unicodeScalars.contains(where: isLetter)
     }
 
     private static let tlaReservedWords: Set<String> = [

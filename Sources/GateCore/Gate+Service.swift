@@ -183,7 +183,10 @@ extension Gate {
         let call = "await (gateway as! any \(property.requirement)).\(awaited.name)(\(arguments.joined(separator: ", ")))"
         let site = String(reflecting: name)
         let reply = returned.flatMap { ["Void", "()"].contains($0) ? nil : $0 }
-        let domain = reply.map { $0 == "Bool" ? "[false, true]" : "\($0).allCases" }
+        // The cases as the model declares them, written out: what the check tries is what the enum says, never an
+        // `allCases` the app might work out differently.
+        var domain: String?
+        if let reply { domain = reply == "Bool" ? "[false, true]" : try caseList(of: reply, in: model, at: awaited) }
         // A step that fails gives no reply: `nil`, or `false` for a request that replies with nothing.
         let given = failureType == nil ? reply : (reply.map { "\($0)?" } ?? "Bool")
         let signature = "private mutating func \(name)\(requirement.signature.parameterClause.trimmedDescription) throws"
@@ -231,18 +234,19 @@ extension Gate {
             let caughtSignature = parameters + " -> (" + parts.joined(separator: ", ") + ")"
             let caughtHead = "@TLAName(\(String(reflecting: label))) \(unfair)@Step " + parameters
                 + " -> \(tuple)<" + parts.joined(separator: ", ") + ">"
+            let failures = try caseList(of: failureType, in: model, at: awaited)
             var caughtBody = ["let failed = try #oneOf([false, true])", "guard failed else {"]
             if let reply, let domain {
                 let firstReply = reply == "Bool" ? "false" : try firstCase(of: reply, in: model, at: awaited)
                 caughtBody += ["    let answer = try #oneOf(\(domain))", "    return \(made(["true", "answer", firstError]))", "}",
-                               "let error = try #oneOf(\(failureType).allCases)", "return \(made(["false", firstReply, "error"]))"]
+                               "let error = try #oneOf(\(failures))", "return \(made(["false", firstReply, "error"]))"]
             } else {
                 caughtBody += ["    return \(made(["true", firstError]))", "}",
-                               "let error = try #oneOf(\(failureType).allCases)", "return \(made(["false", "error"]))"]
+                               "let error = try #oneOf(\(failures))", "return \(made(["false", "error"]))"]
             }
             let caughtExecutable = reply == nil
-                ? "return try SwiftTLA._serviceAttemptReturn(\(failureType).allCases, site: \(site)) \(ask)"
-                : "return try SwiftTLA._serviceAttempt(\(domain ?? ""), \(failureType).allCases, site: \(site)) \(ask)"
+                ? "return try SwiftTLA._serviceAttemptReturn(\(failures), site: \(site)) \(ask)"
+                : "return try SwiftTLA._serviceAttempt(\(domain ?? ""), \(failures), site: \(site)) \(ask)"
             guard let checkedCaught = declaration("\(caughtHead) {\n" + caughtBody.map { "    \($0)\n" }.joined() + "}"),
                   let executableCaught = declaration("\(caughtSignature) {\n    \(caughtExecutable)\n}") else {
                 throw HeaderError(message: "The gate could not write the step for this service call.", source: awaited.call)
@@ -254,11 +258,21 @@ extension Gate {
 
     /// The first case of the enum `name` the model declares, as `.name`.
     private static func firstCase(of name: String, in model: StructDeclSyntax, at awaited: AwaitedCall) throws(HeaderError) -> String {
+        ".\(try cases(of: name, in: model, at: awaited)[0])"
+    }
+
+    /// Every case of enum `name` as the model declares it, as an array literal: `[Receipt.approved, Receipt.declined]`.
+    private static func caseList(of name: String, in model: StructDeclSyntax, at awaited: AwaitedCall) throws(HeaderError) -> String {
+        "[" + (try cases(of: name, in: model, at: awaited)).map { "\(name).\($0)" }.joined(separator: ", ") + "]"
+    }
+
+    private static func cases(of name: String, in model: StructDeclSyntax, at awaited: AwaitedCall) throws(HeaderError) -> [String] {
         for member in model.memberBlock.members {
             guard let declared = member.decl.as(EnumDeclSyntax.self), declared.name.text == name else { continue }
-            for item in declared.memberBlock.members {
-                if let first = item.decl.as(EnumCaseDeclSyntax.self)?.elements.first { return ".\(first.name.text)" }
+            let names = declared.memberBlock.members.flatMap { item in
+                item.decl.as(EnumCaseDeclSyntax.self)?.elements.map(\.name.text) ?? []
             }
+            if !names.isEmpty { return names }
         }
         throw HeaderError(message: "`\(name)` has no case, so a check has nothing to try.", source: awaited.call)
     }

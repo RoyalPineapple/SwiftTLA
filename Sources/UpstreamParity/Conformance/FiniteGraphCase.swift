@@ -241,6 +241,9 @@ package struct FiniteGraphManifest: Decodable, Sendable {
         package let comparisonMode: ComparisonMode
         package let referenceCommunityModules: Bool
         package let assumptionExpectation: ValidationExpectation?
+        /// Checks the upstream configuration names that the port cannot state. They are left out of the comparison
+        /// and reported as not covered, never as matching.
+        package let notCoveredChecks: [String]
         package let sourceModel: FiniteGraphSourceModel
         package let scenario: String?
         package let id: String
@@ -255,7 +258,8 @@ package struct FiniteGraphManifest: Decodable, Sendable {
         package let timeoutSeconds: TimeInterval
 
         private enum CodingKeys: String, CodingKey, CaseIterable {
-            case id, sourceModel, scenario, module, configuration, imports, dependencies, sourceInput, moduleSHA256, cfgSHA256, exploration, timeoutSeconds, comparisonMode, assumptionExpectation, referenceCommunityModules
+            case id, sourceModel, scenario, module, configuration, imports, dependencies, sourceInput, moduleSHA256, cfgSHA256
+            case exploration, timeoutSeconds, comparisonMode, assumptionExpectation, referenceCommunityModules, notCoveredChecks
         }
 
         package struct Dependency: Decodable, Sendable {
@@ -280,6 +284,7 @@ package struct FiniteGraphManifest: Decodable, Sendable {
             comparisonMode = try container.decodeIfPresent(ComparisonMode.self, forKey: .comparisonMode) ?? .exhaustive
             referenceCommunityModules = try container.decodeIfPresent(Bool.self, forKey: .referenceCommunityModules) ?? false
             assumptionExpectation = try container.decodeIfPresent(ValidationExpectation.self, forKey: .assumptionExpectation)
+            notCoveredChecks = try container.decodeIfPresent([String].self, forKey: .notCoveredChecks) ?? []
             scenario = try container.decodeIfPresent(String.self, forKey: .scenario)
             module = try container.decode(String.self, forKey: .module)
             configuration = try container.decode(String.self, forKey: .configuration)
@@ -342,6 +347,9 @@ package struct FiniteGraphManifest: Decodable, Sendable {
             }
             guard (comparisonMode == .assumptionsOnly) == (assumptionExpectation != nil) else {
                 throw EvidenceFormatError.invalidField(record: id, field: "assumption expectation")
+            }
+            guard notCoveredChecks.isEmpty || (comparisonMode == .exhaustive && Set(notCoveredChecks).count == notCoveredChecks.count) else {
+                throw EvidenceFormatError.invalidField(record: id, field: "not covered checks")
             }
             let allowedIDCharacters = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyz0123456789-_")
             guard !id.isEmpty, id != "all", id.unicodeScalars.allSatisfy(allowedIDCharacters.contains) else {

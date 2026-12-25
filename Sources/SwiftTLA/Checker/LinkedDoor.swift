@@ -124,6 +124,10 @@ public struct LinkedCopies<Member: SystemMemberModel & Sendable>: Sendable {
         return door
     }
 
+    /// The copies as inserted, by id: the composer and the runtime start each copy from its value here.
+    @_documentation(visibility: internal)
+    public var _held: [MemberID<Member>: Member] { models }
+
     /// An existing copy keeps its state and messages.
     public mutating func insert(_ member: Member, forKey id: MemberID<Member>) {
         if models[id] == nil { models[id] = member }

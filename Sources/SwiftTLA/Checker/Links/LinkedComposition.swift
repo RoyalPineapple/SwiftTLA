@@ -111,6 +111,9 @@ struct LinkedMember {
     /// declares it itself. An owned member is part of its holder's value, so the link's names and its record sit
     /// inside it (`p_m_receive`, `p.m`).
     let within: [String]
+    /// Whether the member's steps may send more than `_sends` counts: its owned members' sends on their own links,
+    /// which the composer counts once they are made (`LinkedComposition.after`).
+    let sendsUncounted: Bool
     let capacity: Int
     /// The name of the holder's `@Outputs(of:)` method, which takes from this member's outbox.
     let outputsHandler: String?
@@ -133,6 +136,7 @@ struct LinkedMember {
         self.role = role
         self.holder = holder
         self.within = within
+        sendsUncounted = false
         self.capacity = capacity
         self.outputsHandler = outputsHandler
         initial = AnyHashable(model)
@@ -223,6 +227,8 @@ struct LinkedComposition {
     let inputs: [AnyHashable]
     /// Every call site that awaits an answer, numbered as the routes of the system's return addresses.
     var callers: [LinkedCaller] = []
+    /// While the composer adds the links of a holder's owned member: that member's role (`_LinkWiring.owned`).
+    var within: [String] = []
     /// The holders' copies links, numbered in the order declared, and the copies met so far.
     var families: [LinkedCopyFamily] = []
     let copies = LinkedCopyNumbering()
@@ -373,6 +379,14 @@ struct LinkedComposition {
             next.queues[inbox].append(message.delivered(to: copy))
         }
         startCopies(of: member, in: &next)
+        // A member whose owned members send on their own links: every mailbox it put to takes what it sent, by the
+        // same rule.
+        if self.member(member).sendsUncounted {
+            for (box, _) in taken.said {
+                guard let box, toCopies[box] == nil else { continue }
+                toCopies[box] = taken.said.filter { $0.box == box }.count
+            }
+        }
         for (inbox, sent) in toCopies {
             let before = next.queues[inbox].count - sent
             guard linkAdmits(before: before, after: before + sent, capacity: capacity(of: inbox)) else { return nil }

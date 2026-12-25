@@ -139,15 +139,17 @@ package enum WiredSystemSyntax {
                 && members.allSatisfy { !$0.isLinked && !$0.requiresLink }
         }
         /// Whether the model is one model of the one model protocol as a holder of linked members: every member is a
-        /// single `@Linked` model with an `@Outputs(of:)` method or a link its holder gives it, the model has no
+        /// `@Linked` model, or a dictionary of `@Linked` copies, with an `@Outputs(of:)` method, or a link its holder
+        /// gives it, the model has no
         /// configuration, and each step is the author's method on the struct (`SwiftBackend.linkedHolderSource`).
         package var holdsOnlyLinked: Bool {
             own != nil && configuration.isEmpty && !(members.isEmpty && requirements.isEmpty)
                 && members.allSatisfy { member in
-                    // An owned member lives inside it and needs no link of its own; a linked one needs a method for
-                    // what it says.
-                    !member.isCopies && !member.requiresLink
-                        && (member.isLinked ? handlers.contains { $0.memberHandle == member.handle } : member.bindings.isEmpty)
+                    // A linked member, or dictionary of linked copies, needs a method for what it says; an owned member
+                    // lives inside it and needs no link of its own.
+                    !member.requiresLink && (member.isLinked
+                        ? handlers.contains { $0.memberHandle == member.handle }
+                        : !member.isCopies && member.bindings.isEmpty)
                 }
                 // A model of only owned members, with no link of its own, is one already (`holdsOnlyOwned`).
                 && !holdsOnlyOwned
@@ -477,8 +479,12 @@ package enum WiredSystemSyntax {
         var own = try ownPart(of: system, members: members, removed: removed, handlers: handlers,
                               receivers: receivers, settings: Set(configuration.map(\.site)))
         let asked = Set(members.filter { $0.requiresLink && awaited.contains($0.handle) }.map(\.site.id))
-        if !asked.isEmpty, let view = own?.view {
-            let links = system.memberBlock.members.filter { asked.contains($0.decl.id) }.map { $0.detached }
+        // A member the model constructs and awaits reads, for the gate, as a link given to it of the member's type:
+        // its process sees only the member's actions, as through any link.
+        let constructed = members.filter { $0.isLinked && !$0.requiresLink && !$0.isCopies && awaited.contains($0.handle) }
+            .map { MemberBlockItemSyntax(decl: DeclSyntax("@Linked var \(raw: $0.handle): \(raw: $0.typeName)")) }
+        if !(asked.isEmpty && constructed.isEmpty), let view = own?.view {
+            let links = system.memberBlock.members.filter { asked.contains($0.decl.id) }.map { $0.detached } + constructed
             own?.checkedView = view.with(\.memberBlock.members, MemberBlockItemListSyntax(Array(view.memberBlock.members) + links))
         }
         guard !members.isEmpty else {

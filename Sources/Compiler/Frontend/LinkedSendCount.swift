@@ -118,6 +118,15 @@ package struct LinkedSendCount {
                 .map { most(in: $0.statements, depth: depth) }.reduce(into: none) { $0 = Self.larger($0, $1) }
         }
         guard let call = expression.as(FunctionCallExprSyntax.self) else { return none }
+        // A send to one copy: `$ms[id]?.send(...)`.
+        if let access = call.calledExpression.as(MemberAccessExprSyntax.self), access.declName.baseName.text == "send",
+           let keyed = access.base?.as(OptionalChainingExprSyntax.self)?.expression.as(SubscriptCallExprSyntax.self),
+           let target = keyed.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text, target.hasPrefix("$"),
+           let link = links.firstIndex(of: String(target.dropFirst())) {
+            var counted = none
+            counted[link + 1] = .known(1)
+            return counted
+        }
         if let access = call.calledExpression.as(MemberAccessExprSyntax.self),
            let base = access.base?.as(DeclReferenceExprSyntax.self) {
             let target = base.baseName.text

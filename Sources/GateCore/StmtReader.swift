@@ -54,8 +54,12 @@ struct StmtReader {
 
     /// An in-place run has no copy to roll back to, cannot fork a choice and cannot ask an assertion first.
     /// Use the same write ordering as carried calls, including inlined helpers.
-    static func canRunInPlace(_ body: [Stmt]) -> Bool {
+    /// `strict` reads a model whose calls on types from other files are placeholders (`ExprReader.opaqueTypeCalls`):
+    /// two different calls can read as the same placeholder, so no test proves a later one, and a `#when` after a write
+    /// is never in place there, even in a target the module gate does not check.
+    static func canRunInPlace(_ body: [Stmt], strict: Bool = false) -> Bool {
         var progress = Progress()
+        progress.strict = strict
         return lateWhen(body, &progress, inPlace: true) == nil
     }
 
@@ -83,9 +87,11 @@ struct StmtReader {
         /// writes its holder's field as a whole record with one property replaced, and its place is that property.
         var written: Set<[Int]> = []
         var tested: [Expr] = []
+        /// No test proves another (`canRunInPlace(_:strict:)`).
+        var strict = false
 
         func proves(_ test: Expr) -> Bool {
-            test.calledHelpers.isEmpty && !Self.readsLocal(test)
+            !strict && test.calledHelpers.isEmpty && !Self.readsLocal(test)
                 && Self.places(read: test).allSatisfy { read in
                     written.allSatisfy { !$0.starts(with: read) && !read.starts(with: $0) }
                 }
@@ -149,7 +155,7 @@ struct StmtReader {
             case .when(let test, let at):
                 // An inlined call binds its arguments before the guard. Those bindings
                 // cannot invalidate the enclosing branch condition. A field write can.
-                if let knownTrue, sameTest(knownTrue, test), body[..<index].allSatisfy({
+                if !progress.strict, let knownTrue, sameTest(knownTrue, test), body[..<index].allSatisfy({
                     if case .local = $0 { return true }
                     return false
                 }) { continue }
@@ -263,9 +269,14 @@ struct StmtReader {
             guard Self.breakEndsCase(item) else { throw expressions.refuse(item, Self.earlyBreak) }
             return []
         }
-        if item.item.is(ThrowStmtSyntax.self) {
-            throw expressions.refuse(item, "An action says no with `try #when(condition)`; `throw` is not in the subset.")
+        if let check = item.item.as(GuardStmtSyntax.self) {
+            // `guard condition else { throw reason }` is `#when(condition)` with the author's own error. The error is
+            // for the application: the model's meaning is the condition alone.
+            guard let condition = Gate.refusalCondition(check) else { throw expressions.refuse(check, Gate.refusalShape) }
+            if let problem = Gate.refusalProblem(check) { throw expressions.refuse(check, problem) }
+            return [.when(try expressions.read(condition, &scope, expecting: .bool), at)]
         }
+        if item.item.is(ThrowStmtSyntax.self) { throw expressions.refuse(item, Gate.refusalShape) }
         guard var expression else { throw expressions.refuse(item, "This kind of statement is not in the subset.") }
         if let attempt = expression.as(TryExprSyntax.self), attempt.questionOrExclamationMark == nil { expression = attempt.expression }
 
@@ -552,7 +563,7 @@ struct StmtReader {
         if name == nil, let access = node.as(MemberAccessExprSyntax.self), let base = access.base {
             let outer = try place(base, &scope)
             guard case .record(let declared) = outer.type, !declared.isTuple,
-                let index = declared.fields.firstIndex(where: { $0.name == access.declName.baseName.text })
+                let index = declared.fields.firstIndex(where: { $0.name == Name.unescaped(access.declName.baseName.text) })
             else { throw refusal }
             return Place(id: outer.id, root: outer.root, path: outer.path + [.property(index)], type: declared.fields[index].type)
         }
@@ -835,7 +846,7 @@ struct RecordReader {
             if let method = member.decl.as(FunctionDeclSyntax.self), method.attributes.isEmpty,
                 ["hash", "=="].contains(method.name.text), !Gate.mayDefineIdentity(method) { continue }
             guard let variable = member.decl.as(VariableDeclSyntax.self), variable.bindings.count == 1, let binding = variable.bindings.first,
-                let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text, binding.accessorBlock == nil,
+                let name = binding.pattern.as(IdentifierPatternSyntax.self).map({ Name.unescaped($0.identifier.text) }), binding.accessorBlock == nil,
                 binding.initializer == nil, let annotation = binding.typeAnnotation,
                 !variable.modifiers.contains(where: { $0.name.tokenKind == .keyword(.static) })
             else { throw expressions.refuse(member.decl, "A struct of values holds only stored properties, written `var name: Type`.") }
