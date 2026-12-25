@@ -59,13 +59,13 @@ package struct DieHardestParallelModel {
 
     /// Fill or empty `jug`, or pour it into `destination`, another jug.
     struct Move: Hashable, Sendable {
-        let jug: String
+        let jug: Jug
         let operation: JugOperation
-        let destination: String
+        let destination: Jug
     }
 
     /// Every move on jugs of these capacities. Filling and emptying name their own jug as the destination.
-    private static func moves(_ capacities: TotalMap<String, Int>) -> Set<Move> {
+    private static func moves(_ capacities: TotalMap<Jug, Int>) -> Set<Move> {
         let names = Set(capacities.keys)
         return Set(names.flatMap { jug in
             Set([Move(jug: jug, operation: .fill, destination: jug), Move(jug: jug, operation: .empty, destination: jug)])
@@ -74,7 +74,7 @@ package struct DieHardestParallelModel {
     }
 
     /// The jugs after `move`. A pour stops when its jug is empty or its destination full.
-    private static func jugs(_ jugs: TotalMap<String, Int>, after move: Move, capacities: TotalMap<String, Int>) -> TotalMap<String, Int> {
+    private static func jugs(_ jugs: TotalMap<Jug, Int>, after move: Move, capacities: TotalMap<Jug, Int>) -> TotalMap<Jug, Int> {
         let poured = min(jugs[move.jug], capacities[move.destination] - jugs[move.destination])
         return TotalMap(keys: capacities.keys) { name in
             move.operation == .fill ? (name == move.jug ? capacities[name] : jugs[name])
