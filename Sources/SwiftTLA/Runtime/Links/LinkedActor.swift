@@ -371,7 +371,10 @@ public final actor LinkedActor<Model: _LinkedModel> {
         if delivery < inboxes.count + shared.count {
             return deliver(from: shared[delivery - inboxes.count], Observing.self)
         }
-        return deliver(from: copies[delivery - inboxes.count - shared.count].outboxes, Observing.self)
+        // A copy's output whose handler sends to a copy with no room is not taken, as the check counts it
+        // (NoUnacceptedMessage): the run stops by name rather than wait for room that may never come.
+        return deliver(from: copies[delivery - inboxes.count - shared.count].outboxes, Observing.self,
+                       roomRefuses: true)
     }
 
     /// Runs `turn`, the model's turn `index` (from 0), if it can run.
@@ -402,7 +405,7 @@ public final actor LinkedActor<Model: _LinkedModel> {
     }
 
     @inlinable mutating func deliver<Inbox: LinkTaken<Model._Input>, Observing: LinkObserving>(
-        from inbox: Inbox, _: Observing.Type
+        from inbox: Inbox, _: Observing.Type, roomRefuses: Bool = false
     ) -> Bool {
         // Only this actor takes the front message when it names this actor, so it stays put until this step takes it.
         guard let message = inbox.front() else { return false }
@@ -427,7 +430,7 @@ public final actor LinkedActor<Model: _LinkedModel> {
             if copies.isEmpty {
                 guard model._apply(message) else { return nil }
             } else {
-                guard let applied = roomed({ $0._apply(message) }) else { return false }
+                guard let applied = roomed({ $0._apply(message) }) else { return roomRefuses ? nil : false }
                 guard applied else { return nil }
             }
             published &+= 1

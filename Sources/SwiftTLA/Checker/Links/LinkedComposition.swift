@@ -325,7 +325,12 @@ struct LinkedComposition {
                 refused.append(box)
                 continue
             }
-            guard let next = after(state, member: front.receiver, taken, popping: box) else { continue }
+            // A send to a copy with no room in its inbox: the message is not taken, as the export's `_takes` counts it
+            // (NoUnacceptedMessage), so a circle of such waits is a finding and not a quiet end.
+            guard let next = after(state, member: front.receiver, taken, popping: box) else {
+                refused.append(box)
+                continue
+            }
             let owner = box / 2 + 1
             let step = box % 2 == 0
                 ? label(path(of: owner), "receive")

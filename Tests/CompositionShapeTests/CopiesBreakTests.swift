@@ -35,4 +35,15 @@ struct CopiesBreakTests {
         #expect(graph.states.count == 339)
         #expect(graph.unaccepted.isEmpty, "\(graph.unaccepted.count) refused messages")
     }
+
+    /// A circle of room waits is a refused message, as TLC's NoUnacceptedMessage finds it, and not a quiet end: TLC 72
+    /// states, 216 edges.
+    @Test func aCircleOfRoomWaitsIsAFinding() throws {
+        let ids = [MemberID<M_NNN>(number: 1), MemberID<M_NNN>(number: 2)]
+        let graph = try Self.explored(G_PingT._SwiftTLASystem.self,
+                                      inputs: [.tick] + ids.map { .add(id: $0) } + ids.map { .poke(id: $0) })
+        #expect(graph.states.count == 72)
+        #expect(graph.edges.count == 216)
+        #expect(!graph.unaccepted.isEmpty, "The composer passed a wait no step can end")
+    }
 }
