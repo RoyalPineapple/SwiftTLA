@@ -103,15 +103,25 @@ struct OwnedShape: Sendable, CustomTestStringConvertible {
     /// Whether every step runs in place, with none on the system machine (`_OwnedHolding.step`).
     let inPlace: Bool
     let graph: @Sendable () throws -> ShapeGraph
+    /// The folder of Tests/Fixtures that holds TLC's graph of the shape.
+    let golden: String
     var testDescription: String { name }
 
     init<Spec: SystemSpecification>(_: Spec.Type, _ name: String, _ start: (@Sendable () -> Spec.Model)? = nil,
-                                    copies: [String: Int] = [:], inPlace: Bool = false)
+                                    copies: [String: Int] = [:], inPlace: Bool = false, golden: String = "CompositionShapes")
     where Spec.Model: _LinkedComposable, Spec.Model._Action == SystemMachine<Spec>.Action,
           Spec.Configuration == EmptyModelConfiguration {
         self.name = name
         self.inPlace = inPlace
+        self.golden = golden
         graph = { try ComposedShape<Spec>.graph(start?(), copies: copies) }
+    }
+
+    /// TLC's graph of the shape's export, nil when none is held.
+    func held() throws -> Set<String>? {
+        let file = ShapeFiles.golden.deletingLastPathComponent().appendingPathComponent("\(golden)/\(name).graph")
+        guard FileManager.default.fileExists(atPath: file.path) else { return nil }
+        return Set(try String(contentsOf: file, encoding: .utf8).split(separator: "\n").map(String.init))
     }
 }
 
