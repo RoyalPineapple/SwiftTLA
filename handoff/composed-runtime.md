@@ -239,3 +239,4 @@ FINITE_GRAPH_TOOL_ROOT=$PWD/.build/finite-graph-tools swift test --skip-build --
     - Outside review of the rule, which is due before landing.
     - The scheduler reply (e176a5d2) in place of `#oneOf`.
     - `turns` lists every process step: `run` refuses one that can't go. For runtime fairness this should become ready turns (`_canTake`).
+- 25 Dec 11:02 UTC: speed fix to carry over when owned holders move. It is the admit check before `_stepInPlace` in SwiftBackend+System and SwiftEmitter+Held, on claude/project-thread-if4ssk-speed at 117413574 (WIP, not measured). See handoff/temporal-claims-and-speed.md.

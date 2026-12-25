@@ -40,6 +40,35 @@
 - Latest at shapes `2ff6df6c`: 157/195 loose, 154 strict; 15 crash and 18 missing (owned copies: the bundle above
   targets them), 5 differ (export bug; the idle guard being built on the shared-protocol line fixes them).
 
+## Outside-client tests on 704 (branch claude/project-thread-hbx1gz-clients, on top of d0887cd0)
+Five failing tests, four distinct gate refusals (both counts are right: two tests share refusal 1). Cause: since
+da5f3fd5 a client built in a test goes through `swifttla-export` first (TestSupport `gateRecord`); when the gate
+refuses the client's model there is no record, and the macro then fails with "The macro cannot judge this model alone".
+| Test (Tests/SwiftTLATests/...) | Gate's real error | Fix |
+|---|---|---|
+| Semantics/WiredSystemTests.swift:152 membersInAnotherFile | System.swift:9:46 "This call can say no, and the step has already changed the model above it" (phone writes in `tapPair`, then `device.pairRequested`/`phone.paired` can refuse) | model reordered: `tapPair` tests `!device.checking` at its top; the phone's `paired` takes the answer without a test (`orderedBody`, `membersFile`). Still 2 states and DEADLOCK. |
+| Semantics/WiredSystemTests.swift:260 actionNotForwarded (passing half) | same as above | same `orderedBody` |
+| Frontend/ProcessClientBoundaryTests.swift:52 | Counter.swift:19:17 "A procedure is a `private func name() async throws` and may return a value." (a plain `public func label() async`) | GAP: `label()` removed from the turn test; new test `ordinaryAsyncMethodIsRefused` asserts the message at 19:17 |
+| Frontend/PrimitiveTypeOwnershipTests.swift:64 | NominalPrimitiveNames.swift:6:15 "An enum is plain, `Int` or `String` here, and may be `CaseIterable`." | GAP: client run replaced by `runGateOnly` asserting that message |
+| Frontend/PrimitiveTypeOwnershipTests.swift:113 | PrimitiveAliases.swift:6:15 "`typealias Int` changes what a standard name means for every model in the module" | RULE: same; message now adds "give the alias a name of its own." (GateTests.swift:354-379 updated) |
+- New helper: `runGateOnly(files:)` in Tests/SwiftTLATests/Support/TestSupport.swift (runs `swifttla-export` only).
+- Main refuses the same three models: `git worktree add /tmp/m origin/main && cd /tmp/m && swift build --product
+  swifttla-export`, then `.build/out/Products/Debug-linux-x86_64/swifttla-export --output o --record r.swift --module
+  GeneratedConsumer <Model>.swift`. Done 25 Dec: all three refused with the same messages.
+- Check: build `SwiftTLATests` (about 15 min), then `PATH=/opt/swift/usr/bin:$PATH .build/out/Products/Debug-linux-x86_64/
+  SwiftTLATests-test-runner --testing-library swift-testing --filter "WiredSystemTests|PrimitiveTypeOwnershipTests|ProcessClientBoundaryTests"`:
+  expect "25 tests in 3 suites passed". PATH must hold swiftc, or every client fails with "env: 'swiftc'".
+
+## N1 cause (for after 704)
+A false Swift `assert` in an `@Action` of a model WITH a process traps the check. The gate makes "asserting copies"
+(`Gate.assertionMethods`, Sources/GateCore/TurnSites.swift; called from ModelReader.swift ~1471) only for process
+steps, and `StructModelSyntax` keeps them only for process models. A process model's actions are run by the checker
+on the author's struct (`_checkArrivalEvaluation` -> `_visitSuccessors` -> `bump()`), so the real `assert` fires.
+Without a process the action goes through the formal path and the assert is the invariant `__step_assert_bump_0`.
+Fix direction: make asserting copies for asserting `@Action` methods too and run them first (`_assertionsHold`, as
+`authoredTurnCall` does for turns), so the path is refused and the exported `bump_defined` invariant reports it.
+Test: reviewer's model AsA (project file soundness/review-704/cases/a/Models.swift).
+
 ## Gate gaps to fix after 704 (tests assert today's refusal and say it is a gap)
 - A plain `async` method beside a process (`public func label() async -> String`) is refused as a procedure
   ("A procedure is a `private func name() async throws`"). Test: ProcessClientBoundaryTests.ordinaryAsyncMethodIsRefused.

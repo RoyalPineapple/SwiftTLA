@@ -15,7 +15,7 @@ The app runs models on the author's struct through one protocol (`_LinkedModel`:
 - `claude/project-thread-hvng2x` (first merge, PR 704): 197b9838 is the service fix for `_runHeld` (a turn that read a reply is a step; an app run with no gateway throws `ServiceWithoutGateway`). It passed outside review. My container test run of it was cut off and never finished.
 
 ## What builds and what is tested at fe0383b4
-- The library, macros and engine (with `-warnings-as-errors`) build. `swift build --build-tests -Xswiftc -warnings-as-errors` reached step 497 of 528 (SwiftTLATests) with no errors when this was written. The result is in "Build result" at the end.
+- The library, macros and engine (with `-warnings-as-errors`) build. `swift build --build-tests -Xswiftc -warnings-as-errors` passes for every target (see "Build result").
 - **No tests have run on this head.** The last test runs were on 3439d674 (the Mac): all library and Testing tests passed except FairGroupSearchTests:174, which "Catch models that never settle" owns. CompositionShapeTests crashed (see below).
 
 ## What fe0383b4 adds over 3439d674 (untested)
@@ -45,4 +45,4 @@ Or push and ask for a full CI run. Then measure one input's cost with a large ar
 - Rules from the maintainer: no undo or rollback of a refused step (a refusal after a write is a compile error); no slow fallback path; the struct is the state.
 
 ## Build result
-(pending at 11:00 UTC)
+fe0383b4: `swift build --build-tests -Xswiftc -warnings-as-errors` passed for every target in the container (5,979 s, Linux, Swift 6.4.3). No tests have run on this head. The next step is the test command above.

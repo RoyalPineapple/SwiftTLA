@@ -25,9 +25,8 @@ The owner has approved merging each one when both are true. Merge small; finishe
 2. **All 195 composition shapes match TLC, and the old runtime is deleted.** Can land in pieces.
 3. **The composed Checker replaces today's checker, and the old one is deleted.**
 
-## Job 1: PR 704, branch `claude/project-thread-hvng2x`, head `bd765b72`
-Every push starts a new full CI run. The run on the head before it (`d0887cd0`) is 51772761771.
-It is expected to be red on the outside-client tests until step 2 is in.
+## Job 1: PR 704, branch `claude/project-thread-hvng2x`, head `9a7c94af`
+All the code is in. Every push starts a new full CI run; this head should be fully green.
 
 Checklist:
 1. **Room before a step.** The Swift checker must wait for mailbox room for the MOST a step can send, before the step runs.
@@ -35,10 +34,8 @@ Checklist:
    **Pushed in `bd765b72`:** chapter 4 gives 17,162 states, the same as TLC. Its recheck is asked for.
    Beside CI, still to finish: the Desk/Bell graph edge by edge, the case with `press` weakly fair (a wrong "held" before, gone after),
    and a rerun of the shapes that link members. See `deli-chapter-4.md`.
-2. **Outside-client tests** (WiredSystemTests, PrimitiveTypeOwnershipTests, ProcessClientBoundaryTests).
-   The gate refuses the models in 4 tests. Change the tests, not the gate: reorder the WiredSystem model so its check comes before its write,
-   and turn the other three into refusal tests. Check first that main's gate refuses them too; if it doesn't, 704 broke something.
-   See `shapes-and-704-ci.md`.
+2. **Outside-client tests: done, in `9a7c94af`** (25 pass). The gate refuses those models on main too, so 704 breaks nothing there.
+   Per test: file, line, error and fix are in `shapes-and-704-ci.md`.
 3. **Review of the final head.** Done so far: base at `9029c16d`, services at `9029c16`, linked copies at `699ad4b`.
    Open question: "a circular room wait is missed" (`hasRoom` always true). It blocks 704 only if `#check` says "held" where TLC finds a deadlock
    and main gets it right, or if the app halts where main's app waits. See `break-tests.md`.
@@ -65,7 +62,7 @@ If step 1 or 2 drags on, don't widen 704: say so to the owner.
 | Shapes | `claude/project-thread-o53tkt-shapes` @ `332369d23` | 157 of 195 match, 154 on names too (counted at `66c82c9e`); recount needed | `shapes-and-704-ci.md` |
 | Idle guard in the export | `claude/links-generated-candidate-idle-shapes` @ `52febd4f` | builds, probe test passes with TLC; graphs NOT re-recorded: CompositionShapeTLCTests fails on the shapes branch itself (`7372acea`, `Tests/CompositionShapeTests/Refused` is gone), fix that first; 38 other shape failures not compared with the base | `linked-models.md` |
 | Owned copies (33 shapes) | `96b5077`, bundle in `copies-hold-members/` | 20 of 27 match; 4 wait for the idle guard, 3 lost states in the merge (a copy's process awaiting an answer) | `owned-copies-and-generics.md` |
-| App entry points | `claude/actor-picks` @ `493a4f296` | not built whole | `app-entry-points.md` |
+| App entry points | `claude/actor-picks` @ `fe0383b4` | every target builds; no tests run yet, a full CI run is next | `app-entry-points.md` |
 | Delete the slow step | `claude/held-step-delete-wip` @ `66ef4ed4e` | library, demos, engine and service models build; refused test models are being deleted (the owner agreed) | `held-step-and-oneof.md` |
 | Room guard for receive steps | `claude/project-thread-6vefh7-receive-guard` @ `2a9cdfa8b` | waits for review | `soundness-reviews.md` |
 | Tests off the old machine | `claude/project-thread-n0v5t2-struct-extras` | pushed, build not finished; 59 files to move | `deletions-and-tests.md` |

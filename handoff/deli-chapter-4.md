@@ -1,36 +1,32 @@
-# Handoff: Infinite Deli chapter 4, Swift and TLC disagree on the state count
+# Handoff: Infinite Deli chapter 4 and the room-first checker fix (PR 704)
 
-Status (25 Dec, ~09:55 UTC): cause found, and PR 704 introduced it. The ruling belongs to the soundness thread. PR 704 waits on it.
+Status, 25 Dec 11:20 UTC: the ruling is made and the fix is pushed. One check is left (check 3 below).
 
-## What differs
-Branch `claude/project-thread-hvng2x` at fe94cf1e, chapter `Documentation/TheInfiniteDeli/Sources/04`, check `#check(Street.self, configuration: .init(menu: [.reuben]), copies: [\.customers: 2])`.
-Swift counts 18,362 states and TLC counts 17,162. Both reach depth 43 and give the same verdicts.
+## The ruling
+Before a step runs, it waits until there is room for the most it can send over all its branches. A step is one input action, one delivered message's handler, or one process turn. The runtime already did this (`LinkedActor` reserves `_linkMost` before a step). The export on `claude/project-thread-hvng2x` has done it since 531d8222. The Swift system checker checked room per send, so it counted extra states that the app can never reach.
 
-## Cause
-A linked member's action whose branches send different numbers of messages. In `Kitchen.accept`, only the in-stock branch sends to the van, and the van's mailbox has capacity 1.
-- The TLA+ export requires room for the MOST the action can send before it starts (`Len(van_inbox) + 1 <= 1`). So it refuses the "86" branch too, even though that branch sends nothing.
-- The Swift checker checks room only for what the step actually sends. So it lets the "86" go through while the van's `call` is still waiting.
-- Proof: delete that one conjunct from `deli_kitchen_receive` in the exported Street.tla, and TLC counts exactly 18,362.
-- The first extra state is reached by: walkIn C1, walkIn C2, nextPlease, deliver, deliver, nextPlease, deliver, deliver, prepare, call, deliver, C1 collect, handOver, C1 leave, walkIn C1, nextPlease, then the kitchen delivery that answers "86". TLC's successors from the state before that last step are only the van's receive and the kitchen's prepare.
+## The fix: bd765b72 on `claude/project-thread-hvng2x`
+- `Sources/SwiftTLA/Checker/SystemMachine.swift`: `routing(_:onto:reserving:)` refuses a step when a wire it can send on lacks room for its most. `accepts()` ignores room (`SystemRoom.ignored`), so a receiver that only waits for room is not counted as refusing a message.
+- `Sources/SwiftTLA/Checker/SystemMembers.swift`: the new `Spec._mostSends(_:)` requirement, which defaults to `[:]`.
+- `Sources/Compiler/Backends/Swift/SwiftBackend+System.swift`: it generates `_mostSends` from `LinkedSendCount`, for the holder's own actions and its output handlers.
+- Chapter 4 is requoted: 17,162 states, 43,014 transitions, depth 43. That matches TLC. The `leftHungry` witness is nineteen steps.
+- Not reserved yet: process turns of holders, sends made through calls to owned members, copies links, and port 0 (outputs to the holder). These are known gaps, not regressions.
 
-## Small model (2 models, 11 vs 10 states)
-`Desk` holds `@Linked(capacity: 1) var bell = Bell()`. Its only action is `press(@In(0...1) loud: Int)`: `#when(log.count < 2); log.append(loud); if loud == 1 { try $bell.send(.ring) }`. `Bell.ring()` just counts.
-- Hand count, room checked per send: 11 states. The extra one is log [1, 0] with the ring still waiting.
-- Hand count, room for the most checked first: 10 states.
-- Swift on the shared branch: 11. TLC on the export: 10.
-- Files: project folder `soundness/deli-ch4-1200/small/`.
+## Check 1: Desk/Bell graph. DONE, and 704 may merge on it.
+Model: `Desk` holds `@Linked(capacity: 1) var bell = Bell()`, and `press(@In(0...1) loud: Int)` does `#when(log.count < 2); log.append(loud); if loud == 1 { try $bell.send(.ring) }`. `Bell.ring()` counts.
+- Run it: put the model in `Documentation/TheInfiniteDeli/Sources/04/`, add a test that prints `try await #check(Desk.self)`, then run `swift build --build-tests -j 4 && swift test --skip-build --filter <test>`.
+- Expected: held, 10 states, 9 transitions. TLC on the export also gives 10 states and 9 edges. Before the fix, Swift gave 11.
 
-## On main (98798ab4)
-Swift counts 11 and TLC counts 11. Main's export checks room per send, so it agrees with the checker. On the shared branch, commit 531d8222 ("Gate: room checked before the step") changed the export to room-for-the-most-first. The Swift checker wasn't changed to match. So PR 704 introduced the disagreement.
+## Check 2: the reviewer's case (`press` weakly fair, the bell not fair). DONE: no wrong "held" appears. 704 may merge on it.
+The language can't make a bell's mailbox unfair, because every delivery is weakly fair. Two stand-ins were tried on main 98798ab4 (before) and on bd765b72 (after):
+- A bell whose `ring` is `#when(!shut)` and is never opened. Both runs report `NoUnacceptedMessage violated` after one loud press, with 2 states.
+- A bell whose own process toggles a Bool forever. Both runs report "never goes idle". There are 22 states before the fix and 20 after. The 2 extra states are a quiet press made while the ring waits.
+Neither run says "held". One open question for the reviewer: the Claims line prints `pressedTwice held` next to a failed run. It's unclear whether that is a real verdict.
 
-## Which side matches the app
-The runtime's linked actor checks `hasRoom(most)` before a step (`Sources/SwiftTLA/Runtime/Links/LinkedActor.swift`, "room for the most the step may send"). So the app refuses a quiet press while the bell's mailbox is full. The export matches the app. The Swift checker allows steps the app never takes, so it over-approximates. That's within "the checker can do a bit more", but it breaks agreement with TLC, and a `@Reachable` witness could be one the app can't follow.
+## Check 3: rerun the shapes that link members. OPEN. 704 waits for it.
+- Command (repo root): `swift test --filter CompositionShapeTests`. It needs a full package build, so CI on the 704 head is the normal place to run it.
+- Expected: it passes. Each shape without a gap must give the same graph as its TLC golden in `Tests/Fixtures/CompositionShapes/`. Those goldens didn't change, and they passed before the fix. So if the test passes, no shape's count changed. No shape among the 195 has branches that send different counts.
+- If a shape fails: the test message gives Swift and TLC counts. Send them to "Merge the open pull requests" before merging.
 
-## Next step
-The soundness thread rules on it. The likely fix is in the Swift checker's linked step: check room for the most before the step, as the runtime does. Then Chapter 4 should count 17,162, and its prose is requoted (`Reports/04/street.txt` and the chapter's Reached block). Don't quote a count until then.
-
-## Reproduce
-- Swift: `cd Documentation/TheInfiniteDeli && swift build --build-tests && swift test --skip-build --filter Chapter04.checkTheStreet`.
-- Export: `swifttla-export --output OUT --record OUT/rec.swift --module Chapter04 --library-source DeliMenu Sources/DeliMenu/Menu.swift --library-source MenuPlugin Sources/MenuPlugin/Plugin.swift Sources/04/*.swift`.
-- TLC: set `menu = {"reuben"}` and `CustomerIDs = {Customer1, Customer2}`, then `java -cp tla2tools.jar tlc2.TLC -config Run.cfg Street.tla`.
-- Scripts that diff the two state sets: `soundness/deli-ch4-1200/{tla.py,cmp.py}`.
+## Not done
+- `T_L1_Uneven` (the Desk/Bell model as a composition shape) isn't added. It needs an entry in `scripts/composition-shapes.py`, which writes `ShapeCatalog.swift` and `shapes.json`, and a TLC golden `.graph`.
