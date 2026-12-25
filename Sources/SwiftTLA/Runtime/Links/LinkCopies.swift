@@ -77,7 +77,7 @@ public final class LinkCopies<Holder: _LinkedModel>: Sendable {
         held: @escaping @Sendable (Holder) -> [ID: Copy],
         carries: @escaping @Sendable (Holder._Said) -> LinkCopyCarry<ID, Copy._Input>,
         delivers: @escaping @Sendable (ID, Copy._Said) -> Holder._Input,
-        given: @escaping @Sendable (ID) -> LinkCopyGiven<Copy> = { _ in LinkCopyGiven() }
+        given: @escaping @Sendable (ID, Copy) -> LinkCopyGiven<Copy> = { _, _ in LinkCopyGiven() }
     ) {
         typealias Live = LinkCopiesLive<ID, Copy>
         let outboxes = LinkCopyOutboxes<Holder._Input>(system: system)
@@ -87,7 +87,7 @@ public final class LinkCopies<Holder: _LinkedModel>: Sendable {
         let started: @Sendable (ID, Copy, inout LinkWoken) -> Live.Copy = { id, value, woken in
             let inbox = Mailbox<Copy._Input>(capacity: capacity, in: system)
             let outbox = Mailbox<Holder._Input>(capacity: capacity, in: system)
-            let links = given(id)
+            let links = given(id, value)
             let actor = LinkedActor(value, name: "\(role)[\(id)]", system: system,
                                     inboxes: [LinkInbox(inbox)] + links.inboxes,
                                     ports: [LinkPort(outbox) { delivers(id, $0) }] + links.ports)

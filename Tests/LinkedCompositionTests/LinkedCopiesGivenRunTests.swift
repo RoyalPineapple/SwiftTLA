@@ -70,7 +70,7 @@ struct LinkedCopiesGivenRunTests {
                     return .ms(id, done)
                 },
                 // Each copy's link 1 is the holder's `svc`; it has no inner bell (link 2).
-                given: { _ in
+                given: { _, _ in
                     LinkCopyGiven(ports: [
                         LinkPort(svcInbox) { said in
                             guard case .svc(let input) = said else { preconditionFailure("Only a ping goes to svc.") }

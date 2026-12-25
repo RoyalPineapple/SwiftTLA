@@ -114,6 +114,10 @@ public struct _LinkWiring<Holder: _LinkedComposable> {
     var owned: [Owned] = []
 
     var links: [Link] = []
+    /// The same links, as the app wires them (`LinkedApp`).
+    var app: [LinkAppLink<Holder>] = []
+    /// The roles of links the app can't wire yet.
+    var appUnwired: [String] = []
     /// The roles of links to members the composer cannot read yet: they are not `_LinkedComposable`.
     var unread: [String] = []
 
@@ -122,9 +126,12 @@ public struct _LinkWiring<Holder: _LinkedComposable> {
     /// message for what the holder sends on this link.
     public mutating func link<Member: _LinkedComposable>(
         _ member: Member, role: String, capacity: Int, handler: String, given bindings: [String: String],
-        delivers: @escaping (Member._Output) -> Holder._Input, carries: @escaping (Holder._Said) -> Member._Action?,
-        asks: @escaping (Holder._Said) -> (Member._Action, LinkedReturnAddress)? = { _ in nil }
+        delivers: @escaping @Sendable (Member._Output) -> Holder._Input,
+        carries: @escaping @Sendable (Holder._Said) -> Member._Action?,
+        asks: @escaping @Sendable (Holder._Said) -> (Member._Action, LinkedReturnAddress)? = { _ in nil }
     ) {
+        app.append(.member(member, role: role, capacity: capacity, bindings: bindings, delivers: delivers,
+                           carries: carries, asks: asks))
         links.append(Link(
             role: role,
             target: .member(add: { composition, holder, given, unread in
@@ -174,14 +181,16 @@ public struct _LinkWiring<Holder: _LinkedComposable> {
         asks: @escaping (Holder._Said) -> (Action, LinkedReturnAddress)? = { _ in nil }
     ) {
         unread.append(role)
+        appUnwired.append(role)
     }
 
     /// Declares the link `role` that the holder's own holder gives it, to a `Member`: what it says on the link,
     /// `carries`, goes to that member's inbox.
     public mutating func given<Member: _LinkedComposable>(
-        role: String, to _: Member.Type, carries: @escaping (Holder._Said) -> Member._Action?,
-        asks: @escaping (Holder._Said) -> (Member._Action, LinkedReturnAddress)? = { _ in nil }
+        role: String, to _: Member.Type, carries: @escaping @Sendable (Holder._Said) -> Member._Action?,
+        asks: @escaping @Sendable (Holder._Said) -> (Member._Action, LinkedReturnAddress)? = { _ in nil }
     ) {
+        app.append(.given(to: Member.self, role: role, carries: carries, asks: asks))
         links.append(Link(role: role, target: .given, carries: { said in
             carries(said).map(Member._linkedInput).map { AnyHashable(LinkedKeyed($0, key: Member._linkedKey($0))) }
         }, asks: Self.asking(Member.self, asks), door: Self.door(Member.self)))
@@ -201,6 +210,8 @@ public struct _LinkWiring<Holder: _LinkedComposable> {
         var wiring = _LinkWiring<Member>()
         member._compose(&wiring)
         guard !(wiring.links.isEmpty && wiring.owned.isEmpty && wiring.unread.isEmpty) else { return }
+        // Its links send from inside the holder's steps, which the app does not wire yet.
+        appUnwired.append(role)
         owned.append(Owned { composition, holder, holderLinks, view, unread in
             guard wiring.unread.isEmpty else {
                 unread.append(role)
@@ -359,6 +370,7 @@ public struct _LinkWiring<Holder: _LinkedComposable> {
         _: Member, role: String, given _: [String: String] = [:], access _: @escaping (inout Holder, (inout Member) -> Void) -> Void
     ) {
         unread.append(role)
+        appUnwired.append(role)
     }
 
     /// A given link to a member the composer cannot read yet.
@@ -367,6 +379,7 @@ public struct _LinkWiring<Holder: _LinkedComposable> {
         asks: @escaping (Holder._Said) -> (Action, LinkedReturnAddress)? = { _ in nil }
     ) {
         unread.append(role)
+        appUnwired.append(role)
     }
 
     /// Copies the composer can't compose yet (a copy that holds members): the holder is not composed.
@@ -377,6 +390,7 @@ public struct _LinkWiring<Holder: _LinkedComposable> {
         carries: @escaping (Holder._Said) -> LinkCopyCarry<MemberID<Copy>, Action>?
     ) {
         unread.append(role)
+        appUnwired.append(role)
     }
 
     /// The holder's copies link `role`: each copy is a member of its own from the step that inserts it, its outputs
@@ -384,10 +398,12 @@ public struct _LinkWiring<Holder: _LinkedComposable> {
     /// reads what the holder said on the link.
     public mutating func copies<Copy: _LinkedComposable>(
         role: String, capacity: Int, handler: String, given bindings: [String: String] = [:],
-        held: @escaping (Holder) -> [MemberID<Copy>: Copy],
-        delivers: @escaping (MemberID<Copy>, Copy._Output) -> Holder._Input,
-        carries: @escaping (Holder._Said) -> LinkCopyCarry<MemberID<Copy>, Copy._Action>?
+        held: @escaping @Sendable (Holder) -> [MemberID<Copy>: Copy],
+        delivers: @escaping @Sendable (MemberID<Copy>, Copy._Output) -> Holder._Input,
+        carries: @escaping @Sendable (Holder._Said) -> LinkCopyCarry<MemberID<Copy>, Copy._Action>?
     ) {
+        app.append(.copies(role: role, capacity: capacity, bindings: bindings, held: held, delivers: delivers,
+                           carries: carries))
         func keyed(_ copy: Copy) -> AnyHashable { AnyHashable(LinkedKeyed(copy, key: copy._linkedKey)) }
         var family = -1
         // Each call site at which a copy's process awaits an answer is one route for every copy, numbered where the
