@@ -251,6 +251,8 @@ extension LinkedComposition {
                     let links = links(of: copy)
                     sent = said.filter { Member._port($0) != 0 }.map { said in
                         let link = links[Member._port(said) - 1]
+                        // A request the copy's process awaits names where its answer goes.
+                        if let (message, address) = link.asks(said) { return route(link, id, message, address: address) }
                         guard let message = link.carries(said) else { preconditionFailure("A message is said on its own link.") }
                         return route(link, id, message)
                     }
