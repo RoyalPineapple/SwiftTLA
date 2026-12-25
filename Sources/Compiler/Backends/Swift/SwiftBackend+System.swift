@@ -1089,6 +1089,19 @@ extension SwiftBackend {
         return (keys, formals)
     }
 
+    /// How `_compose` declares an owned member: with the links its holder gives it, each label and the holder's link
+    /// it is.
+    static func ownedWiring(_ member: WiredSystemSyntax.System.Member) -> String {
+        "_wiring.owned(self.`\(member.handle)`, role: \(String(reflecting: member.handle))\(ownedGiven(member))) "
+            + "{ $1(&$0.`\(member.handle)`) }"
+    }
+
+    static func ownedGiven(_ member: WiredSystemSyntax.System.Member) -> String {
+        guard !member.bindings.isEmpty else { return "" }
+        return ", given: [" + member.bindings.map { "\(String(reflecting: $0.label)): \(String(reflecting: $0.target))" }
+            .joined(separator: ", ") + "]"
+    }
+
     /// The members of the one model protocol (`_LinkedModel`) on the author's struct of a model that holds only owned
     /// members (`WiredSystemSyntax.System.holdsOnlyOwned`): its inputs are the system's actions, its turns the system's
     /// inside steps, what it says is its own `@Outputs` enum. A step runs in place where `inPlaceStepSource` has a case
@@ -1255,8 +1268,7 @@ extension SwiftBackend {
             // through it, so each must be one it can read.
             @_documentation(visibility: internal)
             public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
-                \(system.members.map { "_wiring.owned(self.`\($0.handle)`, role: \(String(reflecting: $0.handle))) { $1(&$0.`\($0.handle)`) }" }
-                    .joined(separator: "\n"))
+                \(system.members.map(ownedWiring).joined(separator: "\n"))
             }
             @_documentation(visibility: internal)
             public static func _linkedInput(_ _action: Machine.Action) -> _Input { _action }
@@ -1587,10 +1599,7 @@ extension SwiftBackend {
             }
             @_documentation(visibility: internal)
             public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
-                \((owned.map {
-                    "_wiring.owned(self.\(name($0.handle)), role: \(String(reflecting: $0.handle))) { $1(&$0.\(name($0.handle))) }"
-                } + wiring)
-                    .joined(separator: "\n"))
+                \((owned.map(ownedWiring) + wiring).joined(separator: "\n"))
             }
             @_documentation(visibility: internal)
             public static func _linkedInput(_ _action: Machine.Action) -> _Input { ._action(_action) }
