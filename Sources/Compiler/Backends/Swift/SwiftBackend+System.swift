@@ -247,8 +247,6 @@ extension SwiftBackend {
         // checker waits for that much room before the step, as the linked actor and the export do.
         let sendLinks = system.members.filter { ($0.isLinked || $0.requiresLink) && !$0.isCopies }.map(\.handle)
         let sendCount = LinkedSendCount(links: sendLinks, in: declaration)
-        let methods = Dictionary(declaration.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }
-            .map { ($0.name.text, $0) }, uniquingKeysWith: { first, _ in first })
         func reservation(_ function: FunctionDeclSyntax) -> String? {
             let most = sendCount.most(in: function)
             let entries = sendLinks.enumerated().compactMap { link, handle in
@@ -258,7 +256,8 @@ extension SwiftBackend {
         }
         var mostSends: [String] = []
         for action in system.own?.actions ?? [] {
-            guard let function = methods[action], let reserved = reservation(function) else { continue }
+            guard let function = LinkedSendCount.action(named: action, in: declaration),
+                  let reserved = reservation(function) else { continue }
             mostSends.append("if case .\(name(WiredSystemSyntax.inputCaseName(action))) = _action { return \(reserved) }")
         }
         for wire in wires where wire.output {
@@ -1408,7 +1407,9 @@ extension SwiftBackend {
             let input = name(WiredSystemSyntax.inputCaseName(action))
             applies.append("case .\(input)(let _own): _sent = SwiftTLA._LinkedHolding.step(&self) { "
                 + "try _SwiftTLASystem.perform(_own, on: &$0) }")
-            if let method = methods[action] { sends.append("if case ._action(.\(input)) = _input { return \(slots(count.most(in: method))) }") }
+            if let method = LinkedSendCount.action(named: action, in: host) {
+                sends.append("if case ._action(.\(input)) = _input { return \(slots(count.most(in: method))) }")
+            }
         }
         for member in links {
             let role = name(member.handle), type = member.typeName

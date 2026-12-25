@@ -404,7 +404,11 @@ struct SearchTraces<Machine: StateMachine> {
                     let prefix = Array(zip(lasso.prefixActions, lasso.prefix.dropFirst()))
                     let cycle = Array(zip(lasso.cycleActions, lasso.cycle.dropFirst()))
                     let path: Path = [(action: nil, state: start)] + (prefix + cycle).map { (action: $0.0, state: $0.1) }
-                    return try trace(path, cycleStart: lasso.prefix.count - 1)
+                    let fairness = graph.selectedFairness
+                    let untaken = UntakenCycleActions(possible: lasso.cycle.map { Array(graph.actions(leaving: $0)) },
+                        taken: lasso.cycleActions, isFair: { action in fairness.contains { $0.matches(action) } },
+                        name: { UntakenCycleActions.name(of: $0) })
+                    return try trace(path, cycleStart: lasso.prefix.count - 1, untaken: untaken)
                 }
                 if let prefix = analysis.safetyPrefix, let start = prefix.states.first {
                     let path: Path = [(action: nil, state: start)]
@@ -451,14 +455,15 @@ struct SearchTraces<Machine: StateMachine> {
         }
     }
 
-    func trace(_ path: Path, cycleStart: Int? = nil) throws -> CheckReport.Trace {
+    func trace(_ path: Path, cycleStart: Int? = nil, untaken: UntakenCycleActions? = nil) throws -> CheckReport.Trace {
         var previous: Machine.Snapshot?
         let steps = try path.map { entry in
             defer { previous = entry.state }
             let turn = try machine._recordedTurn(entry.action, from: previous, to: entry.state)
             return try Self.step(entry.action, entry.state, describedBy: machine, turn: turn)
         }
-        return CheckReport.Trace(steps: steps, cycleStart: cycleStart)
+        return CheckReport.Trace(steps: steps, cycleStart: cycleStart, alwaysPossible: untaken?.alwaysPossible ?? [],
+                                 repeatedlyPossible: untaken?.repeatedlyPossible ?? [])
     }
 
     static func step(_ action: Machine.Action?, _ state: Machine.Snapshot, describedBy machine: Machine,
