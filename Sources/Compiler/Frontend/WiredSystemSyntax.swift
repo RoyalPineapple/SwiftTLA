@@ -149,8 +149,11 @@ package enum WiredSystemSyntax {
                     // lives inside it and needs no link of its own.
                     !member.requiresLink && (member.isLinked
                         ? handlers.contains { $0.memberHandle == member.handle }
-                        : !member.isCopies && member.bindings.isEmpty)
+                        : !member.isCopies)
                 }
+                // An owned member sends on a link the model gives it under its own name for it: each name stands for
+                // one of the model's links.
+                && ownedLinksAreUnambiguous
                 // A model of only owned members, with no link of its own, is one already (`holdsOnlyOwned`).
                 && !holdsOnlyOwned
                 && requirements.allSatisfy { $0.isLinked && !$0.isCopies }
@@ -158,6 +161,19 @@ package enum WiredSystemSyntax {
                 && (own?.hasProcess != true || own.map {
                     $0.gateCheck.loadsFromStruct && !WiredSystemSyntax.declaresProcedures($0.view)
                 } == true)
+        }
+        /// Each name an owned member sends on, from a link the model gives it, stands for one link of the model: a send
+        /// is known by the name alone (`_LinkedHolding.Sent.role`).
+        var ownedLinksAreUnambiguous: Bool {
+            var targets: [String: String] = Dictionary(uniqueKeysWithValues: (members + requirements).filter(\.isLinked)
+                .map { ($0.handle, $0.handle) })
+            for member in members where !member.isLinked {
+                for link in member.bindings {
+                    if let known = targets[link.label], known != link.target { return false }
+                    targets[link.label] = link.target
+                }
+            }
+            return true
         }
         /// The system's own configuration fields, in the order written. Its members' Configurations are built from them.
         package let configuration: [ConfigurationField]

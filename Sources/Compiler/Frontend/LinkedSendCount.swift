@@ -15,10 +15,14 @@ package struct LinkedSendCount {
     let helpers: [String: FunctionDeclSyntax]
     /// Each owned member's type and the method that takes its outputs, by role.
     let owned: [String: (type: String, handler: FunctionDeclSyntax?)]
+    /// Each owned member's links that the model gives it, by role: its own name for the link, and the model's link.
+    let given: [String: [(label: String, target: String)]]
 
-    package init(links: [String], owned: [String: (type: String, handler: FunctionDeclSyntax?)] = [:], in model: StructDeclSyntax) {
+    package init(links: [String], owned: [String: (type: String, handler: FunctionDeclSyntax?)] = [:],
+                 given: [String: [(label: String, target: String)]] = [:], in model: StructDeclSyntax) {
         self.links = links
         self.owned = owned
+        self.given = given
         var helpers: [String: FunctionDeclSyntax] = [:]
         for member in model.memberBlock.members {
             if let function = member.decl.as(FunctionDeclSyntax.self) { helpers[function.name.text] = function }
@@ -31,12 +35,31 @@ package struct LinkedSendCount {
         most(in: function.body?.statements, depth: 0)
     }
 
+    /// What the owned member `role` sends on the links the model gives it, in a step whose own count of sends on its
+    /// link `label` is `sends(label)`: each on the model's link it is given.
+    package func given(to role: String, _ sends: (String) -> String) -> [Count] {
+        var counted = none
+        for link in given[role] ?? [] {
+            guard let port = links.firstIndex(of: link.target) else { continue }
+            counted[port + 1] += .expression(sends(link.label))
+        }
+        return counted
+    }
+
+    /// What a call of the owned member `role`'s action `action` sends on the links the model gives it.
+    func given(to role: String, type: String, action: String, arguments: Int) -> [Count] {
+        given(to: role) { label in
+            arguments == 0 ? "\(type)._sends(._action(.\(action)))[\(type)._linkPort(\(String(reflecting: label)))]"
+                : "\(type)._linkMost(\(String(reflecting: label)))"
+        }
+    }
+
     /// What one output of an owned member makes: the count of the method that takes it, or nothing.
     package func most(ofOutputOf role: String) -> [Count] {
         owned[role]?.handler.map { most(in: $0.body?.statements, depth: 1) } ?? none
     }
 
-    var none: [Count] { Array(repeating: .known(0), count: links.count + 1) }
+    package var none: [Count] { Array(repeating: .known(0), count: links.count + 1) }
 
     /// A count of messages on one port: a number, or a Swift expression of the members' counts.
     package enum Count: CustomStringConvertible, Equatable {
@@ -50,7 +73,7 @@ package struct LinkedSendCount {
             }
         }
 
-        static func + (left: Self, right: Self) -> Self {
+        package static func + (left: Self, right: Self) -> Self {
             switch (left, right) {
             case (.known(let left), .known(let right)): .known(left + right)
             case (.known(0), let other), (let other, .known(0)): other
@@ -144,8 +167,10 @@ package struct LinkedSendCount {
                 return most(in: helper.body?.statements, depth: depth + 1)
             }
             if let member = owned[target] {
-                let outputs = "\(member.type)._swiftTLAMostOutputs_\(access.declName.baseName.text)"
-                return most(ofOutputOf: target).map { $0.times(outputs) }
+                let action = access.declName.baseName.text
+                let outputs = "\(member.type)._swiftTLAMostOutputs_\(action)"
+                return Self.adding(most(ofOutputOf: target).map { $0.times(outputs) },
+                                   given(to: target, type: member.type, action: action, arguments: call.arguments.count))
             }
             return none
         }
@@ -154,8 +179,10 @@ package struct LinkedSendCount {
            let inner = access.base?.as(MemberAccessExprSyntax.self),
            inner.base?.as(DeclReferenceExprSyntax.self)?.baseName.text == "self",
            let member = owned[inner.declName.baseName.text] {
-            let outputs = "\(member.type)._swiftTLAMostOutputs_\(access.declName.baseName.text)"
-            return most(ofOutputOf: inner.declName.baseName.text).map { $0.times(outputs) }
+            let role = inner.declName.baseName.text, action = access.declName.baseName.text
+            let outputs = "\(member.type)._swiftTLAMostOutputs_\(action)"
+            return Self.adding(most(ofOutputOf: role).map { $0.times(outputs) },
+                               given(to: role, type: member.type, action: action, arguments: call.arguments.count))
         }
         if let name = call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text,
            let helper = helpers[name], depth < 16 {
