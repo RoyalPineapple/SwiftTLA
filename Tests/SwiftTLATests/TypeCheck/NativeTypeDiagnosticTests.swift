@@ -129,7 +129,7 @@ import Testing
             Issue.record("An unregistered nominal type must fail before Swift emission")
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.sourceOffset == type.positionAfterSkippingLeadingTrivia.utf8Offset)
-            #expect(diagnostic.actual.contains("`MissingType` is not declared inside this model"))
+            #expect(diagnostic.actual.contains("unregistered Swift type MissingType"))
         }
     }
 

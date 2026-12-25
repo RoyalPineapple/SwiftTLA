@@ -145,26 +145,6 @@ package enum SourceDeclarationTypes {
         } ?? [])
     }
 
-    /// The protocols an enum declares, with `CaseIterable` added for a plain enum: no raw type, no payloads, no generic
-    /// parameters, no mark such as `@Outputs`, and not an `Error`. Swift derives `CaseIterable` for such an enum, so a model need not
-    /// say it: its cases are model values either way.
-    package static func inheritedTypeNames(of declaration: EnumDeclSyntax) -> Set<String> {
-        var names = inheritedTypeNames(in: declaration.inheritanceClause)
-        let written = Set(declaration.inheritanceClause?.inheritedTypes.map { $0.type.trimmedDescription } ?? [])
-        let cases = declaration.memberBlock.members.compactMap { $0.decl.as(EnumCaseDeclSyntax.self) }.flatMap(\.elements)
-        let marked = declaration.attributes.contains { attribute in
-            guard let name = attribute.as(AttributeSyntax.self).flatMap(attributeName) else { return true }
-            return !name.hasPrefix("_TLA") && name != "TLAShared"
-        }
-        if declaration.genericParameterClause == nil, !marked, !cases.isEmpty,
-           cases.allSatisfy({ $0.parameterClause == nil && $0.rawValue == nil }),
-           names.isDisjoint(with: ["Int", "String", "TLAValueType", "FiniteTLAValueDomain", "NoneEncodedOptionalElement"]),
-           !written.contains("Error"), !written.contains("Swift.Error") {
-            names.insert("CaseIterable")
-        }
-        return names
-    }
-
     package static func infersFiniteEnumConformance(_ inheritedNames: Set<String>) -> Bool {
         (inheritedNames.contains("CaseIterable") || inheritedNames.contains("NoneEncodedOptionalElement"))
             && !inheritedNames.contains("TLAValueType")
@@ -190,8 +170,9 @@ package enum SourceDeclarationTypes {
         var enums: [SourceEnum] = []
         for member in members {
             guard let enumDecl = member.decl.as(EnumDeclSyntax.self) else { continue }
+            guard let inheritance = enumDecl.inheritanceClause else { continue }
 
-            let inheritedNames = inheritedTypeNames(of: enumDecl)
+            let inheritedNames = inheritedTypeNames(in: inheritance)
             let intBacked = inheritedNames.contains("Int")
             let stringBacked = inheritedNames.contains("String")
             let modelValued = isModelValueEnum(inheritedNames)

@@ -48,8 +48,8 @@ struct PerIdMarkGateTests {
         #expect(module.tla.contains(line), "\(module.tla)")
     }
 
-    private static let finiteKeys: String = "Ids read from state need a key type with finitely many values: Bool or an "
-        + "enum without payloads."
+    private static let finiteKeys: String = "Ids read from state need a key type with finitely many values: Bool or a "
+        + "`CaseIterable` enum."
     private static let intIdsFromState: String = "@Eventually var everyoneEats: [Int: Bool] { "
         + "Dictionary(uniqueKeysWithValues: served.map { customer in (customer, customer > 1) }) }"
     private static let literal: String = "@Eventually var everyoneEats: [Int: Bool] { [1: served.contains(1)] }"
