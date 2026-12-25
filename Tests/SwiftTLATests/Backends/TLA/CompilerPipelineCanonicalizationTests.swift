@@ -909,7 +909,7 @@ struct CompilerPipelineCanonicalizationTests {
         #expect(value == .boolean(true))
     }
 
-    @Test("Record names are validated when expressions are lowered", arguments: ["", "bad name", "1field", "é"])
+    @Test("Record names are validated when expressions are lowered", arguments: ["", "bad name", "12", "é"])
     func rejectsInvalidRecordNames(_ name: String) {
         let expressions: [StateExpr] = [
             .recordLiteral(.init([.init(name: name, value: .int(1))])),
@@ -1197,7 +1197,7 @@ struct CompilerPipelineCanonicalizationTests {
             actions: [
                 .init(
                     name: "step",
-                    body: .guard_(.forAll(.setLiteral([.int(1)]), "1item", .bool(true)))
+                    body: .guard_(.forAll(.setLiteral([.int(1)]), "1-item", .bool(true)))
                         && .unchanged(.named("counter"))
                 )
             ],
@@ -1211,7 +1211,7 @@ struct CompilerPipelineCanonicalizationTests {
             #expect(diagnostic.code == .invalidFormalDeclaration)
             #expect(diagnostic.stage == .binding)
             #expect(diagnostic.path == "actions.step.body.left.guard.binder")
-            #expect(diagnostic.actual.contains("1item"))
+            #expect(diagnostic.actual.contains("1-item"))
         } catch {
             Issue.record("Expected CompilationDiagnostic, got \(error)")
         }

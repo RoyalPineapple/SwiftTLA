@@ -581,7 +581,7 @@ struct ExprReader {
             if ["first", "last"].contains(name) { value = try apply(.rangeArray, [value], access, at) }
         }
         if case .record(let declared) = value.type {
-            guard let index = declared.fields.firstIndex(where: { $0.name == name }) else {
+            guard let index = declared.fields.firstIndex(where: { $0.name == Name.unescaped(name) }) else {
                 throw refuse(access.declName, "`\(declared.name)` has no stored property `\(name)`.")
             }
             let at = span(access)
@@ -876,7 +876,7 @@ struct ExprReader {
             constructor = call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text
         }
         if let constructor, let declared = records[constructor] {
-            guard call.trailingClosure == nil, call.arguments.map({ $0.label?.text }) == declared.fields.map(\.name) else {
+            guard call.trailingClosure == nil, call.arguments.map({ $0.label.map { Name.unescaped($0.text) } }) == declared.fields.map(\.name) else {
                 let labels = declared.fields.map { "\($0.name):" }.joined(separator: " ")
                 throw refuse(call, "Write `\(declared.name)(\(labels))`, every property in order.")
             }

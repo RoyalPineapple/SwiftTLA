@@ -357,7 +357,7 @@ package struct ComponentPruning {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning, SwiftTLA._HeldFields {
         public typealias State = ComponentPruning.State
         public typealias Action = ComponentPruning.Action
         public typealias Configuration = ComponentPruning.Configuration
@@ -568,6 +568,24 @@ package struct ComponentPruning {
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), snapshot.state.rejectedCount, ComponentPruning.Machine._nativeFormalVisit4)
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), snapshot.state.requested, ComponentPruning.Machine._nativeFormalVisit4)
             return true
+        }
+        @_documentation(visibility: internal)
+        public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
+            _ left: ComponentPruning, _ right: ComponentPruning, into visitor: inout Visitor) throws {
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), left.accepted, right.accepted, ComponentPruning.Machine._nativeFormalVisit3)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), left.budget, right.budget, ComponentPruning.Machine._nativeFormalVisit5)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), left.classified, right.classified, ComponentPruning.Machine._nativeFormalVisit4)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), left.fairCount, right.fairCount, ComponentPruning.Machine._nativeFormalVisit4)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), left.lastRemaining, right.lastRemaining, ComponentPruning.Machine._nativeFormalVisit4)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), left.lastVerdict, right.lastVerdict, ComponentPruning.Machine._nativeFormalVisit9)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), left.partitionCounts, right.partitionCounts, ComponentPruning.Machine._nativeFormalVisit5)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), left.pending, right.pending, ComponentPruning.Machine._nativeFormalVisit5)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.phase, right.phase, ComponentPruning.Machine._nativeFormalVisit14)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), left.position, right.position, ComponentPruning.Machine._nativeFormalVisit5)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), left.reductionPending, right.reductionPending, ComponentPruning.Machine._nativeFormalVisit3)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), left.rejectedCount, right.rejectedCount, ComponentPruning.Machine._nativeFormalVisit4)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), left.requested, right.requested, ComponentPruning.Machine._nativeFormalVisit4)
+            try visitor.setting(left.`nodeCount`, right.`nodeCount`)
         }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
             ["Terminating": .init(file: "ComponentPruning.swift", line: 130, column: 5, endLine: 130, endColumn: 77, fileID: "SwiftTLA/ComponentPruning.swift"),
@@ -928,7 +946,7 @@ package struct ComponentPruning {
                 SwiftTLA._noteRefusal("size is not one of its @In values")
                 return []
             }
-            guard SwiftTLA._authoredDomain([Verdict.`fair`, Verdict.`reducible`, Verdict.`unfair`] as [Verdict]).contains(_verdict_19) else {
+            guard Self._domain_classify_1.contains(_verdict_19) else {
                 SwiftTLA._noteRefusal("verdict is not one of its @In values")
                 return []
             }
@@ -952,7 +970,7 @@ package struct ComponentPruning {
                 return _model._swiftTLADomain_partitioned_0(contains: _count_1)
             }
             if case .classify(size: let _size_18, verdict: let _verdict_19, remaining: let _remaining_20) = _input {
-                return _model._swiftTLADomain_classify_0(contains: _size_18) && SwiftTLA._authoredDomain([Verdict.`fair`, Verdict.`reducible`, Verdict.`unfair`] as [Verdict]).contains(_verdict_19) && _model._swiftTLADomain_classify_2(contains: _remaining_20)
+                return _model._swiftTLADomain_classify_0(contains: _size_18) && Self._domain_classify_1.contains(_verdict_19) && _model._swiftTLADomain_classify_2(contains: _remaining_20)
             }
             return true
         }
@@ -993,7 +1011,7 @@ package struct ComponentPruning {
 
             do {
                 for _size_18 in _model._swiftTLADomain_classify_0() {
-                    for _verdict_19 in SwiftTLA._authoredDomain([Verdict.`fair`, Verdict.`reducible`, Verdict.`unfair`] as [Verdict]) {
+                    for _verdict_19 in Self._domain_classify_1 {
                         for _remaining_20 in _model._swiftTLADomain_classify_2() {
                             try visit(.classify(size: _size_18, verdict: _verdict_19, remaining: _remaining_20))
                         }
@@ -1488,6 +1506,7 @@ package struct ComponentPruning {
         public static func _systemRequesting(_ _model: ComponentPruning, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> ComponentPruning {
             return _model
         }
+        static let _domain_classify_1: [Verdict] = SwiftTLA._authoredDomain([Verdict.`fair`, Verdict.`reducible`, Verdict.`unfair`] as [Verdict])
         private static func _nativeFormalValue0(_ value: Phase) throws -> SwiftTLA.TLAValue {
             return try { () throws -> SwiftTLA.TLAValue in
                 switch value {
@@ -1693,12 +1712,11 @@ package struct ComponentPruning {
     }
 
     public var _linkedKey: Swift.AnyHashable {
-        Swift.AnyHashable(Machine._heldMachine(self).snapshot)
+        Swift.AnyHashable(SwiftTLA._HeldKey<Machine>(self))
     }
 
     public var _linkedFormal: SwiftTLA.TLAValue {
-        let _machine = Machine._heldMachine(self)
-        return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot))
+        SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Machine.self, self))
     }
 
     public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable {
@@ -1793,7 +1811,7 @@ package struct ComponentPruning {
         #else
         let _build = "release"
         #endif
-        return ("26e209f5dc15f60d2e10b91c66512189053834c1edc8740a162ed7ea807a50a1", _build, [])
+        return ("2e95f156b78aa4fce27cdb7a284450d87fb636a99ca451846c4901b6d79b275a", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

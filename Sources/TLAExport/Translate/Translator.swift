@@ -11,6 +11,8 @@ final class Translator {
     private(set) var prelude: Set<Prelude> = []
     private(set) var needsWordDivision = false
     private(set) var usesNone = false
+    /// Enumerations with model-value cases that some `#choose` picks from by the order of their cases.
+    var orderedFamilies: Set<ModelType.Enumeration> = []
     /// The module declares `None` though none of its own values need it.
     func needsNone() { usesNone = true }
     func needsIntegers() { modules.insert(.integers) }
@@ -413,9 +415,27 @@ final class Translator {
             }
             values.append(part.tla)
         }
-        var query = TLA.prefix(.enabled, .call(names.actions[id.index], values))
+        var step = TLA.call(names.actions[id.index], values)
+        // A process turn that changes nothing is no step (`moves`): it keeps no one from taking an input.
+        if model.processes.contains(where: { $0.steps.contains(id.index) }) { step = .infix(.and, step, moves(always: true)!) }
+        var query = TLA.prefix(.enabled, step)
         if !allowed.isEmpty { query = .ifThenElse(.conjunction(allowed), query, .bool(false)) }
         return Translated(tla: query, defined: Defined.all(defined))
+    }
+
+    /// Whether a step moves: it changes a field other than the requests each turn clears first, or it makes a request.
+    /// A step that only clears the requests the step before made changes nothing, as the Swift checker reads it
+    /// (`StateMachine._moves`). Without requests, any change is a move; `nil` then, unless `always`.
+    func moves(always: Bool) -> TLA? {
+        let variables = model.fields.count == 1 ? names.fields[0] : names.variables
+        guard let effects = model.fields.firstIndex(where: { $0.storage == .effects }) else {
+            return always ? .prefix(.not, .prefix(.unchanged, .name(variables))) : nil
+        }
+        let said = TLA.infix(.notEqual, current(effects, primed: true), .tuple([]))
+        let others = model.fields.indices.filter { $0 != effects }.map { TLA.name(names.fields[$0]) }
+        guard !others.isEmpty else { return said }
+        let kept = others.count == 1 ? others[0] : .tuple(others)
+        return .infix(.or, .prefix(.not, .prefix(.unchanged, kept)), said)
     }
 
     private func helperCall(_ id: HelperID, _ arguments: [Expr], _ scope: Scope) throws(ExportDefect) -> Translated {

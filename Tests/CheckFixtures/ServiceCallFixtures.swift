@@ -211,3 +211,30 @@ struct AdmittingHolder {
     @Invariant var follows: Bool { last == seen.count }
     @Reachable var reachesTwo: Bool { last == 2 }
 }
+
+/// A reply type whose `allCases` lists only `.yes`, written in an extension in another module (ServiceCallTests.swift),
+/// which the gate of this target does not read; in this target the gate would refuse it at the extension. The macro
+/// writes out the cases the enum declares, so the check still tries `.no`, and a gateway that answers `.no` takes the
+/// model only where a check went.
+@TLAModel
+struct NarrowedReply {
+    protocol Oracle: Sendable {
+        func ask() async -> Answer
+    }
+
+    enum Answer: Hashable, Sendable, CaseIterable { case yes, no }
+
+    @Service @Fair var oracle: any Oracle
+    private(set) var heardNo = false
+
+    @Process private mutating func run() async throws {
+        let answer = await oracle.ask()
+        try await record(answer)
+    }
+
+    @Step private mutating func record(_ answer: Answer) {
+        heardNo = answer == .no
+    }
+
+    @Reachable var canHearNo: Bool { heardNo }
+}

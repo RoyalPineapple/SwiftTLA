@@ -204,7 +204,7 @@ extension SwiftEmitter {
             case \(index):
                 return try SwiftTLA.MachineValidator.capture(initialMachines: initialMachines, maximumStates: maximumStates,
                     checking: checking, stopOnViolation: stopOnViolation, stopOnReachability: stopOnReachability,
-                    fairness: fairness, identity: { machine, level in \(identity) },
+                    fairness: fairness, identity: { machine, level in \(identity) }, _generatedView: true,
                     project: \(project), observe: observe)
             """)
             viewRuns.append("""
@@ -212,7 +212,7 @@ extension SwiftEmitter {
                 return try SwiftTLA.MachineValidator.run(initialOutcomes: initialOutcomes, maximumStates: maximumStates,
                     checking: checking, stopOnViolation: stopOnViolation,
                     stopOnReachability: stopOnReachability, fairness: fairness,
-                    identity: { machine, level in \(identity) }, emit: emit)
+                    identity: { machine, level in \(identity) }, _generatedView: true, emit: emit)
             """)
             viewProjections.append("""
             case \(index):

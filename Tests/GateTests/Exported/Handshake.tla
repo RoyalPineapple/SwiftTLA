@@ -20,7 +20,7 @@ wave_defined == \A id \in sides : id \in DOMAIN position
 
 waitForOther(id) ==
     /\ position[id] = "waitForOther"
-    /\ LET me2 == id IN IF Cardinality(greeted) = 2 THEN position' = id :> "finish" @@ position /\ UNCHANGED <<greeted, done>> ELSE UNCHANGED <<greeted, done, position>>
+    /\ LET me2 == id IN IF Cardinality(greeted) = 2 THEN position' = id :> "finish" @@ position /\ UNCHANGED <<greeted, done>> ELSE FALSE /\ UNCHANGED <<greeted, done, position>>
 
 waitForOther_defined == \A id \in sides : id \in DOMAIN position
 

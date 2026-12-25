@@ -1,15 +1,15 @@
 # SwiftTLA demos
 
-Six macOS apps, each driven by a SwiftTLA model that is checked in its tests. The [models and their checks](ApplePlatformDemo/README.md) build and run on Linux too; the [apps](MacApps/README.md#run-the-examples-as-apps) need a Mac.
+Six macOS apps, each driven by a SwiftTLA model that is checked in its tests. The [models and their checks](Models/README.md) build and run on Linux too; the [apps](MacApps/README.md#run-the-examples-as-apps) need a Mac.
 
 | App | What it shows |
 | --- | --- |
-| [Ticket Office](ApplePlatformDemo/README.md#ticket-office) | Two buyers race for one seat across an `await`. The check finds the double booking; one guard fixes it. |
-| [Accessory Reset](ApplePlatformDemo/README.md#accessory-reset) | A hub and an accessory checked together. The check finds a reset that leaves the accessory connected to an unpowered hub; a reset notice fixes it. |
-| [Bluetooth Browser](ApplePlatformDemo/README.md#browse-a-peripheral) | The scanner owns radio state and each peripheral owns its connection; callbacks come back as typed actions. |
-| [Camera](ApplePlatformDemo/README.md#capture-a-clip) | The model owns the recording state and sends typed requests to AVFoundation. The check shows a cancelled recording only ever asks to discard its clip. |
-| [Sorted Merge](ApplePlatformDemo/README.md#merge-two-sorted-lists) | Merges two sorted lists you type, to completion or one step at a time. The model is checked on small inputs and finds a version that drops the longer list's tail. |
-| [Sort Visualizer](ApplePlatformDemo/README.md#watch-four-sorts-run) | Bubble, insertion, selection and merge sort as moving bars; each move is one to three steps of a machine. The models are checked on every input of up to four values; the window's larger inputs are run, not checked. |
+| [Ticket Office](Models/README.md#ticket-office) | Two buyers race for one seat across an `await`. The check finds the double booking; one guard fixes it. |
+| [Accessory Reset](Models/README.md#accessory-reset) | A hub and an accessory checked together. The check finds a reset that leaves the accessory connected to an unpowered hub; a reset notice fixes it. |
+| [Bluetooth Browser](Models/README.md#browse-a-peripheral) | The scanner owns radio state and each peripheral owns its connection; callbacks come back as typed actions. |
+| [Camera](Models/README.md#capture-a-clip) | The model owns the recording state and sends typed requests to AVFoundation. The check shows a cancelled recording only ever asks to discard its clip. |
+| [Sorted Merge](Models/README.md#merge-two-sorted-lists) | Merges two sorted lists you type, to completion or one step at a time. The model is checked on small inputs and finds a version that drops the longer list's tail. |
+| [Sort Visualizer](Models/README.md#watch-four-sorts-run) | Bubble, insertion, selection and merge sort as moving bars; each move is one to three steps of a machine. The models are checked on every input of up to four values; the window's larger inputs are run, not checked. |
 
 File URLs and framework objects stay in the app's adapters; the models hold only the state the checks need.
 

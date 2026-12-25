@@ -3,6 +3,7 @@ import SwiftTLAGateCore
 import SwiftTLA
 import SwiftTLACompiler
 import Testing
+import UpstreamParity
 
 struct DictionaryKeyExtensionTests {
     private typealias Fixture = DictionaryKeyExtensionFixture

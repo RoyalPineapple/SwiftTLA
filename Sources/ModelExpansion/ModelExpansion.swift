@@ -753,7 +753,7 @@ extension ModelExpansion {
                 set {}
             }
             """
-        return [
+        let members: [String] = [
             "public typealias _Input = Machine.Action",
             "public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType",
             "public typealias _Said = \(says ? "_Outputs.Output" : "Never")",
@@ -788,12 +788,11 @@ extension ModelExpansion {
                 Machine._heldApply(_input, on: &self)
             }
             """,
-            // What the checker reads to compose the model (`_LinkedComposable`).
-            "public var _linkedKey: Swift.AnyHashable { Swift.AnyHashable(Machine._heldMachine(self).snapshot) }",
+            // What the checker reads to compose the model (`_LinkedComposable`): the struct is the state.
+            "public var _linkedKey: Swift.AnyHashable { Swift.AnyHashable(SwiftTLA._HeldKey<Machine>(self)) }",
             """
             public var _linkedFormal: SwiftTLA.TLAValue {
-                let _machine = Machine._heldMachine(self)
-                return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot)\(positionName))
+                SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Machine.self, self)\(positionName))
             }
             """,
             "public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable { Swift.AnyHashable(_input) }",
@@ -817,7 +816,8 @@ extension ModelExpansion {
             "public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {}",
             // How a holder hands this model its messages and takes its outputs (`_LinkWiring.link`).
             "public static func _linkedInput(_ _action: Machine.Action) -> _Input { _action }"
-        ] + (says ? [
+        ]
+        return members + (says ? [
             // Its outputs are what it says: the author names the `@Outputs` enum.
             "public static func _linkedOutput(_ _said: _Said) -> _Said? { _said }",
             """
