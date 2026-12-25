@@ -19,7 +19,7 @@ worker_receive_defined == Len(worker_inbox) > 0 => 0 \in 0..Len(worker_inbox) - 
 worker_work ==
     /\ worker.position = "work"
     /\ worker.ready
-    /\ LET __write == [worker EXCEPT !.done = TRUE] IN worker' = [__write EXCEPT !.position = "Done"] /\ UNCHANGED <<worker_inbox, position>>
+    /\ \E __write \in {[worker EXCEPT !.done = TRUE]} : worker' = [__write EXCEPT !.position = "Done"] /\ UNCHANGED <<worker_inbox, position>>
 
 start ==
     /\ Len(worker_inbox) = 0 \/ Len(worker_inbox) + 1 <= 1
