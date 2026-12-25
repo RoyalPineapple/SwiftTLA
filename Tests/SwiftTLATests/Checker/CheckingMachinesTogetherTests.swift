@@ -1,4 +1,4 @@
-@testable import SwiftTLA
+@_spi(Checking) @testable import SwiftTLA
 import Testing
 
 /// Two models checked together as members of one model: a claim over both, a defect that only the two together show,

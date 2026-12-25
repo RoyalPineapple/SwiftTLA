@@ -7,7 +7,7 @@ import SwiftTLAMacros
 @TLAModel
 public struct CameraWorkflow {
     @Outputs
-    public enum Output: Sendable {
+    public enum Output: Hashable, Sendable {
         case startCapture, capturePhoto, dismissPreview
         case showPreview(item: Int)
         case removeItem(item: Int)
@@ -176,11 +176,11 @@ public struct CameraWorkflow {
     }
 
     @Invariant var cancellingDiscardsTheClip: Bool {
-        phase != .discarding || outputs.discardClip(attempt: currentAttempt).wasOnlyRequest
+        phase != .discarding || lastOutputs == [.discardClip(attempt: currentAttempt)]
     }
 
     @Invariant var savingRequestsTheClip: Bool {
-        phase != .saving || outputs.keepClip(attempt: currentAttempt).wasOnlyRequest
+        phase != .saving || lastOutputs == [.keepClip(attempt: currentAttempt)]
     }
 
     @Temporal var finishingReturnsToLive: TemporalProperty {

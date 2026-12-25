@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 import UpstreamParity
-import SwiftTLA
+@_spi(Checking) import SwiftTLA
 @testable import SwiftTLAEngineModels
 @testable import SwiftTLACompiler
 

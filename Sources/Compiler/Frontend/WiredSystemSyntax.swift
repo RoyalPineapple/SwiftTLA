@@ -120,6 +120,29 @@ package enum WiredSystemSyntax {
         package let claims: [Claim]
         package let own: Own?
         package var loadsWholeSystem: Bool { !configuration.isEmpty && own?.hasProcess != true }
+        /// Whether the model is one model of the one model protocol (`_LinkedModel`, through `_OwnedHolding`): it holds
+        /// only `@Owned` members (single models or dictionaries of copies), needs no link, and sends on none; its settings stay
+        /// in the struct. The member macro writes
+        /// the protocol's members and the extension macro the conformance from this one answer.
+        package var holdsOnlyOwned: Bool {
+            own != nil && requirements.isEmpty && sendSites.isEmpty && !members.isEmpty
+                && members.allSatisfy { !$0.isLinked && !$0.requiresLink }
+        }
+        /// Whether the model is one model of the one model protocol as a holder of linked members: every member is a
+        /// `@Linked` model, or a dictionary of `@Linked` copies, with an `@Outputs(of:)` method, or a link its holder
+        /// gives it, the model has no
+        /// configuration, and each step is the author's method on the struct (`SwiftBackend.linkedHolderSource`).
+        package var holdsOnlyLinked: Bool {
+            own != nil && configuration.isEmpty && !(members.isEmpty && requirements.isEmpty)
+                && members.allSatisfy { member in
+                    member.isLinked && !member.requiresLink && handlers.contains { $0.memberHandle == member.handle }
+                }
+                && requirements.allSatisfy { $0.isLinked && !$0.isCopies }
+                // Its process's turns run on its own machine loaded from the struct.
+                && (own?.hasProcess != true || own.map {
+                    Gate.check(declaration: $0.view).loadsFromStruct && !WiredSystemSyntax.declaresProcedures($0.view)
+                } == true)
+        }
         /// The system's own configuration fields, in the order written. Its members' Configurations are built from them.
         package let configuration: [ConfigurationField]
     }
@@ -636,16 +659,6 @@ package enum WiredSystemSyntax {
         let actions = functions.filter { StructModelSyntax.attribute(named: "Action", in: $0.attributes) != nil }
         let process = functions.first { StructModelSyntax.attribute(named: "Process", in: $0.attributes) != nil }
         let hasProcess = process != nil
-        // Swift generation writes no turn for a named step of a process beside an owned member, nor for a turn that
-        // uses that member.
-        let owned = Set(members.filter { !$0.isLinked }.map(\.handle))
-        if let process, !owned.isEmpty {
-            let steps = functions.contains { StructModelSyntax.attribute(named: "Step", in: $0.attributes) != nil }
-            if try steps || memberUsers(in: kept, handles: owned, receivers: receivers).helpers.contains(process.id) {
-                throw SourceParseDiagnostic(message: "A model that holds an @Owned member cannot yet give its own process "
-                    + "@Step turns or a turn that uses the member. Use a @Fair @Action.", source: process.name)
-            }
-        }
         guard !actions.isEmpty || !handlers.isEmpty || hasProcess else {
             if let field = kept.compactMap({ $0.decl.as(VariableDeclSyntax.self) }).first(where: isStoredInstance) {
                 throw SourceParseDiagnostic(message: "'\(field.bindings.first?.pattern.trimmedDescription ?? "")' is state of "
@@ -654,6 +667,10 @@ package enum WiredSystemSyntax {
             }
             return nil
         }
+        // The own part runs on a struct whose members are at their starts, so own code reaches a member only by name,
+        // where the checks above see it. Code that passes `self` on, or calls or reads a name the struct does not
+        // declare (an extension's method), could reach a member unseen.
+        try refuseHiddenSelf(in: kept, model: system)
         // `pendingDeliveries` and `isIdle` are for the claims. Own code that reads them is checked by Swift, like code
         // that reads a member, and an action reads neither: a step does not depend on what waits or on what can run.
         let observing = try memberUsers(in: kept, handles: observedNames, receivers: receivers).actions
@@ -666,13 +683,6 @@ package enum WiredSystemSyntax {
         let doors = Set(members.filter(\.isLinked).map { "$" + $0.handle })
         let handles = Set(members.map(\.handle)).union(observedNames).union(doors)
         let users = try memberUsers(in: kept, handles: handles, receivers: receivers)
-        // The own part's model leaves the bodies of these actions empty, so the gate's rule that a step says no before it
-        // changes anything is applied here: a member's action or an `outputs` call changes the model too.
-        for item in kept where users.actions.contains(item.decl.id) {
-            guard let body = item.decl.as(FunctionDeclSyntax.self)?.body else { continue }
-            var changed = false
-            try LateRefusal(handles: Set(members.map(\.handle)).union(doors)).check(body.statements, &changed)
-        }
         // The own part's process runs on the own part's machine, which holds no member and no door. A step that uses
         // one would be left out of that machine, so refuse it here rather than generate a process without it.
         func uses(_ mark: String) -> FunctionDeclSyntax? {
@@ -740,91 +750,108 @@ package enum WiredSystemSyntax {
         return (users.subtracting(actions), actions)
     }
 
-    /// Finds a `try #when` or a `#oneOf` written after the action has changed something: an assignment, a call on a member
-    /// or its door, or an `outputs` call. Each arm of an `if` is followed on its own, as the gate does.
-    private struct LateRefusal {
-        let handles: Set<String>
+    /// Swift's free functions that own code may call without a qualifier.
+    private static let globalFunctions: Set<String> = [
+        "abs", "assert", "assertionFailure", "fatalError", "max", "min", "precondition", "preconditionFailure",
+        "repeatElement", "stride", "swap", "type", "zip"
+    ]
 
-        func check(_ statements: CodeBlockItemListSyntax, _ changed: inout Bool) throws {
-            for item in statements {
-                if let branch = Self.branch(item) {
-                    try test(Syntax(branch.conditions), changed)
-                    var inThen = changed, inElse = changed
-                    try check(branch.body.statements, &inThen)
-                    switch branch.elseBody {
-                    case .codeBlock(let block): try check(block.statements, &inElse)
-                    case .ifExpr(let nested):
-                        try check(CodeBlockItemListSyntax([CodeBlockItemSyntax(item: .expr(ExprSyntax(nested)))]), &inElse)
-                    case nil: break
-                    }
-                    changed = inThen || inElse
-                    continue
-                }
-                try test(Syntax(item), changed)
-                if writes(Syntax(item)) { changed = true }
-            }
-        }
-
-        private static func branch(_ item: CodeBlockItemSyntax) -> IfExprSyntax? {
-            if let expression = item.item.as(ExprSyntax.self) { return expression.as(IfExprSyntax.self) }
-            return item.item.as(ExpressionStmtSyntax.self)?.expression.as(IfExprSyntax.self)
-        }
-
-        private func test(_ node: Syntax, _ changed: Bool) throws {
-            guard changed else { return }
-            for macro in Self.all(MacroExpansionExprSyntax.self, in: node) {
-                switch macro.macroName.text {
-                case "when":
-                    throw SourceParseDiagnostic(message: "`try #when` comes before the first assignment: an action that says "
-                        + "no must leave the model unchanged, and a call on a member changes it.", source: macro)
-                case "oneOf":
-                    throw SourceParseDiagnostic(message: "Choose with `#oneOf` before changing state, and before calling a "
-                        + "member. An empty choice stops the step.", source: macro)
-                default: break
-                }
-            }
-        }
-
-        private func writes(_ node: Syntax) -> Bool {
-            for assignment in Self.all(InfixOperatorExprSyntax.self, in: node) {
-                if assignment.operator.is(AssignmentExprSyntax.self) { return true }
-                if let op = assignment.operator.as(BinaryOperatorExprSyntax.self)?.operator.text,
-                   op.count >= 2, op.hasSuffix("="), !["==", "!=", "<=", ">=", "==="].contains(op) { return true }
-            }
-            for call in Self.all(FunctionCallExprSyntax.self, in: node) {
-                guard let callee = call.calledExpression.as(MemberAccessExprSyntax.self) else { continue }
-                var base = callee.base
-                while let next = base {
-                    if let access = next.as(MemberAccessExprSyntax.self), access.base?.as(DeclReferenceExprSyntax.self)?
-                        .baseName.tokenKind != .keyword(.self) {
-                        base = access.base
-                    } else if let access = next.as(MemberAccessExprSyntax.self) {
-                        base = ExprSyntax(access.declName)
-                        break
-                    } else if let subscripted = next.as(SubscriptCallExprSyntax.self) {
-                        base = subscripted.calledExpression
-                    } else if let chained = next.as(OptionalChainingExprSyntax.self) {
-                        base = chained.expression
-                    } else if let forced = next.as(ForceUnwrapExprSyntax.self) {
-                        base = forced.expression
-                    } else {
-                        break
+    /// Refuses own code of a model with members that uses `self` other than as `self.name`, or names a value or
+    /// function the struct does not declare, its locals aside.
+    private static func refuseHiddenSelf(in kept: [MemberBlockItemSyntax], model: StructDeclSyntax) throws {
+        var declared = generatedNames.union(observedNames).union(["outputs", "position", "positions"])
+        for item in model.memberBlock.members {
+            if let function = item.decl.as(FunctionDeclSyntax.self) { declared.insert(function.name.sourceIdentifierName) }
+            if let variable = item.decl.as(VariableDeclSyntax.self) {
+                for binding in variable.bindings {
+                    if let name = binding.pattern.as(IdentifierPatternSyntax.self) {
+                        declared.insert(name.identifier.sourceIdentifierName)
                     }
                 }
-                if let root = base?.as(DeclReferenceExprSyntax.self)?.baseName.text,
-                   handles.contains(root) || root == "outputs" { return true }
             }
-            return false
+        }
+        for item in kept where !(item.decl.is(StructDeclSyntax.self) || item.decl.is(EnumDeclSyntax.self)
+            || item.decl.is(ClassDeclSyntax.self) || item.decl.is(ActorDeclSyntax.self)) {
+            let locals = LocalNames()
+            locals.walk(item)
+            let use = HiddenSelf(known: declared.union(locals.names).union(globalFunctions))
+            use.walk(item)
+            if let site = use.selfValue {
+                throw SourceParseDiagnostic(message: "'\(model.name.text)' holds members: its own code uses `self` only as "
+                    + "`self.name`, so that every use of a member is seen. Pass the fields the code needs instead.",
+                    source: site)
+            }
+            if let site = use.unknown {
+                throw SourceParseDiagnostic(message: "'\(site.baseName.text)' is not declared in '\(model.name.text)'. A model "
+                    + "that holds members calls and reads only what its own body declares, so that every use of a member "
+                    + "is seen: move it into the struct, or qualify a helper as `Helpers.\(site.baseName.text)`.", source: site)
+            }
+        }
+    }
+
+    /// Every name a function, closure, binding or pattern introduces in the code it walks.
+    private final class LocalNames: SyntaxVisitor {
+        private(set) var names: Set<String> = []
+
+        init() { super.init(viewMode: .sourceAccurate) }
+
+        override func visit(_ node: IdentifierPatternSyntax) -> SyntaxVisitorContinueKind {
+            names.insert(node.identifier.sourceIdentifierName)
+            return .visitChildren
         }
 
-        private static func all<Node: SyntaxProtocol>(_ kind: Node.Type, in node: Syntax) -> [Node] {
-            var found: [Node] = []
-            var stack = [node]
-            while let next = stack.popLast() {
-                if let match = next.as(Node.self) { found.append(match) }
-                stack.append(contentsOf: next.children(viewMode: .sourceAccurate).reversed())
+        override func visit(_ node: FunctionParameterSyntax) -> SyntaxVisitorContinueKind {
+            names.insert((node.secondName ?? node.firstName).sourceIdentifierName)
+            return .visitChildren
+        }
+
+        override func visit(_ node: ClosureParameterSyntax) -> SyntaxVisitorContinueKind {
+            names.insert((node.secondName ?? node.firstName).sourceIdentifierName)
+            return .visitChildren
+        }
+
+        override func visit(_ node: ClosureShorthandParameterSyntax) -> SyntaxVisitorContinueKind {
+            names.insert(node.name.sourceIdentifierName)
+            return .visitChildren
+        }
+
+        override func visit(_ node: FunctionDeclSyntax) -> SyntaxVisitorContinueKind {
+            names.insert(node.name.sourceIdentifierName)
+            return .visitChildren
+        }
+
+        override func visit(_ node: ClosureCaptureSyntax) -> SyntaxVisitorContinueKind {
+            names.insert(node.name.sourceIdentifierName)
+            return .visitChildren
+        }
+    }
+
+    /// The first `self` used as a value, and the first bare lower-case name that `known` lacks.
+    private final class HiddenSelf: SyntaxVisitor {
+        private let known: Set<String>
+        private(set) var selfValue: Syntax?
+        private(set) var unknown: DeclReferenceExprSyntax?
+
+        init(known: Set<String>) {
+            self.known = known
+            super.init(viewMode: .sourceAccurate)
+        }
+
+        override func visit(_ node: DeclReferenceExprSyntax) -> SyntaxVisitorContinueKind {
+            let access = node.parent?.as(MemberAccessExprSyntax.self)
+            if access?.declName.id == node.id { return .visitChildren }
+            switch node.baseName.tokenKind {
+            case .keyword(.self):
+                if selfValue == nil, access?.base?.id != ExprSyntax(node).id { selfValue = Syntax(node) }
+            case .identifier(let text):
+                let name = node.baseName.sourceIdentifierName
+                guard unknown == nil, !known.contains(name), let first = text.first, first != "$", first != "_",
+                      first.isLowercase else { break }
+                unknown = node
+            default:
+                break
             }
-            return found
+            return .visitChildren
         }
     }
 
@@ -957,6 +984,34 @@ package enum WiredSystemSyntax {
                 if !found.contains(name) { found.append(name) }
             }
             return .visitChildren
+        }
+    }
+}
+
+extension Gate.DeclarationResult {
+    /// Whether the model's machine loads from the author's struct alone (`SwiftEmitter.heldStored`), so that the one
+    /// runtime can take its steps on the struct: the struct's fields, the position of at most one process, each place
+    /// the process stands at one case of its `Position`, and the requests of the last step. A procedure's carried
+    /// locals, an awaited answer or a family of processes have nowhere on the struct to live.
+    package var loadsFromStruct: Bool {
+        guard diagnostics.isEmpty, let formal = model, processes.count <= 1, processes.allSatisfy({ $0.family == nil }),
+              formal.fields.allSatisfy({ [.state, .position, .effects].contains($0.storage) })
+        else { return false }
+        return processes.allSatisfy { process in
+            let names = process.steps.map { formal.actions[$0].name }.map { $0.tla ?? $0.unescapedSwift } + ["finished"]
+            return Set(names).count == names.count
+        }
+    }
+}
+
+extension WiredSystemSyntax {
+    /// Whether the model declares a procedure: an `async` method other than its `@Process`, which a step awaits. Its
+    /// machine keeps where each call returns to beside the struct's fields, so it does not load from the struct alone.
+    package static func declaresProcedures(_ model: some DeclGroupSyntax) -> Bool {
+        model.memberBlock.members.contains { item in
+            guard let function = item.decl.as(FunctionDeclSyntax.self),
+                  function.signature.effectSpecifiers?.asyncSpecifier != nil else { return false }
+            return !function.attributes.contains { $0.as(AttributeSyntax.self)?.attributeName.trimmedDescription == "Process" }
         }
     }
 }

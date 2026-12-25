@@ -10,7 +10,11 @@ import SwiftTLAOutputGraph
 struct ModelReader {
     let file: String
     var declarationOnly = false
+    /// Read a call on a type no visible declaration names as a placeholder (`ExprReader.opaqueTypeCalls`).
+    var opaqueTypeCalls = false
     private(set) var refusals: [Refusal] = []
+    /// What an accepted model will do that its author may not mean, where it is.
+    private(set) var warnings: [Refusal] = []
     /// A declaration can resolve its own process even when its refinement
     /// target is in a different file. This never grants a model a success record.
     private(set) var resolvedProcesses: [Model.Process] = []
@@ -62,6 +66,9 @@ struct ModelReader {
         assertionMethods = []
         linkedCalls = [:]
         var expressions = ExprReader(file: file, modelName: declaration.name.text, declarationFiles: declarationFiles)
+        // A refusal for the requests themselves comes from the model's header.
+        expressions.requests = (try? Gate.inPlaceRequests(in: declaration)) ?? [:]
+        expressions.opaqueTypeCalls = opaqueTypeCalls
         for parameter in header.keyParameters { expressions.aliases[parameter] = .key(parameter) }
         // A struct may contain an enum and an enum may carry a struct declared later.
         let nested = declaration.memberBlock.members.compactMap { $0.decl.as(EnumDeclSyntax.self) }
@@ -1376,11 +1383,8 @@ struct ModelReader {
                 let name = input.name
                 let (read, result) = try LocalFunctions.withDeclarations(in: body.statements, name: name,
                     reader: actionExpressions, scope: &scope) { (inner: inout Scope, skip: Int) throws(Refusal) in
-                    try actionReader.readBody(body.statements, &inner, action: true, skipping: skip, returning: resultType)
+                    try actionReader.readBody(body.statements, &inner, step: true, skipping: skip, returning: resultType)
                 }
-                // A standalone action runs on a copy whenever it can refuse after a write.
-                // A holder can also invoke another member directly, across its output handlers.
-                if !owned.isEmpty, let late = StmtReader.lateWhen(in: read) { throw late }
                 actions.append(
                     .init(name: name, parameters: parameters,
                         fairness: input.fairness, body: reset + read, span: expressions.span(function),
@@ -1582,7 +1586,11 @@ struct ModelReader {
                             let key = handlerScope.bind((speaker.secondName ?? speaker.firstName).text, copies.type, at: expressions.span(speaker))
                             bound.append(.local(key, .local(copies.key, copies.type, at: at), at))
                         }
-                        return bound + (try statements.read(method.body.statements, &handlerScope))
+                        let read = bound + (try statements.read(method.body.statements, &handlerScope))
+                        // A refusal leaves the output in the outbox, so it comes before the method's first write.
+                        var progress = StmtReader.Progress()
+                        if let late = StmtReader.lateWhen(read, &progress, choices: false) { throw late }
+                        return read
                     }
                 }
                 let (message, taken) = try next(outbox, of: held, called: "reply", at: at, &inner)
@@ -1633,10 +1641,18 @@ struct ModelReader {
         // is a step, and `NoQueueOverfill` reports it.
         // Every queue in this model's state, its own and its members', at any depth: the field it
         // is in, the path through records to it, and its room.
-        var rooms: [(field: FieldID, path: [Int], room: Int)] = localWires.map { ($0.field, [], $0.capacity) }
-        for held in holding.owned.values.sorted(by: { $0.field.index < $1.field.index }) {
-            rooms += held.member.queues.map { (held.field, $0.path, $0.room) }
+        // `link` names the model a queue is a mailbox of, as the holder's code names it; an outbox, which only its
+        // member fills, has none.
+        var rooms: [(field: FieldID, path: [Int], room: Int, link: String?)] = localWires.map { wire in
+            (wire.field, [], wire.capacity, holding.owned[wire.role]?.queues?.inbox == wire.field ? wire.role : nil)
         }
+        for held in holding.owned.values.sorted(by: { $0.field.index < $1.field.index }) {
+            rooms += held.member.queues.map { (held.field, $0.path, $0.room, $0.link.map { "\(held.name).\($0)" }) }
+        }
+        let linkSends = StrongFairness.linkSends(actions, rooms: rooms.map { ($0.field, $0.path, $0.link) },
+            calls: invocations + pendingCalls)
+        refusals += StrongFairness.refusals(actions, sends: linkSends, authored: steps, ownSteps: Set(resolvedProcesses.flatMap(\.steps)),
+            next: header.nextFairness, at: expressions)
         var admitted = actions
         if !rooms.isEmpty {
             do throws(Refusal) {
@@ -1674,24 +1690,56 @@ struct ModelReader {
                         return try .quantified(.allSatisfy, id, over: keys, body: condition, at: at)
                     }
                 }
+                // A step waits until every queue it may add to has room for the most it can add (Alex, 23 Dec
+                // 2026): the running actors reserve that room before the step runs, so the check counts the same.
+                // The front a step takes from a queue leaves first. A queue of copies, keyed by id, still checks what
+                // the step actually added, until copies get the same rule.
+                func roomFirst(_ list: Expr, most: Int, taken: Int, capacity: Int) throws(Refusal) -> Expr {
+                    try built(at) { () throws(Expr.Malformed) -> Expr in
+                        let count = try Expr.apply(.arrayCount, [list], at: at)
+                        let queued = taken == 0 ? count : try Expr.apply(.intSubtract, [count, .int(taken, at: at)], at: at)
+                        let empty = try Expr.apply(.equal, [queued, .int(0, at: at)], at: at)
+                        let fits = try Expr.apply(.intLessOrEqual,
+                            [try .apply(.intAdd, [queued, .int(most, at: at)], at: at), .int(capacity, at: at)], at: at)
+                        return try .apply(.or, [empty, fits], at: at)
+                    }
+                }
                 admitted = try actions.map { (action: Model.Action) throws(Refusal) -> Model.Action in
                     let changed = Stmt.assigned(in: action.body)
+                    let most = Stmt.mostMessages(in: action.body)
+                    let taken = Stmt.takes(in: action.body)
+                    var waits: [Stmt] = []
                     var before: [Stmt] = []
                     var checks: [Stmt] = []
-                    for (field, path, room) in rooms where changed.contains(field) {
+                    for (field, path, room, _) in rooms where changed.contains(field) {
                         let list = try queue(field, path)
+                        if case .array = list.type {
+                            let destination = MessageDestination.queue(field, path: path)
+                            if let adding = most[destination], adding > 0 {
+                                let check = try roomFirst(list, most: adding, taken: taken[destination] ?? 0, capacity: room)
+                                waits.append(.when(check, at))
+                                // Only an empty queue takes more than its room, and `NoQueueOverfill` then fails.
+                                if adding > room, path.isEmpty {
+                                    let link = fields[field.index].name.swift
+                                    warnings.append(Refusal(message: "`\(action.name.swift)` can add \(adding) messages to `\(link)`, "
+                                        + "which holds \(room): it runs only when `\(link)` is empty, and then overfills it.",
+                                        span: action.span))
+                                }
+                            }
+                            continue
+                        }
                         let id = scope.bind("\(fields[field.index].name.tla ?? fields[field.index].name.swift)_before", list.type, at: at)
                         before.append(.local(id, list, at))
                         let previous = Expr.local(id, list.type, at: at)
                         checks.append(.when(try checkRoom(list, previous: previous, capacity: room), at))
                     }
                     return .init(name: action.name, parameters: action.parameters, fairness: action.fairness,
-                        body: before + action.body + checks, span: action.span,
+                        body: waits + before + action.body + checks, span: action.span,
                         fairnessProjection: action.fairnessProjection, result: action.result)
                 }
                 // The members' queues are held by their own carried claims.
                 var within: [Expr] = []
-                for (field, path, room) in rooms where path.isEmpty {
+                for (field, path, room, _) in rooms where path.isEmpty {
                     let list = try queue(field, path)
                     within.append(try checkRoom(list, previous: nil, capacity: room))
                 }
@@ -1743,6 +1791,9 @@ struct ModelReader {
             for group in promises where group.target == .excluding && !Set(group.actions).isSubset(of: eligible) {
                 throw Refusal(message: "Exclude only actions covered by fairness for each participant.", span: group.span)
             }
+            for group in promises where group.strong {
+                if let refusal = StrongFairness.refusal(group, actions: actions, sends: linkSends) { throw refusal }
+            }
         } catch { refusals.append(error) }
         checkHelpers()
         for name in scope.specializations.templates.keys.sorted() where scope.specializations.counts[name] == nil {
@@ -1770,6 +1821,17 @@ struct ModelReader {
                     } else { pools.append(pool) }
                 }
             }
+            // Read alone, a model does not see the copies whose ids it takes (an own part's are blanked out with its
+            // members, or another model holds them): each id parameter gets a pool of no bound, as an app's ids have.
+            if declarationOnly {
+                for action in actions {
+                    for parameter in action.parameters {
+                        guard case .wholeType = parameter.domain, case .identifier(let model) = parameter.type,
+                              !pools.contains(where: { $0.model == model }) else { continue }
+                        pools.append(.init(model: model, size: nil))
+                    }
+                }
+            }
             // Checked on its own, a model admits each step over every queue in its state. Held by
             // another model, its steps are the holder's, which admits them over the whole step.
             func made(_ actions: [Model.Action]) throws -> Model {
@@ -1778,6 +1840,26 @@ struct ModelReader {
                     takes: takes, processes: processList, refinements: refinements, symmetries: symmetries,
                     nextFairness: header.nextFairness, fairnessGroups: promises, pools: pools, keyParameters: header.keyParameters)
             }
+            for action in actions {
+                if let late = StmtReader.refusalAfterRequest(in: action.body) { throw late }
+                // The app asks the gateway once, so the step runs once, in place, never on a copy first.
+                // A fair action promises its step is taken. When the step asks a service, the check would also assume
+                // the service eventually answers whatever the claim needs: a reply that changes nothing is no step in
+                // TLA+, so the fair step it waits for would be the other reply.
+                if let request = StmtReader.firstRequest(in: action.body), action.fairness != .none {
+                    throw Refusal(message: "A fair action may not ask a service answered in place, for now: the check "
+                        + "would assume the service eventually gives the reply the claim needs. Remove `@Fair`.",
+                        span: request)
+                }
+                if let request = StmtReader.firstRequest(in: action.body), action.result != nil {
+                    throw Refusal(message: "An action that asks a service returns nothing, for now: keep the reply in "
+                        + "the model's state, and read it there.", span: request)
+                }
+                if let request = StmtReader.firstRequest(in: action.body), let reason = StmtReader.inPlaceRefusal(action.body) {
+                    throw Refusal(message: "This action asks a service, so it runs once, in place, when the app takes it. "
+                        + reason.message, span: reason.span == request ? request : reason.span)
+                }
+            }
             let model = try made(admitted)
             var member = Member(try made(actions), actions: steps, outputGraph: outputGraph)
             member.ownedRoles = Set(ownedHeld.map(\.name))
@@ -1785,7 +1867,7 @@ struct ModelReader {
             member.pendingCalls = pendingCalls
             member.queues = rooms.compactMap { room in
                 guard let position = member.positions[room.field.index] else { return nil }
-                return ([position] + room.path, room.room)
+                return ([position] + room.path, room.room, room.link)
             }
             // A model that holds members keeps no outputs in its state: what it says leaves it.
             guard !owned.isEmpty, let outputs = member.outputs else { return Read(model: model, member: member, claimIndices: claimIndices) }

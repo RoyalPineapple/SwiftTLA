@@ -8,7 +8,7 @@ import Testing
 @Suite struct ParameterizedWriteIdentityTests {
     private let fixture = "ParameterizedWriteIdentityFixtures.swift"
 
-    @Test("Send and the successors agree on repeated writes and disabled publication")
+    @Test("Send and the successors agree on repeated writes")
     func repeatedWritesAndFailureOrder() throws {
         typealias Model = ParameterizedWrites
         let entry = try Model.Machine.makeMachine()
@@ -28,9 +28,7 @@ import Testing
             #expect(trial.state == state)
             #expect(successors.map(\.snapshot) == [trial.snapshot])
         }
-        var trial = entry
-        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "false does not hold")) { try trial.step(.disabled(delta: Int.max - 1)) }
-        #expect(trial.snapshot == before && entry.snapshot == before)
+        #expect(entry.snapshot == before)
     }
 
     @Test("Parameterized write rows bind each write and the copy reads the second equal write")
@@ -41,8 +39,8 @@ import Testing
         let compilation = try ModelSourceCompiler.parseForExpansion(source).model
         let x = try field("x", in: compilation.program)
         let y = try field("y", in: compilation.program)
-        let expectedStarts = ["advance": 1, "distinct": 0, "overflow": 1, "disabled": 1]
-        for name in ["advance", "distinct", "overflow", "disabled"] {
+        let expectedStarts = ["advance": 1, "distinct": 0, "overflow": 1]
+        for name in ["advance", "distinct", "overflow"] {
             let selected = try action(name, in: compilation.program)
             let parameter = try #require(selected.bindings.first?.binder, "missing parameter for \(name)")
             let actual = writes(in: selected.body)

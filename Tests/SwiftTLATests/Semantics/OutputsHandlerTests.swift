@@ -1,4 +1,4 @@
-@testable import SwiftTLA
+@_spi(Checking) @testable import SwiftTLA
 import Testing
 
 /// `@Outputs(of:)` methods: a model takes every output of a member in a method of its own, with a switch Swift checks.

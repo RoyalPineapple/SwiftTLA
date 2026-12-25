@@ -79,6 +79,9 @@ package struct StructModelSyntax {
     var throwingMethods: Set<String> = []
     let procedures: [FunctionDeclSyntax]
     let effectDeclaration: String?
+    /// Whether the model holds members (`@Owned` or `@Linked`). Such a model keeps no outputs in its state: what it says
+    /// leaves it, so it has no `lastOutputs` a claim could read.
+    var holdsMembers: Bool
     let actions: [ActionMethod]
     let actionCases: [String: GeneratedSurface.ActionCase]
     let properties: [CheckingProperty]
@@ -341,10 +344,49 @@ package struct StructModelSyntax {
             configuration: settings.isEmpty ? nil : Self.configurationTypeName,
             effects: effectDeclaration)
         header.serviceNeeds = serviceNeeds
+        header.servicesAnswerInPlace = Gate.answersEveryRequestInPlace(model)
         return header
     }
 
     /// The protocols of the model's `@Service` properties, each once, in reading order.
+    /// The property's gateway field, and what its requests give in a check. The getter gives the gateway when the app
+    /// set one; otherwise `_SwiftTLAChoices_name`, whose requests answered in place give every reply, as `#oneOf` does.
+    /// Its awaited requests are never called: the gate makes each one a step of its own.
+    static func serviceAnswers(
+        for property: Gate.ServiceProperty, requests: [String: Gate.InPlaceRequest], in model: StructDeclSyntax, access: String
+    ) -> String {
+        guard let declared = model.memberBlock.members.lazy.compactMap({ $0.decl.as(ProtocolDeclSyntax.self) })
+            .first(where: { $0.name.text == property.requirement }) else { return "" }
+        var witnesses: [String] = []
+        for requirement in declared.memberBlock.members.compactMap({ $0.decl.as(FunctionDeclSyntax.self) }) {
+            let body: String
+            if let request = requests[requirement.name.text] {
+                // A struct rebuilt during an app's run asks the run's gateway; a check tries every reply.
+                let arguments = requirement.signature.parameterClause.parameters.map { parameter in
+                    let name = (parameter.secondName ?? parameter.firstName).text
+                    return parameter.firstName.tokenKind == .wildcard ? name : "\(parameter.firstName.text): \(name)"
+                }.joined(separator: ", ")
+                let checked = request.replies.map { "SwiftTLA._inPlaceRequest(\($0))" } ?? "SwiftTLA._inPlaceRequest()"
+                body = "if let _gateway = SwiftTLA._inPlaceGateway((any \(property.requirement)).self) { "
+                    + "return _gateway.\(requirement.name.text)(\(arguments)) }; return \(checked)"
+            } else {
+                // Typed as `Never`, so a requirement that returns nothing needs no value either.
+                body = "let _: Never = SwiftTLA._serviceProperty()"
+            }
+            witnesses.append("    func \(requirement.name.text)\(requirement.signature.trimmedDescription) { \(body) }")
+        }
+        return """
+            /// The app's gateway for `\(property.name)`, set by the machine that runs the model; until then, what a check
+            /// answers. It is not part of the state.
+            \(access)var _swiftTLAGateway_\(property.name): any \(property.requirement) = _SwiftTLAChoices_\(property.name)()
+            /// What `\(property.name)` answers in a check.
+            struct _SwiftTLAChoices_\(property.name): \(property.requirement) {
+            \(witnesses.joined(separator: "\n"))
+            }
+
+            """
+    }
+
     var serviceNeeds: [String] {
         var seen: Set<String> = []
         return Gate.ServiceProperty.all(in: model).map(\.requirement).filter { seen.insert($0).inserted }
@@ -376,6 +418,8 @@ package struct StructModelSyntax {
         var constants: [VariableDeclSyntax] = []
         var derived: [(name: TokenSyntax, body: CodeBlockItemListSyntax)] = []
         var actions: [ActionMethod] = []
+        // A refusal for the requests themselves comes from the gate's reading of the header.
+        let requests = (try? Gate.inPlaceRequests(in: model)) ?? [:]
         var properties: [CheckingProperty] = []
         var refinements: [Gate.RefinementDeclaration.Binding] = []
         for (index, member) in members.enumerated() {
@@ -391,7 +435,9 @@ package struct StructModelSyntax {
                         throw SourceParseDiagnostic(message: "Remove @Action from process steps. Use @TLAName for a formal label.",
                             source: actionAttribute(function).map(Syntax.init) ?? Syntax(function.name))
                     }
-                    actions.append(ActionMethod(function: function, formalName: action.name.tla ?? action.name.unescapedSwift,
+                    // The machine a check runs reads each request answered in place as a choice of its replies.
+                    let checked = InPlaceRequestRewriter.checked(function, requests: requests)
+                    actions.append(ActionMethod(function: checked, formalName: action.name.tla ?? action.name.unescapedSwift,
                         swiftName: action.name.swift, parameters: action.parameters, input: action))
                 } else if checked.procedureNames.contains(function.name.text) {
                     procedures.append(function)
@@ -473,7 +519,7 @@ package struct StructModelSyntax {
         return Self(model: model, state: state, settings: configuration, constants: constants,
             derived: derived, processes: processes, assertionMethods: processes.isEmpty ? [] : checked.assertionMethods,
             checkedModel: checked.model, turnIdentity: identity,
-            procedures: procedures, effectDeclaration: effects?.name,
+            procedures: procedures, effectDeclaration: effects?.name, holdsMembers: header.isSystem,
             actions: actions, actionCases: actionCases(for: actions), properties: properties,
             refinements: refinements, nextFairness: nextFairness,
             initialValues: initialValues, initialDomains: initialDomains)
@@ -569,28 +615,50 @@ package struct StructModelSyntax {
             source += """
                 /// The services this model sends requests to: the protocols of its `@Service` properties. The app's gateway
                 /// conforms to it, and Swift refuses a gateway that leaves out a call.
-                \(access)typealias Services = \(serviceNeeds.joined(separator: " & ")) & Sendable
-                @available(*, unavailable, message: \(String(reflecting: "\(typeName) makes service calls, so it cannot be a member yet. "
-                    + "Run it on its own actor, started with `services:`.")))
-                typealias _SwiftTLAHoldable = Void
+                \(holdsMembers ? "" : "\(access)typealias Services = \(serviceNeeds.joined(separator: " & ")) & Sendable")
 
                 """
             // Swift checks each service call in the process against the model's protocol, as it checks a linked call.
-            for property in Gate.ServiceProperty.all(in: model) {
+            let requests = (try? Gate.inPlaceRequests(in: model)) ?? [:]
+            let properties = Gate.ServiceProperty.all(in: model)
+            for property in properties {
                 source += "typealias _SwiftTLAService_\(property.name) = \(property.requirement)\n"
+                source += Self.serviceAnswers(for: property, requests: requests[property.name] ?? [:], in: model, access: access)
             }
+            // Whoever runs the model for an app connects it once, before its first step: each property's requests
+            // answered in place then go to the app's gateway, which conforms to `Services`.
+            source += """
+                /// Connects the model to the app's gateway: each `@Service` property's requests answered in place go to it.
+                \(access)mutating func _swiftTLAConnect(_ gateway: any Services) {
+                \(properties.map { "    _swiftTLAGateway_\($0.name) = gateway" }.joined(separator: "\n"))
+                }
+
+                """
+        }
+        if let reason = notHoldableReason(typeName: typeName) {
+            // A holder names each member's `_SwiftTLAHoldable`, so Swift refuses, at the holder, a member it cannot hold.
+            // It has the model's access, or a holder in another module would find the library's public default.
+            source += """
+                @available(*, unavailable, message: \(String(reflecting: reason)))
+                \(access)typealias _SwiftTLAHoldable = Void
+
+                """
         }
         if let effectDeclaration {
             let requests = effectDeclaration + "Requests"
-            // `_swiftTLARequester` marks which model makes a request. It is 0 except while a model holding this one
-            // takes one of its own actions, which may call this model's actions (`_systemRequesting`).
+            // What the model says in a step is stored on the model itself, typed. A model holding this one takes it
+            // right after each call into it returns (`@Owned`'s accessor); the machine takes a top model's after a step.
             source += """
 
             private var outputs: \(requests)._ModelBinding {
-                let _: \(requests).Declaration.Type = \(effectDeclaration).self
-                return .init(_requester: _swiftTLARequester, arriving: _swiftTLAArriving)
+                get { _swiftTLAOutputs }
+                _modify { yield &_swiftTLAOutputs }
             }
+            \(access)var _swiftTLAOutputs = \(requests)._ModelBinding()
+            \(lastOutputsDeclaration(effectDeclaration, requests: requests))
             var _swiftTLAArriving: [SwiftTLA.TransitionEffectObservation]?
+            /// Which box of a model holding this one the model is: 0 except while the holder takes one of its own
+            /// actions (`_systemRequesting`). A trace names the holder's method that took each output by it.
             var _swiftTLARequester: SwiftTLA.TLAValue.IntegerLiteralType = 0
             """
         }
@@ -701,5 +769,86 @@ private final class SelfReferences: SyntaxRewriter {
     override func visit(_ token: TokenSyntax) -> TokenSyntax {
         guard token.tokenKind == .keyword(.Self) else { return token }
         return token.with(\.tokenKind, model.tokenKind)
+    }
+}
+
+extension StructModelSyntax {
+    /// Why a holder cannot hold this model yet, if it cannot: the gate refuses the same members.
+    func notHoldableReason(typeName: String) -> String? {
+        if !serviceNeeds.isEmpty, !Gate.answersEveryRequestInPlace(model) {
+            return "\(typeName) awaits the reply of a service, so it cannot be a member yet. Run it on its own actor, started "
+                + "with `services:`."
+        }
+        // A holder keeps no member's outputs, so a member's claim would read an empty `lastOutputs` in every state.
+        if effectDeclaration != nil, !holdsMembers,
+           model.memberBlock.tokens(viewMode: .sourceAccurate).contains(where: { $0.text == "lastOutputs" }) {
+            return "\(typeName) reads `lastOutputs` in a claim, so it cannot be a member yet: a holder does not keep "
+                + "the outputs of its members. Check it on its own."
+        }
+        return nil
+    }
+
+    /// `lastOutputs`, what the move into a state said. A model with members keeps no outputs in its state, so there it is
+    /// unavailable, and Swift refuses a claim that reads it at the authored line.
+    func lastOutputsDeclaration(_ effects: String, requests: String) -> String {
+        guard !holdsMembers else {
+            return """
+                @available(*, unavailable, message: "A model with members keeps no outputs in its state, so a claim cannot read them.")
+                var lastOutputs: [\(effects)] { [] }
+                """
+        }
+        return """
+            /// What the move into this state said, in order. Only the checker knows it: read it in an @Invariant.
+            var lastOutputs: [\(effects)] {
+                guard let _arriving = _swiftTLAArriving else {
+                    preconditionFailure("`lastOutputs` is what the move into this state said. Read it only in an @Invariant.")
+                }
+                return _arriving.map { try! \(requests)._output($0) }
+            }
+            """
+    }
+}
+
+/// An action's body as the machine a check runs reads it: each request answered in place becomes `try #oneOf` of its
+/// replies, and a request that replies with nothing is no statement. The app runs the author's own body, whose call
+/// goes to the gateway. The gate reads the same calls the same way (`Stmt.request`).
+private final class InPlaceRequestRewriter: SyntaxRewriter {
+    let requests: [String: [String: Gate.InPlaceRequest]]
+
+    init(requests: [String: [String: Gate.InPlaceRequest]]) {
+        self.requests = requests
+        super.init(viewMode: .sourceAccurate)
+    }
+
+    static func checked(_ function: FunctionDeclSyntax, requests: [String: [String: Gate.InPlaceRequest]]) -> FunctionDeclSyntax {
+        guard !requests.isEmpty, let body = function.body,
+              body.tokens(viewMode: .sourceAccurate).contains(where: { requests[$0.text] != nil }) else { return function }
+        let rewritten = function.with(\.body, InPlaceRequestRewriter(requests: requests).rewrite(body).cast(CodeBlockSyntax.self))
+        // The written `try #oneOf` is read the way every other model word is.
+        return ThrowingActionSyntax<StructDeclSyntax>.normalizedRegion(rewritten)
+    }
+
+    private func request(_ node: some SyntaxProtocol) -> Gate.InPlaceRequest? {
+        var expression = ExprSyntax(node)
+        if let attempt = expression?.as(TryExprSyntax.self) { expression = attempt.expression }
+        guard let call = expression?.as(FunctionCallExprSyntax.self) else { return nil }
+        return Gate.InPlaceRequest.request(call, in: requests)
+    }
+
+    override func visit(_ node: CodeBlockItemListSyntax) -> CodeBlockItemListSyntax {
+        let kept = node.filter { item in
+            let expression = item.item.as(ExprSyntax.self) ?? item.item.as(ExpressionStmtSyntax.self)?.expression
+            guard let expression, let request = request(expression) else { return true }
+            return request.replies != nil
+        }
+        return super.visit(kept)
+    }
+
+    override func visit(_ node: FunctionCallExprSyntax) -> ExprSyntax {
+        guard let request = Gate.InPlaceRequest.request(node, in: requests), let replies = request.replies else {
+            return super.visit(node)
+        }
+        return ExprSyntax("try #oneOf(\(raw: replies))").with(\.leadingTrivia, node.leadingTrivia)
+            .with(\.trailingTrivia, node.trailingTrivia)
     }
 }

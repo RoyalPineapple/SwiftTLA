@@ -20,6 +20,10 @@ public struct LinkedDoor<Member: SystemMemberModel>: Sendable where Member: Send
     let sender: Int
     var copyNumber: Int?
 
+    /// The member as it starts: the composer builds the member's own state from it.
+    @_documentation(visibility: internal)
+    public var _start: Member { member }
+
     @_documentation(visibility: internal)
     public init(_ member: Member, role: String, sender: Int = 1) {
         instance = member
@@ -119,6 +123,10 @@ public struct LinkedCopies<Member: SystemMemberModel & Sendable>: Sendable {
         door.copyNumber = id.number
         return door
     }
+
+    /// The copies as inserted, by id: the composer and the runtime start each copy from its value here.
+    @_documentation(visibility: internal)
+    public var _held: [MemberID<Member>: Member] { models }
 
     /// An existing copy keeps its state and messages.
     public mutating func insert(_ member: Member, forKey id: MemberID<Member>) {

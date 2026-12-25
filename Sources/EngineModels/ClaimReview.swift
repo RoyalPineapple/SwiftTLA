@@ -14,6 +14,7 @@ struct ClaimReview {
 
     @Action mutating func begin(@In([false, true]) excluded: Bool, @In([false, true]) redirected: Bool,
                                 @In([false, true]) violations: Bool, @In([false, true]) goals: Bool) throws {
+        try #when(inspection.phase == .idle)
         try resolution.start(violations: violations, goals: goals)
         try inspection.begin(excluded: excluded, redirected: redirected)
     }

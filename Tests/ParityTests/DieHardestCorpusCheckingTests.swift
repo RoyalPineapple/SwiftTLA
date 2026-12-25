@@ -3,7 +3,7 @@ import PortRegistry
 import UpstreamPorts
 import Foundation
 import Testing
-import SwiftTLA
+@_spi(Checking) import SwiftTLA
 import UpstreamParity
 
 @Suite(PublishedPortsScope())

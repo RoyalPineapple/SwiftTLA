@@ -46,8 +46,8 @@ struct EnabledActionTests {
                 private(set) var max = 1
                 private(set) var allowed = false
                 @Action mutating func query() {
+                    allowed = isEnabled(.action(.move(by: max + 1)))
                     max += 1
-                    allowed = isEnabled(.action(.move(by: max)))
                 }
                 @Action mutating func move(@In(1...max) by step: Int) throws {
                     try #when(max == 1)
