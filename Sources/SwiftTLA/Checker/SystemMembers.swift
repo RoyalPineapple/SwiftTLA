@@ -225,6 +225,8 @@ public protocol SystemSpecification: Sendable {
     associatedtype OwnEffect = Never
     /// The model's own Configuration: its `let` fields without a value. Its members' Configurations are built from it.
     associatedtype Configuration: GeneratedModelConfiguration = EmptyModelConfiguration
+    /// What the app passes to start the system: `any Model.Services`, the services its own part and its members ask.
+    associatedtype Gateway: Sendable = NoServices
     /// The system's actions: one for each passed-through action, the deliveries of its wires, and the
     /// inside steps of each member, under the member's role.
     associatedtype Action: Hashable & Sendable
