@@ -1116,7 +1116,9 @@ package struct WitnessSelection {
             guard let _next = try? _step.member._systemModel() else {
                 return false
             }
-
+            for _request in _step.requests {
+                _ = SwiftTLA._recordDoorMessage(_request)
+            }
             _model = _next
             return true
         }
@@ -1192,6 +1194,18 @@ package struct WitnessSelection {
             _all = false
         }
         return _all
+    }
+
+    public static var _swiftTLAMostOutputs_consider: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_finish: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_Terminating: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
     }
 
     public typealias _Input = Machine.Action
@@ -1310,7 +1324,7 @@ package struct WitnessSelection {
         #else
         let _build = "release"
         #endif
-        return ("faa5ad2ff57996564909b3063a81221be8793b42e68fd5de60770bac6683c3dd", _build, [])
+        return ("3a41b23baac9b79f6ce3c26a78a67376f3719f64a9cfc4cfa47399db63a318d3", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

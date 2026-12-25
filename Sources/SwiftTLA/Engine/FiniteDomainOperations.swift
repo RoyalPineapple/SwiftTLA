@@ -1488,7 +1488,9 @@ package struct FiniteDomainOperations {
             guard let _next = try? _step.member._systemModel() else {
                 return false
             }
-
+            for _request in _step.requests {
+                _ = SwiftTLA._recordDoorMessage(_request)
+            }
             _model = _next
             return true
         }
@@ -1635,6 +1637,30 @@ package struct FiniteDomainOperations {
         return _all
     }
 
+    public static var _swiftTLAMostOutputs_begin: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_enumerate: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_finishEnumeration: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_draw: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_finishSample: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_Terminating: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
     public typealias _Input = Machine.Action
 
     public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
@@ -1768,7 +1794,7 @@ package struct FiniteDomainOperations {
         #else
         let _build = "release"
         #endif
-        return ("547a519d23ad5657b10ea4529480932e635f5dae38d6dc649caa37bc6589f9ba", _build, [])
+        return ("d9ceaa0801a25473b7f8b335ba4fd77ca9e98d22a7a3c577fc828e392518c7cb", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

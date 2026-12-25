@@ -1509,7 +1509,9 @@ package struct CandidateIndex {
             guard let _next = try? _step.member._systemModel() else {
                 return false
             }
-
+            for _request in _step.requests {
+                _ = SwiftTLA._recordDoorMessage(_request)
+            }
             _model = _next
             return true
         }
@@ -1669,6 +1671,34 @@ package struct CandidateIndex {
         return _all
     }
 
+    public static var _swiftTLAMostOutputs_begin: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_scan: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_probe: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_append: SwiftTLA.TLAValue.IntegerLiteralType {
+        1
+    }
+
+    public static var _swiftTLAMostOutputs_rebuild: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_place: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_Terminating: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
     public typealias _Input = Machine.Action
 
     public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
@@ -1797,7 +1827,7 @@ package struct CandidateIndex {
         #else
         let _build = "release"
         #endif
-        return ("cf2d58cda87ffdccf5c6b59b5ebebfd1b99c9a567c020030e6823baf34151520", _build, [])
+        return ("570b25173de5ef41a12e9cd11358fc4f1ad9f5b078f16d8fe13df954d37b585b", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -2014,7 +2014,9 @@ package struct VisibleSymbols {
             guard let _next = try? _step.member._systemModel() else {
                 return false
             }
-
+            for _request in _step.requests {
+                _ = SwiftTLA._recordDoorMessage(_request)
+            }
             _model = _next
             return true
         }
@@ -2174,7 +2176,7 @@ package struct VisibleSymbols {
         #else
         let _build = "release"
         #endif
-        return ("01f7f1a41400f54899a1e5523054da65ccaad1ca58f3d963d951073077f1f267", _build, [])
+        return ("edb17bcee80945836392c2d50469fb864da81ec5a1338ceb5adbd8fb4f076b84", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

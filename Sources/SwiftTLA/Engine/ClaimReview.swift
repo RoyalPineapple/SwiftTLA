@@ -1107,7 +1107,7 @@ struct ClaimReview {
                 return false
             }
             _next._swiftTLAOutputs = _model._swiftTLAOutputs
-            for _request in _step.requests {
+            for _request in _step.requests where !SwiftTLA._recordDoorMessage(_request) {
                 guard let _output = try? OutputRequests._output(_request) else {
                 return false
             }
@@ -2054,9 +2054,12 @@ struct ClaimReview {
         SwiftTLA._OwnedHolding<_SwiftTLASystem>.name(_turn)
     }
 
-    // Its members are owned: they live inside it, and it declares no link.
+    // Its members are owned: they live inside it, and it declares no link. The composer reads each one's state
+    // through it, so each must be one it can read.
     @_documentation(visibility: internal)
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
+        _wiring.owned(self.`inspection`, role: "inspection")
+        _wiring.owned(self.`resolution`, role: "resolution")
     }
 
     @_documentation(visibility: internal)
@@ -2138,7 +2141,7 @@ struct ClaimReview {
         #else
         let _build = "release"
         #endif
-        return ("270ac052341a0b4584dc9ff4b384f1c9a791adce9b17d514e8df8b0d59b90507", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self, ClaimResolution.self])
+        return ("f5146df16fad6c80c45e8c84fdeb2bc83f2ad8d7c0d2da21ea33296d4213db0c", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self, ClaimResolution.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

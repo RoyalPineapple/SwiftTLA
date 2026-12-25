@@ -42,11 +42,12 @@ extension SwiftEmitter {
         let start: String
     }
 
-    /// The kept values of the one process, when the struct stores them all: nil for a model with several processes, a
-    /// family, or a request to a linked member, whose kept values stay in the machine. Empty when it keeps none.
+    /// The kept values of the one process, when the struct stores them all: nil for a model with several processes or
+    /// a family, whose kept values stay in the machine. Empty when it keeps none. A process that awaits a linked member
+    /// keeps whether it waits for the answer, as `_swiftTLAWaiting`.
     func keptFields() -> [KeptField]? {
         guard model.surface.authoredStruct != nil, let process = authoredProcesses.first, authoredProcesses.count == 1,
-              process.family == nil, let plan = process.plan, plan.waiting == nil, plan.forwarded.isEmpty, !plan.storesFrames,
+              process.family == nil, let plan = process.plan, plan.forwarded.isEmpty, !plan.storesFrames,
               // `locatesPosition` makes `storesPositionFromStruct` true; it is asked here directly, because the turns
               // `storesPositionFromStruct` asks about read their arguments from these values.
               locatesPosition
@@ -59,6 +60,12 @@ extension SwiftEmitter {
             if let lower = local.start { start = String(lower) } else if case .array = compiled { start = "[]" } else { return nil }
             fields.append(.init(field: local.field, variable: variable.id, property: "_swiftTLAKept_" + local.name,
                 type: type, start: start))
+        }
+        if let waiting = plan.waiting {
+            guard let name = plan.waitingStorageName,
+                  let variable = program.layout.variables.first(where: { $0.declaration.name == name }) else { return nil }
+            fields.append(.init(field: waiting, variable: variable.id, property: "_swiftTLAWaiting",
+                type: "SwiftTLA.TLAValue.BooleanLiteralType", start: "false"))
         }
         return fields
     }
@@ -143,10 +150,13 @@ extension SwiftEmitter {
             if let _ran { return _ran }
             return \(slowApply)
             """) : uninhabited ? "" : "false"
-        var says = ""
+        // A message sent through a door, or a request the process awaits, goes to whoever runs the step.
+        var says = """
+            for _request in _step.requests { _ = SwiftTLA._recordDoorMessage(_request) }
+            """
         if let effects = model.effectsType {
             says = """
-                for _request in _step.requests {
+                for _request in _step.requests where !SwiftTLA._recordDoorMessage(_request) {
                     guard let _output = try? \(effects)._output(_request) else { return false }
                     _next._swiftTLAOutputs._said.append(_output)
                 }

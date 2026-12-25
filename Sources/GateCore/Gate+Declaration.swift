@@ -147,10 +147,16 @@ extension Gate {
 
     /// Keep the original syntax for Fix-Its. Only the expression reader needs folded operators.
     package static func check(declaration: StructDeclSyntax, nestedInModel: Bool = false) -> DeclarationResult {
-        CompilerStack.run { read(declaration: declaration, nestedInModel: nestedInModel) }
+        CompilerStack.run { read(declaration: declaration, nestedInModel: nestedInModel, linksGiven: false) }
     }
 
-    private static func read(declaration: StructDeclSyntax, nestedInModel: Bool) -> DeclarationResult {
+    /// `check(declaration:)` of a model's own part that keeps the links its holder gives it and its process awaits:
+    /// the linked models' declarations are out of sight, so the gate takes the links as given (its holder checks them).
+    package static func check(ownPartAwaitingGivenLinks declaration: StructDeclSyntax) -> DeclarationResult {
+        CompilerStack.run { read(declaration: declaration, nestedInModel: false, linksGiven: true) }
+    }
+
+    private static func read(declaration: StructDeclSyntax, nestedInModel: Bool, linksGiven: Bool) -> DeclarationResult {
         let header: ModelHeader
         do { header = try modelHeader(declaration) } catch {
             let issue = SwiftDiagnostics.Diagnostic(node: error.source, message: error)
@@ -168,6 +174,7 @@ extension Gate {
         let folded = OperatorTable.standardOperators.foldAll(source) { _ in }.as(StructDeclSyntax.self) ?? source
         var reader = ModelReader(file: declaration.name.text)
         reader.declarationOnly = true
+        reader.linksGiven = linksGiven
         let result = readNested(folded, header: header, into: &reader)
         let unresolved = reader.refusals.map { refusal in diagnostic(refusal, in: declaration) }
         // A step body is not lowered, so nothing after the macro reads its names. A field whose type a sibling declares

@@ -1900,7 +1900,9 @@ package struct DependencyOrder {
             guard let _next = try? _step.member._systemModel() else {
                 return false
             }
-
+            for _request in _step.requests {
+                _ = SwiftTLA._recordDoorMessage(_request)
+            }
             _model = _next
             return true
         }
@@ -2067,7 +2069,7 @@ package struct DependencyOrder {
         #else
         let _build = "release"
         #endif
-        return ("e9451999056a765e671ae27ab707bff5b4874c1415e76be4d44a16aa241f0e8f", _build, [])
+        return ("bed26e2c811f8833589443e3c0dfc52bf38976966c10a7f3c857f3f5773b47c4", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

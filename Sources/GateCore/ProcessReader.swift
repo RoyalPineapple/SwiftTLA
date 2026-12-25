@@ -1486,18 +1486,21 @@ struct ProcessControl {
             throw expressions.refuse(invocation.call, "`\(name)` says no output, so there is no answer to await. Call it without `await`.")
         }
         guard let kept, !kept.conditional, case .plain = exit else {
-            throw expressions.refuse(invocation.call, "Keep the member's answer with `let`: `let answer = try await \(name).\(invocation.name)(...)`.")
+            throw expressions.refuse(invocation.call,
+                "Keep the member's answer with `let`: `let answer = try await \(name).\(invocation.name)(...)`.")
         }
         if let expected, expected != output { throw expressions.refuse(invocation.call, "This answer is \(output), not \(expected).") }
         guard reader.holding.handlers[name] == nil else {
-            throw expressions.refuse(invocation.call, "The process awaits `\(name)`'s answers, so no `@Outputs(of: \\Self.\(name))` method takes them.")
+            throw expressions.refuse(invocation.call,
+                "The process awaits `\(name)`'s answers, so no `@Outputs(of: \\Self.\(name))` method takes them.")
         }
         let item = CodeBlockItemSyntax(item: .expr(ExprSyntax(TryExprSyntax(expression: ExprSyntax(invocation.call.trimmed)))))
         let region = [item]
         var site = ProcessReader.Site(step: regionMethod(region, name: regionName()), result: try regionResult(region), kept: kept,
             calls: calls + [[]], region: region, frame: frame, exit: exit)
         let typeName = family.name.contains(".") ? family.name : held.member.model.name.swift + "." + family.name
-        site.answer = .init(member: name, call: name + "." + invocation.name, span: expressions.span(invocation.call), type: output, syntax: TypeSyntax(IdentifierTypeSyntax(name: .identifier(typeName))))
+        site.answer = .init(member: name, call: name + "." + invocation.name, span: expressions.span(invocation.call), type: output,
+                            syntax: TypeSyntax(IdentifierTypeSyntax(name: .identifier(typeName))))
         sites.append(site)
         return .site(sites.count - 1)
     }

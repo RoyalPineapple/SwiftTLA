@@ -721,6 +721,11 @@ extension ModelExpansion {
         // A model that takes no input has no `Action` to send it: nothing can be linked to it.
         guard !inputs.isEmpty else { return nil }
         let inputSends = inputs.map { "if case .`\($0.name.unescapedSwift)` = _input { return SwiftTLA.LinkSlots([\(most($0))]) }" }
+        // The most outputs each action makes, for a holder that calls it on this model as its owned member
+        // (`LinkedSendCount`): each output goes to the holder's method, inside the same step.
+        let mostOutputs = inputs.map { input in
+            "public static var _swiftTLAMostOutputs_\(input.name.unescapedSwift): SwiftTLA.TLAValue.IntegerLiteralType { \(most(input)) }"
+        }
         let turnSends = turns.enumerated().map { "case \($0.offset + 1): SwiftTLA.LinkSlots([\(most($0.element))])" }
         let turnNames = turns.enumerated().map { turn in
             "case \(turn.offset + 1): \(String(reflecting: turn.element.name.tla ?? turn.element.name.unescapedSwift))"
@@ -738,7 +743,8 @@ extension ModelExpansion {
                 set {}
             }
             """
-        return [
+        let answers = answerSource(of: model, inputs: Set(inputs.map(\.name.unescapedSwift)))
+        return mostOutputs + (answers.isEmpty ? [] : [answers]) + [
             "public typealias _Input = Machine.Action",
             "public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType",
             "public typealias _Said = \(says ? "_Outputs.Output" : "Never")",
@@ -814,6 +820,37 @@ extension ModelExpansion {
             "public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {}",
             "public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {}"
         ])
+    }
+
+    /// `_answer`: an action that returns a value, which a caller awaits, called once on the struct in place, with its
+    /// result as the answer. Every refusal comes before the action's first write, so a refused one wrote nothing.
+    private static func answerSource(of model: some DeclGroupSyntax, inputs: Set<String>) -> String {
+        let answering = model.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }.filter { method in
+            method.signature.returnClause != nil && inputs.contains(method.name.text)
+                && method.attributes.contains { $0.as(AttributeSyntax.self).map(SourceDeclarationTypes.attributeName) == "Action" }
+        }
+        guard !answering.isEmpty else { return "" }
+        let cases = answering.map { method in
+            let parameters = method.signature.parameterClause.parameters
+            let values = parameters.indices.map { "_\(parameters.distance(from: parameters.startIndex, to: $0))" }
+            let pattern = values.isEmpty ? "" : "(" + values.map { "let " + $0 }.joined(separator: ", ") + ")"
+            let arguments = zip(parameters, values).map { parameter, value in
+                parameter.firstName.text == "_" ? value : "\(parameter.firstName.text): \(value)"
+            }
+            let name = method.name.text
+            return """
+                case .`\(name)`\(pattern):
+                    return try? SwiftTLA._linkedResult(self.`\(name)`(\(
+                        arguments.joined(separator: ", "))), operation: Machine._LinkedOperation_\(name))
+                """
+        }
+        return """
+            public mutating func _answer(_ _input: _Input) -> SwiftTLA.TransitionEffectObservation? {
+                switch _input {
+                \((cases + (answering.count < inputs.count ? ["default: return nil"] : [])).joined(separator: "\n"))
+                }
+            }
+            """
     }
 
     /// Whether the model declares its own `@Outputs` enum.

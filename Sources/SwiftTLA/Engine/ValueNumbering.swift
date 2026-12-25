@@ -2362,7 +2362,9 @@ package struct ValueNumbering {
             guard let _next = try? _step.member._systemModel() else {
                 return false
             }
-
+            for _request in _step.requests {
+                _ = SwiftTLA._recordDoorMessage(_request)
+            }
             _model = _next
             return true
         }
@@ -2573,7 +2575,7 @@ package struct ValueNumbering {
         #else
         let _build = "release"
         #endif
-        return ("f39a6fbae3d60df6f9f6feebc49daee5d0469c93bad7dbe2f279d75feb3ff8b2", _build, [])
+        return ("6266e2db04be376606c972d2476b2118a9c4dd720e439a34b00a41ee0bd4e6fe", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

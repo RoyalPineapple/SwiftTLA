@@ -1260,7 +1260,9 @@ package struct ChoiceEnumeration {
             guard let _next = try? _step.member._systemModel() else {
                 return false
             }
-
+            for _request in _step.requests {
+                _ = SwiftTLA._recordDoorMessage(_request)
+            }
             _model = _next
             return true
         }
@@ -1359,6 +1361,18 @@ package struct ChoiceEnumeration {
             _all = false
         }
         return _all
+    }
+
+    public static var _swiftTLAMostOutputs_ask: SwiftTLA.TLAValue.IntegerLiteralType {
+        3
+    }
+
+    public static var _swiftTLAMostOutputs_endRun: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_Terminating: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
     }
 
     public typealias _Input = Machine.Action
@@ -1490,7 +1504,7 @@ package struct ChoiceEnumeration {
         #else
         let _build = "release"
         #endif
-        return ("2a6e0be1855b7c9c0a69f84054b8b9089374adf7c48b792a719052903f517c2b", _build, [])
+        return ("85dbc201ce22355cad16be0a8c4b17e36a278fd539392847936fa0a15838f5e8", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

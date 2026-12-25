@@ -1084,7 +1084,7 @@ struct FairGroupSearch {
                 return false
             }
             _next._swiftTLAOutputs = _model._swiftTLAOutputs
-            for _request in _step.requests {
+            for _request in _step.requests where !SwiftTLA._recordDoorMessage(_request) {
                 guard let _output = try? OutputRequests._output(_request) else {
                 return false
             }
@@ -1911,9 +1911,12 @@ struct FairGroupSearch {
         SwiftTLA._OwnedHolding<_SwiftTLASystem>.name(_turn)
     }
 
-    // Its members are owned: they live inside it, and it declares no link.
+    // Its members are owned: they live inside it, and it declares no link. The composer reads each one's state
+    // through it, so each must be one it can read.
     @_documentation(visibility: internal)
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
+        _wiring.owned(self.`splitter`, role: "splitter")
+        _wiring.owned(self.`judge`, role: "judge")
     }
 
     @_documentation(visibility: internal)
@@ -1956,7 +1959,7 @@ struct FairGroupSearch {
         #else
         let _build = "release"
         #endif
-        return ("543410ca79a3a4337c3426e35cf6e0e1ff1daa95ab098b7257b446a9e37abd5c", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("255fc5f6f8aa174d9a13fbfea04344dbaaa2f18b2a2d504f25f7048613851af5", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

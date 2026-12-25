@@ -1065,7 +1065,9 @@ package struct ExactExplorationVerdict {
             guard let _next = try? _step.member._systemModel() else {
                 return false
             }
-
+            for _request in _step.requests {
+                _ = SwiftTLA._recordDoorMessage(_request)
+            }
             _model = _next
             return true
         }
@@ -1197,6 +1199,14 @@ package struct ExactExplorationVerdict {
         return _all
     }
 
+    public static var _swiftTLAMostOutputs_assess: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_Terminating: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
     public typealias _Input = Machine.Action
 
     public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
@@ -1310,7 +1320,7 @@ package struct ExactExplorationVerdict {
         #else
         let _build = "release"
         #endif
-        return ("4c99779f2f99209f62419348a2af5e0c55a2aa6dac67da7884f65404395f8768", _build, [])
+        return ("4d9596643e193f84b96336960f8e43fbdc9b134d3e57ac21cb40f870757d425e", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

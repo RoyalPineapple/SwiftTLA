@@ -74,7 +74,7 @@ extension LinkedComposition {
             guard let id = stored.base as? ID else { preconditionFailure("A copy's id is of its link's type.") }
             return id
         }
-        families.append(LinkedCopyFamily(
+        return linkCopies(LinkedCopyFamily(
             role: role, holder: holder, within: within, capacity: capacity, outputsHandler: outputsHandler,
             held: { value in
                 guard let holder = value.base as? Holder else { preconditionFailure("A holder's value is of its own type.") }
@@ -89,6 +89,11 @@ extension LinkedComposition {
                                     ports: [.to(.outbox(of: number)) { outbox(copy, $0) }])
             },
             formalID: { formalID(id($0)) }))
+    }
+
+    /// Declares the copies link `family`, numbered `families.count`.
+    mutating func linkCopies(_ family: LinkedCopyFamily) -> Int {
+        families.append(family)
         return families.count - 1
     }
 

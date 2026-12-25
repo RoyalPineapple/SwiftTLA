@@ -305,7 +305,9 @@ extension SwiftEmitter {
         else { throw unsupported("an in-place process turn without a checked plan") }
         // A turn that asserts runs its asserting copy on the struct, which stops the program at a false assertion: the
         // check reports that assertion at the state the turn starts from, before any run takes the turn.
-        let call = turnAsserts(.init(process: 0, index: turn.index))
+        let asserts = turnAsserts(.init(process: 0, index: turn.index))
+        guard !asserts || step.arguments.isEmpty else { throw unsupported("an in-place process turn that asserts on kept values") }
+        let call = asserts
             ? "SwiftTLA._assertingInPlace(\(String(reflecting: model.typeName + "." + step.method))) { "
                 + "try _model.\(Gate.assertionMethod(checked.turns[turn.index].name))() }"
             : "_model.`\(step.method)`(\(step.arguments))"
