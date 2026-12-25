@@ -85,7 +85,7 @@ extension SwiftEmitter {
         let name = authoredMethod(of: action.compiledAction)?.name ?? action.swiftIdentifier
         return CompilationDiagnostic(code: .unsupportedAuthoredStep, stage: .validation, path: "actions.\(name)",
             expected: "a step that runs on the model's struct: every refusal before its first write",
-            actual: "'\(name)' cannot run on the struct in place",
+            actual: "'\(name)' cannot run on the struct in place \(debugWhy(action))",
             nextSafeAction: "Move each `try #when`, `isEnabled` and choice in '\(name)' above its first change.")
     }
 
@@ -158,5 +158,26 @@ extension SwiftEmitter {
                 \(apply)
             }
             """
+    }
+
+    func debugWhy(_ action: GeneratedMachineAPI.Action) -> String {
+        guard let authored = model.surface.authoredStruct else { return "noAuthored" }
+        var why: [String] = []
+        if authored.processes.count != 1 { why.append("processes") }
+        if authored.processes.first?.plan == nil { why.append("noPlan") }
+        if authored.processes.first?.plan?.storesFrames == true { why.append("frames") }
+        if !locatesPosition { why.append("noLocate") }
+        if let m = authoredMethod(of: action.compiledAction) {
+            if !m.labels.isEmpty { why.append("labels") }
+            if !authored.inPlaceSteps.contains(m.name) { why.append("notInPlaceStep") }
+            if authored.writtenFields[m.name] == nil { why.append("noWritten") }
+            if let p = m.turn { why.append("turn \(p)") } else { why.append("noTurn") }
+            if let i = model.insideTurnActions.firstIndex(of: action), let k = authored.processes.first?.turns[i].resultKind {
+                why.append("kind \(k)")
+            }
+        } else { why.append("noMethod") }
+        if !action.bindings.isEmpty { why.append("bindings") }
+        if asksEnabledness(action.compiledAction) { why.append("enabledness") }
+        return why.joined(separator: ",")
     }
 }

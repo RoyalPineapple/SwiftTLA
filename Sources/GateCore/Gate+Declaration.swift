@@ -219,11 +219,16 @@ extension Gate {
             diagnostics: definite, unresolved: unresolved, undeclared: definite)
         checked.serviceSteps = reader.serviceSteps
         // A name only another file declares stops the read here, though the steps' shape is plain. Read that shape.
-        if result?.model == nil, !reader.refusals.isEmpty, reader.refusals.allSatisfy({ !$0.definite }) {
+        // A refinement maps the state to another model's, often from another file; it is a claim, and no step reads it.
+        let steps = folded.with(\.memberBlock.members, folded.memberBlock.members.filter { member in
+            !(member.decl.as(VariableDeclSyntax.self)?.attributes.has(Vocabulary.refinement) ?? false)
+        })
+        let refines = steps.memberBlock.members.count != folded.memberBlock.members.count
+        if result?.model == nil, !reader.refusals.isEmpty, refines || reader.refusals.allSatisfy({ !$0.definite }) {
             var shape = ModelReader(file: declaration.name.text)
             shape.declarationOnly = true
             shape.opaqueTypeCalls = true
-            if let read = readNested(folded, header: header, into: &shape), shape.refusals.isEmpty { checked.shapeModel = read.model }
+            if let read = readNested(steps, header: header, into: &shape), shape.refusals.isEmpty { checked.shapeModel = read.model }
         }
         return checked
     }
