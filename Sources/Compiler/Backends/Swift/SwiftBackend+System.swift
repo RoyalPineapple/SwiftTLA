@@ -41,7 +41,8 @@ extension SwiftBackend {
             })
         } ?? []
         let inPlace = (own?.surface.authoredStruct?.inPlaceSteps ?? []).subtracting(asking)
-        let source = try systemSource(system, host: host.name, sites: sites, queries: queries, calls: calls, inPlace: inPlace)
+        let source = try systemSource(system, host: host.name, declaration: host, sites: sites, queries: queries, calls: calls,
+                                      inPlace: inPlace)
             + linkedModelSource(system, host: host.name.text, inPlace: inPlace)
             + linkedHolderSource(system, host: host, own: own)
         guard let own else { return try nativeDeclarations(source) }
@@ -90,7 +91,8 @@ extension SwiftBackend {
         let condition: String?
     }
 
-    private static func systemSource(_ system: WiredSystemSyntax.System, host: TokenSyntax, sites: [String: String],
+    private static func systemSource(_ system: WiredSystemSyntax.System, host: TokenSyntax, declaration: StructDeclSyntax,
+                                     sites: [String: String],
                                      queries: SystemQueries, calls: [String: Set<String>], inPlace: Set<String>) throws -> String {
         let typeName = host.text
         let specification = systemSpecificationName, checked = systemMachineName
@@ -221,6 +223,35 @@ extension SwiftBackend {
                 }
             }
         }
+        // The most each own step can send on each link, as the gate counts its send sites (`LinkedSendCount`): the
+        // checker waits for that much room before the step, as the linked actor and the export do.
+        let sendLinks = system.members.filter { ($0.isLinked || $0.requiresLink) && !$0.isCopies }.map(\.handle)
+        let sendCount = LinkedSendCount(links: sendLinks, in: declaration)
+        let methods = Dictionary(declaration.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }
+            .map { ($0.name.text, $0) }, uniquingKeysWith: { first, _ in first })
+        func reservation(_ function: FunctionDeclSyntax) -> String? {
+            let most = sendCount.most(in: function)
+            let entries = sendLinks.enumerated().compactMap { link, handle in
+                most[link + 1] > 0 ? "\(String(reflecting: "_send_" + handle)): \(most[link + 1])" : nil
+            }
+            return entries.isEmpty ? nil : "[" + entries.joined(separator: ", ") + "]"
+        }
+        var mostSends: [String] = []
+        for action in system.own?.actions ?? [] {
+            guard let function = methods[action], let reserved = reservation(function) else { continue }
+            mostSends.append("if case .\(name(WiredSystemSyntax.inputCaseName(action))) = _action { return \(reserved) }")
+        }
+        for wire in wires where wire.output {
+            guard let handler = outputs.first(where: { $0.memberHandle == wire.handle }),
+                  let reserved = reservation(handler.declaration) else { continue }
+            mostSends.append("if case .\(name(wire.delivery)) = _action { return \(reserved) }")
+        }
+        let mostSendsSource = mostSends.isEmpty ? "" : """
+            public static func _mostSends(_ _action: Action) -> [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.TLAValue.IntegerLiteralType] {
+                \(mostSends.joined(separator: "\n"))
+                return [:]
+            }
+            """
         var actionCases: [String] = [], descriptions: [String] = []
         for wire in wires {
             let delivery = wire.delivery
@@ -585,6 +616,7 @@ extension SwiftBackend {
         public enum \(specification): SwiftTLA.SystemSpecification, \(queries.conformances) {
             \(queries.specification)
             public typealias Model = \(typeName)
+            \(mostSendsSource)
             public typealias Gateway = any \(typeName).Services
             \(configured ? "public typealias Configuration = \(typeName).Configuration" : "")
             \(refinementConfiguration)

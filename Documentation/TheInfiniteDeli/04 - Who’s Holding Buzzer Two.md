@@ -164,8 +164,8 @@ Checked
   Bounded: 2 customers at once
 ...
 Reached
-  Distinct states: 18362
-  Transitions: 46638
+  Distinct states: 17162
+  Transitions: 43014
   Depth: 43
 ```
 
@@ -183,10 +183,10 @@ We also asked whether anyone can walk out with nothing.
 }
 ```
 
-They can. [Here is how](Reports/04/street.txt), in eighteen steps. Two people walk in and each order a Reuben. That takes both portions, and the kitchen phones the van. The first person eats and leaves. Then someone new walks in, under the same id, before the van arrives.
+They can. [Here is how](Reports/04/street.txt), in nineteen steps. Two people walk in and each order a Reuben. That takes both portions, and the kitchen phones the van. The first person eats and leaves. Then someone new walks in, under the same id, before the van arrives.
 
 ```text
-  15. self.walkIn(id: Customer1, wants: reuben, attention: 0) (Chapter04/Customer.swift:148:5): customers[Customer1].ate: [], customers[Customer1].attention: 0, customers[Customer1].daydream: 0, customers[Customer1].inHand: [], customers[Customer1].visit: inLine, customers[Customer1].wants: [reuben], self.line: [] → [Place(id: Customer1, wants: reuben)]
+  16. self.walkIn(id: Customer1, wants: reuben, attention: 0) (Chapter04/Customer.swift:148:5): customers[Customer1].ate: [], customers[Customer1].attention: 0, customers[Customer1].daydream: 0, customers[Customer1].inHand: [], customers[Customer1].visit: inLine, customers[Customer1].wants: [reuben], self.line: [] → [Place(id: Customer1, wants: reuben)]
 ```
 
 Three steps later the kitchen says “86,” and the new customer is `done` with nothing in `ate`.
