@@ -276,7 +276,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
     }
 
     /// Nested and top-level turns commit the same complete batch or roll it back.
-    func routing(_ settled: SystemBoxStep, onto queues: [[TransitionEffectObservation]], reserving most: [String: Int] = [:]) throws
+    func routing(_ settled: SystemBoxStep, onto queues: [[TransitionEffectObservation]], reserving most: [String: Int]? = nil) throws
         -> (member: Self, outputs: [TransitionEffectObservation])? {
         var members = snapshot.members
         for box in settled.members { members[box.box] = box.member }
@@ -286,8 +286,10 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         // this time: the linked actor waits for that room before the step (`LinkedActor.hasRoom`), and the export
         // writes the same guard.
         for (index, wire) in wires.enumerated() where !SystemRoom.ignored && wire.sender == 0 && wire.copyNumber == nil {
-            guard let carried = wire.carried, carried.hasPrefix(LinkedDoorSend.effectName("")),
-                  let count = most[String(carried.dropFirst(LinkedDoorSend.effectName("").count))] else { continue }
+            guard let most, let carried = wire.carried, carried.hasPrefix(LinkedDoorSend.effectName("")) else { continue }
+            let link = String(carried.dropFirst(LinkedDoorSend.effectName("").count))
+            // Every link of a step the gate counted has a count, zero included: a missing one would reserve no room.
+            guard let count = most[link] else { preconditionFailure("No count of what this step sends on `\(link)`.") }
             guard AdmissionRules.admitsBatch(before: before[index].count, after: before[index].count + count,
                                              capacity: wire.capacity) else {
                 RefusalReasons.note("A wire this step can send on is full")

@@ -278,9 +278,9 @@ public protocol SystemSpecification: Sendable {
     static func _insideAction(_ action: Action) -> (Int, any Hashable & Sendable)?
     static var wires: [SystemWire<Self>] { get }
     /// The most the model's own step `action` can send on each of its links, by the link's name, as the gate counts it
-    /// (`Stmt.mostMessages`). The step runs only once each link has room for that much. Empty
-    /// for a step of a member, or one that sends nothing.
-    static func _mostSends(_ action: Action) -> [String: Int]
+    /// (`Stmt.mostMessages`), zero included. The step runs only once each link has room for that much. Nil for a step
+    /// of a member.
+    static func _mostSends(_ action: Action) -> [String: Int]?
     /// The `@Outputs` methods for the `@Owned` members, in the order written: each takes its member's outputs inside
     /// the step that makes them. A `@Linked` member's method is a wire: its outputs are in flight.
     static var handlers: [SystemHandler<Self>] { get }
@@ -328,7 +328,7 @@ public protocol SystemSpecification: Sendable {
 }
 
 extension SystemSpecification {
-    public static func _mostSends(_: Action) -> [String: Int] { [:] }
+    public static func _mostSends(_: Action) -> [String: Int]? { nil }
     /// An own part without an `@Outputs` enum says nothing.
     public static func _said(_ model: inout Model) -> (requester: Int, said: [TransitionEffectObservation]) { (0, []) }
     public static func _authoredTurn(_: Int, on _: inout Model) -> Bool? { nil }
@@ -1008,17 +1008,17 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         // any enclosing initialization or TaskLocal active during a query.
         // The system machine does not step copies that hold members of their own; the composer does. The start holds
         // no copy, so only a copy's start is refused.
-        @Sendable func built() -> Bool {
-            let boundClient = !SystemLinkReference.supplied.isEmpty
-                && Machine._systemCopyRoles.isEmpty && Machine._systemLinkedRunners.isEmpty
+        // A copy whose only members are the links its holder supplies (`supplied`) is a bound client, which it steps.
+        @Sendable func built(supplied: Set<String>) -> Bool {
+            let boundClient = !supplied.isEmpty && Machine._systemCopyRoles.isEmpty && Machine._systemLinkedRunners.isEmpty
             return !(Machine.self is any ScheduledSystem.Type) || boundClient
         }
         @Sendable func starts() throws -> [Machine] {
-            guard built() else { throw SystemMachineError.copiesNotBuilt(role, "copies that hold members of their own") }
             guard let index = Spec.members.firstIndex(where: { $0.role == role }) else {
                 throw SystemMachineError.memberMismatch
             }
             let supplied = Set(Spec._bindings.filter { $0.box == index }.map(\.requirement))
+            guard built(supplied: supplied) else { throw SystemMachineError.copiesNotBuilt(role, "copies that hold members of their own") }
             let context = SystemLinkReference.Start(supplied: supplied, pools: SystemLinkReference.enclosing?.pools ?? MemberIDPools.current)
             return try SystemLinkReference.$enclosing.withValue(context) { try Machine.initialMachines() }
         }
@@ -1053,7 +1053,7 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
             role + "[" + MemberID<Machine.SystemModel>(number: number).description + "]"
         }
         initial = { _ in
-            if !SystemLinkReference.supplied.isEmpty, built() { _ = try starts() }
+            if !SystemLinkReference.supplied.isEmpty, built(supplied: SystemLinkReference.supplied) { _ = try starts() }
             return [SystemMemberState(copies: [])]
         }
         violated = { state, checking, level in

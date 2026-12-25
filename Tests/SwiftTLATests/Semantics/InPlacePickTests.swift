@@ -150,19 +150,17 @@ struct InPlacePickTests {
         #expect(rolled == [1, 3])
     }
 
-    @Test("a pick a full wire refuses after the step is skipped, as the check skips it")
-    func fullWireRefusesAPick() throws {
+    @Test("a step that may send on a full wire waits, in the check and the app alike")
+    func fullWireHoldsAPick() throws {
         let start = try WireFeeder.Machine.makeMachine()
         let full = try #require(try start.successors().first { $0.action == .poke }?.machine)
-        let checked = try full.successors().filter { $0.action == .go }.map(\.machine.snapshot)
-        #expect(checked.count == 1)
+        // `go` may send one message, so it waits until the wire has room for one, whatever value its `#oneOf` takes.
+        #expect(try full.successors().filter { $0.action == .go }.isEmpty)
         for seed in UInt64(0)..<50 {
             var generator = SeededGenerator(state: seed)
             var sent = full
-            try sent.send(.go, using: &generator)
-            var stepped = full
-            try stepped.step(.go, using: &generator)
-            #expect(checked == [stepped.snapshot])
+            #expect(throws: (any Error).self) { try sent.send(.go, using: &generator) }
+            #expect(sent.snapshot == full.snapshot)
         }
     }
 }

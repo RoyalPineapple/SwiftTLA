@@ -1901,15 +1901,17 @@ struct ModelReader {
                 }
             }
             let model = try made(admitted)
-            let mostSends = Dictionary(actions.map { action in
+            // Every link the model's own steps can send on, by its property's name (`svc` for `@Linked var svc`), and
+            // the most each action sends there, zero included: a machine that finds no count stops (`_gateMostSends`).
+            let links = rooms.filter(\.path.isEmpty).compactMap { room in room.link.map { (room.field, String($0.drop { $0 == "$" })) } }
+            func sends(_ action: Model.Action) -> (String, [String: Int]) {
                 let most = Stmt.mostMessages(in: action.body)
-                var sends: [String: Int] = [:]
-                for room in rooms where room.path.isEmpty {
-                    if let link = room.link, let count = most[.queue(room.field, path: [])], count > 0 { sends[link] = count }
-                }
-                for case (.requirement(let link), let count) in most where count > 0 { sends[link] = count }
-                return (action.name.swift, sends)
-            }.filter { !$0.1.isEmpty }, uniquingKeysWith: { $0.merging($1, uniquingKeysWith: max) })
+                var counts = Dictionary(links.map { ($0.1, most[.queue($0.0, path: [])] ?? 0) }, uniquingKeysWith: max)
+                for link in holding.requiredLinks.keys { counts[link] = most[.requirement(link)] ?? 0 }
+                return (action.name.swift, counts)
+            }
+            let mostSends: [String: [String: Int]] = links.isEmpty && holding.requiredLinks.isEmpty ? [:]
+                : Dictionary(actions.map(sends), uniquingKeysWith: { $0.merging($1, uniquingKeysWith: max) })
             var member = Member(try made(actions), actions: steps, outputGraph: outputGraph)
             member.ownedRoles = Set(ownedHeld.map(\.name))
             member.requirements = requirements

@@ -54,7 +54,7 @@ struct SingleSlotSink {
     }
 }
 
-/// Each action's `#oneOf` has a value that sends on the wire to the sink, which a full wire refuses only after the step.
+/// Each action's `#oneOf` has a value that sends on the wire to the sink, so each waits until the wire has room for one.
 @TLAModel
 struct WireFeeder {
     @Linked var sink = SingleSlotSink()

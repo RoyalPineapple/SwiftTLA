@@ -134,7 +134,6 @@ struct OwnTick {
         try #when(!pressed)
         pressed = true
     }
-    @Invariant var pressAfterTick: Bool { !pressed || ticked }
 }
 
 /// A member whose process takes two silent steps and stops.
@@ -161,7 +160,6 @@ struct OwnTickW {
         try #when(!pressed)
         pressed = true
     }
-    @Invariant var pressAfterTick: Bool { !pressed || ticked }
     @Invariant var pressAfterWalk: Bool { !pressed || w.s == 2 }
 }
 
@@ -183,7 +181,6 @@ struct OwnSpin {
         try #when(!pressed)
         pressed = true
     }
-    @Invariant var neverPressed: Bool { !pressed }
 }
 
 /// A holder with its own process whose turn says something, and an owned member.
@@ -204,5 +201,4 @@ struct OwnSay {
         try #when(pressed < 2)
         pressed += 1
     }
-    @Invariant var pressAfterAll: Bool { pressed == 0 || n == 2 }
 }

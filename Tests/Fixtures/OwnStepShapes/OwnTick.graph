@@ -1,0 +1,5 @@
+lamp=[on|->FALSE],position="Done",pressed=FALSE,ticked=TRUE -press-> lamp=[on|->FALSE],position="Done",pressed=TRUE,ticked=TRUE
+lamp=[on|->FALSE],position="tick",pressed=FALSE,ticked=FALSE
+lamp=[on|->FALSE],position="tick",pressed=FALSE,ticked=FALSE -press-> lamp=[on|->FALSE],position="tick",pressed=TRUE,ticked=FALSE
+lamp=[on|->FALSE],position="tick",pressed=FALSE,ticked=FALSE -tick-> lamp=[on|->FALSE],position="Done",pressed=FALSE,ticked=TRUE
+lamp=[on|->FALSE],position="tick",pressed=TRUE,ticked=FALSE -tick-> lamp=[on|->FALSE],position="Done",pressed=TRUE,ticked=TRUE

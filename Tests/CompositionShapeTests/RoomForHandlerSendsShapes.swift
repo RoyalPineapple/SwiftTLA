@@ -42,3 +42,36 @@ struct H8 {
         }
     }
 }
+
+// D8 (soundness review of merge2): `D8_Top` sends `go` to its linked `mid`, whose `go` calls the same owned member as
+// H8. `mid`'s step reserves the gate's count on its own link, 1, so a delivered `go` is never refused: TLC's export finds
+// 22 states and no violation.
+
+@TLAModel
+struct D8_Mid {
+    @Linked(capacity: 1) var svc = H8_Svc()
+    @Owned private(set) var m = H8_Member()
+    private(set) var log = 0
+    @Action mutating func go(f: Bool) throws {
+        m.run(f: f)
+    }
+    @Outputs(of: \Self.m)
+    private mutating func heard(_ output: H8_Member.Output) throws {
+        switch output {
+        case .a: log = (log * 10 + 1) % 10000
+        case .b: log = (log * 10 + 2) % 10000; try $svc.send(.ping)
+        case .c: log = (log * 10 + 3) % 10000
+        }
+    }
+}
+
+@TLAModel
+struct D8_Top {
+    @Linked(capacity: 2) var mid = D8_Mid()
+    private(set) var calls = 0
+    @Action mutating func go(@In([false, true]) f: Bool) throws {
+        try #when(calls < 2)
+        calls += 1
+        try $mid.send(.go(f: f))
+    }
+}

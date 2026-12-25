@@ -1,0 +1,7 @@
+lamp=[on|->FALSE],position="down",pressed=FALSE,x=1 -down-> lamp=[on|->FALSE],position="up",pressed=FALSE,x=0
+lamp=[on|->FALSE],position="down",pressed=FALSE,x=1 -press-> lamp=[on|->FALSE],position="down",pressed=TRUE,x=1
+lamp=[on|->FALSE],position="down",pressed=TRUE,x=1 -down-> lamp=[on|->FALSE],position="up",pressed=TRUE,x=0
+lamp=[on|->FALSE],position="up",pressed=FALSE,x=0
+lamp=[on|->FALSE],position="up",pressed=FALSE,x=0 -press-> lamp=[on|->FALSE],position="up",pressed=TRUE,x=0
+lamp=[on|->FALSE],position="up",pressed=FALSE,x=0 -up-> lamp=[on|->FALSE],position="down",pressed=FALSE,x=1
+lamp=[on|->FALSE],position="up",pressed=TRUE,x=0 -up-> lamp=[on|->FALSE],position="down",pressed=TRUE,x=1

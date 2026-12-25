@@ -275,6 +275,26 @@ public struct SwiftTLAGateRecord: Sendable {
     public static subscript(dynamicMember model: String) -> Bool { false }
 }
 
+/// What own step `action` sends on each link, as the gate counted it (`_swiftTLAMostSends`), by the link's property name.
+/// The gate writes a count for every own step of a model with links, zero included, so a step it did not count stops
+/// the program: a missing count must never reserve no room.
+@_documentation(visibility: internal)
+public func _gateMostSends(_ table: [String: [String: Int]], _ action: String) -> [String: Int] {
+    guard let sends = table[action] else {
+        preconditionFailure("The gate counted no sends for `\(action)`: build the model's target with the SwiftTLAGate plugin.")
+    }
+    return sends
+}
+
+/// The most own step `action` sends on `link`, as the gate counted it (`_gateMostSends`).
+@_documentation(visibility: internal)
+public func _gateMostSends(_ table: [String: [String: Int]], _ action: String, on link: String) -> Int {
+    guard let count = _gateMostSends(table, action)[link] else {
+        preconditionFailure("The gate counted no sends of `\(action)` on `\(link)`.")
+    }
+    return count
+}
+
 /// The public types chosen by an executable model declaration.
 public protocol ModelDefinition: CheckableModel, Sendable where Machine: GeneratedModelMachine, Machine.State == State,
     Machine.Action == Action, Machine.Configuration == Configuration, Machine.Effects == Effects {

@@ -245,30 +245,22 @@ extension SwiftBackend {
         }
         // The most each own step can send on each link, by link: the gate counts it from the step's carried body
         // (`Model._swiftTLAMostSends`), and the checker waits for that much room before the step, as the linked actor
-        // and the export do. A delivery's handler is counted from its send sites (`LinkedSendCount`).
-        let sendLinks = system.members.filter { ($0.isLinked || $0.requiresLink) && !$0.isCopies }.map(\.handle)
-        let sendCount = LinkedSendCount(links: sendLinks, in: declaration)
-        func reservation(_ function: FunctionDeclSyntax) -> String? {
-            let most = sendCount.most(in: function)
-            let entries = sendLinks.enumerated().compactMap { link, handle in
-                most[link + 1] != .known(0) ? "\(String(reflecting: handle)): \(most[link + 1])" : nil
-            }
-            return entries.isEmpty ? nil : "[" + entries.joined(separator: ", ") + "]"
-        }
+        // and the export do. A linked member's outputs are taken by the gate's step `$member.outputs`.
+        // The same models the macro gives `_swiftTLAMostSends`.
+        let sendsOnLinks = system.members.contains(where: \.isLinked) || !system.requirements.isEmpty
         var mostSends: [String] = []
-        for action in sendLinks.isEmpty ? [] : system.own?.actions ?? [] {
+        for action in sendsOnLinks ? system.own?.actions ?? [] : [] {
             mostSends.append("if case .\(name(WiredSystemSyntax.inputCaseName(action))) = _action { "
-                + "return Model._swiftTLAMostSends[\(String(reflecting: action))] ?? [:] }")
+                + "return SwiftTLA._gateMostSends(Model._swiftTLAMostSends, \(String(reflecting: action))) }")
         }
-        for wire in wires where wire.output {
-            guard let handler = outputs.first(where: { $0.memberHandle == wire.handle }),
-                  let reserved = reservation(handler.declaration) else { continue }
-            mostSends.append("if case .\(name(wire.delivery)) = _action { return \(reserved) }")
+        for wire in wires where wire.output && sendsOnLinks && outputs.contains(where: { $0.memberHandle == wire.handle }) {
+            mostSends.append("if case .\(name(wire.delivery)) = _action { "
+                + "return SwiftTLA._gateMostSends(Model._swiftTLAMostSends, \(String(reflecting: "$" + wire.handle + ".outputs"))) }")
         }
         let mostSendsSource = mostSends.isEmpty ? "" : """
-            public static func _mostSends(_ _action: Action) -> [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.TLAValue.IntegerLiteralType] {
+            public static func _mostSends(_ _action: Action) -> [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.TLAValue.IntegerLiteralType]? {
                 \(mostSends.joined(separator: "\n"))
-                return [:]
+                return nil
             }
             """
         var actionCases: [String] = [], descriptions: [String] = []
@@ -1403,18 +1395,20 @@ extension SwiftBackend {
         var formals: [String] = []
         var names: [String] = []
         var wiring: [String] = []
+        // What a step says on each link is the gate's count (`_swiftTLAMostSends`), by the gate's name of the step; what
+        // it says itself, port 0, is counted here.
+        func gateSlots(_ action: String, said: LinkedSendCount.Count) -> String {
+            slots([said] + links.map { link in
+                .expression("SwiftTLA._gateMostSends(Self._swiftTLAMostSends, \(String(reflecting: action)), "
+                    + "on: \(String(reflecting: link.handle)))")
+            })
+        }
         for action in own.actions {
             let input = name(WiredSystemSyntax.inputCaseName(action))
             applies.append("case .\(input)(let _own): _sent = SwiftTLA._LinkedHolding.step(&self) { "
                 + "try _SwiftTLASystem.perform(_own, on: &$0) }")
-            // What it says on each link is the gate's count (`_swiftTLAMostSends`); what it says itself, port 0, is
-            // counted here.
             if let method = LinkedSendCount.action(named: action, in: host) {
-                let counted = links.map { link in
-                    LinkedSendCount.Count.expression(
-                        "(Self._swiftTLAMostSends[\(String(reflecting: action))]?[\(String(reflecting: link.handle))] ?? 0)")
-                }
-                sends.append("if case ._action(.\(input)) = _input { return \(slots([count.most(in: method)[0]] + counted)) }")
+                sends.append("if case ._action(.\(input)) = _input { return \(gateSlots(action, said: count.most(in: method)[0])) }")
             }
         }
         for member in links {
@@ -1435,7 +1429,8 @@ extension SwiftBackend {
                 }
                 applies.append("case .\(role)(let _id, let _output): _sent = SwiftTLA._LinkedHolding.step(&self) { "
                     + "try SwiftTLA._authoredStep($0.\(name(handler.method))(\(argument(0, "_output")), \(argument(1, "_id")))) }")
-                sends.append("if case .\(role) = _input { return \(slots(count.most(in: handler.declaration))) }")
+                sends.append("if case .\(role) = _input { return "
+                    + "\(gateSlots("$" + member.handle + ".outputs", said: count.most(in: handler.declaration)[0])) }")
                 formals.append("case .\(role)(_, let _output): SwiftTLA._LinkedFormal.delivery(_output, from: \(type).self)")
                 names.append("case .\(role): \(String(reflecting: handler.method))")
                 let given = member.bindings.map { "\(String(reflecting: $0.label)): \(String(reflecting: $0.target))" }
@@ -1489,7 +1484,8 @@ extension SwiftBackend {
             let argument = label == nil || label == "_" ? "_output" : "\(label!): _output"
             applies.append("case .\(role)(let _output): _sent = SwiftTLA._LinkedHolding.step(&self) { "
                 + "try SwiftTLA._authoredStep($0.\(name(handler.method))(\(argument))) }")
-            sends.append("if case .\(role) = _input { return \(slots(count.most(in: handler.declaration))) }")
+            sends.append("if case .\(role) = _input { return "
+                + "\(gateSlots("$" + member.handle + ".outputs", said: count.most(in: handler.declaration)[0])) }")
             formals.append("case .\(role)(let _output): SwiftTLA._LinkedFormal.delivery(_output, from: \(type).self)")
             names.append("case .\(role): \(String(reflecting: handler.method))")
             wiring.append("""
