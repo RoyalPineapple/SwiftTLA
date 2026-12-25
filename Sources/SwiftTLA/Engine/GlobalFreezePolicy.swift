@@ -192,7 +192,7 @@ package struct GlobalFreezePolicy {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning, SwiftTLA._HeldFields {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldFields {
         public typealias State = GlobalFreezePolicy.State
         public typealias Action = GlobalFreezePolicy.Action
         public typealias Configuration = GlobalFreezePolicy.Configuration
@@ -902,10 +902,6 @@ package struct GlobalFreezePolicy {
 
 
         @_documentation(visibility: internal)
-        public func _systemReleased() -> Self {
-            Self(execution: Snapshot(state: State(admitted: _execution.state.admitted, result: [], finished: _execution.state.finished)), configuration: configuration)
-        }
-        @_documentation(visibility: internal)
         public func _systemModel() throws -> GlobalFreezePolicy {
             try Self._authoredModel(_execution, configuration: configuration)
         }
@@ -914,26 +910,14 @@ package struct GlobalFreezePolicy {
             Self(execution: Snapshot(state: State(admitted: _model.admitted, result: _model.result, finished: _model.finished)), configuration: configuration)
         }
         @_documentation(visibility: internal)
-        public func _heldLoaded() throws -> GlobalFreezePolicy {
-            try _systemModel()
-        }
-        @_documentation(visibility: internal)
-        public static func _heldTakeOutputs(_ _model: inout GlobalFreezePolicy) -> [Output] {
-            []
-        }
-        @_documentation(visibility: internal)
-        public static func _heldSaid(_ _model: GlobalFreezePolicy) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            false
-        }
-        @_documentation(visibility: internal)
-        public func _heldSame(as _other: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            _execution == _other._execution
-        }
-        @_documentation(visibility: internal)
-        public mutating func _liveRunHeld(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
-                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
-                                          deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try SwiftTLA._runHeld(&self, input: _action, everyStep: _everyStep, committed: &_committed, deliver: _deliver)
+        public mutating func _liveRunOnModel(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+                                             guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
+                                             committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
+                                             deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, guarded: _guarded, committed: &_committed,
+                                     loaded: try _systemModel(), store: {
+                    Self._heldMachine($0)
+                }, deliver: _deliver)
         }
         @_documentation(visibility: internal)
         public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
@@ -964,14 +948,6 @@ package struct GlobalFreezePolicy {
                 try $0._systemSteps(for: _input)
             }
         }
-        @_documentation(visibility: internal)
-        public static func _heldIsQuiet(_ _model: GlobalFreezePolicy) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _machine = _heldMachine(_model)
-            for _turn in _heldTurns where (try? _machine._systemInsideSteps(_turn).isEmpty) == false {
-                return false
-            }
-            return true
-        }
         private static func _heldStep(
             _ _model: inout GlobalFreezePolicy,
             _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
@@ -979,7 +955,10 @@ package struct GlobalFreezePolicy {
             guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
                 return false
             }
-            let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
+            guard let _pick = SwiftTLA._heldPick(below: _outcomes.count) else {
+                return false
+            }
+            let _step = _outcomes[_pick]
             guard let _next = try? _step.member._systemModel() else {
                 return false
             }
@@ -1181,7 +1160,7 @@ package struct GlobalFreezePolicy {
         #else
         let _build = "release"
         #endif
-        return ("a2cd039366d7651d0a08ed1bc0e176d1c7787f327dc8a838368acb7edba8e7c1", _build, [])
+        return ("7203df7f69dbada791ec028fb4d9ae0e3166212340e55c442c5b6118bd77bc0e", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

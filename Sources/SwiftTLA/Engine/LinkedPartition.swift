@@ -227,7 +227,7 @@ package struct LinkedPartition {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning, SwiftTLA._HeldFields {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldFields {
         public typealias State = LinkedPartition.State
         public typealias Action = LinkedPartition.Action
         public typealias Configuration = LinkedPartition.Configuration
@@ -1023,10 +1023,6 @@ package struct LinkedPartition {
 
 
         @_documentation(visibility: internal)
-        public func _systemReleased() -> Self {
-            Self(execution: Snapshot(state: State(blocks: [], next: [], representatives: [:], pc: _execution.state.pc)), configuration: configuration)
-        }
-        @_documentation(visibility: internal)
         public func _systemModel() throws -> LinkedPartition {
             try Self._authoredModel(_execution, configuration: configuration)
         }
@@ -1035,26 +1031,14 @@ package struct LinkedPartition {
             Self(execution: Snapshot(state: State(blocks: _model.blocks, next: _model.next, representatives: _model.representatives, pc: _model.pc)), configuration: configuration)
         }
         @_documentation(visibility: internal)
-        public func _heldLoaded() throws -> LinkedPartition {
-            try _systemModel()
-        }
-        @_documentation(visibility: internal)
-        public static func _heldTakeOutputs(_ _model: inout LinkedPartition) -> [Output] {
-            []
-        }
-        @_documentation(visibility: internal)
-        public static func _heldSaid(_ _model: LinkedPartition) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            false
-        }
-        @_documentation(visibility: internal)
-        public func _heldSame(as _other: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            _execution == _other._execution
-        }
-        @_documentation(visibility: internal)
-        public mutating func _liveRunHeld(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
-                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
-                                          deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try SwiftTLA._runHeld(&self, input: _action, everyStep: _everyStep, committed: &_committed, deliver: _deliver)
+        public mutating func _liveRunOnModel(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+                                             guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
+                                             committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
+                                             deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, guarded: _guarded, committed: &_committed,
+                                     loaded: try _systemModel(), store: {
+                    Self._heldMachine($0)
+                }, deliver: _deliver)
         }
         @_documentation(visibility: internal)
         public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
@@ -1093,14 +1077,6 @@ package struct LinkedPartition {
                 try $0._systemSteps(for: _input)
             }
         }
-        @_documentation(visibility: internal)
-        public static func _heldIsQuiet(_ _model: LinkedPartition) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _machine = _heldMachine(_model)
-            for _turn in _heldTurns where (try? _machine._systemInsideSteps(_turn).isEmpty) == false {
-                return false
-            }
-            return true
-        }
         private static func _heldStep(
             _ _model: inout LinkedPartition,
             _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
@@ -1108,7 +1084,10 @@ package struct LinkedPartition {
             guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
                 return false
             }
-            let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
+            guard let _pick = SwiftTLA._heldPick(below: _outcomes.count) else {
+                return false
+            }
+            let _step = _outcomes[_pick]
             guard let _next = try? _step.member._systemModel() else {
                 return false
             }
@@ -1483,7 +1462,7 @@ package struct LinkedPartition {
         #else
         let _build = "release"
         #endif
-        return ("240dc3aff0c5f52e472b1e01906e460eceb60b2363c78abc9a50f76eb11d1599", _build, [])
+        return ("c98e94b36671ec54ecfa1195632de7b3f66cf3c71cce0209d642ba47bf2f449f", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
