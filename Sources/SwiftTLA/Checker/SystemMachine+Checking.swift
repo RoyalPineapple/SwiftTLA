@@ -651,3 +651,16 @@ package func composerOnlyRefusal<Machine>(_: Machine.Type, model: String) -> Str
         through the composer, so a check now would claim results for steps it never ran.
         """
 }
+
+/// A check refused because the model's process steps call or read an owned member (`composerOnlyRefusal`). Every
+/// check path throws it before exploring, so none reports on steps it never ran.
+public struct StepsCallingMembersRefusal: Error, CustomStringConvertible {
+    public let description: String
+
+    /// Throws for a model of `Machine` that the system machine cannot explore faithfully.
+    package static func check<Machine>(_: Machine.Type) throws(Self) {
+        if let refusal = composerOnlyRefusal(Machine.self, model: String(describing: Machine.self)) {
+            throw Self(description: refusal)
+        }
+    }
+}
