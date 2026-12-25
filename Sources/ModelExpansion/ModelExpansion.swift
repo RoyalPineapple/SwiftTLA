@@ -167,13 +167,14 @@ extension ModelExpansion {
             return []
         }
         guard let model = declaration.as(StructDeclSyntax.self), let header = checked?.header else { return members }
-        return members + outputGraph(of: model, header: header, system: system, in: context)
+        return members + outputGraph(of: model, header: header, system: system, judged: checked?.model != nil, in: context)
     }
 
     /// The model's `_swiftTLAOutputGraph`: what its actions and `@Outputs` methods say and call, with the line of each
     /// case of a method, so that a loop of owned members' outputs is refused at the author's line.
     private static func outputGraph(
-        of model: StructDeclSyntax, header: Gate.ModelHeader, system: WiredSystemSyntax.System?, in context: some MacroExpansionContext
+        of model: StructDeclSyntax, header: Gate.ModelHeader, system: WiredSystemSyntax.System?, judged: Bool,
+        in context: some MacroExpansionContext
     ) -> [DeclSyntax] {
         let line = { (site: Syntax) -> (file: String, line: Int)? in
             guard let location = context.location(of: site, at: .afterLeadingTrivia, filePathMode: .fileID),
@@ -211,7 +212,19 @@ extension ModelExpansion {
                 (\(literal: identity.name), \(literal: identity.digest))
             }
             """
-        return [DeclSyntax(stringLiteral: source), record, symmetry, witness]
+        // The macro read this model alone and could not judge it, so its rules (every refusal before the first write
+        // among them) are the plugin's to apply: the plugin's record declares `_judged_<module>_<model>` for each model
+        // it accepted, and without it the target does not build. The runtime cannot run the plugin; its machines are
+        // generated from the engine models' target, which does.
+        let module = file.split(separator: "/").first.map(String.init) ?? ""
+        guard !judged, module != "SwiftTLA" else { return [DeclSyntax(stringLiteral: source), record, symmetry, witness] }
+        let judgement: DeclSyntax = """
+            @_documentation(visibility: internal)
+            public static var _swiftTLANeedsTheSwiftTLAGatePlugin: \(raw: nativeBoolTypeTokens.joined()) {
+                SwiftTLAGateRecord.\(raw: Gate.Record.judgedName(module: module, model: identity.name))
+            }
+            """
+        return [DeclSyntax(stringLiteral: source), record, symmetry, witness, judgement]
     }
 
     private static func emitMembers(

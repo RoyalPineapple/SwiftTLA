@@ -8,6 +8,11 @@ extension Gate {
         package let digest: String
         package let key: String
 
+        /// The record's member that says the gate accepted `model`, a name with its enclosing types (`Outer.Inner`).
+        package static func judgedName(module: String, model: String) -> String {
+            "_judged_" + module + "_" + model.replacingOccurrences(of: ".", with: "_")
+        }
+
         package init(_ model: StructDeclSyntax, file: String, enclosing: [String]) {
             name = (enclosing + [model.name.text]).joined(separator: ".")
             let filename = file.split(separator: "/").last ?? ""
@@ -21,6 +26,66 @@ extension Gate {
             }
             digest = String(checksum, radix: 16)
             key = "\(filename):\(name):\(digest)"
+        }
+    }
+
+    /// Models a target says no read can judge yet: each is named by hand in the target as
+    /// `extension SwiftTLAGateRecord { static var _judged_<module>_<model>: Bool { true } }`, so it builds although the
+    /// gate has not read it. A file whose models are all named is left out of the gate's read. Each name is a gap in
+    /// the gate, and the list only shrinks.
+    package struct KnownGaps: Sendable {
+        package let models: [String]
+        package let files: Set<String>
+        package let problems: [String]
+
+        package init(sources: [(file: String, source: String)], module: String) {
+            var named: Set<String> = []
+            var byFile: [String: [String]] = [:]
+            for (file, source) in sources {
+                let tree = Gate.parse(source)
+                for item in tree.statements {
+                    if let ext = item.item.as(ExtensionDeclSyntax.self), ext.extendedType.trimmedDescription == "SwiftTLAGateRecord" {
+                        for member in ext.memberBlock.members {
+                            guard let variable = member.decl.as(VariableDeclSyntax.self) else { continue }
+                            for binding in variable.bindings {
+                                guard let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text else { continue }
+                                let prefix = Record.judgedName(module: module, model: "")
+                                if name.hasPrefix(prefix) { named.insert(String(name.dropFirst(prefix.count))) }
+                            }
+                        }
+                    }
+                }
+                func collect(_ items: [DeclSyntax], enclosing: [String]) {
+                    for decl in items {
+                        guard let group = decl.asProtocol(DeclGroupSyntax.self), let named = decl.asProtocol(NamedDeclSyntax.self) else { continue }
+                        let path = enclosing + [named.name.text]
+                        if decl.is(StructDeclSyntax.self), group.attributes.contains(where: {
+                            $0.as(AttributeSyntax.self)?.attributeName.trimmedDescription.contains("TLAModel") == true
+                        }) {
+                            byFile[file, default: []].append(path.joined(separator: "_"))
+                        }
+                        collect(group.memberBlock.members.map(\.decl), enclosing: path)
+                    }
+                }
+                collect(tree.statements.compactMap { $0.item.as(DeclSyntax.self) }, enclosing: [])
+            }
+            var files: Set<String> = []
+            var problems: [String] = []
+            for (file, models) in byFile where models.contains(where: named.contains) {
+                if models.allSatisfy(named.contains) {
+                    files.insert(file)
+                } else {
+                    let rest = models.filter { !named.contains($0) }.joined(separator: ", ")
+                    problems.append("\(file): error: name every model of this file as a known gap, or none: \(rest) is not named")
+                }
+            }
+            let declared = Set(byFile.values.joined())
+            for model in named.sorted() where !declared.contains(model) {
+                problems.append("error: the known gap \(model) is not a model of \(module)")
+            }
+            self.models = named.sorted()
+            self.files = files
+            self.problems = problems
         }
     }
 }
