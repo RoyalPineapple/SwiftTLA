@@ -30,3 +30,7 @@ Neither run says "held". One open question for the reviewer: the Claims line pri
 
 ## Not done
 - `T_L1_Uneven` (the Desk/Bell model as a composition shape) isn't added. It needs an entry in `scripts/composition-shapes.py`, which writes `ShapeCatalog.swift` and `shapes.json`, and a TLC golden `.graph`.
+
+## Follow-ups after the bd765b72 recheck (25 Dec 13:00 UTC)
+- PR 713 (branch `claude/project-thread-oqmc3n`, base `claude/project-thread-hvng2x`, retarget to main after 704 lands): `_mostSends` counts `self.$m.send` and finds the `@Action` method whatever its spelling. Head 5e1b5e1b. Tests: `swift test --filter UnevenSendTests` (5 tests; expected Desk 10 states 9 edges, the others 9 states). Review: thread "Break-test three waiting changes" (first pass BLOCK on two spellings, fixed in 5e1b5e1b, recheck asked).
+- Stuck mailboxes (wrong held on C_Circ, G_Once, G_PingT): ruled design and build plan in `handoff/stuck-mailbox.md`. Not started. Own branch stacked on 713, own review.

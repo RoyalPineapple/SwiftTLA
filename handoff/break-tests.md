@@ -24,13 +24,22 @@ Rule: anything that changes what a check claims, or what the app may do compared
 | Owners' own turns | 546bd60f | BLOCK: StateMachine.check / static ReachabilityGraph.check / MachineSimulator.run skip the refusal |
 | In-place #oneOf | 9f055c1e | BLOCK (app traps on picks; later heads not reviewed) |
 | Linked copies | 66cd1e467 | PASS with notes, on hold for the room ruling |
+| PR 704 final | 9a7c94af (d0887cd0 + room reserved before a step) | PASS with notes; gaps below go to a follow-up PR |
+| PR 713 send counts | 5e1b5e1b | PASS with notes |
+| Assert gate fix | 4731d184 | PASS with notes (imported modules not covered) |
 | Strict shape comparison | PR 699 | built here; needs an outside reviewer |
 
 Open notes on 704's line: `hasRoom` always true for copies (app halts where check waits); circular room wait missed over ordinary links; composer traps (index out of range, LinkedComposition.swift:309) on 9 listed-unsupported copies shapes; checkReport crashes on a process model with a false assert in an action.
 
+## Gaps for the follow-up PR after 704 (smallest case each; all older than 704)
+Under soundness/review-704/cases/. Each holds the model, a Probe.swift, a gate record and TLC output in tlc/.
+- NoUnacceptedMessage: `#check` held, TLC violated: recheck-bd765b72/c/G_PingT.swift; G_Once is declared in the same file (TLC export in tlc/G_Once.tla).
+- No NoStuckMailbox claim in Swift, circular room wait on a plain @Linked link: recheck-bd765b72/u/C_Circ.swift (held; TLC violated; app hangs 29/30).
+- `_mostSends` undercount, `self.$m.send(...)`: recheck-bd765b72/u/U_Self.swift (Swift 10 states, TLC 9).
+- `_mostSends` undercount, action sharing a helper's name: recheck-bd765b72/u/U_Shadow.swift (10 vs 9; SwiftBackend+System.swift:230 first match wins).
+- Known gaps, one state more than TLC: recheck-bd765b72/u/K_Own.swift (send through an owned-member call), K_Port0.swift.
+
 ## Still to review
-- **704 recheck, final head**: 776aa999 (turn that read a reply is a step), d0887cd0 (send waits for a busy model only when the busy rule alone refuses). Attack: can the app take any step the check refuses (Deli Chapter02 earlyPickup), in holders, linked members, copies; and the author's open edge (c): an input passes apart from the busy rule, inside steps then disable it, and the send throws after changing state.
-- **9b039a94**: gate refuses any `assert` in an extension. Attack: protocol extensions, conformances in other modules, typealiases, nested types.
 - **claude/service-reply-from-argument e176a5d2**: reply drawn from handed values; reply outside the values, empty collection, fair step whose only refusals depend on the reply; `#when` after a write accepted when proved by an earlier test (record fields, member calls, locals, a write in between).
 - **claude/project-thread-zkwr8r-driver-picks 949842cae**: driven members (`try model.run(turn)`). Attack: run in one branch only, never-enabled action, helper; turn not ready; two members, one run; offering only some ready turns so a fair turn starves; run and take in one step with a refusal after a write. Claim: DrivenBell 12 states / 15 steps equal to TLC.
 - **@In beyond checked sizes** (`_applyBeyondCheckedSizes`, claude/project-thread-if4ssk-refinement, when pushed): flag unreachable from app code, never leaks into nested steps or child tasks, off = still refused before writes, on = only the @In refusal changes, reports never say "proven" beyond @In sizes.

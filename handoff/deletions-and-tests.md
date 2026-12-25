@@ -2,7 +2,7 @@
 
 ## Where the work is
 - Branch `claude/project-thread-n0v5t2-test-runs`, head `cd26adf15`. Draft PR 709, based on `claude/project-thread-o53tkt-shapes`. Its merge base with that branch is `43915d578`.
-- Status at `cd26adf15`: the full build is clean on Linux, and every changed test file passes (129 + 32 tests). PR 709 has been handed to "Merge the open pull requests".
+- Status at `cd26adf15`: the full build is clean on Linux, and every changed test file passes (129 + 32 tests). PR 709 MERGED into the shapes branch (25 Dec 10:22 UTC).
 - Build on Linux:
   `export PATH=/opt/swift/swift-6.4.3-RELEASE-ubuntu24.04/usr/bin:$PATH; swift build --build-tests`
   - A full build takes about 80 minutes.
@@ -60,3 +60,20 @@ Groups and counts are in `/mnt/project-files/cleanup/test-files.md`. Block lists
   - `ModelRun.send` had to run the model's own steps after the input to match the old machine.
 - Never disable or skip a test to get green. Delete a test only when it covers code that is itself being deleted.
 - Commit identity: `RoyalPineapple <219578+RoyalPineapple@users.noreply.github.com>`.
+
+## Update 25 Dec ~12:30 UTC: starts and inputs on the struct (paused until PR 704 lands)
+- Branch `claude/project-thread-n0v5t2-struct-extras`, head `e1a670ddb`. It is built on PR 709's head `cd26adf15`, has no PR yet, and should be opened after 709 merges.
+- **What it adds:**
+  - `SwiftTLA._everyStart(_:)` (AuthoredChoices.swift): runs the author's init once for each `#anyOf` combination. A combination the init refuses is skipped.
+  - `_InputDomain` protocol with `_visitInputs`, written by the macro for single models. The generated machine's `_visitActionCandidates` now calls the same static `Machine._visitInputs(of:_:)`, so there is one input list, not two.
+  - In ModelRun: `starts { X() }`, which drops equal starts; `inputs()`; and `enabledInputs()`.
+  - The engine is regenerated.
+- **Status:** the full build is clean on Linux, and every changed test file passes (132 + 32).
+- **Untested:** `inputs()` and `enabledInputs()`. No test calls them yet; the first file moved onto them is their test.
+- **Moved here:** InitializerFieldIdentityTests and GeneratedInitialStateNestingTests' start-order test. The supplied-start test (`makeMachine(state)` / `invalidInitialState`) covered only the machine's own check of a supplied start, so it was deleted.
+- **Trap:** `ModelRun(X())` for a model with `#anyOf` traps outside a check (`_anyOf` needs a ChoiceScript). Use `ModelRun.starts { X() }` instead.
+- **Next files**, in order:
+  - Only starts: GeneratedBooleanOperator, QuantifiedDictionaryRead, SequenceIndexConversion, DependentInitializationOutputProof, NativeReportOutcomeFixtures, InventoryCache.
+  - Only enabled inputs: SingleLaneBridgeCorpusStateGraph, ActionPrimitiveBinding, EnabledActionPayload.
+  - Claims next. Invariants can use the struct's generated `satisfies(_:)`. Reachable claims are `_linkedClaims` on the unmerged branch `claude/project-thread-2ogf8s-answers` (249444d8). Assumptions on the struct are missing.
+  - DictionaryConfigurationTests needs `assumptionsHold` and the preferred start, so it waits.

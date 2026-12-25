@@ -46,3 +46,13 @@ Or push and ask for a full CI run. Then measure one input's cost with a large ar
 
 ## Build result
 fe0383b4: `swift build --build-tests -Xswiftc -warnings-as-errors` passed for every target in the container (5,979 s, Linux, Swift 6.4.3). No tests have run on this head. The next step is the test command above.
+
+## CI failures on claude/actor-picks at fe0383b4 (run 51776276114, 25 Dec)
+
+Written down, not chased. Fix them after the actor-picks branch merges main and 704.
+
+- Docs job: Verification/Ledger/STATUS.md is stale (`python3 scripts/check-construct-ledger.py --write-status`); ledger case C02 cites `constraints` in Sources/SwiftTLA/Checker/MachineSimulation.swift and T03 cites "to name the model primitive" in Sources/GateCore/TurnSites.swift, and neither text is in those files any more.
+- Demo models on Ubuntu: Demo/Models/Tests/DemoModelsTests/CameraAdoptionProofTests.swift:167 and :179, testCancelDeliversAfterCommitAndLateWriterCannotFinishANewerRecording, XCTAssertEqual failed. Also "Corrupted JSON, unexpected end of file" from an isolation client.
+- Infinite Deli: Documentation/TheInfiniteDeli/Sources/04/Deli.swift:190: "An `@Outputs(of:)` method cannot say no to a member's turn" (the checks-before-writes rule); chapter 4 must be reordered.
+- ordinary: 7 issues, in DictionaryKeyExtensionTests.swift:80 (sourceExportPreservesFormalKeyActionOrRejectsVisibleWitness, both .sameFile and .separateFile) and DictionaryKeyIdentityTests.swift:95 (sourceExportRejectsDictionaryKeyWitnesses, three witnesses): the expected diagnostic is missing.
+- apple-platform-examples: Demo/MacApps/Tests/MacAppsTests/GeneratedAppleModelTests.swift:138, testSaveFailureAndLateCallbackCannotSaveAnotherRecording, XCTAssertEqual failed (the same camera behaviour as the Ubuntu demo failure).

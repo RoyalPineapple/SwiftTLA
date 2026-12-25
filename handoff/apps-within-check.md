@@ -2,7 +2,7 @@
 
 Rule being enforced: a running app may only take steps its `#check` also takes (the checker may take more).
 
-## 1. Assert work: branch `claude/project-thread-v42a2q`, head 9b039a94 (PR 689 was closed unmerged on 25 Dec 10:55 UTC; the branch keeps the work)
+## 1. Assert work: branch `claude/project-thread-v42a2q`, head 4731d184 (PR 689 was closed unmerged on 25 Dec 10:55 UTC; the branch keeps the work)
 - Base line: `claude/project-thread-hvng2x` (merged in up to shared 2ed36a4 at 1690e2a).
 - What it does: `assert` is a `ModelDefinition` member. Under a check it records the failure (`_AuthoredAssertions`,
   `.assertionFailed`); in an app (`_AuthoredAssertions.live`) a false assert traps. isEnabled answers in place.
@@ -11,11 +11,15 @@ Rule being enforced: a running app may only take steps its `#check` also takes (
 - Last review (soundness/review-689/RECHECK-1690e2a.md) BLOCKED: an `assert` declared in an extension hid the
   model's own. Fixed in 9b039a94: `Sources/GateCore/ClosedWorld.swift` refuses any `assert` method or property in
   any extension (3 new cases in `Tests/GateTests/GateTests.swift`, `aFileThatRedefinesAStandardWordIsRefused`).
-  The reviewer's cases z3, z5, z6 are now refused by `swifttla-export`.
+  The reviewer's cases z3, z5, z6 are now refused by `swifttla-export`. Recheck of 9b039a94 found six more spellings
+  (soundness/review-9b039a94/cases); the next commit refuses any declaration, binding or parameter named `assert`
+  outside a model's own body (`HidingAssert` visitor in ClosedWorld.swift, 10 cases). All 12 review cases v0-v11 are
+  refused; SwiftTLAGateTests 574/574 pass. 4731d184 also refuses a backticked `assert` inside a model's own
+  body (the call-site rule looks names up as written); review cases-a95307a4 b1-b8 refused, ok1-ok4 accepted.
 - Tested: SwiftTLAGateTests (new cases pass). Not tested: full suite on 9b039a94, release build, TLC rerun.
 - Known failures in SwiftTLAGateTests not caused by 9b039a94 (seen on this branch): ProcessGateTests
   Mutex/Handshake export comparison, and 3 tests that read `Demo/ApplePlatformDemo/...` files missing on Linux.
-- NEXT: ask an independent reviewer to recheck 9b039a94 (same cases folder); run the full CI suite; then the owner of
+- Recheck of 4731d184: PASS (soundness/review-9b039a94/RECHECK-4731d184.md). NEXT: run the full CI suite; then the owner of
   the shared line takes it. Not guarded yet: the macro alone (without the gate plugin) still accepts `Swift.assert`.
 
 ## 2. App-run fix for holders: commit edb34ecd (parent d870a6e4 on `claude/actor-picks`), not yet on a pushed branch
