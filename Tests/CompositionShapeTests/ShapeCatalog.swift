@@ -155,7 +155,7 @@ let compiledShapes: [CompiledShape] = [
     .init(WO_OC_POA.Machine.self, "WO_OC_POA", copies: ["p.ms": 2]),
     .init(WO_L1_POA.Machine.self, "WO_L1_POA"),
     .init(WO_LC_POA.Machine.self, "WO_LC_POA", copies: ["p.ms": 2]),
-    .init(WL_O1_POA.Machine.self, "WL_O1_POA"),
+    .init(WL_O1_POA.Machine.self, "WL_O1_POA", gap: .deliversToABusyMember),
     .init(WL_OC_POA.Machine.self, "WL_OC_POA", copies: ["p.ms": 2]),
     .init(WL_L1_POA.Machine.self, "WL_L1_POA"),
     .init(WL_LC_POA.Machine.self, "WL_LC_POA", copies: ["p.ms": 2]),

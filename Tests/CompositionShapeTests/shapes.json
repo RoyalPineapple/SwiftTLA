@@ -909,7 +909,7 @@
   "name": "WL_O1_POA",
   "member": "M_POA",
   "copies": null,
-  "gap": null
+  "gap": "deliversToABusyMember"
  },
  {
   "name": "WL_OC_POA",
