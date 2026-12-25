@@ -17,7 +17,7 @@ let ticketBookingViews: [String] = []
 #endif
 
 let package = Package(
-    name: "ApplePlatformDemo",
+    name: "DemoModels",
     platforms: [.macOS(.v14)],
     products: [
         .library(name: "AccessoryReset", targets: ["AccessoryReset"]),
@@ -95,12 +95,14 @@ let package = Package(
             plugins: [.plugin(name: "SwiftTLAGate", package: "SwiftTLA")]
         ),
         .testTarget(
-            name: "ApplePlatformDemoTests",
+            name: "DemoModelsTests",
             dependencies: [
                 .product(name: "SwiftTLAMacros", package: "SwiftTLA"),
                 .product(name: "SwiftTLATesting", package: "SwiftTLA"),
                 "AccessoryReset", "Bluetooth", "AVPipeline", "MergeAlgorithm", "TicketBooking"
-            ]
+            ],
+            // SortedMergeDefectFixtures declares a model that a #check runs: the gate must record it.
+            plugins: [.plugin(name: "SwiftTLAGate", package: "SwiftTLA")]
         )
     ]
 )

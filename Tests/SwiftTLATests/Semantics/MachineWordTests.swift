@@ -26,7 +26,7 @@ struct MachineWordTests {
         #expect(try machine.isEnabled(.watch))
         try machine.step(.take(ticket: 1))
         #expect(try !machine.isEnabled(.watch))
-        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "!taken.contains(ticket) does not hold")) { try machine.step(.watch) }
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "!taken.contains(ticket) does not hold; watched < 2 && isEnabled(.action(.take(ticket: 1))) && !isEnabled(.action(.take(ticket: 3))) does not hold")) { try machine.step(.watch) }
 
         // Ticket 1 free or taken, ticket 2 free or taken, and zero to two watches: every combination is reachable.
         let graph = try ReachabilityGraph(initialMachines: EnabledTicketModel.Machine.initialMachines(), maximumStates: 20)

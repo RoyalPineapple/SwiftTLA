@@ -16,7 +16,6 @@ struct UpstreamGateRecordTests {
 
     @Test func aCheckInAnotherTargetUsesTheModelsRecord() async throws {
         let report = try await #check(HourClockModel.self)
-        #expect(report.gateNotice == nil)
         #expect(report.outcome == .held)
         #expect(report.distinctStates == 12)
     }

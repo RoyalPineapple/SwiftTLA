@@ -119,7 +119,7 @@ Treat string-keyed and otherwise untyped data as a guarded boundary.
 
 ## Compiler Passes and Validation
 
-The reader in `Sources/GateCore` checks SwiftTLA declarations. `Sources/CheckedModel` holds the resolved semantics. The macro and standalone engine generator share Swift generation. `Sources/TLAExport` owns TLA+ modules, configuration and the name mappings used for comparisons. See [the compiler guide](Documentation/Compiler.md) for the passes still used by native generation. Keep a missing plugin record visible as a warning at `#check`.
+The reader in `Sources/GateCore` checks SwiftTLA declarations. `Sources/CheckedModel` holds the resolved semantics. The macro and standalone engine generator share Swift generation. `Sources/TLAExport` owns TLA+ modules, configuration and the name mappings used for comparisons. See [the compiler guide](Documentation/Compiler.md) for the passes still used by native generation. A missing or stale plugin record fails `#check` at its call, with the `plugins:` line to add: only the gate reads the whole module.
 
 - A compiler pass (parser, lowerer, type checker, renderer, emitter) is a pure function: `func pass(Input) throws -> Output`. This applies to new passes and to any pass a change touches.
 - A pass has no shared mutable session and no fields set from outside. It returns or throws its errors; it does not store them for a caller to read.

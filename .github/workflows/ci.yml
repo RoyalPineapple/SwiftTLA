@@ -164,13 +164,25 @@ jobs:
       - name: Build and run an external consumer through SwiftPM
         working-directory: Tests/Fixtures/ExternalConsumerContracts
         run: swift run -j 3 GeneratedTypedSurface
-      # The Infinite Deli is a package of its own, so no other job builds it. Every chapter's
-      # models, checks and actor runs are tests there; Chapter 3's whole-deli check takes a few
-      # minutes in a debug build.
+
+  # The Infinite Deli is a package of its own, so no other job builds it. Every chapter's models, checks
+  # and actor runs are tests there. Its whole-deli checks take minutes each in a debug build, so it runs
+  # beside the other Ubuntu jobs rather than after them.
+  infinite-deli:
+    name: Build The Infinite Deli and run its chapter tests
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.prose_only != 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.SWIFT_TLA_SHA }}
       - name: Build The Infinite Deli and run its chapter tests
         working-directory: Documentation/TheInfiniteDeli
         run: |
           set -euo pipefail
+          swift --version
           swift build --build-tests -j 3
           swift test --skip-build 2>&1 | tee "$RUNNER_TEMP/infinite-deli.log"
           grep -Eq 'Test run with [1-9][0-9]* tests? .*passed' "$RUNNER_TEMP/infinite-deli.log"
@@ -198,7 +210,7 @@ jobs:
           git config --global http.https://github.com/.extraheader \
             "AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)"
       - name: Run the demo models' tests on Linux
-        working-directory: Demo/ApplePlatformDemo
+        working-directory: Demo/Models
         run: |
           set -euo pipefail
           swift --version
@@ -555,7 +567,7 @@ jobs:
 
   swift-tests:
     name: swift-tests
-    needs: [changes, documentation, swiftlint, swift-test-suites, linked-run-tests, engine-machines, portable-spec, portable-clients, apple-platform-examples]
+    needs: [changes, documentation, swiftlint, swift-test-suites, linked-run-tests, engine-machines, portable-spec, infinite-deli, portable-clients, apple-platform-examples]
     if: ${{ always() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -569,6 +581,7 @@ jobs:
           RESULTS: ${{ toJSON(needs.*.result) }}
           SUITES: ${{ needs.swift-test-suites.result }}
           PORTABLE: ${{ needs.portable-spec.result }}
+          DELI: ${{ needs.infinite-deli.result }}
           CLIENTS: ${{ needs.portable-clients.result }}
           APPLE: ${{ needs.apple-platform-examples.result }}
           ENGINE: ${{ needs.engine-machines.result }}
@@ -593,6 +606,7 @@ jobs:
           fi
           test "$SUITES" = "$expected"
           test "$PORTABLE" = "$expected"
+          test "$DELI" = "$expected"
           test "$CLIENTS" = "$expected"
           test "$APPLE" = "$expected"
           test "$ENGINE" = "$expected"

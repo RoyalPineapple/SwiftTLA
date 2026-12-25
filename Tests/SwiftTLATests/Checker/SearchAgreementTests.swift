@@ -12,16 +12,20 @@ struct SearchAgreementTests {
         func hash(into hasher: inout Hasher) { hasher.combine(0) }
     }
 
-    @Test("Colliding caller identities preserve the path to the first invariant failure")
-    func constantHashIdentity() throws {
-        typealias Machine = HashCollisionCounter.Machine
-        let start = try Machine.makeMachine()
+    private typealias Counter = HashCollisionCounter.Machine
+
+    private func searchCounter<Identity: Hashable & Sendable>(
+        _ comparison: NativeStateComparison?, generatedView: Bool = false, keepsEvidence: Bool = false,
+        identity: @escaping (Counter) -> Identity
+    ) throws -> (summary: MachineValidationSummary<Counter.Property>, values: [Int], failure: Int?) {
+        let start = try Counter.makeMachine()
+        var checking = ModelChecks<Counter.Property>(properties: [.BelowTwo], checkDeadlock: false, stateComparison: comparison)
+        checking.capturesIdentityEvidence = keepsEvidence
         var values: [Int] = []
         var failure: Int?
-        let result = try MachineValidator.run(
-            initialMachines: [start, start], maximumStates: 3,
-            checking: .init(properties: [.BelowTwo], checkDeadlock: false, stateComparison: .fingerprint64),
-            stopOnViolation: true, identity: { CollidingIdentity(value: $0.state.value) }
+        let summary = try MachineValidator.run(
+            initialOutcomes: .init(states: [start, start], failures: []), maximumStates: 3, checking: checking,
+            stopOnViolation: true, identity: { machine, _ in identity(machine) }, _generatedView: generatedView
         ) { event in
             switch event {
             case .state(_, let snapshot, _, _, _): values.append(snapshot.state.value)
@@ -29,11 +33,57 @@ struct SearchAgreementTests {
             default: break
             }
         }
-        #expect(result.searchIdentity == .view)
-        #expect(result.stateComparison == .exact)
-        #expect(values == [0, 1])
-        #expect(failure == 2)
-        #expect(result.violatedInvariants == [.BelowTwo])
+        return (summary, values, failure)
+    }
+
+    // Swift lets `hash(into:)` hash less than `==` compares, so only an identity SwiftTLA generated may be fingerprinted.
+    @Test("A caller's own identity is compared exactly whatever comparison is asked for, so a weak hash misses nothing",
+          arguments: [nil, NativeStateComparison.exact, .fingerprint64])
+    func callerIdentityStaysExact(_ comparison: NativeStateComparison?) throws {
+        let result = try searchCounter(comparison) { CollidingIdentity(value: $0.state.value) }
+        #expect(result.summary.searchIdentity == .view)
+        #expect(result.summary.stateComparison == .exact)
+        #expect(result.values == [0, 1])
+        #expect(result.failure == 2)
+        #expect(result.summary.violatedInvariants == [.BelowTwo])
+    }
+
+    @Test("A generated VIEW is fingerprinted, so colliding fingerprints merge different VIEW values")
+    func generatedViewIsFingerprinted() throws {
+        let result = try searchCounter(nil, generatedView: true) { CollidingIdentity(value: $0.state.value) }
+        #expect(result.summary.stateComparison == .fingerprint64)
+        #expect(result.values == [0])
+        // A streaming search keeps no VIEW values to compare, so it cannot say whether a hit was a collision.
+        #expect(result.summary.fingerprintOmittedSnapshots == nil)
+    }
+
+    @Test("A kept VIEW value tells a fingerprint collision from two snapshots that share a VIEW")
+    func viewCollisionIsDetected() throws {
+        let colliding = try searchCounter(nil, generatedView: true, keepsEvidence: true) {
+            CollidingIdentity(value: $0.state.value)
+        }
+        #expect(colliding.summary.stateComparison == .fingerprint64)
+        #expect(colliding.summary.fingerprintOmittedSnapshots == true)
+
+        // Every state has the same VIEW value: the merges are the VIEW's, not collisions.
+        let shared = try searchCounter(nil, generatedView: true, keepsEvidence: true) { _ in CollidingIdentity(value: 0) }
+        #expect(shared.summary.stateComparison == .fingerprint64)
+        #expect(shared.values == [0])
+        #expect(shared.summary.fingerprintOmittedSnapshots == false)
+    }
+
+    @Test("Fingerprints of a generated VIEW tell 2,048 values apart, as exact comparison does",
+          arguments: [NativeStateComparison.exact, .fingerprint64])
+    func fingerprintWidth(_ comparison: NativeStateComparison) throws {
+        let start = try WideCounter.Machine.makeMachine()
+        let summary = try MachineValidator.run(
+            initialOutcomes: .init(states: [start], failures: []), maximumStates: 4_096,
+            checking: .init(properties: [], checkDeadlock: false, stateComparison: comparison),
+            stopOnViolation: false, identity: { machine, _ in machine.state.value }, _generatedView: true
+        ) { _ in }
+        #expect(summary.stateComparison == comparison)
+        #expect(summary.completion == .exhausted)
+        #expect(summary.states == 2_048)
     }
 
     @Test("The retained graph has exactly the states and edges the search reports")
@@ -199,10 +249,14 @@ struct SearchAgreementTests {
         typealias Machine = SearchAgreementViewedInvariants.Machine
         func expectViewScope(_ report: CheckReport<Machine>) {
             #expect(report.searchIdentity == .view)
-            let scope = report.description.split(separator: "\n").dropFirst().prefix(4).map(String.init)
+            var scope = report.description.split(separator: "\n").dropFirst().prefix(5).map(String.init)
+            // The report states the chance that two stored VIEW fingerprints are equal.
+            let odds = scope.count > 2 ? scope.remove(at: 2) : ""
+            #expect(odds.hasPrefix("Fingerprint collision odds · about "))
+            #expect(odds.contains(" stored identities share a fingerprint (assuming uniform independent 64-bit hashes"))
             #expect(scope == [
                 "Search identity · VIEW",
-                "State comparison · exact equality",
+                "State comparison · 64-bit fingerprints",
                 "Different complete snapshots may share this identity. Checks are scoped to retained representatives.",
                 "Invariants and reachability also check applicable constraint boundaries.",
             ])

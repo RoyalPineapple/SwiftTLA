@@ -67,7 +67,7 @@ Apply these rules when designing a feature, authoring a port, or reviewing a gen
 2. **Carry Swift types through.** The state read from a machine and the actions sent to it have the author's types. Generic APIs should obtain `State`, `Action`, `Configuration`, and `Effects` from the model. Resolve the meaning of an operation once in typed IR. Use a distinct formal collection type where Swift equality would merge values that the model distinguishes.
 3. **Choose defaults by the values they admit.** With no parameters there is exactly one configuration, `EmptyModelConfiguration()`. With no effects there are zero request values, represented by `Never`. Both declarations can be omitted. An assumption-only module needs no invented state or action.
 4. **Show the control flow that changes the graph.** One synchronous step body is atomic. Later statements see earlier writes. A false `#when` disables the current path. Each enabled choice contributes a possible successor. Preserve action arguments, fairness scope and trace labels.
-5. **Put external work on the transition that requests it.** Capture arguments at the authored line. Deliver ordered requests after a successful commit. Checking enabledness, exploring, replaying, or rejecting an action invokes no receiver. A framework callback re-enters as a typed action. See the [camera's cancellation step](../Demo/ApplePlatformDemo/Sources/AVPipeline/CameraWorkflow.swift).
+5. **Put external work on the transition that requests it.** Capture arguments at the authored line. Deliver ordered requests after a successful commit. Checking enabledness, exploring, replaying, or rejecting an action invokes no receiver. A framework callback re-enters as a typed action. See the [camera's cancellation step](../Demo/Models/Sources/AVPipeline/CameraWorkflow.swift).
 6. **Check in a test.** A model declares its claims. A Swift Testing test checks them with `let report = try await #check(Model.self)` and asserts on the report. See [Checking](#6-checking).
 
 ### Authored Swift source
@@ -297,7 +297,7 @@ declares (`Optional` replies come later).
 ### Independent atomic steps
 
 Write state as stored properties and steps as synchronous mutating methods.
-In the [Ticket Office](../Demo/ApplePlatformDemo/Sources/TicketBooking/TicketOffice.swift),
+In the [Ticket Office](../Demo/Models/Sources/TicketBooking/TicketOffice.swift),
 `@In(Self.buyers)` gives the argument its finite domain.
 
 ```swift
@@ -374,7 +374,7 @@ commit, each to the one handler the application gave it, which receives the
 enum value. The checker and formal export observe request values without
 invoking a handler. To deliver one model's outputs to another model's actions,
 hold both as members of one model and wire them.
-[Camera model](../Demo/ApplePlatformDemo/Sources/AVPipeline/CameraWorkflow.swift) · [Checking machines together](CheckingMachinesTogether.md)
+[Camera model](../Demo/Models/Sources/AVPipeline/CameraWorkflow.swift) · [Checking machines together](CheckingMachinesTogether.md)
 
 ### The model words
 
@@ -622,7 +622,7 @@ test target.
 ```
 
 `CyclingCounter` counts to 2 and resets to 0
-([fixture](../Tests/TestingTests/ChildProcessCheckFixtures.swift)).
+([fixture](../Tests/CheckFixtures/ChildProcessCheckFixtures.swift)).
 
 `#check` starts from every legal start and checks every claim the model
 declares. It runs in a child process, so a trap in your code is a finding: the
@@ -844,7 +844,7 @@ macro PolicyModel() = #externalMacro(module: "PolicyModelPlugin", type: "PolicyM
 
 The extension role names the same conformances as `@TLAModel`. A model with
 members (`@Owned`, `@Linked`) gets its `SystemMemberModel` conformance from it. The
-[accessory reset example](../Demo/ApplePlatformDemo/Sources/AccessoryReset/AccessoryResetPair.swift)
+[accessory reset example](../Demo/Models/Sources/AccessoryReset/AccessoryResetPair.swift)
 declares its plugin's macro that way.
 
 Attach `@PolicyModel` to the model. Call the helper from an action or predicate using its Swift name, for example
