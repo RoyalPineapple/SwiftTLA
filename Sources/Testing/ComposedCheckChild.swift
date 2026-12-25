@@ -2,7 +2,7 @@ import SwiftTLA
 
 /// Checks a model whose process steps call or read an `@Owned` member through the composed Checker over the composer
 /// (`LinkedCheck`), which runs each step in place on the author's struct, writes the `CheckReport` and ends the child.
-/// What the run does not judge yet stays out of the verdict: temporal claims are undetermined, and idle is not judged.
+/// What the run does not judge yet stays out of the verdict: a temporal claim leaves the outcome undetermined.
 func runComposedCheck<Machine>(
     _: Machine.Type, named model: String, claims selection: [String], fairness: String?, maximumStates: Int,
     refusal: String, _ initialMachines: () throws -> [Any]
@@ -63,16 +63,11 @@ func composedReport(_ check: LinkedCheck, model: String, maximumStates: Int) thr
         CheckReport.Step(action: step.step, arguments: [:],
                          state: Dictionary(step.fields.map { ($0.name, $0.value) }, uniquingKeysWith: { first, _ in first }))
     })
-    var report = CheckReport(
+    let report = CheckReport(
         model: model, outcome: outcome, claims: claims, claimsLeftOut: [], constraintsApplied:
             check.claims.filter { $0.kind == .constraint || $0.kind == .actionConstraint }.map { swiftName($0.name) },
         fairnessAssumed: nil, maximumStates: maximumStates, distinctStates: check.stateCount,
         transitions: check.edgeCount, depth: nil, trace: trace, witnesses: [:])
-    report.idleNotJudged = "the composed Checker does not judge yet whether every input leads to idle"
-    if !temporal.isEmpty {
-        report.claimsNotJudged = "the composed Checker does not judge temporal claims yet: "
-            + temporal.map(swiftName).sorted().joined(separator: ", ")
-    }
     return report
 }
 
