@@ -1,8 +1,9 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-/// The runtime's driver as an author writes it: a model of any kind, the messages waiting for it, and a step that
-/// gives it the oldest one. The model's own turns run as its holder's, as an owned member's do.
+/// The runtime's driver as an author writes it: a model of any kind, the messages waiting for it, a step that gives
+/// it the oldest one, and a step that runs one of its turns. The driver runs the model's turns itself, so a message
+/// can arrive at any time.
 @TLAModel
 struct AuthoredDriver<Model: LinkedModel> {
     @Owned private(set) var model: Model
@@ -13,14 +14,23 @@ struct AuthoredDriver<Model: LinkedModel> {
         inbox.append(message)
     }
 
-    @Process private static func run() async throws {
+    @Process private static func deliverAll() async throws {
         while true { try await deliver() }
+    }
+
+    @Process private static func work() async throws {
+        while true { try await runTurn() }
     }
 
     @Step private mutating func deliver() throws {
         try #when(!inbox.isEmpty)
         try model.take(inbox[0])
         inbox.removeFirst()
+    }
+
+    @Step private mutating func runTurn() throws {
+        let turn = try #oneOf(model.turns)
+        try model.run(turn)
     }
 }
 

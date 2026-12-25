@@ -13,12 +13,12 @@ struct DriverExpansionTests {
         #expect(graph.unaccepted.isEmpty && graph.stuck.isEmpty)
     }
 
-    @Test("The macro's AuthoredDriver<FadingBell> has the 8 states TLC finds in the gate's DrivenBell export")
+    @Test("The macro's AuthoredDriver<FadingBell> has the 12 states TLC finds in the gate's DrivenBell export")
     func authoredDriverMatchesTheGatesExport() throws {
         let authored = try #require(LinkedComposition(
             composing: AuthoredDriver(model: FadingBell()), inputs: [.send(FadingBell._linkedInput(.ring))])).explore()
-        // TLC on DrivenBell.tla (typealias DrivenBell = AuthoredDriver<FadingBell>): 8 distinct states. Inputs wait
-        // until the bell has no turn, as for every model of owned members, so a ring is never sent while one fades.
-        #expect(authored.states.count == 8)
+        // TLC on DrivenBell.tla (typealias DrivenBell = AuthoredDriver<FadingBell>): 12 distinct states. The driver
+        // runs the bell's turns itself, so a ring can arrive while one fades.
+        #expect(authored.states.count == 12)
     }
 }

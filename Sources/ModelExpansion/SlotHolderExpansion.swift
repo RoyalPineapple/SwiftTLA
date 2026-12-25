@@ -2,6 +2,7 @@ import SwiftTLA
 import SwiftSyntax
 import SwiftSyntaxBuilder
 import SwiftTLACompilerSupport
+import enum SwiftTLAGateCore.Gate
 
 /// A model whose members are of its type parameters, `struct Driver<Model: LinkedModel>`, written straight on the
 /// author's struct as the one model protocol (`_LinkedModel`, `_LinkedComposable`): no machine and no second state
@@ -27,7 +28,12 @@ struct SlotHolder {
     let members: [Field]
     let fields: [Field]
     let actions: [Action]
-    let steps: [String]
+    /// Each `@Process`'s loop, its steps in order.
+    let processes: [[String]]
+    /// The members whose turns the model runs itself (`Gate.drivenMembers`); the library runs the others'.
+    let driven: Set<String>
+    /// Every step of every loop, numbered across the processes: `_Turn.own`'s value.
+    var steps: [String] { processes.flatMap { $0 } }
 
     /// The parameters of `model` that stand for a member's model: `<Model: LinkedModel>`.
     static func slots(of model: StructDeclSyntax) -> [String] {
@@ -45,10 +51,10 @@ struct SlotHolder {
         }
         func refuse(_ node: some SyntaxProtocol, _ message: String) -> SourceParseDiagnostic {
             SourceParseDiagnostic(message: message + " A model with a member of a type parameter takes `@Owned` "
-                + "members of its type parameters, stored fields, `@Action` methods and one `@Process` that loops over its "
+                + "members of its type parameters, stored fields, `@Action` methods and static `@Process` loops over its "
                 + "`@Step` methods.", source: Syntax(node))
         }
-        var members: [Field] = [], fields: [Field] = [], actions: [Action] = [], steps: [String] = []
+        var members: [Field] = [], fields: [Field] = [], actions: [Action] = [], processes: [[String]] = []
         var stepMethods: Set<String> = []
         for item in model.memberBlock.members {
             if let variable = item.decl.as(VariableDeclSyntax.self) {
@@ -83,12 +89,13 @@ struct SlotHolder {
                     }
                     stepMethods.insert(name)
                 } else if attribute("Process", on: function.attributes) {
-                    guard steps.isEmpty, function.modifiers.contains(where: { $0.name.text == "static" }),
+                    guard function.modifiers.contains(where: { $0.name.text == "static" }),
                           let body = function.body, body.statements.count == 1,
                           let loop = body.statements.first?.item.as(WhileStmtSyntax.self),
                           loop.conditions.trimmedDescription == "true" else {
-                        throw refuse(function, "Write one static `@Process` whose body is `while true { ... }`.")
+                        throw refuse(function, "Write each `@Process` as a static loop, `while true { ... }`.")
                     }
+                    var steps: [String] = []
                     for statement in loop.body.statements {
                         guard let tried = statement.item.as(TryExprSyntax.self),
                               let awaited = tried.expression.as(AwaitExprSyntax.self),
@@ -99,17 +106,19 @@ struct SlotHolder {
                         steps.append(step)
                     }
                     guard !steps.isEmpty else { throw refuse(loop, "The loop takes at least one step.") }
+                    processes.append(steps)
                 }
             }
         }
         guard !members.isEmpty else { throw refuse(model.name, "Hold a member of `\(slots[0])`.") }
-        if let missing = steps.first(where: { !stepMethods.contains($0) }) {
+        if let missing = processes.joined().first(where: { !stepMethods.contains($0) }) {
             throw refuse(model.name, "`\(missing)` is not a `@Step` method of the model.")
         }
         self.members = members
         self.fields = fields
         self.actions = actions
-        self.steps = steps
+        self.processes = processes
+        driven = Gate.drivenMembers(of: model).intersection(members.map(\.name))
     }
 
     /// The slot type of `type` when it is a slot's input, `Model._Input`: its key and formal value are the member's.
@@ -134,7 +143,10 @@ struct SlotHolder {
     }
 
     var declarations: [DeclSyntax] {
-        let several = steps.count > 1
+        // A loop of more than one step keeps where it is; `_swiftTLAAt<p>` for process `p`.
+        let starts = processes.indices.map { processes[..<$0].reduce(0) { $0 + $1.count } }
+        func at(_ process: Int) -> String? { processes[process].count > 1 ? "_swiftTLAAt\(process)" : nil }
+        let free = members.filter { !driven.contains($0.name) }
         let initializer = """
             init(\(members.map { "\($0.name): \($0.type)" }.joined(separator: ", "))) {
                 \(members.map { "self.\($0.name) = \($0.name)" }.joined(separator: "\n"))
@@ -144,7 +156,7 @@ struct SlotHolder {
             action.parameters.isEmpty ? "case \(action.name)"
                 : "case \(action.name)(\(action.parameters.map(\.type).joined(separator: ", ")))"
         }
-        let turns = ["case own(Swift.Int)"] + members.map { "case \($0.name)(\($0.type)._Turn)" }
+        let turns = ["case own(Swift.Int)"] + free.map { "case \($0.name)(\($0.type)._Turn)" }
         let stepOverloads = Set(steps).sorted().map {
             "private static func \($0)() async throws { SwiftTLA._unavailableProcessCall() }"
         }
@@ -155,11 +167,25 @@ struct SlotHolder {
             }
             """
         }
-        let visits = ["try _visit(.own(\(several ? "_swiftTLAAt" : "0")))"] + members.map {
+        let visits = processes.indices.map { "try _visit(.own(\(starts[$0])\(at($0).map { " + " + $0 } ?? "")))" } + free.map {
             "try _\($0.name)._turns { (_turn: \($0.type)._Turn) throws(_E) in try _visit(.\($0.name)(_turn)) }"
         }
-        let ownSteps = steps.enumerated().map { "case \($0.offset): try self.\($0.element)()" } + ["default: return false"]
-        let memberTakes = members.map {
+        let ownSteps = processes.indices.flatMap { process in
+            processes[process].enumerated().map { index, step in
+                let turn = starts[process] + index
+                guard let at = at(process) else {
+                    return "case \(turn): return SwiftTLA._stepInPlace { try self.\(step)(); return true } ?? false"
+                }
+                return """
+                    case \(turn):
+                        guard \(at) == \(index) else { return false }
+                        guard SwiftTLA._stepInPlace({ try self.\(step)(); return true }) == true else { return false }
+                        \(at) = \((index + 1) % processes[process].count)
+                        return true
+                    """
+            }
+        } + ["default: return false"]
+        let memberTakes = free.map {
             """
             case .\($0.name)(let _turn):
                 guard _\($0.name)._take(_turn) else { return false }
@@ -191,14 +217,14 @@ struct SlotHolder {
         }
         let inputNames = actions.map { "case .\($0.name): \"\($0.name)\"" }
         let turnNames = ["case .own(let _at): [\(steps.map { "\"\($0)\"" }.joined(separator: ", "))][_at]"]
-            + members.map { "case .\($0.name)(let _turn): \($0.type)._linkedName(_turn)" }
-        let stateKeys = (several ? ["Swift.AnyHashable(_swiftTLAAt)"] : [])
+            + free.map { "case .\($0.name)(let _turn): \($0.type)._linkedName(_turn)" }
+        let stateKeys = processes.indices.compactMap(at).map { "Swift.AnyHashable(\($0))" }
             + fields.map { key($0.name, type: $0.type) } + members.map { "_\($0.name)._linkedKey" }
-        let stateFormals = (several ? ["SwiftTLA.TLAValue.int(_swiftTLAAt)"] : [])
+        let stateFormals = processes.indices.compactMap(at).map { "SwiftTLA.TLAValue.int(\($0))" }
             + fields.map { formal($0.name, type: $0.type) } + members.map { "_\($0.name)._linkedFormal" }
         let source = """
             \(initializer)
-            \(several ? "/// The step of the loop the process takes next.\nprivate var _swiftTLAAt = 0" : "")
+            \(processes.indices.compactMap(at).map { "/// The step its loop takes next.\nprivate var \($0) = 0" }.joined(separator: "\n"))
             \(stepOverloads.joined(separator: "\n"))
             \(takeOutputs.joined(separator: "\n"))
             @_documentation(visibility: internal)
@@ -223,10 +249,10 @@ struct SlotHolder {
             }
             @_documentation(visibility: internal)
             static var _strong: Swift.Bool { false }
-            /// As for every model of owned members, the gate's reading takes an input only once no member's turn can
-            /// run (`~ENABLED` in the export).
+            /// An input waits until the members whose turns the library runs are idle, as for every model of owned
+            /// members (`~ENABLED` in the export). A member the model drives with `run` has no turns of its own.
             @_documentation(visibility: internal)
-            static var _inputsWaitForIdle: Swift.Bool { true }
+            static var _inputsWaitForIdle: Swift.Bool { \(!free.isEmpty) }
             @_documentation(visibility: internal)
             static func _sends(_ _turn: _Turn) -> SwiftTLA.LinkSlots { .none }
             @_documentation(visibility: internal)
@@ -240,16 +266,10 @@ struct SlotHolder {
             @_documentation(visibility: internal)
             mutating func _take(_ _turn: _Turn) -> Swift.Bool {
                 switch _turn {
-                case .own(let _at):
-                    \(several ? "guard _at == _swiftTLAAt else { return false }" : "")
-                    let _ran = SwiftTLA._stepInPlace {
-                        switch _at {
-                        \(ownSteps.joined(separator: "\n"))
-                        }
-                        return true
-                    } ?? false
-                    \(several ? "if _ran { _swiftTLAAt = (_at + 1) % \(steps.count) }" : "")
-                    return _ran
+                case .own(let _turn):
+                    switch _turn {
+                    \(ownSteps.joined(separator: "\n"))
+                    }
                 \(memberTakes.joined(separator: "\n"))
                 }
             }

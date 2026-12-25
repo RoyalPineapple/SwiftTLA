@@ -41,6 +41,17 @@ struct Member {
         return (model.actions[index], inputLabels[index])
     }
 
+    /// The steps of its processes, one case each, in reading order: what a holder that runs them itself picks
+    /// from (`model.turns`) and passes to `model.run(_:)`.
+    var turns: ModelType.Enumeration {
+        ModelType.Enumeration(name: model.name.swift + ".Turn", cases: turnSteps.map {
+            .init(name: model.actions[$0].name.unescapedSwift, text: model.actions[$0].name.unescapedSwift)
+        })
+    }
+
+    /// The action of each case of `turns`.
+    var turnSteps: [Int] { model.processes.flatMap(\.steps) }
+
     init(_ model: Model, actions headers: [Gate.ActionHeader], outputGraph: OwnedOutputGraph) {
         self.model = model
         inputLabels = headers.map { action in action.parameters.map { $0.callLabel.map(Name.unescaped) } }
@@ -315,6 +326,7 @@ extension StmtReader {
                         _ scope: inout Scope) throws(Refusal) -> [Stmt] {
         let method = access.declName.baseName.text
         if method == "take", held.member.input(named: method) == nil { return try take(call, on: held, &scope) }
+        if method == "run", held.member.input(named: method) == nil { return try run(call, on: held, &scope) }
         guard let (action, labels) = held.member.input(named: method) else {
             throw expressions.refuse(access.declName, "`\(method)` is not an `@Action` of `\(held.member.model.name.swift)`.")
         }
@@ -375,6 +387,35 @@ extension StmtReader {
             result = [.branch(test, then: then, else: result, at)]
         }
         return [.local(input, value, at)] + result
+    }
+
+    /// `try model.run(turn)`: the member's process step that `turn` names, as the library would take it. The holder
+    /// runs this member's turns itself (`Gate.drivenMembers`), so they are not steps of their own.
+    private func run(_ call: FunctionCallExprSyntax, on held: Held, _ scope: inout Scope) throws(Refusal) -> [Stmt] {
+        let turns = held.member.turns
+        guard call.arguments.count == 1, let only = call.arguments.first, only.label == nil, call.trailingClosure == nil,
+              call.additionalTrailingClosures.isEmpty else {
+            throw expressions.refuse(call, "Give `run` one turn of `\(held.member.model.name.swift)`.")
+        }
+        guard held.copies == nil, held.queues == nil, held.member.pendingCalls.isEmpty else {
+            throw expressions.refuse(call, "Only an owned member that awaits nothing is run turn by turn by its holder.")
+        }
+        let at = expressions.span(call)
+        let value = try expressions.read(only.expression, &scope, expecting: .enumeration(turns))
+        guard value.type == .enumeration(turns) else {
+            throw expressions.refuse(only.expression, "`run` is given a turn of `\(held.member.model.name.swift)`, not \(value.type).")
+        }
+        let turn = scope.block { $0.bind("turn", value.type, at: value.span) }
+        let subject = Expr.local(turn, value.type, at: at)
+        var result: [Stmt] = []
+        for (index, step) in held.member.turnSteps.enumerated().reversed() {
+            let then = try scope.block { (inner: inout Scope) throws(Refusal) -> [Stmt] in
+                try carry(held.member.model.actions[step], of: held, arguments: nil, &inner)
+            }
+            let test = try malformed(call) { () throws(Expr.Malformed) in try Expr.isCase(subject, index, at: at) }
+            result = [.branch(test, then: then, else: result, at)]
+        }
+        return [.local(turn, value, at)] + result
     }
 
     /// A new id starts with two empty queues. An insertion for a live id leaves both queues alone.

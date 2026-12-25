@@ -31,6 +31,9 @@ struct ExprReader {
     var records: [String: ModelType.Record] = [:]
     /// `typealias Name = Type` inside the model: another name for a type the subset has.
     var aliases: [String: ModelType] = [:]
+    /// The turns of each member's process, by the member's record name: `model.turns` lists them for a holder that
+    /// runs them itself (`try model.run(turn)`).
+    var memberTurns: [String: ModelType.Enumeration] = [:]
 
     func span(_ node: some SyntaxProtocol) -> SourceSpan {
         SourceSpan(
@@ -579,6 +582,13 @@ struct ExprReader {
             if ["first", "last"].contains(name) { value = try apply(.rangeArray, [value], access, at) }
         }
         if case .record(let declared) = value.type {
+            if name == "turns", let turns = memberTurns[declared.name], !declared.fields.contains(where: { $0.name == name }) {
+                let at = span(access)
+                return try malformed(access) { () throws(Expr.Malformed) in
+                    try .arrayLiteral(turns.cases.indices.map { (index: Int) throws(Expr.Malformed) in try .enumCase(turns, index, at: at) },
+                                      of: .enumeration(turns), at: at)
+                }
+            }
             guard let index = declared.fields.firstIndex(where: { $0.name == name }) else {
                 throw refuse(access.declName, "`\(declared.name)` has no stored property `\(name)`.")
             }
