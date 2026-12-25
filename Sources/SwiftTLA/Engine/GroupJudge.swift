@@ -398,7 +398,7 @@ struct GroupJudge {
         @_documentation(visibility: internal)
         public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
             _ left: GroupJudge, _ right: GroupJudge, into visitor: inout Visitor) throws {
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left._swiftTLAOutputs._said.map(type(of: left._swiftTLAOutputs)._observation), right._swiftTLAOutputs._said.map(type(of: right._swiftTLAOutputs)._observation), {
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), SwiftTLA._heldOutputs(left._swiftTLAOutputs), SwiftTLA._heldOutputs(right._swiftTLAOutputs), {
                     try $1.projected(.tuple(try $0.map {
                                 try $0.formalValue
                             }))
@@ -932,7 +932,7 @@ struct GroupJudge {
         }
         @_documentation(visibility: internal)
         public static func _heldMachine(_ _model: GroupJudge) -> Self {
-            Self(execution: Snapshot(state: State(), _value__swiftTLA_effects_0: _model._swiftTLAOutputs._said.map(type(of: _model._swiftTLAOutputs)._observation)), configuration: Configuration(nodeCount: _model.`nodeCount`, offsets: _model.`offsets`, targets: _model.`targets`, conditionCount: _model.`conditionCount`, strong: _model.`strong`, takes: _model.`takes`, enabled: _model.`enabled`))
+            Self(execution: Snapshot(state: State(), _value__swiftTLA_effects_0: SwiftTLA._heldOutputs(_model._swiftTLAOutputs)), configuration: Configuration(nodeCount: _model.`nodeCount`, offsets: _model.`offsets`, targets: _model.`targets`, conditionCount: _model.`conditionCount`, strong: _model.`strong`, takes: _model.`takes`, enabled: _model.`enabled`))
         }
         @_documentation(visibility: internal)
         public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout GroupJudge)
@@ -1146,7 +1146,7 @@ struct GroupJudge {
         #else
         let _build = "release"
         #endif
-        return ("cf21b362c8e7183e41c9be6afe26535502a82cb9ff7c8ac782ca8c3b1770a359", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("3bf7632f217ebf75bf2645ae9f335bf11bcf19e859e2b11a38a505cd7ea256dd", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

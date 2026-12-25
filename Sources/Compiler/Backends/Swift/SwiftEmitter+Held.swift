@@ -17,7 +17,7 @@ extension SwiftEmitter {
             if field.declaration.origin == .compiler && field.declaration.name == TransitionEffectCall.root {
                 // What the struct's last step said, as the check's state after that step holds it.
                 stored += model.effectsType == nil ? ", \(variable(field.id)): []"
-                    : ", \(variable(field.id)): _model._swiftTLAOutputs._said.map(type(of: _model._swiftTLAOutputs)._observation)"
+                    : ", \(variable(field.id)): SwiftTLA._heldOutputs(_model._swiftTLAOutputs)"
             } else if field.id == counter, locatesPosition {
                 stored += ", \(variable(field.id)): Self._authoredLocation(_model._swiftTLAPosition)"
             } else if let kept = keptFields()?.first(where: { $0.variable == field.id }) {

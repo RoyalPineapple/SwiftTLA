@@ -87,62 +87,9 @@ public enum _OwnedHolding<Spec: SystemSpecification> {
     }
 }
 
-/// What the composer reads of a model whose members are all `@Owned` (`_LinkedComposable`): its own part's state and
-/// export, and each member's as the member gives it (`_ownedKey`, `_ownedFormal`). Owned members live inside their
-/// holder, so its state and its export hold theirs. The holder's system machine is not built for it: a holder of copies
-/// that hold members has none (`copiesNotBuilt`).
+/// What the composer reads of a model whose members are all `@Owned` (`_LinkedComposable`) besides its state, which it
+/// reads from the struct (`SwiftBackend.ownedKey`, `ownedFormal`).
 extension _OwnedHolding {
-    /// The model's state, for telling states apart: its own part's, then each member's, in the order declared. `own` is
-    /// the machine of its own part (`OwnMachine`); a member that gives no state of its own (nil) leaves the whole state
-    /// to the system machine.
-    public static func key<Own: SystemMemberMachine>(_ model: Spec.Model, own _: Own.Type, members: [AnyHashable?]) -> AnyHashable
-    where Own.SystemModel == Spec.Model {
-        let found = members.compactMap(\.self)
-        guard found.count == members.count, let own = ownMachine(model, Own.self) else { return key(model) }
-        return AnyHashable([AnyHashable(own.snapshot)] + found)
-    }
-
-    /// The model's state as the export writes it: its own part's fields, and a field for each member, under its role,
-    /// with the member's record (a dictionary of copies: a function from each copy's id to its record).
-    public static func formal<Own: SystemMemberMachine>(_ model: Spec.Model, own _: Own.Type, members: [(String, TLAValue?)])
-        -> TLAValue where Own.SystemModel == Spec.Model {
-        let found = members.compactMap { role, value in value.map { TLARecord.Field(role, $0) } }
-        guard found.count == members.count, let own = ownMachine(model, Own.self),
-              let projection = try? own.formalProjection(of: own.snapshot),
-              case .record(let fields) = _LinkedFormal.record(projection) else { return formal(model) }
-        return .record(TLARecord(fields.fields + found))
-    }
-
-    /// The machine of the model's own part at the state `model` holds: its start, stored from the struct.
-    private static func ownMachine<Own: SystemMemberMachine>(_ model: Spec.Model, _: Own.Type) -> Own?
-    where Own.SystemModel == Spec.Model {
-        try? ownStart(Spec._refinementConfiguration(of: model), Own.self)?._systemStored(model)
-    }
-
-    /// The own part's first start for `configuration`, worked out once. The own part is box 0, and it needs no link.
-    private static func ownStart<Own: SystemMemberMachine>(_ configuration: Spec.Configuration, _: Own.Type) throws -> Own? {
-        let type = ObjectIdentifier(Own.self)
-        let cached = _ownedStarts.withLock { $0[type] } as? [(Spec.Configuration, Own)] ?? []
-        if let found = cached.first(where: { $0.0 == configuration }) { return found.1 }
-        let context = SystemLinkReference.Start(supplied: [], pools: SystemLinkReference.enclosing?.pools ?? MemberIDPools.current)
-        let starts = try SystemLinkReference.$enclosing.withValue(context) { try Spec.members[0].initial(configuration) }
-        guard let start = try starts.first?.machine(as: Own.self) else { return nil }
-        _ownedStarts.withLock { $0[type] = cached + [(configuration, start)] }
-        return start
-    }
-
-    /// The model's state, for telling states apart, as its system machine holds it.
-    public static func key(_ model: Spec.Model) -> AnyHashable {
-        guard let machine = try? machine(model) else { preconditionFailure("A model with owned members loads its machine.") }
-        return AnyHashable(machine.snapshot)
-    }
-
-    /// The model's state as its system machine's export writes it, its members' fields included.
-    public static func formal(_ model: Spec.Model) -> TLAValue {
-        let machine = try? machine(model)
-        return _LinkedFormal.record(machine.flatMap { try? $0.formalProjection(of: $0.snapshot) })
-    }
-
     /// A turn's name: the member that takes it and the member's own turn number.
     public static func name(_ turn: _OwnedTurn) -> String {
         let member = Spec.members[turn.box].role + (turn.copy.map { "[\($0)]" } ?? "")
@@ -163,8 +110,7 @@ enum _OwnedHoldingFallbacks {
     }
 }
 
-/// Each owned holder's first start for each configuration, by its system (`_OwnedHolding.start`), and its own part's,
-/// by its own machine (`_OwnedHolding.ownStart`).
+/// Each owned holder's first start for each configuration, by its system (`_OwnedHolding.start`).
 private let _ownedStarts = Locked<[ObjectIdentifier: any Sendable]>([:])
 
 /// Runs one step the struct takes in place: its answer, false when a `#when` refused it before any write, nil when the
@@ -295,45 +241,27 @@ public func _takeOwnedCopyTurn<Machine: SystemMemberMachine>(
     return try _takeOwnedTurn(Machine.self, turn, on: &copies[id]!)
 }
 
-/// The state of the owned member `member`, as it tells its states apart (`_LinkedComposable._linkedKey`): nil for a
-/// member that is no `_LinkedComposable`, whose state only its holder's system machine holds.
+/// The state of the owned member `member`, as it tells its states apart (`_LinkedComposable._linkedKey`): read from
+/// its struct.
 @_documentation(visibility: internal)
 @inlinable
-public func _ownedKey<Member>(_ member: Member) -> AnyHashable? {
-    (member as? any _LinkedComposable)?._linkedKey
-}
+public func _ownedKey<Member: _LinkedComposable>(_ member: Member) -> AnyHashable { member._linkedKey }
 
 /// The state of a dictionary of owned copies: each copy's (`_ownedKey`), by its id.
 @_documentation(visibility: internal)
 @inlinable
-public func _ownedCopiesKey<Member>(_ copies: [MemberID<Member>: Member]) -> AnyHashable? {
-    var keys: [Int: AnyHashable] = [:]
-    for (id, copy) in copies {
-        guard let key = _ownedKey(copy) else { return nil }
-        keys[id.number] = key
-    }
-    return AnyHashable(keys)
+public func _ownedKey<Member: _LinkedComposable>(_ copies: [MemberID<Member>: Member]) -> AnyHashable {
+    AnyHashable(Dictionary(uniqueKeysWithValues: copies.map { ($0.key.number, $0.value._linkedKey) }))
 }
 
-/// The owned member `member` as the export writes it (`_LinkedComposable._linkedFormal`): nil for a member that is no
-/// `_LinkedComposable`.
+// swiftlint:disable unavailable_function
+/// An owned member the composer cannot read: its holder is never composed (`_LinkWiring.owned`). Generated holders
+/// call it, so it cannot be unavailable.
 @_documentation(visibility: internal)
-@inlinable
-public func _ownedFormal<Member>(_ member: Member) -> TLAValue? {
-    (member as? any _LinkedComposable)?._linkedFormal
+public func _ownedKey<Member>(_: Member) -> AnyHashable {
+    preconditionFailure("The composer never composes a member it cannot read.")
 }
-
-/// A dictionary of owned copies as the export writes it: a function from each copy's id to the copy's record.
-@_documentation(visibility: internal)
-@inlinable
-public func _ownedCopiesFormal<Member>(_ copies: [MemberID<Member>: Member]) -> TLAValue? {
-    var values: [TLAValue: TLAValue] = [:]
-    for (id, copy) in copies {
-        guard let value = _ownedFormal(copy) else { return nil }
-        values[id.tlaValue] = value
-    }
-    return .function(values)
-}
+// swiftlint:enable unavailable_function
 
 /// The count of a step that says more than any mailbox holds: no bound is known.
 public let _unboundedSaid = Int(Int32.max)
