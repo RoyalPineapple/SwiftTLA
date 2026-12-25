@@ -319,7 +319,17 @@ enum OrderedIntSourceWitness {
                   case .when(let condition, _)? = action.body.first,
                   case .apply(.equal, let operands) = condition.kind,
                   operands.map(\.kind) == [.field(process.position), .enumCase(index, [])] else { throw structMismatch(path) }
-            let statements = Array(action.body.dropFirst())
+            var statements = Array(action.body.dropFirst())
+            // A turn that can `return .pending` first keeps each field it writes, so a pending return that changed
+            // nothing waits instead of stepping (see `matchCheckedReturn`).
+            var scope = scope
+            if authored.declaration.body?.tokens(viewMode: .sourceAccurate).contains(where: { $0.text == "pending" }) == true {
+                while case .local(let id, let kept, _)? = statements.first, case .field(let field) = kept.kind,
+                      scope.before[field] == nil {
+                    scope.before[field] = id
+                    statements.removeFirst()
+                }
+            }
             let resultType = authored.declaration.signature.returnClause?.type.trimmedDescription ?? "Void"
             let matches: Bool
             if ["Void", "()"].contains(resultType) {
@@ -370,10 +380,12 @@ enum OrderedIntSourceWitness {
                 }
                 guard matchCheckedBranch(branch, statement, continuation: [], model: model, turn: turn, scope: scope,
                     endsTurn: false) else { return false }
+                scope.wrote(assignedFields([statement]))
             } else if expression.as(MacroExpansionExprSyntax.self)?.macroName.text == "when" {
                 guard case .when = statement else { return false }
             } else {
                 guard matchCheckedWrite(expression, statement, model: model, scope: scope) else { return false }
+                scope.wrote(assignedFields([statement]))
             }
         }
         return Array(remaining) == (endsTurn ? turn.completed : [])
@@ -401,7 +413,7 @@ enum OrderedIntSourceWitness {
         if source.is(NilLiteralExprSyntax.self) { return actual == (turn.absent ?? turn.otherwise ?? turn.completed) }
         if let member = source.as(MemberAccessExprSyntax.self), member.base == nil, member.declName.argumentNames == nil {
             if member.declName.baseName.text == "none" { return actual == (turn.absent ?? turn.otherwise ?? turn.completed) }
-            if member.declName.baseName.text == "pending" { return actual.isEmpty }
+            if member.declName.baseName.text == "pending" { return matchPendingWait(actual, scope: scope) }
         }
         let result: ExprSyntax
         if let call = source.as(FunctionCallExprSyntax.self), let member = call.calledExpression.as(MemberAccessExprSyntax.self),
@@ -419,6 +431,36 @@ enum OrderedIntSourceWitness {
         }
         if case .value(.bool(let known)) = predicate { return actual == (known ? turn.completed : otherwise) }
         return false
+    }
+
+    /// A `return .pending` on a path that wrote nothing is `#when(false)`: the process waits. On a path that wrote fields
+    /// it is `#when` one of them, in field order, differs from the value the turn kept when it began.
+    private static func matchPendingWait(_ actual: [Stmt], scope: StructScope) -> Bool {
+        guard actual.count == 1, case .when(let test, _) = actual[0] else { return false }
+        if scope.written.isEmpty { return test.kind == .bool(false) }
+        func terms(_ expr: SwiftTLACheckedModel.Expr) -> [SwiftTLACheckedModel.Expr] {
+            if case .apply(.or, let operands) = expr.kind, operands.count == 2 { return terms(operands[0]) + terms(operands[1]) }
+            return [expr]
+        }
+        let changed = terms(test)
+        let fields = scope.written.sorted { $0.index < $1.index }
+        guard changed.count == fields.count else { return false }
+        return zip(changed, fields).allSatisfy { term, field in
+            guard case .apply(.notEqual, let operands) = term.kind, operands.count == 2,
+                  let kept = scope.before[field] else { return false }
+            return operands[0].kind == .field(field) && operands[1].kind == .local(kept)
+        }
+    }
+
+    /// The fields the checked statements assign, through both arms of each branch.
+    private static func assignedFields(_ statements: [Stmt]) -> [FieldID] {
+        statements.flatMap { statement -> [FieldID] in
+            switch statement {
+            case .assign(let field, _, _): return [field]
+            case .branch(_, let yes, let no, _): return assignedFields(yes) + assignedFields(no)
+            default: return []
+            }
+        }
     }
 
     private static func structAttribute(_ name: String, in attributes: AttributeListSyntax) -> AttributeSyntax? {
@@ -446,6 +488,14 @@ enum OrderedIntSourceWitness {
         var arrays: Set<String> = []
         var parameters: [String: ParameterReference] = [:]
         var localInts: [String: String] = [:]
+        /// The local each field is kept in when a turn that can pend begins.
+        var before: [FieldID: LocalID] = [:]
+        /// The fields this path of the turn has written so far.
+        var written: [FieldID] = []
+
+        mutating func wrote(_ fields: [FieldID]) {
+            for field in fields where !written.contains(field) { written.append(field) }
+        }
 
         func read(_ syntax: ExprSyntax) -> StateExpr? {
             OrderedIntSourceWitness.value(syntax, root: { expression in

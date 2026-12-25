@@ -43,7 +43,7 @@ For a command-line executable that uses top-level statements, name its entry fil
 
 At build time, `SwiftTLAGate` checks all Swift files in the target. It writes the TLA+ files to the build folder. If it finds an unsupported operation, the build stops at the source line.
 
-After a successful build, the model carries a record of the check. If the record is missing or out of date, `#check` issues a warning and sets `report.gateNotice`. The test still runs. Check that the plugin is on the target that declares the model, then rebuild it.
+After a successful build, the model carries a record of the check. If the record is missing or out of date, `#check` fails the test and gives no report. Its message shows the `plugins:` line to add to the target that declares the model. Add it and rebuild.
 
 Use a Swift 6.2 or newer toolchain for current development revisions. The package declares macOS 14 and iOS 17 deployment targets. A model with a `@Process` runs on macOS 15, iOS 18 or later. The project also exercises the portable package on Ubuntu 24.04.
 
@@ -214,7 +214,7 @@ A `@Reachable` claim is `.reached` when the search reached it, with its trace in
 
 ## Next steps
 
-- [Read the camera workflow](../Demo/ApplePlatformDemo/Sources/AVPipeline/CameraWorkflow.swift#L93-L103) to see how an app distinguishes successive recording attempts and their callbacks.
+- [Read the camera workflow](../Demo/Models/Sources/AVPipeline/CameraWorkflow.swift#L93-L103) to see how an app distinguishes successive recording attempts and their callbacks.
 - [Explore generated machines](GeneratedMachines.md) for action arguments, SwiftUI, actors and effects.
 - [Compare independent steps and algorithms](ModelAuthoring.md#independent-atomic-steps) to choose when order belongs in the model.
 - [Check several models together](CheckingMachinesTogether.md) when one model's outputs are another's inputs.

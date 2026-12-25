@@ -1529,6 +1529,9 @@ struct TarjanSplitter {
                 $0.name < $1.name
             }
         }
+        public static func _moves(from before: Snapshot, to after: Snapshot) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            before != after && (before.state != after.state || before._value_pc_15 != after._value_pc_15 || !after._value__swiftTLA_effects_14.isEmpty)
+        }
         public func assumptionsHold() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             true
         }
@@ -1927,7 +1930,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("440569487721f37bd417ceae196123691b449ca505c66a6a3176508bd5fcb304", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("4a4db8c5159e8240eba22034ab61f1f4afe4687f491cb77bbb50c0b21855d383", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

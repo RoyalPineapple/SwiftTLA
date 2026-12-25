@@ -724,6 +724,10 @@ struct ProcessReader {
         let family = shape.family.map { [$0] } ?? []
         let helpers = TurnSites.helpers(of: declaration)
         let methods = TurnSites.methods(of: declaration)
+        let resetFields = Set(reset.compactMap { statement -> FieldID? in
+            if case .assign(let field, _, _) = statement { return field }
+            return nil
+        })
         for (index, site) in shape.sites.enumerated() {
             let step = site.step
             let at = site.region?.first.map { expressions.span($0) } ?? site.linked.map { expressions.span($0.source.invocation.call) }
@@ -831,7 +835,13 @@ struct ProcessReader {
             var invalidDecision: SourceSpan?
             let waitingField = FieldID(position.index + 1 + shape.locals.count)
             var callArguments: [Expr] = []
+            // Each `return .pending` the step body reaches, marked by a refusal at its span until `pendingWaits` decides it.
+            var waits: Set<SourceSpan> = []
             func leave(_ outcome: Outcome) throws(Refusal) -> [Stmt] {
+                if case .stay(let at) = outcome {
+                    waits.insert(at)
+                    return [.when(.bool(false, at: at), at)]
+                }
                 guard case .advance(let value) = outcome else { return [] }
                 let stored = try value.map { value throws(Refusal) in try store(value) + saveCaptures(value) } ?? []
                 if let caughtLocal = site.caughtLocal, let otherwise, let value {
@@ -924,7 +934,8 @@ struct ProcessReader {
                             }
                             return body + [.assign(waitingField, pending, at)]
                         }
-                        return try stepBody(block, result: site.result, statements, &stepScope, leave)
+                        let body = try stepBody(block, result: site.result, statements, &stepScope, leave)
+                        return try pendingWaits(body, at: waits, resets: resetFields, &stepScope)
                     }
                 } catch {
                     if bodyIssue == nil { bodyIssue = error }
@@ -1092,7 +1103,93 @@ struct ProcessReader {
     /// How a step ends: it moves on, maybe with the `Bool` the process tests, or it waits.
     enum Outcome {
         case advance(Expr?)
-        case stay
+        /// `return .pending` at this span.
+        case stay(SourceSpan)
+    }
+
+    /// A pending turn is a step only if it changes the model: a field, an output or a send. One that changes nothing
+    /// is no step: the process waits, as `try #when` would make it. `waits` are the refusals `leave(.stay)` puts at each
+    /// `return .pending`. Each becomes `#when(false)` on a path that writes nothing, no check on a path that surely
+    /// makes an output or a send or already refused, or otherwise `#when` some written field differs from its value
+    /// when the step began. `resets` are the fields every turn clears first; writing one is an output. Where only one
+    /// arm of a branch makes an output or a send, each arm takes its own copy of what follows, so the guard is decided
+    /// path by path, as the Swift checker decides each turn.
+    private func pendingWaits(
+        _ body: [Stmt], at waits: Set<SourceSpan>, resets: Set<FieldID>, _ scope: inout Scope
+    ) throws(Refusal) -> [Stmt] {
+        guard !waits.isEmpty else { return body }
+        var before: [(field: FieldID, local: LocalID, type: ModelType, at: SourceSpan)] = []
+        // `written`: the fields some path wrote. `surely`: every path has made an output or a send, or a `#when(false)`
+        // has already refused it. `maybe`: some path has.
+        struct Path { var written: Set<FieldID> = [], surely = false, maybe = false }
+        func reaches(_ list: [Stmt]) -> Bool {
+            list.contains { statement in
+                switch statement {
+                case .when(_, let at): waits.contains(at)
+                case .branch(_, let yes, let no, _): reaches(yes) || reaches(no)
+                default: false
+                }
+            }
+        }
+        func walk(_ list: [Stmt], _ path: inout Path) throws(Refusal) -> [Stmt] {
+            var result: [Stmt] = []
+            for (offset, statement) in list.enumerated() {
+                switch statement {
+                case .assign(let field, _, _):
+                    if resets.contains(field) { (path.surely, path.maybe) = (true, true) } else { path.written.insert(field) }
+                case .send:
+                    (path.surely, path.maybe) = (true, true)
+                case .branch(let test, let yes, let no, let at):
+                    var (yesPath, noPath) = (path, path)
+                    var then = try walk(yes, &yesPath)
+                    var otherwise = try walk(no, &noPath)
+                    let rest = Array(list[(offset + 1)...])
+                    if (yesPath.maybe || noPath.maybe) && !(yesPath.surely && noPath.surely), reaches(rest) {
+                        // An output or a send on some paths only: a wait after the branch is a step on those paths
+                        // alone, so each arm decides its own copy of the rest.
+                        (yesPath, noPath) = (path, path)
+                        then = try walk(yes + rest, &yesPath)
+                        otherwise = try walk(no + rest, &noPath)
+                        path = Path(written: yesPath.written.union(noPath.written), surely: yesPath.surely && noPath.surely,
+                            maybe: yesPath.maybe || noPath.maybe)
+                        return result + [.branch(test, then: then, else: otherwise, at)]
+                    }
+                    path = Path(written: yesPath.written.union(noPath.written), surely: yesPath.surely && noPath.surely,
+                        maybe: yesPath.maybe || noPath.maybe)
+                    result.append(.branch(test, then: then, else: otherwise, at))
+                    continue
+                case .when(let test, let at) where !waits.contains(at) && test.kind == .bool(false):
+                    (path.surely, path.maybe) = (true, true)
+                case .when(let test, let at) where waits.contains(at) && test.kind == .bool(false):
+                    if path.surely { continue }
+                    var changed: Expr?
+                    for field in path.written.sorted(by: { $0.index < $1.index }) {
+                        let type = scope.fields[field.index].type
+                        let local: LocalID
+                        if let known = before.first(where: { $0.field == field }) {
+                            local = known.local
+                        } else {
+                            local = scope.bind("before", type, at: at)
+                            before.append((field, local, type, at))
+                        }
+                        let differs = try built(at) { () throws(Expr.Malformed) -> Expr in
+                            try .apply(.notEqual, [.field(field, type, at: at), .local(local, type, at: at)], at: at)
+                        }
+                        changed = try changed.map { earlier throws(Refusal) in
+                            try built(at) { () throws(Expr.Malformed) -> Expr in try .apply(.or, [earlier, differs], at: at) }
+                        } ?? differs
+                    }
+                    result.append(.when(changed ?? test, at))
+                    continue
+                default: break
+                }
+                result.append(statement)
+            }
+            return result
+        }
+        var path = Path()
+        let checked = try walk(body, &path)
+        return before.map { .local($0.local, .field($0.field, $0.type, at: $0.at), $0.at) } + checked
     }
 
     /// Resolve a shared continuation in the enclosing scope, before a local
@@ -1107,7 +1204,7 @@ struct ProcessReader {
         case .continuation:
             guard let continuation else { throw expressions.refuse(declaration, "Missing a checked step continuation.") }
             return read + continuation
-        case .pending: return read + (try leave(.stay))
+        case .pending(let syntax): return read + (try leave(.stay(expressions.span(syntax))))
         case .advance(nil): return read + (try leave(.advance(nil)))
         case .advance(let syntax?):
             guard let type = result.given else { throw expressions.refuse(syntax, "This step returns nothing.") }

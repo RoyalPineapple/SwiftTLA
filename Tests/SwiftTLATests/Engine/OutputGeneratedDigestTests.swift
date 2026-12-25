@@ -30,7 +30,7 @@ struct OutputGeneratedDigestTests {
     }
 
     @Test func theOutputDeclarationContributesToTheGeneratedIdentity() throws {
-        let fixture = packageRoot().appendingPathComponent("Tests/TestingTests/LinkedReductionFixtures.swift")
+        let fixture = packageRoot().appendingPathComponent("Tests/CheckFixtures/LinkedReductionFixtures.swift")
         let source = try String(contentsOf: fixture, encoding: .utf8)
         let declarations = Parser.parse(source: source).statements
         let model = try #require(declarations.compactMap { $0.item.as(StructDeclSyntax.self) }.first { $0.name.text == "FiniteChime" })

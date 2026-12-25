@@ -233,27 +233,29 @@ struct Refused: Error, Sendable {
     init(reason: StaticString) { self.reason = reason }
 }
 
-/// The first reason a refused run gave while one application step was being worked out. A check installs none, so
+/// The reasons the refused runs gave while one application step was being worked out. A check installs none, so
 /// its runs only pay for reading the task local when a `#when` with a reason says no.
 @usableFromInline
 final class RefusalReasons: Sendable {
     @TaskLocal private static var current: RefusalReasons?
-    private let first = Locked<String?>(nil)
+    private let given = Locked<Set<String>>([])
 
     private init() {}
 
-    /// Keeps `reason` when it is the first one given while reasons are being collected.
+    /// Keeps `reason` while reasons are being collected.
     @usableFromInline
     static func note(_ reason: StaticString) {
-        current?.first.withLock { if $0 == nil { $0 = "\(reason)" } }
+        current?.given.withLock { _ = $0.insert("\(reason)") }
     }
 
-    /// Runs `body` and gives its result with the first reason a run inside it gave.
+    /// Runs `body` and gives its result with every distinct reason a run inside it gave, sorted and joined by "; ".
+    /// The runs of a `#oneOf` come in a random order in an application's run, so the first reason would vary.
     @usableFromInline
     static func collecting<Result>(_ body: () throws -> Result) rethrows -> (Result, reason: String) {
         let reasons = RefusalReasons()
         let result = try $current.withValue(reasons, operation: body)
-        return (result, reasons.first.withLock { $0 } ?? unexplained)
+        let given = reasons.given.withLock { $0.sorted() }
+        return (result, given.isEmpty ? unexplained : given.joined(separator: "; "))
     }
 
     /// The reason when no run gave one.

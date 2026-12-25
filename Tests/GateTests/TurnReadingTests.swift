@@ -52,14 +52,14 @@ struct TurnReadingTests {
         #expect(turns.map(\.assertions.count) == [0, 1])
     }
 
-    @Test("A helper with a typed throws is refused with its reason")
+    @Test("A helper may name the error it throws")
     func typedThrowsHelper() {
         let found = check("""
             @Process private static func run() async throws { try await a() }
-            @Step private mutating func a() throws { try bump() }
-            private mutating func bump() throws(Never) { count += 1 }
+            @Step private mutating func a() throws(Refusal) { try bump() }
+            private mutating func bump() throws(Refusal) { try #when(count < 3); count += 1 }
             """).diagnostics.map(\.message)
-        #expect(found.contains("A helper says no with `try #when`: write `throws` without an error type."), "\(found)")
+        #expect(found.isEmpty, "\(found)")
     }
 
     @Test("`break` with statements after it on its path is refused where it is written")

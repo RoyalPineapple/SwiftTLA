@@ -1,3 +1,4 @@
+import Foundation
 import SwiftTLA
 
 /// The text of a `CheckReport`: the report's `description` and the issue `#check` records.
@@ -8,7 +9,6 @@ import SwiftTLA
 enum CheckReportText {
     static func render(_ report: CheckReport, verbose: Bool) -> String {
         var sections = [headline(report)]
-        if let notice = report.gateNotice { sections.append(notice) }
         sections.append(lines("Checked", [
             "Claims: " + list(report.claimsChecked.map { "\($0) \(text(report.claims[$0] ?? .undetermined))" }),
             "Left out: " + list(report.claimsLeftOut),
@@ -49,11 +49,20 @@ enum CheckReportText {
             var reached = ["Explored keys: \(keys), each a class of equivalent linked states, not a count of reached states",
                            "Transitions: \(transitions)", "Depth: \(depth)"]
             if report.replayedLinkedWitnesses == true { reached.append("Witnesses replayed on the concrete model") }
+            if let longest = report.longestRun { reached.append("Longest run after an input: \(longest) inside steps") }
+            if let reason = report.idleNotJudged { reached.append("Every input leads to idle: not judged, \(reason)") }
+            if let reason = report.claimsNotJudged { reached.append("Not judged: \(reason)") }
             sections.append(lines("Reached", reached))
         } else if let states = report.distinctStates, let transitions = report.transitions, let depth = report.depth {
-            sections.append(lines("Reached", [
-                "Distinct states: \(states)", "Transitions: \(transitions)", "Depth: \(depth)"
-            ]))
+            var reached = ["Distinct states: \(states)", "Transitions: \(transitions)", "Depth: \(depth)"]
+            if let odds = report.viewFingerprintCollisionOdds {
+                reached.append("VIEW fingerprints: about " + String(format: "%.1e", odds) + " chance that two of the \(states) "
+                    + "states' 64-bit fingerprints are equal, which would merge two different VIEW values")
+            }
+            if let longest = report.longestRun { reached.append("Longest run after an input: \(longest) inside steps") }
+            if let reason = report.idleNotJudged { reached.append("Every input leads to idle: not judged, \(reason)") }
+            if let reason = report.claimsNotJudged { reached.append("Not judged: \(reason)") }
+            sections.append(lines("Reached", reached))
         } else {
             sections.append(lines("Reached", ["Not counted: the check crashed before the search finished"]))
         }
@@ -88,6 +97,12 @@ enum CheckReportText {
             return "\(model) violated \(claim)" + (report.violatedId.map { "[\($0)]" } ?? "") + "."
         case .stopped:
             return "\(model) stopped: the search reached a state where a process has not finished and no step is possible."
+        case .neverIdle:
+            return "\(model) never goes idle: after the steps below, its inside steps can repeat for ever, so a send "
+                + "there may never return."
+        case .runsPastGuard(let steps, let limit):
+            return "\(model) runs too long: after the steps below, one run takes \(steps) inside steps, and a running "
+                + "model may stop a run once it has taken \(limit)."
         case .crashed(let crash):
             let place = crash.during.map { " in " + $0 } ?? ""
             return "\(model) crashed\(place)" + (crash.message.map { ": " + $0 } ?? "") + "."

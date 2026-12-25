@@ -28,6 +28,14 @@ public struct CheckReport: Sendable, Equatable, Codable, CustomStringConvertible
         case stopped
         /// The model's own code stopped the process: an overflow, a missing value, a failed `precondition`.
         case crashed(Crash)
+        /// The built-in claim "every input leads to idle" fails: after the steps of `trace`, the model's inside steps
+        /// (its processes' turns, its members' turns and deliveries) can repeat for ever, the cycle `trace.cycleStart`
+        /// marks, with every turn that can run along it taking its turn. A `send` there may never return. Checked
+        /// for a model with an input, once every claim holds.
+        case neverIdle
+        /// Every input leads to idle, but from the last state of `trace` one run takes `steps` inside steps: more than
+        /// `guard`, the most a running model takes before it stops with `MachineRunError.stillRunning`.
+        case runsPastGuard(steps: Int, guard: Int)
         /// The search reached `maximumStates` before it finished.
         case stateLimitReached
         /// The search finished, but the checker could not decide this claim.
@@ -150,13 +158,11 @@ public struct CheckReport: Sendable, Equatable, Codable, CustomStringConvertible
 
     /// The model's type name, as `#check` names it.
     public let model: String
-    /// A warning when the SwiftTLAGate build record is missing or out of date.
-    public internal(set) var gateNotice: String?
-    public let outcome: Outcome
+    public internal(set) var outcome: Outcome
     /// For a violated claim made once for each id, the id whose promise fails: `ann` in `everyoneEats[ann]`.
     public internal(set) var violatedId: String?
     /// Every checked claim by its Swift name, with what the search found. A member's claim is `role.name`.
-    public let claims: [String: ClaimResult]
+    public internal(set) var claims: [String: ClaimResult]
     /// The model's claims that `claims:` left out, sorted. They were not evaluated at all.
     public let claimsLeftOut: [String]
     /// The names of the model's `@Constraint` and `@ActionConstraint` declarations, which limited the search.
@@ -190,6 +196,11 @@ public struct CheckReport: Sendable, Equatable, Codable, CustomStringConvertible
     public internal(set) var swappedSearches: [SwappedSearch]?
     /// Why the check searched without swaps although the compiler proved some values interchangeable.
     public internal(set) var swapsUnavailable: String?
+    /// For a check whose VIEW values were compared by 64-bit fingerprints: the chance that two of the
+    /// `distinctStates` stored fingerprints are equal, assuming uniform independent hashes. A collision merges two
+    /// different VIEW values, so the result is probabilistic. Nil when the check compared VIEW values exactly or
+    /// had no VIEW.
+    public internal(set) var viewFingerprintCollisionOdds: Double?
     /// The transitions between them that the search kept. Nil when the check crashed.
     public let transitions: Int?
     /// The highest breadth-first level the search reached: 1 when only starting states were reached. Nil when the
@@ -197,9 +208,18 @@ public struct CheckReport: Sendable, Equatable, Codable, CustomStringConvertible
     public let depth: Int?
     /// The steps to the finding, for every outcome but `.held`, `.stateLimitReached` and `.undetermined`. Nil when
     /// the checker has no trace for the finding.
-    public let trace: Trace?
+    public internal(set) var trace: Trace?
     /// For each `@Reachable` claim the search reached, the steps to a state where it is true.
     public let witnesses: [String: Trace]
+    /// For a model with an input whose every run stops: the most inside steps one run takes, after an input or at
+    /// the start. Nil when the model takes no input, or when the check did not get that far.
+    public internal(set) var longestRun: Int?
+    /// Why the built-in claim "every input leads to idle" was not judged, when it was not: a model with no input has
+    /// no `send` to hang, so the claim leaves it alone, and its outcome says nothing about whether its runs stop.
+    public internal(set) var idleNotJudged: String?
+    /// Why some temporal claims are `undetermined` rather than `held`, when the check left them unjudged: their
+    /// fairness rests on a service reply that changes something, which a service does not promise.
+    public internal(set) var claimsNotJudged: String?
     /// The bound the check put on each of the model's dictionary members, by name, `["devices": 3]`: what holds,
     /// holds within them. Empty for a model without one, whose check is exhaustive.
     public let copies: [String: Int]
@@ -288,7 +308,7 @@ extension CheckReport {
     func surprise(failing: Set<String>) -> String? {
         if failing.isEmpty { return outcome == .held ? nil : "" }
         switch outcome {
-        case .crashed, .stopped, .stateLimitReached: return ""
+        case .crashed, .stopped, .stateLimitReached, .neverIdle, .runsPastGuard: return ""
         case .undetermined(let claim) where !failing.contains(claim): return ""
         default: break
         }

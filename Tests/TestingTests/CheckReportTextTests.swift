@@ -1,3 +1,4 @@
+@testable import CheckFixtures
 @testable import SwiftTLATesting
 import Testing
 
@@ -39,6 +40,22 @@ struct CheckReportTextTests {
               2. advance: value: 1 → 2
               3. advance: value: 2 → 3
             """)
+    }
+
+    @Test("a check that fingerprinted its VIEW states gives the chance that two fingerprints are equal")
+    func viewFingerprintOdds() {
+        var report = CheckReport(model: "Counter", outcome: .held, claims: ["belowThree": .held], claimsLeftOut: [],
+            constraintsApplied: [], fairnessAssumed: [], maximumStates: 1_000_000, distinctStates: 529_243,
+            transitions: 1_117_390, depth: 9, trace: nil, witnesses: [:])
+        #expect(!report.description.contains("VIEW fingerprints"))
+        report.viewFingerprintCollisionOdds = 7.6e-9
+        #expect(report.description.contains("""
+              Distinct states: 529243
+              Transitions: 1117390
+              Depth: 9
+              VIEW fingerprints: about 7.6e-09 chance that two of the 529243 states' 64-bit fingerprints are equal, \
+            which would merge two different VIEW values
+            """))
     }
 
     @Test("a crash names what was running, what Swift said and where, and has no counts")
