@@ -1,4 +1,4 @@
-@testable import SwiftTLA
+@_spi(Checking) @testable import SwiftTLA
 import Testing
 
 /// A model with members is a member of another model, to any depth. An owned member's output crosses the walls of the

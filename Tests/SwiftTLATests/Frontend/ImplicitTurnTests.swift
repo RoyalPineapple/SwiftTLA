@@ -3,7 +3,7 @@ import SwiftParser
 import SwiftSyntax
 import enum SwiftTLAGateCore.Gate
 import Testing
-@testable import SwiftTLA
+@_spi(Checking) @testable import SwiftTLA
 
 struct ImplicitTurnTests {
     @Test func aBranchAndHelperCommitOneAnswerWithoutIntermediatePositions() throws {

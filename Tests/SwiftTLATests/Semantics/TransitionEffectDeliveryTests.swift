@@ -1,5 +1,5 @@
 import Foundation
-import SwiftTLA
+@_spi(Checking) import SwiftTLA
 import SwiftTLAGateCore
 @testable import UpstreamParity
 import Testing

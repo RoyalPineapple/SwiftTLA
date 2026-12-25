@@ -1,4 +1,4 @@
-@testable import SwiftTLA
+@_spi(Checking) @testable import SwiftTLA
 import Testing
 
 @Suite("A member's turn that asserts runs in place, and a false assertion stops the program")

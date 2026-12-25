@@ -1,5 +1,5 @@
 @testable import CheckFixtures
-@testable import SwiftTLA
+@_spi(Checking) @testable import SwiftTLA
 import Testing
 
 /// The native checker counts a fair step as progress when the system's snapshot changes; the export counts it when a
