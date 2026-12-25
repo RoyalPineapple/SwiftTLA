@@ -214,8 +214,8 @@ struct SequentialRunToCompletionTests {
         #expect(runStep("write", in: report) == .authoredInPlace)
     }
 
-    @Test("a step that refuses after it writes runs on a copy, and the run keeps the state before it")
-    func keepsStateBeforeLateRefusal() throws {
+    @Test("a step that says no before it writes runs in place, and the run keeps the state before it")
+    func keepsStateBeforeARefusal() throws {
         var machine = try SequentialLateRefusal.Machine.makeMachine()
         var stepped = machine
         try stepped.step(.prepare)
@@ -228,7 +228,7 @@ struct SequentialRunToCompletionTests {
 
         let report = try compiledFixture(SequentialLateRefusal.self, in: fixtures).executionReport
         #expect(runStep("prepare", in: report) == .authoredInPlace)
-        #expect(runStep("stall", in: report) == .send)
+        #expect(runStep("stall", in: report) == .authoredInPlace)
     }
 
     @Test("renamed process steps retain their dispatch and continuation in the run")
@@ -236,7 +236,7 @@ struct SequentialRunToCompletionTests {
         let report = try compiledFixture(SequentialRenamedSteps.self, in: fixtures).executionReport
         #expect(report.runToCompletion == .available)
         #expect(runStep("SeedValue", in: report) == .authoredInPlace)
-        #expect(runStep("DeliverValue", in: report) == .send)
+        #expect(runStep("DeliverValue", in: report) == .authoredInPlace)
         #expect(runStep("CloseValue", in: report) == .authoredInPlace)
 
         let start = try SequentialRenamedSteps.Machine.makeMachine()

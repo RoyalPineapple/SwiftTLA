@@ -1,0 +1,31 @@
+import SwiftTLACheckedModel
+
+/// What a helper does that matters when calls move: the fields it reads and whether it can stop
+/// the program, through the helpers it calls too.
+struct HelperFacts {
+    let reads: Set<Int>
+    let canTrap: Bool
+    let asksEnabledness: Bool
+
+    /// The facts of every helper of a model, each closed over the helpers it calls.
+    /// A helper the gate refused (`nil`) reads nothing and is taken to trap.
+    static func of(_ helpers: [Model.Helper?]) -> [HelperFacts] {
+        helpers.indices.map { start in
+            var reads: Set<Int> = [], canTrap = false, asksEnabledness = false
+            var seen: Set<Int> = [], pending = [start]
+            while let next = pending.popLast() {
+                guard seen.insert(next).inserted, helpers.indices.contains(next) else { continue }
+                guard let value = helpers[next]?.value else {
+                    canTrap = true
+                    asksEnabledness = true
+                    continue
+                }
+                reads.formUnion(value.readFields)
+                asksEnabledness = asksEnabledness || !value.queriedActions.isEmpty
+                canTrap = canTrap || value.canTrapItself || value.calledHelpers.contains(next)
+                pending += value.calledHelpers
+            }
+            return HelperFacts(reads: reads, canTrap: canTrap, asksEnabledness: asksEnabledness)
+        }
+    }
+}

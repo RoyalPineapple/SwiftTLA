@@ -63,12 +63,14 @@ package enum ModelSourceCompiler {
         _ declaration: some DeclGroupSyntax, linked: LinkedDeclarations,
         armLocation: ((Syntax, Syntax) -> String?)? = nil,
         invariantLocation: ((Syntax) -> String?)? = nil,
-        checked: Gate.DeclarationResult, throwingMethods: Set<String> = []
+        checked: Gate.DeclarationResult, throwingMethods: Set<String> = [], ownPart: Bool = false
     ) throws -> ParsedModel {
         guard let structure = declaration.as(StructDeclSyntax.self) else { throw ModelMacroError.invalidHost }
         let typeName = structure.name.text
         if var model = try StructModelSyntax.read(declaration, checked: checked), let header = checked.header {
             model.throwingMethods = throwingMethods
+            // The own part is read from the struct without its members, so its header no longer says it holds them.
+            model.holdsMembers = model.holdsMembers || ownPart
             return try parsedStructModel(model, moduleName: header.name.tla ?? header.name.swift, typeParameters: header.keyParameters,
                 linked: linked, armLocation: armLocation,
                 invariantLocation: invariantLocation)
@@ -174,7 +176,7 @@ package enum ModelSourceCompiler {
         }
         let read = try parsedModel(normalized, linked: linked, armLocation: locate,
             invariantLocation: invariantLocation.map { locate in { locate(original($0)) } },
-            checked: checked, throwingMethods: throwing?.throwingMethods ?? [])
+            checked: checked, throwingMethods: throwing?.throwingMethods ?? [], ownPart: ownPart)
         let parsed = read.specification
         do {
             let compilation = try Pipeline.lower(parsed)
@@ -188,6 +190,7 @@ package enum ModelSourceCompiler {
             let program = try Pipeline.typedIR(compilation, types: resolver)
             return (try MacroCompilation(program: program,
                 surface: surface(of: read, declaration: normalized, resolver: resolver, inPlaceSteps: checked.inPlaceSteps,
+                                 stillSteps: checked.stillSteps,
                                  locate: locate, arms: armLocations(checked.processes, in: model, after: read.parsed.branchLocations,
                                      locate: armLocation))), read, compilation)
         } catch let diagnostic as CompilationDiagnostic {
@@ -257,7 +260,7 @@ package enum ModelSourceCompiler {
 
     /// The facts the generated Swift takes from the model's source, all read from the parse.
     private static func surface(
-        of read: ParsedModel, declaration: some DeclGroupSyntax, resolver: SourceTypeResolver, inPlaceSteps: Set<String>,
+        of read: ParsedModel, declaration: some DeclGroupSyntax, resolver: SourceTypeResolver, inPlaceSteps: Set<String>, stillSteps: Set<String>,
         locate: ((Syntax, Syntax) -> String?)?, arms: [Int: String]
     ) -> GeneratedSurface {
         let facts = read.parsed, metadata = read.sourceMetadata
@@ -285,6 +288,8 @@ package enum ModelSourceCompiler {
         surface.authoredStruct = authored.generatedMachineFacts
         surface.authoredStruct?.inPlaceSteps = inPlaceSteps.intersection(authored.actions.map(\.function.name.sourceIdentifierName))
         surface.authoredStruct?.quietSteps = quietMethods(of: declaration)
+        surface.authoredStruct?.stillSteps = stillSteps.intersection(
+            authored.actions.map(\.function.name.sourceIdentifierName))
         surface.constrainedConfigurationFields = Set(facts.configurationFields.filter(\.hasExplicitDomain).map(\.name))
         for field in facts.configurationFields {
             if let syntax = field.annotatedType, let authored = try? resolver.authoredSwiftType(for: syntax) {

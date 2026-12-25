@@ -451,11 +451,11 @@ struct ExplorationControl {
     private func isEnabled(_ step: _EnabledStep) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch step {
         case .action(let action):
-            return SwiftTLA._authoredIsEnabled(action)
+            return SwiftTLA._authoredIsEnabled(action, in: self)
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning, SwiftTLA._HeldFields {
         public typealias State = ExplorationControl.State
         public typealias Action = ExplorationControl.Action
         public typealias Configuration = ExplorationControl.Configuration
@@ -710,6 +710,20 @@ struct ExplorationControl {
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), snapshot.state.phase, ExplorationControl.Machine._nativeFormalVisit15)
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), snapshot.state.visiting, ExplorationControl.Machine._nativeFormalVisit3)
             return true
+        }
+        @_documentation(visibility: internal)
+        public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
+            _ left: ExplorationControl, _ right: ExplorationControl, into visitor: inout Visitor) throws {
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), left.discovered, right.discovered, ExplorationControl.Machine._nativeFormalVisit2)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), left.failureRecorded, right.failureRecorded, ExplorationControl.Machine._nativeFormalVisit3)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), left.head, right.head, ExplorationControl.Machine._nativeFormalVisit2)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), left.layerEnd, right.layerEnd, ExplorationControl.Machine._nativeFormalVisit2)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), left.layerStart, right.layerStart, ExplorationControl.Machine._nativeFormalVisit2)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), left.level, right.level, ExplorationControl.Machine._nativeFormalVisit2)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), left.outcome, right.outcome, ExplorationControl.Machine._nativeFormalVisit11)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.phase, right.phase, ExplorationControl.Machine._nativeFormalVisit15)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), left.visiting, right.visiting, ExplorationControl.Machine._nativeFormalVisit3)
+            try visitor.setting(left.`budget`, right.`budget`)
         }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
             ["admitInitial": .init(file: "ExplorationControl.swift", line: 75, column: 5, endLine: 78, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
@@ -1469,6 +1483,12 @@ struct ExplorationControl {
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
         }
+        /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
+        @_documentation(visibility: internal)
+        public static func _admits(_ _input: Action, on _model: ExplorationControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
+
+            return true
+        }
         public func successors(for action: Action) throws -> [Self] {
             try SwiftTLA._nativeMap(_successors(for: action)) { execution in
                 return Self(execution: execution, configuration: configuration)
@@ -2030,6 +2050,148 @@ struct ExplorationControl {
             Self(execution: Snapshot(state: State(phase: _model.phase, outcome: _model.outcome, discovered: _model.discovered, head: _model.head, layerStart: _model.layerStart, layerEnd: _model.layerEnd, level: _model.level, visiting: _model.visiting, failureRecorded: _model.failureRecorded)), configuration: configuration)
         }
         @_documentation(visibility: internal)
+        public func _heldLoaded() throws -> ExplorationControl {
+            try _systemModel()
+        }
+        @_documentation(visibility: internal)
+        public static func _heldTakeOutputs(_ _model: inout ExplorationControl) -> [Output] {
+            []
+        }
+        @_documentation(visibility: internal)
+        public static func _heldSaid(_ _model: ExplorationControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            false
+        }
+        @_documentation(visibility: internal)
+        public func _heldSame(as _other: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            _execution == _other._execution
+        }
+        @_documentation(visibility: internal)
+        public mutating func _liveRunHeld(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
+                                          deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            try SwiftTLA._runHeld(&self, input: _action, everyStep: _everyStep, committed: &_committed, deliver: _deliver)
+        }
+        @_documentation(visibility: internal)
+        public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
+            []
+        }
+        @_documentation(visibility: internal)
+        public static func _heldMachine(_ _model: ExplorationControl) -> Self {
+            Self(execution: Snapshot(state: State(phase: _model.phase, outcome: _model.outcome, discovered: _model.discovered, head: _model.head, layerStart: _model.layerStart, layerEnd: _model.layerEnd, level: _model.level, visiting: _model.visiting, failureRecorded: _model.failureRecorded)), configuration: Configuration(budget: _model.`budget`))
+        }
+        @_documentation(visibility: internal)
+        public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout ExplorationControl)
+            -> SwiftTLA.TLAValue.BooleanLiteralType {
+            false
+        }
+        @_documentation(visibility: internal)
+        public static func _heldApply(_ _input: Action, on _model: inout ExplorationControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
+            if case .admitInitial = _input {
+                try SwiftTLA._authoredStep(_model.`admitInitial`())
+                return true
+            }
+            if case .initialOverBudget = _input {
+                try SwiftTLA._authoredStep(_model.`initialOverBudget`())
+                return true
+            }
+            if case .initialViolation = _input {
+                try SwiftTLA._authoredStep(_model.`initialViolation`())
+                return true
+            }
+            if case .initialReachability = _input {
+                try SwiftTLA._authoredStep(_model.`initialReachability`())
+                return true
+            }
+            if case .initialEvaluationFailure = _input {
+                try SwiftTLA._authoredStep(_model.`initialEvaluationFailure`())
+                return true
+            }
+            if case .finishAdmission = _input {
+                try SwiftTLA._authoredStep(_model.`finishAdmission`())
+                return true
+            }
+            if case .noInitialStates = _input {
+                try SwiftTLA._authoredStep(_model.`noInitialStates`())
+                return true
+            }
+            if case .startLayer = _input {
+                try SwiftTLA._authoredStep(_model.`startLayer`())
+                return true
+            }
+            if case .takeSource = _input {
+                try SwiftTLA._authoredStep(_model.`takeSource`())
+                return true
+            }
+            if case .discoverSuccessor = _input {
+                try SwiftTLA._authoredStep(_model.`discoverSuccessor`())
+                return true
+            }
+            if case .successorOverBudget = _input {
+                try SwiftTLA._authoredStep(_model.`successorOverBudget`())
+                return true
+            }
+            if case .successorViolation = _input {
+                try SwiftTLA._authoredStep(_model.`successorViolation`())
+                return true
+            }
+            if case .successorReachability = _input {
+                try SwiftTLA._authoredStep(_model.`successorReachability`())
+                return true
+            }
+            if case .successorEvaluationFailure = _input {
+                try SwiftTLA._authoredStep(_model.`successorEvaluationFailure`())
+                return true
+            }
+            if case .recordEvaluationFailure = _input {
+                try SwiftTLA._authoredStep(_model.`recordEvaluationFailure`())
+                return true
+            }
+            if case .finishSource = _input {
+                try SwiftTLA._authoredStep(_model.`finishSource`())
+                return true
+            }
+            if case .exhaust = _input {
+                try SwiftTLA._authoredStep(_model.`exhaust`())
+                return true
+            }
+            if case .exhaustAfterFailure = _input {
+                try SwiftTLA._authoredStep(_model.`exhaustAfterFailure`())
+                return true
+            }
+            return nil
+            }
+            if let _ran {
+                return _ran
+            }
+            return _heldStep(&_model) {
+                try $0._systemSteps(for: _input)
+            }
+        }
+        @_documentation(visibility: internal)
+        public static func _heldIsQuiet(_ _model: ExplorationControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _machine = _heldMachine(_model)
+            for _turn in _heldTurns where (try? _machine._systemInsideSteps(_turn).isEmpty) == false {
+                return false
+            }
+            return true
+        }
+        private static func _heldStep(
+            _ _model: inout ExplorationControl,
+            _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
+        ) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
+                return false
+            }
+            let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
+            guard let _next = try? _step.member._systemModel() else {
+                return false
+            }
+
+            _model = _next
+            return true
+        }
+        @_documentation(visibility: internal)
         public static func _systemRequesting(_ _model: ExplorationControl, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> ExplorationControl {
             return _model
         }
@@ -2247,6 +2409,147 @@ struct ExplorationControl {
         return _all
     }
 
+    public typealias _Input = Machine.Action
+
+    public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
+
+    public typealias _Said = Never
+
+    public static var _strong: SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
+    public var _said: [_Said] {
+        get {
+            []
+        }
+        // A model without an `@Outputs` enum says nothing.
+        set {
+        }
+    }
+
+    public func _turns<_E: Error>(_ _visit: (_Turn) throws(_E) -> Void) throws(_E) {
+        for _turn in Machine._heldTurns {
+            try _visit(_turn)
+        }
+    }
+
+    public static func _sends(_ _turn: _Turn) -> SwiftTLA.LinkSlots {
+        switch _turn {
+        default:
+            SwiftTLA.LinkSlots([0])
+        }
+    }
+
+    public static func _sends(_ _input: _Input) -> SwiftTLA.LinkSlots {
+        if case .`admitInitial` = _input {
+            return SwiftTLA.LinkSlots([0])
+        }
+        if case .`initialOverBudget` = _input {
+            return SwiftTLA.LinkSlots([0])
+        }
+        if case .`initialViolation` = _input {
+            return SwiftTLA.LinkSlots([0])
+        }
+        if case .`initialReachability` = _input {
+            return SwiftTLA.LinkSlots([0])
+        }
+        if case .`initialEvaluationFailure` = _input {
+            return SwiftTLA.LinkSlots([0])
+        }
+        if case .`finishAdmission` = _input {
+            return SwiftTLA.LinkSlots([0])
+        }
+        if case .`noInitialStates` = _input {
+            return SwiftTLA.LinkSlots([0])
+        }
+        if case .`startLayer` = _input {
+            return SwiftTLA.LinkSlots([0])
+        }
+        if case .`takeSource` = _input {
+            return SwiftTLA.LinkSlots([0])
+        }
+        if case .`discoverSuccessor` = _input {
+            return SwiftTLA.LinkSlots([0])
+        }
+        if case .`successorOverBudget` = _input {
+            return SwiftTLA.LinkSlots([0])
+        }
+        if case .`successorViolation` = _input {
+            return SwiftTLA.LinkSlots([0])
+        }
+        if case .`successorReachability` = _input {
+            return SwiftTLA.LinkSlots([0])
+        }
+        if case .`successorEvaluationFailure` = _input {
+            return SwiftTLA.LinkSlots([0])
+        }
+        if case .`recordEvaluationFailure` = _input {
+            return SwiftTLA.LinkSlots([0])
+        }
+        if case .`finishSource` = _input {
+            return SwiftTLA.LinkSlots([0])
+        }
+        if case .`exhaust` = _input {
+            return SwiftTLA.LinkSlots([0])
+        }
+        if case .`exhaustAfterFailure` = _input {
+            return SwiftTLA.LinkSlots([0])
+        }
+        return SwiftTLA.LinkSlots([0])
+    }
+
+    public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType {
+    }
+
+    public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        Machine._heldTake(_turn, on: &self)
+    }
+
+    public mutating func _apply(_ _input: _Input) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        Machine._heldApply(_input, on: &self)
+    }
+
+    public var _linkedKey: Swift.AnyHashable {
+        Swift.AnyHashable(SwiftTLA._HeldKey<Machine>(self))
+    }
+
+    public var _linkedFormal: SwiftTLA.TLAValue {
+        SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Machine.self, self))
+    }
+
+    public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable {
+        Swift.AnyHashable(_input)
+    }
+
+    public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
+        SwiftTLA._LinkedFormal.message(try? Machine._systemFormalCall(for: _input))
+    }
+
+    public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
+        (try? Machine._systemFormalCall(for: _input).name) ?? "\(_input)"
+    }
+
+    public static func _linkedName(_ _turn: _Turn) -> SwiftTLA.TLAValue.StringLiteralType {
+        switch _turn {
+        default:
+            "\(_turn)"
+        }
+    }
+
+    public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
+    }
+
+    public static func _linkedInput(_ _action: Machine.Action) -> _Input {
+        _action
+    }
+
+    public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
+    }
+
+    public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
+    }
+
     static func _swiftTLAProject<_Source, _Result, _Storage>(
         _ _carry: (_Source) -> _Storage, budget _field0: (()) throws -> Int, phase _field1: @escaping (_Source) throws -> Phase, outcome _field2: @escaping (_Source) throws -> Outcome, discovered _field3: @escaping (_Source) throws -> Int, head _field4: @escaping (_Source) throws -> Int, layerStart _field5: @escaping (_Source) throws -> Int, layerEnd _field6: @escaping (_Source) throws -> Int, level _field7: @escaping (_Source) throws -> Int, visiting _field8: @escaping (_Source) throws -> Bool, failureRecorded _field9: @escaping (_Source) throws -> Bool,
         _ check: ([Machine], (_Source) throws -> Machine) throws -> _Result
@@ -2266,7 +2569,7 @@ struct ExplorationControl {
         #else
         let _build = "release"
         #endif
-        return ("c2ab2f1e614c0af2ca5710f68913ec2040333dd87a32834c4cd18bc176ddd463", _build, [])
+        return ("29abc27f857201ad2695941a71a3aa7a12681b989fc5c986acc58c37244932bd", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -2295,81 +2598,6 @@ struct ExplorationControl {
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
         ("ExplorationControl", "22065560f638a29")
-    }
-
-    func _swiftTLAChecks_admitInitial() throws {
-        try SwiftTLA._when(phase == .admitting && Self.hasRoom(discovered: discovered, budget: budget), "phase == .admitting && Self.hasRoom(discovered: discovered, budget: budget) does not hold")
-    }
-
-    func _swiftTLAChecks_initialOverBudget() throws {
-        try SwiftTLA._when(phase == .admitting && discovered == budget, "phase == .admitting && discovered == budget does not hold")
-    }
-
-    func _swiftTLAChecks_initialViolation() throws {
-        try SwiftTLA._when(phase == .admitting, "phase == .admitting does not hold")
-    }
-
-    func _swiftTLAChecks_initialReachability() throws {
-        try SwiftTLA._when(phase == .admitting, "phase == .admitting does not hold")
-    }
-
-    func _swiftTLAChecks_initialEvaluationFailure() throws {
-        try SwiftTLA._when(phase == .admitting, "phase == .admitting does not hold")
-    }
-
-    func _swiftTLAChecks_finishAdmission() throws {
-        try SwiftTLA._when(phase == .admitting && discovered > 0, "phase == .admitting && discovered > 0 does not hold")
-    }
-
-    func _swiftTLAChecks_noInitialStates() throws {
-        try SwiftTLA._when(phase == .admitting && discovered == 0, "phase == .admitting && discovered == 0 does not hold")
-    }
-
-    func _swiftTLAChecks_startLayer() throws {
-        try SwiftTLA._when(phase == .expanding && !visiting
-                && head == layerEnd && head < discovered, "phase == .expanding && !visiting && head == layerEnd && head < discovered does not hold")
-    }
-
-    func _swiftTLAChecks_takeSource() throws {
-        try SwiftTLA._when(phase == .expanding && !visiting && head < layerEnd, "phase == .expanding && !visiting && head < layerEnd does not hold")
-    }
-
-    func _swiftTLAChecks_discoverSuccessor() throws {
-        try SwiftTLA._when(phase == .expanding && visiting && Self.hasRoom(discovered: discovered, budget: budget), "phase == .expanding && visiting && Self.hasRoom(discovered: discovered, budget: budget) does not hold")
-    }
-
-    func _swiftTLAChecks_successorOverBudget() throws {
-        try SwiftTLA._when(phase == .expanding && visiting && discovered == budget, "phase == .expanding && visiting && discovered == budget does not hold")
-    }
-
-    func _swiftTLAChecks_successorViolation() throws {
-        try SwiftTLA._when(phase == .expanding && visiting, "phase == .expanding && visiting does not hold")
-    }
-
-    func _swiftTLAChecks_successorReachability() throws {
-        try SwiftTLA._when(phase == .expanding && visiting, "phase == .expanding && visiting does not hold")
-    }
-
-    func _swiftTLAChecks_successorEvaluationFailure() throws {
-        try SwiftTLA._when(phase == .expanding && visiting, "phase == .expanding && visiting does not hold")
-    }
-
-    func _swiftTLAChecks_recordEvaluationFailure() throws {
-        try SwiftTLA._when(phase != .done && !failureRecorded, "phase != .done && !failureRecorded does not hold")
-    }
-
-    func _swiftTLAChecks_finishSource() throws {
-        try SwiftTLA._when(phase == .expanding && visiting, "phase == .expanding && visiting does not hold")
-    }
-
-    func _swiftTLAChecks_exhaust() throws {
-        try SwiftTLA._when(phase == .expanding && !visiting && head == discovered
-                && !failureRecorded, "phase == .expanding && !visiting && head == discovered && !failureRecorded does not hold")
-    }
-
-    func _swiftTLAChecks_exhaustAfterFailure() throws {
-        try SwiftTLA._when(phase == .expanding && !visiting
-                && head == discovered && failureRecorded, "phase == .expanding && !visiting && head == discovered && failureRecorded does not hold")
     }
 }
 
@@ -2401,4 +2629,7 @@ extension ExplorationControl {
         self.`failureRecorded` = _swiftTLAState.`failureRecorded`
         self.`budget` = _swiftTLAConfiguration.`budget`
     }
+}
+
+extension ExplorationControl: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }

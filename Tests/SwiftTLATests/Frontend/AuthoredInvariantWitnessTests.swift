@@ -2,7 +2,7 @@ import SwiftSyntax
 import SwiftTLAExport
 import enum SwiftTLAGateCore.Gate
 import Foundation
-@testable import SwiftTLA
+@_spi(Checking) @testable import SwiftTLA
 import SwiftTLAMacros
 @testable import SwiftTLACompiler
 import Testing

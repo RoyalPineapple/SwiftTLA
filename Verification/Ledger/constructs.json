@@ -3014,7 +3014,7 @@
         "entryRule": "Assumptions restrict configuration; state constraints limit graph admission, not public send. A check can probe an excluded invariant failure.",
         "sources": [
           "Sources/Compiler/Frontend/ModelParser+StructModel.swift#registerCheckingProperty",
-          "Sources/SwiftTLA/Checker/MachineSimulation.swift#constraints"
+          "Sources/SwiftTLA/Checker/MachineValidation.swift#constraintHolds"
         ],
         "relatedConstructs": [
           "I2",

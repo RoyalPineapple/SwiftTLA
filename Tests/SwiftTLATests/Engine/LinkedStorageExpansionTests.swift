@@ -40,7 +40,7 @@ struct LinkedStorageExpansionTests {
     @Test("An escaped member name gives plain storage, accessor and role names", arguments: [
         ("@Linked var `class` = Chime()", ["private var _class: SwiftTLA.LinkedDoor<Chime>",
             "var $class: SwiftTLA.LinkedDoor<Chime> { _class }"], "_class = SwiftTLA.LinkedDoor(initialValue, role: \"class\")"),
-        ("@Owned private(set) var `class` = Bell()", ["private var _class: Bell"], "_swiftTLATakeOutputs_class(since: _start)")
+        ("@Owned private(set) var `class` = Bell()", ["private var _class: Bell"], "_swiftTLATakeOutputs_class()")
     ])
     func escapedMemberName(source: String, peers: [String], accessor: String) throws {
         let variable = try #require(Parser.parse(source: source).statements.first?.item.as(VariableDeclSyntax.self))
@@ -218,7 +218,7 @@ extension LinkedStorageExpansionTests {
         let enums = owner.memberBlock.members.compactMap { $0.decl.as(EnumDeclSyntax.self) }
         let specification = try #require(enums.first { $0.name.text == "_SwiftTLASystem" })
         let functions = specification.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }
-        for name in ["perform", "movedChecks"] {
+        for name in ["perform"] {
             let function = try #require(functions.first { $0.name.text == name })
             let labels = function.body?.tokens(viewMode: .sourceAccurate).filter { $0.tokenKind == .keyword(.default) } ?? []
             #expect(!labels.isEmpty || function.trimmedDescription.contains("appendOfJournal"),

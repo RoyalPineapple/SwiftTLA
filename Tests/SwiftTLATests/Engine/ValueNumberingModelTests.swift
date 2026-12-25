@@ -1,6 +1,6 @@
 import Foundation
 import SwiftTLAExport
-@testable import SwiftTLA
+@_spi(Checking) @testable import SwiftTLA
 @testable import SwiftTLACompiler
 import Testing
 

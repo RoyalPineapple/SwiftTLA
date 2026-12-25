@@ -138,6 +138,30 @@ change, and run it again: the committed machines always build the compiler as
 long as the runtime API they call exists. Change that API in two steps: add the
 new API and regenerate, then remove the old one.
 
+## Linked models on actors
+
+`Sources/SwiftTLA/Runtime/Links` runs linked models each on an actor of its
+own. A step that sends holds its system's publishing lock from its room check
+until it has put every message, so other actors see the step whole, as the
+check does. So every sender into a mailbox must be of the mailbox's system: a
+mailbox is made in one `LinkSystem`, and `LinkedActor.connect` stops on a
+mailbox of another system.
+
+A model's turns are those of its value now (`_LinkedModel._turns`): a holder
+of copies has turns for each copy it holds. The actor asks again before each
+pass and after each step, and keeps round robin by the value of the turn that
+ran last, so `SystemScheduling.roundRobinStep` still decides the order. When
+the turns did not change, asking costs a compare.
+
+Known limit: the publishing lock is not fair (an unfair lock on Apple
+platforms, `Mutex` elsewhere). An actor whose steps send in a loop can take
+the lock again and again, while another actor's one sending step waits. The
+check, under weak fairness, says that step runs. The runtime only promises it
+runs before the step budget stops the system with `stillRunning`. A probe on
+Linux (a self-ticking sender beside one that sends once) never hit the budget
+in 600 runs. Apple platforms are not measured. A fair lock would fix it, at a
+cost on every sending step.
+
 ## Backstop
 
 `Verification/Ledger/constructs.json` lists the language constructs and the

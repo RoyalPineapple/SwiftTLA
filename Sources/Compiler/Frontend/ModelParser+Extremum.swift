@@ -42,6 +42,30 @@ extension ParserSession {
         return .choose(members(index: 2), chosen, .forAll(members(index: 3), other, ordered))
     }
 
+    /// `min(a, b)`, `max(a, b)` and `abs(a)` on Ints, the standard functions the gate's subset reads. Each reads as the
+    /// IF the same Swift would be written as (`IF a <= b THEN a ELSE b` for `min`), so the export needs no operator of
+    /// its own. The gate refuses a model that declares a function of one of these names, so the call is Swift's.
+    ///
+    /// nil tries the next form; `.some(nil)` refuses the expression.
+    func decodeStandardIntFunction(_ expression: ExprSyntax, scope: TypedFacadeScope) -> StateExpr?? {
+        guard let call = unparenthesized(expression).as(FunctionCallExprSyntax.self),
+              let reference = call.calledExpression.as(DeclReferenceExprSyntax.self), scope.operatorParameter(for: reference) == nil,
+              case let name = reference.baseName.text, ["min", "max", "abs"].contains(name),
+              call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty,
+              call.arguments.allSatisfy({ $0.label == nil }), call.arguments.count == (name == "abs" ? 1 : 2)
+        else { return .none }
+        var values: [StateExpr] = []
+        for argument in call.arguments {
+            guard let value = decodeTypedFacadeValue(argument.expression, scope: scope, expectedType: .int) else { return .some(nil) }
+            values.append(value)
+        }
+        switch name {
+        case "min": return .ifThenElse(.lessOrEqual(values[0], values[1]), values[0], values[1])
+        case "max": return .ifThenElse(.greaterOrEqual(values[0], values[1]), values[0], values[1])
+        default: return .ifThenElse(.lessThan(values[0], .value(.int(0))), .negate(values[0]), values[0])
+        }
+    }
+
     /// `xs.min()!` or `xs.max()!`: the receiver, the call and the member's name, read from the syntax alone.
     func extremumCall(_ expression: ExprSyntax) -> (receiver: ExprSyntax, call: FunctionCallExprSyntax, name: String)? {
         guard decodesHelperBody, let unwrap = unparenthesized(expression).as(ForceUnwrapExprSyntax.self),

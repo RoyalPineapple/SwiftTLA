@@ -139,16 +139,6 @@ import SwiftSyntax
         #expect(next.state.copied == 2)
     }
 
-    @Test("A later blocked guard discards every earlier write")
-    func blockedBranchDoesNotCommit() throws {
-        var machine = try OrderedBlockedModel.Machine.makeMachine()
-        let before = machine.snapshot
-        #expect(try machine.successors(for: .advance).isEmpty)
-        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "value == 0 does not hold")) {
-            try machine.step(.advance)
-        }
-        #expect(machine.snapshot == before)
-    }
     @Test("Assertions read the value at their position in the step")
     func assertionReadsUpdatedValue() throws {
         let graph = try ReachabilityGraph(

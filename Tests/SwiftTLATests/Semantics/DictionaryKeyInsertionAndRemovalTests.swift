@@ -2,7 +2,7 @@ import Testing
 import SwiftSyntax
 import SwiftTLAExport
 import SwiftTLACompilerSupport
-@testable import SwiftTLA
+@_spi(Checking) @testable import SwiftTLA
 @testable import SwiftTLACompiler
 
 private let fixtures = "DictionaryKeyInsertionAndRemovalFixtures.swift"

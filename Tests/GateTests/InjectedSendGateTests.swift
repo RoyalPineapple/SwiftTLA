@@ -45,10 +45,10 @@ struct InjectedSendGateTests {
         let action = try #require(model.actions.first { $0.name.swift == "request" })
         let inbox = try #require(model.fields.firstIndex { $0.name.swift == "$service.inbox" })
         guard case .array(.enumeration(let inputs)) = model.fields[inbox].type,
-              case .when = action.body.last,
-              case .branch(let test, let yes, let no, _) = action.body.dropLast().last,
+              case .when = action.body.first,
+              case .branch(let test, let yes, let no, _) = action.body.last,
               case .local(let local, let value, _) = yes.first else {
-            Issue.record("Expected the sending branch and its bound payload before the inbox capacity check")
+            Issue.record("Expected the inbox room check before the sending branch and its bound payload")
             return
         }
         #expect(test.type == .bool)

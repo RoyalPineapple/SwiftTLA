@@ -1,5 +1,5 @@
 import Testing
-@testable import SwiftTLA
+@_spi(Checking) @testable import SwiftTLA
 
 /// A model written as one Swift struct means what the authored-State form means: stored `var`s are the state,
 /// `let`s without a value the configuration, `@Action` methods the steps, `@Invariant` properties the invariants.

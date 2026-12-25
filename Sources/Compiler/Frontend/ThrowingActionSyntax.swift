@@ -104,7 +104,8 @@ struct ThrowingActionSyntax<Declaration: DeclGroupSyntax> {
             let isActionConstraint = node.attributes.contains {
                 $0.as(AttributeSyntax.self).flatMap(SourceDeclarationTypes.attributeName) == "ActionConstraint"
             }
-            guard !isActionConstraint, var effects = function.signature.effectSpecifiers, let thrown = effects.throwsClause, thrown.type == nil,
+            guard !isActionConstraint, var effects = function.signature.effectSpecifiers, let thrown = effects.throwsClause,
+                  SourceDeclarationTypes.throwsRefusal(thrown),
                   thrown.throwsSpecifier.tokenKind == .keyword(.throws) else { return DeclSyntax(function) }
             throwing.insert(node.name.text)
             let space = Self.blank(thrown.description)

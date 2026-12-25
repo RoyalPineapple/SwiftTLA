@@ -80,22 +80,6 @@ final class _AuthoredEffectLog: Sendable {
     }
 }
 
-// A live step already has an effect log. Return through it before looking for a checker scope.
-/// Where the log stands before a call into an `@Owned` member: the member's outputs are the requests after it.
-@_documentation(visibility: internal)
-public func _ownedOutputsStart() -> Int {
-    if let log = _AuthoredEffectLog.current { return log.count }
-    return ObservedOutputs.current?.log.count ?? 0
-}
-
-/// The outputs the `@Owned` member marked `requester` made since `start`, taken out of the step's requests: the model's
-/// `@Outputs` method takes them right after the call into the member returns.
-@_documentation(visibility: internal)
-public func _takeOwnedOutputs(since start: Int, requester: Int) -> [TransitionEffectObservation] {
-    if let log = _AuthoredEffectLog.current { return log.take(since: start, requester: requester) }
-    return ObservedOutputs.current?.take(since: start, requester: requester) ?? []
-}
-
 /// An `@Outputs` method of an owned member threw: the step fails with the error once the author's method returns. The
 /// method runs inside the member property's accessor, which cannot throw.
 @_documentation(visibility: internal)
@@ -121,17 +105,21 @@ public func _recordAuthoredEffect(_ request: TransitionEffectObservation, reques
     return arriving.count == 1 && arriving[0] == request
 }
 
-/// `_forEachAuthoredSuccessor` for a model with effects: `visit` also gets the requests of the run that left the state.
+/// `_forEachAuthoredSuccessor` for a model with outputs: `visit` also gets what the run said, which `said` takes from
+/// the model, after the requests it sent through doors.
 @_documentation(visibility: internal)
 public func _forEachAuthoredSuccessor<Model>(
-    of model: Model, _ body: (inout Model) throws -> Void, effects visit: (Model, [TransitionEffectObservation]) throws -> Void
+    of model: Model, _ body: (inout Model) throws -> Void, said: (inout Model) -> [TransitionEffectObservation],
+    effects visit: (Model, [TransitionEffectObservation]) throws -> Void
 ) throws {
-    try _forEachAuthoredSuccessor(of: model, body, requests: { try visit($0, $1.map(\.output)) })
+    try _forEachAuthoredSuccessor(of: model, body, said: said, requests: { try visit($0, $1.map(\.output)) })
 }
 
-/// `_forEachAuthoredSuccessor` that gives `visit` each request of the run with the model that made it.
+/// `_forEachAuthoredSuccessor` that gives `visit` each request of the run with the model that made it. What the model
+/// itself said (`said`) is the model's own, requester 0.
 func _forEachAuthoredSuccessor<Model>(
-    of model: Model, _ body: (inout Model) throws -> Void, requests visit: (Model, [_AuthoredRequest]) throws -> Void
+    of model: Model, _ body: (inout Model) throws -> Void, said: (inout Model) -> [TransitionEffectObservation],
+    requests visit: (Model, [_AuthoredRequest]) throws -> Void
 ) throws {
     let log = _AuthoredEffectLog()
     try forEachSuccessor(of: model, { model in
@@ -140,8 +128,44 @@ func _forEachAuthoredSuccessor<Model>(
         _ = log.takeFailure()
         try _AuthoredEffectLog.$current.withValue(log) { try body(&model) }
         if let failure = log.takeFailure() { throw failure }
-    }, { try visit($0, log.takeRequests()) })
+    }, { model in
+        var model = model
+        let own = said(&model).map { _AuthoredRequest(requester: 0, output: $0) }
+        try visit(model, log.takeRequests() + own)
+    })
 }
+
+/// A model with an `@Outputs` enum: what it says in a step is stored on it, typed, until the model holding it, or the
+/// machine, takes it.
+@_documentation(visibility: internal)
+public protocol _SaysOutputs {
+    associatedtype _Outputs: _OutputBinding
+    var _swiftTLAOutputs: _Outputs { get set }
+}
+
+/// Takes what `model` said, as the checker and the wires carry it.
+@_documentation(visibility: internal)
+@inlinable
+public func _takeSaid<Model: _SaysOutputs>(_ model: inout Model) -> [TransitionEffectObservation] {
+    guard !model._swiftTLAOutputs._said.isEmpty else { return [] }
+    defer { model._swiftTLAOutputs._said.removeAll(keepingCapacity: true) }
+    return model._swiftTLAOutputs._said.map(Model._Outputs._observation)
+}
+
+/// A model without an `@Outputs` enum says nothing. The generated code names the concrete model, so Swift picks
+/// this overload or the one above when it compiles, never at run time.
+@_documentation(visibility: internal)
+@inlinable
+public func _takeSaid<Model>(_ model: inout Model) -> [TransitionEffectObservation] { [] }
+
+/// Drops what an `@Owned` member said when its holder has no `@Outputs(of:)` method for it.
+@_documentation(visibility: internal)
+@inlinable
+public func _dropOwnedOutputs<Member>(_ member: inout Member) {}
+
+@_documentation(visibility: internal)
+@inlinable
+public func _dropOwnedOutputs<Member: _SaysOutputs>(_ member: inout Member) { member._swiftTLAOutputs._said.removeAll() }
 
 /// A false `assert` in the machine's copy of an author's step, which stops before the program would.
 struct AssertionFailure: Error {
@@ -151,6 +175,30 @@ struct AssertionFailure: Error {
 @_documentation(visibility: internal)
 public func _authoredAssertion(_ site: Int, _ condition: Bool) throws {
     if !condition { throw AssertionFailure(site: site) }
+}
+
+/// Runs `step`, the asserting copy of the turn of `method`, on the author's struct in place. A false `assert` stops the
+/// program, in every build: the turn may have written the struct already, and the check, which reports the assertion
+/// at the state the turn starts from, has no step for it. A refusal or any other error passes through.
+@_documentation(visibility: internal)
+@inlinable
+public func _assertingInPlace<Result>(_ method: String, _ step: () throws -> Result) throws -> Result {
+    do {
+        return try step()
+    } catch let error where _isAssertionFailure(error) {
+        _failAssertionInPlace(method, error)
+    }
+}
+
+/// Whether `error` is a false `assert`. It compares the error's type rather than casting it, as `_isRefusal` does: a
+/// refusal passes through here on every turn that cannot run.
+@usableFromInline
+func _isAssertionFailure(_ error: any Error) -> Bool { type(of: error) == AssertionFailure.self }
+
+@usableFromInline
+func _failAssertionInPlace(_ method: String, _ error: any Error) -> Never {
+    let site = (error as? AssertionFailure).map { " (assertion \($0.site))" } ?? ""
+    preconditionFailure("An assert in `\(method)` failed\(site).")
 }
 
 /// Whether assertion `site` holds on every way through `step` that reaches it, one way for each combination of choices.
@@ -163,7 +211,7 @@ public func _assertionHolds<Model>(_ site: Int, in model: Model, _ step: (inout 
             if failure.site == site { holds = false }
             throw Refused(reason: "An assert on this path fails")
         }
-    }, requests: { _, _ in })
+    }, said: { _ in [] }, requests: { _, _ in })
     return holds
 }
 
@@ -184,7 +232,25 @@ public func _assertionsHold<Model>(on model: Model, _ copy: (inout Model) throws
 /// What the author's struct reads to answer `isEnabled(.action(...))` while the machine runs one of its steps.
 enum _AuthoredEnabledness {
     @TaskLocal static var current: (@Sendable (Any) throws -> Bool)?
-    @TaskLocal static var next: (@Sendable () throws -> Bool)?
+    /// The answer while a step runs in place on the author's struct: asked of the struct itself, which still holds the
+    /// state the step started in, since the compiler runs a step in place only when it asks before its first write.
+    @TaskLocal static var inPlace: (@Sendable (Any, Any) throws -> Bool)?
+}
+
+/// Runs `body`, one step of the author's method on the author's struct in place, with `answer` as the answer to
+/// `isEnabled(.action(...))`: `answer` gets the action and the struct, as it stands when the step asks.
+@_documentation(visibility: internal)
+public func _withAuthoredEnablednessInPlace<Action, Model, Result>(
+    _ answer: @escaping @Sendable (Action, Model) throws -> Bool, _ body: () throws -> Result
+) rethrows -> Result {
+    try _AuthoredEnabledness.$current.withValue(nil) {
+        try _AuthoredEnabledness.$inPlace.withValue({ action, model in
+            guard let action = action as? Action, let model = model as? Model else {
+                preconditionFailure("isEnabled(_:) asked about a value that is no action of this model.")
+            }
+            return try answer(action, model)
+        }, operation: body)
+    }
 }
 
 /// Runs `body`, one step of the author's method, with `answer` as the answer to `isEnabled(.action(...))`.
@@ -201,44 +267,17 @@ public func _withAuthoredEnabledness<Action, Result>(
     }, operation: body)
 }
 
-/// Runs `body`, a claim of the author's struct, with `answer` as the answer to `isEnabled(.action(...))` and `next` as
-/// the answer to `isEnabled(.next)`: whether some action of the model can step from the claim's state.
-@_documentation(visibility: internal)
-public func _withAuthoredEnabledness<Action, Result>(
-    _ answer: @escaping @Sendable (Action) throws -> Bool, next: @escaping @Sendable () throws -> Bool,
-    _ body: () throws -> Result
-) rethrows -> Result {
-    try _AuthoredEnabledness.$next.withValue(next) {
-        try _withAuthoredEnabledness(answer, body)
-    }
-}
-
-/// `isEnabled(.next)` in the author's struct: whether some action could run from the state of the claim the machine
-/// checks. A failure stops the program, as it does in a step.
-@_documentation(visibility: internal)
-public func _authoredIsNextEnabled() -> Bool {
-    guard let answer = _AuthoredEnabledness.next else {
-        preconditionFailure("isEnabled(.next) has an answer while the generated machine checks a claim of this model.")
-    }
-    do {
-        return try answer()
-    } catch {
-        preconditionFailure("isEnabled(.next) failed: \(error)")
-    }
-}
-
 /// `isEnabled(.action(...))` in the author's struct: whether the action could run from the state the step started in.
 /// A failure stops the program, as it does in a step: an answer of false would hide it.
 @_documentation(visibility: internal)
-public func _authoredIsEnabled<Action>(_ action: Action) -> Bool {
-    guard let answer = _AuthoredEnabledness.current else {
-        preconditionFailure("isEnabled(_:) has an answer while the generated machine runs a step of this model.")
-    }
+public func _authoredIsEnabled<Action, Model>(_ action: Action, in model: Model) -> Bool {
     do {
-        return try answer(action)
+        if let answer = _AuthoredEnabledness.current { return try answer(action) }
+        if let answer = _AuthoredEnabledness.inPlace { return try answer(action, model) }
     } catch {
         preconditionFailure("isEnabled(_:) failed: \(error)")
     }
+    preconditionFailure("isEnabled(_:) has an answer while the generated machine runs a step of this model.")
 }
 
 /// The author's struct loaded once for a state, or the error that loading it threw. Generated code names it through
@@ -298,3 +337,43 @@ public func _authoredPositions<Locations: Sequence, Member: Hashable & RawRepres
 @inlinable
 @inline(__always)
 public func _authoredResult<Result>(_ result: Result) throws -> Result { result }
+
+/// The binding of a model's `outputs`: what it said in the current step, and how one output becomes a request.
+@_documentation(visibility: internal)
+public protocol _OutputBinding {
+    associatedtype Output
+    var _said: [Output] { get set }
+    static func _observation(_ output: Output) -> TransitionEffectObservation
+}
+
+/// Who watches the outputs that `@Owned` accessors hand to `@Outputs(of:)` methods: nobody while an app runs. The
+/// checker installs a watcher while it explains a trace, so that the trace names the method that took each output.
+enum _TakenOutputs {
+    @TaskLocal static var observer: (@Sendable (TransitionEffectObservation, Int) -> Void)?
+    /// How many watchers are installed now, in any task. While none is, an accessor reads no task-local value, which
+    /// costs about 200 instructions. On Apple platforms the count is behind an unfair lock (`LinkCounter`: `Atomic`
+    /// needs macOS 15). It goes with the system machine's trace explanation, its only watcher.
+    static let watchers = LinkCounter(0)
+
+    /// Runs `body` with `watch` installed.
+    static func watching<R>(_ watch: @escaping @Sendable (TransitionEffectObservation, Int) -> Void,
+                            _ body: () throws -> R) rethrows -> R {
+        _ = watchers.add(1)
+        defer { _ = watchers.add(-1) }
+        return try $observer.withValue(watch, operation: body)
+    }
+}
+
+/// An `@Owned` member's accessor hands `output`, said by the member marked `requester`, to the model's method.
+@_documentation(visibility: internal)
+@inlinable
+public func _observeTakenOutput<Binding: _OutputBinding>(_ output: Binding.Output, of _: Binding, requester: Int) {
+    if let observer = _takenOutputObserver() { observer(Binding._observation(output), requester) }
+}
+
+@usableFromInline
+func _takenOutputObserver() -> (@Sendable (TransitionEffectObservation, Int) -> Void)? {
+    // The same task counts its watcher before it reads, so a count of 0 means no watcher in this task.
+    guard _TakenOutputs.watchers.load() > 0 else { return nil }
+    return _TakenOutputs.observer
+}
