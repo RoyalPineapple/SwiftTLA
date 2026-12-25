@@ -1520,9 +1520,13 @@ struct ModelReader {
             while !deliveryNames.insert(label).inserted { label += "_" }
             return label
         }
+        // Each receive step's chain of message branches, by its index: one branch for each of the member's actions
+        // but the last, which is the chain's final else.
+        var receiveChains: [Int: Int] = [:]
         for (held, queue, index, takeIndex) in ownTakes {
             do throws(Refusal) {
                 guard let queues = held.queues else { continue }
+                if queue == queues.inbox { receiveChains[index] = max(0, held.member.authored - 1) }
                 let step = try queue == queues.inbox ? receive(held, queues, queue) : answer(held, queue)
                 let action = try held.addressed(step)
                 actions[index] = action
@@ -1720,37 +1724,59 @@ struct ModelReader {
                         return try .apply(.or, [empty, fits], at: at)
                     }
                 }
-                admitted = try actions.map { (action: Model.Action) throws(Refusal) -> Model.Action in
+                admitted = try actions.indices.map { (index: Int) throws(Refusal) -> Model.Action in
+                    let action = actions[index]
                     let changed = Stmt.assigned(in: action.body)
-                    let most = Stmt.mostMessages(in: action.body)
                     let taken = Stmt.takes(in: action.body)
+                    // The room `body` needs on each queue it may add to, before it runs.
+                    func roomWaits(for body: [Stmt]) throws(Refusal) -> [Stmt] {
+                        let most = Stmt.mostMessages(in: body)
+                        var waits: [Stmt] = []
+                        for (field, path, room, _) in rooms where changed.contains(field) {
+                            let list = try queue(field, path)
+                            guard case .array = list.type else { continue }
+                            let destination = MessageDestination.queue(field, path: path)
+                            guard let adding = most[destination], adding > 0 else { continue }
+                            let check = try roomFirst(list, most: adding, taken: taken[destination] ?? 0, capacity: room)
+                            waits.append(.when(check, at))
+                            // Only an empty queue takes more than its room, and `NoQueueOverfill` then fails.
+                            if adding > room, path.isEmpty {
+                                let link = fields[field.index].name.swift
+                                warnings.append(Refusal(message: "`\(action.name.swift)` can add \(adding) messages to `\(link)`, "
+                                    + "which holds \(room): it runs only when `\(link)` is empty, and then overfills it.",
+                                    span: action.span))
+                            }
+                        }
+                        return waits
+                    }
+                    // A receive step runs the action its message names, and the app reserves room for that action's
+                    // sends alone: each message branch waits for its own room, after the message is taken.
+                    func branchWaits(_ chain: [Stmt], depth: Int) throws(Refusal) -> [Stmt] {
+                        guard depth > 0, chain.count == 1, case .branch(let test, let yes, let no, let span) = chain[0] else {
+                            return try roomWaits(for: chain) + chain
+                        }
+                        return [.branch(test, then: try roomWaits(for: yes) + yes,
+                                        else: try branchWaits(no, depth: depth - 1), span)]
+                    }
+                    var body = action.body
                     var waits: [Stmt] = []
+                    if let depth = receiveChains[index], depth > 0, let chain = body.indices.last {
+                        body = Array(body[..<chain]) + (try branchWaits([body[chain]], depth: depth))
+                    } else {
+                        waits = try roomWaits(for: body)
+                    }
                     var before: [Stmt] = []
                     var checks: [Stmt] = []
                     for (field, path, room, _) in rooms where changed.contains(field) {
                         let list = try queue(field, path)
-                        if case .array = list.type {
-                            let destination = MessageDestination.queue(field, path: path)
-                            if let adding = most[destination], adding > 0 {
-                                let check = try roomFirst(list, most: adding, taken: taken[destination] ?? 0, capacity: room)
-                                waits.append(.when(check, at))
-                                // Only an empty queue takes more than its room, and `NoQueueOverfill` then fails.
-                                if adding > room, path.isEmpty {
-                                    let link = fields[field.index].name.swift
-                                    warnings.append(Refusal(message: "`\(action.name.swift)` can add \(adding) messages to `\(link)`, "
-                                        + "which holds \(room): it runs only when `\(link)` is empty, and then overfills it.",
-                                        span: action.span))
-                                }
-                            }
-                            continue
-                        }
+                        if case .array = list.type { continue }
                         let id = scope.bind("\(fields[field.index].name.tla ?? fields[field.index].name.swift)_before", list.type, at: at)
                         before.append(.local(id, list, at))
                         let previous = Expr.local(id, list.type, at: at)
                         checks.append(.when(try checkRoom(list, previous: previous, capacity: room), at))
                     }
                     return .init(name: action.name, parameters: action.parameters, fairness: action.fairness,
-                        body: waits + before + action.body + checks, span: action.span,
+                        body: waits + before + body + checks, span: action.span,
                         fairnessProjection: action.fairnessProjection, result: action.result)
                 }
                 // The members' queues are held by their own carried claims.

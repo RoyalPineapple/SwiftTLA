@@ -11,13 +11,20 @@ import Testing
 struct LinkedCopiesTLCTests {
     static let cases = CompositionShapeTLCTests.tests.appendingPathComponent("Fixtures/LinkedCopies")
 
-    @Test(arguments: ["T_LC_Reopen"])
+    /// T_LC_Uneven's source is compiled with the shapes (Tests/CompositionShapeTests/UnevenSends.swift); its graph is held
+    /// here with the others.
+    static func source(_ name: String) -> URL {
+        name == "T_LC_Uneven" ? CompositionShapeTLCTests.tests.appendingPathComponent("CompositionShapeTests/UnevenSends.swift")
+            : cases.appendingPathComponent(name + ".swift")
+    }
+
+    @Test(arguments: ["T_LC_Reopen", "T_LC_Uneven"])
     func tlcGraphIsTheHeldGraph(_ name: String) throws {
         func read(_ url: URL) throws -> (file: String, source: String) {
             (url.path, try String(contentsOf: url, encoding: .utf8))
         }
         let sources = [
-            try read(Self.cases.appendingPathComponent(name + ".swift")),
+            try read(Self.source(name)),
             try read(CompositionShapeTLCTests.shapes.appendingPathComponent("M_NNN.swift")),
             try read(CompositionShapeTLCTests.shapes.appendingPathComponent("Common.swift")),
         ]
@@ -33,6 +40,6 @@ struct LinkedCopiesTLCTests {
         let expected = Set(try String(contentsOf: file, encoding: .utf8).split(separator: "\n").map(String.init))
         let onlyTLC = found.subtracting(expected).sorted(), onlyHeld = expected.subtracting(found).sorted()
         #expect(found == expected, "\(name): only TLC \(onlyTLC), only held \(onlyHeld)")
-        if found == expected { print("Semantic probe · linked-copies-reopen · TLC=the held graph of \(name)") }
+        if found == expected { print("Semantic probe · linked-copies-\(name == "T_LC_Uneven" ? "uneven" : "reopen") · TLC=the held graph of \(name)") }
     }
 }
