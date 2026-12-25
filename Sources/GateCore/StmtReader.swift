@@ -92,6 +92,20 @@ struct StmtReader {
         return nil
     }
 
+    /// Whether every request in `body` draws its reply from the values handed to it (`next(of: ready)`). Such a step's
+    /// replies are the handed values, as `#oneOf` of them: a fair step that makes one promises what a fair `#oneOf`
+    /// promises, and the service's own choice among them is checked where the service is (the Scheduler).
+    static func drawsEveryReplyFromArguments(_ body: [Stmt]) -> Bool {
+        body.allSatisfy { statement in
+            switch statement {
+            case .request(_?, let values?, _): if case .local = values.kind { true } else { false }
+            case .request: false
+            case .branch(_, let yes, let no, _): drawsEveryReplyFromArguments(yes) && drawsEveryReplyFromArguments(no)
+            default: true
+            }
+        }
+    }
+
     /// An output handler may call a guarded step under exactly the guard the step checks.
     /// Compare resolved fields and values, so a similarly named field of another member cannot match.
     static func sameTest(_ left: Expr, _ right: Expr) -> Bool {
@@ -129,6 +143,15 @@ struct StmtReader {
                     written.allSatisfy { !$0.starts(with: read) && !read.starts(with: $0) }
                 }
                 && tested.contains { StmtReader.sameTest($0, test) }
+        }
+
+        /// Inside `if test`, each part of `test` joined by `&&` holds until a field it reads is written.
+        mutating func entered(_ test: Expr) {
+            if case .apply(.and, let parts) = test.kind {
+                parts.forEach { entered($0) }
+            } else {
+                tested.append(test)
+            }
         }
 
         mutating func write(_ statement: Stmt) {
@@ -197,8 +220,10 @@ struct StmtReader {
                     return false
                 }) { continue }
                 if !progress.assigned { progress.tested.append(test); continue }
+                // A test an earlier one proves, on fields nothing wrote since, can never say no.
+                if progress.proves(test) { continue }
                 if progress.asked { return refusalAfterRequest(in: [.request(nil, nil, at), statement]) }
-                if !progress.proves(test) { return Refusal(message: whenAfterAssignment, span: at) }
+                return Refusal(message: whenAfterAssignment, span: at)
             case .assign, .send:
                 progress.assigned = true
                 progress.write(statement)
@@ -214,6 +239,7 @@ struct StmtReader {
             case .branch(let test, let then, let otherwise, _):
                 var inThen = progress
                 var inElse = progress
+                inThen.entered(test)
                 if let found = lateWhen(then, &inThen, knownTrue: test, inPlace: inPlace, choices: choices,
                                         allowingPicks: allowingPicks)
                     ?? lateWhen(otherwise, &inElse, inPlace: inPlace, choices: choices, allowingPicks: allowingPicks) {
@@ -230,15 +256,21 @@ struct StmtReader {
     /// The first refusal that can follow a request answered in place, on some path through `body`. The service already
     /// did what was asked, and a step that says no afterwards cannot take that back, whether it runs on a copy or not.
     static func refusalAfterRequest(in body: [Stmt]) -> Refusal? {
-        var asked = false
-        return refusalAfterRequest(body, &asked)
+        var progress = Progress()
+        return refusalAfterRequest(body, &progress)
     }
 
-    private static func refusalAfterRequest(_ body: [Stmt], _ asked: inout Bool) -> Refusal? {
+    /// `asked` is `progress.asked`: a test before the request, or the condition of a branch the request is in, proves
+    /// a later one on fields nothing wrote since, which then can never say no.
+    private static func refusalAfterRequest(_ body: [Stmt], _ progress: inout Progress) -> Refusal? {
+        var asked = progress.asked
+        defer { progress.asked = asked }
         for statement in body {
             switch statement {
             case .request: asked = true
-            case .when(_, let at) where asked:
+            case .when(let test, _) where !asked: progress.tested.append(test)
+            case .when(let test, _) where progress.proves(test): continue
+            case .when(_, let at):
                 return Refusal(message: "This can say no after a request to a service, which the service already answered. "
                     + "Make every `try #when` come before the request.", span: at)
             case .pick(_, let values, let at) where asked:
@@ -246,12 +278,16 @@ struct StmtReader {
                 if case .arrayLiteral(let members) = values.kind, !members.isEmpty { continue }
                 return Refusal(message: "Choose with `#oneOf` before the request to a service: an empty choice says no, "
                     + "and the service already answered.", span: at)
-            case .branch(_, let yes, let no, _):
-                var inYes = asked
-                var inNo = asked
+            case .branch(let test, let yes, let no, _):
+                progress.asked = asked
+                var inYes = progress
+                var inNo = progress
+                inYes.entered(test)
                 if let found = refusalAfterRequest(yes, &inYes) ?? refusalAfterRequest(no, &inNo) { return found }
-                asked = inYes || inNo
-            case .when, .pick, .assign, .send, .local, .assertion: break
+                asked = inYes.asked || inNo.asked
+                progress.written = inYes.written.union(inNo.written)
+            case .assign, .send: progress.write(statement)
+            case .pick, .local, .assertion: break
             }
         }
         return nil
@@ -506,17 +542,27 @@ struct StmtReader {
         guard request.reply != nil else {
             throw expressions.refuse(call, "This request replies with nothing: make it a statement of its own.")
         }
+        let arguments = try requestArguments(call, request, &scope)
+        let at = expressions.span(value)
+        if let source = request.repliesFromArgument {
+            // The reply is one of the values handed to the request, in the order they arrive: a check tries each. An
+            // empty argument has no reply, so the step is refused before anything is asked.
+            guard arguments.indices.contains(source), case .local(let handed, let values, _) = arguments[source],
+                  let element = values.type.element, type == nil || element == type else {
+                throw expressions.refuse(call, "The request's reply is not of the type this needs.")
+            }
+            let id = scope.bind(name, element, at: at)
+            return (arguments + [.request(id, .local(handed, values.type, at: at), at)], .local(id, element, at: at))
+        }
         guard let replies = request.replies else {
             throw expressions.refuse(call, "A check cannot list this request's replies.")
         }
-        let arguments = try requestArguments(call, request, &scope)
         var parser = Parser(replies)
         let literal = ExprSyntax.parse(from: &parser)
         let values = try expressions.read(literal, &scope, expecting: type.map(ModelType.array))
         guard let element = values.type.element, type == nil || element == type else {
             throw expressions.refuse(call, "The request's reply is not of the type this needs.")
         }
-        let at = expressions.span(value)
         let id = scope.bind(name, element, at: at)
         return (arguments + [.request(id, values, at)], .local(id, element, at: at))
     }

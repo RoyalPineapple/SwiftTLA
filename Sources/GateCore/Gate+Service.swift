@@ -60,9 +60,15 @@ extension Gate {
                 throw HeaderError(message: "Write a @Service property as `@Service var name: any Protocol`, with a protocol the "
                     + "model declares and no value: the app's gateway answers its calls.", source: variable)
             }
-            if holdsMembers {
-                throw HeaderError(message: "A model that holds members can't make service calls yet. Make the service call in "
-                    + "a model that holds no members and runs on its own actor.", source: mark)
+            // A holder's own requests answered in place run in its own steps, like its members'. One awaited by a
+            // process would need the holder's machine to wait, which it cannot yet.
+            if holdsMembers, model.memberBlock.members.lazy.compactMap({ $0.decl.as(ProtocolDeclSyntax.self) })
+                .first(where: { $0.name.text == property.requirement })?.memberBlock.members.contains(where: {
+                    $0.decl.as(FunctionDeclSyntax.self)?.signature.effectSpecifiers?.asyncSpecifier != nil
+                }) != false {
+                throw HeaderError(message: "A model that holds members can't await a service yet. Answer its requests "
+                    + "inside the step (a requirement without `async`), or await it in a model that holds no members.",
+                    source: mark)
             }
             names.insert(property.name)
             if property.fair, let declared = model.memberBlock.members.lazy.compactMap({ $0.decl.as(ProtocolDeclSyntax.self) })
@@ -146,6 +152,10 @@ extension Gate {
         /// that replies with nothing, and for a reply a check cannot list, such as `[Arrival]`: a check of the model
         /// then needs a stand-in that answers the request.
         package let replies: String?
+        /// For a reply whose type a check cannot list, such as `Int`: the parameter, counted from 0, whose collection the
+        /// reply is drawn from (`func next(of ready: [Int]) -> Int`). A check tries every member of that argument, and an
+        /// app stops when the gateway replies with a value outside it.
+        package var repliesFromArgument: Int?
         /// Each parameter's type as the protocol writes it, in order: what the step's arguments are read against.
         package var parameters: [TypeSyntax] = []
 
@@ -208,11 +218,22 @@ extension Gate {
                 case let type? where declaresFiniteEnum(type, in: model):
                     replies = try caseList(of: type, in: model, at: requirement)
                 case let type?:
-                    // A check could try such a reply only from a stand-in that answers the request, which is not built.
-                    throw HeaderError(message: "A request answered in place replies with `Bool`, nothing, or a "
-                        + "`CaseIterable` enum the model declares, so a check can try every reply. `\(type)` is none of "
-                        + "these. A reply a check cannot list needs a stand-in in the check, which is not built yet.",
-                        source: requirement)
+                    // A reply of a type a check cannot list is one of the values the request is handed: the one
+                    // parameter that is a collection of the reply's type.
+                    let sources = requirement.signature.parameterClause.parameters.indices.filter { index in
+                        collectionElement(Array(requirement.signature.parameterClause.parameters)[index].type) == type
+                    }
+                    guard sources.count == 1, let source = sources.first else {
+                        throw HeaderError(message: "A request answered in place replies with `Bool`, nothing, a "
+                            + "`CaseIterable` enum the model declares, or one of the values it is handed: a parameter "
+                            + "`[\(type)]` or `Set<\(type)>`, so a check can try every reply. `\(name)` has "
+                            + (sources.isEmpty ? "no such parameter." : "several; keep one."), source: requirement)
+                    }
+                    var drawn = InPlaceRequest(reply: reply, replies: nil)
+                    drawn.repliesFromArgument = source
+                    drawn.parameters = requirement.signature.parameterClause.parameters.map(\.type)
+                    requests[property.name, default: [:]][name] = drawn
+                    continue
                 }
                 var request = InPlaceRequest(reply: reply, replies: replies)
                 request.parameters = requirement.signature.parameterClause.parameters.map(\.type)
@@ -229,6 +250,14 @@ extension Gate {
                 source: awaited)
         }
         return requests
+    }
+
+    /// The element type of `[T]`, `Array<T>` or `Set<T>`, as written; nil for any other type.
+    private static func collectionElement(_ type: TypeSyntax) -> String? {
+        if let array = type.as(ArrayTypeSyntax.self) { return array.element.trimmedDescription }
+        guard let named = type.as(IdentifierTypeSyntax.self), ["Array", "Set"].contains(named.name.text),
+              let arguments = named.genericArgumentClause?.arguments, arguments.count == 1 else { return nil }
+        return arguments.first?.argument.trimmedDescription
     }
 
     /// Whether a request's parameter of type `type` is a value: not `inout`, and not a function the service could call.

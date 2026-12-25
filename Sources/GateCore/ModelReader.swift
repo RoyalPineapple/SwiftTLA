@@ -1911,7 +1911,8 @@ struct ModelReader {
                 // A fair action promises its step is taken. When the step asks a service, the check would also assume
                 // the service eventually answers whatever the claim needs: a reply that changes nothing is no step in
                 // TLA+, so the fair step it waits for would be the other reply.
-                if let request = StmtReader.firstRequest(in: action.body), action.fairness != .none {
+                if let request = StmtReader.firstRequest(in: action.body), action.fairness != .none,
+                   !StmtReader.drawsEveryReplyFromArguments(action.body) {
                     throw Refusal(message: "A fair action may not ask a service answered in place, for now: the check "
                         + "would assume the service eventually gives the reply the claim needs. Remove `@Fair`.",
                         span: request)
