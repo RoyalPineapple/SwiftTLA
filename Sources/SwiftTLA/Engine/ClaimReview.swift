@@ -813,9 +813,23 @@ struct ClaimReview {
             let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
             _execution = next
         }
-        /// Takes `action` as one step and nothing more: the step a check takes and a trace records. An
-        /// application sends an input with `send(_:)`, which takes the inside steps after it too.
+        /// Takes `action` as one step and nothing more. A `#oneOf` with several values takes one at random, as
+        /// `send(_:)` does; `send(_:)` also takes the inside steps after an input.
         public mutating func step(_ action: Action) throws {
+            try SwiftTLA._pickingChoices {
+                try _step(action)
+            }
+        }
+        /// Takes `action` as `step(_:)` does, with `generator` as the source of its random picks.
+        public mutating func step(_ action: Action, using generator: inout some SwiftTLA._NativeRandomNumberGenerator)
+            throws {
+            try SwiftTLA._pickingChoices(using: &generator) {
+                try _step(action)
+            }
+        }
+        /// The step a check takes and a trace records: a step with several outcomes takes the pick of the run it
+        /// is part of, and throws `ambiguousAction` in a check.
+        public mutating func _step(_ action: Action) throws {
             try _applySelected(action)
         }
         public typealias Output = OutputRequests.Declaration
@@ -835,7 +849,7 @@ struct ClaimReview {
         public func _liveInputOutcomes(_ action: Action) throws
             -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
             var next = self
-            try next.step(action)
+            try next._step(action)
             return [(machine: next, requests: Self._effectObservations(in: next._execution))]
         }
         @_documentation(visibility: internal)
@@ -1855,16 +1869,24 @@ struct ClaimReview {
         perform: { (_action: OwnAction, _model: inout Model) throws -> SwiftTLA.TLAValue.BooleanLiteralType in
             switch _action {
             case .`begin`:
-                try perform(_action, on: &_model)
+                try SwiftTLA._pickInPlace({
+                        try perform(_action, on: &_model)
+                    })
                 return true
             case .`observedGoal`:
-                try perform(_action, on: &_model)
+                try SwiftTLA._pickInPlace({
+                        try perform(_action, on: &_model)
+                    })
                 return true
             case .`safety`:
-                try perform(_action, on: &_model)
+                try SwiftTLA._pickInPlace({
+                        try perform(_action, on: &_model)
+                    })
                 return true
             case .`probed`:
-                try perform(_action, on: &_model)
+                try SwiftTLA._pickInPlace({
+                        try perform(_action, on: &_model)
+                    })
                 return true
             }
         },
@@ -1872,9 +1894,13 @@ struct ClaimReview {
             throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
             switch _box {
             case 1:
-                return try ClaimInspection.Machine._authoredTurn(_number, on: &_model.`inspection`)
+                return try SwiftTLA._pickInPlace({
+                        try ClaimInspection.Machine._authoredTurn(_number, on: &_model.`inspection`)
+                    })
             case 2:
-                return try ClaimResolution.Machine._authoredTurn(_number, on: &_model.`resolution`)
+                return try SwiftTLA._pickInPlace({
+                        try ClaimResolution.Machine._authoredTurn(_number, on: &_model.`resolution`)
+                    })
             default:
                 return nil
             }
@@ -1967,9 +1993,13 @@ struct ClaimReview {
         SwiftTLA._stepInPlace {
             switch _turn.box {
             case 1:
-                return try SwiftTLA._takeOwnedTurn(ClaimInspection.Machine.self, _turn, on: &self.`inspection`)
+                return try SwiftTLA._pickInPlace({
+                        try SwiftTLA._takeOwnedTurn(ClaimInspection.Machine.self, _turn, on: &self.`inspection`)
+                    })
             case 2:
-                return try SwiftTLA._takeOwnedTurn(ClaimResolution.Machine.self, _turn, on: &self.`resolution`)
+                return try SwiftTLA._pickInPlace({
+                        try SwiftTLA._takeOwnedTurn(ClaimResolution.Machine.self, _turn, on: &self.`resolution`)
+                    })
             default:
                 return nil
             }
@@ -2019,28 +2049,36 @@ struct ClaimReview {
                 guard OwnMachine._admits(_own, on: self) else {
                     return false
                 }
-                try _SwiftTLASystem.perform(_own, on: &self)
+                try SwiftTLA._pickInPlace({
+                        try _SwiftTLASystem.perform(_own, on: &self)
+                    })
                 return true
             }
             if case .`_input_observedGoal`(let _own) = _input {
                 guard OwnMachine._admits(_own, on: self) else {
                     return false
                 }
-                try _SwiftTLASystem.perform(_own, on: &self)
+                try SwiftTLA._pickInPlace({
+                        try _SwiftTLASystem.perform(_own, on: &self)
+                    })
                 return true
             }
             if case .`_input_safety`(let _own) = _input {
                 guard OwnMachine._admits(_own, on: self) else {
                     return false
                 }
-                try _SwiftTLASystem.perform(_own, on: &self)
+                try SwiftTLA._pickInPlace({
+                        try _SwiftTLASystem.perform(_own, on: &self)
+                    })
                 return true
             }
             if case .`_input_probed`(let _own) = _input {
                 guard OwnMachine._admits(_own, on: self) else {
                     return false
                 }
-                try _SwiftTLASystem.perform(_own, on: &self)
+                try SwiftTLA._pickInPlace({
+                        try _SwiftTLASystem.perform(_own, on: &self)
+                    })
                 return true
             }
             return nil
@@ -2155,7 +2193,7 @@ struct ClaimReview {
         #else
         let _build = "release"
         #endif
-        return ("7f609c2ef3684c9dd094c83e4fd6b6a89c8c2480d66117a2252b76b8ac75cd50", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self, ClaimResolution.self])
+        return ("c02f8dbcff8029230f8545594a024f681196b2f8c950776e4de16ee606e8d964", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self, ClaimResolution.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

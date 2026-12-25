@@ -880,9 +880,23 @@ struct FairGroupSearch {
             let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
             _execution = next
         }
-        /// Takes `action` as one step and nothing more: the step a check takes and a trace records. An
-        /// application sends an input with `send(_:)`, which takes the inside steps after it too.
+        /// Takes `action` as one step and nothing more. A `#oneOf` with several values takes one at random, as
+        /// `send(_:)` does; `send(_:)` also takes the inside steps after an input.
         public mutating func step(_ action: Action) throws {
+            try SwiftTLA._pickingChoices {
+                try _step(action)
+            }
+        }
+        /// Takes `action` as `step(_:)` does, with `generator` as the source of its random picks.
+        public mutating func step(_ action: Action, using generator: inout some SwiftTLA._NativeRandomNumberGenerator)
+            throws {
+            try SwiftTLA._pickingChoices(using: &generator) {
+                try _step(action)
+            }
+        }
+        /// The step a check takes and a trace records: a step with several outcomes takes the pick of the run it
+        /// is part of, and throws `ambiguousAction` in a check.
+        public mutating func _step(_ action: Action) throws {
             try _applySelected(action)
         }
         public typealias Output = OutputRequests.Declaration
@@ -902,7 +916,7 @@ struct FairGroupSearch {
         public func _liveInputOutcomes(_ action: Action) throws
             -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
             var next = self
-            try next.step(action)
+            try next._step(action)
             return [(machine: next, requests: Self._effectObservations(in: next._execution))]
         }
         @_documentation(visibility: internal)
@@ -1744,10 +1758,14 @@ struct FairGroupSearch {
         perform: { (_action: OwnAction, _model: inout Model) throws -> SwiftTLA.TLAValue.BooleanLiteralType in
             switch _action {
             case .`findFairGroups`:
-                try perform(_action, on: &_model)
+                try SwiftTLA._pickInPlace({
+                        try perform(_action, on: &_model)
+                    })
                 return true
             case .`judgeNext`:
-                try perform(_action, on: &_model)
+                try SwiftTLA._pickInPlace({
+                        try perform(_action, on: &_model)
+                    })
                 return true
             }
         },
@@ -1755,9 +1773,13 @@ struct FairGroupSearch {
             throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
             switch _box {
             case 1:
-                return try TarjanSplitter.Machine._authoredTurn(_number, on: &_model.`splitter`)
+                return try SwiftTLA._pickInPlace({
+                        try TarjanSplitter.Machine._authoredTurn(_number, on: &_model.`splitter`)
+                    })
             case 2:
-                return try GroupJudge.Machine._authoredTurn(_number, on: &_model.`judge`)
+                return try SwiftTLA._pickInPlace({
+                        try GroupJudge.Machine._authoredTurn(_number, on: &_model.`judge`)
+                    })
             default:
                 return nil
             }
@@ -1850,9 +1872,13 @@ struct FairGroupSearch {
         SwiftTLA._stepInPlace {
             switch _turn.box {
             case 1:
-                return try SwiftTLA._takeOwnedTurn(TarjanSplitter.Machine.self, _turn, on: &self.`splitter`)
+                return try SwiftTLA._pickInPlace({
+                        try SwiftTLA._takeOwnedTurn(TarjanSplitter.Machine.self, _turn, on: &self.`splitter`)
+                    })
             case 2:
-                return try SwiftTLA._takeOwnedTurn(GroupJudge.Machine.self, _turn, on: &self.`judge`)
+                return try SwiftTLA._pickInPlace({
+                        try SwiftTLA._takeOwnedTurn(GroupJudge.Machine.self, _turn, on: &self.`judge`)
+                    })
             default:
                 return nil
             }
@@ -1902,14 +1928,18 @@ struct FairGroupSearch {
                 guard OwnMachine._admits(_own, on: self) else {
                     return false
                 }
-                try _SwiftTLASystem.perform(_own, on: &self)
+                try SwiftTLA._pickInPlace({
+                        try _SwiftTLASystem.perform(_own, on: &self)
+                    })
                 return true
             }
             if case .`_input_judgeNext`(let _own) = _input {
                 guard OwnMachine._admits(_own, on: self) else {
                     return false
                 }
-                try _SwiftTLASystem.perform(_own, on: &self)
+                try SwiftTLA._pickInPlace({
+                        try _SwiftTLASystem.perform(_own, on: &self)
+                    })
                 return true
             }
             return nil
@@ -1985,7 +2015,7 @@ struct FairGroupSearch {
         #else
         let _build = "release"
         #endif
-        return ("92c65b4d5a649632b52bf97426daefe34842c599f4c34cfce170adb580693b56", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("b6a859aeaa6898b7cc125493a9b2844d240f7e241c09c35e5f9672a30a6de8b7", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
