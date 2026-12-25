@@ -500,7 +500,7 @@ import Testing
     @Test func aConformanceWithoutIdentityIsAccepted() {
         let source = "protocol Shown: CustomStringConvertible {}\ntypealias Safe = Sendable & Shown\n"
             + "@TLAModel struct M {\n    struct P: Hashable { let x: Int }\n    private(set) var a = 0\n    @Action mutating func f() { a = 1 }\n}\n"
-            + "extension M.P: Safe, @unchecked Sendable { var description: String { \"P\" } }\n"
+            + "extension M.P: Safe, Swift.Sendable { var description: String { \"P\" } }\n"
         #expect(Gate.check(source: source, file: "M.swift").diagnostics.isEmpty)
     }
 
