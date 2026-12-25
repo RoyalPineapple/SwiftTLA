@@ -558,8 +558,8 @@ enum ComposedFirstRun {
             let machines = try scenario.initialMachines()
             guard let first = machines.first else { return skipped.append("\(name) (no starts)") }
             var reasons: [String] = []
-            if scenario.behavior != .specification { reasons.append("behavior") }
-            if scenario.checkingMode != .exhaustive { reasons.append("not exhaustive") }
+            // A decisive check searches every state as an exhaustive one does; only random runs are left out.
+            if case .simulation = scenario.checkingMode { reasons.append("random runs") }
             // The strict comparison takes views, fairness and temporal claims too: today's report decides them.
             if scenario.usesView && strict == nil { reasons.append("view") }
             if scenario.selectedFairnessProfileName != nil && strict == nil { reasons.append("fairness") }
@@ -573,7 +573,8 @@ enum ComposedFirstRun {
             } : nil
             try compare(name, machines, scenario.checking, identify: identify,
                         report: { try scenario.checkReport(initial: machines, maximumStates: budget) },
-                        fairness: try scenario.fairnessConditions(on: first))
+                        // Initial and next alone promises no fairness: a behavior may stop anywhere.
+                        fairness: scenario.behavior == .specification ? try scenario.fairnessConditions(on: first) : [])
         }
         let only = ProcessInfo.processInfo.environment["ONLY"]
         // The validation models the parity corpus registers (ModelValidationCorpus.swift), in its order.
@@ -621,7 +622,12 @@ enum ComposedFirstRun {
         #if canImport(PortRegistry)
         if let ports = ProcessInfo.processInfo.environment["PORTS"] {
             let picked = Set(ports.split(separator: ",").map(String.init))
+            let after = ProcessInfo.processInfo.environment["AFTER"]
+            var started = after == nil
             for port in publishedPorts().models where picked.contains(port.id) || picked.contains("all") {
+                // AFTER=id resumes a run after that port.
+                if !started { started = port.id == after; continue }
+                print("port \(port.id)")
                 do {
                     for each in try port.scenarios() { try scenario(each, port: port.id) }
                 } catch {
