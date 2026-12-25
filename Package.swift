@@ -193,7 +193,7 @@ let package = Package(
         // The comparison tools use Foundation and their own graph equality. Keep them outside
         // the model target so the plugin checks every declaration with the same Swift rules.
         // The composed Checker beside today's, over every validation model with only safety claims.
-        .executableTarget(name: "composed-scratch", dependencies: ["SwiftTLA", "SwiftTLAMacros", "ParityModels"],
+        .executableTarget(name: "composed-scratch", dependencies: ["SwiftTLA", "SwiftTLAMacros", "ParityModels", "GateRecordFixtures"],
             path: "Scratch/Composed"),
         .target(name: "ParityModels", dependencies: ["SwiftTLA", "SwiftTLAMacros"],
             path: "Sources/UpstreamParity/ValidationModels", swiftSettings: settings, plugins: [.plugin(name: "SwiftTLAGate")]),
@@ -220,6 +220,8 @@ let package = Package(
 let hasPorts = Context.environment["SWIFTTLA_UPSTREAM_EXAMPLES"] == "1"
     && FileManager.default.fileExists(atPath: Context.packageDirectory + "/Examples/Sources/UpstreamPorts")
 if hasPorts {
+    // The side-by-side run times ports too (Scratch/Composed/Spread.swift).
+    package.targets.first { $0.name == "composed-scratch" }?.dependencies += ["PortRegistry", "UpstreamParity"]
     package.targets += [
         // The German protocol's shared types (@TLAShared), linked by UpstreamModelPlugin.
         .target(name: "GermanProtocolTypes", dependencies: ["SwiftTLA", "SwiftTLADeclarations"],

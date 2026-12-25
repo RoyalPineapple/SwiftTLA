@@ -32,13 +32,13 @@ struct ClaimReview {
     }
 
     @Outputs(of: \Self.inspection)
-    private mutating func inspected(_ output: ClaimInspection.Output) throws {
+    private mutating func inspected(_ output: ClaimInspection.Output) {
         switch output {
         case .reachability: outputs.reachability()
         case .invariants: outputs.invariants()
         case .temporal: outputs.temporal()
         case .complete(let reached, let failed):
-            if resolution.pending { try resolution.resolve(reached: reached, failed: failed) }
+            if resolution.pending { resolution.resolve(reached: reached, failed: failed) }
         }
     }
 

@@ -245,7 +245,7 @@ struct Explore {
             if !initialArrival { targets.append(state) }
             outputs.retained()
         case .admit:
-            if !ExplorationControl.hasRoom(discovered: exploration.discovered, budget: budget) {
+            if exploration.discovered >= budget {
                 if initialArrival { exploration.initialOverBudget() } else { exploration.successorOverBudget() }
                 phase = .done
                 outputs.stateLimit(graph: graph, findings: findings)

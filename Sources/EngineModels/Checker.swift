@@ -191,7 +191,9 @@ struct Checker {
     private mutating func conclude() {
         outputs.verdict(verdict: findings.lead > 0 || findings.leadStop > 0 ? .broken(trace: leadTrace)
                             : (searchedAll ? .holds : .undecided(reason: .stateLimit)),
-                        goals: GoalReport(reached: explore.met, searchedAll: searchedAll))
+                        goals: GoalReport(reached: GoalSet(members: (0..<goals).map { goal in
+                            goal < explore.reached.members.count && explore.reached.members[goal]
+                        }), searchedAll: searchedAll))
     }
 
     @Outputs(of: \Self.paths)

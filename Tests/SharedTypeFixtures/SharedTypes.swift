@@ -14,3 +14,18 @@ public struct SharedTicket: Sendable, Hashable, FormalCollectionElement {
     public let owner: SharedPhase
     public let count: Int
 }
+
+/// A shared enum that says it is a finite domain and writes its own values, some constants and some strings, as the
+/// German protocol's `Node` does. It compiles only if the macro states the value conformance Swift leaves to it.
+@TLAShared
+public enum SharedMixedNode: String, CaseIterable, FiniteTLAValueDomain {
+    case first, second = "second_OF_NODE"
+    public static let finiteValues = allCases
+    public static var defaultValue: Self { .first }
+    public var tlaValue: TLAValue {
+        switch self {
+        case .first: .constant(rawValue)
+        case .second: .string(rawValue)
+        }
+    }
+}

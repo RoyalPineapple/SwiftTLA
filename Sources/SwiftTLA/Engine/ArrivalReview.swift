@@ -380,18 +380,22 @@ struct ArrivalReview {
     mutating func identity(@In(0...3) state: Int, @In([false, true]) moved: Bool) throws {
         try SwiftTLA._when(phase == .identity, "phase == .identity does not hold")
         let seen = state > 0
-        seenState = state
         if seen && !moved {
+            seenState = state
             known = true
             decide(.retain)
         } else if seen && usesView {
+            seenState = state
             known = true
             redirected = true
             phase = .probing
             outputs.probeTemporal()
         } else if usesView {
+            // The review can say no, so it starts before anything changes.
             try startReview(excluded: false, redirected: false)
+            seenState = state
         } else {
+            seenState = state
             known = seen
             redirected = seen && moved
             phase = .admission
@@ -700,10 +704,10 @@ struct ArrivalReview {
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
             ["arrive": .init(file: "ArrivalReview.swift", line: 56, column: 5, endLine: 73, endColumn: 6, fileID: "SwiftTLA/ArrivalReview.swift"),
                 "constraint": .init(file: "ArrivalReview.swift", line: 76, column: 5, endLine: 85, endColumn: 6, fileID: "SwiftTLA/ArrivalReview.swift"),
-                "identity": .init(file: "ArrivalReview.swift", line: 89, column: 5, endLine: 109, endColumn: 6, fileID: "SwiftTLA/ArrivalReview.swift"),
-                "observedGoal": .init(file: "ArrivalReview.swift", line: 121, column: 5, endLine: 124, endColumn: 6, fileID: "SwiftTLA/ArrivalReview.swift"),
-                "probed": .init(file: "ArrivalReview.swift", line: 112, column: 5, endLine: 119, endColumn: 6, fileID: "SwiftTLA/ArrivalReview.swift"),
-                "safety": .init(file: "ArrivalReview.swift", line: 126, column: 5, endLine: 129, endColumn: 6, fileID: "SwiftTLA/ArrivalReview.swift")]
+                "identity": .init(file: "ArrivalReview.swift", line: 89, column: 5, endLine: 113, endColumn: 6, fileID: "SwiftTLA/ArrivalReview.swift"),
+                "observedGoal": .init(file: "ArrivalReview.swift", line: 125, column: 5, endLine: 128, endColumn: 6, fileID: "SwiftTLA/ArrivalReview.swift"),
+                "probed": .init(file: "ArrivalReview.swift", line: 116, column: 5, endLine: 123, endColumn: 6, fileID: "SwiftTLA/ArrivalReview.swift"),
+                "safety": .init(file: "ArrivalReview.swift", line: 130, column: 5, endLine: 133, endColumn: 6, fileID: "SwiftTLA/ArrivalReview.swift")]
         }
         private static func _initialStates(_selectedInitial: State? = nil, configuration: Configuration) throws -> SwiftTLA.InitialEvaluationOutcomes<Snapshot> {
             var result: [Snapshot] = []
@@ -2393,7 +2397,7 @@ struct ArrivalReview {
         public static var _outputSites: [SwiftTLA.SystemOutputSite<Self>] {
             [
                 SwiftTLA.SystemOutputSite(from: 1, ClaimReview.Machine.self,
-                    method: "reviewed", location: .init(file: "ArrivalReview.swift", line: 160, column: 5, endLine: 170, endColumn: 6, fileID: "SwiftTLA/ArrivalReview.swift"),
+                    method: "reviewed", location: .init(file: "ArrivalReview.swift", line: 164, column: 5, endLine: 174, endColumn: 6, fileID: "SwiftTLA/ArrivalReview.swift"),
                     handler: { _model, _output in
                         try SwiftTLA._authoredStep(_model.`reviewed`(_output))
                     })
@@ -3046,7 +3050,7 @@ struct ArrivalReview {
         #else
         let _build = "release"
         #endif
-        return ("99bcc1ce86ac285a80f97c89a2aa4c5f3b8b3ea047a06cfa7d9d3e0dbb67cfca", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
+        return ("3a80e6d5258df76d2a92c519700f37364386ce9a5897eed6f2cbfbfbe91ad9bd", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -3056,7 +3060,7 @@ struct ArrivalReview {
             model: "ArrivalReview",
             outputs: ["admit", "checkConstraint", "goal", "invariants", "lookUpIdentity", "probeTemporal", "reachability", "retain", "skip", "temporal", "violation"],
             actions: ["arrive": .init(emits: ["admit", "checkConstraint", "goal", "lookUpIdentity", "retain", "skip", "violation"], calls: [.init(member: "review", action: "begin")]), "constraint": .init(emits: ["lookUpIdentity"], calls: [.init(member: "review", action: "begin")]), "identity": .init(emits: ["admit", "checkConstraint", "goal", "probeTemporal", "retain", "skip", "violation"], calls: [.init(member: "review", action: "begin")]), "probed": .init(emits: ["admit", "goal", "retain", "skip", "violation"], calls: [.init(member: "review", action: "probed")]), "observedGoal": .init(emits: [], calls: [.init(member: "review", action: "observedGoal")]), "safety": .init(emits: [], calls: [.init(member: "review", action: "safety")])],
-            handlers: [.init(member: "review", method: "reviewed", arms: [.init(cases: ["reachability"], reach: .init(emits: ["reachability"], calls: []), file: "SwiftTLA/ArrivalReview.swift", line: 163), .init(cases: ["invariants"], reach: .init(emits: ["invariants"], calls: []), file: "SwiftTLA/ArrivalReview.swift", line: 164), .init(cases: ["temporal"], reach: .init(emits: ["temporal"], calls: []), file: "SwiftTLA/ArrivalReview.swift", line: 165), .init(cases: ["violation"], reach: .init(emits: ["admit", "goal", "retain", "skip", "violation"], calls: []), file: "SwiftTLA/ArrivalReview.swift", line: 166), .init(cases: ["goal"], reach: .init(emits: ["admit", "goal", "retain", "skip", "violation"], calls: []), file: "SwiftTLA/ArrivalReview.swift", line: 167), .init(cases: ["keepGoing"], reach: .init(emits: ["admit", "goal", "retain", "skip", "violation"], calls: []), file: "SwiftTLA/ArrivalReview.swift", line: 168)])],
+            handlers: [.init(member: "review", method: "reviewed", arms: [.init(cases: ["reachability"], reach: .init(emits: ["reachability"], calls: []), file: "SwiftTLA/ArrivalReview.swift", line: 167), .init(cases: ["invariants"], reach: .init(emits: ["invariants"], calls: []), file: "SwiftTLA/ArrivalReview.swift", line: 168), .init(cases: ["temporal"], reach: .init(emits: ["temporal"], calls: []), file: "SwiftTLA/ArrivalReview.swift", line: 169), .init(cases: ["violation"], reach: .init(emits: ["admit", "goal", "retain", "skip", "violation"], calls: []), file: "SwiftTLA/ArrivalReview.swift", line: 170), .init(cases: ["goal"], reach: .init(emits: ["admit", "goal", "retain", "skip", "violation"], calls: []), file: "SwiftTLA/ArrivalReview.swift", line: 171), .init(cases: ["keepGoing"], reach: .init(emits: ["admit", "goal", "retain", "skip", "violation"], calls: []), file: "SwiftTLA/ArrivalReview.swift", line: 172)])],
             members: ["review": {
                         ClaimReview._swiftTLAOutputGraph
                     }]
@@ -3065,18 +3069,18 @@ struct ArrivalReview {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("ArrivalReview.swift:ArrivalReview:abf44879dfc71712")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("ArrivalReview.swift:ArrivalReview:903dd0b90ef202a0")
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
         let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
-        return records["ArrivalReview.swift:ArrivalReview:abf44879dfc71712"]
+        return records["ArrivalReview.swift:ArrivalReview:903dd0b90ef202a0"]
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
-        ("ArrivalReview", "abf44879dfc71712")
+        ("ArrivalReview", "903dd0b90ef202a0")
     }
 }
 

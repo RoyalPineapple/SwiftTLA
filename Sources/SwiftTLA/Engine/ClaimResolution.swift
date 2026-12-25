@@ -103,8 +103,9 @@ struct ClaimResolution {
         pending = true
     }
 
-    mutating func resolve(@In([false, true]) reached: Bool, @In([false, true]) failed: Bool) throws {
-        try SwiftTLA._when(pending, "pending does not hold")
+    /// Never refuses: the holder resolves only a pending review, from inside its own step, and `ClaimReview`'s
+    /// `exactlyOneReview` catches a call out of order.
+    mutating func resolve(@In([false, true]) reached: Bool, @In([false, true]) failed: Bool) {
         pending = false
         if AdmissionRules.violation(failed: failed, stopping: stopOnViolation) {
             outputs.violation()
@@ -211,7 +212,7 @@ struct ClaimResolution {
             "ClaimResolution"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "a83e0482ae9f08ce403892e850698b5b9331ef7ac2da4511ffddc6314dfa0371"
+            "564fe91161b130d8e348d0db8939a36eefda3c85e6a79dccd8b56e57886cddcb"
         }
         public static func _starts(configuration: SwiftTLA.EmptyModelConfiguration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -308,7 +309,7 @@ struct ClaimResolution {
             return true
         }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
-            ["resolve": .init(file: "ClaimResolution.swift", line: 23, column: 5, endLine: 33, endColumn: 6, fileID: "SwiftTLA/ClaimResolution.swift"),
+            ["resolve": .init(file: "ClaimResolution.swift", line: 25, column: 5, endLine: 34, endColumn: 6, fileID: "SwiftTLA/ClaimResolution.swift"),
                 "start": .init(file: "ClaimResolution.swift", line: 16, column: 5, endLine: 21, endColumn: 6, fileID: "SwiftTLA/ClaimResolution.swift")]
         }
         private static func _initialStates(_selectedInitial: State? = nil) throws -> SwiftTLA.InitialEvaluationOutcomes<Snapshot> {
@@ -1063,7 +1064,7 @@ struct ClaimResolution {
         #else
         let _build = "release"
         #endif
-        return ("a02ab779825241c4d586e4b35a38392f339aaaf249833712be8f4d203506f267", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("5e71c3b79d2d1ede2dddbbe9f15b5ff01d5d93a06961116895448dd181ccfa89", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1080,18 +1081,18 @@ struct ClaimResolution {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("ClaimResolution.swift:ClaimResolution:cf2bfdeb56b5d49a")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("ClaimResolution.swift:ClaimResolution:86185dd56f983a37")
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
         let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
-        return records["ClaimResolution.swift:ClaimResolution:cf2bfdeb56b5d49a"]
+        return records["ClaimResolution.swift:ClaimResolution:86185dd56f983a37"]
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
-        ("ClaimResolution", "cf2bfdeb56b5d49a")
+        ("ClaimResolution", "86185dd56f983a37")
     }
 }
 

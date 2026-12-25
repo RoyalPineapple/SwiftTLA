@@ -89,18 +89,22 @@ struct ArrivalReview {
     @Action mutating func identity(@In(0...3) state: Int, @In([false, true]) moved: Bool) throws {
         try #when(phase == .identity)
         let seen = state > 0
-        seenState = state
         if seen && !moved {
+            seenState = state
             known = true
             decide(.retain)
         } else if seen && usesView {
+            seenState = state
             known = true
             redirected = true
             phase = .probing
             outputs.probeTemporal()
         } else if usesView {
+            // The review can say no, so it starts before anything changes.
             try startReview(excluded: false, redirected: false)
+            seenState = state
         } else {
+            seenState = state
             known = seen
             redirected = seen && moved
             phase = .admission

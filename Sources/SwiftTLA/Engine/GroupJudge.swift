@@ -536,8 +536,6 @@ struct GroupJudge {
                 return true
             case .judge:
                 return true
-            default:
-                return false
             }
         }
         private func _visitSuccessors(for action: Action, model _loaded: SwiftTLA._AuthoredLoad<GroupJudge>, checking context: inout CheckingContext<CheckingRegisters>?,
@@ -1327,7 +1325,7 @@ struct GroupJudge {
         #else
         let _build = "release"
         #endif
-        return ("75f44f0c584e9b16ad5c1663d3576036074e6a7516cd33cd4ce4a5e0d5ce8c46", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("8e5fe96073685fab49cca384328315de946a1dcc68c2d993ac90780e7167974c", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

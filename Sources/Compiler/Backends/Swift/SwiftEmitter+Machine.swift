@@ -1962,8 +1962,8 @@ extension SwiftEmitter {
         @_documentation(visibility: internal)
         public static func _sentByHolder(_ action: Action) -> \(nativeBoolType) {
             switch action {
-            \(sentByHolderCases.joined(separator: "\n"))
-            default: return false
+            \((sentByHolderCases + (sentByHolderCases.count == model.api.actions.count && !hasUnmodeledCases ? [] : ["default: return false"]))
+                .joined(separator: "\n"))
             }
         }
         """)
