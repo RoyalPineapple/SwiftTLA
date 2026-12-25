@@ -1150,6 +1150,8 @@ extension SwiftBackend {
                 sends.append("if case .\(role) = _input { return \(slots(count.most(in: handler.declaration))) }")
                 formals.append("case .\(role)(_, let _output): SwiftTLA._LinkedFormal.delivery(_output, from: \(type).self)")
                 names.append("case .\(role): \(String(reflecting: handler.method))")
+                // Its send and removal are every case it says when it says nothing else.
+                let others = says || links.count > 1 ? "\ndefault: nil" : ""
                 wiring.append("""
                     _wiring.copies(role: \(String(reflecting: member.handle)), capacity: \(member.capacity),
                                    handler: \(String(reflecting: handler.method)), held: { $0._\(member.handle)._held },
@@ -1157,8 +1159,7 @@ extension SwiftBackend {
                                    carries: { _said in
                                        switch _said {
                                        case .\(role)(let _id, let _action): .send(_id, _action)
-                                       case .\(removal)(let _id): .remove(_id)
-                                       default: nil
+                                       case .\(removal)(let _id): .remove(_id)\(others)
                                        }
                                    })
                     """)
