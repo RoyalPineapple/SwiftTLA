@@ -390,7 +390,7 @@ jobs:
           set -o pipefail
           configuration=release
           case '${{ matrix.suite }}' in
-            # LinkedRunTests runs in the linked-run-tests job instead; see the comment there.
+            # LinkedRunTests runs after the products, alone; see the comment there.
             ordinary) configuration=debug; selection=(--filter 'SwiftTLATests|SwiftTLATestingTests|SwiftTLAGateTests|SwiftTLAExportTests|SwiftTLACheckedModelTests|CompositionShapeTests'); selection+=(--skip LinkedRunTests) ;;
             # The two largest test targets build on separate runners: SwiftTLATestingTests (with CompositionShapeTests) here, the rest in ordinary.
             ordinary-testing) configuration=debug; selection=() ;;
@@ -472,6 +472,16 @@ jobs:
           fi
           # A filter or skip list that matches nothing must not pass.
           grep -Eq 'Test run with [1-9][0-9]* tests? .*passed' .build/test-diagnostics/swift-test.log
+          # LinkedRunTests (Tests/SwiftTLATests/Links) runs alone and one test at a time, from the build above. In the
+          # parallel suite the rest of the tests starve the thread pool its linked runs settle on, so its time limits
+          # would measure the queue, not the runtime.
+          if [[ '${{ matrix.suite }}' == ordinary ]]; then
+            echo "::group::LinkedRunTests"
+            "${launch[@]}" "${flags[@]}" --skip-build --no-parallel --test-product SwiftTLATests --filter LinkedRunTests \
+              2>&1 | tee .build/test-diagnostics/swift-test-LinkedRunTests.log
+            echo "::endgroup::"
+            grep -Eq 'Test run with [1-9][0-9]* tests? .*passed' .build/test-diagnostics/swift-test-LinkedRunTests.log
+          fi
           # The TLC-backed leg must start a gated suite of each target, not skip it: one gated on the suite and one on the test.
           if [[ '${{ matrix.suite }}' == tlc-backed ]]; then
             for gated in 'Suite "?CheckedOutputTLCTests"?' 'Test "TLC checks the exported strongly connected components model'; do
@@ -510,34 +520,6 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-  linked-run-tests:
-    # LinkedRunTests (Tests/SwiftTLATests/Links) runs here, alone and one test at a time. In the parallel ordinary
-    # suite the rest of the tests starve the thread pool its linked runs settle on, so its time limits measured the
-    # queue, not the runtime. swift-tests requires this job.
-    name: LinkedRunTests (alone, one test at a time)
-    # A draft pull request skips this job; marking it ready runs it, and swift-tests fails until a run has passed it.
-    needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.prose_only != 'true' && !(github.event_name == 'pull_request' && github.event.pull_request.draft) }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 120
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          ref: ${{ env.SWIFT_TLA_SHA }}
-      - uses: actions/cache/restore@v4
-        with:
-          path: .build
-          key: swiftpm-${{ runner.os }}-${{ runner.arch }}-debug-${{ hashFiles('Package.resolved', '.github/workflows/ci.yml') }}
-          restore-keys: swiftpm-${{ runner.os }}-${{ runner.arch }}-debug-
-      - name: Run LinkedRunTests alone, one test at a time
-        run: |
-          set -o pipefail
-          stdbuf -oL -eL swift test --configuration debug -Xswiftc -assert-config -Xswiftc Debug -Xswiftc -warnings-as-errors -j 4 \
-            -Xbuild-tools-swiftc -O -Xbuild-tools-swiftc -assert-config -Xbuild-tools-swiftc Debug \
-            --no-parallel --filter LinkedRunTests 2>&1 | tee linked-run-tests.log
-          # A filter that matches nothing must not pass.
-          grep -Eq 'Test run with [1-9][0-9]* tests? .*passed' linked-run-tests.log
-
   engine-machines:
     # Its own job, so the generator's build runs beside the test build instead of after it.
     name: Require the committed engine machines to be what the current compiler generates
@@ -567,7 +549,7 @@ jobs:
 
   swift-tests:
     name: swift-tests
-    needs: [changes, documentation, swiftlint, swift-test-suites, linked-run-tests, engine-machines, portable-spec, infinite-deli, portable-clients, apple-platform-examples]
+    needs: [changes, documentation, swiftlint, swift-test-suites, engine-machines, portable-spec, infinite-deli, portable-clients, apple-platform-examples]
     if: ${{ always() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -585,7 +567,6 @@ jobs:
           CLIENTS: ${{ needs.portable-clients.result }}
           APPLE: ${{ needs.apple-platform-examples.result }}
           ENGINE: ${{ needs.engine-machines.result }}
-          LINKED: ${{ needs.linked-run-tests.result }}
         run: |
           set -euo pipefail
           echo "$RESULTS"
@@ -597,7 +578,7 @@ jobs:
           # A draft skips these jobs, and a skipped one never passes here: the run that starts when the pull request
           # is marked ready must pass them.
           if [ "$PROSE_ONLY" != true ]; then
-            for result in "$SUITES" "$CLIENTS" "$APPLE" "$LINKED"; do
+            for result in "$SUITES" "$CLIENTS" "$APPLE"; do
               if [ "$result" = skipped ]; then
                 echo "A draft runs only the cheap checks. Mark the pull request ready for review to run the test suites."
                 exit 1
@@ -610,7 +591,6 @@ jobs:
           test "$CLIENTS" = "$expected"
           test "$APPLE" = "$expected"
           test "$ENGINE" = "$expected"
-          test "$LINKED" = "$expected"
 
   # The job id stays apple-platform-examples: branch protection requires it as a status check.
   apple-platform-examples:
