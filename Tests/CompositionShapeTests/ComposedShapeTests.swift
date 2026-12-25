@@ -60,28 +60,35 @@ enum ComposedTop {
 /// How a shape's child process ends: the composer's graph is TLC's, differs from it, or the composer cannot take the
 /// shape for the reason with that raw value. A crash ends it with a signal and fails only that shape.
 enum ComposedOutcome {
-    static let matches: CInt = 0
-    static let differs: CInt = 1
-    static func missing(_ gap: ComposerGap) -> CInt { 10 + CInt(ComposerGap.allCases.firstIndex(of: gap)!) }
+    static let matches: CInt = 100
+    static let differs: CInt = 101
+    static func missing(_ gap: ComposerGap) -> CInt { 110 + CInt(ComposerGap.allCases.firstIndex(of: gap)!) }
 }
 
 @Suite("Every composition shape on the new checker gives TLC's graph, or is listed as missing")
 struct ComposedShapeTests {
     /// Each shape runs in a child process of its own, so that a shape that traps fails alone.
     @Test(arguments: composedShapes)
-    func composedShape(_ shape: ComposedCase) async {
+    func composedShape(_ shape: ComposedCase) async throws {
         let expected = shape.gap.map(ComposedOutcome.missing) ?? ComposedOutcome.matches
         let name: String = shape.name
-        let result = await #expect(processExitsWith: .exitCode(expected), observing: [\.standardErrorContent]) {
+        // Every way the child ends counts as a failure, so the result, and what the child wrote, comes back for a
+        // trap too: the child's own outcomes are exit codes that are never 0.
+        let result = try #require(await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
             [name = name as String] in
-            let code = try ComposedShapeTests.outcome(of: name)
-            exit(code)
-        }
-        // A child that trapped wrote no line: the report gets its signal and the trap's message.
-        if let result, case .signal(let signal) = result.exitStatus {
+            exit(try ComposedShapeTests.outcome(of: name))
+        })
+        switch result.exitStatus {
+        case .exitCode(let code):
+            #expect(code == expected, "\(name): outcome \(code), listed as \(expected)")
+        case .signal(let signal):
+            // A child that trapped wrote no line: the report gets its signal and the trap's message.
             let said = String(decoding: result.standardErrorContent, as: UTF8.self).split(separator: "\n")
             let message = said.last { $0.contains("Fatal error") || $0.contains("error:") } ?? said.last ?? ""
             Self.record("\(name) crash signal \(signal): \(message)")
+            Issue.record("\(name) trapped: \(message)")
+        @unknown default:
+            Issue.record("\(name) ended with \(result.exitStatus)")
         }
     }
 
