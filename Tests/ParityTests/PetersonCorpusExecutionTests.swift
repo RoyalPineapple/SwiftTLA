@@ -1,5 +1,6 @@
 import UpstreamPorts
 import PortRegistry
+import ModelRunSupport
 import Testing
 import SwiftTLA
 import UpstreamParity
@@ -7,17 +8,17 @@ import UpstreamParity
 struct PetersonCorpusExecutionTests {
     @Test("the turn holder advances when both Peterson processes are waiting")
     func turnBreaksContention() throws {
-        var machine = try PetersonModel.Machine.makeMachine()
+        var machine = ModelRun(PetersonModel())
         for process in 1...2 {
             try machine.step(.noncriticalSection(process: process))
             try machine.step(.raiseInterestFlag(process: process))
             try machine.step(.giveOtherProcessPriority(process: process))
         }
         #expect(machine.state.turn == 1)
-        #expect(try machine.isEnabled(.awaitPermissionToEnter(process: 1)))
-        #expect(try !machine.isEnabled(.awaitPermissionToEnter(process: 2)))
+        #expect(machine.isEnabled(.awaitPermissionToEnter(process: 1)))
+        #expect(!machine.isEnabled(.awaitPermissionToEnter(process: 2)))
         try machine.step(.awaitPermissionToEnter(process: 1))
-        #expect(try machine.isEnabled(.criticalSection(process: 1)))
+        #expect(machine.isEnabled(.criticalSection(process: 1)))
     }
 
     @Test("Peterson native exploration covers the complete graph without deadlock")

@@ -767,8 +767,8 @@ extension ModelExpansion {
         let turns = checked.processes.flatMap(\.steps).map { formal.actions[$0] }
         let stepNames = Set(turns.map(\.name.unescapedSwift))
         let inputs = formal.actions.filter { !stepNames.contains($0.name.unescapedSwift) }
-        // A model that takes no input has no `Action` to send it: nothing can be linked to it.
-        guard !inputs.isEmpty else { return nil }
+        // A model with no step at all, such as one of assumptions only, has no machine to run.
+        guard !formal.actions.isEmpty else { return nil }
         let inputSends = inputs.map { "if case .`\($0.name.unescapedSwift)` = _input { return SwiftTLA.LinkSlots([\(most($0))]) }" }
         let mostOutputs = Self.mostOutputs(of: model, checked: checked)
         let saidByAction = inputs.map { "case \(String(reflecting: $0.name.unescapedSwift)): \(most($0))" }
@@ -793,7 +793,7 @@ extension ModelExpansion {
         let members: [String] = mostOutputs + (answers.isEmpty ? [] : [answers]) + [
             "public typealias _Input = Machine.Action",
             "public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType",
-            "public typealias _Said = \(says ? "_Outputs.Output" : "Never")",
+            "public typealias _Said = \(says ? "_Outputs.Output" : "SwiftTLA._NoOutput")",
             "public static var _strong: SwiftTLA.TLAValue.BooleanLiteralType { false }",
             said,
             """
@@ -834,13 +834,13 @@ extension ModelExpansion {
             }
             """,
             // What the checker reads to compose the model (`_LinkedComposable`): the struct is the state.
-            "public var _linkedKey: Swift.AnyHashable { Swift.AnyHashable(SwiftTLA._HeldKey<Machine>(self)) }",
+            "public var _linkedKey: SwiftTLA._LinkedKey { SwiftTLA._LinkedKey(SwiftTLA._HeldKey<Machine>(self)) }",
             """
             public var _linkedFormal: SwiftTLA.TLAValue {
                 SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Machine.self, self)\(positionName))
             }
             """,
-            "public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable { Swift.AnyHashable(_input) }",
+            "public static func _linkedKey(_ _input: _Input) -> SwiftTLA._LinkedKey { SwiftTLA._LinkedKey(_input) }",
             """
             public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
                 SwiftTLA._LinkedFormal.message(try? Machine._systemFormalCall(for: _input), labels: Machine._systemFormalLabels(for: _input))
@@ -871,8 +871,8 @@ extension ModelExpansion {
             }
             """
         ] : [
-            "public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {}",
-            "public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {}"
+            "public static func _linkedOutput(_ _said: _Said) -> SwiftTLA._NoOutput? {}",
+            "public static func _linkedOutputFormal(_ _output: SwiftTLA._NoOutput) -> SwiftTLA.TLAValue {}"
         ])
     }
 

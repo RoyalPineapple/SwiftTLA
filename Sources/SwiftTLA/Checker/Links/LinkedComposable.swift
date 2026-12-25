@@ -1,3 +1,9 @@
+/// The key the checker tells states and messages apart by. Generated code names it through the library, so a model
+/// that declares its own type named `Swift` still compiles.
+public typealias _LinkedKey = AnyHashable
+/// The output type of a model that has none.
+public typealias _NoOutput = Never
+
 /// What the checker reads of a model it composes with linked members, beside the one model protocol: the model's
 /// state and messages as values it can tell apart and as the export writes them, its steps' names, and, for a model
 /// that declares links, its wiring. The macro writes it on every model that is a `_LinkedModel`. The running actors

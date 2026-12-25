@@ -1,8 +1,9 @@
+import ModelRunSupport
 import Testing
 
 struct CompileOnlyModelFactsTests {
     @Test func aModelSendsNormally() throws {
-        var machine = try CompileOnlyModelFacts.Machine.makeMachine()
+        var machine = ModelRun(CompileOnlyModelFacts())
         try machine.send(.tick)
         #expect(machine.state.count == 1)
         #expect(machine.state.seen == [0, 1])

@@ -88,6 +88,8 @@ let package = Package(
             path: "Tests/GateRecordFixtures", swiftSettings: settings, plugins: [.plugin(name: "SwiftTLAGate")]),
         // The models SwiftTLATestingTests checks, in a target the gate reads whole: `#check` needs the gate record
         // of a model with members.
+        // Runs an author's model in place for tests that step it by hand.
+        .target(name: "ModelRunSupport", dependencies: ["SwiftTLA"], path: "Tests/ModelRunSupport", swiftSettings: settings),
         .target(name: "CheckFixtures", dependencies: ["SwiftTLA", "SwiftTLAMacros"],
             path: "Tests/CheckFixtures", swiftSettings: settings, plugins: [.plugin(name: "SwiftTLAGate")]),
         // Every way of composing models (scripts/composition-shapes.py): its graph is TLC's, or it is a listed gap.
@@ -100,7 +102,7 @@ let package = Package(
         .testTarget(name: "LinkedCompositionTests", dependencies: ["SwiftTLA"], path: "Tests/LinkedCompositionTests",
             swiftSettings: settings),
         .testTarget(name: "SwiftTLATestingTests", dependencies: [
-            "CheckFixtures", "GateRecordFixtures", "ParityModels",
+            "CheckFixtures", "GateRecordFixtures", "ParityModels", "ModelRunSupport",
             // Compare a native class table with the export of the same directed model.
             "UpstreamParity", "SwiftTLAGateCore", "SwiftTLACheckedModel", "SwiftTLAExport",
             "SwiftTLATesting", "SwiftTLA", "SwiftTLAMacros", "SwiftTLAModelPluginMacro",
@@ -239,7 +241,7 @@ if hasPorts {
         // Corpus and conformance tests.
         .testTarget(name: "SwiftTLAParityTests", dependencies: [
             "SwiftTLA", "SwiftTLATesting", "SwiftTLAGateCore", "SwiftTLAExport",
-            "SwiftTLAMacros",
+            "SwiftTLAMacros", "ModelRunSupport",
             "SwiftTLAPortChecker", "PortRegistry", "GermanProtocolTypes",
             "UpstreamPorts",
             "UpstreamParity", "ParityModels",
@@ -278,7 +280,7 @@ if FileManager.default.fileExists(atPath: Context.packageDirectory + "/Tests/Swi
     package.targets.append(
         .testTarget(name: "SwiftTLATests", dependencies: [
             "SwiftTLA",
-            "SwiftTLAMacros",
+            "SwiftTLAMacros", "ModelRunSupport",
             "SwiftTLADeclarationExpansion", "SwiftTLAModelExpansion", "SwiftTLAEngineModels", "SortedMergeExampleModel", "SortAlgorithmsExampleModel",
             "SharedTypeFixtures", "LibraryFixturePlugin", "AccessoryPolicy", "AccessoryModelPlugin",
             "SwiftTLACompiler",

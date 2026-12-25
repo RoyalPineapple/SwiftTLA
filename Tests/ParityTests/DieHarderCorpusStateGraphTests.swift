@@ -2,6 +2,7 @@ import PortTestScope
 import PortRegistry
 import UpstreamPorts
 import Foundation
+import ModelRunSupport
 import Testing
 @testable import SwiftTLA
 @testable import SwiftTLACompiler
@@ -81,7 +82,9 @@ struct DieHarderCorpusStateGraphTests {
     @Test("pouring preserves the captured amount and uses generated typed arguments")
     func preservesOrderedPouring() throws {
         let scenario = try #require(DieHarderChecks.scenarios.map(\.request).first)
-        var machine = try DieHarderModel.Machine.makeMachine(configuration: scenario.configuration)
+        let configuration = scenario.configuration
+        var machine = ModelRun(DieHarderModel(
+            jugs: configuration.jugs, capacities: configuration.capacities, goal: configuration.goal))
         try machine.send(.fillJug(j: "j2"))
         try machine.send(.jugToJug(j: "j2", k: "j1"))
         #expect(machine.state.contents == TotalMap(["j1": 3, "j2": 2]))

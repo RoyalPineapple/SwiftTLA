@@ -329,3 +329,21 @@ struct RenamedFairnessProfile {
     @TLAName("NoProgressAssumption") @Fairness
     var noProgressAssumption: FairnessRule<Action> { .excluding([.wait, .enter]) }
 }
+
+/// Maps one through a configured length in its own init. Swift's `1...length` traps for a length of zero, so a check of
+/// that configuration has no state to start from.
+@TLAModel
+struct TrappingStart {
+    let length: Int
+    private(set) var doubled: [Int]
+
+    init(length: Int) {
+        self.length = length
+        doubled = (1...length).map { index in index * 2 }
+    }
+
+    @Action mutating func clear() throws {
+        try #when(!doubled.isEmpty)
+        doubled = []
+    }
+}
