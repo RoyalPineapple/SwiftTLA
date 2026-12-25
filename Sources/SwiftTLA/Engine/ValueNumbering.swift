@@ -537,7 +537,7 @@ package struct ValueNumbering {
         try SwiftTLA._when(_swiftTLAPosition == .finished, "The process has not finished")
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning, SwiftTLA._HeldFields {
         public typealias State = ValueNumbering.State
         public typealias Action = ValueNumbering.Action
         public typealias Configuration = ValueNumbering.Configuration
@@ -856,6 +856,28 @@ package struct ValueNumbering {
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), snapshot.state.value, ValueNumbering.Machine._nativeFormalVisit4)
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), snapshot.state.visited, ValueNumbering.Machine._nativeFormalVisit15)
             return true
+        }
+        @_documentation(visibility: internal)
+        public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
+            _ left: ValueNumbering, _ right: ValueNumbering, into visitor: inout Visitor) throws {
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), left.admitted, right.admitted, ValueNumbering.Machine._nativeFormalVisit3)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), left.classes, right.classes, ValueNumbering.Machine._nativeFormalVisit5)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), left.costs, right.costs, ValueNumbering.Machine._nativeFormalVisit4)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), left.counts, right.counts, ValueNumbering.Machine._nativeFormalVisit4)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), left.cursors, right.cursors, ValueNumbering.Machine._nativeFormalVisit4)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), left.edge, right.edge, ValueNumbering.Machine._nativeFormalVisit3)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), left.frames, right.frames, ValueNumbering.Machine._nativeFormalVisit4)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), left.node, right.node, ValueNumbering.Machine._nativeFormalVisit3)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), left.number, right.number, ValueNumbering.Machine._nativeFormalVisit3)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), left.order, right.order, ValueNumbering.Machine._nativeFormalVisit4)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), Self._authoredLocation(left._swiftTLAPosition), Self._authoredLocation(right._swiftTLAPosition), ValueNumbering.Machine._nativeFormalVisit13)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), left.value, right.value, ValueNumbering.Machine._nativeFormalVisit4)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.visited, right.visited, ValueNumbering.Machine._nativeFormalVisit15)
+            try visitor.setting(left.`count`, right.`count`)
+            try visitor.setting(left.`code`, right.`code`)
+            try visitor.setting(left.`offsets`, right.`offsets`)
+            try visitor.setting(left.`targets`, right.`targets`)
+            try visitor.setting(left.`roots`, right.`roots`)
         }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
             ["descend": .init(file: "ValueNumbering.swift", line: 156, column: 5, endLine: 172, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift"),
@@ -2576,7 +2598,7 @@ package struct ValueNumbering {
         #else
         let _build = "release"
         #endif
-        return ("6266e2db04be376606c972d2476b2118a9c4dd720e439a34b00a41ee0bd4e6fe", _build, [])
+        return ("314820b7898ea102ee791d15424b067d1f6cebff1b2dfa898c72cc1a6f438240", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

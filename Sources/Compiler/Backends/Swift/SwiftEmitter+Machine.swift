@@ -188,6 +188,7 @@ extension SwiftEmitter {
             declarations += try systemMemberDeclarations()
             declarations += try processReceivingDeclarations()
         }
+        declarations += try finiteDomainDeclarations()
         declarations += try sharedHelperDeclarations()
         return declarations
     }
@@ -1368,7 +1369,23 @@ extension SwiftEmitter {
             return AuthoredDomain(values: "\(loaded).\(function)()",
                 membership: { "\(loaded).\(function)(contains: \($0))" }, readsModel: true)
         }
-        // A Bool or a finite enum ranges over every value of its type, which the compiler knows.
+        // A Bool or a finite enum ranges over every value of its type, which the compiler knows: one generated domain
+        // (`finiteDomainDeclarations`) that every use reads.
+        guard try finiteDomain(binding) != nil else {
+            throw unsupported("a parameter of '\(name)' with neither `@In` nor a finite type")
+        }
+        let values = "Self.\(finiteDomainName(name, index: index))"
+        return AuthoredDomain(values: values, membership: { "\(values).contains(\($0))" }, readsModel: false)
+    }
+
+    /// The name of the one generated domain of parameter `index` of the author's method `method`.
+    private func finiteDomainName(_ method: String, index: Int) -> String {
+        "_domain_\(method.filter { $0 != "`" })_\(index)"
+    }
+
+    /// Every value of a Bool or finite enum parameter written without `@In`, in the canonical order of
+    /// `SwiftTLA._authoredDomain`, or nil for a parameter with an `@In` domain or of another type.
+    private func finiteDomain(_ binding: CompiledActionBinding) throws -> String? {
         let members: [CompiledValue]
         if let literal = binding.literalMembers {
             members = literal
@@ -1377,12 +1394,41 @@ extension SwiftEmitter {
             // order _authoredDomain uses at runtime, independently of Swift's randomized Set iteration.
             members = values.sorted()
         } else {
-            throw unsupported("a parameter of '\(name)' with neither `@In` nor a finite type")
+            return nil
         }
         let element = program.bindingTypes[binding.binder]!
-        let values = "SwiftTLA._authoredDomain([\(try members.map { try literal($0, as: element) }.joined(separator: ", "))]"
+        return "SwiftTLA._authoredDomain([\(try members.map { try literal($0, as: element) }.joined(separator: ", "))]"
             + " as [\(try swiftType(element))])"
-        return AuthoredDomain(values: values, membership: { "\(values).contains(\($0))" }, readsModel: false)
+    }
+
+    /// The one domain of each finite parameter written without `@In`, which guarding a sent action, guarding it in
+    /// place (`_admits`) and enumerating candidates all read. A generic machine has no static stored properties, so it
+    /// computes its domain.
+    func finiteDomainDeclarations() throws -> [DeclSyntax] {
+        guard let authored = model.surface.authoredStruct else { return [] }
+        var declarations: [String] = []
+        for action in program.behavior.actions {
+            guard let method = authoredMethod(of: action.id) else { continue }
+            if method.turn == nil {
+                guard let domains = authored.actions[method.name]?.domains, domains.count == action.bindings.count else { continue }
+                for (index, binding) in action.bindings.enumerated() where domains[index] == nil {
+                    guard let values = try finiteDomain(binding) else { continue }
+                    let type = try swiftType(program.bindingTypes[binding.binder]!)
+                    let name = finiteDomainName(method.name, index: index)
+                    declarations.append(program.typeParameters.isEmpty
+                        ? "static let \(name): [\(type)] = \(values)"
+                        : "static var \(name): [\(type)] { \(values) }")
+                }
+            } else if let turn = method.turn, let family = authored.processes[turn.process].family, family.domain == .wholeType,
+                      let binding = action.bindings.first, let values = try finiteDomain(binding) {
+                let type = try swiftType(program.bindingTypes[binding.binder]!)
+                let name = finiteDomainName(method.name, index: 0)
+                declarations.append(program.typeParameters.isEmpty
+                    ? "static let \(name): [\(type)] = \(values)"
+                    : "static var \(name): [\(type)] { \(values) }")
+            }
+        }
+        return try nativeDeclarations(Array(Set(declarations)).sorted().joined(separator: "\n"))
     }
 
     mutating func enabledDeclarations(configurationParameters: String, configurationArguments: String) throws -> [DeclSyntax] {
@@ -1730,6 +1776,7 @@ extension SwiftEmitter {
         }
         // A turn runs only where its process stands at it, then follows the gate's checked continuation.
         var entry = "", destination = "", call = "try SwiftTLA._authoredStep($0.`\(name)`(\(arguments)))"
+        var pends = false
         let reply = returnsValue(name)
         if reply {
             entry = "var _reply: SwiftTLA.TransitionEffectObservation?"
@@ -1758,6 +1805,7 @@ extension SwiftEmitter {
                     entry += "\n" + step.entry
                     call = step.call
                     destination = step.destination
+                    pends = step.pends
                     kept[counter.id] = key.map { "SwiftTLA._nativeFunctionUpdated(\(slot), at: \($0), to: _to)" } ?? "_to"
                     // The procedure stack and the parameter slots follow the location the turn leads to.
                     if let slots = process.procedureSlots {
@@ -1774,10 +1822,12 @@ extension SwiftEmitter {
                     }
                 }
             }
-        } else if turn?.resultKind == .progressUnit {
+        } else if let turn, turn.resultKind == .progressUnit {
             // A one-step endless loop has the same destination for pending and completed.
             // Keep the writes from either result even when the counter is omitted.
-            call = "_ = try SwiftTLA._authoredResult($0.`\(name)`())"
+            entry += (entry.isEmpty ? "" : "\n") + "var _turn = SwiftTLA.Progress<\(turn.payload ?? "Void")>.pending"
+            call = "_turn = try SwiftTLA._authoredResult($0.`\(name)`())"
+            pends = true
         }
         call = try authoredTurnCall(call, turn: turn == nil ? nil : place, binding: action.bindings.first?.binder)
         let hidden = try program.layout.variables.filter { stateMemberNames[$0.id] == nil }.map { field in
@@ -1785,6 +1835,21 @@ extension SwiftEmitter {
             return ", \(variable(field.id)): \(value)"
         }.joined()
         let successor = "Snapshot(state: State(\(fields))\(hidden))"
+        // A pending turn that changes nothing is no step: the process waits (`ProcessReader.pendingWaits` in the export).
+        // Its outputs are a change; the requests the state kept from the step before are not.
+        var waits = ""
+        if pends {
+            var same = ["candidate.state == state.state"]
+            for field in program.layout.variables where stateMemberNames[field.id] == nil {
+                if field.id == effects?.id {
+                    same.append("_effects.isEmpty")
+                } else {
+                    same.append("candidate.\(variable(field.id)) == state.\(variable(field.id))")
+                }
+            }
+            if let effects, stateMemberNames[effects.id] != nil { throw unsupported("requests kept in State") }
+            waits = "\nif case .pending = _turn, \(same.joined(separator: ", ")) { return }"
+        }
         let key = reply ? "SwiftTLA._LinkedCandidate(snapshot: candidate, reply: _reply)" : "candidate"
         let keyType = reply ? "SwiftTLA._LinkedCandidate<Snapshot>" : "Snapshot"
         let visited = reply ? "candidate, _reply" : "candidate"
@@ -1803,7 +1868,7 @@ extension SwiftEmitter {
         \(opening.joined(separator: "\n"))
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, { \(call) }\(visitor)
             \(destination)
-            let candidate = \(successor)
+            let candidate = \(successor)\(waits)
             let retained = SwiftTLA._nativeInsertCandidate(&emitted, \(key))
             SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
             if retained { try visit(\(visited)) }
@@ -2346,6 +2411,21 @@ extension SwiftEmitter {
             methodName: "fairnessConditions", suffix: "Default",
             configurationParameters: configurationParameters, arguments: arguments,
             captureList: captureList)
+        // Clearing the requests the step before made is no move for fairness; making one is (`moves` in the export).
+        if model.surface.authoredStruct != nil,
+           let effects = program.layout.variables.first(where: { $0.declaration.name == TransitionEffectCall.root }),
+           stateMemberNames[effects.id] == nil {
+            var changed = ["before.state != after.state"]
+            for field in program.layout.variables where stateMemberNames[field.id] == nil && field.id != effects.id {
+                changed.append("before.\(variable(field.id)) != after.\(variable(field.id))")
+            }
+            changed.append("!after.\(variable(effects.id)).isEmpty")
+            declarations += try fragments.declarations("""
+            public static func _moves(from before: Snapshot, to after: Snapshot) -> \(nativeBoolType) {
+                before != after && (\(changed.joined(separator: " || ")))
+            }
+            """)
+        }
         for (index, profile) in program.behavior.fairnessProfiles.enumerated() {
             declarations += try fairnessDeclarations(profile.fairness,
                 methodName: "_fairnessProfile\(index)Conditions", suffix: "Profile\(index)",
@@ -2391,7 +2471,7 @@ extension SwiftEmitter {
                 let (projections, (changed, preserved)) = try projectingTransitionOnce { emitter in
                     let changed = try condition.projection.map {
                         "\(try emitter.expression($0)) != \(try emitter.expression($0, state: "nextState."))"
-                    } ?? "state != nextState"
+                    } ?? "Self._moves(from: state, to: nextState)"
                     let preserved = try condition.preserved.map {
                         "\(try emitter.expression($0)) == \(try emitter.expression($0, state: "nextState."))"
                     }

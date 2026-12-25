@@ -269,7 +269,7 @@ struct ClaimReview {
         _ = ClaimResolution._SwiftTLAHoldable.self
     }
 
-    public struct OwnMachine: SwiftTLA.PublicDispatchMachine, SwiftTLA.UnconfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.UnconfiguredSystemMemberMachine, SwiftTLA._HeldRunning {
+    public struct OwnMachine: SwiftTLA.PublicDispatchMachine, SwiftTLA.UnconfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.UnconfiguredSystemMemberMachine, SwiftTLA._HeldRunning, SwiftTLA._HeldFields {
         public typealias State = ClaimReview.State
         public typealias Action = ClaimReview.Action
         public typealias Effects = ClaimReview.Effects
@@ -378,6 +378,15 @@ struct ClaimReview {
                         }))
             }
             return true
+        }
+        @_documentation(visibility: internal)
+        public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
+            _ left: ClaimReview, _ right: ClaimReview, into visitor: inout Visitor) throws {
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left._swiftTLAOutputs._said.map(type(of: left._swiftTLAOutputs)._observation), right._swiftTLAOutputs._said.map(type(of: right._swiftTLAOutputs)._observation), {
+                    try $1.projected(.tuple(try $0.map {
+                                try $0.formalValue
+                            }))
+                })
         }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
             ["begin": .init(file: "ClaimReview.swift", line: 15, column: 5, endLine: 20, endColumn: 6, fileID: "SwiftTLA/ClaimReview.swift"),
@@ -875,6 +884,9 @@ struct ClaimReview {
             return _fairness.sorted {
                 $0.name < $1.name
             }
+        }
+        public static func _moves(from before: Snapshot, to after: Snapshot) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            before != after && (before.state != after.state || !after._value__swiftTLA_effects_0.isEmpty)
         }
         public func assumptionsHold() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             true
@@ -1588,6 +1600,9 @@ struct ClaimReview {
         public static var _requirements: [String] {
             []
         }
+        public static var _stepsCallingMembers: [String] {
+            [] + SwiftTLA._stepsCallingMembers(of: ClaimInspection.self) + SwiftTLA._stepsCallingMembers(of: ClaimResolution.self)
+        }
         public static var _bindings: [SwiftTLA.SystemLinkReference] {
             []
         }
@@ -1871,11 +1886,12 @@ struct ClaimReview {
         -> SwiftTLA.TLAValue.BooleanLiteralType? {
         _model._swiftTLAAuthoredTurn(_number)
         }
-        // Held by another model, it lists its turns when they change from state to state, and takes them in
-        // place (`SystemSpecification._ownedTurns`).
+        // Held by another model, it lists its own turns, so that its holder names each turn as this model
+        // does (`_ownedTurnSaid` asks it for the turn's count), and takes them in place
+        // (`SystemSpecification._ownedTurns`).
         @_documentation(visibility: internal)
         public static func _ownedTurns(of _model: Model) -> [SwiftTLA._OwnedTurn]? {
-            Model._swiftTLAFixedShape ? nil : _model._turnList
+            _model._turnList
         }
         @_documentation(visibility: internal)
         public static func _ownedTake(_ _turn: SwiftTLA._OwnedTurn, on _model: inout Model)
@@ -1900,12 +1916,47 @@ struct ClaimReview {
 
     @_documentation(visibility: internal)
     public static func _sends(_ _turn: _Turn) -> SwiftTLA.LinkSlots {
-        SwiftTLA._OwnedHolding<_SwiftTLASystem>.sends
+        switch _turn.box {
+        case 1:
+            SwiftTLA.LinkSlots([SwiftTLA._saidTimes(SwiftTLA._ownedTurnSaid(ClaimInspection.self, _turn), SwiftTLA._saidLargest(1, SwiftTLA._ownedSaid(by: ClaimResolution.self, action: "resolve")))])
+        case 2:
+            SwiftTLA.LinkSlots([SwiftTLA._ownedTurnSaid(ClaimResolution.self, _turn)])
+        default:
+            SwiftTLA._OwnedHolding<_SwiftTLASystem>.sends
+        }
     }
 
     @_documentation(visibility: internal)
     public static func _sends(_ _input: _Input) -> SwiftTLA.LinkSlots {
-        SwiftTLA._OwnedHolding<_SwiftTLASystem>.sends
+        if case .`_input_begin` = _input {
+            return SwiftTLA.LinkSlots([SwiftTLA._saidSum(SwiftTLA._ownedSaid(by: ClaimResolution.self, action: "start"), SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: ClaimInspection.self, action: "begin"), SwiftTLA._saidLargest(1, SwiftTLA._ownedSaid(by: ClaimResolution.self, action: "resolve"))))])
+        }
+        if case .`_input_observedGoal` = _input {
+            return SwiftTLA.LinkSlots([SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: ClaimInspection.self, action: "goal"), SwiftTLA._saidLargest(1, SwiftTLA._ownedSaid(by: ClaimResolution.self, action: "resolve")))])
+        }
+        if case .`_input_safety` = _input {
+            return SwiftTLA.LinkSlots([SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: ClaimInspection.self, action: "safety"), SwiftTLA._saidLargest(1, SwiftTLA._ownedSaid(by: ClaimResolution.self, action: "resolve")))])
+        }
+        if case .`_input_probed` = _input {
+            return SwiftTLA.LinkSlots([SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: ClaimInspection.self, action: "probed"), SwiftTLA._saidLargest(1, SwiftTLA._ownedSaid(by: ClaimResolution.self, action: "resolve")))])
+        }
+        return SwiftTLA._OwnedHolding<_SwiftTLASystem>.sends
+    }
+
+    @_documentation(visibility: internal)
+    public static func _mostSaid(byAction _name: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.TLAValue.IntegerLiteralType? {
+        switch _name {
+        case "begin":
+            SwiftTLA._saidSum(SwiftTLA._ownedSaid(by: ClaimResolution.self, action: "start"), SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: ClaimInspection.self, action: "begin"), SwiftTLA._saidLargest(1, SwiftTLA._ownedSaid(by: ClaimResolution.self, action: "resolve"))))
+        case "observedGoal":
+            SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: ClaimInspection.self, action: "goal"), SwiftTLA._saidLargest(1, SwiftTLA._ownedSaid(by: ClaimResolution.self, action: "resolve")))
+        case "safety":
+            SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: ClaimInspection.self, action: "safety"), SwiftTLA._saidLargest(1, SwiftTLA._ownedSaid(by: ClaimResolution.self, action: "resolve")))
+        case "probed":
+            SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: ClaimInspection.self, action: "probed"), SwiftTLA._saidLargest(1, SwiftTLA._ownedSaid(by: ClaimResolution.self, action: "resolve")))
+        default:
+            nil
+        }
     }
 
     @_documentation(visibility: internal)
@@ -2043,7 +2094,7 @@ struct ClaimReview {
 
     @_documentation(visibility: internal)
     public var _linkedKey: Swift.AnyHashable {
-        SwiftTLA._OwnedHolding<_SwiftTLASystem>.key(self)
+        SwiftTLA._OwnedHolding<_SwiftTLASystem>.key(self, own: OwnMachine.self, members: [SwiftTLA._ownedKey(self.`_inspection`), SwiftTLA._ownedKey(self.`_resolution`)])
     }
 
     @_documentation(visibility: internal)
@@ -2172,7 +2223,7 @@ struct ClaimReview {
         #else
         let _build = "release"
         #endif
-        return ("f7aeb9b406c28e4cf8149a4242266a27fb81c4d91f33adb9b77d8938f03eece1", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self, ClaimResolution.self])
+        return ("e084da7ba7a523d772ece3ed60f3a6bd0d112c040c5d3becfeb05b5418383e01", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self, ClaimResolution.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

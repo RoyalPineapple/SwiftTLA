@@ -387,7 +387,7 @@ package struct DependencyOrder {
         try SwiftTLA._when(_swiftTLAPosition == .finished, "The process has not finished")
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning, SwiftTLA._HeldFields {
         public typealias State = DependencyOrder.State
         public typealias Action = DependencyOrder.Action
         public typealias Configuration = DependencyOrder.Configuration
@@ -665,6 +665,23 @@ package struct DependencyOrder {
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), snapshot._value_pc_9, DependencyOrder.Machine._nativeFormalVisit8)
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), snapshot.state.rank, DependencyOrder.Machine._nativeFormalVisit2)
             return true
+        }
+        @_documentation(visibility: internal)
+        public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
+            _ left: DependencyOrder, _ right: DependencyOrder, into visitor: inout Visitor) throws {
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), left.candidate, right.candidate, DependencyOrder.Machine._nativeFormalVisit1)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), left.cursor, right.cursor, DependencyOrder.Machine._nativeFormalVisit1)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), left.cycle, right.cycle, DependencyOrder.Machine._nativeFormalVisit2)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), left.edge, right.edge, DependencyOrder.Machine._nativeFormalVisit1)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), left.lowest, right.lowest, DependencyOrder.Machine._nativeFormalVisit1)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), left.onPath, right.onPath, DependencyOrder.Machine._nativeFormalVisit2)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), left.order, right.order, DependencyOrder.Machine._nativeFormalVisit2)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), left.path, right.path, DependencyOrder.Machine._nativeFormalVisit2)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), Self._authoredLocation(left._swiftTLAPosition), Self._authoredLocation(right._swiftTLAPosition), DependencyOrder.Machine._nativeFormalVisit8)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.rank, right.rank, DependencyOrder.Machine._nativeFormalVisit2)
+            try visitor.setting(left.`count`, right.`count`)
+            try visitor.setting(left.`offsets`, right.`offsets`)
+            try visitor.setting(left.`targets`, right.`targets`)
         }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
             ["copy": .init(file: "DependencyOrder.swift", line: 153, column: 5, endLine: 161, endColumn: 6, fileID: "SwiftTLA/DependencyOrder.swift"),
@@ -2070,7 +2087,7 @@ package struct DependencyOrder {
         #else
         let _build = "release"
         #endif
-        return ("bed26e2c811f8833589443e3c0dfc52bf38976966c10a7f3c857f3f5773b47c4", _build, [])
+        return ("aed8e741d814249a0b97e2e362a82ded5126c34d31881fecd60997111f8b0d28", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

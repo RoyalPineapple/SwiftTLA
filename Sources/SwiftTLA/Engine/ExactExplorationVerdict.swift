@@ -263,7 +263,7 @@ package struct ExactExplorationVerdict {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning, SwiftTLA._HeldFields {
         public typealias State = ExactExplorationVerdict.State
         public typealias Action = ExactExplorationVerdict.Action
         public typealias Configuration = ExactExplorationVerdict.Configuration
@@ -441,6 +441,27 @@ package struct ExactExplorationVerdict {
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), snapshot.state.finished, ExactExplorationVerdict.Machine._nativeFormalVisit1)
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), snapshot.state.limit, ExactExplorationVerdict.Machine._nativeFormalVisit13)
             return true
+        }
+        @_documentation(visibility: internal)
+        public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
+            _ left: ExactExplorationVerdict, _ right: ExactExplorationVerdict, into visitor: inout Visitor) throws {
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), left.applies, right.applies, ExactExplorationVerdict.Machine._nativeFormalVisit1)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), left.finished, right.finished, ExactExplorationVerdict.Machine._nativeFormalVisit1)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.limit, right.limit, ExactExplorationVerdict.Machine._nativeFormalVisit13)
+            try visitor.setting(left.`projected`, right.`projected`)
+            try visitor.setting(left.`fingerprints`, right.`fingerprints`)
+            try visitor.setting(left.`exhaustiveStarts`, right.`exhaustiveStarts`)
+            try visitor.setting(left.`configuredStarts`, right.`configuredStarts`)
+            try visitor.setting(left.`startsMatch`, right.`startsMatch`)
+            try visitor.setting(left.`exhausted`, right.`exhausted`)
+            try visitor.setting(left.`excluded`, right.`excluded`)
+            try visitor.setting(left.`traversalDependent`, right.`traversalDependent`)
+            try visitor.setting(left.`traversalAvailable`, right.`traversalAvailable`)
+            try visitor.setting(left.`missingProperties`, right.`missingProperties`)
+            try visitor.setting(left.`unknownProperties`, right.`unknownProperties`)
+            try visitor.setting(left.`needsDeadlock`, right.`needsDeadlock`)
+            try visitor.setting(left.`deadlockSelected`, right.`deadlockSelected`)
+            try visitor.setting(left.`deadlockDefinite`, right.`deadlockDefinite`)
         }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
             ["Terminating": .init(file: "ExactExplorationVerdict.swift", line: 90, column: 5, endLine: 90, endColumn: 71, fileID: "SwiftTLA/ExactExplorationVerdict.swift"),
@@ -637,7 +658,7 @@ package struct ExactExplorationVerdict {
                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
             switch action {
                 case .assess(reason: let _reason_14):
-            guard SwiftTLA._authoredDomain([Limit.`deadlockNotSelected`, Limit.`deadlockUndetermined`, Limit.`excluded`, Limit.`fingerprints`, Limit.`projected`, Limit.`propertiesNotSelected`, Limit.`propertiesUndetermined`, Limit.`starts`, Limit.`stopped`, Limit.`traversalDependent`, Limit.`unavailable`] as [Limit]).contains(_reason_14) else {
+            guard Self._domain_assess_0.contains(_reason_14) else {
             SwiftTLA._noteRefusal("reason is not one of its @In values")
             return []
             }
@@ -654,7 +675,7 @@ package struct ExactExplorationVerdict {
         @_documentation(visibility: internal)
         public static func _admits(_ _input: Action, on _model: ExactExplorationVerdict) -> SwiftTLA.TLAValue.BooleanLiteralType {
             if case .assess(reason: let _reason_14) = _input {
-                return SwiftTLA._authoredDomain([Limit.`deadlockNotSelected`, Limit.`deadlockUndetermined`, Limit.`excluded`, Limit.`fingerprints`, Limit.`projected`, Limit.`propertiesNotSelected`, Limit.`propertiesUndetermined`, Limit.`starts`, Limit.`stopped`, Limit.`traversalDependent`, Limit.`unavailable`] as [Limit]).contains(_reason_14)
+                return Self._domain_assess_0.contains(_reason_14)
             }
             return true
         }
@@ -684,7 +705,7 @@ package struct ExactExplorationVerdict {
         private func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<ExactExplorationVerdict>, _ visit: (Action) throws -> Void) throws {
 
             do {
-                for _reason_14 in SwiftTLA._authoredDomain([Limit.`deadlockNotSelected`, Limit.`deadlockUndetermined`, Limit.`excluded`, Limit.`fingerprints`, Limit.`projected`, Limit.`propertiesNotSelected`, Limit.`propertiesUndetermined`, Limit.`starts`, Limit.`stopped`, Limit.`traversalDependent`, Limit.`unavailable`] as [Limit]) {
+                for _reason_14 in Self._domain_assess_0 {
                     try visit(.assess(reason: _reason_14))
                 }
             }
@@ -1076,6 +1097,7 @@ package struct ExactExplorationVerdict {
         public static func _systemRequesting(_ _model: ExactExplorationVerdict, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> ExactExplorationVerdict {
             return _model
         }
+        static let _domain_assess_0: [Limit] = SwiftTLA._authoredDomain([Limit.`deadlockNotSelected`, Limit.`deadlockUndetermined`, Limit.`excluded`, Limit.`fingerprints`, Limit.`projected`, Limit.`propertiesNotSelected`, Limit.`propertiesUndetermined`, Limit.`starts`, Limit.`stopped`, Limit.`traversalDependent`, Limit.`unavailable`] as [Limit])
         private static func _nativeFormalValue0(_ value: Limit) throws -> SwiftTLA.TLAValue {
             return try { () throws -> SwiftTLA.TLAValue in
                 switch value {
@@ -1253,6 +1275,17 @@ package struct ExactExplorationVerdict {
     public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType {
     }
 
+    public static func _mostSaid(byAction _name: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.TLAValue.IntegerLiteralType? {
+        switch _name {
+        case "assess":
+            0
+        case "Terminating":
+            0
+        default:
+            nil
+        }
+    }
+
     public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
         Machine._heldTake(_turn, on: &self)
     }
@@ -1262,12 +1295,11 @@ package struct ExactExplorationVerdict {
     }
 
     public var _linkedKey: Swift.AnyHashable {
-        Swift.AnyHashable(Machine._heldMachine(self).snapshot)
+        Swift.AnyHashable(SwiftTLA._HeldKey<Machine>(self))
     }
 
     public var _linkedFormal: SwiftTLA.TLAValue {
-        let _machine = Machine._heldMachine(self)
-        return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot))
+        SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Machine.self, self))
     }
 
     public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable {
@@ -1321,7 +1353,7 @@ package struct ExactExplorationVerdict {
         #else
         let _build = "release"
         #endif
-        return ("4d9596643e193f84b96336960f8e43fbdc9b134d3e57ac21cb40f870757d425e", _build, [])
+        return ("6efa4e372d25a1299e9af260d3c766fe62a9bdd32fbb21fd45d609ede113f48a", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

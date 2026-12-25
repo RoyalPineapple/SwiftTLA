@@ -510,7 +510,7 @@ package struct AdmissionPolicy {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning, SwiftTLA._HeldFields {
         public typealias State = AdmissionPolicy.State
         public typealias Action = AdmissionPolicy.Action
         public typealias Configuration = AdmissionPolicy.Configuration
@@ -724,6 +724,31 @@ package struct AdmissionPolicy {
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), snapshot.state.sampled, AdmissionPolicy.Machine._nativeFormalVisit23)
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), snapshot.state.viewFirst, AdmissionPolicy.Machine._nativeFormalVisit14)
             return true
+        }
+        @_documentation(visibility: internal)
+        public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
+            _ left: AdmissionPolicy, _ right: AdmissionPolicy, into visitor: inout Visitor) throws {
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), left.afterIdentity, right.afterIdentity, AdmissionPolicy.Machine._nativeFormalVisit9)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), left.beforeIdentity, right.beforeIdentity, AdmissionPolicy.Machine._nativeFormalVisit13)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), left.checkInitial, right.checkInitial, AdmissionPolicy.Machine._nativeFormalVisit14)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), left.claims, right.claims, AdmissionPolicy.Machine._nativeFormalVisit19)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), left.finding, right.finding, AdmissionPolicy.Machine._nativeFormalVisit22)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), left.fingerprint, right.fingerprint, AdmissionPolicy.Machine._nativeFormalVisit14)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), left.finished, right.finished, AdmissionPolicy.Machine._nativeFormalVisit14)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), left.sampled, right.sampled, AdmissionPolicy.Machine._nativeFormalVisit23)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.viewFirst, right.viewFirst, AdmissionPolicy.Machine._nativeFormalVisit14)
+            try visitor.setting(left.`usesView`, right.`usesView`)
+            try visitor.setting(left.`actionPermitted`, right.`actionPermitted`)
+            try visitor.setting(left.`stateAdmitted`, right.`stateAdmitted`)
+            try visitor.setting(left.`knownIdentity`, right.`knownIdentity`)
+            try visitor.setting(left.`redirected`, right.`redirected`)
+            try visitor.setting(left.`failed`, right.`failed`)
+            try visitor.setting(left.`reached`, right.`reached`)
+            try visitor.setting(left.`stopOnViolation`, right.`stopOnViolation`)
+            try visitor.setting(left.`stopOnReachability`, right.`stopOnReachability`)
+            try visitor.setting(left.`generated`, right.`generated`)
+            try visitor.setting(left.`word64`, right.`word64`)
+            try visitor.setting(left.`requestedExact`, right.`requestedExact`)
         }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
             ["decide": .init(file: "AdmissionPolicy.swift", line: 149, column: 5, endLine: 161, endColumn: 6, fileID: "SwiftTLA/AdmissionPolicy.swift")]
@@ -1674,7 +1699,7 @@ package struct AdmissionPolicy {
         #else
         let _build = "release"
         #endif
-        return ("a71db85c707925f590396ead09a2d46138543cfa4a7a43f6cebb920c68d284ae", _build, [])
+        return ("097af06a0ee3b2b1748080e4ae700e47e8adab6c62864f002b973bd1f2adeaa9", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

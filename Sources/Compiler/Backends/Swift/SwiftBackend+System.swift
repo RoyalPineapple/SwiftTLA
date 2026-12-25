@@ -52,7 +52,9 @@ extension SwiftBackend {
         }
         // A step that uses a member runs only in place, on the whole struct: every turn of such a model must, or its
         // run would stop where a turn cannot be taken.
-        if system.own?.memberSteps.isEmpty == false, let stuck = SwiftEmitter(model: try own.ownPart(owning: system.members.filter { !$0.isLinked }.map(\.handle))).turnsNotInPlace().first {
+        let ownedHandles = system.members.filter { !$0.isLinked }.map(\.handle)
+        if system.own?.memberSteps.isEmpty == false,
+           let stuck = SwiftEmitter(model: try own.ownPart(owning: ownedHandles)).turnsNotInPlace().first {
             throw SourceParseDiagnostic(message: "The process of a model whose steps use a member runs each turn on the "
                 + "model's struct, and the turn of '\(stuck)' cannot run that way yet, such as a turn that takes a value "
                 + "an earlier turn kept or that follows a branch on a step's answer. Such a model cannot be built yet.",
@@ -938,7 +940,7 @@ extension SwiftBackend {
                 : "case \(first + offset): return try SwiftTLA._takeOwnedTurn(\(machine), _turn, on: \(property))"
         }
         if let own = system.own, own.hasProcess {
-            let machine = host + "." + ownMachineName
+            let machine = host.name.text + "." + ownMachineName
             let notInPlace = own.memberSteps.isEmpty ? "" : "\nif _ran == nil { SwiftTLA._ownStepNotInPlace(_turn.turn) }"
             // A refusal comes before the step's first write (the gate's rule), so the step runs on the struct itself.
             take.insert(own.memberSteps.isEmpty ? "case 0: return try \(machine)._authoredTurn(_turn.turn, on: &self)" : """
@@ -1539,11 +1541,11 @@ extension SwiftBackend {
                 return true
             }
             @_documentation(visibility: internal)
-            public var _linkedKey: Swift.AnyHashable { \(owned.isEmpty ? "Swift.AnyHashable(OwnMachine._heldMachine(self).snapshot)"
+            public var _linkedKey: Swift.AnyHashable { \(owned.isEmpty ? "Swift.AnyHashable(SwiftTLA._HeldKey<OwnMachine>(self))"
                 : "Swift.AnyHashable(_linkedFormal)") }
             @_documentation(visibility: internal)
             public var _linkedFormal: SwiftTLA.TLAValue {
-                \(ownedFormal(system))
+                \(owned.isEmpty ? "SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(OwnMachine.self, self))" : ownedFormal(system))
             }
             @_documentation(visibility: internal)
             // A member's output need not be Hashable: a message is told apart by how the export writes it.

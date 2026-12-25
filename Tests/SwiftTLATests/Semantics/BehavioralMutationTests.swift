@@ -45,6 +45,8 @@ struct BehavioralMutationTests {
 
     /// Three seats reach 19 states. If a philosopher can eat while a neighbor still holds the left fork, the machine
     /// reaches 287, and neighbors eat together in 9 of them. A separate search outside SwiftTLA gave these counts.
+    /// The mutant also reaches one state where each philosopher's only turn would wait without changing anything;
+    /// a pending turn that changes nothing is no step, so that state is a stop.
     @Test("The Dining Philosophers machine keeps neighbors from eating together only with the left fork's holder check",
           arguments: [false, true])
     func nativeDiningForkHolderMutation(mutated: Bool) throws {
@@ -56,9 +58,10 @@ struct BehavioralMutationTests {
             let graph = try CheckRequest<DiningPhilosophersModel.Machine>("ThreeSeats",
                 configuration: .init(tableSize: 3), checking: [.TypeOK, .ExclusiveAccess]).explore(maximumStates: 1_000)
             let shared = graph.safetyViolations.values.filter { $0 == [.invariant(.ExclusiveAccess)] }
-            print("\(graph.transitions.count),\(graph.safetyViolations.count),\(shared.count)")
+            let stops = graph.safetyViolations.values.filter { $0 == [.deadlock] }
+            print("\(graph.transitions.count),\(graph.safetyViolations.count),\(shared.count),\(stops.count)")
             """#)
-        #expect(observation == (mutated ? "287,9,9" : "19,0,0"))
+        #expect(observation == (mutated ? "287,10,9,1" : "19,0,0,0"))
     }
 
     private func overflowSource(mutated: Bool) throws -> String {
