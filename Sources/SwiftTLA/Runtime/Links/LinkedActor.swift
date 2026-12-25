@@ -382,10 +382,6 @@ public final actor LinkedActor<Model: _LinkedModel> {
         _ turn: Model._Turn, index: Int, _: Observing.Type
     ) -> Bool {
         let most = Model._sends(turn)
-        guard most.counted else {
-            system.stop(.uncountableSends(model: name))
-            return false
-        }
         // A holder of copies publishes every step: one that sends nothing can still insert or remove a copy.
         if most.sendsNothing && copies.isEmpty {
             if Observing.observed, let observer = system.observer { return observedSilentTurn(index, observer) }
@@ -414,10 +410,6 @@ public final actor LinkedActor<Model: _LinkedModel> {
         // Only this actor takes the front message when it names this actor, so it stays put until this step takes it.
         guard let message = inbox.front() else { return false }
         let most = Model._sends(message)
-        guard most.counted else {
-            system.stop(.uncountableSends(model: name))
-            return false
-        }
         if most.sendsNothing && copies.isEmpty {
             if Observing.observed, let observer = system.observer {
                 return observedSilentDelivery(message, from: inbox, observer)
@@ -540,7 +532,11 @@ public final actor LinkedActor<Model: _LinkedModel> {
         for port in ports.indices where most[port] > 0 {
             var before = 0
             for same in earlier[port] { before += most[same] }
-            if !ports[port].hasRoom(most[port], before, waker, ports[port].mailbox == popped) { return false }
+            if !ports[port].hasRoom(most[port], before, waker, ports[port].mailbox == popped) {
+                // No mailbox has room for a count SwiftTLA couldn't work out: stop by name rather than wait forever.
+                if most[port] >= LinkSlots.uncountable { system.stop(.uncountableSends(model: name)) }
+                return false
+            }
         }
         return true
     }

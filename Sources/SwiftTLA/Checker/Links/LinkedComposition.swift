@@ -307,11 +307,13 @@ struct LinkedComposition {
         var busy = Set<Int>()
         for number in state.values.indices where state.values[number] != LinkedCopyNumbering.absent {
             for turn in member(number).turns(state.values[number]) {
-                guard turn.sends.counted else {
-                    uncountable.append(label(path(of: number), turn.name))
+                guard roomy(state, member: number, sends: turn.sends, popping: nil) else {
+                    if asksUncountableRoom(state, member: number, sends: turn.sends) {
+                        uncountable.append(label(path(of: number), turn.name))
+                    }
                     continue
                 }
-                guard roomy(state, member: number, sends: turn.sends, popping: nil), let taken = turn.take(),
+                guard let taken = turn.take(),
                       let next = after(state, member: number, taken, popping: nil) else { continue }
                 if turn.holdsActions { busy.insert(number) }
                 result.append((label(path(of: number), turn.name), next))
@@ -319,12 +321,13 @@ struct LinkedComposition {
         }
         let top = members[0]
         for input in inputs where !busy.contains(0) {
-            guard top.sendsOfInput(input).counted else {
-                uncountable.append(top.inputName(input))
+            guard roomy(state, member: 0, sends: top.sendsOfInput(input), popping: nil) else {
+                if asksUncountableRoom(state, member: 0, sends: top.sendsOfInput(input)) {
+                    uncountable.append(top.inputName(input))
+                }
                 continue
             }
-            guard roomy(state, member: 0, sends: top.sendsOfInput(input), popping: nil),
-                  let taken = top.apply(state.values[0], input),
+            guard let taken = top.apply(state.values[0], input),
                   let next = after(state, member: 0, taken, popping: nil) else { continue }
             result.append((top.inputName(input), next))
         }
@@ -332,12 +335,12 @@ struct LinkedComposition {
             // An even mailbox is an inbox, whose messages are the receiver's actions.
             guard let front = queue.first, box % 2 == 1 || !busy.contains(front.receiver) else { continue }
             let receiver = member(front.receiver)
-            guard receiver.sendsOfInput(front.input).counted else {
-                uncountable.append(label(path(of: front.receiver), "receive"))
+            guard roomy(state, member: front.receiver, sends: receiver.sendsOfInput(front.input), popping: box) else {
+                if asksUncountableRoom(state, member: front.receiver, sends: receiver.sendsOfInput(front.input)) {
+                    uncountable.append(label(path(of: front.receiver), "receive"))
+                }
                 continue
             }
-            guard roomy(state, member: front.receiver, sends: receiver.sendsOfInput(front.input), popping: box)
-            else { continue }
             guard let taken = receiver.apply(state.values[front.receiver], front.input) else {
                 refused.append(box)
                 continue
@@ -350,6 +353,17 @@ struct LinkedComposition {
             result.append((step, next))
         }
         return result
+    }
+
+    /// Whether the step, which found no room, could put on a mailbox more than SwiftTLA can count
+    /// (`LinkSlots.uncountable`): it would wait forever. An empty mailbox takes any batch, and a port that leaves the
+    /// system (the top's outputs) is never asked for room.
+    private func asksUncountableRoom(_ state: LinkedState, member: Int, sends: LinkSlots) -> Bool {
+        if sends.counted { return false }
+        for (port, lead) in self.member(member).ports.enumerated() where sends[port] >= LinkSlots.uncountable {
+            if case .box = lead { return true }
+        }
+        return false
     }
 
     /// Room first: each link the step can use takes the most it can send, by the runtime's rule, link by link, with
