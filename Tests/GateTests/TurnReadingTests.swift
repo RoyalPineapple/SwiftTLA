@@ -375,6 +375,39 @@ struct TurnReadingTests {
         #expect(messages.contains { $0.contains("comes after the step has changed the model") }, "\(messages)")
     }
 
+    /// Refused today, a gap to fix later: a model's own enum named `Int` or `String`. The test model that ran these
+    /// (DescribedIntegerState) compiled only in a target without the gate, on the old machine.
+    @Test("A model's own enum named Int is refused today")
+    func ownIntEnumRefusedToday() throws {
+        let source = """
+            import SwiftTLA
+            @TLAModel struct DescribedIntegerState {
+                enum Int: Swift.Int, CaseIterable { case low = 1, high = 2 }
+                private(set) var rank: Int = Int.low
+                @Action mutating func advance() { rank = Int.high }
+            }
+            """
+        let messages = Gate.check(source: source, file: "Described.swift").diagnostics.map(\.message)
+        #expect(messages.contains { $0.contains("An enum is plain, `Int` or `String` here") }, "\(messages)")
+    }
+
+    /// A `OneOf` alternative is a record or a plain enum case; a String or an Int is refused.
+    @Test("A OneOf with a String alternative is refused")
+    func oneOfWithStringRefused() throws {
+        let source = """
+            import SwiftTLA
+            @TLAModel struct UnionOfString {
+                enum Token: CaseIterable { case reference }
+                typealias Tag = OneOf<Token, String>
+                private(set) var tags: Set<Tag> = []
+                @Action mutating func add() { tags.insert(Tag.first(Token.reference)) }
+            }
+            """
+        let messages = Gate.check(source: source, file: "Union.swift").diagnostics.map(\.message)
+        #expect(messages.contains { $0.contains("Use records and plain enum cases as the alternatives of `OneOf`") },
+                "\(messages)")
+    }
+
     /// Reports and the generated Swift both show these names, so each must be an identifier.
     @Test("An unnamed step is named for where it is, and testing an awaited value is not a step", arguments: [
         ("while true { count += 1; try await serve() }",

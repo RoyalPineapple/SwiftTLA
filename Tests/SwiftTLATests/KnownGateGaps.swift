@@ -7,8 +7,6 @@ extension SwiftTLAGateRecord {
     static var _judged_SwiftTLATests_AlarmEstate: Bool { true }
     static var _judged_SwiftTLATests_AlarmHome: Bool { true }
     static var _judged_SwiftTLATests_AlarmKeeper: Bool { true }
-    static var _judged_SwiftTLATests_AliasedUnionActionDomain: Bool { true }
-    static var _judged_SwiftTLATests_AnnotatedVertexSet: Bool { true }
     static var _judged_SwiftTLATests_AnsweringHolder: Bool { true }
     static var _judged_SwiftTLATests_ArrayQueue: Bool { true }
     static var _judged_SwiftTLATests_AskingClerk: Bool { true }
@@ -79,7 +77,6 @@ extension SwiftTLAGateRecord {
     static var _judged_SwiftTLATests_NestedInstanceSource: Bool { true }
     static var _judged_SwiftTLATests_NestedLibraryModel: Bool { true }
     static var _judged_SwiftTLATests_NestedOffice: Bool { true }
-    static var _judged_SwiftTLATests_NestedUnionSequenceAssignment: Bool { true }
     static var _judged_SwiftTLATests_Office: Bool { true }
     static var _judged_SwiftTLATests_OrderChainPanel: Bool { true }
     static var _judged_SwiftTLATests_OwnedAnnouncer: Bool { true }
@@ -128,7 +125,6 @@ extension SwiftTLAGateRecord {
     static var _judged_SwiftTLATests_TallyDesk: Bool { true }
     static var _judged_SwiftTLATests_TallyWatcher: Bool { true }
     static var _judged_SwiftTLATests_TickBox: Bool { true }
-    static var _judged_SwiftTLATests_UnionResultInitialization: Bool { true }
     static var _judged_SwiftTLATests_UnpromisedFairGroupSearch: Bool { true }
     static var _judged_SwiftTLATests_WaitingSource: Bool { true }
     static var _judged_SwiftTLATests_WireCapacityOne: Bool { true }
