@@ -1608,7 +1608,9 @@ extension SwiftBackend {
                 switch _role {
                 \((links.enumerated().map { link in
                     let counts = own.actions.compactMap { methods[$0] }.map { count.most(in: $0)[link.offset + 1].description }
-                    return "case \(String(reflecting: link.element.handle)): Swift.max(0, \(counts.joined(separator: ", ")))"
+                    // A model without actions of its own sends nothing on the link itself.
+                    let most = counts.isEmpty ? "0" : "Swift.max(0, \(counts.joined(separator: ", ")))"
+                    return "case \(String(reflecting: link.element.handle)): \(most)"
                 } + ["default: 0"]).joined(separator: "\n"))
                 }
             }
