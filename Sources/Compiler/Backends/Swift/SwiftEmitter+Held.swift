@@ -44,20 +44,21 @@ extension SwiftEmitter {
     }
 
     /// The cases of `_heldApply` that call the author's action once on the struct, in place: actions whose every
-    /// refusal comes before their first write and that choose nothing (`inPlaceSteps`), ask no service and answer no
-    /// caller. Each returns true; a refusal is false (`_stepInPlace`). Any other input takes a step on a machine.
+    /// refusal comes before their first write (`inPlaceSteps`, and `pickingSteps` through `_pickInPlace`) and that ask
+    /// no service. Each returns true; a refusal is false (`_stepInPlace`). Any other input takes a step on a machine.
     func inPlaceInputs() -> [String] {
         let inPlace = model.surface.authoredStruct?.inPlaceSteps ?? []
         let picking = model.surface.authoredStruct?.pickingSteps ?? []
         guard !inPlace.isEmpty || !picking.isEmpty, model.authoredHeader?.serviceNeeds.isEmpty != false else { return [] }
         return model.api.actions.compactMap { action -> String? in
             guard let method = authoredMethod(of: action.compiledAction), method.turn == nil,
-                  inPlace.contains(method.name) || picking.contains(method.name),
-                  !returnsValue(method.name) else { return nil }
+                  inPlace.contains(method.name) || picking.contains(method.name) else { return nil }
             let values = action.bindings.indices.map { "_\($0)" }
             let pattern = values.isEmpty ? "" : "(" + values.map { "let " + $0 }.joined(separator: ", ") + ")"
             let arguments = zip(method.labels, values).map { label, value in label.map { "\($0): \(value)" } ?? value }
-            let call = "try SwiftTLA._authoredStep(_model.`\(method.name)`(\(arguments.joined(separator: ", "))))"
+            // An input's answer goes to no one here: a caller's reply is routed by the link, not by this step.
+            let invoke = "_model.`\(method.name)`(\(arguments.joined(separator: ", ")))"
+            let call = returnsValue(method.name) ? "_ = try SwiftTLA._authoredResult(\(invoke))" : "try SwiftTLA._authoredStep(\(invoke))"
             // A step that makes a choice tries the next value when a run is refused (`_pickInPlace`).
             let take = inPlace.contains(method.name) ? call
                 : "try SwiftTLA._pickInPlace({ \(call) })"
