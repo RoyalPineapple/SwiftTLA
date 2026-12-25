@@ -39,6 +39,7 @@ extension ModelExpansion {
         guard member.is(StructDeclSyntax.self) || member.is(EnumDeclSyntax.self)
             || member.as(FunctionDeclSyntax.self)?.signature.effectSpecifiers?.asyncSpecifier != nil else { return [] }
         guard let declaration = try? AuthoredSwiftSource.complete(original),
+              declaration.as(StructDeclSyntax.self).map({ SlotHolder.slots(of: $0).isEmpty }) ?? true,
               SourceDeclarationTypes.attributeName(node) == "_TLAActionPayloads"
                   || (try? ModelSourceCompiler.requireStructAuthoring(declaration)) != nil else { return [] }
         return try expandMemberAttributes(of: node, attachedTo: declaration, providingAttributesFor: member)
@@ -133,6 +134,13 @@ extension ModelExpansion {
         includeSurface: Bool, in host: some MacroExpansionContext
     ) throws -> [DeclSyntax] {
         let declaration = try AuthoredSwiftSource.complete(original)
+        // A model with a member of a type parameter is the one model protocol, written straight on the struct.
+        if let model = declaration.as(StructDeclSyntax.self), !SlotHolder.slots(of: model).isEmpty {
+            do { return try SlotHolder(model)?.declarations ?? [] } catch let diagnostic as SourceParseDiagnostic {
+                host.diagnose(parserDiagnostic(diagnostic, in: original))
+                return []
+            }
+        }
         let context: any MacroExpansionContext = original.hasMaximumNestingLevelOverflow
             ? RecoveredExpansionContext(base: host, original: original, reparsed: declaration) : host
         var checked: Gate.DeclarationResult?
@@ -631,8 +639,11 @@ extension ModelExpansion {
         conformingTo protocols: [TypeSyntax],
         in context: some MacroExpansionContext
     ) throws -> [ExtensionDeclSyntax] {
-        guard let declaration = try? AuthoredSwiftSource.complete(original),
-              (try? ModelSourceCompiler.requireStructAuthoring(declaration)) != nil else { return [] }
+        guard let declaration = try? AuthoredSwiftSource.complete(original) else { return [] }
+        if let model = declaration.as(StructDeclSyntax.self), !SlotHolder.slots(of: model).isEmpty {
+            return protocols.isEmpty ? [] : [try ExtensionDeclSyntax("extension \(type): SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {}")]
+        }
+        guard (try? ModelSourceCompiler.requireStructAuthoring(declaration)) != nil else { return [] }
         let systemMember = protocols.contains { $0.trimmedDescription.split(separator: ".").last == "SystemMemberModel" }
         let says = protocols.contains { $0.trimmedDescription.split(separator: ".").last == "_SaysOutputs" }
         let linked = protocols.contains { $0.trimmedDescription.split(separator: ".").last == "_LinkedModel" }

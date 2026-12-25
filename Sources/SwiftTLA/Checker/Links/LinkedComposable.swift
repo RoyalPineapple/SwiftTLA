@@ -1,3 +1,7 @@
+/// A model a generic holder runs as a member of a type parameter: `struct Driver<Model: LinkedModel>`. Every
+/// `@TLAModel` the gate reads conforms.
+public typealias LinkedModel = _LinkedComposable
+
 /// What the checker reads of a model it composes with linked members, beside the one model protocol: the model's
 /// state and messages as values it can tell apart and as the export writes them, its steps' names, and, for a model
 /// that declares links, its wiring. The macro writes it on every model that is a `_LinkedModel`. The running actors

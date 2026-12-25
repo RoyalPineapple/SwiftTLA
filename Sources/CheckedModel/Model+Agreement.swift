@@ -91,7 +91,9 @@ extension Model {
                     var finite = parameter.type == .bool
                     if case .enumeration(let type) = parameter.type { finite = !type.tagged }
                     if case .identifier(let model) = parameter.type { finite = pools.contains { $0.model == model } }
-                    try require(finite, "\(parameter.name.swift): only bool, an enum and an id with a pool have a whole-type domain")
+                    if case .key(let name) = parameter.type { finite = keyParameters.contains(name) }
+                    try require(
+                        finite, "\(parameter.name.swift): only bool, an enum, an id with a pool and a type parameter have a whole-type domain")
                 case .members(let members):
                     // A domain may read state and the parameters before it, not its own or later ones.
                     try check(members, parameters: action.parameters.prefix(index).map(\.type))

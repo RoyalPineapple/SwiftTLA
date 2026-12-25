@@ -788,6 +788,7 @@ struct TypeReader {
         if let qualified = node.as(MemberTypeSyntax.self), let owner = qualified.baseType.as(IdentifierTypeSyntax.self),
             qualified.genericArgumentClause == nil {
             if owner.name.text == "SwiftTLA", qualified.name.text == "FormalString" { return .string }
+            if let found = expressions.aliases[owner.name.text + "." + qualified.name.text] { return found }
             if owner.name.text == expressions.modelName {
                 if expressions.nestedRecords.contains(qualified.name.text),
                    let record = expressions.records[qualified.name.text] { return .record(record) }
@@ -862,7 +863,7 @@ struct EnumReader {
         let inherited = declaration.inheritanceClause?.inheritedTypes.map { $0.type.trimmedDescription } ?? []
         let known = [
             "Int", "String", "CaseIterable", "Hashable", "Sendable", "Equatable", "Error", "NoneEncodedOptionalElement",
-            "FiniteTLAValueDomain", "FormalCollectionElement", "StateExprConvertible"
+            "FiniteTLAValueDomain", "FormalCollectionElement", "StateExprConvertible", "TLAKey"
         ]
         if let other = declaration.inheritanceClause?.inheritedTypes.first(where: { !known.contains($0.type.trimmedDescription) }) {
             throw expressions.refuse(other, "An enum is plain, `Int` or `String` here, and may be `CaseIterable`.")

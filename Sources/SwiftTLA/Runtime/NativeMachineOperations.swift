@@ -139,7 +139,8 @@ public enum NativeMachineEvaluationError: Error, Equatable, Sendable, CustomStri
         case .nonEnumerableStringDomain:
             return "The mathematical string domain cannot be exhaustively enumerated"
         case .nonEnumerableKeyDomain:
-            return "Every value of a key type cannot be enumerated: bind the keys in the configuration"
+            return "Every value of a key type cannot be enumerated: "
+                + "check with a `CaseIterable` type for the parameter, or bind the keys in the configuration"
         case .divisionByZero: return "Division by zero"
         case .negativeModuloDivisor(let divisor): return "Modulo requires a positive divisor; received \(divisor)"
         case .indexOutOfBounds(let index, let count): return "Index \(index) out of bounds (1..\(count))"
@@ -685,8 +686,11 @@ public enum _NativeMachineOperations: Sendable {
         throw NativeMachineEvaluationError.nonEnumerableStringDomain
     }
 
+    /// Every value of the type a check names for a model's type parameter: its cases, when it lists them.
     public static func typeParameterValues<Key: TLAKey>(of type: Key.Type) throws -> Set<Key> {
-        throw NativeMachineEvaluationError.nonEnumerableKeyDomain
+        func cases<Listed: CaseIterable>(_ listed: Listed.Type) -> [Any] { listed.allCases.map { $0 } }
+        guard let listed = type as? any CaseIterable.Type else { throw NativeMachineEvaluationError.nonEnumerableKeyDomain }
+        return Set(cases(listed).compactMap { $0 as? Key })
     }
 
     public static func integerSet() throws -> Set<Int> {

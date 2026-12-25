@@ -462,8 +462,9 @@ extension ParserSession {
             }
             return choice
         }
-        // A `MemberID` ranges over the ids the check's bound allows: TLA+'s `CONSTANT` set of them.
-        if parameter.isMemberID, let type, case .parameter(let name) = type { return (.typeParameterValues(name), type) }
+        // A `MemberID` ranges over the ids the check's bound allows, and a type parameter over every value of the type
+        // the check names for it: TLA+'s `CONSTANT` set of them.
+        if let type, case .parameter(let name) = type { return (.typeParameterValues(name), type) }
         if let type, let domain = wholeTypeDomain(type) { return (domain, type) }
         throw SourceParseDiagnostic(message: "'\(parameter.name)' has infinitely many values: write its domain "
             + "on the parameter, as in `@In(0...2) \(parameter.name): Int`.", source: parameter.syntax)

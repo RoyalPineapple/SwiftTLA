@@ -373,7 +373,8 @@ extension CheckReport {
                       ? coverage.context.traversalFairness.map(\.reportDescription) : [],
                   maximumStates: search.maximumStates,
                   distinctStates: traversal?.distinctStates, transitions: traversal?.retainedTransitions,
-                  depth: traversal?.maximumLevel, trace: trace, witnesses: witnesses, copies: machine.copyBounds)
+                  depth: traversal?.maximumLevel, trace: trace, witnesses: witnesses, copies: machine.copyBounds,
+                  typeParameters: machine.typeParameterBounds)
         if case .violated(let claim) = outcome, let property = named[claim] { violatedId = try traces.violatedId(property) }
         if coverage.searchIdentity == .view, coverage.stateComparison == .fingerprint64, let states = distinctStates {
             viewFingerprintCollisionOdds = NativeStateComparison.fingerprintCollisionEstimate(storedIdentities: states)

@@ -18,7 +18,8 @@ extension Gate {
     }
 
     package struct ModelHeader: Sendable {
-        package let name: Name
+        /// The model's name: its struct's, or a typealias's that names its model parameters' models.
+        package var name: Name
         package let output: OutputDeclaration?
         /// The model's processes in reading order.
         package let processes: [ProcessHeader]
@@ -31,6 +32,9 @@ extension Gate {
         let inputs: Inputs
         package let nextFairness: Model.Fairness
         package let keyParameters: [String]
+        /// The type parameters that stand for a member's model (`<Model: LinkedModel>`): the model is read once a
+        /// holder names them.
+        package var modelParameters: [String] = []
     }
 
     /// The model's `@Outputs` enum, declared inside the model's struct.
@@ -93,9 +97,12 @@ extension Gate {
         let processes = try processHeaders(in: model, inputs: &inputs)
         let checking = try checks(in: model, inputs: inputs)
         try checkServices(in: model, processes: processes, holdsMembers: !checking.members.roles.isEmpty)
-        return try ModelHeader(name: name, output: output, processes: processes, initializer: checking.initializer,
+        let parameters = try typeParameters(model)
+        var header = try ModelHeader(name: name, output: output, processes: processes, initializer: checking.initializer,
             checks: checking.checks, refinements: checking.refinements, members: checking.members, inputs: inputs,
-            nextFairness: modelFairness(model), keyParameters: keyParameters(model))
+            nextFairness: modelFairness(model), keyParameters: parameters.keys)
+        header.modelParameters = parameters.models
+        return header
     }
 
     private static func moduleName(_ model: StructDeclSyntax, names: Set<String>) throws(HeaderError) -> Name {

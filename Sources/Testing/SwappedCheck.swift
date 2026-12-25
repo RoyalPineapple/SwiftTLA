@@ -107,7 +107,8 @@ extension CheckReport {
                                  claimsLeftOut: first.claimsLeftOut, constraintsApplied: first.constraintsApplied,
                                  fairnessAssumed: first.fairnessAssumed, maximumStates: first.maximumStates,
                                  distinctStates: nil, transitions: nil, depth: nil,
-                                 trace: deciding.trace, witnesses: witnesses, copies: first.copies)
+                                 trace: deciding.trace, witnesses: witnesses, copies: first.copies,
+                                 typeParameters: first.typeParameters)
         report.violatedId = deciding.violatedId
         report.swappedSearches = searches
         return report

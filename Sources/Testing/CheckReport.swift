@@ -223,11 +223,15 @@ public struct CheckReport: Sendable, Equatable, Codable, CustomStringConvertible
     /// The bound the check put on each of the model's dictionary members, by name, `["devices": 3]`: what holds,
     /// holds within them. Empty for a model without one, whose check is exhaustive.
     public let copies: [String: Int]
+    /// How many values the check gave each type parameter of a generic model, by name: `["Message": 2]`. The model only
+    /// compares those values for equality, so the result holds for every type in their place, as long as no run uses more
+    /// distinct values than this at once. Empty for a model without type parameters.
+    public let typeParameters: [String: Int]
 
     public init(model: String, outcome: Outcome, claims: [String: ClaimResult], claimsLeftOut: [String],
                 constraintsApplied: [String], fairnessAssumed: [String]?, maximumStates: Int,
                 distinctStates: Int?, transitions: Int?, depth: Int?, trace: Trace?, witnesses: [String: Trace],
-                copies: [String: Int] = [:]) {
+                copies: [String: Int] = [:], typeParameters: [String: Int] = [:]) {
         self.model = model
         self.outcome = outcome
         self.claims = claims
@@ -241,10 +245,14 @@ public struct CheckReport: Sendable, Equatable, Codable, CustomStringConvertible
         self.trace = trace
         self.witnesses = witnesses
         self.copies = copies
+        self.typeParameters = typeParameters
     }
 
     /// The bounds as the report states them: `3 devices at once`, by name.
-    public var bounds: [String] { copies.sorted { $0.key < $1.key }.map { "\($0.value) \($0.key) at once" } }
+    public var bounds: [String] {
+        copies.sorted { $0.key < $1.key }.map { "\($0.value) \($0.key) at once" }
+            + typeParameters.sorted { $0.key < $1.key }.map { "\($0.value) distinct \($0.key) values" }
+    }
 
     /// The checked claims, sorted.
     public var claimsChecked: [String] { claims.keys.sorted() }

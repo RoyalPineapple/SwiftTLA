@@ -31,6 +31,9 @@ public protocol StateMachine: Sendable {
     /// The bound a check put on each of the model's dictionary members, by name: `["devices": 3]`. Empty for a model
     /// without one.
     var copyBounds: [String: Int] { get }
+    /// How many values the check gave each type parameter, by its name: `["Message": 2]` for a stand-in with two cases.
+    /// Empty for a model without one.
+    var typeParameterBounds: [String: Int] { get }
     /// The largest capacity of a wire of a model with wires, which bounds every queue. Nil without a wire.
     static var wireQueueCapacity: Int? { get }
     func describeEffects(arrivingAt snapshot: Snapshot) throws -> [String]

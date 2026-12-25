@@ -81,6 +81,17 @@ extension EffectsExpansion {
         let payloads = operations.filter { entry in operations.filter { $0.name == entry.name }.count == 1 }.map { entry in
             "\(access)func `\(entry.name)`(\(entry.parameters.map { "_: " + $0.type }.joined(separator: ", "))) {}"
         }
+        // Swift nests no protocol in a generic model. A member of generic type is named by `@Outputs(of:)`'s exhaustive
+        // switch, which needs no `_EveryEffect`.
+        let generic = context.lexicalContext.contains { $0.asProtocol(WithGenericParametersSyntax.self)?.genericParameterClause != nil }
+        let everyEffect = generic ? "" : """
+            /// Every effect of the family, one associated type each. A system declares a type of this protocol for
+            /// each member, with `typealias name = SwiftTLA.SystemNamed` for each name its wiring gives the member, so
+            /// Swift names an effect the wiring leaves out.
+            \(access)protocol _EveryEffect {
+                \(wireNames.map { "associatedtype `\($0)`: SwiftTLA.SystemNameMark" }.joined(separator: "\n"))
+            }
+            """
         let generated = DeclSyntax(stringLiteral: """
         nonisolated \(access)struct \(name)Requests: SwiftTLA.WiredEffects {
             \(access)init() {}
@@ -89,12 +100,7 @@ extension EffectsExpansion {
                 private init() {}
                 \(wireNames.map { "\(access)static var `\($0)`: Effect { Effect() }" }.joined(separator: "\n"))
             }
-            /// Every effect of the family, one associated type each. A system declares a type of this protocol for
-            /// each member, with `typealias name = SwiftTLA.SystemNamed` for each name its wiring gives the member, so
-            /// Swift names an effect the wiring leaves out.
-            \(access)protocol _EveryEffect {
-                \(wireNames.map { "associatedtype `\($0)`: SwiftTLA.SystemNameMark" }.joined(separator: "\n"))
-            }
+            \(everyEffect)
             /// The values each effect carries, in order, for the wires of a system.
             @dynamicMemberLookup
             \(access)struct _Payload {
