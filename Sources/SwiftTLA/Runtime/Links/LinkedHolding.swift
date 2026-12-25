@@ -38,8 +38,12 @@ public enum _LinkedHolding {
     /// Runs `body`, one step written by the author, on `model`: the messages it sent through doors, in order, or nil,
     /// with `model` unchanged, when a `#when` refused it. The step runs on a copy only so that a refusal leaves the
     /// model as it was.
+    ///
+    /// A message one of the model's owned copies sent through a door of its own (`_AuthoredRequest.copy`) is not the
+    /// model's: it goes on to whoever runs the step, as the copy's.
     public static func step<Model>(_ model: inout Model, _ body: (inout Model) throws -> Void) -> [Sent]? {
         var after = model
+        let outer = _AuthoredEffectLog.current
         let log = _AuthoredEffectLog()
         do {
             try _AuthoredEffectLog.$current.withValue(log) { try body(&after) }
@@ -47,7 +51,12 @@ public enum _LinkedHolding {
             return nil
         }
         model = after
-        return log.takeRequests().compactMap { request in
+        let requests = log.takeRequests()
+        for request in requests where request.copy != nil {
+            guard let outer else { preconditionFailure("An owned copy's door message has no one to take it.") }
+            outer.append(request)
+        }
+        return requests.filter { $0.copy == nil }.compactMap { request in
             guard LinkedDoorSend.isDoorMessage(request.output) else {
                 preconditionFailure("A model with links says its outputs in its outbox.")
             }

@@ -108,8 +108,9 @@ public struct _LinkWiring<Holder: _LinkedComposable> {
     struct Owned {
         /// `read` gives the holder's value from the value of the composer's member that holds it: the holder itself, or
         /// a model that owns it, at any depth.
+        /// `links` numbers the holder's own links, by role, as the composer reached them.
         let add: (_ composition: inout LinkedComposition, _ holder: Int, _ read: @escaping (AnyHashable) -> Holder,
-                  _ unread: inout [String]) -> [LinkedOwnedLinks<Holder>]?
+                  _ links: [String: Int], _ unread: inout [String]) -> [LinkedOwnedLinks<Holder>]?
     }
     var owned: [Owned] = []
 
@@ -204,7 +205,7 @@ public struct _LinkWiring<Holder: _LinkedComposable> {
         var wiring = _LinkWiring<Member>()
         member._compose(&wiring)
         guard !(wiring.links.isEmpty && wiring.owned.isEmpty && wiring.unread.isEmpty) else { return }
-        owned.append(Owned { composition, holder, read, unread in
+        owned.append(Owned { composition, holder, read, _, unread in
             // Awaits inside an owned member that links are not composed yet.
             guard Member._linkedAwaitSites.isEmpty, wiring.unread.isEmpty else {
                 unread.append(role)
@@ -245,7 +246,7 @@ public struct _LinkWiring<Holder: _LinkedComposable> {
             }
             var lifted: [LinkedOwnedLinks<Holder>] = []
             for nested in wiring.owned {
-                guard let links = nested.add(&composition, holder, inside, &unread) else { return nil }
+                guard let links = nested.add(&composition, holder, inside, reached, &unread) else { return nil }
                 lifted += links.map { $0.lifted(access) }
             }
             guard !doors.isEmpty else { return lifted }
@@ -287,13 +288,23 @@ public struct _LinkWiring<Holder: _LinkedComposable> {
     /// keyed by the copy's id and the link's role, from the step that inserts the copy (`LinkedCopyFamily.owned`), and
     /// the export writes it and its mailboxes in the copy's record. What a copy sends through its doors in a step of
     /// the holder names the copy (`_endOwnedCopiesAccess`); what its member says goes back to the copy inside the holder.
+    ///
+    /// `given` names, for each link a copy is given (`M(svc: \Self.$svc)`), the holder's link that it is.
     public mutating func owned<Member: _LinkedComposable>(
-        _: [MemberID<Member>: Member], role: String,
+        _: [MemberID<Member>: Member], role: String, given bindings: [String: String] = [:],
         access: @escaping (inout Holder, (inout [MemberID<Member>: Member]) -> Void) -> Void
     ) {
-        owned.append(Owned { composition, holder, read, _ in
-            [composition.ownedCopies(Member.self, role: role, holder: holder) { value in
-                var holder = read(value)
+        owned.append(Owned { composition, holder, read, links, unread in
+            var given: [String: Int] = [:]
+            for (label, target) in bindings {
+                guard let number = links[target] else {
+                    unread.append(role)
+                    return nil
+                }
+                given[label] = number
+            }
+            return [composition.ownedCopies(Member.self, role: role, holder: holder, given: given, read: read) { holder in
+                var holder = holder
                 var copies: [MemberID<Member>: Member] = [:]
                 access(&holder) { copies = $0 }
                 return copies
@@ -306,8 +317,9 @@ public struct _LinkWiring<Holder: _LinkedComposable> {
         })
     }
 
-    /// An `@Owned` member the composer cannot read yet.
-    public mutating func owned<Member>(_: Member, role: String, access _: @escaping (inout Holder, (inout Member) -> Void) -> Void) {
+    /// An `@Owned` member the composer cannot read yet, or a dictionary of copies of one (`given` its links).
+    public mutating func owned<Member>(_: Member, role: String, given _: [String: String] = [:],
+                                       access _: @escaping (inout Holder, (inout Member) -> Void) -> Void) {
         unread.append(role)
     }
 
@@ -523,7 +535,7 @@ extension LinkedComposition {
                 guard let keyed = value.base as? LinkedKeyed<Model> else { preconditionFailure("A member's value is of its own type.") }
                 return keyed.value
             }
-            guard let links = member.add(&self, number, read, &unread) else { continue }
+            guard let links = member.add(&self, number, read, reached, &unread) else { continue }
             owned += links
         }
         members[number] = member(ports)

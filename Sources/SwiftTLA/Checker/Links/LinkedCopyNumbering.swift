@@ -141,13 +141,25 @@ extension LinkedComposition {
 
     /// The links of a holder's dictionary of owned copies of `Member`, `role`, held by the composer's member `holder`:
     /// each copy's links to members of its own are a family of the composer's copies, keyed by the copy's id and the
-    /// link's role. `copies` reads the dictionary from a value of `holder`, and `access` runs a body on one copy inside
-    /// the holder, through the dictionary's property.
+    /// link's role. `read` gives the holder from a value of the composer's member `holder`, `copies` reads the
+    /// dictionary from the holder, and `access` runs a body on one copy inside
+    /// the holder, through the dictionary's property. `given` numbers the member each link given to every copy reaches,
+    /// by the copy's label for it: a copy's message on it goes to that member, and an answer the copy's process awaits
+    /// there comes back to the holder, which hands it to the copy.
     mutating func ownedCopies<Holder, Member: _LinkedComposable>(
-        _: Member.Type, role: String, holder: Int, copies: @escaping (AnyHashable) -> [MemberID<Member>: Member],
+        _: Member.Type, role: String, holder: Int, given: [String: Int], read: @escaping (AnyHashable) -> Holder,
+        copies: @escaping (Holder) -> [MemberID<Member>: Member],
         access: @escaping (inout Holder, MemberID<Member>, (inout Member) -> Void) -> Void
     ) -> LinkedOwnedLinks<Holder> {
         let within = self.within + [role]
+        // Each call site at which a copy's process awaits an answer is one route for every copy, its answer coming back
+        // to the holder; the address names the copy.
+        var routes: [Int: Int] = [:]
+        for site in Member._linkedAwaitSites {
+            routes[site] = callers.count
+            callers.append(LinkedCaller(member: holder, site: site))
+        }
+        let sites = Set(routes.values)
         let alone = LinkedAloneMembers()
         func links(of copy: Member) -> [_LinkWiring<Member>.Link] {
             var wiring = _LinkWiring<Member>()
@@ -156,16 +168,11 @@ extension LinkedComposition {
                          "An owned copy whose members hold members of their own is not composed yet.")
             return wiring.links
         }
-        func copy(in holder: Holder, _ id: MemberID<Member>) -> Member? {
-            var holder = holder
-            var found: Member?
-            access(&holder, id) { found = $0 }
-            return found
-        }
+        func copy(in holder: Holder, _ id: MemberID<Member>) -> Member? { copies(holder)[id] }
         let family = linkCopies(LinkedCopyFamily(
             role: role, holder: holder, within: within, capacity: 1, outputsHandler: role,
             held: { value in
-                copies(value).flatMap { id, copy in
+                copies(read(value)).flatMap { id, copy in
                     links(of: copy).compactMap { link -> (id: AnyHashable, value: AnyHashable)? in
                         guard case .member = link.target else { return nil }
                         guard let member = link.alone else {
@@ -188,25 +195,45 @@ extension LinkedComposition {
                 ((stored.base as? LinkedOwnedCopyLink)?.copy.base as? MemberID<Member>)?.tlaValue ?? .string("\(stored)")
             },
             owned: true))
-        // A message on the copy's link `link`, to the copy's own member there.
-        func route(_ link: _LinkWiring<Member>.Link, _ id: MemberID<Member>, _ message: AnyHashable) -> LinkedMessage {
-            guard case .member = link.target else {
-                preconditionFailure("A link given to an owned copy is not composed yet: '\(link.role)'.")
+        // A message on the copy's link `link`: to the copy's own member there, or to the member a given link reaches,
+        // with where the answer goes when the copy's process awaits one (`address`).
+        func route(_ link: _LinkWiring<Member>.Link, _ id: MemberID<Member>, _ message: AnyHashable,
+                   address: LinkedReturnAddress? = nil) -> LinkedMessage {
+            guard case .given = link.target else {
+                return LinkedMessage(toCopy: AnyHashable(LinkedOwnedCopyLink(copy: AnyHashable(id), role: link.role)), of: family,
+                                     message)
             }
-            return LinkedMessage(toCopy: AnyHashable(LinkedOwnedCopyLink(copy: AnyHashable(id), role: link.role)), of: family,
-                                 message)
+            guard let linked = given[link.role] else { preconditionFailure("An owned copy's holder gives it '\(link.role)'.") }
+            guard let address else { return LinkedMessage(to: linked, message) }
+            guard let route = routes[address.site] else { preconditionFailure("A process awaits only at its declared sites.") }
+            return LinkedMessage(to: linked, LinkedRequest(input: message, caller: holder, route: route, address: address,
+                                                           copy: id.tlaValue))
+        }
+        // An answer the process of one of these copies awaits.
+        func answer(_ message: AnyHashable) -> LinkedAnswer? {
+            guard let answer = message.base as? LinkedAnswer, sites.contains(answer.route), answer.copy != nil else { return nil }
+            return answer
         }
         func input(_ message: AnyHashable) -> Member._Input {
+            if let answer = answer(message) {
+                guard let input = Member._linkedAnswered(answer.reply, to: answer.address) else {
+                    preconditionFailure("An answer goes only to a model that awaits it.")
+                }
+                return input
+            }
             guard let delivery = message.base as? LinkedOwnedCopyDelivery, let keyed = delivery.input.base as? LinkedKeyed<Member._Input>
             else { preconditionFailure("A message for an owned copy is its own input.") }
             return keyed.value
         }
+        // The copy a message is for, in the holder's value.
+        func copy(for message: AnyHashable, in holder: Holder) -> MemberID<Member>? {
+            if let answer = answer(message) { return copies(holder).keys.first { $0.tlaValue == answer.copy } }
+            return (message.base as? LinkedOwnedCopyDelivery)?.copy.base as? MemberID<Member>
+        }
         return LinkedOwnedLinks<Holder>(
-            takes: { ($0.base as? LinkedOwnedCopyDelivery)?.copy.base is MemberID<Member> },
+            takes: { ($0.base as? LinkedOwnedCopyDelivery)?.copy.base is MemberID<Member> || answer($0) != nil },
             deliver: { holder, message in
-                guard let delivery = message.base as? LinkedOwnedCopyDelivery, let id = delivery.copy.base as? MemberID<Member> else {
-                    return nil
-                }
+                guard let id = copy(for: message, in: holder) else { return nil }
                 var sent: [LinkedMessage]?
                 access(&holder, id) { copy in
                     guard copy._apply(input(message)) else { return }
@@ -225,10 +252,12 @@ extension LinkedComposition {
             door: { request, holder in
                 guard let id = request.copy?.id(of: Member.self), let copy = copy(in: holder, id) else { return nil }
                 let name = request.output.baseName
-                return links(of: copy).first { LinkedDoorSend.effectName($0.role) == name }.map { route($0, id, $0.door(request.output)) }
+                return links(of: copy).first { LinkedDoorSend.effectName($0.role) == name }.map {
+                    route($0, id, $0.door(request.output), address: request.output.address)
+                }
             },
-            formal: { Member._linkedFormal(input($0)) },
-            name: { Member._linkedName(input($0)) })
+            formal: { answer($0)?.formal ?? Member._linkedFormal(input($0)) },
+            name: { answer($0).map { "_answer_\($0.reply)" } ?? Member._linkedName(input($0)) })
     }
 
     /// Takes out each copy of an owned-copies family of `holder` that `holder`'s value in `state` no longer holds, with

@@ -52,14 +52,14 @@ extension SwiftBackend {
         }
         // A step that uses a member runs only in place, on the whole struct: every turn of such a model must, or its
         // run would stop where a turn cannot be taken.
-        if system.own?.memberSteps.isEmpty == false, let stuck = SwiftEmitter(model: try own.ownPart()).turnsNotInPlace().first {
+        let ownPart = try own.ownPart(owning: system.members.filter { !$0.isLinked }.map(\.handle))
+        if system.own?.memberSteps.isEmpty == false, let stuck = SwiftEmitter(model: ownPart).turnsNotInPlace().first {
             throw SourceParseDiagnostic(message: "The process of a model whose steps use a member runs each turn on the "
                 + "model's struct, and the turn of '\(stuck)' cannot run that way yet, such as a turn that takes a value "
                 + "an earlier turn kept or that follows a branch on a step's answer. Such a model cannot be built yet.",
                 source: host.name)
         }
-        return try members(for: own.ownPart(owning: system.members.filter { !$0.isLinked }.map(\.handle)))
-            + nativeDeclarations(source)
+        return try members(for: ownPart) + nativeDeclarations(source)
     }
 
     /// The `@Outputs` methods of the `@Linked` members: each is a wire, since the member's outputs are in flight. An
@@ -773,6 +773,13 @@ extension SwiftBackend {
             """
     }
 
+    /// The links an owned dictionary of copies gives each copy (`M(svc: \Self.$svc)`), as `_LinkWiring.owned` takes them.
+    static func ownedGiven(_ member: WiredSystemSyntax.System.Member) -> String {
+        guard member.isCopies, !member.bindings.isEmpty else { return "" }
+        return ", given: [" + member.bindings.map { "\(String(reflecting: $0.label)): \(String(reflecting: $0.target))" }
+            .joined(separator: ", ") + "]"
+    }
+
     /// Whether the model declares its own `@Outputs` enum, so that its own part says things.
     static func saysOwnOutputs(_ system: WiredSystemSyntax.System) -> Bool {
         system.own?.view.memberBlock.members.contains { member in
@@ -962,7 +969,7 @@ extension SwiftBackend {
                 : "case \(first + offset): return try SwiftTLA._takeOwnedTurn(\(machine), _turn, on: \(property))"
         }
         if let own = system.own, own.hasProcess {
-            let machine = host + "." + ownMachineName
+            let machine = host.name.text + "." + ownMachineName
             let notInPlace = own.memberSteps.isEmpty ? "" : "\nif _ran == nil { SwiftTLA._ownStepNotInPlace(_turn.turn) }"
             // A refusal comes before the step's first write (the gate's rule), so the step runs on the struct itself.
             take.insert(own.memberSteps.isEmpty ? "case 0: return try \(machine)._authoredTurn(_turn.turn, on: &self)" : """
@@ -1589,7 +1596,8 @@ extension SwiftBackend {
             @_documentation(visibility: internal)
             public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
                 \((owned.map {
-                    "_wiring.owned(self.\(name($0.handle)), role: \(String(reflecting: $0.handle))) { $1(&$0.\(name($0.handle))) }"
+                    "_wiring.owned(self.\(name($0.handle)), role: \(String(reflecting: $0.handle))\(ownedGiven($0))) "
+                        + "{ $1(&$0.\(name($0.handle))) }"
                 } + wiring)
                     .joined(separator: "\n"))
             }
@@ -1638,6 +1646,30 @@ extension SwiftBackend {
         for member in owned {
             let role = name(member.handle), type = member.typeName
             let handler = system.handlers.first { $0.memberHandle == member.handle }
+            if member.isCopies {
+                // Each copy's turns, copy by copy in the order of their ids, each the copy's own, taken through the
+                // dictionary in place; what the copy says goes to the holder's method with the copy's id.
+                cases.append("case \(role)(SwiftTLA._OwnedTurn)")
+                visits.append("""
+                    var _\(member.handle)Number = 1
+                    try SwiftTLA._visitOwnedCopyTurns(\(type).Machine.self, self.\(name("_" + member.handle)), box: 0,
+                                                      number: &_\(member.handle)Number) { (_turn) throws(_E) in try _visit(.\(role)(_turn)) }
+                    """)
+                takes.append("""
+                    case .\(role)(let _turn):
+                        _sent = SwiftTLA._LinkedHolding.step(&self) {
+                            guard let _ran = try SwiftTLA._takeOwnedCopyTurn(\(type).Machine.self, _turn, on: &$0.\(role)) else {
+                                SwiftTLA._ownStepNotInPlace(_turn.turn)
+                            }
+                            guard _ran else { throw SwiftTLA._LinkedHolding.Declined() }
+                        }
+                    """)
+                let each = count.most(ofOutputOf: member.handle).map { $0.times("SwiftTLA._ownedTurnSaid(\(type).self, _turn)") }
+                let most = handler == nil ? nothing : slots(each)
+                sends.append("case .\(role)\(most.contains("_turn") ? "(let _turn)" : ""): \(most)")
+                names.append("case .\(role)(let _turn): \"\(member.handle).\\(_turn)\"")
+                continue
+            }
             // The member may itself hold members, in another file the macro cannot read: it is reached only through
             // the one model protocol, which every model has.
             cases.append("case \(role)(SwiftTLA._MemberTurn)")
