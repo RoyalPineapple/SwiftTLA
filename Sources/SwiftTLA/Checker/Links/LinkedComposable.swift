@@ -234,6 +234,9 @@ public struct _LinkWiring<Holder: _LinkedComposable> {
                                 preconditionFailure("A copy holds no member, and its holder gives it every link it needs.")
                             }
                             ports.append(.to(.inbox(of: linked)) { said in
+                                // A copy whose process awaits an answer has no route yet: the export numbers routes
+                                // by caller, and copies are met during the search.
+                                precondition(link.asks(said) == nil, "A copy that awaits an answer is not composed yet.")
                                 guard let message = link.carries(said) else {
                                     preconditionFailure("A message is said on its own link.")
                                 }
@@ -255,7 +258,8 @@ public struct _LinkWiring<Holder: _LinkedComposable> {
                 case .remove(let id)?: return AnyHashable(LinkedMessage(removing: AnyHashable(id), of: family))
                 case nil: return nil
                 }
-            }))
+            },
+            asks: { _ in nil }))
     }
 }
 
