@@ -560,6 +560,7 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
          scenario: Context.Scenario? = nil,
          requirements: Requirements = .init(),
          search: (identity: NativeSearchIdentity, viewOperator: String?, run: ReachabilityGraph<Machine>.Search)) throws {
+        try StepsCallingMembersRefusal.check(Machine.self)
         publicActions = requirements.publicActions
         guard let machine = initial.first else { throw ExplorationError.noInitialStates }
         self.checking = checking

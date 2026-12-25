@@ -505,6 +505,16 @@ extension SwiftEmitter {
     /// `_systemTakeInPlace(_:)`, a turn here may make requests: the holder's `@Owned` accessor takes them to its
     /// `@Outputs` method inside the same step, and nothing is routed after it that could refuse the step. Nil for a turn
     /// that runs on a copy, false when the process is not at the turn or the turn refuses.
+    /// The turns of the process that do not run in place on the struct (`memberInPlaceTurn`), each named by the step
+    /// that takes it, or by its number when no step does. A model whose steps use a member must run every turn in
+    /// place, since the own part's machine holds such a step with an empty body (`SwiftBackend.systemMembers`).
+    func turnsNotInPlace() -> [String] {
+        let turns = model.insideTurnActions.enumerated()
+        let named = turns.map { index, action in authoredMethod(of: action.compiledAction)?.name ?? "turn \(index + 1)" }
+        guard model.surface.authoredStruct?.processes.count == 1, locatesPosition else { return named }
+        return turns.compactMap { index, action in memberInPlaceTurn(action, index: index, quiet: false) == nil ? named[index] : nil }
+    }
+
     func authoredTurnSource() throws -> String {
         // A turn on the struct moves the struct's `position`, which its machine reads back: only a struct that tells
         // every place apart can say where the process stands (`locatesPosition`).
