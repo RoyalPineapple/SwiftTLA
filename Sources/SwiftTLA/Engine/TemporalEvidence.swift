@@ -801,7 +801,7 @@ package struct TemporalEvidence {
         /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
         /// writes them as a record (`_LinkedFormal.message`).
         @_documentation(visibility: internal)
-        public static func _systemFormalLabels(for action: Action) -> [Swift.String] {
+        public static func _systemFormalLabels(for action: Action) -> [SwiftTLA.TLAValue.StringLiteralType] {
             switch action {
             case .decide:
                 []
@@ -1604,7 +1604,7 @@ package struct TemporalEvidence {
         #else
         let _build = "release"
         #endif
-        return ("1445119074661180641e4d3216bb624aee83fa7f967455e96eabf83e5a1ec0bb", _build, [])
+        return ("2920e7d998c79b639f0d3306914f8608cffa008b5369a2b7c98287805ed0b119", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

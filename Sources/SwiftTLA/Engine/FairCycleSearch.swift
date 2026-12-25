@@ -1569,7 +1569,7 @@ package struct FairCycleSearch {
         /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
         /// writes them as a record (`_LinkedFormal.message`).
         @_documentation(visibility: internal)
-        public static func _systemFormalLabels(for action: Action) -> [Swift.String] {
+        public static func _systemFormalLabels(for action: Action) -> [SwiftTLA.TLAValue.StringLiteralType] {
             switch action {
             case .start:
                 []
@@ -2808,7 +2808,7 @@ package struct FairCycleSearch {
         #else
         let _build = "release"
         #endif
-        return ("69ecc479713e97787270bee63b9e76dab253085f358c1f3e033d9a4a294af9b5", _build, [])
+        return ("14071be35548c4765ddbc81fb5bbf398429b0c93771746019095ca314f265d9e", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

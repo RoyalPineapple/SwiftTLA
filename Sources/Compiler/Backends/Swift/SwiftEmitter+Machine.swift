@@ -2087,7 +2087,7 @@ extension SwiftEmitter {
         /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
         /// writes them as a record (`_LinkedFormal.message`).
         @_documentation(visibility: internal)
-        public static func _systemFormalLabels(for action: Action) -> [Swift.String] {
+        public static func _systemFormalLabels(for action: Action) -> [SwiftTLA.TLAValue.StringLiteralType] {
             switch action {
             \(labelCases.joined(separator: "\n"))
             }

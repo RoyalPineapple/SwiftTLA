@@ -1236,7 +1236,7 @@ package struct StronglyConnectedComponents {
         /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
         /// writes them as a record (`_LinkedFormal.message`).
         @_documentation(visibility: internal)
-        public static func _systemFormalLabels(for action: Action) -> [Swift.String] {
+        public static func _systemFormalLabels(for action: Action) -> [SwiftTLA.TLAValue.StringLiteralType] {
             switch action {
             case .nextRoot:
                 []
@@ -2206,7 +2206,7 @@ package struct StronglyConnectedComponents {
         #else
         let _build = "release"
         #endif
-        return ("7a9c64f57ad5609a9e1ea7c36a87f1c2b16578672d0f5cef1b000321ec97b7cf", _build, [])
+        return ("31ef178b901e56424c726849d39244483fa1ab344bbf9c2398b49902309796e0", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

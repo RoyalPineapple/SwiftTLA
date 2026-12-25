@@ -790,7 +790,7 @@ package struct ChoiceEnumeration {
         /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
         /// writes them as a record (`_LinkedFormal.message`).
         @_documentation(visibility: internal)
-        public static func _systemFormalLabels(for action: Action) -> [Swift.String] {
+        public static func _systemFormalLabels(for action: Action) -> [SwiftTLA.TLAValue.StringLiteralType] {
             switch action {
             case .ask:
                 []
@@ -1544,7 +1544,7 @@ package struct ChoiceEnumeration {
         #else
         let _build = "release"
         #endif
-        return ("d547393feab610331e3d2145be10a38e0ab46341e3dca87c31d580909ae804bf", _build, [])
+        return ("8019638aaf9920c3b063ece5fcef1bbbdc23fb228b46b0ea1c6d3351c1ace9e5", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

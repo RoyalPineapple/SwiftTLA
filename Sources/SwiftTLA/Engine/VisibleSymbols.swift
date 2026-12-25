@@ -1234,7 +1234,7 @@ package struct VisibleSymbols {
         /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
         /// writes them as a record (`_LinkedFormal.message`).
         @_documentation(visibility: internal)
-        public static func _systemFormalLabels(for action: Action) -> [Swift.String] {
+        public static func _systemFormalLabels(for action: Action) -> [SwiftTLA.TLAValue.StringLiteralType] {
             switch action {
             case .nextModule:
                 []
@@ -2221,7 +2221,7 @@ package struct VisibleSymbols {
         #else
         let _build = "release"
         #endif
-        return ("9efac23590ce8ca66c4727d558ebf4c2b733e0f12999812f7cd60e16925002f9", _build, [])
+        return ("5a7e10484dfd73faac47b3820511ae9993edb2aa14ac5f54cc93776a6fe26e5e", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

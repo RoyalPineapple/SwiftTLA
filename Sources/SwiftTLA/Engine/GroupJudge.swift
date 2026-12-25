@@ -538,7 +538,7 @@ struct GroupJudge {
         /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
         /// writes them as a record (`_LinkedFormal.message`).
         @_documentation(visibility: internal)
-        public static func _systemFormalLabels(for action: Action) -> [Swift.String] {
+        public static func _systemFormalLabels(for action: Action) -> [SwiftTLA.TLAValue.StringLiteralType] {
             switch action {
             case .judge:
                 ["group"]
@@ -1155,7 +1155,7 @@ struct GroupJudge {
         #else
         let _build = "release"
         #endif
-        return ("fed5283695d83aa58cebc75d3bfae6ddc6bd4a2f6d1e989fe97d5ff98d1d3261", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("2982b64e5bb8441a591acf928c64af184b9d6dfa88981c9923499e55017316c1", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

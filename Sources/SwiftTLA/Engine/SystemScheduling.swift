@@ -1724,7 +1724,7 @@ struct SystemScheduling {
         /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
         /// writes them as a record (`_LinkedFormal.message`).
         @_documentation(visibility: internal)
-        public static func _systemFormalLabels(for action: Action) -> [Swift.String] {
+        public static func _systemFormalLabels(for action: Action) -> [SwiftTLA.TLAValue.StringLiteralType] {
             switch action {
             case .input:
                 ["box", "first", "second"]
@@ -3387,7 +3387,7 @@ struct SystemScheduling {
         #else
         let _build = "release"
         #endif
-        return ("1e5699607842b709a76fe826e6eca3767caced557bcbef6198e7ea708a46559d", _build, [])
+        return ("e7992f4c3c3d730e905547c668f340d238bb9bb15bdaf2dfef89c193929706b9", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

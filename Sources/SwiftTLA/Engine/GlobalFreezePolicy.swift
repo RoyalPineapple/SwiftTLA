@@ -534,7 +534,7 @@ package struct GlobalFreezePolicy {
         /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
         /// writes them as a record (`_LinkedFormal.message`).
         @_documentation(visibility: internal)
-        public static func _systemFormalLabels(for action: Action) -> [Swift.String] {
+        public static func _systemFormalLabels(for action: Action) -> [SwiftTLA.TLAValue.StringLiteralType] {
             switch action {
             case .decide:
                 []
@@ -1206,7 +1206,7 @@ package struct GlobalFreezePolicy {
         #else
         let _build = "release"
         #endif
-        return ("b5f454d8fb937a687430ae76fb923e3391f7c207ac0b9a4af0565ebc1797fc3c", _build, [])
+        return ("a9d5f0972a53756583ceb29eff72eb5802b9b65cf6e7c3e25606b1d249e7ecf3", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -626,7 +626,7 @@ package struct PublicActionVerdict {
         /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
         /// writes them as a record (`_LinkedFormal.message`).
         @_documentation(visibility: internal)
-        public static func _systemFormalLabels(for action: Action) -> [Swift.String] {
+        public static func _systemFormalLabels(for action: Action) -> [SwiftTLA.TLAValue.StringLiteralType] {
             switch action {
             case .inspect:
                 ["expected", "observed", "matches", "unchanged"]
@@ -1428,7 +1428,7 @@ package struct PublicActionVerdict {
         #else
         let _build = "release"
         #endif
-        return ("fa5fb1962db9ad83ce677bca3b767e1ca20c5ad29db7c8de3aa9065ae685c72c", _build, [])
+        return ("c2dd1cc1206f343bb1b45370ff163459852fdb86f7dd9af81f8310e1dca1a8be", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

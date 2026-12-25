@@ -734,7 +734,7 @@ struct FairGroupSearch {
         /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
         /// writes them as a record (`_LinkedFormal.message`).
         @_documentation(visibility: internal)
-        public static func _systemFormalLabels(for action: Action) -> [Swift.String] {
+        public static func _systemFormalLabels(for action: Action) -> [SwiftTLA.TLAValue.StringLiteralType] {
             switch action {
             case .findFairGroups:
                 []
@@ -2081,7 +2081,7 @@ struct FairGroupSearch {
         #else
         let _build = "release"
         #endif
-        return ("025036532041a32b7a3a525090e5c0925c1d9e470aacf151411bcf5e7dd0f522", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("3ef5e9d73b93558ab2cf9dab5898c0e83f339c38b157a2f5640fe8190bc39cc7", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

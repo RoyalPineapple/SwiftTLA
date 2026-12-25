@@ -911,7 +911,7 @@ package struct ComponentPruning {
         /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
         /// writes them as a record (`_LinkedFormal.message`).
         @_documentation(visibility: internal)
-        public static func _systemFormalLabels(for action: Action) -> [Swift.String] {
+        public static func _systemFormalLabels(for action: Action) -> [SwiftTLA.TLAValue.StringLiteralType] {
             switch action {
             case .partitioned:
                 ["count"]
@@ -1860,7 +1860,7 @@ package struct ComponentPruning {
         #else
         let _build = "release"
         #endif
-        return ("8fe434ade69f8dea7ce037e20bfb3b710ed5416ef39a8eed73015fd747516633", _build, [])
+        return ("5d79d9ecd35e1aa0837cc6e2a34ac6131b10e2d486fb3cb35efdea5e6ed2932e", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

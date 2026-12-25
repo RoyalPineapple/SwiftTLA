@@ -1108,7 +1108,7 @@ package struct LassoCandidateControl {
         /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
         /// writes them as a record (`_LinkedFormal.message`).
         @_documentation(visibility: internal)
-        public static func _systemFormalLabels(for action: Action) -> [Swift.String] {
+        public static func _systemFormalLabels(for action: Action) -> [SwiftTLA.TLAValue.StringLiteralType] {
             switch action {
             case .advanceRoot:
                 []
@@ -2192,7 +2192,7 @@ package struct LassoCandidateControl {
         #else
         let _build = "release"
         #endif
-        return ("2022953bee2c431215ee57251a4b5b5699ef2928a88b1cb00c7afa07e11c03ba", _build, [])
+        return ("ff13489576134327ff74ad2484ab60f995b661ac302e9c9650071a69e0a8b925", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

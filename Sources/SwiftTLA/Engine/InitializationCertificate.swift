@@ -1022,7 +1022,7 @@ package struct InitializationCertificate {
         /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
         /// writes them as a record (`_LinkedFormal.message`).
         @_documentation(visibility: internal)
-        public static func _systemFormalLabels(for action: Action) -> [Swift.String] {
+        public static func _systemFormalLabels(for action: Action) -> [SwiftTLA.TLAValue.StringLiteralType] {
             switch action {
             case .nextToAdmit:
                 []
@@ -1987,7 +1987,7 @@ package struct InitializationCertificate {
         #else
         let _build = "release"
         #endif
-        return ("b3661bf525bd5eb9fb4baf8ee8597c406a11a5ca60e74fb267a18181baf1f7bc", _build, [])
+        return ("e1758e79d5a5e719e32bce87c3d0f6cc13413ebfac16b0d867e09a5f67099dd1", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

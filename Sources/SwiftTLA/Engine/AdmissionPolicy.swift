@@ -961,7 +961,7 @@ package struct AdmissionPolicy {
         /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
         /// writes them as a record (`_LinkedFormal.message`).
         @_documentation(visibility: internal)
-        public static func _systemFormalLabels(for action: Action) -> [Swift.String] {
+        public static func _systemFormalLabels(for action: Action) -> [SwiftTLA.TLAValue.StringLiteralType] {
             switch action {
             case .decide:
                 []
@@ -1708,7 +1708,7 @@ package struct AdmissionPolicy {
         #else
         let _build = "release"
         #endif
-        return ("ffc1399527c1944016bb7453a407921ab86fa8ea1c32039b0dbbbf37b09a74d5", _build, [])
+        return ("d04acc1dcef9426e19bfc3f983141d6501cb48df8e0f5dbbbb759ca9febf7af0", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

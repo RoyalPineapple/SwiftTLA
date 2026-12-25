@@ -1220,7 +1220,7 @@ struct BipartiteMatching {
         /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
         /// writes them as a record (`_LinkedFormal.message`).
         @_documentation(visibility: internal)
-        public static func _systemFormalLabels(for action: Action) -> [Swift.String] {
+        public static func _systemFormalLabels(for action: Action) -> [SwiftTLA.TLAValue.StringLiteralType] {
             switch action {
             case .nextLeft:
                 []
@@ -2221,7 +2221,7 @@ struct BipartiteMatching {
         #else
         let _build = "release"
         #endif
-        return ("8d0a32c9ca636bdeb8c46e6b34469f11a00ffcd22347cc9de7ec4e7b5ac54a7f", _build, [])
+        return ("b7a6a4faf94e50865870e2072dcab24c8e01c1f22dfb30d24263a8f02c23054a", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

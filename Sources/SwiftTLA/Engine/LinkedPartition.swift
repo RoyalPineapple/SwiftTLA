@@ -622,7 +622,7 @@ package struct LinkedPartition {
         /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
         /// writes them as a record (`_LinkedFormal.message`).
         @_documentation(visibility: internal)
-        public static func _systemFormalLabels(for action: Action) -> [Swift.String] {
+        public static func _systemFormalLabels(for action: Action) -> [SwiftTLA.TLAValue.StringLiteralType] {
             switch action {
             case .classify:
                 []
@@ -1524,7 +1524,7 @@ package struct LinkedPartition {
         #else
         let _build = "release"
         #endif
-        return ("81cc4aff77310f6b18e87ae1d369c49ebe7a94c3aa07a7a5856bb8c0eb931b17", _build, [])
+        return ("21daeb2040981e3c6eb7d3024385d1c98af88ea8693f09af8dd1ab1b0330f042", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

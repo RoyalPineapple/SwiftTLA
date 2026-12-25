@@ -806,7 +806,7 @@ package struct OutcomeDispatch {
         /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
         /// writes them as a record (`_LinkedFormal.message`).
         @_documentation(visibility: internal)
-        public static func _systemFormalLabels(for action: Action) -> [Swift.String] {
+        public static func _systemFormalLabels(for action: Action) -> [SwiftTLA.TLAValue.StringLiteralType] {
             switch action {
             case .visit:
                 ["succeeds"]
@@ -1662,7 +1662,7 @@ package struct OutcomeDispatch {
         #else
         let _build = "release"
         #endif
-        return ("53f65b1297bf0c84b512082be1f49f22effa88d290f38c6f5f015f624cf0b7d3", _build, [])
+        return ("166ca61db58ec81ce707c458227dba72ac4089b1cc56799cf03dbf4c0d540125", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

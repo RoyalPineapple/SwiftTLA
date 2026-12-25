@@ -1387,7 +1387,7 @@ package struct RefinementSearch {
         /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
         /// writes them as a record (`_LinkedFormal.message`).
         @_documentation(visibility: internal)
-        public static func _systemFormalLabels(for action: Action) -> [Swift.String] {
+        public static func _systemFormalLabels(for action: Action) -> [SwiftTLA.TLAValue.StringLiteralType] {
             switch action {
             case .scanInitial:
                 []
@@ -2673,7 +2673,7 @@ package struct RefinementSearch {
         #else
         let _build = "release"
         #endif
-        return ("559ae9b106e30ac9e6bff87542bb82b8f2c7d4458b17178ade0ff8a44e268e26", _build, [])
+        return ("47fa8708165b91fda3e433eb6b8f951053eaa60120d3daebb8a5a7c0645f85d7", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

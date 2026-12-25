@@ -1167,7 +1167,7 @@ struct TarjanSplitter {
         /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
         /// writes them as a record (`_LinkedFormal.message`).
         @_documentation(visibility: internal)
-        public static func _systemFormalLabels(for action: Action) -> [Swift.String] {
+        public static func _systemFormalLabels(for action: Action) -> [SwiftTLA.TLAValue.StringLiteralType] {
             switch action {
             case .split:
                 ["__binder_4_1_20_0_4_0_1_0_s0"]
@@ -2243,7 +2243,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("6f962efc02d264979dff2d4c9e6adfa7cb8dda7f5852684e740ad436f6b0baa7", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("e145cfbed6935c010d709059aa0718f133fd303609b0045d70c72df42f4e7bed", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

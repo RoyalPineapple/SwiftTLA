@@ -1405,7 +1405,7 @@ struct ExplorationControl {
         /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
         /// writes them as a record (`_LinkedFormal.message`).
         @_documentation(visibility: internal)
-        public static func _systemFormalLabels(for action: Action) -> [Swift.String] {
+        public static func _systemFormalLabels(for action: Action) -> [SwiftTLA.TLAValue.StringLiteralType] {
             switch action {
             case .admitInitial:
                 []
@@ -2730,7 +2730,7 @@ struct ExplorationControl {
         #else
         let _build = "release"
         #endif
-        return ("f2967468eaea69fae81d74362144ee7be9050b5d036a8321afd3f22674cafe56", _build, [])
+        return ("70ec1c19383823815b35001cd92a66a7fa1f89ca9934b6f762d2a48ce6700f05", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
