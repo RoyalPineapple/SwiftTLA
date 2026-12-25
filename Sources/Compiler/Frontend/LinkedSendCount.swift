@@ -28,12 +28,49 @@ package struct LinkedSendCount {
 
     /// Port 0, then one count per link.
     package func most(in function: FunctionDeclSyntax) -> [Count] {
-        most(in: function.body?.statements, depth: 0)
+        most(in: function.body?.statements, path: Path())
     }
 
     /// What one output of an owned member makes: the count of the method that takes it, or nothing.
     package func most(ofOutputOf role: String) -> [Count] {
-        owned[role]?.handler.map { most(in: $0.body?.statements, depth: 1) } ?? none
+        most(ofOutputOf: role, path: Path())
+    }
+
+    /// Where a count is being taken: how many helpers deep, and the members whose outputs it is inside.
+    struct Path {
+        var depth = 0
+        var roles: [String] = []
+        var deeper: Self { Self(depth: depth + 1, roles: roles) }
+    }
+
+    /// A member whose `@Outputs(of:)` method calls back, through other members' methods, into the member itself can
+    /// make outputs again for each output it takes: a port its loop says anything on has no bound, and is `unbounded`.
+    private func most(ofOutputOf role: String, path: Path) -> [Count] {
+        guard let handler = owned[role]?.handler, !path.roles.contains(role) else { return none }
+        let counted = most(in: handler.body?.statements, path: Path(depth: path.depth + 1, roles: path.roles + [role]))
+        guard reaches(from: role).contains(role) else { return counted }
+        return counted.map { $0 == .known(0) ? $0 : .unbounded }
+    }
+
+    /// The members whose methods the `@Outputs(of:)` method of `role` calls, directly or through other members'
+    /// `@Outputs(of:)` methods and the model's own helpers. Read from the names the methods use, so it may say more.
+    private func reaches(from role: String) -> Set<String> {
+        var found: Set<String> = []
+        var methods = owned[role]?.handler.map { [$0] } ?? []
+        var seen = Set(methods.map(\.name.text))
+        while let method = methods.popLast() {
+            guard let body = method.body else { continue }
+            for token in body.tokens(viewMode: .sourceAccurate) {
+                let name = token.text
+                if let member = owned[name], found.insert(name).inserted, let handler = member.handler,
+                   seen.insert(handler.name.text).inserted {
+                    methods.append(handler)
+                } else if let helper = helpers[name], seen.insert(name).inserted {
+                    methods.append(helper)
+                }
+            }
+        }
+        return found
     }
 
     var none: [Count] { Array(repeating: .known(0), count: links.count + 1) }
@@ -42,17 +79,22 @@ package struct LinkedSendCount {
     package enum Count: CustomStringConvertible, Equatable {
         case known(Int)
         case expression(String)
+        /// No fixed bound: a loop of members' outputs can say it again and again. A step can never reserve room for it.
+        case unbounded
 
         package var description: String {
             switch self {
             case .known(let count): String(count)
             case .expression(let text): text
+            // Room no mailbox has, small enough that a holder's count of it does not overflow.
+            case .unbounded: "Swift.Int(Swift.Int32.max)"
             }
         }
 
         static func + (left: Self, right: Self) -> Self {
             switch (left, right) {
             case (.known(let left), .known(let right)): .known(left + right)
+            case (.unbounded, _), (_, .unbounded): .unbounded
             case (.known(0), let other), (let other, .known(0)): other
             default: .expression("(\(left) + \(right))")
             }
@@ -65,6 +107,7 @@ package struct LinkedSendCount {
         static func larger(_ left: Self, _ right: Self) -> Self {
             switch (left, right) {
             case (.known(let left), .known(let right)): .known(max(left, right))
+            case (.unbounded, _), (_, .unbounded): .unbounded
             case (.known(0), let other), (let other, .known(0)): other
             default: left == right ? left : .expression("Swift.max(\(left), \(right))")
             }
@@ -74,21 +117,22 @@ package struct LinkedSendCount {
         package func times(_ times: String) -> Self {
             switch self {
             case .known(0): .known(0)
+            case .unbounded: .unbounded
             case .known(1): .expression(times)
             default: .expression("(\(times) * \(self))")
             }
         }
     }
 
-    private func most(in statements: CodeBlockItemListSyntax?, depth: Int) -> [Count] {
+    private func most(in statements: CodeBlockItemListSyntax?, path: Path) -> [Count] {
         var total = none
         for item in statements ?? [] {
             if item.item.is(GuardStmtSyntax.self) { continue }
             let counted: [Count]
             if let expression = Self.expression(of: item) {
-                counted = most(in: expression, depth: depth)
+                counted = most(in: expression, path: path)
             } else if let variable = item.item.as(VariableDeclSyntax.self) {
-                counted = variable.bindings.compactMap(\.initializer).map { most(in: $0.value, depth: depth) }
+                counted = variable.bindings.compactMap(\.initializer).map { most(in: $0.value, path: path) }
                     .reduce(into: none) { $0 = Self.adding($0, $1) }
             } else {
                 counted = none
@@ -98,7 +142,7 @@ package struct LinkedSendCount {
         return total
     }
 
-    private func most(in expression: ExprSyntax, depth: Int) -> [Count] {
+    private func most(in expression: ExprSyntax, path: Path) -> [Count] {
         var expression = expression
         while true {
             if let attempt = expression.as(TryExprSyntax.self) { expression = attempt.expression; continue }
@@ -107,15 +151,15 @@ package struct LinkedSendCount {
         }
         if let branch = expression.as(IfExprSyntax.self) {
             let otherwise: [Count] = switch branch.elseBody {
-            case .ifExpr(let next): most(in: ExprSyntax(next), depth: depth)
-            case .codeBlock(let block): most(in: block.statements, depth: depth)
+            case .ifExpr(let next): most(in: ExprSyntax(next), path: path)
+            case .codeBlock(let block): most(in: block.statements, path: path)
             case nil: none
             }
-            return Self.larger(most(in: branch.body.statements, depth: depth), otherwise)
+            return Self.larger(most(in: branch.body.statements, path: path), otherwise)
         }
         if let choice = expression.as(SwitchExprSyntax.self) {
             return choice.cases.compactMap { $0.as(SwitchCaseSyntax.self) }
-                .map { most(in: $0.statements, depth: depth) }.reduce(into: none) { $0 = Self.larger($0, $1) }
+                .map { most(in: $0.statements, path: path) }.reduce(into: none) { $0 = Self.larger($0, $1) }
         }
         guard let call = expression.as(FunctionCallExprSyntax.self) else { return none }
         // A send to one copy: `$ms[id]?.send(...)`.
@@ -140,12 +184,12 @@ package struct LinkedSendCount {
                 counted[0] = .known(1)
                 return counted
             }
-            if target == "self", let helper = helpers[access.declName.baseName.text], depth < 16 {
-                return most(in: helper.body?.statements, depth: depth + 1)
+            if target == "self", let helper = helpers[access.declName.baseName.text], path.depth < 16 {
+                return most(in: helper.body?.statements, path: path.deeper)
             }
             if let member = owned[target] {
                 let outputs = "\(member.type)._swiftTLAMostOutputs_\(access.declName.baseName.text)"
-                return most(ofOutputOf: target).map { $0.times(outputs) }
+                return most(ofOutputOf: target, path: path).map { $0.times(outputs) }
             }
             return none
         }
@@ -155,11 +199,11 @@ package struct LinkedSendCount {
            inner.base?.as(DeclReferenceExprSyntax.self)?.baseName.text == "self",
            let member = owned[inner.declName.baseName.text] {
             let outputs = "\(member.type)._swiftTLAMostOutputs_\(access.declName.baseName.text)"
-            return most(ofOutputOf: inner.declName.baseName.text).map { $0.times(outputs) }
+            return most(ofOutputOf: inner.declName.baseName.text, path: path).map { $0.times(outputs) }
         }
         if let name = call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text,
-           let helper = helpers[name], depth < 16 {
-            return most(in: helper.body?.statements, depth: depth + 1)
+           let helper = helpers[name], path.depth < 16 {
+            return most(in: helper.body?.statements, path: path.deeper)
         }
         return none
     }
