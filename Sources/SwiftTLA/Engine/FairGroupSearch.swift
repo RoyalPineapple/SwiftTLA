@@ -957,6 +957,9 @@ struct FairGroupSearch {
                 $0.name < $1.name
             }
         }
+        public static func _moves(from before: Snapshot, to after: Snapshot) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            before != after && (before.state != after.state || !after._value__swiftTLA_effects_5.isEmpty)
+        }
         public func assumptionsHold() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             true
         }
@@ -1977,7 +1980,7 @@ struct FairGroupSearch {
         #else
         let _build = "release"
         #endif
-        return ("807ff47ffbad3ce4c3c287ceb4b3ae39cd60a9efcaeafd0a59c3c64ba7cc1dee", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("851696522d064068537d97231bcf0a7fc5dba911ca68b8fc8f74afbdf0fc3fa0", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
