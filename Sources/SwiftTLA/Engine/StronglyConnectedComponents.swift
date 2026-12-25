@@ -1875,9 +1875,10 @@ package struct StronglyConnectedComponents {
         }
         @_documentation(visibility: internal)
         public mutating func _liveRunOnModel(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+                                             guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                              committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                              deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, committed: &_committed,
+            try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, guarded: _guarded, committed: &_committed,
                                      loaded: try _systemModel(), store: {
                     Self._heldMachine($0)
                 }, deliver: _deliver)
@@ -2148,7 +2149,7 @@ package struct StronglyConnectedComponents {
         #else
         let _build = "release"
         #endif
-        return ("73ea1832c8f73c2599c2ef9a951fa2078e955d9f168170dd5ac1371f6c46bace", _build, [])
+        return ("23859029568f3b48e68e31886e72877c3c5d16bc7747df86e80b30119eae95a0", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

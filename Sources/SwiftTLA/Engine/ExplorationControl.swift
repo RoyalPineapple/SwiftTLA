@@ -2033,9 +2033,10 @@ struct ExplorationControl {
         }
         @_documentation(visibility: internal)
         public mutating func _liveRunOnModel(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+                                             guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                              committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                              deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, committed: &_committed,
+            try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, guarded: _guarded, committed: &_committed,
                                      loaded: try _systemModel(), store: {
                     Self._heldMachine($0)
                 }, deliver: _deliver)
@@ -2534,7 +2535,7 @@ struct ExplorationControl {
         #else
         let _build = "release"
         #endif
-        return ("1bacebe0dccd98fdfcf542c318cd8e971e892836bbcdb46ad35992497adec6f3", _build, [])
+        return ("a12637248784fd6234dcefddbe24e01cb9a6947278f3932610d3cd1f5b0610d4", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

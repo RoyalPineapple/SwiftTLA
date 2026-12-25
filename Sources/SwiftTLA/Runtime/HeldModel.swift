@@ -22,8 +22,8 @@ public func _runOnModel<Machine: LiveMachine, Author>(
     func opened<Model: _LinkedModel>(_ model: Model) throws -> Bool {
         guard Model._Input.self == Machine.Action.self, Model._Said.self == Machine.Output.self else { return false }
         var run = _ModelRun<Model, Machine>(model: model)
-        return try run.run(&machine, input: input.map { $0 as! Model._Input }, everyStep: everyStep, committed: &committed,
-                           store: { try store($0 as! Author) }, deliver: deliver)
+        return try run.run(&machine, input: input.map { $0 as! Model._Input }, everyStep: everyStep, guarded: guarded,
+                           committed: &committed, store: { try store($0 as! Author) }, deliver: deliver)
     }
     return try opened(model)
 }
@@ -40,7 +40,7 @@ struct _ModelRun<Model: _LinkedModel, Machine: LiveMachine> {
         }
     }
 
-    mutating func run(_ machine: inout Machine, input: Model._Input?, everyStep: Bool, committed: inout Int,
+    mutating func run(_ machine: inout Machine, input: Model._Input?, everyStep: Bool, guarded: Bool, committed: inout Int,
                       store: (Model) throws -> Machine, deliver: ([Machine.Output], Machine) throws -> Void) throws -> Bool {
         var turns = model._turnList
         var order = SystemScheduling.firstOrder(count: turns.count)

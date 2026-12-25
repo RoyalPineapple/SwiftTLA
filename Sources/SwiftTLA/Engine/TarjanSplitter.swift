@@ -1806,9 +1806,10 @@ struct TarjanSplitter {
         }
         @_documentation(visibility: internal)
         public mutating func _liveRunOnModel(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+                                             guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                              committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                              deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, committed: &_committed,
+            try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, guarded: _guarded, committed: &_committed,
                                      loaded: try _systemModel(), store: {
                     Self._heldMachine($0)
                 }, deliver: _deliver)
@@ -2154,7 +2155,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("843471cf5d33c68dfd88b97f22d835926a96a4a5e86815c840c5e3687336a41c", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("042c3f39b36e4b9974f24e0056896356309a01cfa37f9b3ef59dc23a209bc7df", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

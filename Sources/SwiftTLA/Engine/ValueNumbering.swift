@@ -2286,9 +2286,10 @@ package struct ValueNumbering {
         }
         @_documentation(visibility: internal)
         public mutating func _liveRunOnModel(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+                                             guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                              committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                              deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, committed: &_committed,
+            try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, guarded: _guarded, committed: &_committed,
                                      loaded: try _systemModel(), store: {
                     Self._heldMachine($0)
                 }, deliver: _deliver)
@@ -2551,7 +2552,7 @@ package struct ValueNumbering {
         #else
         let _build = "release"
         #endif
-        return ("ac5bbc85bca76dfc22a11b8b52a0a079ca02b75f4e6a93a9027a945ab509288f", _build, [])
+        return ("5d6bdb22d483640554fa6c60d14fef30b69a162af35f8767980c0529a6f6e942", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

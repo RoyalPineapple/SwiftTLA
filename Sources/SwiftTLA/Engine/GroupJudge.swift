@@ -878,9 +878,10 @@ struct GroupJudge {
         }
         @_documentation(visibility: internal)
         public mutating func _liveRunOnModel(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+                                             guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                              committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                              deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, committed: &_committed,
+            try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, guarded: _guarded, committed: &_committed,
                                      loaded: try _systemModel(), store: {
                     Self._heldMachine($0)
                 }, deliver: _deliver)
@@ -1087,7 +1088,7 @@ struct GroupJudge {
         #else
         let _build = "release"
         #endif
-        return ("cc8b54c6ce26e68cf56c5767cc77f466b2d669a31c0034d00f54a386cf9ab8a3", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("48d9c7bea0166586533ef602cf56d32f3645889542c31f95d68a5d591ceaab23", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

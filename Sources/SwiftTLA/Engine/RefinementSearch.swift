@@ -2024,9 +2024,10 @@ package struct RefinementSearch {
         }
         @_documentation(visibility: internal)
         public mutating func _liveRunOnModel(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+                                             guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                              committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                              deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, committed: &_committed,
+            try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, guarded: _guarded, committed: &_committed,
                                      loaded: try _systemModel(), store: {
                     Self._heldMachine($0)
                 }, deliver: _deliver)
@@ -2561,7 +2562,7 @@ package struct RefinementSearch {
         #else
         let _build = "release"
         #endif
-        return ("b1cd35dfd5b87ea16ccb8f1220643121e18696aabf07d230c774e4313ea5a79f", _build, [])
+        return ("4b43029f6a8a39138e58987caf00e94136e52869b9d4f61154a1d17f04fd7712", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

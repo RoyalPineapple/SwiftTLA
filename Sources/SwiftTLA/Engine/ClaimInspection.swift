@@ -1215,9 +1215,10 @@ struct ClaimInspection {
         }
         @_documentation(visibility: internal)
         public mutating func _liveRunOnModel(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+                                             guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                              committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                              deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, committed: &_committed,
+            try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, guarded: _guarded, committed: &_committed,
                                      loaded: try _systemModel(), store: {
                     Self._heldMachine($0)
                 }, deliver: _deliver)
@@ -1417,7 +1418,7 @@ struct ClaimInspection {
         #else
         let _build = "release"
         #endif
-        return ("92deee336920de3fcc01dadd956776b39d720a653e7c137f6cce322f6755bfea", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("7e9cba1019d44532558586abd271b25cd476f136c680843309a4b5c54deab6ec", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

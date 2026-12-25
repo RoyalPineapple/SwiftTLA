@@ -1413,9 +1413,10 @@ package struct CandidateIndex {
         }
         @_documentation(visibility: internal)
         public mutating func _liveRunOnModel(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+                                             guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                              committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                              deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, committed: &_committed,
+            try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, guarded: _guarded, committed: &_committed,
                                      loaded: try _systemModel(), store: {
                     Self._heldMachine($0)
                 }, deliver: _deliver)
@@ -1775,7 +1776,7 @@ package struct CandidateIndex {
         #else
         let _build = "release"
         #endif
-        return ("b84f66d61c30765792b4d3bcc2ab77c7a8f3e26c0a8a6c6b5a9e52b3c16f9e7b", _build, [])
+        return ("4fe6bed603dd3adae0c66316bae1fbf710a22c8d6452a80936dd7f57ffb690f3", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -1852,9 +1852,10 @@ package struct PostOrderClosure {
         }
         @_documentation(visibility: internal)
         public mutating func _liveRunOnModel(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+                                             guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                              committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                              deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, committed: &_committed,
+            try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, guarded: _guarded, committed: &_committed,
                                      loaded: try _systemModel(), store: {
                     Self._heldMachine($0)
                 }, deliver: _deliver)
@@ -2075,7 +2076,7 @@ package struct PostOrderClosure {
         #else
         let _build = "release"
         #endif
-        return ("ca67d83d3189b6e72a5b9c7b0b87bf61a5794ed2926f2ea4178032060cb1d758", _build, [])
+        return ("d265238ad29278d9caa2ba39343af77579e88edb3629123c49011a9f7deb85b4", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

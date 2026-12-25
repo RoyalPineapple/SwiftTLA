@@ -986,9 +986,10 @@ package struct ExactExplorationVerdict {
         }
         @_documentation(visibility: internal)
         public mutating func _liveRunOnModel(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+                                             guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                              committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                              deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, committed: &_committed,
+            try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, guarded: _guarded, committed: &_committed,
                                      loaded: try _systemModel(), store: {
                     Self._heldMachine($0)
                 }, deliver: _deliver)
@@ -1288,7 +1289,7 @@ package struct ExactExplorationVerdict {
         #else
         let _build = "release"
         #endif
-        return ("6828fee9ff4562872da27c57d8b94dd3e15b049e8924f07d9a842d2960fb47fa", _build, [])
+        return ("8f0c6e9b61c660b1136d324e7c53d1036ef74a86eae44cd895259394c3f3f009", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

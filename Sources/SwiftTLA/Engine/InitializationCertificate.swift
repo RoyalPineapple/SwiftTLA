@@ -1725,9 +1725,10 @@ package struct InitializationCertificate {
         }
         @_documentation(visibility: internal)
         public mutating func _liveRunOnModel(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+                                             guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                              committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                              deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, committed: &_committed,
+            try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, guarded: _guarded, committed: &_committed,
                                      loaded: try _systemModel(), store: {
                     Self._heldMachine($0)
                 }, deliver: _deliver)
@@ -1927,7 +1928,7 @@ package struct InitializationCertificate {
         #else
         let _build = "release"
         #endif
-        return ("334cad8c35e9606c9f272986a0cfcc9b60cefb3f6eacdaee84d677960ca21be9", _build, [])
+        return ("fd705e6e52c08fb760a042a9dfb871e61b52fcbd7853bc46e1a7a19b238832a6", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

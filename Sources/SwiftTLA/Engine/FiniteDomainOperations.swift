@@ -1393,9 +1393,10 @@ package struct FiniteDomainOperations {
         }
         @_documentation(visibility: internal)
         public mutating func _liveRunOnModel(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+                                             guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                              committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                              deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, committed: &_committed,
+            try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, guarded: _guarded, committed: &_committed,
                                      loaded: try _systemModel(), store: {
                     Self._heldMachine($0)
                 }, deliver: _deliver)
@@ -1746,7 +1747,7 @@ package struct FiniteDomainOperations {
         #else
         let _build = "release"
         #endif
-        return ("868940b1fea3816ac028ee2ea18f3616830d2b8bb427051e0b3b910f47864c36", _build, [])
+        return ("eeace28a0f7c7662ad593d5de7eb8f8cfb7f8f9af4c897de0a63897034704c56", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

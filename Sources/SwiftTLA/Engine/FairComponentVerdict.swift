@@ -1576,9 +1576,10 @@ package struct FairComponentVerdict {
         }
         @_documentation(visibility: internal)
         public mutating func _liveRunOnModel(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+                                             guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                              committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                              deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, committed: &_committed,
+            try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, guarded: _guarded, committed: &_committed,
                                      loaded: try _systemModel(), store: {
                     Self._heldMachine($0)
                 }, deliver: _deliver)
@@ -1825,7 +1826,7 @@ package struct FairComponentVerdict {
         #else
         let _build = "release"
         #endif
-        return ("4a77b3c412caa6d74140e39ef56a74e216a0354c133e4d13e986adc5a2b59210", _build, [])
+        return ("086d31e6f52d1f45d733bf54874bfae59cdbd2ea4c62f91419624a55b7681089", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

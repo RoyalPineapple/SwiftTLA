@@ -1020,9 +1020,10 @@ package struct LinkedPartition {
         }
         @_documentation(visibility: internal)
         public mutating func _liveRunOnModel(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+                                             guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                              committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                              deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, committed: &_committed,
+            try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, guarded: _guarded, committed: &_committed,
                                      loaded: try _systemModel(), store: {
                     Self._heldMachine($0)
                 }, deliver: _deliver)
@@ -1450,7 +1451,7 @@ package struct LinkedPartition {
         #else
         let _build = "release"
         #endif
-        return ("ed81fe3b5f9f4c303cdabbbb441795af2e97d6c176653743e063d268a08ecad1", _build, [])
+        return ("3624d4f4d4491207726b03e158ac38f7fa5d2273df6cc2e677e08ed5c2ee97b0", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

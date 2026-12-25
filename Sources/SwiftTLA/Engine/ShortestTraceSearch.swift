@@ -2280,9 +2280,10 @@ package struct ShortestTraceSearch {
         }
         @_documentation(visibility: internal)
         public mutating func _liveRunOnModel(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+                                             guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                              committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                              deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, committed: &_committed,
+            try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, guarded: _guarded, committed: &_committed,
                                      loaded: try _systemModel(), store: {
                     Self._heldMachine($0)
                 }, deliver: _deliver)
@@ -2578,7 +2579,7 @@ package struct ShortestTraceSearch {
         #else
         let _build = "release"
         #endif
-        return ("862e0c324f4218ffa7cacd6248dbafdc9790720dd0e7b1f586709b1d3d36a9a4", _build, [])
+        return ("3f0dfcffce5bc1b096c08fcb50a008daf3610168edd1650631f613223af0cfb1", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
