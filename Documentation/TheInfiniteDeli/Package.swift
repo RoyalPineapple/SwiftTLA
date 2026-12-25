@@ -34,6 +34,7 @@ for chapter in ["01", "02", "03", "04"] {
             .product(name: "SwiftTLATesting", package: "SwiftTLA")
         ],
         path: "Sources/" + chapter,
+        swiftSettings: [.enableUpcomingFeature("MemberImportVisibility")],
         plugins: [.plugin(name: "SwiftTLAGate", package: "SwiftTLA")]
     ))
 }

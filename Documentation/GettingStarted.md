@@ -33,11 +33,14 @@ Add these dependencies and the build plugin to your test target. Use your own ta
         .product(name: "SwiftTLAMacros", package: "SwiftTLA"),
         .product(name: "SwiftTLATesting", package: "SwiftTLA")
     ],
+    swiftSettings: [.enableUpcomingFeature("MemberImportVisibility")],
     plugins: [.plugin(name: "SwiftTLAGate", package: "SwiftTLA")]
 )
 ```
 
-If your model lives in a separate target, put `SwiftTLA`, `SwiftTLAMacros` and the plugin there. Keep `SwiftTLATesting` in the test target. Only targets that declare models need the plugin.
+`MemberImportVisibility` makes a file see only the members of the modules it imports. The gate reads only the files of the target, so without it another module's `extension Array { var isEmpty }` could change what a model's `isEmpty` does. The build stops if the setting is missing.
+
+If your model lives in a separate target, put `SwiftTLA`, `SwiftTLAMacros`, the setting and the plugin there. Keep `SwiftTLATesting` in the test target. Only targets that declare models need the plugin.
 
 For a command-line executable that uses top-level statements, name its entry file `main.swift`. You can also use an `@main` type. The plugin adds a generated Swift file to the build, so the executable now has more than one source file.
 
@@ -107,6 +110,7 @@ Add this test in a separate file in the same test target. Keep the `Testing` imp
 **Example ID:** `save-badge-exploration`
 
 ```swift
+import SwiftTLA
 import SwiftTLATesting
 import Testing
 
@@ -177,6 +181,7 @@ Run this test after fixing the completion handler. The regression protects the i
 `#check` runs the whole check of a model from one line of a Swift Testing test and returns the full report. Its arguments (`configuration:`, `claims:`, `maximumStates:`) and the report are described in the [authoring guide](AuthoringGuide.md#checking), with every detail in the [reference](ModelAuthoring.md#6-checking).
 
 ```swift
+import SwiftTLA
 import SwiftTLATesting
 import Testing
 

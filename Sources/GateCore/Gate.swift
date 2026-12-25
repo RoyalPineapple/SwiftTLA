@@ -67,17 +67,27 @@ public enum Gate {
         // An import cannot make a replacement for a standard operation visible to the gate.
         var external: [String: (libraries: [EnumDeclSyntax], types: SharedTypes)] = [:]
         var macros = ModelMacros()
-        for (module, inputs) in libraries.sorted(by: { $0.key < $1.key }) {
+        func folded(_ source: String) -> SourceFileSyntax {
+            let parsed = parse(source)
+            return OperatorTable.standardOperators.foldAll(parsed) { _ in }.as(SourceFileSyntax.self) ?? parsed
+        }
+        let libraryTrees = libraries.mapValues { $0.map { (file: $0.file, tree: folded($0.source)) } }
+        let sourceTrees = sources.map { (file: $0.file, tree: folded($0.source)) }
+        // An extension in one file can change a word in every other file, so each is judged against the whole module.
+        var module = ClosedWorld.Module()
+        for (_, tree) in libraryTrees.values.joined() { module.add(tree, declaring: false) }
+        for (_, tree) in sourceTrees { module.add(tree, declaring: true) }
+        module.finish()
+        for (name, inputs) in libraryTrees.sorted(by: { $0.key < $1.key }) {
             var declarations: [EnumDeclSyntax] = []
             var types: [DeclSyntax] = []
             var valid = true
-            for (file, source) in inputs {
-                let parsed = parse(source)
-                let tree = OperatorTable.standardOperators.foldAll(parsed) { _ in }.as(SourceFileSyntax.self) ?? parsed
-                macros.registerPlugins(in: tree, module: module)
+            for (file, tree) in inputs {
+                macros.registerPlugins(in: tree, module: name)
                 locations[file] = SourceLocationConverter(fileName: file, tree: tree)
                 files[tree.id] = file
                 var world = ClosedWorld(file: file, hasModel: true)
+                world.module = module
                 world.scan(tree)
                 if !world.refusals.isEmpty || tree.hasError { valid = false }
                 for statement in tree.statements {
@@ -96,15 +106,12 @@ public enum Gate {
                 }
             }
             // Check every shared type, even if the model never mentions it.
-            if valid, !declarations.isEmpty || !types.isEmpty, let checked = SharedTypes(module: module, declarations: types) {
-                external[module] = (declarations, checked)
+            if valid, !declarations.isEmpty || !types.isEmpty, let checked = SharedTypes(module: name, declarations: types) {
+                external[name] = (declarations, checked)
             }
         }
         var imported: [String: [String]] = [:]
-        for (file, source) in sources {
-            let parsed = parse(source)
-            let folded = OperatorTable.standardOperators.foldAll(parsed) { _ in }
-            let tree = folded.as(SourceFileSyntax.self) ?? parsed
+        for (file, tree) in sourceTrees {
             let converter = SourceLocationConverter(fileName: file, tree: tree)
             trees.append((file, tree))
             locations[file] = converter
@@ -148,14 +155,19 @@ public enum Gate {
             }
         }
         for (file, tree) in trees {
-            shared += tree.statements.compactMap { $0.item.as(EnumDeclSyntax.self) }
-            let structs = tree.statements.compactMap { $0.item.as(StructDeclSyntax.self) }
-            plain += structs.filter { modelAttribute(in: $0, names: macros.names) == nil }
+            // A type declared in a file that imports another module can take its `==`, `hash` or `<` from that module's
+            // protocol extensions, so a model may hold only the types of files that import only SwiftTLA and libraries.
+            if ClosedWorld.imports(in: tree).isSubset(of: ClosedWorld.modules.union(external.keys)) {
+                shared += tree.statements.compactMap { $0.item.as(EnumDeclSyntax.self) }
+                let structs = tree.statements.compactMap { $0.item.as(StructDeclSyntax.self) }
+                plain += structs.filter { modelAttribute(in: $0, names: macros.names) == nil }
+            }
             let start = waiting.count
             for item in tree.statements {
                 if let declaration = item.item.as(DeclSyntax.self) { collect(declaration, file: file) }
             }
             var world = ClosedWorld(file: file, hasModel: waiting.count > start)
+            world.module = module
             world.modelNames = macros.names
             let imports = Set(tree.statements.compactMap { $0.item.as(ImportDeclSyntax.self)?.path.trimmedDescription })
             world.libraries = imports.intersection(external.keys)

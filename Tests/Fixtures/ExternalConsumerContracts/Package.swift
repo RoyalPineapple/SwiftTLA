@@ -16,12 +16,13 @@ let package = Package(
     .executableTarget(
       name: "EffectDelegateConsumer",
       dependencies: generatedMachineDependencies,
+      swiftSettings: [.enableUpcomingFeature("MemberImportVisibility")],
       plugins: [.plugin(name: "SwiftTLAGate", package: "SwiftTLA")]
     ),
     .executableTarget(
       name: "GeneratedTypedSurface",
       dependencies: generatedMachineDependencies,
-      swiftSettings: [.enableExperimentalFeature("StrictConcurrency"), .unsafeFlags(["-warnings-as-errors"])],
+      swiftSettings: [.enableUpcomingFeature("MemberImportVisibility"), .enableExperimentalFeature("StrictConcurrency"), .unsafeFlags(["-warnings-as-errors"])],
       plugins: [.plugin(name: "SwiftTLAGate", package: "SwiftTLA")]
     ),
     .executableTarget(
@@ -96,11 +97,15 @@ let package = Package(
     .executableTarget(
       name: "ConfiguredPopulationConsumer",
       dependencies: generatedMachineDependencies,
+      swiftSettings: [.enableUpcomingFeature("MemberImportVisibility")],
       plugins: [.plugin(name: "SwiftTLAGate", package: "SwiftTLA")]
     ),
+    // Shadows `Int`, `Bool` and `String` in the file of a model, which the gate refuses, so it has no plugin.
+    .executableTarget(name: "PrimitiveShadowingConsumer", dependencies: generatedMachineDependencies),
     .executableTarget(
       name: "ProcessConsumer",
       dependencies: generatedMachineDependencies,
+      swiftSettings: [.enableUpcomingFeature("MemberImportVisibility")],
       plugins: [.plugin(name: "SwiftTLAGate", package: "SwiftTLA")]
     )
   ]

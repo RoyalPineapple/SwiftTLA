@@ -29,7 +29,7 @@ let package = Package(
         .target(name: "IsolationClient", dependencies: [
             .product(name: "SwiftTLA", package: "SwiftTLA"),
             .product(name: "SwiftTLAMacros", package: "SwiftTLA")
-        ], swiftSettings: settings, plugins: [.plugin(name: "SwiftTLAGate", package: "SwiftTLA")]),
+        ], swiftSettings: settings + [.enableUpcomingFeature("MemberImportVisibility")], plugins: [.plugin(name: "SwiftTLAGate", package: "SwiftTLA")]),
         .testTarget(name: "IsolationClientTests", dependencies: ["IsolationClient"], swiftSettings: settings)
     ],
     swiftLanguageModes: [.v6]

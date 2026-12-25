@@ -42,7 +42,8 @@ let package = Package(
         .target(name: "TicketOfficeWalkthrough", dependencies: [
             .product(name: "SwiftTLA", package: "SwiftTLA"),
             .product(name: "SwiftTLAMacros", package: "SwiftTLA")
-        ], plugins: [.plugin(name: "SwiftTLAGate", package: "SwiftTLA")]),
+        ], swiftSettings: [.enableUpcomingFeature("MemberImportVisibility")],
+        plugins: [.plugin(name: "SwiftTLAGate", package: "SwiftTLA")]),
         .testTarget(name: "TicketOfficeWalkthroughTests", dependencies: [
             "TicketOfficeWalkthrough",
             .product(name: "SwiftTLA", package: "SwiftTLA"),

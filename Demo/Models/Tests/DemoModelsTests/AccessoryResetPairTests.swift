@@ -1,4 +1,5 @@
 @testable import AccessoryReset
+import SwiftTLA
 import SwiftTLATesting
 import Testing
 
@@ -6,7 +7,7 @@ import Testing
 struct AccessoryResetPairTests {
     @Test("Without the reset notice, a reset leaves the accessory connected to a hub without power")
     func missingResetNoticeBreaksThePolicy() async throws {
-        var report: CheckReport?
+        var report: SwiftTLATesting.CheckReport?
         try await withKnownIssue {
             report = try await #check(AccessoryResetPair.self, claims: \.accessoryNeedsPower)
         } matching: { issue in
