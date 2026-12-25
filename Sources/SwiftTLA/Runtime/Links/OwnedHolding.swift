@@ -376,3 +376,20 @@ public func _saidTimes(_ left: Int, _ right: Int) -> Int {
     let (product, overflow) = left.multipliedReportingOverflow(by: right)
     return overflow ? _unboundedSaid : Swift.min(product, _unboundedSaid)
 }
+
+/// Takes the turn `turn` of the own part's machine `Own` on `model` through that machine, loaded from the struct and
+/// stored back (`_HeldMachine._heldTake`): true when it ran, false when it cannot run, nil when `Own` takes no turn
+/// on a struct of this type.
+@_documentation(visibility: internal)
+public func _takeHeldTurn<Own, Model>(_: Own.Type, _ turn: Int, on model: inout Model) -> Bool? {
+    guard let held = Own.self as? any _HeldMachine.Type else { return nil }
+    return _takeOpenedHeldTurn(held, turn, on: &model)
+}
+
+private func _takeOpenedHeldTurn<Held: _HeldMachine, Model>(_: Held.Type, _ turn: Int, on model: inout Model) -> Bool? {
+    guard var typed = model as? Held.HeldModel else { return nil }
+    guard Held._heldTake(turn, on: &typed) else { return false }
+    guard let back = typed as? Model else { return nil }
+    model = back
+    return true
+}

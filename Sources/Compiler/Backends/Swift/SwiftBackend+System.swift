@@ -901,16 +901,13 @@ extension SwiftBackend {
     /// in place (`inPlace`: every refusal comes before its first write). A turn or input with no case is not in place yet
     /// and takes the slow path (`_OwnedHolding`). One function for every holder, so that owned and linked members
     /// write the same call.
-    static func inPlaceStepSource(_ system: WiredSystemSyntax.System, host: String, inPlace: Set<String>)
-        -> (take: [String], apply: [String]) {
+    static func inPlaceStepSource(_ system: WiredSystemSyntax.System, host: StructDeclSyntax, own compiled: MacroCompilation?,
+                                  inPlace: Set<String>) -> (take: [String], apply: [String]) {
         func name(_ identifier: String) -> String { "`" + identifier + "`" }
         let specification = systemSpecificationName
-        // Box 0 is the model's own part when it has one: its process's turns run on the struct where its own machine
-        // lets them (`_authoredTurn`).
         let first = system.own == nil ? 0 : 1
         let owned = system.members.enumerated().filter { !$0.element.isLinked }
-        let ownTurns = system.own?.hasProcess == true
-            ? ["case 0: return try SwiftTLA._takeOwnedTurn(\(ownMachineName).self, _turn, on: &self)"] : []
+        let ownTurns = system.own?.hasProcess == true ? [ownTurnSource(system, host: host, own: compiled)] : []
         // A member's turn goes through the member's property, so its outputs reach the `@Outputs(of:)` method; a copy's
         // goes through the dictionary, to the copy the turn names.
         let take = ownTurns + owned.map { offset, member in
@@ -925,6 +922,35 @@ extension SwiftBackend {
                 + "try \(specification).perform(_own, on: &self)\nreturn true\n}"
         }
         return (take, apply)
+    }
+
+    /// The case of the in-place step for a turn of the model's own process, box 0. It runs on the struct where the own
+    /// machine lets it (`_authoredTurn`). Otherwise, when no `@Step` method names a member, it is the own machine's
+    /// step on a copy of the struct (`_takeHeldTurn`): that machine loads the members as stand-ins, which the step does
+    /// not touch, so each member is put back from the struct.
+    static func ownTurnSource(_ system: WiredSystemSyntax.System, host: StructDeclSyntax, own compiled: MacroCompilation?) -> String {
+        func name(_ identifier: String) -> String { "`" + identifier + "`" }
+        let inPlace = "if let _ran = try SwiftTLA._takeOwnedTurn(\(ownMachineName).self, _turn, on: &self) { return _ran }"
+        let methods = Dictionary(host.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }.map { ($0.name.text, $0) },
+                                 uniquingKeysWith: { first, _ in first })
+        let steps = (compiled?.insideTurnActions ?? []).map { compiled?.methods[$0.compiledAction].flatMap { methods[$0.name] } }
+        let handles = Set(system.members.flatMap { [$0.handle, "_" + $0.handle, "$" + $0.handle] })
+        let touches = steps.contains { step in
+            guard let step else { return true }
+            return step.tokens(viewMode: .sourceAccurate).contains { handles.contains($0.text) }
+        }
+        guard !steps.isEmpty, !touches else { return "case 0:\n\(inPlace)\nreturn nil" }
+        let restores = system.members.map { "_next.\(name("_" + $0.handle)) = self.\(name("_" + $0.handle))" }
+        return """
+            case 0:
+                \(inPlace)
+                var _next = self
+                guard let _ran = SwiftTLA._takeHeldTurn(\(ownMachineName).self, _turn.turn, on: &_next) else { return nil }
+                guard _ran else { return false }
+                \(restores.joined(separator: "\n"))
+                self = _next
+                return true
+            """
     }
 
     /// The lines of `_turns` that list each box's turns in the state the struct holds, for a model whose turns change
@@ -1001,7 +1027,7 @@ extension SwiftBackend {
                                   inPlace: Set<String>) -> String {
         guard system.holdsOnlyOwned else { return "" }
         let holding = "SwiftTLA._OwnedHolding<\(systemSpecificationName)>"
-        let cases = inPlaceStepSource(system, host: host.name.text, inPlace: inPlace)
+        let cases = inPlaceStepSource(system, host: host, own: compiled, inPlace: inPlace)
         let parts = ownedStateSource(system)
         let counts = ownedSaidSource(system, host: host, own: compiled, unbounded: "\(holding).sends")
         // Without an `@Outputs` enum, `_Said` has no value, and the body of a function taking one is empty.
