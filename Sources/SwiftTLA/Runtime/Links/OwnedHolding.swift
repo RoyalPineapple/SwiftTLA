@@ -305,7 +305,7 @@ public func _takeOwnedCopyTurn<Machine: SystemMemberMachine>(
 public func _attributingToOwnedCopy<Member, Result>(_ id: MemberID<Member>, _ body: () throws -> Result) rethrows -> Result {
     guard let log = _AuthoredEffectLog.current else { return try body() }
     let start = log.count
-    defer { log.attribute(since: start) { _ in AnyHashable(id) } }
+    defer { log.attribute(since: start) { _ in _CopySender(id) } }
     return try body()
 }
 
@@ -316,7 +316,7 @@ struct _OwnedCopiesAccess: Sendable {
     let start: Int
     /// The mark of the dictionary: copy `place` among the ids in order is marked `SystemRequestMarks.mark(base, box: place)`.
     let base: Int
-    let ids: [AnyHashable]
+    let ids: [Int]
 
     /// The place of the copy whose door made a request marked `mark`: a copy's doors mark below the copy's own mark.
     func place(of mark: Int) -> Int? {
@@ -338,7 +338,7 @@ struct _OwnedCopiesAccess: Sendable {
 public func _beginOwnedCopiesAccess<Member>(_ copies: [MemberID<Member>: Member], base: Int) {
     guard let log = _AuthoredEffectLog.current else { return }
     log.open(_OwnedCopiesAccess(model: ObjectIdentifier(Member.self), start: log.count, base: base,
-                                ids: _sortedCopyIDs(copies.keys).map { AnyHashable($0) }))
+                                ids: _sortedCopyIDs(copies.keys).map(\.number)))
 }
 
 /// Closes the access `_beginOwnedCopiesAccess` opened: each message sent through a door during it is the copy's whose
@@ -347,9 +347,10 @@ public func _beginOwnedCopiesAccess<Member>(_ copies: [MemberID<Member>: Member]
 public func _endOwnedCopiesAccess<Member>(_ copies: [MemberID<Member>: Member]) {
     guard let log = _AuthoredEffectLog.current, let access = log.close(ObjectIdentifier(Member.self)) else { return }
     let before = Set(access.ids)
-    let added = copies.keys.map { AnyHashable($0) }.filter { !before.contains($0) }
+    let added = copies.keys.filter { !before.contains($0.number) }
     log.attribute(since: access.start) { request in
-        access.place(of: request.requester).map { access.ids[$0] } ?? (added.count == 1 ? added[0] : nil)
+        access.place(of: request.requester).map { _CopySender(MemberID<Member>(number: access.ids[$0])) }
+            ?? (added.count == 1 ? _CopySender(added[0]) : nil)
     }
 }
 

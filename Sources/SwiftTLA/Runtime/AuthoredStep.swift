@@ -32,14 +32,30 @@ public func _authoredStep(_ step: Void) throws {}
 struct _AuthoredRequest: Sendable {
     let requester: Int
     let output: TransitionEffectObservation
-    /// The id of the owned copy that sent the request through a door of its own, when it was sent from inside a
-    /// dictionary of owned copies (`_endOwnedCopiesAccess`): a `MemberID` of the copy's model.
-    var copy: AnyHashable?
+    /// The owned copy that sent the request through a door of its own, when it was sent from inside a dictionary of
+    /// owned copies (`_endOwnedCopiesAccess`).
+    var copy: _CopySender?
 
-    init(requester: Int, output: TransitionEffectObservation, copy: AnyHashable? = nil) {
+    init(requester: Int, output: TransitionEffectObservation, copy: _CopySender? = nil) {
         self.requester = requester
         self.output = output
         self.copy = copy
+    }
+}
+
+/// An owned copy, by its model and the number of its id, as the sender of a request.
+struct _CopySender: Hashable, Sendable {
+    let model: ObjectIdentifier
+    let number: Int
+
+    init<Member>(_ id: MemberID<Member>) {
+        model = ObjectIdentifier(Member.self)
+        number = id.number
+    }
+
+    /// The copy's id, when it is a copy of `Member`.
+    func id<Member>(of _: Member.Type) -> MemberID<Member>? {
+        model == ObjectIdentifier(Member.self) ? MemberID(number: number) : nil
     }
 }
 
@@ -75,12 +91,16 @@ final class _AuthoredEffectLog: Sendable {
     }
 
     /// Names `copy` as the sender of each door message since the log held `start` requests that names none yet.
-    func attribute(since start: Int, to copy: (_AuthoredRequest) -> AnyHashable?) {
+    func attribute(since start: Int, to copy: (_AuthoredRequest) -> _CopySender?) {
+        let requests = pending.withLock { $0 }
+        let named = requests.indices.dropFirst(start).compactMap { index -> (Int, _CopySender)? in
+            guard requests[index].copy == nil, LinkedDoorSend.isDoorMessage(requests[index].output),
+                  let sender = copy(requests[index]) else { return nil }
+            return (index, sender)
+        }
+        guard !named.isEmpty else { return }
         pending.withLock { requests in
-            for index in requests.indices.dropFirst(start)
-            where requests[index].copy == nil && LinkedDoorSend.isDoorMessage(requests[index].output) {
-                requests[index].copy = copy(requests[index])
-            }
+            for (index, sender) in named { requests[index].copy = sender }
         }
     }
 

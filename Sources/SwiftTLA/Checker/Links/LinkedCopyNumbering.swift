@@ -223,7 +223,7 @@ extension LinkedComposition {
                 return sent
             },
             door: { request, holder in
-                guard let id = request.copy?.base as? MemberID<Member>, let copy = copy(in: holder, id) else { return nil }
+                guard let id = request.copy?.id(of: Member.self), let copy = copy(in: holder, id) else { return nil }
                 let name = request.output.baseName
                 return links(of: copy).first { LinkedDoorSend.effectName($0.role) == name }.map { route($0, id, $0.door(request.output)) }
             },
