@@ -24,8 +24,8 @@ extension StateMachine {
     public static var hasStateConstraintForReport: Bool? { nil }
     public func describeForReport(_ snapshot: Snapshot) throws -> String { String(describing: snapshot) }
 
-    public func checkReport(properties: Set<Property>, checkDeadlock: Bool, maximumStates: Int,
-                            stateComparison: NativeStateComparison? = nil) throws -> CheckReport<Self> {
+    package func checkReport(properties: Set<Property>, checkDeadlock: Bool, maximumStates: Int,
+                             stateComparison: NativeStateComparison? = nil) throws -> CheckReport<Self> {
         try CheckReport(initial: [self], checking: .init(properties: properties, checkDeadlock: checkDeadlock,
                                                        stateComparison: stateComparison),
                               maximumStates: maximumStates, behavior: .specification, fairness: nil,
