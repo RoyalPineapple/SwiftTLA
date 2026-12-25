@@ -1429,11 +1429,11 @@ package struct ComponentPruning {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout ComponentPruning) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            guard _admits(_input, on: _model) || SwiftTLA._BeyondCheckedSizes.admitted else {
+                return false
+            }
             let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
-            if case .partitioned(let _0) = _input {
-                guard _admits(_input, on: _model) || SwiftTLA._BeyondCheckedSizes.admitted else {
-                    return false
-                }
+                if case .partitioned(let _0) = _input {
                 try SwiftTLA._authoredStep(_model.`partitioned`(count: _0))
                 return true
             }
@@ -1442,9 +1442,6 @@ package struct ComponentPruning {
                 return true
             }
             if case .classify(let _0, let _1, let _2) = _input {
-                guard _admits(_input, on: _model) || SwiftTLA._BeyondCheckedSizes.admitted else {
-                    return false
-                }
                 try SwiftTLA._authoredStep(_model.`classify`(size: _0, verdict: _1, remaining: _2))
                 return true
             }
@@ -1452,7 +1449,7 @@ package struct ComponentPruning {
                 try SwiftTLA._authoredStep(_model.`Terminating`())
                 return true
             }
-            return nil
+                return nil
             }
             if let _ran {
                 return _ran
@@ -1793,7 +1790,7 @@ package struct ComponentPruning {
         #else
         let _build = "release"
         #endif
-        return ("4f15605547df57016dae18f128d4c886f86a9a427854bb0200e39dce49c08783", _build, [])
+        return ("0910e1454ae1c2ca007f856b029912fd576782fc6460a98c863d9166dffde755", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

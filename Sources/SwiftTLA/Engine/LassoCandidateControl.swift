@@ -1609,29 +1609,23 @@ package struct LassoCandidateControl {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout LassoCandidateControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            guard _admits(_input, on: _model) || SwiftTLA._BeyondCheckedSizes.admitted else {
+                return false
+            }
             let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
-            if case .advanceRoot = _input {
+                if case .advanceRoot = _input {
                 try SwiftTLA._authoredStep(_model.`advanceRoot`())
                 return true
             }
             if case .answerCycle(let _0) = _input {
-                guard _admits(_input, on: _model) || SwiftTLA._BeyondCheckedSizes.admitted else {
-                    return false
-                }
                 try SwiftTLA._authoredStep(_model.`answerCycle`(found: _0))
                 return true
             }
             if case .answerPrefix(let _0) = _input {
-                guard _admits(_input, on: _model) || SwiftTLA._BeyondCheckedSizes.admitted else {
-                    return false
-                }
                 try SwiftTLA._authoredStep(_model.`answerPrefix`(found: _0))
                 return true
             }
             if case .answerContinuation(let _0) = _input {
-                guard _admits(_input, on: _model) || SwiftTLA._BeyondCheckedSizes.admitted else {
-                    return false
-                }
                 try SwiftTLA._authoredStep(_model.`answerContinuation`(found: _0))
                 return true
             }
@@ -1643,7 +1637,7 @@ package struct LassoCandidateControl {
                 try SwiftTLA._authoredStep(_model.`Terminating`())
                 return true
             }
-            return nil
+                return nil
             }
             if let _ran {
                 return _ran
@@ -1948,7 +1942,7 @@ package struct LassoCandidateControl {
         #else
         let _build = "release"
         #endif
-        return ("6ddfe33bfc2070fdc92f291dedc65fc3ec469d414b928c2b685594645ea4c525", _build, [])
+        return ("02d15b64870bff68ee2d52e6960fd7e7b56257f1b1389bfe813d7865462c60a0", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

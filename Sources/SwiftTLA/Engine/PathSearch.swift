@@ -1802,11 +1802,11 @@ struct PathSearch {
             guard _isInput(_input) else {
                 return false
             }
+            guard _admits(_input, on: _model) || SwiftTLA._BeyondCheckedSizes.admitted else {
+                return false
+            }
             let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
                 if case .find(let _0, let _1, let _2, let _3) = _input {
-                guard _admits(_input, on: _model) || SwiftTLA._BeyondCheckedSizes.admitted else {
-                    return false
-                }
                 try SwiftTLA._authoredStep(_model.`find`(graph: _0, from: _1, to: _2, within: _3))
                 return true
             }
@@ -2190,7 +2190,7 @@ struct PathSearch {
         #else
         let _build = "release"
         #endif
-        return ("ad3c9fd0fbe09ed053c9d02b75f900c55e5c275772e270c89b43aa3c025dcf9a", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("290b0e2c9af5c5fe582d6b2cce7373ce727caf75e8116d47a3cf16c36ddc525d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

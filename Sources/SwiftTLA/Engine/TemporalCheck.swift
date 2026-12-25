@@ -2111,25 +2111,19 @@ struct TemporalCheck {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout TemporalCheck) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            guard _admits(_input, on: _model) || SwiftTLA._BeyondCheckedSizes.admitted else {
+                return false
+            }
             let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
-            if case .check(let _0, let _1) = _input {
-                guard _admits(_input, on: _model) || SwiftTLA._BeyondCheckedSizes.admitted else {
-                    return false
-                }
+                if case .check(let _0, let _1) = _input {
                 try SwiftTLA._authoredStep(_model.`check`(graph: _0, claims: _1))
                 return true
             }
             if case .promised(let _0) = _input {
-                guard _admits(_input, on: _model) || SwiftTLA._BeyondCheckedSizes.admitted else {
-                    return false
-                }
                 try SwiftTLA._authoredStep(_model.`promised`(fairness: _0))
                 return true
             }
             if case .answered(let _0) = _input {
-                guard _admits(_input, on: _model) || SwiftTLA._BeyondCheckedSizes.admitted else {
-                    return false
-                }
                 try SwiftTLA._authoredStep(_model.`answered`(claim: _0))
                 return true
             }
@@ -2141,7 +2135,7 @@ struct TemporalCheck {
                 try SwiftTLA._authoredStep(_model.`reported`())
                 return true
             }
-            return nil
+                return nil
             }
             if let _ran {
                 return _ran
@@ -3729,40 +3723,40 @@ struct TemporalCheck {
 
     @_documentation(visibility: internal)
     public mutating func _apply(_ _input: _Input) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            // An `if case` for each input that runs in place, so that one for every input leaves no dead `default`.
+            if case .`_input_check`(let _own) = _input, !OwnMachine._admits(_own, on: self), !SwiftTLA._BeyondCheckedSizes.admitted {
+                return false
+            }
+            if case .`_input_promised`(let _own) = _input, !OwnMachine._admits(_own, on: self), !SwiftTLA._BeyondCheckedSizes.admitted {
+                return false
+            }
+            if case .`_input_answered`(let _own) = _input, !OwnMachine._admits(_own, on: self), !SwiftTLA._BeyondCheckedSizes.admitted {
+                return false
+            }
+            if case .`_input_search`(let _own) = _input, !OwnMachine._admits(_own, on: self), !SwiftTLA._BeyondCheckedSizes.admitted {
+                return false
+            }
+            if case .`_input_reported`(let _own) = _input, !OwnMachine._admits(_own, on: self), !SwiftTLA._BeyondCheckedSizes.admitted {
+                return false
+            }
+        // An `if case` for each input that runs in place, so that one for every input leaves no dead `default`.
         let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
             if case .`_input_check`(let _own) = _input {
-                guard OwnMachine._admits(_own, on: self) || SwiftTLA._BeyondCheckedSizes.admitted else {
-                    return false
-                }
                 try _SwiftTLASystem.perform(_own, on: &self)
                 return true
             }
             if case .`_input_promised`(let _own) = _input {
-                guard OwnMachine._admits(_own, on: self) || SwiftTLA._BeyondCheckedSizes.admitted else {
-                    return false
-                }
                 try _SwiftTLASystem.perform(_own, on: &self)
                 return true
             }
             if case .`_input_answered`(let _own) = _input {
-                guard OwnMachine._admits(_own, on: self) || SwiftTLA._BeyondCheckedSizes.admitted else {
-                    return false
-                }
                 try _SwiftTLASystem.perform(_own, on: &self)
                 return true
             }
             if case .`_input_search`(let _own) = _input {
-                guard OwnMachine._admits(_own, on: self) || SwiftTLA._BeyondCheckedSizes.admitted else {
-                    return false
-                }
                 try _SwiftTLASystem.perform(_own, on: &self)
                 return true
             }
             if case .`_input_reported`(let _own) = _input {
-                guard OwnMachine._admits(_own, on: self) || SwiftTLA._BeyondCheckedSizes.admitted else {
-                    return false
-                }
                 try _SwiftTLASystem.perform(_own, on: &self)
                 return true
             }
@@ -3911,7 +3905,7 @@ struct TemporalCheck {
         #else
         let _build = "release"
         #endif
-        return ("e05137163acaad6ca281b556f147ee817b62cc8b9375680ed9dd907bd8f03748", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairLoopSearch.self, PathSearch.self])
+        return ("e594df3ec43f91db8f0b06294ed0217c944b5d17057356825ac3c68a72623d70", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairLoopSearch.self, PathSearch.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

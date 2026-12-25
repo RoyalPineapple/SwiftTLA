@@ -1452,8 +1452,11 @@ package struct CandidateIndex {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout CandidateIndex) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            guard _admits(_input, on: _model) || SwiftTLA._BeyondCheckedSizes.admitted else {
+                return false
+            }
             let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
-            if case .begin = _input {
+                if case .begin = _input {
                 try SwiftTLA._authoredStep(_model.`begin`())
                 return true
             }
@@ -1481,7 +1484,7 @@ package struct CandidateIndex {
                 try SwiftTLA._authoredStep(_model.`Terminating`())
                 return true
             }
-            return nil
+                return nil
             }
             if let _ran {
                 return _ran
@@ -1797,7 +1800,7 @@ package struct CandidateIndex {
         #else
         let _build = "release"
         #endif
-        return ("666ec60d8b574dcaa30a812ec6af4d78e1659753121b6e5cbc45c2bef98696c0", _build, [])
+        return ("df952fbbf7126ae5513b80230b08f8222e5d6002164cbeca84332a674c066a12", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

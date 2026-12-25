@@ -1259,25 +1259,19 @@ struct ClaimInspection {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout ClaimInspection) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            guard _admits(_input, on: _model) || SwiftTLA._BeyondCheckedSizes.admitted else {
+                return false
+            }
             let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
-            if case .begin(let _0, let _1) = _input {
-                guard _admits(_input, on: _model) || SwiftTLA._BeyondCheckedSizes.admitted else {
-                    return false
-                }
+                if case .begin(let _0, let _1) = _input {
                 try SwiftTLA._authoredStep(_model.`begin`(excluded: _0, redirected: _1))
                 return true
             }
             if case .goal(let _0) = _input {
-                guard _admits(_input, on: _model) || SwiftTLA._BeyondCheckedSizes.admitted else {
-                    return false
-                }
                 try SwiftTLA._authoredStep(_model.`goal`(found: _0))
                 return true
             }
             if case .safety(let _0) = _input {
-                guard _admits(_input, on: _model) || SwiftTLA._BeyondCheckedSizes.admitted else {
-                    return false
-                }
                 try SwiftTLA._authoredStep(_model.`safety`(violation: _0))
                 return true
             }
@@ -1285,7 +1279,7 @@ struct ClaimInspection {
                 try SwiftTLA._authoredStep(_model.`probed`())
                 return true
             }
-            return nil
+                return nil
             }
             if let _ran {
                 return _ran
@@ -1444,7 +1438,7 @@ struct ClaimInspection {
         #else
         let _build = "release"
         #endif
-        return ("9c9ebe14bda8d1a045ffe2be7b406132b185e5f5854daba671539aeaa9ad4654", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("93b11cd661ef45e08c1fb1dfc4ad39e27bb85f633fb21d82cda915cc05ef8ce1", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

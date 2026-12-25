@@ -1211,8 +1211,11 @@ package struct TemporalEvidence {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout TemporalEvidence) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            guard _admits(_input, on: _model) || SwiftTLA._BeyondCheckedSizes.admitted else {
+                return false
+            }
             let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
-            if case .decide = _input {
+                if case .decide = _input {
                 try SwiftTLA._authoredStep(_model.`decide`())
                 return true
             }
@@ -1220,7 +1223,7 @@ package struct TemporalEvidence {
                 try SwiftTLA._authoredStep(_model.`Terminating`())
                 return true
             }
-            return nil
+                return nil
             }
             if let _ran {
                 return _ran
@@ -1553,7 +1556,7 @@ package struct TemporalEvidence {
         #else
         let _build = "release"
         #endif
-        return ("70bd72a8664a161dd36bda10a2a1fa28e990ee940d02e74633251150c616f6f9", _build, [])
+        return ("c590c16c3c7073d9ac318c6c0ad909b619e4cdc19b46321762839b91e1b01e8d", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

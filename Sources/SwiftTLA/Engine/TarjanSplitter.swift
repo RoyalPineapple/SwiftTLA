@@ -1845,11 +1845,11 @@ struct TarjanSplitter {
             guard _isInput(_input) else {
                 return false
             }
+            guard _admits(_input, on: _model) || SwiftTLA._BeyondCheckedSizes.admitted else {
+                return false
+            }
             let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
                 if case .split(let _0, let _1) = _input {
-                guard _admits(_input, on: _model) || SwiftTLA._BeyondCheckedSizes.admitted else {
-                    return false
-                }
                 try SwiftTLA._authoredStep(_model.`split`(graph: _0, _1))
                 return true
             }
@@ -2220,7 +2220,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("fd08aaf4b146b40aaeac09cf262ca491a31a8254896c35e47c63a3c4b73401a4", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("ebe481b7b41da72beae9f329a249d4b1ff3fe330a1c96040b6475b191ae20464", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

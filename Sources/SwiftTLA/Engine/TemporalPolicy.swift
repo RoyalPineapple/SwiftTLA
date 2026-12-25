@@ -1678,8 +1678,11 @@ package struct TemporalPolicy {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout TemporalPolicy) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            guard _admits(_input, on: _model) || SwiftTLA._BeyondCheckedSizes.admitted else {
+                return false
+            }
             let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
-            if case .decide = _input {
+                if case .decide = _input {
                 try SwiftTLA._authoredStep(_model.`decide`())
                 return true
             }
@@ -1687,7 +1690,7 @@ package struct TemporalPolicy {
                 try SwiftTLA._authoredStep(_model.`Terminating`())
                 return true
             }
-            return nil
+                return nil
             }
             if let _ran {
                 return _ran
@@ -2232,7 +2235,7 @@ package struct TemporalPolicy {
         #else
         let _build = "release"
         #endif
-        return ("086261d65100ac9ba38fd9f7698dea11b6b276bc0e117386bece9d29b67a9172", _build, [])
+        return ("276edac7193e092964d814f67b8653714a0b2e460fca9665407fd93ff0b1891f", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

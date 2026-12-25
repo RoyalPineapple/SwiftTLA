@@ -965,22 +965,19 @@ struct GroupJudge {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout GroupJudge) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            guard _admits(_input, on: _model) || SwiftTLA._BeyondCheckedSizes.admitted else {
+                return false
+            }
             let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
-            if case .load(let _0, let _1) = _input {
-                guard _admits(_input, on: _model) || SwiftTLA._BeyondCheckedSizes.admitted else {
-                    return false
-                }
+                if case .load(let _0, let _1) = _input {
                 try SwiftTLA._authoredStep(_model.`load`(graph: _0, fairness: _1))
                 return true
             }
             if case .judge(let _0) = _input {
-                guard _admits(_input, on: _model) || SwiftTLA._BeyondCheckedSizes.admitted else {
-                    return false
-                }
                 try SwiftTLA._authoredStep(_model.`judge`(_0))
                 return true
             }
-            return nil
+                return nil
             }
             if let _ran {
                 return _ran
@@ -1325,7 +1322,7 @@ struct GroupJudge {
         #else
         let _build = "release"
         #endif
-        return ("4c9400c657a8460c4dd7f9b967cf581a9de7bc7da127e482236d7ec1ed38abf7", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("0b878e2b2c9144a4462eceb66d85732e2892aa263b6a724f3dd2288bd6087ede", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

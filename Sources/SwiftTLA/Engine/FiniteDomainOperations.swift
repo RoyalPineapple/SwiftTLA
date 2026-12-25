@@ -1432,8 +1432,11 @@ package struct FiniteDomainOperations {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout FiniteDomainOperations) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            guard _admits(_input, on: _model) || SwiftTLA._BeyondCheckedSizes.admitted else {
+                return false
+            }
             let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
-            if case .begin = _input {
+                if case .begin = _input {
                 try SwiftTLA._authoredStep(_model.`begin`())
                 return true
             }
@@ -1446,9 +1449,6 @@ package struct FiniteDomainOperations {
                 return true
             }
             if case .draw(let _0) = _input {
-                guard _admits(_input, on: _model) || SwiftTLA._BeyondCheckedSizes.admitted else {
-                    return false
-                }
                 try SwiftTLA._authoredStep(_model.`draw`(choice: _0))
                 return true
             }
@@ -1460,7 +1460,7 @@ package struct FiniteDomainOperations {
                 try SwiftTLA._authoredStep(_model.`Terminating`())
                 return true
             }
-            return nil
+                return nil
             }
             if let _ran {
                 return _ran
@@ -1768,7 +1768,7 @@ package struct FiniteDomainOperations {
         #else
         let _build = "release"
         #endif
-        return ("07e2d21a74c416f3a275a56b89adb27fa674681a0d1983fbf63fb4303ac1b21f", _build, [])
+        return ("ccfad549dd4e042ece54621adb5b105387a0dd01166a6ed9d0f29742ce5a24c5", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

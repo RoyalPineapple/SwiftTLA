@@ -1051,8 +1051,11 @@ struct FairGroupSearch {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout FairGroupSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            guard _admits(_input, on: _model) || SwiftTLA._BeyondCheckedSizes.admitted else {
+                return false
+            }
             let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
-            if case .findFairGroups = _input {
+                if case .findFairGroups = _input {
                 try SwiftTLA._authoredStep(_model.`findFairGroups`())
                 return true
             }
@@ -1060,7 +1063,7 @@ struct FairGroupSearch {
                 try SwiftTLA._authoredStep(_model.`judgeNext`())
                 return true
             }
-            return nil
+                return nil
             }
             if let _ran {
                 return _ran
@@ -1868,19 +1871,19 @@ struct FairGroupSearch {
 
     @_documentation(visibility: internal)
     public mutating func _apply(_ _input: _Input) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            // An `if case` for each input that runs in place, so that one for every input leaves no dead `default`.
+            if case .`_input_findFairGroups`(let _own) = _input, !OwnMachine._admits(_own, on: self), !SwiftTLA._BeyondCheckedSizes.admitted {
+                return false
+            }
+            if case .`_input_judgeNext`(let _own) = _input, !OwnMachine._admits(_own, on: self), !SwiftTLA._BeyondCheckedSizes.admitted {
+                return false
+            }
+        // An `if case` for each input that runs in place, so that one for every input leaves no dead `default`.
         let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
             if case .`_input_findFairGroups`(let _own) = _input {
-                guard OwnMachine._admits(_own, on: self) || SwiftTLA._BeyondCheckedSizes.admitted else {
-                    return false
-                }
                 try _SwiftTLASystem.perform(_own, on: &self)
                 return true
             }
             if case .`_input_judgeNext`(let _own) = _input {
-                guard OwnMachine._admits(_own, on: self) || SwiftTLA._BeyondCheckedSizes.admitted else {
-                    return false
-                }
                 try _SwiftTLASystem.perform(_own, on: &self)
                 return true
             }
@@ -1957,7 +1960,7 @@ struct FairGroupSearch {
         #else
         let _build = "release"
         #endif
-        return ("b3493482d6086787b21d7072c10e75c1aac70ddecd21e52ea4a6326e65dc2972", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("cfcba39a76886dcc813fe072d712f4c3d36a7fbd37741aa2a104e02a5b91eaec", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

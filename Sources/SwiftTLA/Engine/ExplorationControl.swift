@@ -2253,8 +2253,11 @@ struct ExplorationControl {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout ExplorationControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            guard _admits(_input, on: _model) || SwiftTLA._BeyondCheckedSizes.admitted else {
+                return false
+            }
             let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
-            if case .admitInitial = _input {
+                if case .admitInitial = _input {
                 try SwiftTLA._authoredStep(_model.`admitInitial`())
                 return true
             }
@@ -2303,9 +2306,6 @@ struct ExplorationControl {
                 return true
             }
             if case .arrivalViolation(let _0) = _input {
-                guard _admits(_input, on: _model) || SwiftTLA._BeyondCheckedSizes.admitted else {
-                    return false
-                }
                 try SwiftTLA._authoredStep(_model.`arrivalViolation`(lookForShorterStop: _0))
                 return true
             }
@@ -2337,7 +2337,7 @@ struct ExplorationControl {
                 try SwiftTLA._authoredStep(_model.`exhaustAfterFailure`())
                 return true
             }
-            return nil
+                return nil
             }
             if let _ran {
                 return _ran
@@ -2770,7 +2770,7 @@ struct ExplorationControl {
         #else
         let _build = "release"
         #endif
-        return ("30b1bb2c3c56f60d8c14a90dead954d56d76eec7f6c0bc4ef2b264d9bb142b17", _build, [])
+        return ("92047b4fe9fdc04c0e28c2da13f9ae44bfd9deaa989bfe0e06b59a20af2fd960", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -1059,8 +1059,11 @@ package struct LinkedPartition {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout LinkedPartition) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            guard _admits(_input, on: _model) || SwiftTLA._BeyondCheckedSizes.admitted else {
+                return false
+            }
             let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
-            if case .classify = _input {
+                if case .classify = _input {
                 try SwiftTLA._authoredStep(_model.`classify`())
                 return true
             }
@@ -1072,7 +1075,7 @@ package struct LinkedPartition {
                 try SwiftTLA._authoredStep(_model.`Terminating`())
                 return true
             }
-            return nil
+                return nil
             }
             if let _ran {
                 return _ran
@@ -1472,7 +1475,7 @@ package struct LinkedPartition {
         #else
         let _build = "release"
         #endif
-        return ("ce27f3aa56693ad4af19115b103e8d2ca65d6cd1c2bbf82c20525f8446567b80", _build, [])
+        return ("0862370279daf05c38aacca12648e8ea5a6ceaa0aa83dee021c71a3b61cb7bda", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

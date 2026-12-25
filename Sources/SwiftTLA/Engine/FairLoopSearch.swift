@@ -1019,11 +1019,11 @@ struct FairLoopSearch {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout FairLoopSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            guard _admits(_input, on: _model) || SwiftTLA._BeyondCheckedSizes.admitted else {
+                return false
+            }
             let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
-            if case .search(let _0, let _1, let _2, let _3) = _input {
-                guard _admits(_input, on: _model) || SwiftTLA._BeyondCheckedSizes.admitted else {
-                    return false
-                }
+                if case .search(let _0, let _1, let _2, let _3) = _input {
                 try SwiftTLA._authoredStep(_model.`search`(graph: _0, fairness: _1, within: _2, meeting: _3))
                 return true
             }
@@ -1031,7 +1031,7 @@ struct FairLoopSearch {
                 try SwiftTLA._authoredStep(_model.`judgeNext`())
                 return true
             }
-            return nil
+                return nil
             }
             if let _ran {
                 return _ran
@@ -1907,19 +1907,19 @@ struct FairLoopSearch {
 
     @_documentation(visibility: internal)
     public mutating func _apply(_ _input: _Input) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            // An `if case` for each input that runs in place, so that one for every input leaves no dead `default`.
+            if case .`_input_search`(let _own) = _input, !OwnMachine._admits(_own, on: self), !SwiftTLA._BeyondCheckedSizes.admitted {
+                return false
+            }
+            if case .`_input_judgeNext`(let _own) = _input, !OwnMachine._admits(_own, on: self), !SwiftTLA._BeyondCheckedSizes.admitted {
+                return false
+            }
+        // An `if case` for each input that runs in place, so that one for every input leaves no dead `default`.
         let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
             if case .`_input_search`(let _own) = _input {
-                guard OwnMachine._admits(_own, on: self) || SwiftTLA._BeyondCheckedSizes.admitted else {
-                    return false
-                }
                 try _SwiftTLASystem.perform(_own, on: &self)
                 return true
             }
             if case .`_input_judgeNext`(let _own) = _input {
-                guard OwnMachine._admits(_own, on: self) || SwiftTLA._BeyondCheckedSizes.admitted else {
-                    return false
-                }
                 try _SwiftTLASystem.perform(_own, on: &self)
                 return true
             }
@@ -2000,7 +2000,7 @@ struct FairLoopSearch {
         #else
         let _build = "release"
         #endif
-        return ("d30eb347a4ab5967083c129ac1c2b56b40b89c731a77cba6edd2e8fa4e259088", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("257587d09950b0b60e138d503b2048b284b70467910822cab48c03784202a44c", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

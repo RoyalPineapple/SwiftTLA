@@ -1372,12 +1372,15 @@ package struct AdmissionPolicy {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout AdmissionPolicy) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            guard _admits(_input, on: _model) || SwiftTLA._BeyondCheckedSizes.admitted else {
+                return false
+            }
             let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
-            if case .decide = _input {
+                if case .decide = _input {
                 try SwiftTLA._authoredStep(_model.`decide`())
                 return true
             }
-            return nil
+                return nil
             }
             if let _ran {
                 return _ran
@@ -1667,7 +1670,7 @@ package struct AdmissionPolicy {
         #else
         let _build = "release"
         #endif
-        return ("5ad2077c8df344a7726baea3790154b71047e6fd8c1e37437c919230f056fa24", _build, [])
+        return ("bd75c97b648fd5c7869fbafa7f726e2555032dc4134af28f8e4599201aa60f90", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

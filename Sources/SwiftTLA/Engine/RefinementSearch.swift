@@ -2063,8 +2063,11 @@ package struct RefinementSearch {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout RefinementSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            guard _admits(_input, on: _model) || SwiftTLA._BeyondCheckedSizes.admitted else {
+                return false
+            }
             let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
-            if case .scanInitial = _input {
+                if case .scanInitial = _input {
                 try SwiftTLA._authoredStep(_model.`scanInitial`())
                 return true
             }
@@ -2073,23 +2076,14 @@ package struct RefinementSearch {
                 return true
             }
             if case .answerTransition(let _0) = _input {
-                guard _admits(_input, on: _model) || SwiftTLA._BeyondCheckedSizes.admitted else {
-                    return false
-                }
                 try SwiftTLA._authoredStep(_model.`answerTransition`(allowed: _0))
                 return true
             }
             if case .answerFairness(let _0) = _input {
-                guard _admits(_input, on: _model) || SwiftTLA._BeyondCheckedSizes.admitted else {
-                    return false
-                }
                 try SwiftTLA._authoredStep(_model.`answerFairness`(holds: _0))
                 return true
             }
             if case .answerFairBehavior(let _0) = _input {
-                guard _admits(_input, on: _model) || SwiftTLA._BeyondCheckedSizes.admitted else {
-                    return false
-                }
                 try SwiftTLA._authoredStep(_model.`answerFairBehavior`(exists: _0))
                 return true
             }
@@ -2097,7 +2091,7 @@ package struct RefinementSearch {
                 try SwiftTLA._authoredStep(_model.`Terminating`())
                 return true
             }
-            return nil
+                return nil
             }
             if let _ran {
                 return _ran
@@ -2583,7 +2577,7 @@ package struct RefinementSearch {
         #else
         let _build = "release"
         #endif
-        return ("854ecb079352a7dba6f6292146d5fe8dadc6c6576c8cf73ce80d570d857104da", _build, [])
+        return ("2fcacefdb8eee2bf15e402233dc12c7b2628005697a5fb78971f862ed7cec8c7", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -1075,8 +1075,11 @@ package struct WitnessSelection {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout WitnessSelection) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            guard _admits(_input, on: _model) || SwiftTLA._BeyondCheckedSizes.admitted else {
+                return false
+            }
             let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
-            if case .consider = _input {
+                if case .consider = _input {
                 try SwiftTLA._authoredStep(_model.`consider`())
                 return true
             }
@@ -1088,7 +1091,7 @@ package struct WitnessSelection {
                 try SwiftTLA._authoredStep(_model.`Terminating`())
                 return true
             }
-            return nil
+                return nil
             }
             if let _ran {
                 return _ran
@@ -1310,7 +1313,7 @@ package struct WitnessSelection {
         #else
         let _build = "release"
         #endif
-        return ("216ed9e12b51196b3007c4d3df9ee26587fdb232c9f525624f10345d7d8c914c", _build, [])
+        return ("71d85bfae762e979919e7f906560d539099be72db31602aecb9a72970ff0ad00", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -1351,11 +1351,11 @@ package struct LiveExecution {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout LiveExecution) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            guard _admits(_input, on: _model) || SwiftTLA._BeyondCheckedSizes.admitted else {
+                return false
+            }
             let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
-            if case .begin(let _0) = _input {
-                guard _admits(_input, on: _model) || SwiftTLA._BeyondCheckedSizes.admitted else {
-                    return false
-                }
+                if case .begin(let _0) = _input {
                 try SwiftTLA._authoredStep(_model.`begin`(inDomain: _0))
                 return true
             }
@@ -1371,7 +1371,7 @@ package struct LiveExecution {
                 try SwiftTLA._authoredStep(_model.`fail`())
                 return true
             }
-            return nil
+                return nil
             }
             if let _ran {
                 return _ran
@@ -1653,7 +1653,7 @@ package struct LiveExecution {
         #else
         let _build = "release"
         #endif
-        return ("ac53d85c759ff7caeed2f5d878b33ea55828b6bec693ecef0a5948f337fee4fa", _build, [])
+        return ("1152ffa1e09b8710e6bd4d9619c14bc438d7bf8efd33a029e19fc2a2867b4287", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

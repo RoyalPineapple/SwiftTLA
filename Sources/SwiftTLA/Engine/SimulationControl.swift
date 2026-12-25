@@ -2714,8 +2714,11 @@ struct SimulationControl {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout SimulationControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            guard _admits(_input, on: _model) || SwiftTLA._BeyondCheckedSizes.admitted else {
+                return false
+            }
             let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
-            if case .admitInitial = _input {
+                if case .admitInitial = _input {
                 try SwiftTLA._authoredStep(_model.`admitInitial`())
                 return true
             }
@@ -2740,9 +2743,6 @@ struct SimulationControl {
                 return true
             }
             if case .inspectAction(let _0, let _1, let _2) = _input {
-                guard _admits(_input, on: _model) || SwiftTLA._BeyondCheckedSizes.admitted else {
-                    return false
-                }
                 try SwiftTLA._authoredStep(_model.`inspectAction`(raw: _0, violation: _1, hasEligible: _2))
                 return true
             }
@@ -2794,7 +2794,7 @@ struct SimulationControl {
                 try SwiftTLA._authoredStep(_model.`returnResult`())
                 return true
             }
-            return nil
+                return nil
             }
             if let _ran {
                 return _ran
@@ -3394,7 +3394,7 @@ struct SimulationControl {
         #else
         let _build = "release"
         #endif
-        return ("663277e664115c06dc937ef6b67f784d2893419bb2e3156899fafc9e5b336631", _build, [])
+        return ("9ba258bd3b0ecc8a465f9ad78215646a4cd4ea13efb4c5baa6e6816f5ef28635", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -1711,43 +1711,31 @@ package struct ReplayControl {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout ReplayControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            guard _admits(_input, on: _model) || SwiftTLA._BeyondCheckedSizes.admitted else {
+                return false
+            }
             let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
-            if case .answerShape(let _0) = _input {
-                guard _admits(_input, on: _model) || SwiftTLA._BeyondCheckedSizes.admitted else {
-                    return false
-                }
+                if case .answerShape(let _0) = _input {
                 try SwiftTLA._authoredStep(_model.`answerShape`(hasAction: _0))
                 return true
             }
             if case .answerBranch(let _0, let _1) = _input {
-                guard _admits(_input, on: _model) || SwiftTLA._BeyondCheckedSizes.admitted else {
-                    return false
-                }
                 try SwiftTLA._authoredStep(_model.`answerBranch`(hasEvidence: _0, matchesArm: _1))
                 return true
             }
             if case .answerDispatch(let _0) = _input {
-                guard _admits(_input, on: _model) || SwiftTLA._BeyondCheckedSizes.admitted else {
-                    return false
-                }
                 try SwiftTLA._authoredStep(_model.`answerDispatch`(succeeded: _0))
                 return true
             }
             if case .answerConfiguration(let _0) = _input {
-                guard _admits(_input, on: _model) || SwiftTLA._BeyondCheckedSizes.admitted else {
-                    return false
-                }
                 try SwiftTLA._authoredStep(_model.`answerConfiguration`(matches: _0))
                 return true
             }
             if case .answerSnapshot(let _0) = _input {
-                guard _admits(_input, on: _model) || SwiftTLA._BeyondCheckedSizes.admitted else {
-                    return false
-                }
                 try SwiftTLA._authoredStep(_model.`answerSnapshot`(matches: _0))
                 return true
             }
-            return nil
+                return nil
             }
             if let _ran {
                 return _ran
@@ -2124,7 +2112,7 @@ package struct ReplayControl {
         #else
         let _build = "release"
         #endif
-        return ("0e185dae5a47be760dd31099c7bb2c904cd7185a22069c516d13605a4d8a97db", _build, [])
+        return ("b2d49c702fc44924ef050e0bc1ab36a97e96e2bbf203154d290ababa9e2ce7b6", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

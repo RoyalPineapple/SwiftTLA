@@ -1219,8 +1219,11 @@ package struct ChoiceEnumeration {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout ChoiceEnumeration) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            guard _admits(_input, on: _model) || SwiftTLA._BeyondCheckedSizes.admitted else {
+                return false
+            }
             let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
-            if case .ask = _input {
+                if case .ask = _input {
                 try SwiftTLA._authoredStep(_model.`ask`())
                 return true
             }
@@ -1232,7 +1235,7 @@ package struct ChoiceEnumeration {
                 try SwiftTLA._authoredStep(_model.`Terminating`())
                 return true
             }
-            return nil
+                return nil
             }
             if let _ran {
                 return _ran
@@ -1490,7 +1493,7 @@ package struct ChoiceEnumeration {
         #else
         let _build = "release"
         #endif
-        return ("63cba51d4cbc6d0b5d7fa332fb8401b0ff1de70afa28b6307c0eebbac7587bc2", _build, [])
+        return ("920e369ffb371ed122f366e7fcf62427497aeb0a3e34ef2978460810057a2590", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

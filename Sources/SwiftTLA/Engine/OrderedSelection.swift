@@ -907,8 +907,11 @@ package struct OrderedSelection {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout OrderedSelection) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            guard _admits(_input, on: _model) || SwiftTLA._BeyondCheckedSizes.admitted else {
+                return false
+            }
             let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
-            if case .scan = _input {
+                if case .scan = _input {
                 try SwiftTLA._authoredStep(_model.`scan`())
                 return true
             }
@@ -916,7 +919,7 @@ package struct OrderedSelection {
                 try SwiftTLA._authoredStep(_model.`Terminating`())
                 return true
             }
-            return nil
+                return nil
             }
             if let _ran {
                 return _ran
@@ -1114,7 +1117,7 @@ package struct OrderedSelection {
         #else
         let _build = "release"
         #endif
-        return ("28cd1f00f5ba8a80c25fe196f130bf1ff364a0fd0e1d1113808c8e0b86ec7739", _build, [])
+        return ("2c9f715f5d64d40174387ae2901c3bfca69104246649bfe5e6751e1ec47a9ac2", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
