@@ -184,7 +184,9 @@ struct MachineRun<Machine: LiveMachine> {
             guard !held.contains(number + 1) else { continue }
             if populations[number] == 1, !askEachTurn, SystemScheduling.continuesRun(taken: taken, guarded: guarded) {
                 services.reading(number + 1)
-                switch try machine._liveTakeInPlace(number + 1) {
+                let read = services.answersRead
+                // A turn that read a service's answer is a step even when it changes nothing (`moves`).
+                switch try machine._liveTakeInPlace(number + 1).map({ $0 || services.answersRead > read }) {
                 case true?:
                     services.taken(number + 1)
                     order = SystemScheduling.afterRunning(position, in: order)
@@ -208,8 +210,8 @@ struct MachineRun<Machine: LiveMachine> {
             if asked[number] == nil {
                 asked[number] = try ChoicePicker.$current.withValue(nil) { try Self.moves(of: machine, step: number + 1) }
             }
-            // A turn that changes nothing and says nothing is no step: the check sees no move there either.
-            let outcomes = (asked[number]?[member] ?? []).filter { !$0.requests.isEmpty || $0.machine.snapshot != machine.snapshot }
+            // `moves` keeps only the turns that are steps: the check sees no move in the others either.
+            let outcomes = asked[number]?[member] ?? []
             guard !outcomes.isEmpty else { continue }
             if !SystemScheduling.continuesRun(taken: taken, guarded: guarded) {
                 // The guard counts steps. Those taken unasked may include turns that are no step: from here each
