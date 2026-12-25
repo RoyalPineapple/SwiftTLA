@@ -158,8 +158,6 @@ public struct CheckReport: Sendable, Equatable, Codable, CustomStringConvertible
 
     /// The model's type name, as `#check` names it.
     public let model: String
-    /// A warning when the SwiftTLAGate build record is missing or out of date.
-    public internal(set) var gateNotice: String?
     public internal(set) var outcome: Outcome
     /// For a violated claim made once for each id, the id whose promise fails: `ann` in `everyoneEats[ann]`.
     public internal(set) var violatedId: String?

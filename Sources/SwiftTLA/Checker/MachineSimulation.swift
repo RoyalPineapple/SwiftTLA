@@ -358,7 +358,7 @@ public enum MachineSimulator {
                     for (index, condition) in fairness.enumerated()
                         where !enabled[index] && condition.matches(action) {
                         enabled[index] = try condition.changes?(machine.snapshot, successor.snapshot)
-                            ?? (machine.snapshot != successor.snapshot)
+                            ?? Machine._moves(from: machine.snapshot, to: successor.snapshot)
                     }
                     return !enabled.allSatisfy { $0 }
                 }
