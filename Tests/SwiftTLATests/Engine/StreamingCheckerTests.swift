@@ -32,6 +32,16 @@ struct StreamingCheckerTests {
         guard case .admitted = admission.first else { Issue.record("Expected an admission"); return }
     }
 
+    @Test("Streaming may omit internal turns only while all of them belong to path search")
+    func onlyPathSearchHasTurns() throws {
+        let checker = try started()
+        let turns = try checker._systemModelForStep()._turnList
+        let roles = Checker._SwiftTLASystem.members.map { $0.role }
+        let paths = try #require(roles.firstIndex(of: "paths"))
+        #expect(!turns.isEmpty)
+        #expect(turns.allSatisfy { $0.box == paths })
+    }
+
     @Test("Retaining the checker struct gives the same ordered outputs as a stored machine")
     func heldReplies() throws {
         let configuration = Checker.Configuration(
@@ -43,6 +53,8 @@ struct StreamingCheckerTests {
             let expected = try machine.sendTakingOnlyOutcome(input)
             let actual = try held.send(reply)
             #expect(actual == expected)
+            let model = try machine._systemModelForStep()
+            #expect(model.paths.phase == .idle)
         }
         try compare(.start, .start)
         let empty = FieldSet(members: [])

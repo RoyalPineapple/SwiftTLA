@@ -102,7 +102,12 @@ struct CheckerRun {
             get { checker._said }
             set { checker._said = newValue }
         }
-        func _turns<E: Error>(_ visit: (_Turn) throws(E) -> Void) throws(E) { try checker._turns(visit) }
+        func _turns<E: Error>(_ visit: (_Turn) throws(E) -> Void) throws(E) {
+            // PathSearch is the only process in Checker. Explore only requests a path when it
+            // retains the graph. Streaming runs finish by emitting events directly.
+            guard checker.retainGraph else { return }
+            try checker._turns(visit)
+        }
         mutating func _take(_ turn: _Turn) -> Bool { checker._take(turn) }
     }
 }
