@@ -45,7 +45,7 @@ Thread: "Run every model on one machine". Repo: github.com/RoyalPineapple/SwiftT
    - If it gave 58 there, the send-count work caused this, and it gets fixed in 717.
    - If it gave 59 there too, name it in 717's description and fix it next. The coordinator's rule: it is #check's own
      answer, so it holds the merge until one of the two is settled.
-3. **Recount the composer shapes** that really match TLC at the head. Alex was told 162 of 195. Check whether that
+3. **Recount the composer shapes** that really match TLC at the head. The owner was told 162 of 195. Check whether that
    count included the 15 above, and check that no other catalog entry was copied rather than measured.
 
 ## Build and test (Linux container)
