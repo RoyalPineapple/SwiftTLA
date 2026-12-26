@@ -954,3 +954,120 @@ From the Driver builder; checked against the code where it touches it.
   - The composer's answer delivery for a holder with awaits still goes through the old machine
     (`OwnMachine._heldMachine(self)._systemReceiving(...)`, `SwiftBackend+System.swift:1517`). It has to move to the
     struct before `SystemMachine` can be deleted [code; not on any deletion list we have seen].
+
+---
+
+## 16. Exact transition reuse (review of the transition-cache proposal)
+
+Written 26 Dec. A design review with no builds or runs, using the labels from the top of this file. Code read at the
+Driver branch @ `e09d20d0b` (the composer) and `claude/composed-checker` @ `838c700f` (`CompositionSide`).
+
+**Verdict:**
+- An exact cache keyed this way is sound in principle. We found no wrong "held" that it would add beyond what the
+  checker's own state comparison already trusts.
+- **Don't build the cache now.** Do three things from the proposal now: record fairness during the first expansion,
+  add the S2 test and mutation cases, and take one counting measurement that decides whether a cache can pay at all.
+
+### 16.1 Where to capture a complete, unrouted result
+
+**The narrowest place** [code, `Sources/SwiftTLA/Checker/Links/LinkedComposable.swift`]: the closure each turn and
+each delivery passes to `everyPick` (turns at about :668-680, deliveries at :688-713). Capture *inside* that closure,
+after `stepping` returns and before `taken(...)` routes anything.
+- `everyPick` (`Runtime/AuthoredChoices.swift:109-120`) installs a fresh `ChoiceScript` and runs the closure once per
+  pick combination until `script.advance()` is false. Its returned array is the complete enumeration. Cache the
+  whole array, never a partial one, so nothing consumes picks twice.
+- Per outcome, store the unrouted result:
+  - the model's value after the step;
+  - `model._said` as typed `[_Said]`, read before `taken` clears it;
+  - the owned members' door requests, read from the step's `_AuthoredEffectLog` before
+    `owned.lazy.compactMap { $0.door(...) }` maps them to receivers;
+  - for a request, the `_answer` reply value without its `LinkedAnswer` wrapper;
+  - a `.failed` assertion;
+  - and the refusal reasons noted while enumerating (see 16.2).
+- On a hit or a miss alike, run the routing (`taken`, `door`, `LinkedAnswer(route:address:copy:retired:)`) and
+  `after(...)` in the current context. Room, the busy rule, copies starting and stopping, and the post-step room check
+  for owned members' sends (`sendsUncounted`, `LinkedComposition.swift:479-488`) are all global. They must never come
+  from the cache.
+- `owned.drain(&model)` changes the model's value, so it belongs to the captured part. Mapping what it drains to
+  mailboxes belongs to the routing.
+
+### 16.2 Can two identical keys give different results?
+
+Key = (model type with its generic arguments, full actor value, the operation as an input or turn id or typed reply,
+run configuration). Within the gate's rules we found no case where the *unrouted* result differs [code + opinion].
+
+What a step body could read besides its value and input, and why each is safe:
+- **Picks:** `ChoiceScript.$current`, fresh per `everyPick`.
+- **Service replies:** in the check they are picks, so the gateway is never asked.
+- **`pendingDeliveries`, `lastOutputs` and `previous`:** the gate allows them only in claims
+  (`GateCore/ExprReader.swift:149`, `:525`, and the `readsArrival` check), so no step reads mailbox state.
+- **Statics:** constants only.
+- **Settings, process positions and kept locals:** stored fields, so they are inside the key.
+
+Each of these, though, does break a careless cache. The tests should catch every one:
+1. **A routed result reused in another context.** Two copies of one model type with equal values but different given
+   links (`LinkCopies(given:)`). A cache that stored the routed `said` sends to the other copy's mailbox. This is your
+   case; capturing before routing fixes it.
+2. **The same request from another caller.** The same operation by Warehouse and by Checkout, or by a retired caller.
+   Key on the typed input only, and rebuild the `LinkedAnswer` from the current `LinkedRequest`.
+3. **The refusal reasons channel.** `RefusalReasons.note` (`AuthoredChoices.swift:98`) is written while picks are
+   enumerated. A hit that skips evaluation would drop the reason the report prints for a refused delivery. This
+   doesn't make anything wrongly held, but the report text changes. Store the reasons with the outcomes.
+4. **Run configuration.** `_applyBeyondCheckedSizes` (task-local, used only by the Checker's own edge) changes which
+   inputs are refused. Make it part of the key, or one fixed setting per run, as you proposed.
+5. **Identity.** The key's equality is the generated `==` over every stored field. Where that is wrong, so is the
+   seen set. The PR 714 review found exactly this hole: an extension adding `Hashable` gave a custom identity, and
+   `#check` said held where TLC said violated. So the cache adds no new assumption, but it multiplies the damage of
+   the existing one. Use the same key type as the seen set, never `_linkedKey`'s hash alone.
+6. **Gate leaks.** If a step manages to read something the gate meant to refuse (the shadowing and extension holes
+   in answers 3 and 8), the cache is wrong where the plain checker is only *as* wrong. That is the only new kind of
+   risk, and it argues for keeping the full-value comparison and the uncached replay of every finding.
+
+### 16.3 Does it earn its place now? No, for four reasons [opinion]
+
+1. **Nothing measured points at it.** The speed profile we have (answer 6) puts the composed Checker's cost in the
+   Checker's own generated engine steps and in `AnyHashable` keys and copies, not in evaluating the author's steps.
+   Most of an author's steps are small struct mutations. On a hit, the composer still builds, hashes and stores the
+   global successor, so the saving is at most the evaluation itself.
+2. **It spends the scarce resource.** Realistic compositions run out of memory before time (answer 6). Every entry
+   holds a full actor value and its outcomes, and it competes with the seen set. With eviction it stays correct, but
+   its value then depends on a policy we would have to tune.
+3. **Delete before abstracting.** We are deleting linked reduction, including `ReductionStorage` and
+   `ReductionIdentity`, a cache whose tests were flaky (InventoryCache, StandaloneReduction, LinkedPreparation, noted
+   22 Dec). A new cache should arrive only with a measured win.
+4. **Timing.** It edits the same closures in `LinkedComposable.swift` that PR 717 and the composed Checker branch are
+   both changing. The owner's order is: land 717, move `#check` to the composed Checker with value swaps, then
+   delete the old machine (answer 1d). A cache built now conflicts with all three.
+
+### 16.4 Take these now
+
+- **Record fairness during the first expansion.** `CompositionSide.promises(over:states:moves:)` calls `moves(from:)`
+  again for every state, which is a second full expansion whenever a temporal claim is checked
+  (`CompositionSide.swift`, around :74-92 at `838c700f`).
+  - Record each state's enabled, state-changing moves and their fairness conditions when the state is first expanded.
+    Keep them separate from the edges actually followed after constraints, as you said.
+  - This removes work instead of adding a cache, and changes no claim.
+  - It belongs to the composed Checker's owner, after the switch-blocking items.
+- **The S2 test and the mutations.** Pin your three bullets by hand, as in 15.4.
+  - Mutations: omit the room check, reuse an old return address, keep only the first outcome, and put an assertion
+    failure after a successful pick.
+  - Add one more: route before caching.
+  - These test the composer today, with or without a cache.
+- **The measurement, before any cache work.** Add two counters to the composer, with no cache: evaluator calls, and
+  distinct (actor value, operation) pairs.
+  - Run it on the Ch3 deli, three linked actors. It is the case where a local value (the kitchen's) should repeat
+    across the most global states.
+  - The ratio is the best possible hit rate. Also measure the share of composer time spent inside the author's
+    `_take`/`_apply`.
+  - If that share is small, or the ratio is close to 1, the cache can't pay. Stop there.
+  - Only if both are large, build the cache at the 16.1 boundary, with the equivalence tests you listed: identical
+    states, labelled edges, parallel choices, findings and fairness, and every finding replayed uncached.
+
+### 16.5 Leaves first: agreed, and consistent with answer 1
+
+Your section on leaves agrees with what we measured. A leaf can't be finished before its context without an
+environment that covers every caller. The "any sender" environment cost more than the whole system: LibraryDesk
+38,872 against 284, and the deli's kitchen alone 315,561 against 314,482 for the whole deli.
+
+So reduction as a first pass waits for the generated holder stand-in (`split-check/COST.md`). A reduction computed
+after a check can't save that check, as you say.
