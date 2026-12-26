@@ -92,6 +92,22 @@ enum ShapeFiles {
 
 @Suite("Every composition shape works, or fails the listed way")
 struct CompositionShapeTests {
+    /// Checking a safety claim need never project the graph. Refuse before giving the search any starts.
+    @Test func ownedCopiesAwaitingASuppliedLinkCannotStart() {
+        let refusal = SystemMachineError.copiesNotBuilt("ms",
+            "owned copies whose process awaits an answer on a link their holder gives them")
+        func refused<Spec: SystemSpecification>(_ machine: SystemMachine<Spec>.Type, _ path: String)
+        where Spec.Configuration == EmptyModelConfiguration {
+            #expect(throws: refusal) { _ = try machine.initialMachines(copies: [path: 2]) }
+        }
+        refused(T_OC_PNA.Machine.self, "ms")
+        refused(T_OC_POA.Machine.self, "ms")
+        refused(WO_OC_PNA.Machine.self, "p.ms")
+        refused(WO_OC_POA.Machine.self, "p.ms")
+        refused(WL_OC_PNA.Machine.self, "p.ms")
+        refused(WL_OC_POA.Machine.self, "p.ms")
+    }
+
     @Test(arguments: compiledShapes)
     func compiledShape(_ shape: CompiledShape) throws {
         let held = try ShapeFiles.golden(shape.name).map(ShapeGraph.init(held:))

@@ -1006,23 +1006,19 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         // Defer the lookup until after Spec.members has finished initialization.
         // Each use site supplies exactly this role's required links, independent of
         // any enclosing initialization or TaskLocal active during a query.
-        // The system machine does not step copies that hold members of their own; the composer does. The start holds
-        // no copy, so only a copy's start is refused.
-        // A copy whose only members are the links its holder supplies (`supplied`) is a bound client, which it steps.
-        // Not an owned copy whose process awaits an answer on such a link: its holder takes an input while the copy's
-        // call is still to be made, a state TLC does not reach (WL_OC_PNA: 59 states, TLC 58), so it stays refused.
-        let awaitsOwned = !linked && (Machine.SystemModel.self as? any _LinkedComposable.Type)?._linkedAwaitSites.isEmpty == false
-        @Sendable func built(supplied: Set<String>) -> Bool {
-            let boundClient = !supplied.isEmpty && Machine._systemCopyRoles.isEmpty && Machine._systemLinkedRunners.isEmpty
-                && !awaitsOwned
-            return !(Machine.self is any ScheduledSystem.Type) || boundClient
+        // A bound client uses links the holder supplies and has no linked runners or copies of its own.
+        @Sendable func boundClient(_ supplied: Set<String>) -> Bool {
+            !supplied.isEmpty && Machine._systemCopyRoles.isEmpty && Machine._systemLinkedRunners.isEmpty
         }
         @Sendable func starts() throws -> [Machine] {
             guard let index = Spec.members.firstIndex(where: { $0.role == role }) else {
                 throw SystemMachineError.memberMismatch
             }
             let supplied = Set(Spec._bindings.filter { $0.box == index }.map(\.requirement))
-            guard built(supplied: supplied) else {
+            // An owned copy awaiting a supplied link lets its holder take an input before the call
+            // (WL_OC_PNA reaches 59 states, TLC 58). Refuse that case even for a bound client.
+            let awaitsOwned = !linked && (Machine.SystemModel.self as? any _LinkedComposable.Type)?._linkedAwaitSites.isEmpty == false
+            guard !(Machine.self is any ScheduledSystem.Type) || (boundClient(supplied) && !awaitsOwned) else {
                 throw SystemMachineError.copiesNotBuilt(role, awaitsOwned
                     ? "owned copies whose process awaits an answer on a link their holder gives them"
                     : "copies that hold members of their own")
@@ -1061,7 +1057,8 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
             role + "[" + MemberID<Machine.SystemModel>(number: number).description + "]"
         }
         initial = { _ in
-            if !SystemLinkReference.supplied.isEmpty, built(supplied: SystemLinkReference.supplied) { _ = try starts() }
+            // Validate bound clients before exploration. A safety check may never project the empty dictionary.
+            if boundClient(SystemLinkReference.supplied) { _ = try starts() }
             return [SystemMemberState(copies: [])]
         }
         violated = { state, checking, level in
