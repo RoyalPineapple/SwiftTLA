@@ -1866,7 +1866,7 @@ struct ClaimReview {
         // place (`SystemSpecification._ownedTurns`).
         @_documentation(visibility: internal)
         public static func _ownedTurns(of _model: Model) -> [SwiftTLA._OwnedTurn]? {
-            Model._swiftTLAFixedShape ? nil : _model._turnList
+            Model._fixedTurns == nil ? _model._turnList : nil
         }
         @_documentation(visibility: internal)
         public static func _ownedTake(_ _turn: SwiftTLA._OwnedTurn, on _model: inout Model)
@@ -1938,14 +1938,14 @@ struct ClaimReview {
     /// that has the same turns in every state.
     private static let _swiftTLATurns: [_Turn] = SwiftTLA._OwnedHolding<_SwiftTLASystem>.turns
 
-    /// Whether the model has the same turns in every state: it holds no copies at any depth.
+    /// The model's turns when it has the same turns in every state: it holds no copies at any depth.
     @_documentation(visibility: internal)
-    public static let _swiftTLAFixedShape = SwiftTLA._OwnedHolding<_SwiftTLASystem>.hasFixedShape
+    public static let _fixedTurns: [_Turn]? = SwiftTLA._OwnedHolding<_SwiftTLASystem>.hasFixedShape ? _swiftTLATurns : nil
 
     @_documentation(visibility: internal)
     public func _turns<_E: Error>(_ _visit: (_Turn) throws(_E) -> Void) throws(_E) {
-        guard !Self._swiftTLAFixedShape else {
-            for _turn in Self._swiftTLATurns {
+        if let _turns = Self._fixedTurns {
+            for _turn in _turns {
                 try _visit(_turn)
             }
             return
@@ -1976,8 +1976,8 @@ struct ClaimReview {
     @_documentation(visibility: internal)
     public mutating func _swiftTLAAuthoredTurn(_ _number: SwiftTLA.TLAValue.IntegerLiteralType)
         -> SwiftTLA.TLAValue.BooleanLiteralType? {
-        guard !Self._swiftTLAFixedShape else {
-            return _swiftTLATakeInPlace(Self._swiftTLATurns[_number - 1])
+        if let _turns = Self._fixedTurns {
+            return _swiftTLATakeInPlace(_turns[_number - 1])
         }
         guard let _turn = _turnList.first(where: { $0.number == _number
             }) else {
@@ -2152,7 +2152,7 @@ struct ClaimReview {
         #else
         let _build = "release"
         #endif
-        return ("aa8254c6e9275afcadeb9e8c4896612f195b0d5127ea7296c4da30f854670753", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self, ClaimResolution.self])
+        return ("0bb54a2ad451beb231f739abc9c63bca2ba46d0242e4d941c3ee38b15c7ecaa9", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self, ClaimResolution.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -38,6 +38,10 @@ extension _LinkedComposable {
     /// claims, so a temporal claim it can't read the promises of stays undecided instead of breaking unfairly.
     @_documentation(visibility: internal)
     public static var _linkedFairness: [_LinkedFairness<Self>]? { nil }
+
+    /// A model whose turns are not one fixed list.
+    @_documentation(visibility: internal)
+    public static var _fixedTurns: [_Turn]? { nil }
 }
 
 /// One fairness condition of a composition, as the composer names it: each member's conditions are its own, an
@@ -132,19 +136,66 @@ extension _LinkedFairness {
 public func _ownedMemberFairness<Holder: _LinkedComposable, Member: _LinkedComposable>(
     _ member: KeyPath<Holder, Member>, box: Int, named role: String
 ) -> [_LinkedFairness<Holder>]? where Holder._Turn == _OwnedTurn, Member._Turn == Int {
-    Member._linkedFairness.map { list in
-        list.compactMap { condition in
-            guard let covers = condition.covers else { return nil }
-            return _LinkedFairness<Holder>(role + "." + condition.name, strong: condition.strong) { step in
-                guard case .turn(let turn) = step, turn.box == box, turn.copy == nil, turn.inner.isEmpty else { return false }
-                return covers(.turn(turn.turn))
+    _LinkedFairness<Holder>.owned(Member.self, box: box, named: role, copies: false) { turn in
+        turn.inner.isEmpty ? turn.turn : nil
+    }
+}
+
+/// The conditions of an `@Owned` member that holds members of its own. Its holder wraps each of the member's turns
+/// (`_visitOwnedTurns`): a member whose turns change from state to state is wrapped whole, any other by its number in
+/// the member's fixed list of turns.
+@_documentation(visibility: internal)
+public func _ownedMemberFairness<Holder: _LinkedComposable, Member: _LinkedComposable>(
+    _ member: KeyPath<Holder, Member>, box: Int, named role: String
+) -> [_LinkedFairness<Holder>]? where Holder._Turn == _OwnedTurn, Member._Turn == _OwnedTurn {
+    _LinkedFairness<Holder>.owned(Member.self, box: box, named: role, copies: false) { turn in
+        if let inner = turn.inner.first { return inner }
+        guard let fixed = Member._fixedTurns, fixed.indices.contains(turn.turn - 1) else { return nil }
+        return fixed[turn.turn - 1]
+    }
+}
+
+/// The conditions of a dictionary of `@Owned` copies of a model without members: as the TLA+ export writes them,
+/// each copy's process is a condition of its own, apart from every other copy's.
+@_documentation(visibility: internal)
+public func _ownedMemberFairness<Holder: _LinkedComposable, Member: _LinkedComposable>(
+    _ copies: KeyPath<Holder, [MemberID<Member>: Member]>, box: Int, named role: String
+) -> [_LinkedFairness<Holder>]? where Holder._Turn == _OwnedTurn, Member._Turn == Int {
+    _LinkedFairness<Holder>.owned(Member.self, box: box, named: role, copies: true) { turn in
+        turn.inner.isEmpty ? turn.turn : nil
+    }
+}
+
+/// A member whose marks are not read yet (a dictionary of copies that hold members of their own): its holder's
+/// temporal claims stay undecided.
+@_documentation(visibility: internal)
+public func _ownedMemberFairness<Holder, Member>(_ member: KeyPath<Holder, Member>, box: Int, named role: String)
+    -> [_LinkedFairness<Holder>]? where Holder: _LinkedComposable { nil }
+
+extension _LinkedFairness where Model._Turn == _OwnedTurn {
+    /// The member's conditions that cover some of its turns, as its holder's: a turn of the holder in box `box` falls
+    /// under the condition that covers the member's turn it wraps (`wrapped`). For copies (`copies`), each copy keeps
+    /// apart.
+    static func owned<Member: _LinkedComposable>(
+        _: Member.Type, box: Int, named role: String, copies: Bool, wrapped: @escaping (_OwnedTurn) -> Member._Turn?
+    ) -> [Self]? {
+        func memberTurn(_ step: Step) -> (copy: Int?, turn: Member._Turn)? {
+            guard case .turn(let turn) = step, turn.box == box, (turn.copy != nil) == copies,
+                  let inner = wrapped(turn) else { return nil }
+            return (turn.copy, inner)
+        }
+        return Member._linkedFairness.map { list in
+            list.compactMap { condition in
+                // The member's whole next step promises nothing inside its holder.
+                guard let covers = condition.covers else { return nil }
+                let each = condition.each
+                return Self(role + "." + condition.name, strong: condition.strong, covers: { step in
+                    memberTurn(step).map { covers(.turn($0.turn)) } ?? false
+                }, each: copies || each != nil ? { step in
+                    guard let (copy, turn) = memberTurn(step) else { return "" }
+                    return [copy.map(String.init), each?(.turn(turn))].compactMap { $0 }.joined(separator: ",")
+                } : nil)
             }
         }
     }
 }
-
-/// A member whose turns are not numbered as a single model's (it holds members of its own, or it is a dictionary of
-/// copies): its marks are not read yet, so its holder's temporal claims stay undecided.
-@_documentation(visibility: internal)
-public func _ownedMemberFairness<Holder, Member>(_ member: KeyPath<Holder, Member>, box: Int, named role: String)
-    -> [_LinkedFairness<Holder>]? where Holder: _LinkedComposable { nil }

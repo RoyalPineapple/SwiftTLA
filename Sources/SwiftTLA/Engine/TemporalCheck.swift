@@ -3599,7 +3599,7 @@ struct TemporalCheck {
         // place (`SystemSpecification._ownedTurns`).
         @_documentation(visibility: internal)
         public static func _ownedTurns(of _model: Model) -> [SwiftTLA._OwnedTurn]? {
-            Model._swiftTLAFixedShape ? nil : _model._turnList
+            Model._fixedTurns == nil ? _model._turnList : nil
         }
         @_documentation(visibility: internal)
         public static func _ownedTake(_ _turn: SwiftTLA._OwnedTurn, on _model: inout Model)
@@ -3680,14 +3680,14 @@ struct TemporalCheck {
     /// that has the same turns in every state.
     private static let _swiftTLATurns: [_Turn] = SwiftTLA._OwnedHolding<_SwiftTLASystem>.turns
 
-    /// Whether the model has the same turns in every state: it holds no copies at any depth.
+    /// The model's turns when it has the same turns in every state: it holds no copies at any depth.
     @_documentation(visibility: internal)
-    public static let _swiftTLAFixedShape = SwiftTLA._OwnedHolding<_SwiftTLASystem>.hasFixedShape
+    public static let _fixedTurns: [_Turn]? = SwiftTLA._OwnedHolding<_SwiftTLASystem>.hasFixedShape ? _swiftTLATurns : nil
 
     @_documentation(visibility: internal)
     public func _turns<_E: Error>(_ _visit: (_Turn) throws(_E) -> Void) throws(_E) {
-        guard !Self._swiftTLAFixedShape else {
-            for _turn in Self._swiftTLATurns {
+        if let _turns = Self._fixedTurns {
+            for _turn in _turns {
                 try _visit(_turn)
             }
             return
@@ -3718,8 +3718,8 @@ struct TemporalCheck {
     @_documentation(visibility: internal)
     public mutating func _swiftTLAAuthoredTurn(_ _number: SwiftTLA.TLAValue.IntegerLiteralType)
         -> SwiftTLA.TLAValue.BooleanLiteralType? {
-        guard !Self._swiftTLAFixedShape else {
-            return _swiftTLATakeInPlace(Self._swiftTLATurns[_number - 1])
+        if let _turns = Self._fixedTurns {
+            return _swiftTLATakeInPlace(_turns[_number - 1])
         }
         guard let _turn = _turnList.first(where: { $0.number == _number
             }) else {
@@ -3934,7 +3934,7 @@ struct TemporalCheck {
         #else
         let _build = "release"
         #endif
-        return ("71af6b83c5f0d84d8b54b744d25cb4bab28e249da270b92bdd29c0d04bd6d5a4", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairLoopSearch.self, PathSearch.self])
+        return ("41080283e15a31f1aeca70b23b354e35d3f7ba99bcaf1f0c4ab93d6f602e2dd5", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairLoopSearch.self, PathSearch.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

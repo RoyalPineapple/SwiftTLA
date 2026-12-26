@@ -36,6 +36,8 @@ public protocol _LinkedComposable: _LinkedModel {
     static func _linkedOutputFormal(_ output: _Output) -> TLAValue
     /// The fairness conditions the author marks on the model, in a fixed order. Nil: the macro can't write them yet.
     static var _linkedFairness: [_LinkedFairness<Self>]? { get }
+    /// The model's turns when it has the same turns in every state, as its holder numbers them; nil otherwise.
+    static var _fixedTurns: [_Turn]? { get }
 }
 
 // What reads the same in every model lives here, not in each model's generated conformance: the macro writes a
