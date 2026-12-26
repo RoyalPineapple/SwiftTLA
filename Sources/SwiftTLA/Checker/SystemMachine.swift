@@ -340,6 +340,77 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
     }
 }
 
+extension SystemMachine {
+    /// The wires whose front message can never be delivered, whatever happens next: the built-in claim
+    /// `NoStuckMailbox` fails when there is one. A front that waits for room in another wire is stuck when a wire it
+    /// waits on is stuck too, since a wire drains only by delivering its front. Only waits that cannot end while the
+    /// front waits count: a step's fixed reservation, and a send of a member that takes no step of its own while its
+    /// inbox waits. The stuck wires are the largest set in which each waits on another, found by dropping wires until
+    /// none drops.
+    func stuckWires() throws -> [Int] {
+        let wires = self.wires
+        var waits: [Int: [Set<Int>]] = [:]
+        for index in wires.indices {
+            let queue = snapshot.queues[index]
+            let front = SystemScheduling.frontIndex(queued: queue.count)
+            guard front > 0 else { continue }
+            let wire = wires[index]
+            let taken = try wire.receiverSteps(snapshot.members, configuration: snapshot.configuration, front: queue[front - 1])
+            // A refused message is `NoUnacceptedMessage`'s; a step that cannot start waits on something else.
+            guard !taken.isEmpty else { continue }
+            var rest = snapshot.queues
+            rest[index].remove(at: front - 1)
+            let most = Spec._mostSends(wire.delivery)
+            let still = wire.carried != nil && !Spec.members[wire.linkedMember].hasProcess
+            var alternatives: [Set<Int>] = []
+            for step in taken {
+                for settled in try Spec.settled(step, from: snapshot.members, configuration: snapshot.configuration) {
+                    alternatives.append(try roomWaits(settled, onto: rest, reserving: most, countingSends: still))
+                }
+            }
+            // A front with a way through, or one held back by anything but room, is not stuck.
+            guard !alternatives.isEmpty, !alternatives.contains(where: \.isEmpty) else { continue }
+            waits[index] = alternatives
+        }
+        var stuck = Set(waits.keys)
+        func blocked(_ wire: Int) -> Bool {
+            waits[wire, default: []].allSatisfy { !$0.isDisjoint(with: stuck) }
+        }
+        while let free = stuck.first(where: { !blocked($0) }) { stuck.remove(free) }
+        return stuck.sorted()
+    }
+
+    /// The wires, by their index in this state, that `settled` waits on for room: those its reservation finds full,
+    /// and, when `countingSends`, those its sends would overfill. Empty when it can run.
+    func roomWaits(_ settled: SystemBoxStep, onto queues: [[TransitionEffectObservation]], reserving most: [String: Int],
+                   countingSends: Bool) throws -> Set<Int> {
+        var members = snapshot.members
+        for box in settled.members { members[box.box] = box.member }
+        let next = Self.wires(for: members)
+        let before = aligned(queues, to: next)
+        let current = self.wires
+        func here(_ wire: SystemWire<Spec>) -> Int? { current.firstIndex { $0.delivery == wire.delivery } }
+        var waits: Set<Int> = []
+        for (index, wire) in next.enumerated() where wire.sender == 0 && wire.copyNumber == nil {
+            guard let carried = wire.carried, let count = most[carried],
+                  !AdmissionRules.admitsBatch(before: before[index].count, after: before[index].count + count,
+                                              capacity: wire.capacity),
+                  let wait = here(wire) else { continue }
+            // An empty queue takes even more than its room (`NoQueueOverfill` then fails), so this wait ends once
+            // the wire drains.
+            waits.insert(wait)
+        }
+        guard waits.isEmpty, countingSends else { return waits }
+        let routed = try Spec.route(settled.requests, onto: before, wires: next)
+        for index in next.indices where !AdmissionRules.admitsBatch(before: before[index].count,
+                                                                    after: routed.queues[index].count,
+                                                                    capacity: next[index].capacity) {
+            if let wait = here(next[index]) { waits.insert(wait) }
+        }
+        return waits
+    }
+}
+
 /// A system as an application runs it. Its outputs are the requests that leave it: its own effects that no wire carries
 /// and its members' passed-through effects, as the generated `Output` enum. A handler gets the author's struct.
 extension SystemMachine: LiveMachine {

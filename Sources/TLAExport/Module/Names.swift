@@ -56,6 +56,8 @@ struct Names {
     let unaccepted: TLAName
     /// `NoStuckMailbox`: while a queue holds a message, some step can run.
     let stuck: TLAName
+    /// The rounds of `NoStuckMailbox`'s fixed point: round k is the set of take numbers still stuck after k rounds.
+    let stuckRounds: [TLAName]
     /// Every name the module declares at its top level.
     let declared: Set<String>
 
@@ -282,6 +284,7 @@ struct Names {
         terminating = own("Terminating")
         unaccepted = own("NoUnacceptedMessage")
         stuck = own("NoStuckMailbox")
+        stuckRounds = model.takes.isEmpty ? [] : (0...model.takes.count).map { own("StuckMailboxes\($0)") }
         position = own("i")
         refinementTargets = refinements.map { own($0.text + "_target") }
         refinementStates = refinements.map { own($0.text + "_state") }

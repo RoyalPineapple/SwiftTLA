@@ -1423,7 +1423,8 @@ struct ModelReader {
                         throw Refusal(message: "A member's queue is not in its state.", span: take.span)
                     }
                     takes.append(.init(name: Name("\(name).\(take.name.swift)", tla: "\(name)_\(take.name.tla ?? take.name.swift)"),
-                        field: held.field, path: [position] + take.path, address: take.address, body: body, span: take.span))
+                        field: held.field, path: [position] + take.path, address: take.address,
+                        body: Self.withoutRoomWaits(body, scope.roomWaits), span: take.span))
                 }
             } catch { refusals.append(error) }
         }
@@ -1521,8 +1522,10 @@ struct ModelReader {
                 let action = try held.addressed(step)
                 actions[index] = action
                 let take = takes[takeIndex]
+                // A take asks only whether the receiver takes the message: a send to a copy that waits for room
+                // waits, it does not refuse, as the room check of a single member is left out of its take.
                 takes[takeIndex] = .init(name: take.name, field: take.field, path: [], address: action.parameters.first,
-                    body: action.body, span: action.span)
+                    body: Self.withoutRoomWaits(action.body, scope.roomWaits), span: action.span)
             } catch { refusals.append(error) }
         }
 
@@ -1648,6 +1651,29 @@ struct ModelReader {
         }
         for held in holding.owned.values.sorted(by: { $0.field.index < $1.field.index }) {
             rooms += held.member.queues.map { (held.field, $0.path, $0.room, $0.link.map { "\(held.name).\($0)" }) }
+        }
+        // Each take's room needs, on single queues only: a copy's send counts no need (a ruling of "Prove our checks
+        // are sound", 25 Dec 2026), since which copy it reaches can change while the front waits.
+        func isList(_ field: FieldID, _ path: [Int]) -> Bool {
+            var type = fields[field.index].type
+            for position in path {
+                guard case .record(let declared) = type else { return false }
+                type = declared.fields[position].type
+            }
+            if case .array = type { return true }
+            return false
+        }
+        takes = takes.map { take in
+            let most = Stmt.mostMessages(in: take.body)
+            let taken = Stmt.takes(in: take.body)
+            let needs = rooms.compactMap { room -> Model.Take.RoomNeed? in
+                let destination = MessageDestination.queue(room.field, path: room.path)
+                guard let adding = most[destination], adding > 0, isList(room.field, room.path) else { return nil }
+                return .init(field: room.field, path: room.path, most: adding, taken: taken[destination] ?? 0,
+                             capacity: room.room)
+            }
+            return .init(name: take.name, field: take.field, path: take.path, address: take.address, body: take.body,
+                         span: take.span, roomNeeds: needs)
         }
         let linkSends = StrongFairness.linkSends(actions, rooms: rooms.map { ($0.field, $0.path, $0.link) },
             calls: invocations + pendingCalls)
@@ -1924,5 +1950,20 @@ extension ModelReader {
             pending.append(contentsOf: node.children(viewMode: .sourceAccurate))
         }
         return found
+    }
+}
+
+extension ModelReader {
+    /// `body` without the waits for room in a copy's mailbox, wherever they stand.
+    static func withoutRoomWaits(_ body: [Stmt], _ waits: Set<SourceSpan>) -> [Stmt] {
+        guard !waits.isEmpty else { return body }
+        return body.compactMap { statement in
+            switch statement {
+            case .when(_, let span) where waits.contains(span): nil
+            case .branch(let condition, let yes, let no, let span):
+                .branch(condition, then: withoutRoomWaits(yes, waits), else: withoutRoomWaits(no, waits), span)
+            default: statement
+            }
+        }
     }
 }

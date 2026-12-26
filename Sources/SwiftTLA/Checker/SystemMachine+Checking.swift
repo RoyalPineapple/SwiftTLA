@@ -225,6 +225,7 @@ extension SystemMachine {
         properties += Spec.members.flatMap(\.invariantProperties)
         if let overfill = Spec.queueOverfill { properties.append(overfill) }
         if let unaccepted = Spec.unacceptedMessage { properties.append(unaccepted) }
+        if let stuck = Spec.stuckMailbox { properties.append(stuck) }
         return properties
     }
 
@@ -249,6 +250,7 @@ extension SystemMachine {
         for member in Spec.members { names.merge(member.formalPropertyNames) { first, _ in first } }
         if let overfill = Spec.queueOverfill { names[overfill] = SystemFormalNames.overfillCheckName }
         if let unaccepted = Spec.unacceptedMessage { names[unaccepted] = SystemFormalNames.unacceptedCheckName }
+        if let stuck = Spec.stuckMailbox { names[stuck] = SystemFormalNames.stuckCheckName }
         return names
     }
 
@@ -314,6 +316,9 @@ extension SystemMachine {
         }
         if let unaccepted = Spec.unacceptedMessage, checking.contains(unaccepted), try refusesAFront() {
             violated.append(unaccepted)
+        }
+        if let stuck = Spec.stuckMailbox, checking.contains(stuck), try !stuckWires().isEmpty {
+            violated.append(stuck)
         }
         return violated
     }
@@ -438,7 +443,7 @@ extension SystemMachine {
         }
         let parts = try members.indices.map { try members[$0].valueSymmetry(snapshot.members[$0]) }
         let combined = ValueSymmetryModelFacts.combining(parts, texts: roles)
-        let queueClaims = [Spec.queueOverfill, Spec.unacceptedMessage].compactMap { $0 }
+        let queueClaims = [Spec.queueOverfill, Spec.unacceptedMessage, Spec.stuckMailbox].compactMap { $0 }
         return .init(enums: combined.enums.map { facts in
             var claims = facts.claims
             for claim in queueClaims { claims[claim] = [] }
