@@ -73,8 +73,8 @@ messages that arrive mid-work, full mailboxes, and any delivery order.
 | 6 | Build the stuck-mailbox check again on the new runtime | `claude/project-thread-oqmc3n` @ `b2aaddf80` | 716 (draft, red, review BLOCK) | The design is done. The review blocked it because `#check` reserves room from static counts while the app sends actual counts | After 717 lands, rebuild it on main with "fix A": `#check` and the app both reserve the gate's static count for each step | `stuck-mailbox.md` |
 | 7 | The composed runtime | `claude/project-thread-zkwr8r-driver-reply` @ `e09d20d0b` | none | `Driver<Model>`'s graph equals TLC's (12 states, 15 steps) | Put the scheduler reply into the Driver (`claude/service-reply-from-argument` @ e176a5d2, in review). Then emit every owned holder straight from the struct | `composed-runtime.md`, `services.md` |
 
-Shape count: **"162 of 195 match TLC" is UNCONFIRMED.** It is being recounted. It counted the composer in tests, not
-`#check`. Don't quote it until the recount is in `merge2-fixes.md`.
+Shape count: **162 of 195 shapes match TLC on the composer**, measured at 717's head `0ea57671d` (recounted 26 Dec).
+This counts the composer in tests, NOT `#check`. The 15 owned-copy shapes the composer can't read were never part of it.
 
 `open-prs.md` lists the other open PRs and what each one waits for.
 
