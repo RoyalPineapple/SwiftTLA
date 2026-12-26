@@ -79,7 +79,7 @@
    gives the export's record. Report dents: no swaps, linked reduction, recovery, linked witness replay,
    `violatedId`, TraceLog.
 8. **Value swaps (symmetry) on the composed Checker**, required before the switch (coordinator's decision, 26 Dec
-   10:07 UTC, reported to Alex): #check has them today and reduction is a core job. Owner: nobody yet. Needs: the
+   10:07 UTC, reported to the owner): #check has them today and reduction is a core job. Owner: nobody yet. Needs: the
    composed Checker to store and compare states by a canonical swapped form (today: `ValueSymmetryGroup.canonical`
    over the formal projection, `MachineValidator.symmetricSearch`), on CompositionSide too, with only claims every
    swap leaves unchanged. Measured case: 2-filling deli, 197,056 states with swaps against 393,992 without.
