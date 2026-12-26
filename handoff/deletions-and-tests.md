@@ -97,3 +97,10 @@ Groups and counts are in `/mnt/project-files/cleanup/test-files.md`. Block lists
   - CI sets the variable only in the jobs that build this package as the root package (swift-test-suites and linked-run-tests). A package that depends on this one never sets it, so it never sees the unsafe flag.
   - **To time it:** after other CI is idle, run `gh api -X POST repos/RoyalPineapple/SwiftTLA/actions/workflows/ci.yml/dispatches -f ref=claude/project-thread-n0v5t2-ci-opt-compiler`. Then compare the "Build complete! (N secs)" lines in the ordinary and ordinary-testing jobs with run 51789670203: 2,342 s for ordinary, and 1,328 + 1,649 s for ordinary-testing.
   - Keep it only if it saves at least 10 minutes per run. If it lands after PR 715, drop its env line on the deleted linked-run-tests job.
+
+- **Optimized compiler: DROPPED.** The timed run was 51844543665 at `a1df23a18`.
+  - ordinary-testing took 55 min against 37. Its builds took 1,516 + 1,349 s against 875 + 989 s.
+  - ordinary took longer than its earlier 62 min.
+  - Compiling the compiler with -O costs more than the faster macro expansion saves.
+  - The branch stays unmerged as the record.
+- PR 715 merged (713c5da2). It saves about 52 runner-minutes per run; a full run still takes about 62 min.

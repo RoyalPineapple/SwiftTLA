@@ -1,77 +1,56 @@
-# Handoff: the second merge's fixes (25 Dec 2026, ~18:40 UTC)
+# Handoff: the second merge (26 Dec 2026, ~00:40 UTC)
 
 Thread: "Run every model on one machine". Repo: github.com/RoyalPineapple/SwiftTLA. Swift 6.4.3.
 
-## Branches
-- `claude/project-thread-o53tkt-merge2`: the second merge. Last head pushed from this thread: `c9a6925df`. The merge
-  thread has since moved it to `4e99f6697` (main with 712 merged in).
-- `claude/project-thread-o53tkt-merge2-wip` @ `d0223ce65`: this thread's WORK IN PROGRESS, which is `4e99f6697` plus the
-  commits below. It has not built yet. Push to merge2 only after the suites below pass. Squash the "WIP" commits first, or
-  reword them.
+## Where it stands
+- PR 717 (`claude/project-thread-o53tkt-merge2` into main) is open, ready for review, with auto-merge OFF.
+  Head is `7ab5c057d`.
+- CI on that head: the pull_request run, plus TLC-backed run 51867810651, started by hand.
+- Merge it only once both are green AND "Prove our checks are sound" has rechecked H8 at the head. Then arm auto-merge
+  (`gh api -X PUT repos/RoyalPineapple/SwiftTLA/pulls/717/ccr/auto_merge -f merge_method=squash`).
+- CI note: a draft PR skips the real test jobs, and marking it ready does not start a new run. To start one, push.
 
-## What the WIP holds
-1. **B1 (review of merge2, HIGH, wrong held).** `SystemMachine.insideSteps` (Sources/SwiftTLA/Checker/SystemMachine.swift):
-   the turns of the model's own part (the box with role "self") no longer set `busy`. This matches `_holdsActions`, the
-   run on the struct, and the export's busy guard.
-   Tests:
-   - The review's holders are in Tests/CompositionShapeTests/OwnStepShapes.swift: OwnTick, OwnTickW, OwnSpin, OwnSay.
-   - OwnStepShapeTests: `#check`'s graph and the composer's graph against TLC.
-   - GateTests/OwnStepTLCTests: TLC counts. OwnTick 4/4, OwnTickW 8/10, OwnSpin 4/6, OwnSay 9/15 (the review's TLC count).
-   - TLC graphs not recorded yet: run with `COMPOSITION_SHAPES_RECORD=1` (below), check the counts, commit
-     `Tests/Fixtures/OwnStepShapes/Own*.graph`.
-2. **B2 (MEDIUM).** Fixed in `c9a6925df`: a refused send leaves the startup turns pending (trial `_apply` first).
-   QuietMemberTests pass.
-3. **H8 (review-710, HIGH on main).** Tests/CompositionShapeTests/RoomForHandlerSends*.swift expect 10 states on `#check`
-   and on the composer. If `#check` gives 11, the reviewer's fix is to build `_mostSends` from the gate's
-   `Stmt.mostMessages(in:)`, as ModelExpansion.swift:740 does.
-4. **PON step names.** The fixed turn list (`_swiftTLATurns`) now carries a member's own turn as `inner`, through
-   `_fixedOwnedTurn` / `SystemMemberMachine._fixedOwnedTurns`. The graphs were already right; this fixes the names
-   (e.g. `m_finish`, not `m_inner_1`).
-5. **15 composer traps become refusals** (LinkedComposable.swift):
-   - `compose` stops before reading the state of a model whose members it can't read.
-   - `owned(_:)` marks its holder unread at once.
-   - A new overload marks owned copies of a links holder (`Machine._takesMemberTurns`) as unread.
-   These shapes now report memberNotComposable (111).
-6. **Build fixes the merge left.**
-   - Two LinkedCompositionTests callers were missing `uncountable:`.
-   - Eight holder fixtures (CappedHost, CollectorHost, RePokeHost, ArrayStutterHost, ReviewDice*) moved to
-     Tests/CheckFixtures/LiveMachineHolderFixtures.swift. A model with members needs the gate plugin's record.
-     SwiftTLATests now depends on CheckFixtures.
+## What's in it (beyond PRs 703, 705, 706)
+- **B1:** a holder's own turns no longer count as busy (`SystemMachine.insideSteps`). The reviewer rechecked it and it passes.
+- **B2:** a refused send leaves the startup turns pending (HeldModel trial apply).
+- **H8 / room per link, one count:**
+  - The gate counts what each step sends on each link with `Stmt.mostMessages` over the carried body
+    (ModelReader, `Read.mostSends`). It covers every link, named by its property (`svc`), with zeros included.
+  - The plugin writes the counts into the gate record as `_mostSends_<module>`. The macro reads them as
+    `Model._swiftTLAMostSends`.
+  - `#check`'s system machine and the composer read them through `_gateMostSends`, which stops the program if a
+    count is missing.
+  - Deliveries of a linked member's outputs use the gate step `$member.outputs`.
+  - `LinkedSendCount` no longer reserves anything.
+  - Tests: RoomForHandlerSendsTests. H8 gives 10 states on #check (TLC 10). D8_Top (delivery) gives 22 (TLC 22).
+    The composer refuses H8 as notComposable (known gap: holder of links and owned members).
+- **Awaited owned member:** an `if` that says nothing before the answer is accepted (MemberReader). Tests:
+  GateTests/AwaitedMemberPathTests.
+- **PON step names:** from `_swiftTLATurns`.
+- **15 composer traps become refusals.**
+- **Copies with supplied links:** start again. The check now reads the copy's own supplied links (SystemMembers `built`).
+- **ModelRun (test support):** picks at random, as the app does.
+- **Own-step graphs:** Own*.graph recorded from TLC (OwnTick 4/4, OwnTickW 8/10, OwnSpin 4/6, OwnSay 12/17).
 
-## Shape counts, and what they measure
-- ComposedShapeTests measures the composer, the new path. It runs only in tests: `#check` does not use it yet.
-  At `c9a6925df`: 162 of 195 match TLC strictly.
-- compiledShape measures `#check`'s own search on SystemMachine. The 13 AW shapes fail there with memberMismatch, while the
-  composer matches TLC on them.
-- The 18 T_OC and WL_OC shapes listed as "matches" never matched.
-  - Until 778aaf8d0 they were listed as copiesNeedIDs.
-  - The next gap is that a holder of links with owned copies has no composer view (`holdsOnlyLinked` requires
-    `!member.isCopies` for owned members).
-  - Their listing waits for the coordinator.
+## Still listed as gaps
+- 18 T_OC/WL_OC shapes: no links-holder-with-owned-copies view.
+- 13 AW shapes on `#check`'s old search (memberMismatch). The composer matches TLC.
+- **BLOCKER for switching `#check` to the composer:** on OS_Desk and OS_Hall (a process turn that calls an owned member
+  with outputs), the composer silently finds 1 state and 0 edges. TLC and `#check` find the whole graph. A check on the
+  composer would then report "held" for a graph it never explored. Right after 717: make the composer refuse this shape
+  by name, or fix it. Until then OwnStepShapeTests lists it as a known issue.
+- The refusal for a `@Linked` holder with a `@Process` names the wrong cause ("`X` is not a `@TLAModel` the gate
+  accepted").
 
-## Next steps
-```
-export PATH=/opt/swift-dl/swift-6.4.3-RELEASE-ubuntu24.04/usr/bin:$PATH   # or any Swift 6.4.3
-./scripts/setup-finite-graph-tools.sh --tool-root $PWD/.build/finite-graph-tools --skip-inputs
-export FINITE_GRAPH_TOOL_ROOT=$PWD/.build/finite-graph-tools
-swift build --build-tests -Xswiftc -warnings-as-errors            # 30-60 min on 4 cores
-COMPOSITION_SHAPES_RECORD=1 swift test --skip-build --filter OwnStepTLCTests   # record the Own* graphs
-swift test --skip-build --filter "OwnStepShape|RoomForHandlerSends|QuietMember|AssertingMember|LiveMachineReview|SettleCheck"
-COMPOSED_SHAPES_REPORT=/tmp/rep.txt swift test --skip-build --filter "CompositionShapeTests|ComposedShapeTests"
-grep -c " matches " /tmp/rep.txt
-```
-Then:
-- In the three old-path tests (compiledShape, recordedRunsArePathsOfTheCheck, aRuntimeThatLosesAnUpdateIsCaught), list
-  the 13 AW shapes with the reason "#check's old search throws memberMismatch; the composer matches TLC; no run evidence
-  yet".
-- Fetch and merge merge2, then push there. Tell "Merge the open pull requests" the head, and ask "Prove our checks are
-  sound" to recheck B1, B2 and H8.
-- After that, send the coordinator a scope for moving `#check` straight to the composed Checker on the composer (reading
-  only, no building).
-- Still to do: add the idle guard as an antecedent of the NoUnacceptedMessage claim
-  (soundness/review-export-idle/REPORT.md).
+## Later
+- Add the idle guard as an antecedent of the NoUnacceptedMessage claim (soundness/review-export-idle/REPORT.md).
+- The "Corrupted JSON … unexpected end of file" lines while building a gated target: not traced yet. The build still
+  succeeds.
 
-## Traps
-- Never run two `swift build`s on one .build. A killed build can leave plugin output stale.
-- After a protocol change, regenerate the engines with `scripts/generate-engine-machines.sh` (to a fixed point).
-- The SwiftLint commit hook checks closure_end_indentation and 150-character lines.
+## Stand-in send counts for KnownGateGaps models (26 Dec, coordinator OK'd for 717)
+- Models in SwiftTLATests, TestingTests, ParityTests and CompositionShapeTests have no gate record, because those targets can't run the plugin. Each is on its target's KnownGateGaps list (`_knownGateGaps_<module>`), and only those take `SwiftBackend.standInMostSends` (compiler's count of send sites). Every other model reads the gate's count, and a missing count stops (`_gateMostSends`). Test: RoomForHandlerSendsTests.aStepWithoutACountStops.
+- FOLLOW-UP (deletes the stand-in): move the listed linked holders (41 in SwiftTLATests, plus TestingTests ones) into a plugin target like CheckFixtures, remove their KnownGateGaps lines, then delete standInMostSends and `_knownGateGaps_`.
+
+## Room check skipped for an owned member's own process turn (reviewer, 26 Dec 06:19 UTC, MEDIUM)
+- `_mostSends` is nil for a member's step, so `routing` skips the room check; #check lets the turn run with the holder's link full (QHost probe, soundness/review-merge2/recheck-7b63/Q8.swift: #check 5 states, TLC 4). Same on main (SystemMachine `most[carried]` miss → continue), so not a 717 regression.
+- FIX (reviewer accepts): gate writes a row per owned member turn (holder's handler most over the outputs that turn can say); a step of a holder with links with no row stops instead of `continue`. Recheck: QHost gives 4. Next after 717, with the OS_Desk/OS_Hall refusal.
