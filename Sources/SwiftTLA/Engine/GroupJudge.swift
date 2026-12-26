@@ -96,31 +96,25 @@ struct GroupJudge {
             "2dab76f32e5c77f661cf379d760b3825d1d291d3f889c5210166495c839667ad"
         }
     }
-    let nodeCount: Int
-    let offsets: [Int]
-    let targets: [Int]
-    let conditionCount: Int
-    let strong: [Bool]
-    /// `takes[edge * conditionCount + c - 1]`: the edge takes promise `c`'s action.
-    let takes: [Bool]
-    /// `enabled[(state - 1) * conditionCount + c - 1]`: promise `c`'s action is on in `state`.
-    let enabled: [Bool]
+    private(set) var graph = StateGraph(count: 0, offsets: [0], targets: [], initial: [])
+    /// The promises, laid out as `Fairness` says.
+    private(set) var fairness = Fairness(strong: [], takes: [], enabled: [])
 
-    /// Every set of states: the values a group can take.
-    var everySet: Set<Set<Int>> { Set<Int>.all(subsetsOf: 1..<nodeCount + 1) }
-
-    init(nodeCount: Int, offsets: [Int], targets: [Int], conditionCount: Int, strong: [Bool], takes: [Bool],
-         enabled: [Bool]) {
-        self.nodeCount = nodeCount
-        self.offsets = offsets
-        self.targets = targets
-        self.conditionCount = conditionCount
-        self.strong = strong
-        self.takes = takes
-        self.enabled = enabled
+    /// Only the holder asks: the graph and promises the groups to judge come from.
+    mutating func load(graph: StateGraph, fairness: Fairness) {
+        self.graph = graph
+        self.fairness = fairness
     }
 
-    mutating func judge(@In(\Self.everySet) _ group: Set<Int>) throws {
+    var offsets: [Int] { graph.offsets }
+    var targets: [Int] { graph.targets }
+    var conditionCount: Int { fairness.strong.count }
+    var strong: [Bool] { fairness.strong }
+    var takes: [Bool] { fairness.takes }
+    var enabled: [Bool] { fairness.enabled }
+
+    /// Only the holder asks, with a group of the loaded graph.
+    mutating func judge(_ group: Set<Int>) {
         let failing = firstFailingStrong(in: group)
         if failing > 0 {
             outputs.retry(group: group, with: Set(group.filter { state in !on(failing, at: state) }))
@@ -156,62 +150,31 @@ struct GroupJudge {
     }
 
     struct State {
+        var graph = StateGraph(count: 0, offsets: [0], targets: [], initial: [])
+        var fairness = Fairness(strong: [], takes: [], enabled: [])
 
-        public init() {
+        public init(graph: StateGraph = StateGraph(count: 0, offsets: [0], targets: [], initial: []), fairness: Fairness = Fairness(strong: [], takes: [], enabled: [])) {
+            self.graph = graph
+            self.fairness = fairness
         }
 
         public typealias Effects = OutputRequests
 
         public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
-            [:]
+            [\State.graph: .init(swiftName: "graph", formalName: "graph"), \State.fairness: .init(swiftName: "fairness", formalName: "fairness")]
         }
 
         public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
-            [:]
-        }
-
-    }
-
-    struct Configuration {
-        let nodeCount: Int
-        let offsets: [Int]
-        let targets: [Int]
-        let conditionCount: Int
-        let strong: [Bool]
-        let takes: [Bool]
-        let enabled: [Bool]
-
-        public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
-            [\Configuration.nodeCount: "nodeCount", \Configuration.offsets: "offsets", \Configuration.targets: "targets", \Configuration.conditionCount: "conditionCount", \Configuration.strong: "strong", \Configuration.takes: "takes", \Configuration.enabled: "enabled"]
-        }
-
-        public init(`nodeCount`: Int, `offsets`: [Int], `targets`: [Int], `conditionCount`: Int, `strong`: [Bool], `takes`: [Bool], `enabled`: [Bool])  {
-            self.`nodeCount` = `nodeCount`
-            self.`offsets` = `offsets`
-            self.`targets` = `targets`
-            self.`conditionCount` = `conditionCount`
-            self.`strong` = `strong`
-            self.`takes` = `takes`
-            self.`enabled` = `enabled`
-         }
-
-        public static var modelCompilationIdentity: String? {
-            GroupJudge.Machine._configurationIdentity
-        }
-
-        public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
-            GroupJudge.Machine._configurationFields
-        }
-
-        public func formalParameters() throws -> SwiftTLA.TLAStateProjection {
-            try GroupJudge.Machine._projectConfiguration(self)
+            [\State.graph: "graph", \State.fairness: "fairness"]
         }
     }
 
     enum Action: Hashable, Sendable {
+        case load(graph: StateGraph, fairness: Fairness)
         case judge(group: Set<Int>)
 
         public enum Label: String, CaseIterable, Sendable {
+            case `load` = "load"
             case `judge` = "judge"
         }
     }
@@ -254,36 +217,10 @@ struct GroupJudge {
     /// actions (`_systemRequesting`). A trace names the holder's method that took each output by it.
     var _swiftTLARequester: SwiftTLA.TLAValue.IntegerLiteralType = 0
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldMachine {
+    public struct Machine: SwiftTLA.PublicDispatchMachine, SwiftTLA.UnconfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.UnconfiguredSystemMemberMachine, SwiftTLA._HeldMachine {
         public typealias State = GroupJudge.State
         public typealias Action = GroupJudge.Action
-        public typealias Configuration = GroupJudge.Configuration
         public typealias Effects = GroupJudge.Effects
-        fileprivate static var _configurationIdentity: String {
-            "190a28466e5fb5e5b80faaafd51fc4151fc9322433f62ce20a1a542c54f965b8"
-        }
-        fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
-            [\Configuration.`nodeCount`: .init(swiftName: "nodeCount", formalName: "nodeCount"),
-                \Configuration.`offsets`: .init(swiftName: "offsets", formalName: "offsets"),
-                \Configuration.`targets`: .init(swiftName: "targets", formalName: "targets"),
-                \Configuration.`conditionCount`: .init(swiftName: "conditionCount", formalName: "conditionCount"),
-                \Configuration.`strong`: .init(swiftName: "strong", formalName: "strong"),
-                \Configuration.`takes`: .init(swiftName: "takes", formalName: "takes"),
-                \Configuration.`enabled`: .init(swiftName: "enabled", formalName: "enabled")]
-        }
-        fileprivate static func _projectConfiguration(_ input: Configuration) throws -> SwiftTLA.TLAStateProjection {
-            try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "nodeCount")!, value: SwiftTLA._nativeFormalInt(input.`nodeCount`)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "offsets")!, value: try GroupJudge.Machine._nativeFormalValue0(input.`offsets`)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "targets")!, value: try GroupJudge.Machine._nativeFormalValue0(input.`targets`)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "conditionCount")!, value: SwiftTLA._nativeFormalInt(input.`conditionCount`)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "strong")!, value: try GroupJudge.Machine._nativeFormalValue1(input.`strong`)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "takes")!, value: try GroupJudge.Machine._nativeFormalValue1(input.`takes`)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "enabled")!, value: try GroupJudge.Machine._nativeFormalValue1(input.`enabled`))])
-        }
-        public let configuration: Configuration
-        public var configurationForReport: SwiftTLA.TLAValue.StringLiteralType? {
-            configuration._nativeReportFields
-        }
         public enum Property: Hashable, CaseIterable, Sendable {
 
         }
@@ -298,30 +235,31 @@ struct GroupJudge {
         }
         public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
 
-            return SwiftTLA.ValueSymmetryModelFacts(enums: [], texts: ["fair", "judge", "retry", "unfair"])
+            return SwiftTLA.ValueSymmetryModelFacts(enums: [], texts: ["fair", "judge", "load", "retry", "unfair"])
         }
         public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
             "GroupJudge"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "190a28466e5fb5e5b80faaafd51fc4151fc9322433f62ce20a1a542c54f965b8"
+            "4d17eccbc3662bbd1f52d4bad464cdaea833a035e50d1128c16ec456559bafeb"
         }
-        public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
+        public static func _starts(configuration: SwiftTLA.EmptyModelConfiguration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
 
-            return try Self.initialOutcomes(configuration: configuration)
+            return try Self.initialOutcomes()
         }
         private static func __swifttlaInteractionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
-            try SwiftTLA._nativeFormalProjection([])
+            try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "graph")!, value: try GroupJudge.Machine._nativeFormalValue1(state.graph)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "fairness")!, value: try GroupJudge.Machine._nativeFormalValue3(state.fairness))])
         }
-        public static func _formalInteractions(_ interactions: [Expect]) throws -> [SwiftTLA.FormalPublicActionContract] {
-            try Expect._formalContracts(interactions, project: Self.__swifttlaInteractionProjection, call: Self._formalCall(for:))
+        public static func _interactionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
+            try Self.__swifttlaInteractionProjection(state)
         }
-        public static func _checkInteractions(_ interactions: [Expect], configuration: Configuration)
-            throws -> [SwiftTLA.PublicActionResult] {
-            Expect._checkAll(interactions) {
-                try Self.makeMachine($0, configuration: configuration)
-            }
+        public static func _interactionCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
+            try Self._formalCall(for: action)
+        }
+        public static func _interactionMachine(_ state: State, configuration: SwiftTLA.EmptyModelConfiguration) throws -> Self {
+            try Self.makeMachine(state)
         }
         public struct CheckingRegisters: Sendable {
         }
@@ -338,7 +276,8 @@ struct GroupJudge {
         }
         public func visitValidationOutcomes(checking context: inout CheckingContext<CheckingRegisters>,
                                             _ visit: (Action, Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType,
-                                            onEvaluationFailure: (Action, NativeMachineEvaluationError) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                                                onEvaluationFailure: (Action, NativeMachineEvaluationError) throws -> SwiftTLA.TLAValue.BooleanLiteralType)
+            throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             var run: CheckingContext<CheckingRegisters>? = context
             defer {
                 context = run!
@@ -348,22 +287,22 @@ struct GroupJudge {
 
         public struct Snapshot: Hashable, Sendable {
             public let state: State
-            let _value__swiftTLA_effects_0: [SwiftTLA.TransitionEffectObservation]
+            let _value__swiftTLA_effects_2: [SwiftTLA.TransitionEffectObservation]
             typealias _Carried = (identity: (), stored__swiftTLA_effects: [SwiftTLA.TransitionEffectObservation])
             var _swiftTLACarried: _Carried {
 
-                return (identity: (), stored__swiftTLA_effects: _value__swiftTLA_effects_0)
+                return (identity: (), stored__swiftTLA_effects: _value__swiftTLA_effects_2)
             }
 
         }
         private var _execution: Snapshot
-        private init(execution: Snapshot, configuration: Configuration) {
+        private init(execution: Snapshot) {
             _execution = execution
-            self.configuration = configuration
-        }
-        static func _machineForRefinement(_ state: State, carrying carried: Snapshot._Carried, configuration: Configuration) throws -> Self {
 
-            return Self(execution: Snapshot(state: state, _value__swiftTLA_effects_0: carried.stored__swiftTLA_effects), configuration: configuration)
+        }
+        static func _machineForRefinement(_ state: State, carrying carried: Snapshot._Carried) throws -> Self {
+
+            return Self(execution: Snapshot(state: state, _value__swiftTLA_effects_2: carried.stored__swiftTLA_effects))
         }
         public func describeForReport(_ snapshot: Snapshot) -> SwiftTLA.TLAValue.StringLiteralType {
             snapshot.state._nativeReportFields
@@ -372,7 +311,7 @@ struct GroupJudge {
             snapshot.state._nativeReportFieldList
         }
         public func hasSameConfiguration(as other: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            configuration == other.configuration
+            true
         }
         public var state: State {
             _execution.state
@@ -380,7 +319,7 @@ struct GroupJudge {
         public var snapshot: Snapshot {
             _execution
         }
-        private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "requestedEffects")!]
+        private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "graph")!, SwiftTLA._nativeFormalProjectionToken(validating: "fairness")!, SwiftTLA._nativeFormalProjectionToken(validating: "requestedEffects")!]
         public func formalProjection(of snapshot: Snapshot) throws -> SwiftTLA.TLAStateProjection {
             var sink = SwiftTLA._NativeProjectionCollector()
             _ = try _visitFormalProjection(of: snapshot, into: &sink)
@@ -388,7 +327,9 @@ struct GroupJudge {
         }
         public func _visitFormalProjection<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
             of snapshot: Snapshot, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), snapshot._value__swiftTLA_effects_0) {
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), snapshot.state.fairness, GroupJudge.Machine._nativeFormalVisit7)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), snapshot.state.graph, GroupJudge.Machine._nativeFormalVisit11)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), snapshot._value__swiftTLA_effects_2) {
                 try $1.projected(.tuple(try $0.map {
                             try $0.formalValue
                         }))
@@ -398,23 +339,19 @@ struct GroupJudge {
         @_documentation(visibility: internal)
         public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
             _ left: GroupJudge, _ right: GroupJudge, into visitor: inout Visitor) throws {
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), SwiftTLA._heldOutputs(left._swiftTLAOutputs), SwiftTLA._heldOutputs(right._swiftTLAOutputs), {
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), left.fairness, right.fairness, GroupJudge.Machine._nativeFormalVisit7)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.graph, right.graph, GroupJudge.Machine._nativeFormalVisit11)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), SwiftTLA._heldOutputs(left._swiftTLAOutputs), SwiftTLA._heldOutputs(right._swiftTLAOutputs), {
                     try $1.projected(.tuple(try $0.map {
                                 try $0.formalValue
                             }))
                 })
-            try visitor.setting(left.`nodeCount`, right.`nodeCount`)
-            try visitor.setting(left.`offsets`, right.`offsets`)
-            try visitor.setting(left.`targets`, right.`targets`)
-            try visitor.setting(left.`conditionCount`, right.`conditionCount`)
-            try visitor.setting(left.`strong`, right.`strong`)
-            try visitor.setting(left.`takes`, right.`takes`)
-            try visitor.setting(left.`enabled`, right.`enabled`)
         }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
-            ["judge": .init(file: "GroupJudge.swift", line: 40, column: 5, endLine: 49, endColumn: 6, fileID: "SwiftTLA/GroupJudge.swift")]
+            ["judge": .init(file: "GroupJudge.swift", line: 34, column: 5, endLine: 43, endColumn: 6, fileID: "SwiftTLA/GroupJudge.swift"),
+                "load": .init(file: "GroupJudge.swift", line: 21, column: 5, endLine: 24, endColumn: 6, fileID: "SwiftTLA/GroupJudge.swift")]
         }
-        private static func _initialStates(_selectedInitial: State? = nil, configuration: Configuration) throws -> SwiftTLA.InitialEvaluationOutcomes<Snapshot> {
+        private static func _initialStates(_selectedInitial: State? = nil) throws -> SwiftTLA.InitialEvaluationOutcomes<Snapshot> {
             var result: [Snapshot] = []
             var failures: [SwiftTLA.InitialEvaluationFailure] = []
             var evaluatingInitializerOrdinal: SwiftTLA.TLAValue.IntegerLiteralType?
@@ -426,9 +363,29 @@ struct GroupJudge {
                         try SwiftTLA._nativeFormalProjection([])
                     }
                     evaluatingInitializerOrdinal = 0
-                    let _value__swiftTLA_effects_0: [SwiftTLA.TransitionEffectObservation] = []
+                    let _value_graph_0: StateGraph = StateGraph(count: 0, offsets: [0], targets: [SwiftTLA.TLAValue.IntegerLiteralType](), initial: [SwiftTLA.TLAValue.IntegerLiteralType]())
                     evaluatingInitializerOrdinal = nil
-                    SwiftTLA._appendNativeOutcome(&result, Snapshot(state: State(), _value__swiftTLA_effects_0: _value__swiftTLA_effects_0))
+                    let _initialValueOrder0 = GroupJudge.Machine._nativePrecedes1
+                    guard _selectedInitial == nil || !(_initialValueOrder0(_selectedInitial!.graph, _value_graph_0) || _initialValueOrder0(_value_graph_0, _selectedInitial!.graph)) else {
+                        return
+                    }
+                    evaluatingInitialBindings = { [_value_graph_0] in
+                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try GroupJudge.Machine._nativeFormalValue1(_value_graph_0))])
+                    }
+                    evaluatingInitializerOrdinal = 1
+                    let _value_fairness_1: Fairness = Fairness(strong: [SwiftTLA.TLAValue.BooleanLiteralType](), takes: [SwiftTLA.TLAValue.BooleanLiteralType](), enabled: [SwiftTLA.TLAValue.BooleanLiteralType]())
+                    evaluatingInitializerOrdinal = nil
+                    let _initialValueOrder1 = GroupJudge.Machine._nativePrecedes3
+                    guard _selectedInitial == nil || !(_initialValueOrder1(_selectedInitial!.fairness, _value_fairness_1) || _initialValueOrder1(_value_fairness_1, _selectedInitial!.fairness)) else {
+                        return
+                    }
+                    evaluatingInitialBindings = { [_value_graph_0, _value_fairness_1] in
+                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try GroupJudge.Machine._nativeFormalValue1(_value_graph_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try GroupJudge.Machine._nativeFormalValue3(_value_fairness_1))])
+                    }
+                    evaluatingInitializerOrdinal = 2
+                    let _value__swiftTLA_effects_2: [SwiftTLA.TransitionEffectObservation] = []
+                    evaluatingInitializerOrdinal = nil
+                    SwiftTLA._appendNativeOutcome(&result, Snapshot(state: State(graph: _value_graph_0, fairness: _value_fairness_1), _value__swiftTLA_effects_2: _value__swiftTLA_effects_2))
                 }, onEvaluationFailure: { failure in
                 SwiftTLA._appendNativeOutcome(&failures, SwiftTLA._nativeInitialFailure(
                     evaluatingInitializerOrdinal,
@@ -436,36 +393,36 @@ struct GroupJudge {
                 })
             return SwiftTLA._nativeInitialOutcomes(states: result, failures: failures)
         }
-        private static func _completedInitialStates(_selectedInitial: State? = nil, configuration: Configuration) throws -> [Snapshot] {
-            let outcome: SwiftTLA.InitialEvaluationOutcomes<Snapshot> = try Self._initialStates(_selectedInitial: _selectedInitial, configuration: configuration)
+        private static func _completedInitialStates(_selectedInitial: State? = nil) throws -> [Snapshot] {
+            let outcome: SwiftTLA.InitialEvaluationOutcomes<Snapshot> = try Self._initialStates(_selectedInitial: _selectedInitial)
             return try SwiftTLA._completeNativeInitialOutcomes(outcome)
         }
-        public static func initialOutcomes(configuration: Configuration) throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
-            let outcome: SwiftTLA.InitialEvaluationOutcomes<Snapshot> = try Self._initialStates(_selectedInitial: nil as State?, configuration: configuration)
+        public static func initialOutcomes() throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
+            let outcome: SwiftTLA.InitialEvaluationOutcomes<Snapshot> = try Self._initialStates(_selectedInitial: nil as State?)
             return SwiftTLA._mapNativeInitialOutcomes(outcome) {
-                Self(execution: $0, configuration: configuration)
+                Self(execution: $0)
             }
         }
-        public static func initialMachines(configuration: Configuration) throws -> [Self] {
-            SwiftTLA._mapNativeOutcomes(try Self._completedInitialStates(_selectedInitial: nil as State?, configuration: configuration) as [Snapshot]) {
-                Self(execution: $0, configuration: configuration)
+        public static func initialMachines() throws -> [Self] {
+            SwiftTLA._mapNativeOutcomes(try Self._completedInitialStates(_selectedInitial: nil as State?) as [Snapshot]) {
+                Self(execution: $0)
             }
         }
-        public static func makeMachine(configuration: Configuration) throws -> Self {
+        public static func makeMachine() throws -> Self {
             var generator = SwiftTLA._NativeSystemGenerator()
-            return try Self.makeMachine(configuration: configuration, using: &generator)
+            return try Self.makeMachine(using: &generator)
         }
         /// Starts the model from one of its initial states, each equally likely, drawn from `generator`.
-        public static func makeMachine(configuration: Configuration, using generator:
+        public static func makeMachine(using generator:
             inout some SwiftTLA._NativeRandomNumberGenerator) throws -> Self {
             let execution = try SwiftTLA._randomNativeOutcome(
-                Self._completedInitialStates(_selectedInitial: nil as State?, configuration: configuration) as [Snapshot], missing: .noInitialState, using: &generator)
-            return Self(execution: execution, configuration: configuration)
+                Self._completedInitialStates(_selectedInitial: nil as State?) as [Snapshot], missing: .noInitialState, using: &generator)
+            return Self(execution: execution)
         }
-        public static func makeMachine(_ initial: State, configuration: Configuration) throws -> Self {
+        public static func makeMachine(_ initial: State) throws -> Self {
             let execution = try SwiftTLA._singleNativeOutcome(
-                Self._completedInitialStates(_selectedInitial: initial as State?, configuration: configuration) as [Snapshot], missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
-            return Self(execution: execution, configuration: configuration)
+                Self._completedInitialStates(_selectedInitial: initial as State?) as [Snapshot], missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
+            return Self(execution: execution)
         }
         private struct _StopSuccessorTraversal: Error {
             let cause: (any Error)?
@@ -473,8 +430,11 @@ struct GroupJudge {
                 self.cause = cause
             }
         }
-        private static func _visitSuccessors0(from state: Snapshot, _group_7: Set<SwiftTLA.TLAValue.IntegerLiteralType>, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<GroupJudge>,
+        private static func _visitSuccessors0(from state: Snapshot, ___binder_4_1_3_0_4_0_1_0_s0_0: StateGraph, ___binder_4_1_3_0_4_0_1_1_s0_1: Fairness, model _loaded: SwiftTLA._AuthoredLoad<GroupJudge>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
+                                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
+                throw $0
+            },
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
@@ -484,13 +444,13 @@ struct GroupJudge {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
 
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`judge`(_group_7))
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, onEvaluationFailure: onAlternativeFailure, {
+                    try SwiftTLA._authoredStep($0.`load`(graph: ___binder_4_1_3_0_4_0_1_0_s0_0, fairness: ___binder_4_1_3_0_4_0_1_1_s0_1))
                 }, said: {
                     SwiftTLA._takeSaid(&$0)
                 }, effects: { _next, _effects in
 
-                let candidate = Snapshot(state: State(), _value__swiftTLA_effects_0: _effects)
+                let candidate = Snapshot(state: State(graph: _next.graph, fairness: _next.fairness), _value__swiftTLA_effects_2: _effects)
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
                 if retained {
@@ -500,9 +460,39 @@ struct GroupJudge {
 
             return []
         }
-        private static func _authoredModel(_ state: Snapshot, configuration: Configuration) throws -> GroupJudge {
-            var model = GroupJudge(_swiftTLALoading: state.state, configuration: configuration)
-            model._swiftTLAArriving = state._value__swiftTLA_effects_0
+        private static func _visitSuccessors1(from state: Snapshot, _group_5: Set<SwiftTLA.TLAValue.IntegerLiteralType>, model _loaded: SwiftTLA._AuthoredLoad<GroupJudge>,
+                                                      checking context: inout CheckingContext<CheckingRegisters>?,
+                                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
+                throw $0
+            },
+                                                      _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
+
+            let _model = try _loaded.get()
+            var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
+            var yields = SwiftTLA._nativeBranchYieldBuffer(context)
+            defer {
+                SwiftTLA._nativePublishBranchYields(&context, yields)
+            }
+
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, onEvaluationFailure: onAlternativeFailure, {
+                    try SwiftTLA._authoredStep($0.`judge`(_group_5))
+                }, said: {
+                    SwiftTLA._takeSaid(&$0)
+                }, effects: { _next, _effects in
+
+                let candidate = Snapshot(state: State(graph: _next.graph, fairness: _next.fairness), _value__swiftTLA_effects_2: _effects)
+                let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
+                SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
+                if retained {
+                        try visit(candidate)
+                    }
+                })
+
+            return []
+        }
+        private static func _authoredModel(_ state: Snapshot) throws -> GroupJudge {
+            var model = GroupJudge(_swiftTLALoading: state.state)
+            model._swiftTLAArriving = state._value__swiftTLA_effects_2
             return model
         }
         public func visitSuccessors(for action: Action, checking context: inout CheckingContext<CheckingRegisters>,
@@ -515,7 +505,7 @@ struct GroupJudge {
             do {
                 let failures = try _visitSuccessors(for: action, model: _loadedModel(), checking: &run) { execution in
                     found = true
-                    if try !visit(Self(execution: execution, configuration: configuration)) {
+                    if try !visit(Self(execution: execution)) {
                         throw _StopSuccessorTraversal()
                     }
                 }
@@ -531,8 +521,10 @@ struct GroupJudge {
         }
         fileprivate static func _formalCall(for action: Action) throws -> FormalActionCall {
             switch action {
-                case .judge(group: let _group_7):
-                return FormalActionCall(name: "judge", arguments: [try GroupJudge.Machine._nativeFormalValue2(_group_7)])
+                case .load(graph: let ___binder_4_1_3_0_4_0_1_0_s0_0, fairness: let ___binder_4_1_3_0_4_0_1_1_s0_1):
+                return FormalActionCall(name: "load", arguments: [try GroupJudge.Machine._nativeFormalValue1(___binder_4_1_3_0_4_0_1_0_s0_0), try GroupJudge.Machine._nativeFormalValue3(___binder_4_1_3_0_4_0_1_1_s0_1)])
+            case .judge(group: let _group_5):
+                return FormalActionCall(name: "judge", arguments: [try GroupJudge.Machine._nativeFormalValue16(_group_5)])
             }
         }
         /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
@@ -540,6 +532,8 @@ struct GroupJudge {
         @_documentation(visibility: internal)
         public static func _systemFormalLabels(for action: Action) -> [SwiftTLA.TLAValue.StringLiteralType] {
             switch action {
+            case .load:
+                ["__binder_4_1_3_0_4_0_1_0_s0", "__binder_4_1_3_0_4_0_1_1_s0"]
             case .judge:
                 ["group"]
             }
@@ -560,19 +554,33 @@ struct GroupJudge {
         }
         private func _loadedModel() -> SwiftTLA._AuthoredLoad<GroupJudge> {
             SwiftTLA._authoredLoad {
-                try Self._authoredModel(_execution, configuration: configuration)
+                try Self._authoredModel(_execution)
+            }
+        }
+        /// Whether `action` takes a value only the model's holder sends: refused when sent from outside a holder.
+        @_documentation(visibility: internal)
+        public static func _sentByHolder(_ action: Action) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            switch action {
+            case .load:
+                return true
+            case .judge:
+                return true
             }
         }
         private func _visitSuccessors(for action: Action, model _loaded: SwiftTLA._AuthoredLoad<GroupJudge>, checking context: inout CheckingContext<CheckingRegisters>?,
+                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
+                throw $0
+            },
                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
             switch action {
-                case .judge(group: let _group_7):
-            let _model = try _loaded.get()
-            guard _model._swiftTLADomain_judge_0(contains: _group_7) else {
-                SwiftTLA._noteRefusal("group is not one of its @In values")
-                return []
-            }
-            return try Self._visitSuccessors0(from: _execution, _group_7: _group_7, configuration: configuration, model: _loaded, checking: &context, visit)
+                case .load(graph: let ___binder_4_1_3_0_4_0_1_0_s0_0, fairness: let ___binder_4_1_3_0_4_0_1_1_s0_1):
+
+            return try Self._visitSuccessors0(from: _execution, ___binder_4_1_3_0_4_0_1_0_s0_0: ___binder_4_1_3_0_4_0_1_0_s0_0, ___binder_4_1_3_0_4_0_1_1_s0_1: ___binder_4_1_3_0_4_0_1_1_s0_1, model: _loaded, checking: &context,
+                onAlternativeFailure: onAlternativeFailure, visit)
+            case .judge(group: let _group_5):
+
+                return try Self._visitSuccessors1(from: _execution, _group_5: _group_5, model: _loaded, checking: &context,
+                    onAlternativeFailure: onAlternativeFailure, visit)
             }
         }
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -581,14 +589,12 @@ struct GroupJudge {
         /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
         @_documentation(visibility: internal)
         public static func _admits(_ _input: Action, on _model: GroupJudge) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            if case .judge(group: let _group_7) = _input {
-                return _model._swiftTLADomain_judge_0(contains: _group_7)
-            }
+
             return true
         }
         public func successors(for action: Action) throws -> [Self] {
             try SwiftTLA._nativeMap(_successors(for: action)) { execution in
-                return Self(execution: execution, configuration: configuration)
+                return Self(execution: execution)
             }
         }
         public func successor(for action: Action, matching target: Snapshot) throws -> Self? {
@@ -597,7 +603,7 @@ struct GroupJudge {
             do {
                 let failures = try _visitSuccessors(for: action, model: _loadedModel(), checking: &context) { execution in
                     if SwiftTLA._nativeEqual(execution, target) {
-                        match = Self(execution: execution, configuration: configuration)
+                        match = Self(execution: execution)
                         throw _StopSuccessorTraversal()
                     }
                 }
@@ -609,18 +615,26 @@ struct GroupJudge {
             }
             return nil
         }
-        private func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<GroupJudge>, _ visit: (Action) throws -> Void) throws {
-            let _model = try _loaded.get()
+        fileprivate static func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<GroupJudge>, _ visit: (Action) throws -> Void) throws {
+
             do {
-                for _group_7 in _model._swiftTLADomain_judge_0() {
-                    try visit(.judge(group: _group_7))
+                for ___binder_4_1_3_0_4_0_1_0_s0_0 in ([] as [StateGraph]) {
+                    for ___binder_4_1_3_0_4_0_1_1_s0_1 in ([] as [Fairness]) {
+                        try visit(.load(graph: ___binder_4_1_3_0_4_0_1_0_s0_0, fairness: ___binder_4_1_3_0_4_0_1_1_s0_1))
+                    }
+                }
+            }
+
+            do {
+                for _group_5 in ([] as [Set<SwiftTLA.TLAValue.IntegerLiteralType>]) {
+                    try visit(.judge(group: _group_5))
                 }
             }
 
         }
         public func actionCandidates() throws -> [Action] {
             var result: [Action] = []
-            try _visitActionCandidates(model: _loadedModel()) {
+            try Self._visitActionCandidates(model: _loadedModel()) {
                 SwiftTLA._appendNativeOutcome(&result, $0)
             }
             return result
@@ -636,25 +650,41 @@ struct GroupJudge {
         }
         private func _visitSuccessors(checking context: inout CheckingContext<CheckingRegisters>?,
                                       _ visit: (Action, Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try _visitSuccessors(checking: &context, visit, onEvaluationFailure: { action, reason in
+            try _visitSuccessors(checking: &context, visit, streamFailures: false, onEvaluationFailure: { action, reason in
                 throw MachineActionEvaluationFailure(action: action, reason: reason)
             })
         }
         private func _visitSuccessors(checking context: inout CheckingContext<CheckingRegisters>?,
                                       _ visit: (Action, Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType,
-                                      onEvaluationFailure: (Action, NativeMachineEvaluationError) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                                      streamFailures: SwiftTLA.TLAValue.BooleanLiteralType = true,
+                                      onEvaluationFailure: (Action, NativeMachineEvaluationError) throws -> SwiftTLA.TLAValue.BooleanLiteralType)
+            throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             var found = false
             let _loaded = _loadedModel()
             do {
                 func _visitAction(_ action: Action) throws {
 
                     var callbackFailed = false
+                    func _alternativeFailed(_ reason: NativeMachineEvaluationError) throws {
+                        // Arrival probes need the action's recorded history before they throw.
+                        guard streamFailures else {
+                            throw reason
+                        }
+                        do {
+                            if try !onEvaluationFailure(action, reason) {
+                                throw _StopSuccessorTraversal()
+                            }
+                        } catch {
+                            callbackFailed = true
+                            throw error
+                        }
+                    }
                     var failures: [NativeMachineEvaluationError] = []
                     do {
-                        failures = try _visitSuccessors(for: action, model: _loaded, checking: &context) { execution in
+                        failures = try _visitSuccessors(for: action, model: _loaded, checking: &context, onAlternativeFailure: _alternativeFailed) { execution in
                             found = true
                             do {
-                                if try !visit(action, Self(execution: execution, configuration: configuration)) {
+                                if try !visit(action, Self(execution: execution)) {
                                     throw _StopSuccessorTraversal()
                                 }
                             } catch {
@@ -674,7 +704,7 @@ struct GroupJudge {
                         }
                     }
                 }
-                try _visitActionCandidates(model: _loaded, _visitAction)
+                try Self._visitActionCandidates(model: _loaded, _visitAction)
             } catch is _StopSuccessorTraversal {
             }
             return found
@@ -743,10 +773,10 @@ struct GroupJudge {
             }
         }
         public func describeEffects(arrivingAt snapshot: Snapshot) throws -> [SwiftTLA.TLAValue.StringLiteralType] {
-            try snapshot._value__swiftTLA_effects_0.map(OutputRequests.describe)
+            try snapshot._value__swiftTLA_effects_2.map(OutputRequests.describe)
         }
         private static func _effectObservations(in snapshot: Snapshot) -> [SwiftTLA.TransitionEffectObservation] {
-            snapshot._value__swiftTLA_effects_0
+            snapshot._value__swiftTLA_effects_2
         }
         public typealias Expect = SwiftTLA.PublicActionExpectation<State, Action>
         public static var checksDeadlock: SwiftTLA.TLAValue.BooleanLiteralType {
@@ -785,7 +815,7 @@ struct GroupJudge {
             }
         }
         public static func _moves(from before: Snapshot, to after: Snapshot) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            before != after && (before.state != after.state || !after._value__swiftTLA_effects_0.isEmpty)
+            before != after && (before.state != after.state || !after._value__swiftTLA_effects_2.isEmpty)
         }
         public func assumptionsHold() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             true
@@ -793,13 +823,14 @@ struct GroupJudge {
         public static var refinementProperties: [Property] {
             []
         }
-        public func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property> = Set(Property.allCases)) throws -> [Property: RefinementFailure<Snapshot, Action>] {
-            return [:]
+        public func _visitRefinements(checking: Set<Property> = Set(Property.allCases), _ visitor: some SwiftTLA._RefinementVisitor<Self>) throws {
+
         }
         public typealias Actor = SwiftTLA.MachineActor<Self>
         @_documentation(visibility: internal)
         public enum _ControlLocation: SwiftTLA.TLAValue.IntegerLiteralType, Hashable, Sendable {
             case location0 = 0
+            case location1 = 1
         }
         enum NativeUnion0: Hashable, Sendable {
             case alternative1(Record_retry)
@@ -842,26 +873,35 @@ struct GroupJudge {
         public typealias SystemEffects = OutputRequests
         @_documentation(visibility: internal)
         public static var _inputNames: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.TLAValue.StringLiteralType] {
-            ["judge": "judge"]
+            ["judge": "judge", "load": "load"]
         }
         @_documentation(visibility: internal)
         public typealias _OwnedState = State
         @_documentation(visibility: internal)
         public static func _ownedState(_ _model: SystemModel) -> State {
-            State()
+            State(graph: _model.graph, fairness: _model.fairness)
         }
-
+        fileprivate static func _ownedModel(_ state: State) -> SystemModel {
+            SwiftTLA._buildAuthoredModel {
+                SystemModel(_swiftTLALoading: state)
+            }
+        }
         @_documentation(visibility: internal)
         public func _reductionConfiguration() throws -> SwiftTLA.TLAStateProjection? {
-            try configuration.formalParameters()
+            try SwiftTLA.TLAStateProjection(validating: [])
         }
         @_documentation(visibility: internal)
         public func _restoringReductionState(_ _saved: SwiftTLA.TLAStateProjection) throws -> Self? {
-            guard _saved.entries.count == 1 else {
+            guard _saved.entries.count == 3 else {
                 return nil
             }
-
-            let _result = Self(execution: Snapshot(state: State(), _value__swiftTLA_effects_0: []), configuration: configuration)
+            guard let _field0 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), matching: _execution.state.graph) else {
+                return nil
+            }
+            guard let _field1 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), matching: _execution.state.fairness) else {
+                return nil
+            }
+            let _result = Self(execution: Snapshot(state: State(graph: _field0, fairness: _field1), _value__swiftTLA_effects_2: []))
             guard try _result.formalProjection(of: _result.snapshot) == _saved else {
                 return nil
             }
@@ -876,8 +916,17 @@ struct GroupJudge {
         public struct SystemActions: Sendable {
             public init() {
             }
-            public var judge: _SystemCall_judge<Action> {
+            public var load: _SystemCall_load<Action> {
             .init(_lift: SwiftTLA.SystemLift(matching: {
+                        if case .load = $0 {
+                            true
+                        } else {
+                            false
+                        }
+                    }))
+            }
+            public var judge: _SystemCall_judge<Action> {
+                .init(_lift: SwiftTLA.SystemLift(matching: {
                         if case .judge = $0 {
                             true
                         } else {
@@ -888,8 +937,22 @@ struct GroupJudge {
             public subscript(dynamicMember _: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.SystemNoAction {
                 SwiftTLA.SystemNoAction()
             }
+            public static var load: Self {
+                Self()
+            }
             public static var judge: Self {
                 Self()
+            }
+        }
+        /// `load` with its arguments, as the action of a model that holds this one.
+        public struct _SystemCall_load<Result>: SwiftTLA.SystemActionCall {
+            public let _lift: SwiftTLA.SystemLift<Action, Result>
+            public func callAsFunction(graph _a0: StateGraph, fairness _a1: Fairness) -> Result {
+                _lift.wrap(Action.load(graph: _a0, fairness: _a1))
+            }
+            public func _lifted<Outer>(_ wrap: @escaping @Sendable (Result) -> Outer,
+                                       _ unwrap: @escaping @Sendable (Outer) -> Result?) -> _SystemCall_load<Outer> {
+                .init(_lift: _lift.lifted(wrap, unwrap))
             }
         }
         /// `judge` with its arguments, as the action of a model that holds this one.
@@ -905,18 +968,18 @@ struct GroupJudge {
         }
         @_documentation(visibility: internal)
         public func _systemStep() throws -> (member: Self, requests: [SwiftTLA.TransitionEffectObservation]) {
-            (Self(execution: Snapshot(state: _execution.state, _value__swiftTLA_effects_0: []), configuration: configuration), Self._effectObservations(in: _execution))
+            (Self(execution: Snapshot(state: _execution.state, _value__swiftTLA_effects_2: [])), Self._effectObservations(in: _execution))
         }
 
 
 
         @_documentation(visibility: internal)
         public func _systemModel() throws -> GroupJudge {
-            try Self._authoredModel(_execution, configuration: configuration)
+            try Self._authoredModel(_execution)
         }
         @_documentation(visibility: internal)
         public func _systemStored(_ _model: GroupJudge) throws -> Self {
-            Self(execution: Snapshot(state: State(), _value__swiftTLA_effects_0: []), configuration: configuration)
+            Self(execution: Snapshot(state: State(graph: _model.graph, fairness: _model.fairness), _value__swiftTLA_effects_2: []))
         }
         @_documentation(visibility: internal)
         public mutating func _liveRunOnModel(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
@@ -933,7 +996,7 @@ struct GroupJudge {
                 }, deliver: _deliver)
         }
         private static func _heldUnmoved(_ _model: GroupJudge) -> Self {
-            Self(execution: Snapshot(state: State(), _value__swiftTLA_effects_0: _model._swiftTLAArriving ?? []), configuration: Configuration(nodeCount: _model.`nodeCount`, offsets: _model.`offsets`, targets: _model.`targets`, conditionCount: _model.`conditionCount`, strong: _model.`strong`, takes: _model.`takes`, enabled: _model.`enabled`))
+            Self(execution: Snapshot(state: State(graph: _model.graph, fairness: _model.fairness), _value__swiftTLA_effects_2: _model._swiftTLAArriving ?? []))
         }
         @_documentation(visibility: internal)
         public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
@@ -941,7 +1004,7 @@ struct GroupJudge {
         }
         @_documentation(visibility: internal)
         public static func _heldMachine(_ _model: GroupJudge) -> Self {
-            Self(execution: Snapshot(state: State(), _value__swiftTLA_effects_0: SwiftTLA._heldOutputs(_model._swiftTLAOutputs)), configuration: Configuration(nodeCount: _model.`nodeCount`, offsets: _model.`offsets`, targets: _model.`targets`, conditionCount: _model.`conditionCount`, strong: _model.`strong`, takes: _model.`takes`, enabled: _model.`enabled`))
+            Self(execution: Snapshot(state: State(graph: _model.graph, fairness: _model.fairness), _value__swiftTLA_effects_2: SwiftTLA._heldOutputs(_model._swiftTLAOutputs)))
         }
         @_documentation(visibility: internal)
         public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout GroupJudge)
@@ -950,15 +1013,19 @@ struct GroupJudge {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout GroupJudge) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            guard _admits(_input, on: _model) else {
+                return false
+            }
             let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
+                if case .load(let _0, let _1) = _input {
+                try SwiftTLA._authoredStep(_model.`load`(graph: _0, fairness: _1))
+                return true
+            }
             if case .judge(let _0) = _input {
-                guard _admits(_input, on: _model) else {
-                    return false
-                }
                 try SwiftTLA._authoredStep(_model.`judge`(_0))
                 return true
             }
-            return nil
+                return nil
             }
             if let _ran {
                 return _ran
@@ -1004,17 +1071,181 @@ struct GroupJudge {
             _model._swiftTLARequester = _requester
             return _model
         }
+        static let _domain_judge_0: [Set<SwiftTLA.TLAValue.IntegerLiteralType>] = SwiftTLA._authoredDomain([] as [Set<SwiftTLA.TLAValue.IntegerLiteralType>])
+        static let _domain_load_0: [StateGraph] = SwiftTLA._authoredDomain([] as [StateGraph])
+        static let _domain_load_1: [Fairness] = SwiftTLA._authoredDomain([] as [Fairness])
         private static func _nativeFormalValue0(_ value: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
             return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
                     SwiftTLA._nativeFormalInt(element)
                 })
         }
-        private static func _nativeFormalValue1(_ value: [SwiftTLA.TLAValue.BooleanLiteralType]) throws -> SwiftTLA.TLAValue {
+        private static func _nativeFormalValue1(_ value: StateGraph) throws -> SwiftTLA.TLAValue {
+            return SwiftTLA.TLAValue.record(TLARecord([.init("count", SwiftTLA._nativeFormalInt(value.`count`)), .init("offsets", try GroupJudge.Machine._nativeFormalValue0(value.`offsets`)), .init("targets", try GroupJudge.Machine._nativeFormalValue0(value.`targets`)), .init("initial", try GroupJudge.Machine._nativeFormalValue0(value.`initial`))]))
+        }
+        private static func _nativeFormalValue2(_ value: [SwiftTLA.TLAValue.BooleanLiteralType]) throws -> SwiftTLA.TLAValue {
             return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
                     SwiftTLA.TLAValue.bool(element)
                 })
         }
-        private static func _nativeFormalValue2(_ value: Set<SwiftTLA.TLAValue.IntegerLiteralType>) throws -> SwiftTLA.TLAValue {
+        private static func _nativeFormalValue3(_ value: Fairness) throws -> SwiftTLA.TLAValue {
+            return SwiftTLA.TLAValue.record(TLARecord([.init("strong", try GroupJudge.Machine._nativeFormalValue2(value.`strong`)), .init("takes", try GroupJudge.Machine._nativeFormalValue2(value.`takes`)), .init("enabled", try GroupJudge.Machine._nativeFormalValue2(value.`enabled`))]))
+        }
+        private static let _nativeFormalRecord4: SwiftTLA._NativeProjectionRecord = SwiftTLA._NativeProjectionRecord(["strong", "takes", "enabled"])
+        private static func _nativeFormalVisit5<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.BooleanLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
+            try out.boolean(value)
+        }
+        private static func _nativeFormalVisit6<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: [SwiftTLA.TLAValue.BooleanLiteralType], _ out: inout __SwiftTLAProjectionSink) throws {
+            try out.sequence(value, GroupJudge.Machine._nativeFormalVisit5)
+        }
+        private static func _nativeFormalVisit7<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: Fairness, _ out: inout __SwiftTLAProjectionSink) throws {
+            try out.record(GroupJudge.Machine._nativeFormalRecord4) { ordinal, child in
+                switch ordinal {
+                case 0:
+                    try GroupJudge.Machine._nativeFormalVisit6(value.`strong`, &child)
+                case 1:
+                    try GroupJudge.Machine._nativeFormalVisit6(value.`takes`, &child)
+                case 2:
+                    try GroupJudge.Machine._nativeFormalVisit6(value.`enabled`, &child)
+                default:
+                    throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "record field ordinal")
+                }
+            }
+        }
+        private static let _nativeFormalRecord8: SwiftTLA._NativeProjectionRecord = SwiftTLA._NativeProjectionRecord(["count", "offsets", "targets", "initial"])
+        private static func _nativeFormalVisit9<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.IntegerLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
+            try out.integer(value)
+        }
+        private static func _nativeFormalVisit10<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: [SwiftTLA.TLAValue.IntegerLiteralType], _ out: inout __SwiftTLAProjectionSink) throws {
+            try out.sequence(value, GroupJudge.Machine._nativeFormalVisit9)
+        }
+        private static func _nativeFormalVisit11<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: StateGraph, _ out: inout __SwiftTLAProjectionSink) throws {
+            try out.record(GroupJudge.Machine._nativeFormalRecord8) { ordinal, child in
+                switch ordinal {
+                case 0:
+                    try GroupJudge.Machine._nativeFormalVisit9(value.`count`, &child)
+                case 1:
+                    try GroupJudge.Machine._nativeFormalVisit10(value.`offsets`, &child)
+                case 2:
+                    try GroupJudge.Machine._nativeFormalVisit10(value.`targets`, &child)
+                case 3:
+                    try GroupJudge.Machine._nativeFormalVisit10(value.`initial`, &child)
+                default:
+                    throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "record field ordinal")
+                }
+            }
+        }
+        private static func _nativePrecedes0(_ lhs: [SwiftTLA.TLAValue.IntegerLiteralType], _ rhs: [SwiftTLA.TLAValue.IntegerLiteralType]) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            ({ (lhs: [SwiftTLA.TLAValue.IntegerLiteralType], rhs: [SwiftTLA.TLAValue.IntegerLiteralType]) -> SwiftTLA.TLAValue.BooleanLiteralType in
+                    for (a, b) in zip(lhs, rhs) {
+                        do {
+                            let precedes = { (lhs: SwiftTLA.TLAValue.IntegerLiteralType, rhs: SwiftTLA.TLAValue.IntegerLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType in
+                                return SwiftTLA._nativeLess(lhs, rhs)
+                            };
+                            if precedes(a, b) {
+                                return true
+                            };
+                            if precedes(b, a) {
+                                return false
+                            }
+                        }
+                    };
+                    return lhs.count < rhs.count
+                })(lhs, rhs)
+        }
+        private static func _nativePrecedes1(_ lhs: StateGraph, _ rhs: StateGraph) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            ({ (lhs: StateGraph, rhs: StateGraph) -> SwiftTLA.TLAValue.BooleanLiteralType in
+                    do {
+                        let precedes = { (lhs: SwiftTLA.TLAValue.IntegerLiteralType, rhs: SwiftTLA.TLAValue.IntegerLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType in
+                            return SwiftTLA._nativeLess(lhs, rhs)
+                        };
+                        if precedes(lhs.`count`, rhs.`count`) {
+                            return true
+                        };
+                        if precedes(rhs.`count`, lhs.`count`) {
+                            return false
+                        }
+                    }
+                    do {
+                        let precedes = GroupJudge.Machine._nativePrecedes0;
+                        if precedes(lhs.`initial`, rhs.`initial`) {
+                            return true
+                        };
+                        if precedes(rhs.`initial`, lhs.`initial`) {
+                            return false
+                        }
+                    }
+                    do {
+                        let precedes = GroupJudge.Machine._nativePrecedes0;
+                        if precedes(lhs.`offsets`, rhs.`offsets`) {
+                            return true
+                        };
+                        if precedes(rhs.`offsets`, lhs.`offsets`) {
+                            return false
+                        }
+                    }
+                    do {
+                        let precedes = GroupJudge.Machine._nativePrecedes0;
+                        if precedes(lhs.`targets`, rhs.`targets`) {
+                            return true
+                        };
+                        if precedes(rhs.`targets`, lhs.`targets`) {
+                            return false
+                        }
+                    }
+                    return false
+                })(lhs, rhs)
+        }
+        private static func _nativePrecedes2(_ lhs: [SwiftTLA.TLAValue.BooleanLiteralType], _ rhs: [SwiftTLA.TLAValue.BooleanLiteralType]) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            ({ (lhs: [SwiftTLA.TLAValue.BooleanLiteralType], rhs: [SwiftTLA.TLAValue.BooleanLiteralType]) -> SwiftTLA.TLAValue.BooleanLiteralType in
+                    for (a, b) in zip(lhs, rhs) {
+                        do {
+                            let precedes = { (lhs: SwiftTLA.TLAValue.BooleanLiteralType, rhs: SwiftTLA.TLAValue.BooleanLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType in
+                                return !lhs && rhs
+                            };
+                            if precedes(a, b) {
+                                return true
+                            };
+                            if precedes(b, a) {
+                                return false
+                            }
+                        }
+                    };
+                    return lhs.count < rhs.count
+                })(lhs, rhs)
+        }
+        private static func _nativePrecedes3(_ lhs: Fairness, _ rhs: Fairness) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            ({ (lhs: Fairness, rhs: Fairness) -> SwiftTLA.TLAValue.BooleanLiteralType in
+                    do {
+                        let precedes = GroupJudge.Machine._nativePrecedes2;
+                        if precedes(lhs.`enabled`, rhs.`enabled`) {
+                            return true
+                        };
+                        if precedes(rhs.`enabled`, lhs.`enabled`) {
+                            return false
+                        }
+                    }
+                    do {
+                        let precedes = GroupJudge.Machine._nativePrecedes2;
+                        if precedes(lhs.`strong`, rhs.`strong`) {
+                            return true
+                        };
+                        if precedes(rhs.`strong`, lhs.`strong`) {
+                            return false
+                        }
+                    }
+                    do {
+                        let precedes = GroupJudge.Machine._nativePrecedes2;
+                        if precedes(lhs.`takes`, rhs.`takes`) {
+                            return true
+                        };
+                        if precedes(rhs.`takes`, lhs.`takes`) {
+                            return false
+                        }
+                    }
+                    return false
+                })(lhs, rhs)
+        }
+        private static func _nativeFormalValue16(_ value: Set<SwiftTLA.TLAValue.IntegerLiteralType>) throws -> SwiftTLA.TLAValue {
             return try SwiftTLA.TLAStateProjection.losslessSet(value) { (element) throws -> SwiftTLA.TLAValue in
                 SwiftTLA._nativeFormalInt(element)
             }
@@ -1022,6 +1253,10 @@ struct GroupJudge {
     }
 
     public typealias Effects = OutputRequests.Declaration
+
+    public static var _swiftTLAMostOutputs_load: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
 
     public static var _swiftTLAMostOutputs_judge: SwiftTLA.TLAValue.IntegerLiteralType {
         1
@@ -1060,6 +1295,9 @@ struct GroupJudge {
     }
 
     public static func _sends(_ _input: _Input) -> SwiftTLA.LinkSlots {
+        if case .`load` = _input {
+            return SwiftTLA.LinkSlots([0])
+        }
         if case .`judge` = _input {
             return SwiftTLA.LinkSlots([1])
         }
@@ -1072,6 +1310,8 @@ struct GroupJudge {
 
     public static func _mostSaid(byAction _name: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.TLAValue.IntegerLiteralType? {
         switch _name {
+        case "load":
+            0
         case "judge":
             1
         default:
@@ -1117,6 +1357,28 @@ struct GroupJudge {
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
     }
 
+    public func _visitLinkedInputs(_ _visit: (_Input) -> ()) throws {
+        try Machine._visitActionCandidates(model: .success(self)) { _candidate in
+        if Machine._isInput(_candidate) {
+            _visit(_candidate)
+        }
+        }
+    }
+
+    @_documentation(visibility: internal)
+    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
+        []
+    }
+
+    @_documentation(visibility: internal)
+    public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
+        true
+    }
+
+    public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
+        []
+    }
+
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
         _action
     }
@@ -1130,22 +1392,19 @@ struct GroupJudge {
     }
 
     static func _swiftTLAProject<_Source, _Result>(
-        _ _carry: @escaping (_Source) -> Machine.Snapshot._Carried, nodeCount _field0: (()) throws -> Int, offsets _field1: (()) throws -> [Int], targets _field2: (()) throws -> [Int], conditionCount _field3: (()) throws -> Int, strong _field4: (()) throws -> [Bool], takes _field5: (()) throws -> [Bool], enabled _field6: (()) throws -> [Bool],
+        _ _carry: @escaping (_Source) -> Machine.Snapshot._Carried, graph _field0: @escaping (_Source) throws -> StateGraph, fairness _field1: @escaping (_Source) throws -> Fairness,
         _ check: ([Machine], (_Source) throws -> Machine) throws -> _Result
     ) throws -> _Result {
-        let _configuration = try Configuration(nodeCount: _field0(()), offsets: _field1(()), targets: _field2(()), conditionCount: _field3(()), strong: _field4(()), takes: _field5(()), enabled: _field6(()))
-        return try check(Machine.initialMachines(configuration: _configuration)) { _snapshot in
-            let state = State()
-            return try Machine._machineForRefinement(state, carrying: _carry(_snapshot), configuration: _configuration)
+
+        return try check(Machine.initialMachines()) { _snapshot in
+            let state = try State(graph: _field0(_snapshot), fairness: _field1(_snapshot))
+            return try Machine._machineForRefinement(state, carrying: _carry(_snapshot))
         }
     }
 
-    private func _swiftTLADomain_judge_0() -> [Set<Int>] {
-        SwiftTLA._authoredDomain(self.everySet)
-    }
-
-    private func _swiftTLADomain_judge_0(contains _swiftTLAValue: Set<Int>) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        _swiftTLAValue.isSubset(of: 1 ..< nodeCount + 1)
+    @_documentation(visibility: internal)
+    public static var _swiftTLASentByHolder: SwiftTLA.TLAValue.StringLiteralType? {
+        "GroupJudge takes values only its holder sends (`load`'s `graph`, `load`'s `fairness` and `judge`'s `group`), so it is checked inside the model that holds it: check that model. To check GroupJudge alone, give each such parameter the values to try with `@In(...)`."
     }
 
     @_documentation(visibility: internal)
@@ -1156,7 +1415,7 @@ struct GroupJudge {
         #else
         let _build = "release"
         #endif
-        return ("231875c71239d2c153a7c7d99300395f20358b7e5700541b2d572fd5de12ea8a", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("d682b89b1bad0ce85e80d771404c2ac53ad57ecb5b37cc64ab3f3bea87554562", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1165,7 +1424,7 @@ struct GroupJudge {
         SwiftTLA.OwnedOutputGraph(
             model: "GroupJudge",
             outputs: ["fair", "retry", "unfair"],
-            actions: ["judge": .init(emits: ["fair", "retry", "unfair"], calls: [])],
+            actions: ["load": .init(emits: [], calls: []), "judge": .init(emits: ["fair", "retry", "unfair"], calls: [])],
             handlers: [],
             members: [:]
         )
@@ -1173,39 +1432,31 @@ struct GroupJudge {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("GroupJudge.swift:GroupJudge:d99c68fcb6bd4058")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("GroupJudge.swift:GroupJudge:6e8fc1e8d41dde71")
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
         let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
-        return records["GroupJudge.swift:GroupJudge:d99c68fcb6bd4058"]
+        return records["GroupJudge.swift:GroupJudge:6e8fc1e8d41dde71"]
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
-        ("GroupJudge", "d99c68fcb6bd4058")
+        ("GroupJudge", "6e8fc1e8d41dde71")
     }
 }
 
 extension GroupJudge.State: SwiftTLA._AuthoredModelState {
 }
 
-extension GroupJudge.Configuration: SwiftTLA.GeneratedModelConfiguration {
-}
-
 extension GroupJudge: SwiftTLA.ModelDefinition, SwiftTLA.SystemMemberModel {
 }
 
 extension GroupJudge {
-    init(_swiftTLALoading _swiftTLAState: State, configuration _swiftTLAConfiguration: Configuration) {
-        self.`nodeCount` = _swiftTLAConfiguration.`nodeCount`
-        self.`offsets` = _swiftTLAConfiguration.`offsets`
-        self.`targets` = _swiftTLAConfiguration.`targets`
-        self.`conditionCount` = _swiftTLAConfiguration.`conditionCount`
-        self.`strong` = _swiftTLAConfiguration.`strong`
-        self.`takes` = _swiftTLAConfiguration.`takes`
-        self.`enabled` = _swiftTLAConfiguration.`enabled`
+    init(_swiftTLALoading _swiftTLAState: State) {
+        self.`graph` = _swiftTLAState.`graph`
+        self.`fairness` = _swiftTLAState.`fairness`
     }
 }
 

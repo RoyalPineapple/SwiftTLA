@@ -10,7 +10,7 @@ extension SystemClaim {
         _ property: Spec.Property, name: String, swiftName: String, target: SystemMachine<Target>.Type,
         behavior: ModelBehavior, roles: [String: String], mapping: @escaping @Sendable (Spec.Model) throws -> Target.Model
     ) -> Self {
-        Self(property: property, name: name, kind: .refinement(swiftName: swiftName) { source, graph in
+        Self(property: property, name: name, kind: .refinement(swiftName: swiftName) { source, visitor in
             let configuration = try Target._refinementConfiguration(of: mapping(source._systemModel()))
             var bounds: [String: Int] = [:]
             for (role, _) in target._systemCopyRoles {
@@ -19,7 +19,7 @@ extension SystemClaim {
             let initial = try target.initialMachines(configuration: configuration, copies: bounds)
             guard let start = initial.first else { throw ExplorationError.noInitialStates }
             let layout = try SystemRefinementLayout<Spec, Target>(roles: roles)
-            return try graph._checkRefinement(property, initialMachines: initial, abstractBehavior: behavior) { snapshot in
+            try visitor.visit(property, initialMachines: initial, abstractBehavior: behavior) { snapshot in
                 let concrete = SystemMachine<Spec>(members: snapshot.members, queues: snapshot.queues,
                     configuration: snapshot.configuration)
                 let model = try mapping(concrete._systemModel())

@@ -349,14 +349,14 @@ package struct ExactExplorationVerdict {
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "applies")!, value: SwiftTLA.TLAValue.bool(state.applies)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "finished")!, value: SwiftTLA.TLAValue.bool(state.finished))])
         }
-        public static func _formalInteractions(_ interactions: [Expect]) throws -> [SwiftTLA.FormalPublicActionContract] {
-            try Expect._formalContracts(interactions, project: Self.__swifttlaInteractionProjection, call: Self._formalCall(for:))
+        public static func _interactionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
+            try Self.__swifttlaInteractionProjection(state)
         }
-        public static func _checkInteractions(_ interactions: [Expect], configuration: Configuration)
-            throws -> [SwiftTLA.PublicActionResult] {
-            Expect._checkAll(interactions) {
-                try Self.makeMachine($0, configuration: configuration)
-            }
+        public static func _interactionCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
+            try Self._formalCall(for: action)
+        }
+        public static func _interactionMachine(_ state: State, configuration: Configuration) throws -> Self {
+            try Self.makeMachine(state, configuration: configuration)
         }
         public struct CheckingRegisters: Sendable {
         }
@@ -373,7 +373,8 @@ package struct ExactExplorationVerdict {
         }
         public func visitValidationOutcomes(checking context: inout CheckingContext<CheckingRegisters>,
                                             _ visit: (Action, Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType,
-                                            onEvaluationFailure: (Action, NativeMachineEvaluationError) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                                                onEvaluationFailure: (Action, NativeMachineEvaluationError) throws -> SwiftTLA.TLAValue.BooleanLiteralType)
+            throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             var run: CheckingContext<CheckingRegisters>? = context
             defer {
                 context = run!
@@ -552,6 +553,9 @@ package struct ExactExplorationVerdict {
         }
         private static func _visitSuccessors0(from state: Snapshot, _reason_14: Limit, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<ExactExplorationVerdict>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
+                                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
+                throw $0
+            },
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
@@ -561,7 +565,7 @@ package struct ExactExplorationVerdict {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
 
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, onEvaluationFailure: onAlternativeFailure, {
                     try SwiftTLA._authoredStep($0.`assess`(reason: _reason_14))
                 }) { _next in
 
@@ -577,6 +581,9 @@ package struct ExactExplorationVerdict {
         }
         private static func _visitSuccessors1(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<ExactExplorationVerdict>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
+                                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
+                throw $0
+            },
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
@@ -586,7 +593,7 @@ package struct ExactExplorationVerdict {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
 
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, onEvaluationFailure: onAlternativeFailure, {
                     try SwiftTLA._authoredStep($0.`Terminating`())
                 }) { _next in
 
@@ -666,6 +673,9 @@ package struct ExactExplorationVerdict {
             }
         }
         private func _visitSuccessors(for action: Action, model _loaded: SwiftTLA._AuthoredLoad<ExactExplorationVerdict>, checking context: inout CheckingContext<CheckingRegisters>?,
+                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
+                throw $0
+            },
                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
             switch action {
                 case .assess(reason: let _reason_14):
@@ -673,10 +683,12 @@ package struct ExactExplorationVerdict {
             SwiftTLA._noteRefusal("reason is not one of its @In values")
             return []
             }
-            return try Self._visitSuccessors0(from: _execution, _reason_14: _reason_14, configuration: configuration, model: _loaded, checking: &context, visit)
+            return try Self._visitSuccessors0(from: _execution, _reason_14: _reason_14, configuration: configuration, model: _loaded, checking: &context,
+                onAlternativeFailure: onAlternativeFailure, visit)
             case .Terminating:
 
-                return try Self._visitSuccessors1(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
+                return try Self._visitSuccessors1(from: _execution, configuration: configuration, model: _loaded, checking: &context,
+                    onAlternativeFailure: onAlternativeFailure, visit)
             }
         }
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -713,7 +725,7 @@ package struct ExactExplorationVerdict {
             }
             return nil
         }
-        private func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<ExactExplorationVerdict>, _ visit: (Action) throws -> Void) throws {
+        fileprivate static func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<ExactExplorationVerdict>, _ visit: (Action) throws -> Void) throws {
 
             do {
                 for _reason_14 in Self._domain_assess_0 {
@@ -728,7 +740,7 @@ package struct ExactExplorationVerdict {
         }
         public func actionCandidates() throws -> [Action] {
             var result: [Action] = []
-            try _visitActionCandidates(model: _loadedModel()) {
+            try Self._visitActionCandidates(model: _loadedModel()) {
                 SwiftTLA._appendNativeOutcome(&result, $0)
             }
             return result
@@ -744,22 +756,38 @@ package struct ExactExplorationVerdict {
         }
         private func _visitSuccessors(checking context: inout CheckingContext<CheckingRegisters>?,
                                       _ visit: (Action, Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try _visitSuccessors(checking: &context, visit, onEvaluationFailure: { action, reason in
+            try _visitSuccessors(checking: &context, visit, streamFailures: false, onEvaluationFailure: { action, reason in
                 throw MachineActionEvaluationFailure(action: action, reason: reason)
             })
         }
         private func _visitSuccessors(checking context: inout CheckingContext<CheckingRegisters>?,
                                       _ visit: (Action, Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType,
-                                      onEvaluationFailure: (Action, NativeMachineEvaluationError) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                                      streamFailures: SwiftTLA.TLAValue.BooleanLiteralType = true,
+                                      onEvaluationFailure: (Action, NativeMachineEvaluationError) throws -> SwiftTLA.TLAValue.BooleanLiteralType)
+            throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             var found = false
             let _loaded = _loadedModel()
             do {
                 func _visitAction(_ action: Action) throws {
                     context?._prepareArrivalEvaluationAction()
                     var callbackFailed = false
+                    func _alternativeFailed(_ reason: NativeMachineEvaluationError) throws {
+                        // Arrival probes need the action's recorded history before they throw.
+                        guard streamFailures else {
+                            throw reason
+                        }
+                        do {
+                            if try !onEvaluationFailure(action, reason) {
+                                throw _StopSuccessorTraversal()
+                            }
+                        } catch {
+                            callbackFailed = true
+                            throw error
+                        }
+                    }
                     var failures: [NativeMachineEvaluationError] = []
                     do {
-                        failures = try _visitSuccessors(for: action, model: _loaded, checking: &context) { execution in
+                        failures = try _visitSuccessors(for: action, model: _loaded, checking: &context, onAlternativeFailure: _alternativeFailed) { execution in
                             found = true
                             do {
                                 if try !visit(action, Self(execution: execution, configuration: configuration)) {
@@ -784,7 +812,7 @@ package struct ExactExplorationVerdict {
                         }
                     }
                 }
-                try _visitActionCandidates(model: _loaded, _visitAction)
+                try Self._visitActionCandidates(model: _loaded, _visitAction)
             } catch is _StopSuccessorTraversal {
             }
             return found
@@ -922,8 +950,8 @@ package struct ExactExplorationVerdict {
         public static var refinementProperties: [Property] {
             []
         }
-        public func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property> = Set(Property.allCases)) throws -> [Property: RefinementFailure<Snapshot, Action>] {
-            return [:]
+        public func _visitRefinements(checking: Set<Property> = Set(Property.allCases), _ visitor: some SwiftTLA._RefinementVisitor<Self>) throws {
+
         }
         public func satisfies(_ invariant: Invariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
@@ -1058,11 +1086,11 @@ package struct ExactExplorationVerdict {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout ExactExplorationVerdict) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            guard _admits(_input, on: _model) else {
+                return false
+            }
             let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
-            if case .assess(let _0) = _input {
-                guard _admits(_input, on: _model) else {
-                    return false
-                }
+                if case .assess(let _0) = _input {
                 try SwiftTLA._authoredStep(_model.`assess`(reason: _0))
                 return true
             }
@@ -1070,7 +1098,7 @@ package struct ExactExplorationVerdict {
                 try SwiftTLA._authoredStep(_model.`Terminating`())
                 return true
             }
-            return nil
+                return nil
             }
             if let _ran {
                 return _ran
@@ -1337,6 +1365,30 @@ package struct ExactExplorationVerdict {
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
     }
 
+    public func _visitLinkedInputs(_ _visit: (_Input) -> ()) throws {
+        try Machine._visitActionCandidates(model: .success(self)) { _candidate in
+        if Machine._isInput(_candidate) {
+            _visit(_candidate)
+        }
+        }
+    }
+
+    @_documentation(visibility: internal)
+    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
+        [SwiftTLA._LinkedClaim("limitsDescribeEvidence", .invariant, holds: {
+                    $0.`limitsDescribeEvidence`
+                })]
+    }
+
+    @_documentation(visibility: internal)
+    public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
+        true
+    }
+
+    public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
+        [.next(strong: false)]
+    }
+
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
         _action
     }
@@ -1403,7 +1455,7 @@ package struct ExactExplorationVerdict {
         #else
         let _build = "release"
         #endif
-        return ("23b483c3341c87ba341ded0c432ad81d5c7e9a2fc4a39f4ec8561d5ddb4d78d7", _build, [])
+        return ("3fb2bf75c47e6a6d0097facccf2f735f14ba8a11eb4f104ff6a15aaefafcd66a", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

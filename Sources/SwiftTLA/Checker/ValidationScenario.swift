@@ -56,6 +56,7 @@ public struct ModelChecks<Property: Hashable & Sendable>: Equatable, Sendable {
     /// Also used by graph consumers that stream through all evaluation failures.
     package var capturesIdentityEvidence = false
     package var capturesCheckingContextAccess = false
+    package var serviceReplies: ServiceReplyEvidence?
     package private(set) var retainsOrderedActionFailureHistory = true
     package var boundaryTemporalProperties: Set<Property> = []
 
@@ -152,24 +153,89 @@ public enum AssumptionPrint<Value: Sendable>: Sendable {
 extension AssumptionPrint: Equatable where Value: Equatable {}
 
 /// The comparison fixtures for assumption-only modules observe the same values that
-/// TLC records. Their generated evaluator collects these events in AssumptionEvaluation.
+/// TLC records. While the author's assumptions run for a check, each call is collected in
+/// the AssumptionEvaluation; anywhere else it prints, as TLC's PrintT and Print do.
 @_spi(AssumptionComparison)
 public enum TLCComparison {
     public static func record<Value: TLAValueType>(_ value: Value) -> Bool {
-        Swift.print(value.tlaValue)
+        if let prints = AssumptionPrints.current {
+            prints.append(.value(value.tlaValue))
+        } else {
+            Swift.print(value.tlaValue)
+        }
         return true
     }
 
     public static func record<Value: TLAValueType, Result: TLAValueType>(_ value: Value, returning result: Result) -> Result {
-        Swift.print(value.tlaValue, result.tlaValue)
+        if let prints = AssumptionPrints.current {
+            prints.append(.returning(value.tlaValue, result.tlaValue))
+        } else {
+            Swift.print(value.tlaValue, result.tlaValue)
+        }
         return result
     }
+}
+
+/// The prints of the assumptions that are running now, in the order the author's code makes them.
+package final class AssumptionPrints: Sendable {
+    @TaskLocal static var current: AssumptionPrints?
+    /// Told the Swift name of each assumption before it runs: `#check` writes it where a crash report can read it.
+    @TaskLocal package static var willEvaluate: (@Sendable (String) -> Void)?
+
+    private let events = LinkLock<[AssumptionPrint<TLAValue>]>([])
+
+    func append(_ event: AssumptionPrint<TLAValue>) { events.withLock { $0.append(event) } }
+
+    var all: [AssumptionPrint<TLAValue>] { events.withLock { $0 } }
+}
+
+/// Runs the author's `@Assumption` getters in declaration order, as TLC takes the module's ASSUMEs, until one is false,
+/// and collects what they print. A Swift trap in a getter stops the process, as it does in the app: `#check` runs this
+/// in a child process and reports the trap as a crash in that assumption.
+@_documentation(visibility: internal)
+public func _authoredAssumptions(_ assumptions: [(name: String, holds: () -> Bool)]) -> AssumptionEvaluation {
+    let prints = AssumptionPrints()
+    var evaluated = 0
+    var satisfied = true
+    AssumptionPrints.$current.withValue(prints) {
+        for assumption in assumptions {
+            AssumptionPrints.willEvaluate?(assumption.name)
+            evaluated += 1
+            guard assumption.holds() else { satisfied = false; return }
+        }
+    }
+    var evaluation = AssumptionEvaluation(satisfied: satisfied, prints: prints.all)
+    evaluation.assumptionsEvaluated = evaluated
+    return evaluation
+}
+
+/// A setting of an assumption-only model, as the author's struct stores it: the same value when the generated
+/// configuration stores the author's type, else the author's type rebuilt from the formal one.
+@_documentation(visibility: internal)
+public func _assumedSetting<Value>(_ value: Value) -> Value { value }
+
+@_documentation(visibility: internal)
+public func _assumedSetting<Source: TLAValueType, Target: TLAValueType>(_ value: Source) throws -> Target {
+    try _nativeCheckedProjection(value)
+}
+
+/// A model with configuration and `@Assumption` claims but no state or steps. `#check` evaluates its assumptions with
+/// the author's own getters. The macro declares the conformance.
+public protocol AssumptionModel {
+    associatedtype Configuration: Sendable = EmptyModelConfiguration
+    @_documentation(visibility: internal)
+    static var _swiftTLAGateRecorded: Bool { get }
+    /// The Swift names of the model's `@Assumption` properties, in declaration order.
+    @_documentation(visibility: internal)
+    static var _assumptionNames: [String] { get }
 }
 
 /// The product result for a configured module with no state machine.
 public struct AssumptionEvaluation: Sendable {
     public let satisfied: Bool
     public let prints: [AssumptionPrint<TLAValue>]
+    /// How many of the model's assumptions ran, in declaration order: all of them, or up to the first that is false.
+    package var assumptionsEvaluated = 0
 
     public var evaluatedValues: [TLAValue] {
         prints.flatMap { event in
@@ -178,11 +244,6 @@ public struct AssumptionEvaluation: Sendable {
             case .returning(let value, let result): [value, result]
             }
         }
-    }
-
-    public init(satisfied: Bool, evaluatedValues: [TLAValue]) {
-        self.satisfied = satisfied
-        self.prints = evaluatedValues.map(AssumptionPrint.value)
     }
 
     public init(satisfied: Bool, prints: [AssumptionPrint<TLAValue>]) {

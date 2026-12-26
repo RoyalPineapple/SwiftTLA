@@ -482,14 +482,14 @@ package struct CandidateIndex {
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "position")!, value: SwiftTLA._nativeFormalInt(state.position)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "rebuilding")!, value: SwiftTLA._nativeFormalInt(state.rebuilding))])
         }
-        public static func _formalInteractions(_ interactions: [Expect]) throws -> [SwiftTLA.FormalPublicActionContract] {
-            try Expect._formalContracts(interactions, project: Self.__swifttlaInteractionProjection, call: Self._formalCall(for:))
+        public static func _interactionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
+            try Self.__swifttlaInteractionProjection(state)
         }
-        public static func _checkInteractions(_ interactions: [Expect], configuration: Configuration)
-            throws -> [SwiftTLA.PublicActionResult] {
-            Expect._checkAll(interactions) {
-                try Self.makeMachine($0, configuration: configuration)
-            }
+        public static func _interactionCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
+            try Self._formalCall(for: action)
+        }
+        public static func _interactionMachine(_ state: State, configuration: Configuration) throws -> Self {
+            try Self.makeMachine(state, configuration: configuration)
         }
         public struct CheckingRegisters: Sendable {
         }
@@ -506,7 +506,8 @@ package struct CandidateIndex {
         }
         public func visitValidationOutcomes(checking context: inout CheckingContext<CheckingRegisters>,
                                             _ visit: (Action, Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType,
-                                            onEvaluationFailure: (Action, NativeMachineEvaluationError) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                                                onEvaluationFailure: (Action, NativeMachineEvaluationError) throws -> SwiftTLA.TLAValue.BooleanLiteralType)
+            throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             var run: CheckingContext<CheckingRegisters>? = context
             defer {
                 context = run!
@@ -733,6 +734,9 @@ package struct CandidateIndex {
         }
         private static func _visitSuccessors0(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<CandidateIndex>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
+                                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
+                throw $0
+            },
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
@@ -742,7 +746,7 @@ package struct CandidateIndex {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
 
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, onEvaluationFailure: onAlternativeFailure, {
                     try SwiftTLA._authoredStep($0.`begin`())
                 }) { _next in
 
@@ -758,6 +762,9 @@ package struct CandidateIndex {
         }
         private static func _visitSuccessors1(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<CandidateIndex>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
+                                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
+                throw $0
+            },
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
@@ -767,7 +774,7 @@ package struct CandidateIndex {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
 
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, onEvaluationFailure: onAlternativeFailure, {
                     try SwiftTLA._authoredStep($0.`scan`())
                 }) { _next in
 
@@ -783,6 +790,9 @@ package struct CandidateIndex {
         }
         private static func _visitSuccessors2(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<CandidateIndex>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
+                                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
+                throw $0
+            },
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
@@ -792,7 +802,7 @@ package struct CandidateIndex {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
 
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, onEvaluationFailure: onAlternativeFailure, {
                     try SwiftTLA._authoredStep($0.`probe`())
                 }) { _next in
 
@@ -808,6 +818,9 @@ package struct CandidateIndex {
         }
         private static func _visitSuccessors3(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<CandidateIndex>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
+                                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
+                throw $0
+            },
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
@@ -817,7 +830,7 @@ package struct CandidateIndex {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
 
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, onEvaluationFailure: onAlternativeFailure, {
                     try SwiftTLA._authoredStep($0.`append`())
                 }) { _next in
 
@@ -833,6 +846,9 @@ package struct CandidateIndex {
         }
         private static func _visitSuccessors4(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<CandidateIndex>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
+                                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
+                throw $0
+            },
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
@@ -842,7 +858,7 @@ package struct CandidateIndex {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
 
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, onEvaluationFailure: onAlternativeFailure, {
                     try SwiftTLA._authoredStep($0.`rebuild`())
                 }) { _next in
 
@@ -858,6 +874,9 @@ package struct CandidateIndex {
         }
         private static func _visitSuccessors5(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<CandidateIndex>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
+                                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
+                throw $0
+            },
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
@@ -867,7 +886,7 @@ package struct CandidateIndex {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
 
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, onEvaluationFailure: onAlternativeFailure, {
                     try SwiftTLA._authoredStep($0.`place`())
                 }) { _next in
 
@@ -883,6 +902,9 @@ package struct CandidateIndex {
         }
         private static func _visitSuccessors6(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<CandidateIndex>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
+                                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
+                throw $0
+            },
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
@@ -892,7 +914,7 @@ package struct CandidateIndex {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
 
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, onEvaluationFailure: onAlternativeFailure, {
                     try SwiftTLA._authoredStep($0.`Terminating`())
                 }) { _next in
 
@@ -992,29 +1014,39 @@ package struct CandidateIndex {
             }
         }
         private func _visitSuccessors(for action: Action, model _loaded: SwiftTLA._AuthoredLoad<CandidateIndex>, checking context: inout CheckingContext<CheckingRegisters>?,
+                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
+                throw $0
+            },
                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
             switch action {
                 case .begin:
 
-            return try Self._visitSuccessors0(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
+            return try Self._visitSuccessors0(from: _execution, configuration: configuration, model: _loaded, checking: &context,
+                onAlternativeFailure: onAlternativeFailure, visit)
             case .scan:
 
-                return try Self._visitSuccessors1(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
+                return try Self._visitSuccessors1(from: _execution, configuration: configuration, model: _loaded, checking: &context,
+                    onAlternativeFailure: onAlternativeFailure, visit)
             case .probe:
 
-                return try Self._visitSuccessors2(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
+                return try Self._visitSuccessors2(from: _execution, configuration: configuration, model: _loaded, checking: &context,
+                    onAlternativeFailure: onAlternativeFailure, visit)
             case .append:
 
-                return try Self._visitSuccessors3(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
+                return try Self._visitSuccessors3(from: _execution, configuration: configuration, model: _loaded, checking: &context,
+                    onAlternativeFailure: onAlternativeFailure, visit)
             case .rebuild:
 
-                return try Self._visitSuccessors4(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
+                return try Self._visitSuccessors4(from: _execution, configuration: configuration, model: _loaded, checking: &context,
+                    onAlternativeFailure: onAlternativeFailure, visit)
             case .place:
 
-                return try Self._visitSuccessors5(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
+                return try Self._visitSuccessors5(from: _execution, configuration: configuration, model: _loaded, checking: &context,
+                    onAlternativeFailure: onAlternativeFailure, visit)
             case .Terminating:
 
-                return try Self._visitSuccessors6(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
+                return try Self._visitSuccessors6(from: _execution, configuration: configuration, model: _loaded, checking: &context,
+                    onAlternativeFailure: onAlternativeFailure, visit)
             }
         }
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1049,7 +1081,7 @@ package struct CandidateIndex {
             }
             return nil
         }
-        private func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<CandidateIndex>, _ visit: (Action) throws -> Void) throws {
+        fileprivate static func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<CandidateIndex>, _ visit: (Action) throws -> Void) throws {
 
             do {
                 try visit(.begin)
@@ -1082,7 +1114,7 @@ package struct CandidateIndex {
         }
         public func actionCandidates() throws -> [Action] {
             var result: [Action] = []
-            try _visitActionCandidates(model: _loadedModel()) {
+            try Self._visitActionCandidates(model: _loadedModel()) {
                 SwiftTLA._appendNativeOutcome(&result, $0)
             }
             return result
@@ -1098,22 +1130,38 @@ package struct CandidateIndex {
         }
         private func _visitSuccessors(checking context: inout CheckingContext<CheckingRegisters>?,
                                       _ visit: (Action, Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try _visitSuccessors(checking: &context, visit, onEvaluationFailure: { action, reason in
+            try _visitSuccessors(checking: &context, visit, streamFailures: false, onEvaluationFailure: { action, reason in
                 throw MachineActionEvaluationFailure(action: action, reason: reason)
             })
         }
         private func _visitSuccessors(checking context: inout CheckingContext<CheckingRegisters>?,
                                       _ visit: (Action, Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType,
-                                      onEvaluationFailure: (Action, NativeMachineEvaluationError) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                                      streamFailures: SwiftTLA.TLAValue.BooleanLiteralType = true,
+                                      onEvaluationFailure: (Action, NativeMachineEvaluationError) throws -> SwiftTLA.TLAValue.BooleanLiteralType)
+            throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             var found = false
             let _loaded = _loadedModel()
             do {
                 func _visitAction(_ action: Action) throws {
                     context?._prepareArrivalEvaluationAction()
                     var callbackFailed = false
+                    func _alternativeFailed(_ reason: NativeMachineEvaluationError) throws {
+                        // Arrival probes need the action's recorded history before they throw.
+                        guard streamFailures else {
+                            throw reason
+                        }
+                        do {
+                            if try !onEvaluationFailure(action, reason) {
+                                throw _StopSuccessorTraversal()
+                            }
+                        } catch {
+                            callbackFailed = true
+                            throw error
+                        }
+                    }
                     var failures: [NativeMachineEvaluationError] = []
                     do {
-                        failures = try _visitSuccessors(for: action, model: _loaded, checking: &context) { execution in
+                        failures = try _visitSuccessors(for: action, model: _loaded, checking: &context, onAlternativeFailure: _alternativeFailed) { execution in
                             found = true
                             do {
                                 if try !visit(action, Self(execution: execution, configuration: configuration)) {
@@ -1138,7 +1186,7 @@ package struct CandidateIndex {
                         }
                     }
                 }
-                try _visitActionCandidates(model: _loaded, _visitAction)
+                try Self._visitActionCandidates(model: _loaded, _visitAction)
             } catch is _StopSuccessorTraversal {
             }
             return found
@@ -1340,8 +1388,8 @@ package struct CandidateIndex {
         public static var refinementProperties: [Property] {
             []
         }
-        public func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property> = Set(Property.allCases)) throws -> [Property: RefinementFailure<Snapshot, Action>] {
-            return [:]
+        public func _visitRefinements(checking: Set<Property> = Set(Property.allCases), _ visitor: some SwiftTLA._RefinementVisitor<Self>) throws {
+
         }
         public func satisfies(_ invariant: Invariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
@@ -1491,8 +1539,11 @@ package struct CandidateIndex {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout CandidateIndex) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            guard _admits(_input, on: _model) else {
+                return false
+            }
             let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
-            if case .begin = _input {
+                if case .begin = _input {
                 try SwiftTLA._authoredStep(_model.`begin`())
                 return true
             }
@@ -1520,7 +1571,7 @@ package struct CandidateIndex {
                 try SwiftTLA._authoredStep(_model.`Terminating`())
                 return true
             }
-            return nil
+                return nil
             }
             if let _ran {
                 return _ran
@@ -1859,6 +1910,51 @@ package struct CandidateIndex {
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
     }
 
+    public func _visitLinkedInputs(_ _visit: (_Input) -> ()) throws {
+        try Machine._visitActionCandidates(model: .success(self)) { _candidate in
+        if Machine._isInput(_candidate) {
+            _visit(_candidate)
+        }
+        }
+    }
+
+    @_documentation(visibility: internal)
+    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
+        [SwiftTLA._LinkedClaim("validConfiguration", .assumption, holds: {
+                    $0.`validConfiguration`
+                }),
+            SwiftTLA._LinkedClaim("representativesAreUnique", .invariant, holds: {
+                    $0.`representativesAreUnique`
+                }),
+            SwiftTLA._LinkedClaim("representativesBelongToConsideredPrefix", .invariant, holds: {
+                    $0.`representativesBelongToConsideredPrefix`
+                }),
+            SwiftTLA._LinkedClaim("everyConsideredValueIsKept", .invariant, holds: {
+                    $0.`everyConsideredValueIsKept`
+                }),
+            SwiftTLA._LinkedClaim("completedIndexHasEveryValue", .invariant, holds: {
+                    $0.`completedIndexHasEveryValue`
+                }),
+            SwiftTLA._LinkedClaim("occupiedSlotsAreUnique", .invariant, holds: {
+                    $0.`occupiedSlotsAreUnique`
+                }),
+            SwiftTLA._LinkedClaim("completedTableHasRoomAndAllEntries", .invariant, holds: {
+                    $0.`completedTableHasRoomAndAllEntries`
+                }),
+            SwiftTLA._LinkedClaim("keptCandidatesHaveReachableSlots", .invariant, holds: {
+                    $0.`keptCandidatesHaveReachableSlots`
+                })]
+    }
+
+    @_documentation(visibility: internal)
+    public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
+        true
+    }
+
+    public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
+        [.next(strong: false)]
+    }
+
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
         _action
     }
@@ -1888,7 +1984,7 @@ package struct CandidateIndex {
         #else
         let _build = "release"
         #endif
-        return ("f32ae912261626bb4f370de294320588f15fff6a10b256e411fb04c80f5dce07", _build, [])
+        return ("b8e57a86cb6d0afe9b251f83eb343026056c40fe4c2d1efa49a25cafc0f033a8", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

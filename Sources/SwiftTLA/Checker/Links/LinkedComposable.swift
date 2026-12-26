@@ -31,10 +31,21 @@ public protocol _LinkedComposable: _LinkedModel {
     associatedtype _Output
     /// The model's input for an action its holder sends it.
     static func _linkedInput(_ action: _Action) -> _Input
+    /// The top model's outside inputs, in generated order, with each argument domain read at this value.
+    func _visitLinkedInputs(_ visit: (_Input) -> Void) throws
+    /// The claims the author marks on the model, in declaration order, each read from the model's value.
+    static var _linkedClaims: [_LinkedClaim<Self>] { get }
+    /// Whether every process of the model has finished: a state where nothing can run is stuck only if some process
+    /// has not.
+    var _finished: Bool { get }
     /// The output, if `said` is one of the model's own outputs, which go to its holder.
     static func _linkedOutput(_ said: _Said) -> _Output?
     /// An output in its holder's mailbox, as the export writes it.
     static func _linkedOutputFormal(_ output: _Output) -> TLAValue
+    /// The fairness conditions the author marks on the model, in a fixed order. Nil: the macro can't write them yet.
+    static var _linkedFairness: [_LinkedFairness<Self>]? { get }
+    /// The model's turns when it has the same turns in every state, as its holder numbers them; nil otherwise.
+    static var _fixedTurns: [_Turn]? { get }
     /// The input that gives the model's process, waiting at `address`, the answer `reply`. Nil for a model that
     /// awaits nothing.
     static func _linkedAnswered(_ reply: TransitionEffectObservation, to address: LinkedReturnAddress) -> _Input?
@@ -673,7 +684,8 @@ extension LinkedMember {
         turns = { stored in
             let model = value(stored)
             return model._turnList.map { turn in
-                LinkedTurn(name: Model._linkedName(turn), sends: Model._sends(turn), holdsActions: Model._holdsActions(turn)) {
+                LinkedTurn(name: Model._linkedName(turn), sends: Model._sends(turn), fairness: .turn(turn),
+                           holdsActions: Model._holdsActions(turn)) {
                     everyPick { () -> LinkedMember.Outcome? in
                         var model = model
                         let (sent, failure) = _firstFailedAssert { stepping(&model, { $0._take(turn) }) }
@@ -721,6 +733,16 @@ extension LinkedMember {
             }
         }
         sendsOfInput = sends
+        if let fairness = Model._linkedFairness {
+            fairnessOf = { step, member in
+                switch step {
+                case .turn(let turn as Model._Turn): _LinkedFairness.conditions(fairness, of: .turn(turn), member: member)
+                case .input(let message): _LinkedFairness.conditions(fairness, of: .input(input(message)), member: member)
+                case .whole: _LinkedFairness.whole(fairness, member: member)
+                default: preconditionFailure("A member's turn is of its own type.")
+                }
+            }
+        }
         formal = { value($0)._linkedFormal }
         inputFormal = { stored in
             if let answer = stored.base as? LinkedAnswer { return answer.formal }
@@ -729,6 +751,9 @@ extension LinkedMember {
             return (stored.base as? LinkedRequest)?.formal(formal) ?? formal
         }
         inputName = { stored in ownedLinks(stored).map { $0.name(stored) } ?? Model._linkedName(input(stored)) }
+        typeName = String(describing: Model.self)
+        claims = Model._linkedClaims.map { LinkedMemberClaim($0, value: value) }
+        finished = { value($0)._finished }
     }
 }
 

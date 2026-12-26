@@ -15,15 +15,39 @@ struct GraphEngineTLCTests {
         try compareEngineWithTLC(scenario, declaration: "BipartiteMatching", id: "engine-bipartite-matching")
     }
 
+    @Test("A nested member exports the splitter's exact position and no transient output storage")
+    func ownedPosition() throws {
+        typealias Machine = SwiftTLAEngineModels.FairLoopSearchSelfCheck.Machine
+        let config = Machine.Configuration(offsets: [0, 1, 2], targets: [2, 1], strong: [true],
+            takes: [false, false], enabled: [true, false])
+        let scenario = CheckRequest<Machine>("ownedPosition", configuration: config,
+            checking: Set(Machine.Property.allCases), deadlock: nil)
+        _ = try checkedScenario(scenario, in: "../../Sources/EngineModels/SelfChecks/FairLoopSearchSelfCheck.swift",
+            importing: ["EngineGraphs", "TarjanSplitter", "GroupJudge", "FairLoopSearch"].map { "../../Sources/EngineModels/\($0).swift" })
+        let machine = try Machine.makeMachine(configuration: config)
+        let fields = try scenario.formalIdentityProjection(of: machine.snapshot, using: machine, atLevel: 0)
+        let role = try #require(TLAStateProjection.Token(validating: "loops"))
+        guard case .record(let loops)? = fields.value(for: role),
+              case .record(let splitter)? = loops.value(named: "splitter") else {
+            Issue.record("Missing loops.splitter record")
+            return
+        }
+        #expect(splitter.value(named: "position") == .string("takeRequest"))
+        #expect(splitter.value(named: "pc") == nil)
+        #expect(splitter.value(named: "requestedEffects") == nil)
+        #expect(loops.value(named: "requestedEffects") == nil)
+    }
+
     @Test("TLC agrees on strong component fairness and the first failing condition's reduction", .enabled(if: pinnedTLCIsInstalled))
-    func fairComponentVerdict() throws {
-        typealias Model = SwiftTLAEngineModels.FairComponentVerdict
-        // The action of the first strong condition is taken. The second is enabled only in node 1 and never taken.
-        let scenario = CheckRequest<Model.Machine>("fairComponentReduction", configuration: .init(
-            nodeCount: 2, offsets: [0, 1, 2], targets: [2, 1], conditionCount: 2,
-            strong: [true, true], takes: [true, false, false, false], enabled: [true, true, true, false]),
+    func strongFairnessReduction() throws {
+        typealias Model = SwiftTLAEngineModels.FairLoopSearchSelfCheck
+        // The first strong condition is taken. Only state 1 enables the second, which is never taken.
+        let scenario = CheckRequest<Model.Machine>("strongReduction", configuration: .init(
+            offsets: [0, 1, 2], targets: [2, 1], strong: [true, true],
+            takes: [true, false, false, false], enabled: [true, true, true, false]),
             checking: Set(Model.Machine.Property.allCases), deadlock: nil)
-        try compareEngineWithTLC(scenario, declaration: "FairComponentVerdict", id: "engine-fair-component-verdict")
+        try compareEngineWithTLC(scenario, declaration: "SelfChecks/FairLoopSearchSelfCheck", id: "engine-strong-reduction",
+            importing: ["EngineGraphs", "TarjanSplitter", "GroupJudge", "FairLoopSearch"])
     }
 
     @Test("TLC agrees on required-state fair-cycle search and equal-length path ties", .enabled(if: pinnedTLCIsInstalled))

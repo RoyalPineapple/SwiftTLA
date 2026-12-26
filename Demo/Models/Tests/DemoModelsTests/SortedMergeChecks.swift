@@ -34,7 +34,7 @@ import Testing
     /// 1 is merged, the left input is used up, and the defective loop stops before 2.
     @Test func mergeThatDropsTheRestOfTheLongerInputFails() async throws {
         let report = try await #check(TailDroppingMerge.self, configuration: .init(left: [1], right: [2]),
-                                      claims: \.mergedIsStrictlyIncreasing, failing: \.finishedMergeHoldsEveryInputValue,
+                                      claims: \.finishedMergeHoldsEveryInputValue, failing: \.finishedMergeHoldsEveryInputValue,
                                       maximumStates: 64)
         #expect(report.outcome == .violated("finishedMergeHoldsEveryInputValue"))
         #expect(report.trace?.steps.count == 5)

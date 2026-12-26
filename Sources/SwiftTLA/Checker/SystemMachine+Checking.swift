@@ -420,15 +420,12 @@ extension SystemMachine {
         return conditions
     }
 
-    public func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property>)
-        throws -> [Property: RefinementFailure<SystemSnapshot, Action>] {
-        var failures: [Property: RefinementFailure<SystemSnapshot, Action>] = [:]
+    public func _visitRefinements(checking: Set<Property>, _ visitor: some _RefinementVisitor<Self>) throws {
         for claim in Spec.claims where checking.contains(claim.property) {
             if case .refinement(_, let check) = claim.kind {
-                failures[claim.property] = try check(self, &graph)
+                try check(self, visitor)
             }
         }
-        return failures
     }
 
     public func assumptionsHold() throws -> Bool { true }
@@ -472,10 +469,14 @@ extension SystemMachine {
 
     /// Each box's fields under its role, and each queue as `_queue_role_effect`.
     public func formalProjection(of snapshot: SystemSnapshot) throws -> TLAStateProjection {
+        try projection(of: snapshot, layout: .flat)
+    }
+
+    func projection(of snapshot: SystemSnapshot, layout: SystemProjection) throws -> TLAStateProjection {
         let members = Spec.members
         var entries: [TLAStateProjection.Entry] = []
         for (index, member) in members.enumerated() {
-            entries += try member.projection(snapshot.members[index])
+            entries += try member.projection(snapshot.members[index], layout)
         }
         let bound = Self.wires(for: snapshot.members)
         for (position, wire) in Spec.wires.enumerated() {
@@ -649,54 +650,35 @@ extension SystemMachine: SystemMemberMachine {
     }
 }
 
-/// A model whose process steps call or read owned members runs those steps in place on its struct, which the system
-/// machine does not do: it would check something other than what runs. `#check` refuses such a model until it explores
-/// through the composer.
-@_documentation(visibility: internal)
-public protocol _StepsCallingMembers {
-    /// The steps, by their Swift names, in the model and in its members at any depth.
-    static var _stepsCallingMembers: [String] { get }
-}
+/// A report names flattened fields. The exported TLA+ instead declares one record per role
+/// and a function from copy IDs to records for a family.
+enum SystemProjection {
+    case flat, exported
 
-extension SystemSpecification {
-    public static var _stepsCallingMembers: [String] { [] }
-}
-
-extension SystemMachine: _StepsCallingMembers {
-    public static var _stepsCallingMembers: [String] { Spec._stepsCallingMembers }
-}
-
-/// The steps of `model`, and of its members at any depth, that call or read an owned member.
-@_documentation(visibility: internal)
-public func _stepsCallingMembers(of model: Any.Type) -> [String] {
-    guard let model = model as? any CheckableModel.Type else { return [] }
-    func steps<Model: CheckableModel>(_: Model.Type) -> [String] {
-        (Model.Machine.self as? any _StepsCallingMembers.Type)?._stepsCallingMembers ?? []
-    }
-    return steps(model)
-}
-
-/// Why `#check` refuses a model of `Machine`, if it does: some process step calls or reads an owned member.
-package func composerOnlyRefusal<Machine>(_: Machine.Type, model: String) -> String? {
-    guard let steps = (Machine.self as? any _StepsCallingMembers.Type)?._stepsCallingMembers, !steps.isEmpty else {
-        return nil
-    }
-    return """
-        \(model) cannot be checked yet: its process steps \(steps.joined(separator: ", ")) call or read an @Owned \
-        member. Such a step runs in place on the model's struct, and #check does not explore that way until it runs \
-        through the composer, so a check now would claim results for steps it never ran.
-        """
-}
-
-/// A check refused because the model's process steps call or read an owned member (`composerOnlyRefusal`). Every
-/// check path throws it before exploring, so none reports on steps it never ran.
-public struct StepsCallingMembersRefusal: Error, CustomStringConvertible {
-    public let description: String
-
-    /// Throws for a model of `Machine` that the system machine cannot explore faithfully.
-    package static func check<Machine>(_: Machine.Type) throws(Self) {
-        if let refusal = composerOnlyRefusal(Machine.self, model: String(describing: Machine.self)) {
-            throw Self(description: refusal)
+    func entry(_ role: String, value: TLAValue) throws -> TLAStateProjection.Entry {
+        guard let token = TLAStateProjection.Token(validating: role) else {
+            throw TLAStateProjectionDiagnostic.invalidKey(path: role)
         }
+        return .init(token: token, value: value)
+    }
+}
+
+extension StateMachine {
+    package func exportedProjection(of snapshot: Snapshot) throws -> TLAStateProjection {
+        if let system = self as? any ScheduledSystem, let state = snapshot as? SystemSnapshot {
+            return try system.projection(of: state, layout: .exported)
+        }
+        return try formalProjection(of: snapshot)
+    }
+}
+
+extension SystemMemberMachine {
+    /// An embedded state uses the gate's record names. The generated member knows the spelling of
+    /// its own control fields and locals. Keep a system's queues and their nested role paths intact.
+    func exportedRecord() throws -> TLAValue {
+        if !(self is any ScheduledSystem), let member = try _systemModel() as? any _LinkedComposable {
+            return member._linkedFormal
+        }
+        return _LinkedFormal.record(try exportedProjection(of: snapshot))
     }
 }

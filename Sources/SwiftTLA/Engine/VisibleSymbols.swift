@@ -108,8 +108,10 @@ package struct VisibleSymbols {
             && (0..<moduleCount).allSatisfy { module in
                 localOffsets[module] <= localOffsets[(module + 1)]
                     && edgeOffsets[module] <= edgeOffsets[(module + 1)]
-                    && (edgeOffsets[module]..<edgeOffsets[(module + 1)])
-                        .allSatisfy { edge in edgeTargets[edge] >= 1 && edgeTargets[edge] < (module + 1) }
+            }
+            && (0..<moduleCount).allSatisfy { module in
+                (edgeOffsets[module]..<edgeOffsets[(module + 1)])
+                    .allSatisfy { edge in edgeTargets[edge] >= 1 && edgeTargets[edge] < (module + 1) }
             }
             && (0..<locals.count).allSatisfy { slot in
                 locals[slot] >= 1 && locals[slot] < chainOffsets.count
@@ -490,7 +492,7 @@ package struct VisibleSymbols {
         public typealias Action = VisibleSymbols.Action
         public typealias Configuration = VisibleSymbols.Configuration
         fileprivate static var _configurationIdentity: String {
-            "b33a7b7f8eb75eb044e362d662b786d967b2da4241b72cd18f11934158919d05"
+            "f629ab486082c99bca17322514cfd17fa102b0ce59fb2aac2475b45150f57bc1"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`atomCount`: .init(swiftName: "atomCount", formalName: "atomCount"),
@@ -563,18 +565,18 @@ package struct VisibleSymbols {
             settings: [])], texts: ["Done", "insert", "nextModule", "nextSymbol", "qualify"])
         }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
-            [.cursorsStayInRange: .init(file: "VisibleSymbols.swift", line: 243, column: 5, endLine: 258, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
-                .internTableHoldsEachPairOnce: .init(file: "VisibleSymbols.swift", line: 261, column: 5, endLine: 270, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
-                .eachModuleShowsEachSymbolOnce: .init(file: "VisibleSymbols.swift", line: 273, column: 5, endLine: 290, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
-                .foldedModuleShowsExactlyItsLocalsAndRelatedSymbols: .init(file: "VisibleSymbols.swift", line: 294, column: 5, endLine: 315, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
-                .clashIsFirstDuplicate: .init(file: "VisibleSymbols.swift", line: 319, column: 5, endLine: 323, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
-                .finishedRunHasTheSymbolsOrTheFirstClash: .init(file: "VisibleSymbols.swift", line: 339, column: 5, endLine: 341, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift")]
+            [.cursorsStayInRange: .init(file: "VisibleSymbols.swift", line: 245, column: 5, endLine: 260, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
+                .internTableHoldsEachPairOnce: .init(file: "VisibleSymbols.swift", line: 263, column: 5, endLine: 272, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
+                .eachModuleShowsEachSymbolOnce: .init(file: "VisibleSymbols.swift", line: 275, column: 5, endLine: 292, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
+                .foldedModuleShowsExactlyItsLocalsAndRelatedSymbols: .init(file: "VisibleSymbols.swift", line: 296, column: 5, endLine: 317, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
+                .clashIsFirstDuplicate: .init(file: "VisibleSymbols.swift", line: 321, column: 5, endLine: 325, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
+                .finishedRunHasTheSymbolsOrTheFirstClash: .init(file: "VisibleSymbols.swift", line: 341, column: 5, endLine: 343, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift")]
         }
         public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
             "VisibleSymbols"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "b33a7b7f8eb75eb044e362d662b786d967b2da4241b72cd18f11934158919d05"
+            "f629ab486082c99bca17322514cfd17fa102b0ce59fb2aac2475b45150f57bc1"
         }
         public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -596,14 +598,14 @@ package struct VisibleSymbols {
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "low")!, value: SwiftTLA._nativeFormalInt(state.low)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "clash")!, value: SwiftTLA._nativeFormalInt(state.clash))])
         }
-        public static func _formalInteractions(_ interactions: [Expect]) throws -> [SwiftTLA.FormalPublicActionContract] {
-            try Expect._formalContracts(interactions, project: Self.__swifttlaInteractionProjection, call: Self._formalCall(for:))
+        public static func _interactionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
+            try Self.__swifttlaInteractionProjection(state)
         }
-        public static func _checkInteractions(_ interactions: [Expect], configuration: Configuration)
-            throws -> [SwiftTLA.PublicActionResult] {
-            Expect._checkAll(interactions) {
-                try Self.makeMachine($0, configuration: configuration)
-            }
+        public static func _interactionCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
+            try Self._formalCall(for: action)
+        }
+        public static func _interactionMachine(_ state: State, configuration: Configuration) throws -> Self {
+            try Self.makeMachine(state, configuration: configuration)
         }
         public struct CheckingRegisters: Sendable {
         }
@@ -620,7 +622,8 @@ package struct VisibleSymbols {
         }
         public func visitValidationOutcomes(checking context: inout CheckingContext<CheckingRegisters>,
                                             _ visit: (Action, Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType,
-                                            onEvaluationFailure: (Action, NativeMachineEvaluationError) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                                                onEvaluationFailure: (Action, NativeMachineEvaluationError) throws -> SwiftTLA.TLAValue.BooleanLiteralType)
+            throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             var run: CheckingContext<CheckingRegisters>? = context
             defer {
                 context = run!
@@ -800,10 +803,10 @@ package struct VisibleSymbols {
             try visitor.setting(left.`edgeChains`, right.`edgeChains`)
         }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
-            ["insert": .init(file: "VisibleSymbols.swift", line: 234, column: 5, endLine: 241, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
-                "nextModule": .init(file: "VisibleSymbols.swift", line: 137, column: 5, endLine: 148, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
-                "nextSymbol": .init(file: "VisibleSymbols.swift", line: 192, column: 5, endLine: 215, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
-                "qualify": .init(file: "VisibleSymbols.swift", line: 219, column: 5, endLine: 231, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift")]
+            ["insert": .init(file: "VisibleSymbols.swift", line: 236, column: 5, endLine: 243, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
+                "nextModule": .init(file: "VisibleSymbols.swift", line: 139, column: 5, endLine: 150, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
+                "nextSymbol": .init(file: "VisibleSymbols.swift", line: 194, column: 5, endLine: 217, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
+                "qualify": .init(file: "VisibleSymbols.swift", line: 221, column: 5, endLine: 233, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift")]
         }
         private static func _initialStates(_selectedInitial: State? = nil, configuration: Configuration) throws -> SwiftTLA.InitialEvaluationOutcomes<Snapshot> {
             var result: [Snapshot] = []
@@ -1001,6 +1004,9 @@ package struct VisibleSymbols {
         }
         private static func _visitSuccessors0(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<VisibleSymbols>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
+                                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
+                throw $0
+            },
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
             guard SwiftTLA._nativeEqual(state._value_pc_13, _ControlLocation.location0) else {
             SwiftTLA._noteRefusal("The process is not at this step")
@@ -1014,7 +1020,7 @@ package struct VisibleSymbols {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
 
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, onEvaluationFailure: onAlternativeFailure, {
                     _turn = .some(try SwiftTLA._authoredResult($0.`nextModule`()))
                 }) { _next in
                 let _to: _ControlLocation
@@ -1035,6 +1041,9 @@ package struct VisibleSymbols {
         }
         private static func _visitSuccessors1(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<VisibleSymbols>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
+                                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
+                throw $0
+            },
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
             guard SwiftTLA._nativeEqual(state._value_pc_13, _ControlLocation.location1) else {
             SwiftTLA._noteRefusal("The process is not at this step")
@@ -1048,7 +1057,7 @@ package struct VisibleSymbols {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
 
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, onEvaluationFailure: onAlternativeFailure, {
                     _turn = .some(try SwiftTLA._authoredResult($0.`nextSymbol`()))
                 }) { _next in
                 let _to: _ControlLocation
@@ -1069,6 +1078,9 @@ package struct VisibleSymbols {
         }
         private static func _visitSuccessors2(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<VisibleSymbols>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
+                                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
+                throw $0
+            },
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
             guard SwiftTLA._nativeEqual(state._value_pc_13, _ControlLocation.location2) else {
             SwiftTLA._noteRefusal("The process is not at this step")
@@ -1082,7 +1094,7 @@ package struct VisibleSymbols {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
 
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, onEvaluationFailure: onAlternativeFailure, {
                     _turn = .some(try SwiftTLA._authoredResult($0.`qualify`()))
                 }) { _next in
                 let _to: _ControlLocation
@@ -1103,6 +1115,9 @@ package struct VisibleSymbols {
         }
         private static func _visitSuccessors3(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<VisibleSymbols>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
+                                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
+                throw $0
+            },
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
             guard SwiftTLA._nativeEqual(state._value_pc_13, _ControlLocation.location3) else {
             SwiftTLA._noteRefusal("The process is not at this step")
@@ -1116,7 +1131,7 @@ package struct VisibleSymbols {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
 
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, onEvaluationFailure: onAlternativeFailure, {
                     _turn = .some(try SwiftTLA._authoredResult($0.`insert`()))
                 }) { _next in
                 let _to: _ControlLocation
@@ -1137,6 +1152,9 @@ package struct VisibleSymbols {
         }
         private static func _visitSuccessors4(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<VisibleSymbols>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
+                                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
+                throw $0
+            },
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
@@ -1146,7 +1164,7 @@ package struct VisibleSymbols {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
 
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, onEvaluationFailure: onAlternativeFailure, {
                     try SwiftTLA._authoredStep($0.`_swiftTLATerminating`())
                 }) { _next in
 
@@ -1268,23 +1286,31 @@ package struct VisibleSymbols {
             }
         }
         private func _visitSuccessors(for action: Action, model _loaded: SwiftTLA._AuthoredLoad<VisibleSymbols>, checking context: inout CheckingContext<CheckingRegisters>?,
+                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
+                throw $0
+            },
                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
             switch action {
                 case .nextModule:
 
-            return try Self._visitSuccessors0(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
+            return try Self._visitSuccessors0(from: _execution, configuration: configuration, model: _loaded, checking: &context,
+                onAlternativeFailure: onAlternativeFailure, visit)
             case .nextSymbol:
 
-                return try Self._visitSuccessors1(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
+                return try Self._visitSuccessors1(from: _execution, configuration: configuration, model: _loaded, checking: &context,
+                    onAlternativeFailure: onAlternativeFailure, visit)
             case .qualify:
 
-                return try Self._visitSuccessors2(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
+                return try Self._visitSuccessors2(from: _execution, configuration: configuration, model: _loaded, checking: &context,
+                    onAlternativeFailure: onAlternativeFailure, visit)
             case .insert:
 
-                return try Self._visitSuccessors3(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
+                return try Self._visitSuccessors3(from: _execution, configuration: configuration, model: _loaded, checking: &context,
+                    onAlternativeFailure: onAlternativeFailure, visit)
             case .Terminating:
 
-                return try Self._visitSuccessors4(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
+                return try Self._visitSuccessors4(from: _execution, configuration: configuration, model: _loaded, checking: &context,
+                    onAlternativeFailure: onAlternativeFailure, visit)
             }
         }
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1319,7 +1345,7 @@ package struct VisibleSymbols {
             }
             return nil
         }
-        private func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<VisibleSymbols>, _ visit: (Action) throws -> Void) throws {
+        fileprivate static func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<VisibleSymbols>, _ visit: (Action) throws -> Void) throws {
 
             do {
                 try visit(.nextModule)
@@ -1344,7 +1370,7 @@ package struct VisibleSymbols {
         }
         public func actionCandidates() throws -> [Action] {
             var result: [Action] = []
-            try _visitActionCandidates(model: _loadedModel()) {
+            try Self._visitActionCandidates(model: _loadedModel()) {
                 SwiftTLA._appendNativeOutcome(&result, $0)
             }
             return result
@@ -1360,22 +1386,38 @@ package struct VisibleSymbols {
         }
         private func _visitSuccessors(checking context: inout CheckingContext<CheckingRegisters>?,
                                       _ visit: (Action, Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try _visitSuccessors(checking: &context, visit, onEvaluationFailure: { action, reason in
+            try _visitSuccessors(checking: &context, visit, streamFailures: false, onEvaluationFailure: { action, reason in
                 throw MachineActionEvaluationFailure(action: action, reason: reason)
             })
         }
         private func _visitSuccessors(checking context: inout CheckingContext<CheckingRegisters>?,
                                       _ visit: (Action, Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType,
-                                      onEvaluationFailure: (Action, NativeMachineEvaluationError) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                                      streamFailures: SwiftTLA.TLAValue.BooleanLiteralType = true,
+                                      onEvaluationFailure: (Action, NativeMachineEvaluationError) throws -> SwiftTLA.TLAValue.BooleanLiteralType)
+            throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             var found = false
             let _loaded = _loadedModel()
             do {
                 func _visitAction(_ action: Action) throws {
                     context?._prepareArrivalEvaluationAction()
                     var callbackFailed = false
+                    func _alternativeFailed(_ reason: NativeMachineEvaluationError) throws {
+                        // Arrival probes need the action's recorded history before they throw.
+                        guard streamFailures else {
+                            throw reason
+                        }
+                        do {
+                            if try !onEvaluationFailure(action, reason) {
+                                throw _StopSuccessorTraversal()
+                            }
+                        } catch {
+                            callbackFailed = true
+                            throw error
+                        }
+                    }
                     var failures: [NativeMachineEvaluationError] = []
                     do {
-                        failures = try _visitSuccessors(for: action, model: _loaded, checking: &context) { execution in
+                        failures = try _visitSuccessors(for: action, model: _loaded, checking: &context, onAlternativeFailure: _alternativeFailed) { execution in
                             found = true
                             do {
                                 if try !visit(action, Self(execution: execution, configuration: configuration)) {
@@ -1400,7 +1442,7 @@ package struct VisibleSymbols {
                         }
                     }
                 }
-                try _visitActionCandidates(model: _loaded, _visitAction)
+                try Self._visitActionCandidates(model: _loaded, _visitAction)
             } catch is _StopSuccessorTraversal {
             }
             return found
@@ -1773,8 +1815,8 @@ package struct VisibleSymbols {
         public static var refinementProperties: [Property] {
             []
         }
-        public func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property> = Set(Property.allCases)) throws -> [Property: RefinementFailure<Snapshot, Action>] {
-            return [:]
+        public func _visitRefinements(checking: Set<Property> = Set(Property.allCases), _ visitor: some SwiftTLA._RefinementVisitor<Self>) throws {
+
         }
         public func satisfies(_ invariant: SnapshotInvariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
@@ -2286,6 +2328,50 @@ package struct VisibleSymbols {
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
     }
 
+    public func _visitLinkedInputs(_ _visit: (_Input) -> ()) throws {
+
+    }
+
+    @_documentation(visibility: internal)
+    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
+        [SwiftTLA._LinkedClaim("validConfiguration", .assumption, holds: {
+                    $0.`validConfiguration`
+                }),
+            SwiftTLA._LinkedClaim("cursorsStayInRange", .invariant, holds: {
+                    $0.`cursorsStayInRange`
+                }),
+            SwiftTLA._LinkedClaim("internTableHoldsEachPairOnce", .invariant, holds: {
+                    $0.`internTableHoldsEachPairOnce`
+                }),
+            SwiftTLA._LinkedClaim("eachModuleShowsEachSymbolOnce", .invariant, holds: {
+                    $0.`eachModuleShowsEachSymbolOnce`
+                }),
+            SwiftTLA._LinkedClaim("foldedModuleShowsExactly", .invariant, holds: {
+                    $0.`foldedModuleShowsExactly`
+                }),
+            SwiftTLA._LinkedClaim("clashIsFirstDuplicate", .invariant, holds: {
+                    $0.`clashIsFirstDuplicate`
+                }),
+            SwiftTLA._LinkedClaim("finishedRunHasTheSymbolsOrTheFirstClash", .invariant, holds: {
+                    $0.`finishedRunHasTheSymbolsOrTheFirstClash`
+                })]
+    }
+
+    @_documentation(visibility: internal)
+    public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
+        _swiftTLAPosition == .finished
+    }
+
+    public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
+        [.init("run", strong: false, covers: {
+                    if case .turn(let _turn) = $0 {
+                        [1, 2, 3, 4].contains(_turn)
+                    } else {
+                        false
+                    }
+                })]
+    }
+
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
         _action
     }
@@ -2340,7 +2426,7 @@ package struct VisibleSymbols {
         #else
         let _build = "release"
         #endif
-        return ("a475eb8e68f1dcb47c3b794469e06c3b0adef7eb4be44d6c409f5c88fcc97100", _build, [])
+        return ("e2047db0cae383b6d0e386654416217baf31f065e351245f6c819b605b14fb01", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -2357,18 +2443,18 @@ package struct VisibleSymbols {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("VisibleSymbols.swift:VisibleSymbols:97eeb1d52e7ec153")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("VisibleSymbols.swift:VisibleSymbols:283c8bf4bb68cd54")
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
         let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
-        return records["VisibleSymbols.swift:VisibleSymbols:97eeb1d52e7ec153"]
+        return records["VisibleSymbols.swift:VisibleSymbols:283c8bf4bb68cd54"]
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
-        ("VisibleSymbols", "97eeb1d52e7ec153")
+        ("VisibleSymbols", "283c8bf4bb68cd54")
     }
 }
 
@@ -2393,14 +2479,24 @@ extension VisibleSymbols.Configuration {
     /// last `nextSymbol`, and one more `nextModule` ends the fold. Each symbol takes a `nextSymbol`, a `qualify`
     /// for each atom it is qualified with, which is at most every atom of every chain, a last `qualify` and an
     /// `insert`.
+    /// The sums stop at `Int.max`: modules that relate to the same module more than once can show more
+    /// symbols than an `Int` counts, and a run that large never ends within the bound anyway.
     package var stepBound: Int {
+        func add(_ left: Int, _ right: Int) -> Int {
+            let (sum, overflow) = left.addingReportingOverflow(right)
+            return overflow ? .max : sum
+        }
+        func multiply(_ left: Int, _ right: Int) -> Int {
+            let (product, overflow) = left.multipliedReportingOverflow(by: right)
+            return overflow ? .max : product
+        }
         var sizes = [0]
         for module in 1..<(moduleCount + 1) {
-            sizes.append(localOffsets[module] - localOffsets[module - 1]
-                + (edgeOffsets[module - 1]..<edgeOffsets[module]).reduce(0) { $0 + sizes[edgeTargets[$1]] })
+            sizes.append((edgeOffsets[module - 1]..<edgeOffsets[module])
+                .reduce(localOffsets[module] - localOffsets[module - 1]) { add($0, sizes[edgeTargets[$1]]) })
         }
-        let symbols = sizes.reduce(0, +)
-        return 2 * moduleCount + symbols * (chainAtoms.count + 3) + 2
+        let symbols = sizes.reduce(0, add)
+        return add(add(2 * moduleCount, multiply(symbols, chainAtoms.count + 3)), 2)
     }
 }
 

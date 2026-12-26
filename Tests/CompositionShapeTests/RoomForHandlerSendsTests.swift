@@ -41,6 +41,22 @@ struct RoomForHandlerSendsTests {
         #expect(graph.states.count == 3, "#check: \(graph.states.count) states")
     }
 
+    /// The second turn takes the quiet branch. Its handler can still send one message,
+    /// so the only step from the full state is the delivery of the first message.
+    @Test func memberCallingTurnWaitsForRoom() throws {
+        let start = try #require(try HandlerTurnReservation.Machine.initialMachines().first)
+        let full = try #require(try start.successors().first).machine
+        #expect(try full._systemModel().worker.count == 1)
+        let moves = try full.successors()
+        try #require(moves.count == 1)
+        let drained = moves[0].machine
+        #expect(try drained._systemModel().worker.count == 1)
+        let next = try drained.successors()
+        try #require(next.count == 1)
+        #expect(try next[0].machine._systemModel().worker.count == 2)
+        #expect(try next[0].machine.successors().isEmpty)
+    }
+
     #if os(macOS) || os(Linux)
     /// A model with neither the plugin's count nor a place on a test target's `KnownGateGaps` list has no count of what
     /// its steps send: its first step stops, rather than reserve no room.

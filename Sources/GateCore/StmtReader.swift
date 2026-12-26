@@ -399,7 +399,10 @@ struct StmtReader {
         }
         if let branch = expression.as(IfExprSyntax.self) { return try self.branch(branch, &scope) }
         if let choice = expression.as(SwitchExprSyntax.self) { return try switchStatement(choice, &scope) }
-        if let call = expression.as(FunctionCallExprSyntax.self), let carried = try memberCall(call, &scope) { return carried }
+        if let call = expression.as(FunctionCallExprSyntax.self), let carried = try memberCall(call, &scope) {
+            scope.carriedAssertions?.formUnion(carried.flatMap(\.assertionSites))
+            return carried
+        }
         if let infix = expression.as(InfixOperatorExprSyntax.self), let changed = try copyChange(infix, &scope) { return changed }
         // `d[k] = nil` takes the key out, whatever the values are.
         if let infix = expression.as(InfixOperatorExprSyntax.self), infix.operator.is(AssignmentExprSyntax.self),

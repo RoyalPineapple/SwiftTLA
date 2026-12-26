@@ -236,6 +236,17 @@ public enum Gate {
             let finished = Set(ready.map(\.declaration.id))
             waiting.removeAll { finished.contains($0.declaration.id) }
         }
+        // A value only a holder sends needs a holder: a model no model of the module holds says its values with `@In`.
+        let held = Set(dependencies.values.flatMap(\.values))
+        for (id, _) in order where !held.contains(id) {
+            guard let model = read[id], model.checkedOnlyInHolder else { continue }
+            for parameter in model.actions.flatMap(\.parameters) where parameter.domain == .sentByHolder {
+                let refusal = Refusal(message: "Say which values `\(parameter.name.swift)` can take with `@In(...)`; "
+                    + "only Bool and a `CaseIterable` enum need none.", span: parameter.span)
+                diagnostics.append(Diagnostic(refusal, locations[parameter.span.file]))
+            }
+            read[id] = nil
+        }
         let declarations = order.compactMap { id, record in read[id].map { ($0, record) } }
         let records = order.compactMap { id, record in members[id].map { _ in record } }
         var result = Result(declarations: declarations, memberRecords: records, diagnostics: diagnostics, warnings: warnings)

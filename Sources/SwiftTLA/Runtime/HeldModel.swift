@@ -83,24 +83,41 @@ struct _ModelRun<Model: _LinkedModel, Machine: LiveMachine> {
     mutating func run(_ machine: inout Machine, input: Model._Input?, everyStep: Bool, guarded: Bool, committed: inout Int,
                       store: (Model) throws -> Machine, unmoved: (Model) throws -> Machine,
                       deliver: ([Machine.Output], Machine) throws -> Void) throws -> Bool {
-        var turns = model._turnList
-        var order = SystemScheduling.firstOrder(count: turns.count)
-        var taken = 0
         // The machine after a step holds what that step said, as the check's state after it does, so it is made before
         // the outputs leave the struct. A step that said nothing is delivered only when the caller watches every step.
         // The machine left at the end is the state after the last step, with what that step said, as the check's is.
         var last: Machine?
-        // Where the run stops: after the last step, or as it was when it took none.
-        func settled() throws -> Machine { try last ?? (moved ? store(model) : unmoved(model)) }
-        func publish() throws -> Bool {
-            moved = true
+        return try drive(input: input, guarded: guarded, committed: &committed, store: store, publish: { model in
             let said = !model._said.isEmpty
             let after = said || everyStep ? try store(model) : nil
             last = said ? after : nil
             let outputs = said ? model._said as! [Machine.Output] : []
             model._said.removeAll(keepingCapacity: true)
             if let after { try deliver(outputs, after) }
-            return said
+        }, settle: { model, moved in
+            machine = try last ?? (moved ? store(model) : unmoved(model))
+        }, retry: { input, committed in
+            try MachineRun.run(&machine, input: input as? Machine.Action, committed: &committed,
+                               picking: ChoicePicker.picking, deliver: deliver)
+            return true
+        })
+    }
+
+    /// The caller consumes each step's outputs before the next turn and keeps the final state in its own form.
+    /// Quietness always compares machine snapshots, even for a caller that keeps the struct between inputs.
+    mutating func drive(input: Model._Input?, guarded: Bool, committed: inout Int, store: (Model) throws -> Machine,
+                        publish step: (inout Model) throws -> Void, settle: (Model, Bool) throws -> Void,
+                        retry: (Model._Input, inout Int) throws -> Bool) throws -> Bool {
+        var turns = model._turnList
+        var order = SystemScheduling.firstOrder(count: turns.count)
+        var taken = 0
+        func settled() throws {
+            try settle(model, moved)
+            stored = true
+        }
+        func publish() throws {
+            moved = true
+            try step(&model)
         }
         // A run without a picker, as the checker runs its engine models, takes only steps with one outcome: a step that
         // had several stops the run before it, with `ambiguousAction`.
@@ -110,8 +127,7 @@ struct _ModelRun<Model: _LinkedModel, Machine: LiveMachine> {
             // Such a step leaves the struct as it was (`_heldPick`), so the run stops at the state before it.
             let ran = _PickWithoutPicker.$ambiguous.withValue(ambiguity) { step(&model) }
             if ambiguity.withLock({ $0 }) {
-                machine = try settled()
-                stored = true
+                try settled()
                 throw GeneratedMachineError.ambiguousAction
             }
             return ran
@@ -136,15 +152,14 @@ struct _ModelRun<Model: _LinkedModel, Machine: LiveMachine> {
                 // At the budget the run stops before taking another step, so the steps it took stand and no more.
                 if !SystemScheduling.continuesRun(taken: taken, guarded: guarded) {
                     if try isQuiet(turns, store: store) { return }
-                    machine = try settled()
-                    stored = true
+                    try settled()
                     throw MachineRunError.stillRunning(steps: taken)
                 }
                 for position in SystemScheduling.tryingOrder(order: order, oldestFirst: false) where try turn(position) {
                     order = SystemScheduling.afterRunning(position, in: order)
                     taken += 1
                     committed += 1
-                    _ = try publish()
+                    try publish()
                     // A holder of copies has other turns once a copy comes or goes.
                     let now = model._turnList
                     if now.count != turns.count {
@@ -167,8 +182,7 @@ struct _ModelRun<Model: _LinkedModel, Machine: LiveMachine> {
             if try !isQuiet(turns.filter(Model._holdsActions), store: store) {
                 var trial = model
                 guard trial._apply(input) else {
-                    machine = try settled()
-                    stored = true
+                    try settled()
                     return false
                 }
                 try runTurns()
@@ -177,20 +191,16 @@ struct _ModelRun<Model: _LinkedModel, Machine: LiveMachine> {
                 // Every refusal comes before the step's first write (a refusal after one is a compile error), so the
                 // struct is the state after the turns, which the check also reaches, with what the last step said. When
                 // no turn ran, that is the machine exactly as it was.
-                machine = try settled()
-                stored = true
+                try settled()
                 guard taken > 0 else { return false }
                 // The turns ran and the input still does not: the generic run, from there, says why.
-                try MachineRun.run(&machine, input: input as? Machine.Action, committed: &committed,
-                                   picking: ChoicePicker.picking, deliver: deliver)
-                return true
+                return try retry(input, &committed)
             }
             committed += 1
-            _ = try publish()
+            try publish()
         }
         try runTurns()
-        machine = try settled()
-        stored = true
+        try settled()
         return true
     }
 }

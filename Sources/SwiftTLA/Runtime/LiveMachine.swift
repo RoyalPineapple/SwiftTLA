@@ -44,6 +44,10 @@ public protocol LiveMachine: StateMachine {
     /// a value takes them in its run.
     @_documentation(visibility: internal)
     static var _liveLinkedRunners: [Set<Int>] { get }
+    /// Whether `action` takes a value only the model's holder sends. Such an action runs only inside its holder, which
+    /// calls the author's method itself; sent from outside, it is refused, since no check covered it there.
+    @_documentation(visibility: internal)
+    static func _sentByHolder(_ action: Action) -> Bool
     /// The outcomes of the input `action` as one step: the machine after it, and the requests that left the model.
     @_documentation(visibility: internal)
     func _liveInputOutcomes(_ action: Action) throws -> [(machine: Self, requests: [TransitionEffectObservation])]
@@ -83,6 +87,9 @@ public enum MachineRunError: Error, Equatable, Sendable {
     /// The model took `steps` inside steps after its input and could still take another. A model whose inside steps
     /// never stop is a modelling error.
     case stillRunning(steps: Int)
+    /// The input takes a value only the model's holder sends (an action parameter without `@In`). It runs only inside
+    /// the model that holds this one, where the holder's check covers it.
+    case sentByHolder
 }
 
 /// One run of a machine: its input, then the inside steps `SystemScheduling` picks until none can run.
@@ -347,6 +354,9 @@ extension LiveMachine {
     @_documentation(visibility: internal)
     public static var _liveLinkedRunners: [Set<Int>] { [] }
 
+    @_documentation(visibility: internal)
+    public static func _sentByHolder(_ action: Action) -> Bool { false }
+
     /// A machine whose every step runs on a copy.
     @_documentation(visibility: internal)
     public mutating func _liveTakeInPlace(_: Int) throws -> Bool? { nil }
@@ -390,6 +400,7 @@ extension LiveMachine {
     }
 
     private mutating func send(_ action: Action, picking picker: ChoicePicker?, guarded: Bool = true) throws -> [Output] {
+        guard !Self._sentByHolder(action) else { throw MachineRunError.sentByHolder }
         var outputs: [Output] = []
         var committed = 0
         try MachineRun.run(&self, input: action, committed: &committed, picking: picker, guarded: guarded) { made, _ in
@@ -473,6 +484,7 @@ public final class MachineSession<Machine: LiveMachine> {
         case .admit: break
         }
         guard let receive else { preconditionFailure("The session has no handler.") }
+        guard !Machine._sentByHolder(action) else { throw MachineRunError.sentByHolder }
         running = true
         defer { running = false }
         // The run works on a copy, so a handler may read `machine`, which is already the machine after its step.

@@ -134,9 +134,9 @@ package struct LivenessChecker<State: Hashable & Sendable, Action: Hashable & Se
     private let fairness: [(scope: Scope, isStrong: Bool)]
     private let enabled: [Scope: [State: Bool]]
     /// For each source state, whether each of its explicit edges takes each fairness condition's action: edge by edge
-    /// in `transitions` order, and within an edge condition by condition in `fairness` order. Every component verdict
-    /// and every fair-cycle search reads these, so they are worked out once here rather than on every pass.
-    private let takes: [State: [Bool]]
+    /// in traversal order, and within an edge condition by condition in `fairness` order. Parallel edges keep
+    /// their own bits even when they have the same endpoints.
+    private let takes: [Bool]
     package init(
         states: Set<State>,
         transitions: [State: [GraphEdge<State, Action>]],
@@ -161,12 +161,10 @@ package struct LivenessChecker<State: Hashable & Sendable, Action: Hashable & Se
         }
         self.edgeOrder = edgeOrder
         traversal = .init(states: states, transitions: transitions, orderedBy: edgeOrder)
-        takes = fairness.isEmpty ? [:] : transitions.mapValues { edges in
-            edges.flatMap { edge in
-                fairness.map { condition in
-                    guard let action = edge.action else { return false }
-                    return matches(action, condition.scope) && changes(edge.source, edge.target, condition.scope)
-                }
+        takes = fairness.isEmpty ? [] : traversal.edges.flatMap { edge in
+            fairness.map { condition in
+                guard let action = edge.action else { return false }
+                return matches(action, condition.scope) && changes(edge.source, edge.target, condition.scope)
             }
         }
         enabled = enabledness ?? Dictionary(uniqueKeysWithValues: Set(fairness.map(\.scope)).map { scope in
@@ -211,9 +209,11 @@ package struct LivenessChecker<State: Hashable & Sendable, Action: Hashable & Se
         // Only a reachable component can supply a behavior from these roots. With no
         // fairness, implicit stuttering supplies a behavior from every admitted root.
         var population: (fair: [Set<State>], rejected: [Set<State>])?
-        func fullPopulation() throws -> (fair: [Set<State>], rejected: [Set<State>]) {
+        func components(in region: Set<State>) throws -> (fair: [Set<State>], rejected: [Set<State>]) {
+            // A claim whose cycle may use every reachable state shares the fair-behavior search.
+            guard region == reachable else { return try fairComponents(in: region) }
             if let population { return population }
-            let result = try fairComponents(in: reachable, fairness: fairness, enabled: enabled)
+            let result = try fairComponents(in: reachable)
             population = result
             return result
         }
@@ -226,7 +226,7 @@ package struct LivenessChecker<State: Hashable & Sendable, Action: Hashable & Se
             case .fairTransition:
                 guard case .always(let predicate) = condition else { preconditionFailure("Expected an always predicate") }
                 return try analyzeAlwaysTransition(predicate, initialStates: initialStates, reachable: reachable,
-                    components: fullPopulation(), renderScope: renderScope)
+                    components: components(in: reachable), renderScope: renderScope)
             case .conjunction:
                 guard case .all(let conditions) = condition else { preconditionFailure("Expected a conjunction") }
                 var pending: TemporalAnalysis<State, Action?>?
@@ -246,13 +246,13 @@ package struct LivenessChecker<State: Hashable & Sendable, Action: Hashable & Se
                 case .fairTransition: break
                 default: preconditionFailure("Unexpected empty conjunction policy")
                 }
-                let components = try fullPopulation()
+                let groups = try components(in: reachable)
                 let verdict = TemporalPolicy.nonviolating(safetyPrefixes: checkSafetyPrefixes,
-                    fairnessAvailable: fairnessAvailable, hasBehavior: !components.fair.isEmpty)
+                    fairnessAvailable: fairnessAvailable, hasBehavior: !groups.fair.isEmpty)
                 let analysis: TemporalAnalysis<State, Action?> = verdict.analysis()
                 return .init(status: analysis.status, reason: analysis.reason,
                     enabledActions: try renderedEnabledness(enabled, renderScope: renderScope),
-                    fairComponents: components.fair, rejectedComponents: components.rejected)
+                    fairComponents: groups.fair, rejectedComponents: groups.rejected)
             case .conditional:
                 guard case .conditional(let predicate, let yes, let no) = condition else { preconditionFailure("Expected a conditional") }
                 var yesStates: [State] = []
@@ -277,10 +277,10 @@ package struct LivenessChecker<State: Hashable & Sendable, Action: Hashable & Se
                 switch TemporalPolicy.behavior(rootsExist: !initialStates.isEmpty, fairnessEmpty: fairness.isEmpty) {
                 case .absent: hasFairBehavior = false
                 case .stuttering: hasFairBehavior = true
-                case .components: hasFairBehavior = try !fullPopulation().fair.isEmpty
+                case .components: hasFairBehavior = try !components(in: reachable).fair.isEmpty
                 }
                 return try analyzeLiveness(condition, initialStates: initialStates, reachable: reachable,
-                    hasFairBehavior: hasFairBehavior, renderScope: renderScope)
+                    hasFairBehavior: hasFairBehavior, population: components, renderScope: renderScope)
             case .unavailable:
                 return .init(status: .unavailable, reason: .fairnessUnavailable)
             }
@@ -291,6 +291,7 @@ package struct LivenessChecker<State: Hashable & Sendable, Action: Hashable & Se
     private func analyzeLiveness(
         _ property: TemporalCondition<@Sendable (State, State) throws -> Bool>,
         initialStates: [State], reachable: Set<State>, hasFairBehavior: Bool,
+        population: (Set<State>) throws -> (fair: [Set<State>], rejected: [Set<State>]),
         renderScope: (Scope) throws -> String
     ) throws -> TemporalAnalysis<State, Action?> {
         let predicate: @Sendable (State, State) throws -> Bool
@@ -328,7 +329,7 @@ package struct LivenessChecker<State: Hashable & Sendable, Action: Hashable & Se
         case .none: preconditionFailure("Transition and compound conditions are checked before state liveness conditions")
         }
 
-        let components = try fairComponents(in: search.cycleStates, fairness: fairness, enabled: enabled)
+        let components = try population(search.cycleStates)
         let witness = try findWitness(
             components.fair,
             initialStates: initialStates,
@@ -420,7 +421,7 @@ package struct LivenessChecker<State: Hashable & Sendable, Action: Hashable & Se
         case .stuttering: return true
         case .components:
             let reachable = try traversal.reachable(from: initialStates)
-            return try !fairComponents(in: reachable, fairness: fairness, enabled: enabled).fair.isEmpty
+            return try !fairComponents(in: reachable).fair.isEmpty
         }
     }
 
@@ -444,8 +445,7 @@ package struct LivenessChecker<State: Hashable & Sendable, Action: Hashable & Se
         func allowsEdge(_ edge: GraphEdge<State, Action>) -> Bool {
             !takesAction(edge.source, edge.target)
         }
-        let components = try fairComponents(in: cycleStates, fairness: fairness, enabled: enabled,
-            allowsEdge: allowsEdge)
+        let components = try fairComponents(in: cycleStates, allowsEdge: allowsEdge)
         return try findWitness(components.fair, initialStates: initialStates,
             prefixStates: nil, prefixContinuationStates: nil,
             cycleRequiredStates: requiredStates,
@@ -467,101 +467,52 @@ package struct LivenessChecker<State: Hashable & Sendable, Action: Hashable & Se
         transitions.values.allSatisfy { $0.allSatisfy { $0.action != nil } }
     }
 
-    /// The explicit edges from `state` that `keep` keeps, in `transitions` order, each with whether it takes each
-    /// fairness condition's action.
-    private func explicitEdges(
-        from state: State, keeping keep: (GraphEdge<State, Action>) -> Bool
-    ) -> [(edge: GraphEdge<State, Action>, takes: ArraySlice<Bool>)] {
-        let edges = explicitEdges(from: state)
-        let conditions = fairness.count
-        let row = takes[state] ?? []
-        return edges.indices.compactMap { index in
-            guard keep(edges[index]) else { return nil }
-            let start = index * conditions
-            return (edges[index], row.isEmpty ? ArraySlice(repeating: false, count: conditions) : row[start..<start + conditions])
-        }
+    /// The condition bits for one edge in the traversal's stable order.
+    private func taken(by index: Int) -> ArraySlice<Bool> {
+        let start = index * fairness.count
+        return takes[start..<start + fairness.count]
     }
 
+    /// The same loop search that TemporalCheck owns. Number roots in state order and read each row in traversal
+    /// order, so the component diagnostics keep their order even after a strong condition splits a group again.
     private func fairComponents(
-        in states: Set<State>,
-        fairness: [(scope: Scope, isStrong: Bool)],
-        enabled: [Scope: [State: Bool]],
-        allowsEdge: (GraphEdge<State, Action>) -> Bool = { _ in true }
+        in states: Set<State>, allowsEdge: (GraphEdge<State, Action>) -> Bool = { _ in true }
     ) throws -> (fair: [Set<State>], rejected: [Set<State>]) {
-        var fair: [Set<State>] = []
-        var rejected: [Set<State>] = []
-        var pending = states
-        var frames: [[Set<State>]] = []
-        var engine = try ComponentPruning.Machine.makeMachine(configuration: .init(nodeCount: states.count))
-        while engine.state.phase != .done {
-            switch engine.state.phase {
-            case .partition:
-                let components = try stronglyConnectedComponents(in: pending, allowsEdge: allowsEdge)
-                let depth = engine.state.pending.count
-                try engine._step(.partitioned(count: components.count))
-                if engine.state.pending.count > depth { frames.append(components) }
-            case .advance:
-                try engine._step(.advance)
-                if frames.count > engine.state.pending.count { frames.removeLast() }
-            case .component:
-                let depth = engine.state.pending.count - 1
-                let component = frames[depth][engine.state.position[depth]]
-                let decision: ComponentPruning.Verdict
-                switch try verdict(on: component, fairness: fairness, enabled: enabled, allowsEdge: allowsEdge) {
-                case .fair:
-                    decision = .fair
-                    pending = []
-                case .unfair:
-                    decision = .unfair
-                    pending = []
-                case .reducible(let remaining):
-                    decision = .reducible
-                    pending = remaining
-                }
-                try engine._step(.classify(size: component.count, verdict: decision, remaining: pending.count))
-                if engine.state.accepted { fair.append(component) } else { rejected.append(component) }
-            case .done: break
+        let ordered = states.sorted(by: stateOrder)
+        let nodes = Dictionary(uniqueKeysWithValues: ordered.enumerated().map { ($0.element, $0.offset + 1) })
+        var offsets = [0]
+        var targets: [Int] = []
+        var actions: [Bool] = []
+        for state in ordered {
+            for index in traversal.orderedEdges(from: state).indices {
+                let edge = traversal.edges[index]
+                guard let target = nodes[edge.target], allowsEdge(edge) else { continue }
+                targets.append(target)
+                actions.append(contentsOf: taken(by: index))
+            }
+            offsets.append(targets.count)
+        }
+        let graph = StateGraph(count: ordered.count, offsets: offsets, targets: targets, initial: [])
+        let promises = Fairness(strong: fairness.map(\.isStrong), takes: actions,
+            enabled: ordered.flatMap { state in fairness.map { enabled[$0.scope]?[state] == true } })
+        // No meeting filter is needed. The sparse groups retain rejected parents and avoid a full state mask for
+        // every singleton. The generated turns deliver each split and judgment to their holder in place.
+        var search = FairLoopSearch()
+        let turns = FairLoopSearch._fixedTurns ?? search._turnList
+        try withoutPicking {
+            search.search(graph: graph, fairness: promises,
+                within: StateSet(members: Array(repeating: true, count: graph.count)),
+                meeting: StateSet(members: Array(repeating: false, count: graph.count)))
+            while search.searching {
+                if turns.contains(where: { search._take($0) }) { continue }
+                try search.judgeNext()
             }
         }
-        return (fair, rejected)
-    }
-
-    /// Whether `component` can hold a fair behavior. When a strong condition rules it out, the states where that
-    /// condition's action is not enabled remain to search again.
-    ///
-    /// The decision is the machine generated from the `FairComponentVerdict` model. This function numbers the
-    /// component's states in state order, lists the allowed edges that stay inside it, and says which edge takes and
-    /// which state enables each condition's action.
-    private func verdict(
-        on component: Set<State>,
-        fairness: [(scope: Scope, isStrong: Bool)],
-        enabled: [Scope: [State: Bool]],
-        allowsEdge: (GraphEdge<State, Action>) -> Bool
-    ) throws -> ComponentVerdict<State> {
-        let ordered = component.sorted(by: stateOrder)
-        var nodes: [State: Int] = [:]
-        nodes.reserveCapacity(ordered.count)
-        for (position, state) in ordered.enumerated() { nodes[state] = position + 1 }
-        let edgeLists = ordered.map { state in
-            explicitEdges(from: state) { component.contains($0.target) && allowsEdge($0) }
+        func decode(_ group: Set<Int>) -> Set<State> {
+            Set(group.map { ordered[$0 - 1] })
         }
-        let listed = Array(edgeLists.joined())
-        let result = try FairComponentVerdict.run(.init(
-            nodeCount: ordered.count,
-            offsets: edgeLists.reduce(into: [0]) { $0.append($0[$0.count - 1] + $1.count) },
-            targets: listed.map { nodes[$0.edge.target] ?? 0 },
-            conditionCount: fairness.count,
-            strong: fairness.map(\.isStrong),
-            takes: Array(listed.map(\.takes).joined()),
-            enabled: ordered.flatMap { state in fairness.map { enabled[$0.scope]?[state] == true } }))
-        switch result.verdict {
-        case .fair: return .fair
-        case .reducible: return .reducible(remaining: Set(result.remaining.map { ordered[$0 - 1] }))
-        case .unfair: return .unfair
-        case .undecided: preconditionFailure("A finished FairComponentVerdict run always decides")
-        }
+        return (search.fair.map(decode), search.rejected.map(decode))
     }
-
 }
 
 extension LivenessChecker {
@@ -692,8 +643,11 @@ extension LivenessChecker {
         let stutter = ArraySlice(repeating: false, count: fairness.count)
         let edgeLists = ordered.map { state in
             let stutterEdge = GraphEdge<State, Action>(source: state, action: nil, target: state)
-            let explicit = explicitEdges(from: state) { _ in true } + [(stutterEdge, stutter)]
-            return explicit.sorted { edgeOrder($0.edge, $1.edge) }
+            let explicit = traversal.orderedEdges(from: state).indices.map { position in
+                (edge: traversal.edges[position], takes: taken(by: position))
+            }
+            // Implicit stuttering follows every named action in the witness order.
+            return (explicit + [(edge: stutterEdge, takes: stutter)])
                 .filter { component.contains($0.edge.target) && allowsEdge($0.edge) }
         }
         let listed = Array(edgeLists.joined())
@@ -710,46 +664,9 @@ extension LivenessChecker {
             root: 0))
     }
 
-    /// The strongly connected components of the allowed states over the allowed edges, in the order
-    /// Tarjan's algorithm finishes them: roots in state order, edges in edge order.
-    ///
-    /// The search is the machine generated from the `StronglyConnectedComponents` model, which TLC checks.
-    /// This function numbers the allowed states in state order, lists the targets of each one's allowed edges in edge
-    /// order (the stutter edge to the state itself changes nothing and is left out), and maps the nodes back.
-    private func stronglyConnectedComponents(
-        in allowed: Set<State>, allowsEdge: (GraphEdge<State, Action>) -> Bool = { _ in true }
-    ) throws -> [Set<State>] {
-        let ordered = allowed.sorted(by: stateOrder)
-        var nodes: [State: NodeID] = [:]
-        nodes.reserveCapacity(ordered.count)
-        for (position, state) in ordered.enumerated() { nodes[state] = NodeID(position) }
-        var builder = NumberedGraph.Builder(nodeCapacity: ordered.count)
-        for state in ordered {
-            builder.addNode(successors: traversal.orderedEdges(from: state).compactMap { edge in
-                allowsEdge(edge) ? nodes[edge.target] : nil
-            })
-        }
-        let components = try builder.graph().stronglyConnectedComponents()
-        return (0..<components.count).map { number in
-            Set(components.members(of: number).map { ordered[$0.index] })
-        }
-    }
-
-    private func explicitEdges(from state: State) -> [GraphEdge<State, Action>] {
-        transitions[state] ?? []
-    }
-
     private func edges(from state: State) -> [GraphEdge<State, Action>] {
-        explicitEdges(from: state) + [.init(source: state, action: nil, target: state)]
+        (transitions[state] ?? []) + [.init(source: state, action: nil, target: state)]
     }
-}
-
-/// What `FairComponentVerdict` decided about one component, in the checker's states.
-private enum ComponentVerdict<State: Hashable & Sendable> {
-    case fair
-    case unfair
-    /// A strong condition rules the component out; these states remain to search again.
-    case reducible(remaining: Set<State>)
 }
 
 private struct LassoSearch<State: Hashable & Sendable> {

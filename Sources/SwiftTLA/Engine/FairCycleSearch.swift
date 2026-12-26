@@ -842,14 +842,14 @@ package struct FairCycleSearch {
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "cycle")!, value: try FairCycleSearch.Machine._nativeFormalValue0(state.cycle)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "cycleEdges")!, value: try FairCycleSearch.Machine._nativeFormalValue0(state.cycleEdges))])
         }
-        public static func _formalInteractions(_ interactions: [Expect]) throws -> [SwiftTLA.FormalPublicActionContract] {
-            try Expect._formalContracts(interactions, project: Self.__swifttlaInteractionProjection, call: Self._formalCall(for:))
+        public static func _interactionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
+            try Self.__swifttlaInteractionProjection(state)
         }
-        public static func _checkInteractions(_ interactions: [Expect], configuration: Configuration)
-            throws -> [SwiftTLA.PublicActionResult] {
-            Expect._checkAll(interactions) {
-                try Self.makeMachine($0, configuration: configuration)
-            }
+        public static func _interactionCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
+            try Self._formalCall(for: action)
+        }
+        public static func _interactionMachine(_ state: State, configuration: Configuration) throws -> Self {
+            try Self.makeMachine(state, configuration: configuration)
         }
         public struct CheckingRegisters: Sendable {
         }
@@ -866,7 +866,8 @@ package struct FairCycleSearch {
         }
         public func visitValidationOutcomes(checking context: inout CheckingContext<CheckingRegisters>,
                                             _ visit: (Action, Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType,
-                                            onEvaluationFailure: (Action, NativeMachineEvaluationError) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                                                onEvaluationFailure: (Action, NativeMachineEvaluationError) throws -> SwiftTLA.TLAValue.BooleanLiteralType)
+            throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             var run: CheckingContext<CheckingRegisters>? = context
             defer {
                 context = run!
@@ -1300,6 +1301,9 @@ package struct FairCycleSearch {
         }
         private static func _visitSuccessors0(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<FairCycleSearch>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
+                                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
+                throw $0
+            },
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
             guard SwiftTLA._nativeEqual(state._value_pc_16, _ControlLocation.location0) else {
             SwiftTLA._noteRefusal("The process is not at this step")
@@ -1313,7 +1317,7 @@ package struct FairCycleSearch {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
 
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, onEvaluationFailure: onAlternativeFailure, {
                     try SwiftTLA._authoredStep($0.`start`())
                 }) { _next in
                 let _to: _ControlLocation
@@ -1330,6 +1334,9 @@ package struct FairCycleSearch {
         }
         private static func _visitSuccessors1(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<FairCycleSearch>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
+                                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
+                throw $0
+            },
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
             guard SwiftTLA._nativeEqual(state._value_pc_16, _ControlLocation.location1) else {
             SwiftTLA._noteRefusal("The process is not at this step")
@@ -1343,7 +1350,7 @@ package struct FairCycleSearch {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
 
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, onEvaluationFailure: onAlternativeFailure, {
                     _turn = .some(try SwiftTLA._authoredResult($0.`take`()))
                 }) { _next in
                 let _to: _ControlLocation
@@ -1364,6 +1371,9 @@ package struct FairCycleSearch {
         }
         private static func _visitSuccessors2(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<FairCycleSearch>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
+                                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
+                throw $0
+            },
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
             guard SwiftTLA._nativeEqual(state._value_pc_16, _ControlLocation.location2) else {
             SwiftTLA._noteRefusal("The process is not at this step")
@@ -1377,7 +1387,7 @@ package struct FairCycleSearch {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
 
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, onEvaluationFailure: onAlternativeFailure, {
                     _turn = .some(try SwiftTLA._authoredResult($0.`scan`()))
                 }) { _next in
                 let _to: _ControlLocation
@@ -1398,6 +1408,9 @@ package struct FairCycleSearch {
         }
         private static func _visitSuccessors3(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<FairCycleSearch>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
+                                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
+                throw $0
+            },
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
             guard SwiftTLA._nativeEqual(state._value_pc_16, _ControlLocation.location3) else {
             SwiftTLA._noteRefusal("The process is not at this step")
@@ -1411,7 +1424,7 @@ package struct FairCycleSearch {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
 
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, onEvaluationFailure: onAlternativeFailure, {
                     _turn = .some(try SwiftTLA._authoredResult($0.`startCycle`()))
                 }) { _next in
                 let _to: _ControlLocation
@@ -1432,6 +1445,9 @@ package struct FairCycleSearch {
         }
         private static func _visitSuccessors4(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<FairCycleSearch>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
+                                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
+                throw $0
+            },
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
             guard SwiftTLA._nativeEqual(state._value_pc_16, _ControlLocation.location4) else {
             SwiftTLA._noteRefusal("The process is not at this step")
@@ -1445,7 +1461,7 @@ package struct FairCycleSearch {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
 
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, onEvaluationFailure: onAlternativeFailure, {
                     _turn = .some(try SwiftTLA._authoredResult($0.`extendCycle`()))
                 }) { _next in
                 let _to: _ControlLocation
@@ -1466,6 +1482,9 @@ package struct FairCycleSearch {
         }
         private static func _visitSuccessors5(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<FairCycleSearch>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
+                                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
+                throw $0
+            },
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
@@ -1475,7 +1494,7 @@ package struct FairCycleSearch {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
 
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, onEvaluationFailure: onAlternativeFailure, {
                     try SwiftTLA._authoredStep($0.`_swiftTLATerminating`())
                 }) { _next in
 
@@ -1605,26 +1624,35 @@ package struct FairCycleSearch {
             }
         }
         private func _visitSuccessors(for action: Action, model _loaded: SwiftTLA._AuthoredLoad<FairCycleSearch>, checking context: inout CheckingContext<CheckingRegisters>?,
+                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
+                throw $0
+            },
                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
             switch action {
                 case .start:
 
-            return try Self._visitSuccessors0(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
+            return try Self._visitSuccessors0(from: _execution, configuration: configuration, model: _loaded, checking: &context,
+                onAlternativeFailure: onAlternativeFailure, visit)
             case .take:
 
-                return try Self._visitSuccessors1(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
+                return try Self._visitSuccessors1(from: _execution, configuration: configuration, model: _loaded, checking: &context,
+                    onAlternativeFailure: onAlternativeFailure, visit)
             case .scan:
 
-                return try Self._visitSuccessors2(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
+                return try Self._visitSuccessors2(from: _execution, configuration: configuration, model: _loaded, checking: &context,
+                    onAlternativeFailure: onAlternativeFailure, visit)
             case .startCycle:
 
-                return try Self._visitSuccessors3(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
+                return try Self._visitSuccessors3(from: _execution, configuration: configuration, model: _loaded, checking: &context,
+                    onAlternativeFailure: onAlternativeFailure, visit)
             case .extendCycle:
 
-                return try Self._visitSuccessors4(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
+                return try Self._visitSuccessors4(from: _execution, configuration: configuration, model: _loaded, checking: &context,
+                    onAlternativeFailure: onAlternativeFailure, visit)
             case .Terminating:
 
-                return try Self._visitSuccessors5(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
+                return try Self._visitSuccessors5(from: _execution, configuration: configuration, model: _loaded, checking: &context,
+                    onAlternativeFailure: onAlternativeFailure, visit)
             }
         }
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1659,7 +1687,7 @@ package struct FairCycleSearch {
             }
             return nil
         }
-        private func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<FairCycleSearch>, _ visit: (Action) throws -> Void) throws {
+        fileprivate static func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<FairCycleSearch>, _ visit: (Action) throws -> Void) throws {
 
             do {
                 try visit(.start)
@@ -1688,7 +1716,7 @@ package struct FairCycleSearch {
         }
         public func actionCandidates() throws -> [Action] {
             var result: [Action] = []
-            try _visitActionCandidates(model: _loadedModel()) {
+            try Self._visitActionCandidates(model: _loadedModel()) {
                 SwiftTLA._appendNativeOutcome(&result, $0)
             }
             return result
@@ -1704,22 +1732,38 @@ package struct FairCycleSearch {
         }
         private func _visitSuccessors(checking context: inout CheckingContext<CheckingRegisters>?,
                                       _ visit: (Action, Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try _visitSuccessors(checking: &context, visit, onEvaluationFailure: { action, reason in
+            try _visitSuccessors(checking: &context, visit, streamFailures: false, onEvaluationFailure: { action, reason in
                 throw MachineActionEvaluationFailure(action: action, reason: reason)
             })
         }
         private func _visitSuccessors(checking context: inout CheckingContext<CheckingRegisters>?,
                                       _ visit: (Action, Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType,
-                                      onEvaluationFailure: (Action, NativeMachineEvaluationError) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                                      streamFailures: SwiftTLA.TLAValue.BooleanLiteralType = true,
+                                      onEvaluationFailure: (Action, NativeMachineEvaluationError) throws -> SwiftTLA.TLAValue.BooleanLiteralType)
+            throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             var found = false
             let _loaded = _loadedModel()
             do {
                 func _visitAction(_ action: Action) throws {
                     context?._prepareArrivalEvaluationAction()
                     var callbackFailed = false
+                    func _alternativeFailed(_ reason: NativeMachineEvaluationError) throws {
+                        // Arrival probes need the action's recorded history before they throw.
+                        guard streamFailures else {
+                            throw reason
+                        }
+                        do {
+                            if try !onEvaluationFailure(action, reason) {
+                                throw _StopSuccessorTraversal()
+                            }
+                        } catch {
+                            callbackFailed = true
+                            throw error
+                        }
+                    }
                     var failures: [NativeMachineEvaluationError] = []
                     do {
-                        failures = try _visitSuccessors(for: action, model: _loaded, checking: &context) { execution in
+                        failures = try _visitSuccessors(for: action, model: _loaded, checking: &context, onAlternativeFailure: _alternativeFailed) { execution in
                             found = true
                             do {
                                 if try !visit(action, Self(execution: execution, configuration: configuration)) {
@@ -1744,7 +1788,7 @@ package struct FairCycleSearch {
                         }
                     }
                 }
-                try _visitActionCandidates(model: _loaded, _visitAction)
+                try Self._visitActionCandidates(model: _loaded, _visitAction)
             } catch is _StopSuccessorTraversal {
             }
             return found
@@ -2237,8 +2281,8 @@ package struct FairCycleSearch {
         public static var refinementProperties: [Property] {
             []
         }
-        public func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property> = Set(Property.allCases)) throws -> [Property: RefinementFailure<Snapshot, Action>] {
-            return [:]
+        public func _visitRefinements(checking: Set<Property> = Set(Property.allCases), _ visitor: some SwiftTLA._RefinementVisitor<Self>) throws {
+
         }
         public func satisfies(_ invariant: SnapshotInvariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
@@ -2878,6 +2922,77 @@ package struct FairCycleSearch {
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
     }
 
+    public func _visitLinkedInputs(_ _visit: (_Input) -> ()) throws {
+
+    }
+
+    @_documentation(visibility: internal)
+    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
+        [SwiftTLA._LinkedClaim("validConfiguration", .assumption, holds: {
+                    $0.`validConfiguration`
+                }),
+            SwiftTLA._LinkedClaim("configurationsAreNumberedOnce", .invariant, holds: {
+                    $0.`configurationsAreNumberedOnce`
+                }),
+            SwiftTLA._LinkedClaim("startsWithTheRootConfiguration", .invariant, holds: {
+                    $0.`startsWithTheRootConfiguration`
+                }),
+            SwiftTLA._LinkedClaim("queueCursorsAreValid", .invariant, holds: {
+                    $0.`queueCursorsAreValid`
+                }),
+            SwiftTLA._LinkedClaim("configurationsFollowTheirEdge", .invariant, holds: {
+                    $0.`configurationsFollowTheirEdge`
+                }),
+            SwiftTLA._LinkedClaim("queueIsInLevelOrder", .invariant, holds: {
+                    $0.`queueIsInLevelOrder`
+                }),
+            SwiftTLA._LinkedClaim("keptCompletionIsFair", .invariant, holds: {
+                    $0.`keptCompletionIsFair`
+                }),
+            SwiftTLA._LinkedClaim("finishedCycleIsAFairClosedWalk", .invariant, holds: {
+                    $0.`finishedCycleIsAFairClosedWalk`
+                }),
+            SwiftTLA._LinkedClaim("expandedEdgesAreAccountedFor", .invariant, holds: {
+                    $0.`expandedEdgesAreAccountedFor`
+                }),
+            SwiftTLA._LinkedClaim("keptCompletionIsShortest", .invariant, holds: {
+                    $0.`keptCompletionIsShortest`
+                }),
+            SwiftTLA._LinkedClaim("notFoundMeansNoFairCycle", .invariant, holds: {
+                    $0.`notFoundMeansNoFairCycle`
+                }),
+            SwiftTLA._LinkedClaim("foundExpandedTheWinningLevel", .invariant, holds: {
+                    $0.`foundExpandedTheWinningLevel`
+                }),
+            SwiftTLA._LinkedClaim("finishedCycleIsTheKeptCompletion", .invariant, holds: {
+                    $0.`finishedCycleIsTheKeptCompletion`
+                }),
+            SwiftTLA._LinkedClaim("configurationsDescribeTheirWalks", .invariant, holds: {
+                    $0.`configurationsDescribeTheirWalks`
+                }),
+            SwiftTLA._LinkedClaim("completionsMatchFairnessDefinition", .invariant, holds: {
+                    $0.`completionsMatchFairnessDefinition`
+                }),
+            SwiftTLA._LinkedClaim("finishedCycleIsFairByDefinition", .invariant, holds: {
+                    $0.`finishedCycleIsFairByDefinition`
+                })]
+    }
+
+    @_documentation(visibility: internal)
+    public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
+        _swiftTLAPosition == .finished
+    }
+
+    public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
+        [.init("run", strong: false, covers: {
+                    if case .turn(let _turn) = $0 {
+                        [1, 2, 3, 4, 5].contains(_turn)
+                    } else {
+                        false
+                    }
+                })]
+    }
+
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
         _action
     }
@@ -2936,7 +3051,7 @@ package struct FairCycleSearch {
         #else
         let _build = "release"
         #endif
-        return ("004719b8088e095c9d311d1dfdb511fc4a9352d743deb3a4e13d5f96dd88ee6c", _build, [])
+        return ("eb8d780653051bc065fa565d515dfc4ce05c70c567dad4a94839e99351df76f4", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

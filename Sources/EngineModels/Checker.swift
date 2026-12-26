@@ -1,0 +1,293 @@
+import SwiftTLA
+import SwiftTLAMacros
+
+/// A check of an author's model, made of the engine's own models.
+///
+/// Out loud: explore every state the model can reach, going on past what breaks a claim so that every claim is
+/// decided. For each finding (the first arrival to break an invariant, and the first state the model stops in) find
+/// the shortest path to it, have the author's code replay it, and report it. A path that does not replay is a bug in
+/// the checker. Once every state is explored, `TemporalCheck` judges each temporal claim on the graph, and a broken
+/// one's behavior is replayed the same way. The verdict comes last: broken with the trace of the finding a check
+/// that ends at its first finding would report, and the goals some state met; the others are unreached only if every
+/// state was explored.
+@TLAModel
+struct Checker {
+    @Outputs enum Output: Hashable, Sendable {
+        /// Exploring's questions for the outer edge, passed through.
+        case initialStates
+        case expand(state: StateID)
+        /// A shorter deadlock could still replace a violation. Only ask whether this source stops.
+        case probeStop(state: StateID)
+        /// A decisive result or the end of event-only validation. No graph is sent.
+        case finished(outcome: ExplorationOutcome)
+        case checkConstraint, lookUpIdentity, probeTemporal, reachability, invariants, temporal
+        case admitted(state: StateID)
+        case retained, skipped
+        /// The arrival is finding `number`, the first to break some invariant.
+        case found(number: Int)
+        /// What exploring found, then the trace of each finding not at an initial arrival, ending at the state the
+        /// arrival came from, and the trace to each stop reported.
+        case findings(findings: Findings)
+        case finding(number: Int, trace: Trace)
+        case stopped(at: StateID, trace: Trace)
+        /// Replay's question: does the author's model take this move?
+        case confirm(from: StateID, to: StateID, edge: Int)
+        /// The temporal check's questions for the outer edge, and its answer for each claim.
+        case fairness(graph: StateGraph)
+        case temporalClaim(number: ClaimID)
+        case temporalVerdict(claim: ClaimID, status: TemporalStatus, trace: Trace)
+        /// The verdict. When broken, its trace is the lead's: `Findings.lead` or `Findings.leadStop`.
+        case verdict(verdict: Verdict, goals: GoalReport)
+        case noInitialStates
+        /// The checker contradicted itself: a path it found does not exist, or the author's code does not take it.
+        case checkerBug
+    }
+
+    let budget: Int
+    /// How many goals (`@Reachable` claims) and invariants the model has, whether a view decides which states are the
+    /// same, how many fields a global freeze watches, and whether a stop later in the first finding's level leads.
+    let goals: Int
+    let invariants: Int
+    let usesView: Bool
+    let frozenFields: Int
+    let shorterStops: Bool
+    let stopOnViolation: Bool
+    let stopOnReachability: Bool
+    let retainGraph: Bool
+    /// How many temporal claims the model has.
+    let temporalClaims: Int
+
+    @Owned private(set) var explore: Explore
+    @Owned private(set) var paths = PathSearch()
+    @Owned private(set) var replay = Replay()
+    @Owned private(set) var temporal: TemporalCheck
+    /// The temporal claim whose behavior is being replayed, zero while none is.
+    private(set) var temporalBroken = 0
+    /// After exploring: the graph, what was found, whether every state was explored, the findings still to trace
+    /// (a finding's number, or minus a stop's state), and the lead's trace once known.
+    private(set) var graph = StateGraph(count: 0, offsets: [0], targets: [], initial: [])
+    private(set) var findings = Findings(sources: [], firstBreaks: [], stop: 0, lead: 0, leadStop: 0)
+    private(set) var searchedAll = false
+    private(set) var tracing: [Int] = []
+    private(set) var leadTrace = Trace(path: [], loop: [], edges: [])
+    /// The temporal claims' answers for the verdict: the first broken one's behavior, and whether any was left
+    /// undecided, or said nothing because no fair behavior exists.
+    private(set) var temporalTrace = Trace(path: [], loop: [], edges: [])
+    private(set) var temporalBrokeAny = false
+    private(set) var temporalOpen = false
+    private(set) var temporalVacuous = false
+
+    init(budget: Int, goals: Int, invariants: Int, usesView: Bool, frozenFields: Int, shorterStops: Bool,
+         stopOnViolation: Bool, stopOnReachability: Bool, retainGraph: Bool, temporalClaims: Int) {
+        self.budget = budget
+        self.goals = goals
+        self.invariants = invariants
+        self.usesView = usesView
+        self.frozenFields = frozenFields
+        self.shorterStops = shorterStops
+        self.stopOnViolation = stopOnViolation
+        self.stopOnReachability = stopOnReachability
+        self.retainGraph = retainGraph
+        self.temporalClaims = temporalClaims
+        explore = Explore(budget: budget, goals: goals, invariants: invariants, usesView: usesView,
+                          frozenFields: frozenFields, shorterStops: shorterStops, stopOnViolation: stopOnViolation,
+                          stopOnReachability: stopOnReachability, retainGraph: retainGraph)
+        temporal = TemporalCheck(projected: usesView)
+    }
+
+    /// Temporal judgment reads the complete retained graph.
+    var temporalHasGraph: Bool { temporalClaims == 0 || retainGraph }
+    @Assumption var validGraphPolicy: Bool { temporalHasGraph }
+
+    @Action mutating func start() throws {
+        try #when(temporalHasGraph)
+        try explore.start()
+    }
+    @Action mutating func arrive(@In([FieldSet(members: []), FieldSet(members: [false]), FieldSet(members: [true])]) changed: FieldSet,
+                                 @In([FieldSet(members: []), FieldSet(members: [false]), FieldSet(members: [true])]) containsGoal: FieldSet,
+                                 @In([false, true]) permitted: Bool) throws {
+        try explore.arrive(changed: changed, containsGoal: containsGoal, permitted: permitted)
+    }
+    @Action mutating func constraint(@In([false, true]) holds: Bool) throws { try explore.constraint(holds: holds) }
+    @Action mutating func identity(@In(0...3) seen: Int, @In([false, true]) moved: Bool) throws {
+        try explore.identity(seen: seen, moved: moved)
+    }
+    @Action mutating func probed() throws { try explore.probed() }
+    @Action mutating func observedGoals(@In([GoalSet(members: [false]), GoalSet(members: [true])]) found: GoalSet) throws {
+        try explore.observedGoals(found: found)
+    }
+    @Action mutating func safety(@In([InvariantSet(members: [false]), InvariantSet(members: [true])]) broken: InvariantSet) throws {
+        try explore.safety(broken: broken)
+    }
+    @Action mutating func evaluationFailed(@In([false, true]) stopNow: Bool) throws {
+        try explore.evaluationFailed(stopNow: stopNow)
+    }
+    @Action mutating func checkedStop(@In([false, true]) stopped: Bool) throws {
+        try explore.checkedStop(stopped: stopped)
+    }
+    @Action mutating func initialsDone() throws { try explore.initialsDone() }
+    @Action mutating func expanded(@In([false, true]) stoppedWithMoves: Bool, @In([false, true]) stoppedWithout: Bool) throws {
+        try explore.expanded(stoppedWithMoves: stoppedWithMoves, stoppedWithout: stoppedWithout)
+    }
+    @Action mutating func stepped(@In([false, true]) taken: Bool) throws { try replay.stepped(taken: taken) }
+    @Action mutating func promised(@In([Fairness(strong: [], takes: [], enabled: []),
+                                        Fairness(strong: [false], takes: [true, false], enabled: [true, true])]) fairness: Fairness) throws {
+        try temporal.promised(fairness: fairness)
+    }
+    /// One turn of the temporal check's loop search. [dent] Sent from outside until a process can reach a member.
+    @Action mutating func searchLoops() throws { try temporal.search() }
+    @Action mutating func answered(@In([
+        TemporalClaim(parts: [TemporalPart(kind: .eventually, holds: StateSet(members: [false, true]),
+                                           trigger: StateSet(members: [false, false]), steps: [], parts: [])],
+                      settled: .none),
+        TemporalClaim(parts: [TemporalPart(kind: .always, holds: StateSet(members: [true, true]),
+                                           trigger: StateSet(members: [false, false]), steps: [true, false], parts: [])],
+                      settled: .none),
+        TemporalClaim(parts: [TemporalPart(kind: .conjunction, holds: StateSet(members: [true, true]),
+                                           trigger: StateSet(members: [false, false]), steps: [], parts: [1]),
+                              TemporalPart(kind: .leadsTo, holds: StateSet(members: [false, true]),
+                                           trigger: StateSet(members: [true, false]), steps: [], parts: [])],
+                      settled: .none),
+        TemporalClaim(parts: [TemporalPart(kind: .eventually, holds: StateSet(members: [false]),
+                                           trigger: StateSet(members: [false]), steps: [], parts: [])],
+                      settled: .violated)
+    ]) claim: TemporalClaim) throws {
+        try temporal.answered(claim: claim)
+    }
+
+    @Outputs(of: \Self.explore)
+    private mutating func explored(_ output: Explore.Output) {
+        switch output {
+        case .initialStates: outputs.initialStates()
+        case .expand(let state): outputs.expand(state: state)
+        case .probeStop(let state): outputs.probeStop(state: state)
+        case .finished(let outcome): outputs.finished(outcome: outcome)
+        case .checkConstraint: outputs.checkConstraint()
+        case .lookUpIdentity: outputs.lookUpIdentity()
+        case .probeTemporal: outputs.probeTemporal()
+        case .reachability: outputs.reachability()
+        case .invariants: outputs.invariants()
+        case .temporal: outputs.temporal()
+        case .admitted(let state): outputs.admitted(state: state)
+        case .retained: outputs.retained()
+        case .skipped: outputs.skipped()
+        case .found(let number): outputs.found(number: number)
+        case .explored(let graph, let findings): traceAll(graph, findings, searchedAll: true)
+        case .stateLimit(let graph, let findings): traceAll(graph, findings, searchedAll: false)
+        case .noInitialStates: outputs.noInitialStates()
+        }
+    }
+
+    /// Starts tracing what exploring found: each finding not at an initial arrival, then the stops reported.
+    private mutating func traceAll(_ explored: StateGraph, _ found: Findings, searchedAll all: Bool) {
+        graph = explored
+        findings = found
+        searchedAll = all
+        leadTrace = Trace(path: [], loop: [], edges: [])
+        tracing = (1..<found.sources.count + 1).filter { number in found.sources[number - 1] != 0 }
+            + (found.stop == 0 ? [] : [-found.stop])
+            + (found.leadStop == 0 || found.leadStop == found.stop ? [] : [-found.leadStop])
+        outputs.findings(findings: found)
+        traceNext()
+    }
+
+    /// Finds the shortest path to the next thing to trace, or, with none left, judges the temporal claims.
+    private mutating func traceNext() {
+        if tracing.isEmpty && searchedAll && temporalClaims > 0 {
+            temporal.check(graph: graph, claims: temporalClaims)
+        } else if tracing.isEmpty {
+            conclude()
+        } else {
+            let states = 1..<graph.count + 1
+            let target = tracing[0] > 0 ? findings.sources[tracing[0] - 1] : -tracing[0]
+            paths.find(graph: graph, from: StateSet(members: states.map { graph.initial.contains($0) }),
+                       to: StateSet(members: states.map { $0 == target }),
+                       within: StateSet(members: states.map { _ in true }), keeping: graph.targets.map { _ in true })
+        }
+    }
+
+    /// Reports the replayed trace of the thing traced, and goes on to the next.
+    private mutating func traced(_ trace: Trace) {
+        if tracing[0] > 0 {
+            outputs.finding(number: tracing[0], trace: trace)
+        } else {
+            outputs.stopped(at: StateID(number: -tracing[0]), trace: trace)
+        }
+        if tracing[0] == findings.lead || -tracing[0] == findings.leadStop {
+            leadTrace = trace
+        }
+        tracing = Array(tracing.dropFirst())
+        traceNext()
+    }
+
+    /// The verdict: broken with the lead's trace when the search found anything, else with the first broken
+    /// temporal claim's behavior; undecided when the search stopped at the budget or a temporal claim stayed open;
+    /// else held.
+    private mutating func conclude() {
+        outputs.verdict(verdict: findings.lead > 0 || findings.leadStop > 0 ? .broken(trace: leadTrace)
+                            : (!searchedAll ? .undecided(reason: .stateLimit)
+                                : (temporalBrokeAny ? .broken(trace: temporalTrace)
+                                    : (temporalOpen ? .undecided(reason: .temporalClaimsUnchecked)
+                                        : (temporalVacuous ? .undecided(reason: .noFairBehavior) : .holds)))),
+                        goals: GoalReport(reached: GoalSet(members: (0..<goals).map { goal in
+                            goal < explore.reached.members.count && explore.reached.members[goal]
+                        }), searchedAll: searchedAll))
+    }
+
+    /// Keeps what a temporal claim's answer means for the verdict.
+    private mutating func noteTemporal(_ status: TemporalStatus, trace: Trace) {
+        if status == .violated && !temporalBrokeAny {
+            temporalBrokeAny = true
+            temporalTrace = trace
+        }
+        if status == .unavailable || status == .none {
+            temporalOpen = true
+        }
+        if status == .vacuous {
+            temporalVacuous = true
+        }
+    }
+
+    @Outputs(of: \Self.paths)
+    private mutating func found(_ output: PathSearch.Output) {
+        switch output {
+        case .path(let trace): replay.replay(trace: trace)
+        case .unreachable: outputs.checkerBug()
+        }
+    }
+
+    @Outputs(of: \Self.replay)
+    private mutating func replayed(_ output: Replay.Output) {
+        switch output {
+        case .confirm(let from, let to, let edge): outputs.confirm(from: from, to: to, edge: edge)
+        case .diverged: outputs.checkerBug()
+        case .confirmed(let trace):
+            if temporalBroken > 0 {
+                noteTemporal(.violated, trace: trace)
+                outputs.temporalVerdict(claim: ClaimID(number: temporalBroken), status: .violated, trace: trace)
+                temporalBroken = 0
+                temporal.reported()
+            } else {
+                traced(trace)
+            }
+        }
+    }
+
+    @Outputs(of: \Self.temporal)
+    private mutating func judged(_ output: TemporalCheck.Output) {
+        switch output {
+        case .fairness(let graph): outputs.fairness(graph: graph)
+        case .claim(let number): outputs.temporalClaim(number: number)
+        case .verdict(let claim, let status, let trace):
+            if trace.path.isEmpty {
+                noteTemporal(status, trace: trace)
+                outputs.temporalVerdict(claim: claim, status: status, trace: trace)
+            } else {
+                temporalBroken = claim.number
+                replay.replay(trace: trace)
+            }
+        case .contradiction: outputs.checkerBug()
+        case .done: conclude()
+        }
+    }
+}

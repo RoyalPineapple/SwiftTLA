@@ -74,7 +74,6 @@ extension SwiftTLAGateRecord {
     static var _judged_SwiftTLATests_MeteredLog: Bool { true }
     static var _judged_SwiftTLATests_MixedOnceGate: Bool { true }
     static var _judged_SwiftTLATests_MixedProjectionCounter: Bool { true }
-    static var _judged_SwiftTLATests_MutantFairGroupSearch: Bool { true }
     static var _judged_SwiftTLATests_NativeSupportBindingModel: Bool { true }
     static var _judged_SwiftTLATests_NestedInstanceMiddle: Bool { true }
     static var _judged_SwiftTLATests_NestedInstanceSource: Bool { true }
@@ -131,7 +130,6 @@ extension SwiftTLAGateRecord {
     static var _judged_SwiftTLATests_TickBox: Bool { true }
     static var _judged_SwiftTLATests_TickerRoom: Bool { true }
     static var _judged_SwiftTLATests_UnionResultInitialization: Bool { true }
-    static var _judged_SwiftTLATests_UnpromisedFairGroupSearch: Bool { true }
     static var _judged_SwiftTLATests_WaiterHost: Bool { true }
     static var _judged_SwiftTLATests_WaitingSource: Bool { true }
     static var _judged_SwiftTLATests_WireCapacityOne: Bool { true }
@@ -216,7 +214,6 @@ extension SwiftTLAGateRecord {
             "MeteredLog",
             "MixedOnceGate",
             "MixedProjectionCounter",
-            "MutantFairGroupSearch",
             "NativeSupportBindingModel",
             "NestedInstanceMiddle",
             "NestedInstanceSource",
@@ -273,7 +270,6 @@ extension SwiftTLAGateRecord {
             "TickBox",
             "TickerRoom",
             "UnionResultInitialization",
-            "UnpromisedFairGroupSearch",
             "WaiterHost",
             "WaitingSource",
             "WireCapacityOne",

@@ -181,13 +181,13 @@ struct ClaimReview {
     mutating func probed() throws {
         try inspection.probed()
     }
-    private mutating func inspected(_ output: ClaimInspection.Output) throws {
+    private mutating func inspected(_ output: ClaimInspection.Output) {
         switch output {
         case .reachability: outputs.reachability()
         case .invariants: outputs.invariants()
         case .temporal: outputs.temporal()
         case .complete(let reached, let failed):
-            if resolution.pending { try resolution.resolve(reached: reached, failed: failed) }
+            if resolution.pending { resolution.resolve(reached: reached, failed: failed) }
         }
     }
     private mutating func resolved(_ output: ClaimResolution.Output) {
@@ -311,14 +311,14 @@ struct ClaimReview {
         private static func __swifttlaInteractionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
             try SwiftTLA._nativeFormalProjection([])
         }
-        public static func _formalInteractions(_ interactions: [Expect]) throws -> [SwiftTLA.FormalPublicActionContract] {
-            try Expect._formalContracts(interactions, project: Self.__swifttlaInteractionProjection, call: Self._formalCall(for:))
+        public static func _interactionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
+            try Self.__swifttlaInteractionProjection(state)
         }
-        public static func _checkInteractions(_ interactions: [Expect], configuration: SwiftTLA.EmptyModelConfiguration)
-            throws -> [SwiftTLA.PublicActionResult] {
-            Expect._checkAll(interactions) {
-                try Self.makeMachine($0)
-            }
+        public static func _interactionCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
+            try Self._formalCall(for: action)
+        }
+        public static func _interactionMachine(_ state: State, configuration: SwiftTLA.EmptyModelConfiguration) throws -> Self {
+            try Self.makeMachine(state)
         }
         public struct CheckingRegisters: Sendable {
         }
@@ -335,7 +335,8 @@ struct ClaimReview {
         }
         public func visitValidationOutcomes(checking context: inout CheckingContext<CheckingRegisters>,
                                             _ visit: (Action, Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType,
-                                            onEvaluationFailure: (Action, NativeMachineEvaluationError) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                                                onEvaluationFailure: (Action, NativeMachineEvaluationError) throws -> SwiftTLA.TLAValue.BooleanLiteralType)
+            throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             var run: CheckingContext<CheckingRegisters>? = context
             defer {
                 context = run!
@@ -459,6 +460,9 @@ struct ClaimReview {
         }
         private static func _visitSuccessors0(from state: Snapshot, _excluded_1: SwiftTLA.TLAValue.BooleanLiteralType, _redirected_3: SwiftTLA.TLAValue.BooleanLiteralType, _violations_5: SwiftTLA.TLAValue.BooleanLiteralType, _goals_7: SwiftTLA.TLAValue.BooleanLiteralType, model _loaded: SwiftTLA._AuthoredLoad<ClaimReview>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
+                                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
+                throw $0
+            },
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
@@ -468,7 +472,7 @@ struct ClaimReview {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
 
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, onEvaluationFailure: onAlternativeFailure, {
                     try SwiftTLA._authoredStep($0.`begin`(excluded: _excluded_1, redirected: _redirected_3, violations: _violations_5, goals: _goals_7))
                 }, said: {
                     SwiftTLA._takeSaid(&$0)
@@ -486,6 +490,9 @@ struct ClaimReview {
         }
         private static func _visitSuccessors1(from state: Snapshot, _found_10: SwiftTLA.TLAValue.BooleanLiteralType, model _loaded: SwiftTLA._AuthoredLoad<ClaimReview>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
+                                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
+                throw $0
+            },
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
@@ -495,7 +502,7 @@ struct ClaimReview {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
 
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, onEvaluationFailure: onAlternativeFailure, {
                     try SwiftTLA._authoredStep($0.`observedGoal`(found: _found_10))
                 }, said: {
                     SwiftTLA._takeSaid(&$0)
@@ -513,6 +520,9 @@ struct ClaimReview {
         }
         private static func _visitSuccessors2(from state: Snapshot, _violation_13: SwiftTLA.TLAValue.BooleanLiteralType, model _loaded: SwiftTLA._AuthoredLoad<ClaimReview>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
+                                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
+                throw $0
+            },
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
@@ -522,7 +532,7 @@ struct ClaimReview {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
 
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, onEvaluationFailure: onAlternativeFailure, {
                     try SwiftTLA._authoredStep($0.`safety`(violation: _violation_13))
                 }, said: {
                     SwiftTLA._takeSaid(&$0)
@@ -540,6 +550,9 @@ struct ClaimReview {
         }
         private static func _visitSuccessors3(from state: Snapshot, model _loaded: SwiftTLA._AuthoredLoad<ClaimReview>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
+                                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
+                throw $0
+            },
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
@@ -549,7 +562,7 @@ struct ClaimReview {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
 
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, onEvaluationFailure: onAlternativeFailure, {
                     try SwiftTLA._authoredStep($0.`probed`())
                 }, said: {
                     SwiftTLA._takeSaid(&$0)
@@ -641,6 +654,9 @@ struct ClaimReview {
             }
         }
         private func _visitSuccessors(for action: Action, model _loaded: SwiftTLA._AuthoredLoad<ClaimReview>, checking context: inout CheckingContext<CheckingRegisters>?,
+                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
+                throw $0
+            },
                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
             switch action {
                 case .begin(excluded: let _excluded_1, redirected: let _redirected_3, violations: let _violations_5, goals: let _goals_7):
@@ -661,24 +677,28 @@ struct ClaimReview {
                 SwiftTLA._noteRefusal("goals is not one of its @In values")
                 return []
             }
-            return try Self._visitSuccessors0(from: _execution, _excluded_1: _excluded_1, _redirected_3: _redirected_3, _violations_5: _violations_5, _goals_7: _goals_7, model: _loaded, checking: &context, visit)
+            return try Self._visitSuccessors0(from: _execution, _excluded_1: _excluded_1, _redirected_3: _redirected_3, _violations_5: _violations_5, _goals_7: _goals_7, model: _loaded, checking: &context,
+                onAlternativeFailure: onAlternativeFailure, visit)
             case .observedGoal(found: let _found_10):
                 let _model = try _loaded.get()
             guard _model._swiftTLADomain_observedGoal_0(contains: _found_10) else {
                 SwiftTLA._noteRefusal("found is not one of its @In values")
                 return []
             }
-                return try Self._visitSuccessors1(from: _execution, _found_10: _found_10, model: _loaded, checking: &context, visit)
+                return try Self._visitSuccessors1(from: _execution, _found_10: _found_10, model: _loaded, checking: &context,
+                    onAlternativeFailure: onAlternativeFailure, visit)
             case .safety(violation: let _violation_13):
                 let _model = try _loaded.get()
             guard _model._swiftTLADomain_safety_0(contains: _violation_13) else {
                 SwiftTLA._noteRefusal("violation is not one of its @In values")
                 return []
             }
-                return try Self._visitSuccessors2(from: _execution, _violation_13: _violation_13, model: _loaded, checking: &context, visit)
+                return try Self._visitSuccessors2(from: _execution, _violation_13: _violation_13, model: _loaded, checking: &context,
+                    onAlternativeFailure: onAlternativeFailure, visit)
             case .probed:
 
-                return try Self._visitSuccessors3(from: _execution, model: _loaded, checking: &context, visit)
+                return try Self._visitSuccessors3(from: _execution, model: _loaded, checking: &context,
+                    onAlternativeFailure: onAlternativeFailure, visit)
             }
         }
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -721,7 +741,7 @@ struct ClaimReview {
             }
             return nil
         }
-        private func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<ClaimReview>, _ visit: (Action) throws -> Void) throws {
+        fileprivate static func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<ClaimReview>, _ visit: (Action) throws -> Void) throws {
             let _model = try _loaded.get()
             do {
                 for _excluded_1 in _model._swiftTLADomain_begin_0() {
@@ -754,7 +774,7 @@ struct ClaimReview {
         }
         public func actionCandidates() throws -> [Action] {
             var result: [Action] = []
-            try _visitActionCandidates(model: _loadedModel()) {
+            try Self._visitActionCandidates(model: _loadedModel()) {
                 SwiftTLA._appendNativeOutcome(&result, $0)
             }
             return result
@@ -770,22 +790,38 @@ struct ClaimReview {
         }
         private func _visitSuccessors(checking context: inout CheckingContext<CheckingRegisters>?,
                                       _ visit: (Action, Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try _visitSuccessors(checking: &context, visit, onEvaluationFailure: { action, reason in
+            try _visitSuccessors(checking: &context, visit, streamFailures: false, onEvaluationFailure: { action, reason in
                 throw MachineActionEvaluationFailure(action: action, reason: reason)
             })
         }
         private func _visitSuccessors(checking context: inout CheckingContext<CheckingRegisters>?,
                                       _ visit: (Action, Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType,
-                                      onEvaluationFailure: (Action, NativeMachineEvaluationError) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                                      streamFailures: SwiftTLA.TLAValue.BooleanLiteralType = true,
+                                      onEvaluationFailure: (Action, NativeMachineEvaluationError) throws -> SwiftTLA.TLAValue.BooleanLiteralType)
+            throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             var found = false
             let _loaded = _loadedModel()
             do {
                 func _visitAction(_ action: Action) throws {
 
                     var callbackFailed = false
+                    func _alternativeFailed(_ reason: NativeMachineEvaluationError) throws {
+                        // Arrival probes need the action's recorded history before they throw.
+                        guard streamFailures else {
+                            throw reason
+                        }
+                        do {
+                            if try !onEvaluationFailure(action, reason) {
+                                throw _StopSuccessorTraversal()
+                            }
+                        } catch {
+                            callbackFailed = true
+                            throw error
+                        }
+                    }
                     var failures: [NativeMachineEvaluationError] = []
                     do {
-                        failures = try _visitSuccessors(for: action, model: _loaded, checking: &context) { execution in
+                        failures = try _visitSuccessors(for: action, model: _loaded, checking: &context, onAlternativeFailure: _alternativeFailed) { execution in
                             found = true
                             do {
                                 if try !visit(action, Self(execution: execution)) {
@@ -808,7 +844,7 @@ struct ClaimReview {
                         }
                     }
                 }
-                try _visitActionCandidates(model: _loaded, _visitAction)
+                try Self._visitActionCandidates(model: _loaded, _visitAction)
             } catch is _StopSuccessorTraversal {
             }
             return found
@@ -927,8 +963,8 @@ struct ClaimReview {
         public static var refinementProperties: [Property] {
             []
         }
-        public func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property> = Set(Property.allCases)) throws -> [Property: RefinementFailure<Snapshot, Action>] {
-            return [:]
+        public func _visitRefinements(checking: Set<Property> = Set(Property.allCases), _ visitor: some SwiftTLA._RefinementVisitor<Self>) throws {
+
         }
         public typealias Actor = SwiftTLA.MachineActor<Self>
         @_documentation(visibility: internal)
@@ -1083,25 +1119,19 @@ struct ClaimReview {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout ClaimReview) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            guard _admits(_input, on: _model) else {
+                return false
+            }
             let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
-            if case .begin(let _0, let _1, let _2, let _3) = _input {
-                guard _admits(_input, on: _model) else {
-                    return false
-                }
+                if case .begin(let _0, let _1, let _2, let _3) = _input {
                 try SwiftTLA._authoredStep(_model.`begin`(excluded: _0, redirected: _1, violations: _2, goals: _3))
                 return true
             }
             if case .observedGoal(let _0) = _input {
-                guard _admits(_input, on: _model) else {
-                    return false
-                }
                 try SwiftTLA._authoredStep(_model.`observedGoal`(found: _0))
                 return true
             }
             if case .safety(let _0) = _input {
-                guard _admits(_input, on: _model) else {
-                    return false
-                }
                 try SwiftTLA._authoredStep(_model.`safety`(violation: _0))
                 return true
             }
@@ -1109,7 +1139,7 @@ struct ClaimReview {
                 try SwiftTLA._authoredStep(_model.`probed`())
                 return true
             }
-            return nil
+                return nil
             }
             if let _ran {
                 return _ran
@@ -1622,9 +1652,7 @@ struct ClaimReview {
         public static var _requirements: [String] {
             []
         }
-        public static var _stepsCallingMembers: [String] {
-            [] + SwiftTLA._stepsCallingMembers(of: ClaimInspection.self) + SwiftTLA._stepsCallingMembers(of: ClaimResolution.self)
-        }
+
         public static var _bindings: [SwiftTLA.SystemLinkReference] {
             []
         }
@@ -1862,7 +1890,7 @@ struct ClaimReview {
         }
         @_documentation(visibility: internal)
         public static var _fixedOwnedTurns: [SwiftTLA._OwnedTurn]? {
-            Model._swiftTLAFixedShape ? Model._swiftTLATurns : nil
+            Model._fixedTurns
         }
         @_documentation(visibility: internal)
         public static func _ownedTake(_ _turn: SwiftTLA._OwnedTurn, on _model: inout Model)
@@ -1895,6 +1923,26 @@ struct ClaimReview {
             return SwiftTLA._memberTake(_turn, on: &_model)
         }
 
+    }
+
+    @_documentation(visibility: internal)
+    public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
+        SwiftTLA._LinkedFairness.all([[], SwiftTLA._ownedMemberFairness(\Self.`inspection`, box: 1, named: "inspection"),
+                SwiftTLA._ownedMemberFairness(\Self.`resolution`, box: 2, named: "resolution")])
+    }
+
+    @_documentation(visibility: internal)
+    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
+        ([SwiftTLA._LinkedClaim("exactlyOneReview", .invariant, holds: {
+                        $0.`exactlyOneReview`
+                    })] as [SwiftTLA._LinkedClaim<Self>])
+        + SwiftTLA._ownedMemberClaims(\Self.`inspection`, named: "inspection")
+        + SwiftTLA._ownedMemberClaims(\Self.`resolution`, named: "resolution")
+    }
+
+    @_documentation(visibility: internal)
+    public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
+        SwiftTLA._ownedMemberFinished(self.`inspection`) && SwiftTLA._ownedMemberFinished(self.`resolution`)
     }
 
     @_documentation(visibility: internal)
@@ -1984,14 +2032,14 @@ struct ClaimReview {
         }
     }
 
-    /// Whether the model has the same turns in every state: it holds no copies at any depth.
+    /// A holder with copies or members that list their own turns computes the list in each state.
     @_documentation(visibility: internal)
-    public static let _swiftTLAFixedShape = SwiftTLA._OwnedHolding<_SwiftTLASystem>.hasFixedShape && !ClaimInspection.Machine._takesMemberTurns && !ClaimResolution.Machine._takesMemberTurns
+    public static let _fixedTurns: [_Turn]? = SwiftTLA._OwnedHolding<_SwiftTLASystem>.hasFixedShape && !ClaimInspection.Machine._takesMemberTurns && !ClaimResolution.Machine._takesMemberTurns ? _swiftTLATurns : nil
 
     @_documentation(visibility: internal)
     public func _turns<_E: Error>(_ _visit: (_Turn) throws(_E) -> Void) throws(_E) {
-        guard !Self._swiftTLAFixedShape else {
-            for _turn in Self._swiftTLATurns {
+        if let _turns = Self._fixedTurns {
+            for _turn in _turns {
                 try _visit(_turn)
             }
             return
@@ -2022,8 +2070,8 @@ struct ClaimReview {
     @_documentation(visibility: internal)
     public mutating func _swiftTLAAuthoredTurn(_ _number: SwiftTLA.TLAValue.IntegerLiteralType)
         -> SwiftTLA.TLAValue.BooleanLiteralType? {
-        guard !Self._swiftTLAFixedShape else {
-            return _swiftTLATakeInPlace(Self._swiftTLATurns[_number - 1])
+        if let _turns = Self._fixedTurns {
+            return _swiftTLATakeInPlace(_turns[_number - 1])
         }
         guard let _turn = _turnList.first(where: { $0.number == _number
             }) else {
@@ -2056,39 +2104,39 @@ struct ClaimReview {
 
     @_documentation(visibility: internal)
     public mutating func _apply(_ _input: _Input) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            // An `if case` for each input that runs in place, so that one for every input leaves no dead `default`.
+            if case .`_input_begin`(let _own) = _input, !OwnMachine._admits(_own, on: self) {
+                return false
+            }
+            if case .`_input_observedGoal`(let _own) = _input, !OwnMachine._admits(_own, on: self) {
+                return false
+            }
+            if case .`_input_safety`(let _own) = _input, !OwnMachine._admits(_own, on: self) {
+                return false
+            }
+            if case .`_input_probed`(let _own) = _input, !OwnMachine._admits(_own, on: self) {
+                return false
+            }
+        // An `if case` for each input that runs in place, so that one for every input leaves no dead `default`.
         let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
             if case .`_input_begin`(let _own) = _input {
-                guard OwnMachine._admits(_own, on: self) else {
-                    return false
-                }
                 try SwiftTLA._pickInPlace({
                         try _SwiftTLASystem.perform(_own, on: &self)
                     })
                 return true
             }
             if case .`_input_observedGoal`(let _own) = _input {
-                guard OwnMachine._admits(_own, on: self) else {
-                    return false
-                }
                 try SwiftTLA._pickInPlace({
                         try _SwiftTLASystem.perform(_own, on: &self)
                     })
                 return true
             }
             if case .`_input_safety`(let _own) = _input {
-                guard OwnMachine._admits(_own, on: self) else {
-                    return false
-                }
                 try SwiftTLA._pickInPlace({
                         try _SwiftTLASystem.perform(_own, on: &self)
                     })
                 return true
             }
             if case .`_input_probed`(let _own) = _input {
-                guard OwnMachine._admits(_own, on: self) else {
-                    return false
-                }
                 try SwiftTLA._pickInPlace({
                         try _SwiftTLASystem.perform(_own, on: &self)
                     })
@@ -2147,6 +2195,24 @@ struct ClaimReview {
     @_documentation(visibility: internal)
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
         _action
+    }
+
+    @_documentation(visibility: internal)
+    public func _visitLinkedInputs(_ _visit: (_Input) -> ()) throws {
+        try OwnMachine._visitActionCandidates(model: .success(self)) { _own in
+        if case .`begin` = _own {
+            _visit(Self._linkedInput(.`_input_begin`(_own)))
+        }
+        if case .`observedGoal` = _own {
+            _visit(Self._linkedInput(.`_input_observedGoal`(_own)))
+        }
+        if case .`safety` = _own {
+            _visit(Self._linkedInput(.`_input_safety`(_own)))
+        }
+        if case .`probed` = _own {
+            _visit(Self._linkedInput(.`_input_probed`(_own)))
+        }
+        }
     }
 
     @_documentation(visibility: internal)
@@ -2243,7 +2309,7 @@ struct ClaimReview {
         #else
         let _build = "release"
         #endif
-        return ("8253b6148a2f2c1cdac303b6fd8f2beb5def2adefeb36aba8ff605efead3fa55", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self, ClaimResolution.self])
+        return ("07635c3ac5369e0b96f7f79a3206679896405110374113cad6e67844e393ca95", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self, ClaimResolution.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -2264,18 +2330,18 @@ struct ClaimReview {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("ClaimReview.swift:ClaimReview:a87ac2e34cae02d8")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("ClaimReview.swift:ClaimReview:5b2fe16e9a3bb936")
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
         let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
-        return records["ClaimReview.swift:ClaimReview:a87ac2e34cae02d8"]
+        return records["ClaimReview.swift:ClaimReview:5b2fe16e9a3bb936"]
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
-        ("ClaimReview", "a87ac2e34cae02d8")
+        ("ClaimReview", "5b2fe16e9a3bb936")
     }
 }
 

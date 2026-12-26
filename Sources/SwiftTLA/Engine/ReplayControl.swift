@@ -535,14 +535,14 @@ package struct ReplayControl {
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "observedConfiguration")!, value: SwiftTLA.TLAValue.bool(state.observedConfiguration)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "observedSnapshot")!, value: SwiftTLA.TLAValue.bool(state.observedSnapshot))])
         }
-        public static func _formalInteractions(_ interactions: [Expect]) throws -> [SwiftTLA.FormalPublicActionContract] {
-            try Expect._formalContracts(interactions, project: Self.__swifttlaInteractionProjection, call: Self._formalCall(for:))
+        public static func _interactionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
+            try Self.__swifttlaInteractionProjection(state)
         }
-        public static func _checkInteractions(_ interactions: [Expect], configuration: Configuration)
-            throws -> [SwiftTLA.PublicActionResult] {
-            Expect._checkAll(interactions) {
-                try Self.makeMachine($0, configuration: configuration)
-            }
+        public static func _interactionCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
+            try Self._formalCall(for: action)
+        }
+        public static func _interactionMachine(_ state: State, configuration: Configuration) throws -> Self {
+            try Self.makeMachine(state, configuration: configuration)
         }
         public struct CheckingRegisters: Sendable {
         }
@@ -559,7 +559,8 @@ package struct ReplayControl {
         }
         public func visitValidationOutcomes(checking context: inout CheckingContext<CheckingRegisters>,
                                             _ visit: (Action, Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType,
-                                            onEvaluationFailure: (Action, NativeMachineEvaluationError) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                                                onEvaluationFailure: (Action, NativeMachineEvaluationError) throws -> SwiftTLA.TLAValue.BooleanLiteralType)
+            throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             var run: CheckingContext<CheckingRegisters>? = context
             defer {
                 context = run!
@@ -887,6 +888,9 @@ package struct ReplayControl {
         }
         private static func _visitSuccessors0(from state: Snapshot, _hasAction_1: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<ReplayControl>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
+                                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
+                throw $0
+            },
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
@@ -896,7 +900,7 @@ package struct ReplayControl {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
 
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, onEvaluationFailure: onAlternativeFailure, {
                     try SwiftTLA._authoredStep($0.`answerShape`(hasAction: _hasAction_1))
                 }) { _next in
 
@@ -912,6 +916,9 @@ package struct ReplayControl {
         }
         private static func _visitSuccessors1(from state: Snapshot, _hasEvidence_7: SwiftTLA.TLAValue.BooleanLiteralType, _matchesArm_8: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<ReplayControl>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
+                                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
+                throw $0
+            },
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
@@ -921,7 +928,7 @@ package struct ReplayControl {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
 
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, onEvaluationFailure: onAlternativeFailure, {
                     try SwiftTLA._authoredStep($0.`answerBranch`(hasEvidence: _hasEvidence_7, matchesArm: _matchesArm_8))
                 }) { _next in
 
@@ -937,6 +944,9 @@ package struct ReplayControl {
         }
         private static func _visitSuccessors2(from state: Snapshot, _succeeded_15: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<ReplayControl>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
+                                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
+                throw $0
+            },
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
@@ -946,7 +956,7 @@ package struct ReplayControl {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
 
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, onEvaluationFailure: onAlternativeFailure, {
                     try SwiftTLA._authoredStep($0.`answerDispatch`(succeeded: _succeeded_15))
                 }) { _next in
 
@@ -962,6 +972,9 @@ package struct ReplayControl {
         }
         private static func _visitSuccessors3(from state: Snapshot, _matches_21: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<ReplayControl>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
+                                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
+                throw $0
+            },
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
@@ -971,7 +984,7 @@ package struct ReplayControl {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
 
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, onEvaluationFailure: onAlternativeFailure, {
                     try SwiftTLA._authoredStep($0.`answerConfiguration`(matches: _matches_21))
                 }) { _next in
 
@@ -987,6 +1000,9 @@ package struct ReplayControl {
         }
         private static func _visitSuccessors4(from state: Snapshot, _matches_27: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<ReplayControl>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
+                                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
+                throw $0
+            },
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
@@ -996,7 +1012,7 @@ package struct ReplayControl {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
 
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, onEvaluationFailure: onAlternativeFailure, {
                     try SwiftTLA._authoredStep($0.`answerSnapshot`(matches: _matches_27))
                 }) { _next in
 
@@ -1088,6 +1104,9 @@ package struct ReplayControl {
             }
         }
         private func _visitSuccessors(for action: Action, model _loaded: SwiftTLA._AuthoredLoad<ReplayControl>, checking context: inout CheckingContext<CheckingRegisters>?,
+                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
+                throw $0
+            },
                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
             switch action {
                 case .answerShape(hasAction: let _hasAction_1):
@@ -1095,7 +1114,8 @@ package struct ReplayControl {
             SwiftTLA._noteRefusal("hasAction is not one of its @In values")
             return []
             }
-            return try Self._visitSuccessors0(from: _execution, _hasAction_1: _hasAction_1, configuration: configuration, model: _loaded, checking: &context, visit)
+            return try Self._visitSuccessors0(from: _execution, _hasAction_1: _hasAction_1, configuration: configuration, model: _loaded, checking: &context,
+                onAlternativeFailure: onAlternativeFailure, visit)
             case .answerBranch(hasEvidence: let _hasEvidence_7, matchesArm: let _matchesArm_8):
                 guard Self._domain_answerBranch_0.contains(_hasEvidence_7) else {
                 SwiftTLA._noteRefusal("hasEvidence is not one of its @In values")
@@ -1105,25 +1125,29 @@ package struct ReplayControl {
                 SwiftTLA._noteRefusal("matchesArm is not one of its @In values")
                 return []
             }
-                return try Self._visitSuccessors1(from: _execution, _hasEvidence_7: _hasEvidence_7, _matchesArm_8: _matchesArm_8, configuration: configuration, model: _loaded, checking: &context, visit)
+                return try Self._visitSuccessors1(from: _execution, _hasEvidence_7: _hasEvidence_7, _matchesArm_8: _matchesArm_8, configuration: configuration, model: _loaded, checking: &context,
+                    onAlternativeFailure: onAlternativeFailure, visit)
             case .answerDispatch(succeeded: let _succeeded_15):
                 guard Self._domain_answerDispatch_0.contains(_succeeded_15) else {
                 SwiftTLA._noteRefusal("succeeded is not one of its @In values")
                 return []
             }
-                return try Self._visitSuccessors2(from: _execution, _succeeded_15: _succeeded_15, configuration: configuration, model: _loaded, checking: &context, visit)
+                return try Self._visitSuccessors2(from: _execution, _succeeded_15: _succeeded_15, configuration: configuration, model: _loaded, checking: &context,
+                    onAlternativeFailure: onAlternativeFailure, visit)
             case .answerConfiguration(matches: let _matches_21):
                 guard Self._domain_answerConfiguration_0.contains(_matches_21) else {
                 SwiftTLA._noteRefusal("matches is not one of its @In values")
                 return []
             }
-                return try Self._visitSuccessors3(from: _execution, _matches_21: _matches_21, configuration: configuration, model: _loaded, checking: &context, visit)
+                return try Self._visitSuccessors3(from: _execution, _matches_21: _matches_21, configuration: configuration, model: _loaded, checking: &context,
+                    onAlternativeFailure: onAlternativeFailure, visit)
             case .answerSnapshot(matches: let _matches_27):
                 guard Self._domain_answerSnapshot_0.contains(_matches_27) else {
                 SwiftTLA._noteRefusal("matches is not one of its @In values")
                 return []
             }
-                return try Self._visitSuccessors4(from: _execution, _matches_27: _matches_27, configuration: configuration, model: _loaded, checking: &context, visit)
+                return try Self._visitSuccessors4(from: _execution, _matches_27: _matches_27, configuration: configuration, model: _loaded, checking: &context,
+                    onAlternativeFailure: onAlternativeFailure, visit)
             }
         }
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1172,7 +1196,7 @@ package struct ReplayControl {
             }
             return nil
         }
-        private func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<ReplayControl>, _ visit: (Action) throws -> Void) throws {
+        fileprivate static func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<ReplayControl>, _ visit: (Action) throws -> Void) throws {
 
             do {
                 for _hasAction_1 in Self._domain_answerShape_0 {
@@ -1209,7 +1233,7 @@ package struct ReplayControl {
         }
         public func actionCandidates() throws -> [Action] {
             var result: [Action] = []
-            try _visitActionCandidates(model: _loadedModel()) {
+            try Self._visitActionCandidates(model: _loadedModel()) {
                 SwiftTLA._appendNativeOutcome(&result, $0)
             }
             return result
@@ -1225,22 +1249,38 @@ package struct ReplayControl {
         }
         private func _visitSuccessors(checking context: inout CheckingContext<CheckingRegisters>?,
                                       _ visit: (Action, Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try _visitSuccessors(checking: &context, visit, onEvaluationFailure: { action, reason in
+            try _visitSuccessors(checking: &context, visit, streamFailures: false, onEvaluationFailure: { action, reason in
                 throw MachineActionEvaluationFailure(action: action, reason: reason)
             })
         }
         private func _visitSuccessors(checking context: inout CheckingContext<CheckingRegisters>?,
                                       _ visit: (Action, Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType,
-                                      onEvaluationFailure: (Action, NativeMachineEvaluationError) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                                      streamFailures: SwiftTLA.TLAValue.BooleanLiteralType = true,
+                                      onEvaluationFailure: (Action, NativeMachineEvaluationError) throws -> SwiftTLA.TLAValue.BooleanLiteralType)
+            throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             var found = false
             let _loaded = _loadedModel()
             do {
                 func _visitAction(_ action: Action) throws {
                     context?._prepareArrivalEvaluationAction()
                     var callbackFailed = false
+                    func _alternativeFailed(_ reason: NativeMachineEvaluationError) throws {
+                        // Arrival probes need the action's recorded history before they throw.
+                        guard streamFailures else {
+                            throw reason
+                        }
+                        do {
+                            if try !onEvaluationFailure(action, reason) {
+                                throw _StopSuccessorTraversal()
+                            }
+                        } catch {
+                            callbackFailed = true
+                            throw error
+                        }
+                    }
                     var failures: [NativeMachineEvaluationError] = []
                     do {
-                        failures = try _visitSuccessors(for: action, model: _loaded, checking: &context) { execution in
+                        failures = try _visitSuccessors(for: action, model: _loaded, checking: &context, onAlternativeFailure: _alternativeFailed) { execution in
                             found = true
                             do {
                                 if try !visit(action, Self(execution: execution, configuration: configuration)) {
@@ -1265,7 +1305,7 @@ package struct ReplayControl {
                         }
                     }
                 }
-                try _visitActionCandidates(model: _loaded, _visitAction)
+                try Self._visitActionCandidates(model: _loaded, _visitAction)
             } catch is _StopSuccessorTraversal {
             }
             return found
@@ -1487,8 +1527,8 @@ package struct ReplayControl {
         public static var refinementProperties: [Property] {
             []
         }
-        public func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property> = Set(Property.allCases)) throws -> [Property: RefinementFailure<Snapshot, Action>] {
-            return [:]
+        public func _visitRefinements(checking: Set<Property> = Set(Property.allCases), _ visitor: some SwiftTLA._RefinementVisitor<Self>) throws {
+
         }
         public func satisfies(_ invariant: Invariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
@@ -1748,43 +1788,31 @@ package struct ReplayControl {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout ReplayControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            guard _admits(_input, on: _model) else {
+                return false
+            }
             let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
-            if case .answerShape(let _0) = _input {
-                guard _admits(_input, on: _model) else {
-                    return false
-                }
+                if case .answerShape(let _0) = _input {
                 try SwiftTLA._authoredStep(_model.`answerShape`(hasAction: _0))
                 return true
             }
             if case .answerBranch(let _0, let _1) = _input {
-                guard _admits(_input, on: _model) else {
-                    return false
-                }
                 try SwiftTLA._authoredStep(_model.`answerBranch`(hasEvidence: _0, matchesArm: _1))
                 return true
             }
             if case .answerDispatch(let _0) = _input {
-                guard _admits(_input, on: _model) else {
-                    return false
-                }
                 try SwiftTLA._authoredStep(_model.`answerDispatch`(succeeded: _0))
                 return true
             }
             if case .answerConfiguration(let _0) = _input {
-                guard _admits(_input, on: _model) else {
-                    return false
-                }
                 try SwiftTLA._authoredStep(_model.`answerConfiguration`(matches: _0))
                 return true
             }
             if case .answerSnapshot(let _0) = _input {
-                guard _admits(_input, on: _model) else {
-                    return false
-                }
                 try SwiftTLA._authoredStep(_model.`answerSnapshot`(matches: _0))
                 return true
             }
-            return nil
+                return nil
             }
             if let _ran {
                 return _ran
@@ -2178,6 +2206,57 @@ package struct ReplayControl {
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
     }
 
+    public func _visitLinkedInputs(_ _visit: (_Input) -> ()) throws {
+        try Machine._visitActionCandidates(model: .success(self)) { _candidate in
+        if Machine._isInput(_candidate) {
+            _visit(_candidate)
+        }
+        }
+    }
+
+    @_documentation(visibility: internal)
+    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
+        [SwiftTLA._LinkedClaim("validTraceCount", .assumption, holds: {
+                    $0.`validTraceCount`
+                }),
+            SwiftTLA._LinkedClaim("cursorCountsMatchedPrefix", .invariant, holds: {
+                    $0.`cursorCountsMatchedPrefix`
+                }),
+            SwiftTLA._LinkedClaim("dispatchFollowsPrecedingMatches", .invariant, holds: {
+                    $0.`dispatchFollowsPrecedingMatches`
+                }),
+            SwiftTLA._LinkedClaim("arrivalChecksFollowDispatch", .invariant, holds: {
+                    $0.`arrivalChecksFollowDispatch`
+                }),
+            SwiftTLA._LinkedClaim("acceptedChecksFollowTraceOrder", .invariant, holds: {
+                    $0.`acceptedChecksFollowTraceOrder`
+                }),
+            SwiftTLA._LinkedClaim("failureReasonsMatchObservations", .invariant, holds: {
+                    $0.`failureReasonsMatchObservations`
+                }),
+            SwiftTLA._LinkedClaim("approvalsRequireMatchingObservations", .invariant, holds: {
+                    $0.`approvalsRequireMatchingObservations`
+                }),
+            SwiftTLA._LinkedClaim("successMatchesWholeTrace", .invariant, holds: {
+                    $0.`successMatchesWholeTrace`
+                }),
+            SwiftTLA._LinkedClaim("branchFailurePrecedesDispatch", .invariant, holds: {
+                    $0.`branchFailurePrecedesDispatch`
+                }),
+            SwiftTLA._LinkedClaim("doneHasVerdict", .invariant, holds: {
+                    $0.`doneHasVerdict`
+                })]
+    }
+
+    @_documentation(visibility: internal)
+    public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
+        true
+    }
+
+    public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
+        [.next(strong: false)]
+    }
+
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
         _action
     }
@@ -2229,7 +2308,7 @@ package struct ReplayControl {
         #else
         let _build = "release"
         #endif
-        return ("4eb98ec4282da21a4573b6f8142b60c22ef577019ab53e709c37dc4d69737016", _build, [])
+        return ("abfc58f8ab2510486bdff1c664a52682026a09586dd468d08cdb405a7bc084e8", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

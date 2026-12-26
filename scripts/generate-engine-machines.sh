@@ -57,6 +57,8 @@ generate() {
         # The runtime is the SwiftTLA module, so the generated file imports neither it nor the macros.
         grep -v -E '^import SwiftTLA(Macros|Declarations)?$' "$scratch/expanded.swift" > "$1/$name"
     done
+    # The shared types and libraries the built-in model plugin links: every one the models declare.
+    "$tool" --linked Sources/EngineModels "$1/EngineSharedDeclarations.swift"
 }
 
 # Lists the machines in $1 that differ from the committed ones, and committed machines without a model.

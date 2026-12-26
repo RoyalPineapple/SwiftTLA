@@ -24,6 +24,26 @@ package struct LinkedDeclarations: Sendable {
     /// Keep every distinct declaration even when the Swift names or sources coincide.
     private let sharedSources: [String: [ObjectIdentifier: SharedSource]]
 
+    /// `@TLAShared` declarations read from source rather than linked as compiled types, by Swift name: the shared types
+    /// of the engine models that swifttla-generate is expanding, which the runtime it was built with may not have yet.
+    /// During engine regeneration the source is authoritative. The generator links the previous
+    /// runtime, whose copy of this declaration may still have the old fields.
+    @TaskLocal package static var sourceSharedDeclarations: [String: String] = [:]
+
+    /// The identity of a declaration linked from source.
+    private enum SourceDeclaration: TLALinked {
+        static var tlaSwiftName: String { "" }
+        static var tlaLinkage: TLALinkage { .source("") }
+    }
+
+    /// The source of each `@TLAShared` declaration with one candidate, for the gate's declaration read
+    /// (`Gate.linkedShared`).
+    package var sharedSourceTexts: [String] {
+        sharedSources.keys.sorted().compactMap { name in
+            sharedSources[name].flatMap { $0.count == 1 ? $0.values.first?.text : nil }
+        }
+    }
+
     package init(_ linked: [any TLALinked.Type]) {
         var modules: [String: [ObjectIdentifier: (type: any TLALinked.Type, module: TLASpec)]] = [:]
         var libraries: [String: [ObjectIdentifier: SharedSource]] = [:]
@@ -55,6 +75,9 @@ package struct LinkedDeclarations: Sendable {
                 return .declaration(declaration.text, formalModule: (declaration.type as? any TLAFormalLibrary.Type)?.module)
             }
             return .ambiguous(candidates.values.map { Self.displayName(of: $0.type) }.sorted())
+        }
+        for (name, text) in Self.sourceSharedDeclarations {
+            sharedSources[name] = [ObjectIdentifier(SourceDeclaration.self): SharedSource(type: SourceDeclaration.self, text: text)]
         }
         self.sharedSources = sharedSources
     }

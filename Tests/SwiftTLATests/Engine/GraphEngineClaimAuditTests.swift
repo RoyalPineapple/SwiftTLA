@@ -39,22 +39,6 @@ struct GraphEngineClaimAuditTests {
             == [.componentsFinishInDepthFirstOrder])
     }
 
-    @Test("A reducible component cannot name a later strong condition when two conditions fail")
-    func componentRejectsLaterFailure() throws {
-        let config = FairComponentVerdict.Configuration(nodeCount: 1, offsets: [0, 1], targets: [1], conditionCount: 2,
-            strong: [true, true], takes: [false, false], enabled: [true, true])
-        var machine = try FairComponentVerdict.Machine.makeMachine(configuration: config)
-        _ = try machine.runToCompletion(maximumSteps: config.stepBound)
-        #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
-        var later = machine.state
-        later.failing = 2
-        later.condition = 2
-        let corrupted = try FairComponentVerdict.Machine._machineForRefinement(
-            later, carrying: machine.snapshot._swiftTLACarried, configuration: config)
-        #expect(try corrupted.violatedInvariants(checking: [.failingConditionKeepsInputOrder], atLevel: 1)
-            == [.failingConditionKeepsInputOrder])
-    }
-
     @Test("A numbered path cannot claim it took an action absent from that path")
     func cycleRejectsForgedStatus() throws {
         let config = FairCycleSearch.Configuration(nodeCount: 1, offsets: [0, 1], targets: [1], ranks: [1],
@@ -94,25 +78,6 @@ struct GraphEngineClaimAuditTests {
         let corrupted = RefinementSearch.Machine._machineForRefinement(ignored, configuration: config)
         #expect(try corrupted.violatedInvariants(checking: [.failedObservationsAreDecisive], atLevel: 1)
             == [.failedObservationsAreDecisive])
-    }
-
-    @Test("SCC orchestration rejects an accepted reduction and a skipped component cursor")
-    func pruningRejectsWrongClassification() throws {
-        let config = ComponentPruning.Configuration(nodeCount: 3)
-        var machine = try ComponentPruning.Machine.makeMachine(configuration: config)
-        try machine.step(.partitioned(count: 2))
-        try machine.step(.advance)
-        try machine.step(.classify(size: 2, verdict: .reducible, remaining: 1))
-        #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
-        var wrong = machine.state
-        wrong.accepted = true
-        let wrongVerdict = ComponentPruning.Machine._machineForRefinement(wrong, configuration: config)
-        #expect(try wrongVerdict.violatedInvariants(checking: [.classificationMatchesObservation], atLevel: 1)
-            == [.classificationMatchesObservation])
-        var skipped = machine.state
-        skipped.position[0] += 1
-        let wrongCursor = ComponentPruning.Machine._machineForRefinement(skipped, configuration: config)
-        #expect(try wrongCursor.violatedInvariants(checking: [.framesAreConsistent], atLevel: 1) == [.framesAreConsistent])
     }
 
     @Test("A successful first prefix must still have a continuation before emitting a required-prefix candidate")

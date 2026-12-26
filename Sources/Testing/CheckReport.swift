@@ -320,10 +320,16 @@ extension CheckReport {
         case .undetermined(let claim) where !failing.contains(claim): return ""
         default: break
         }
-        let unexpected = claims.filter { $0.value == .violated && !failing.contains($0.key) }.keys.sorted()
+        let others = claims.filter { !failing.contains($0.key) }
+        let unexpected = others.filter { $0.value == .violated || $0.value == .notReached }.keys.sorted()
+        let undecided = others.filter { $0.value == .undetermined }.keys.sorted()
         let missing = failing.filter { claims[$0] != .violated && claims[$0] != .notReached }.sorted()
         var lines: [String] = []
         if !unexpected.isEmpty { lines.append("Failed, and not named in `failing:`: \(unexpected.joined(separator: ", ")).") }
+        if !undecided.isEmpty {
+            lines.append("Not decided, and not named in `failing:`: \(undecided.joined(separator: ", ")). "
+                + "The check stops at the first failure, so check these claims in a check of their own.")
+        }
         if !missing.isEmpty { lines.append("Named in `failing:`, but did not fail: \(missing.joined(separator: ", ")).") }
         return lines.isEmpty ? nil : lines.joined(separator: "\n") + "\n\n"
     }

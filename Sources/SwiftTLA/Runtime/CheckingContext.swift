@@ -122,13 +122,22 @@ public struct CheckingContext<Registers: Sendable>: Sendable {
     private let observations: CheckingContextObservations?
     private let arrivalRegisters: ArrivalCheckingRegisters<Registers>?
 
+    // Generation holds an exclusive borrow of its context during a visitor callback. The constraint
+    // receives a separate borrow while both see the same run-owned checking registers.
+    var sharesRegisters = false
+
     public var registers: Registers {
         _read {
             observations?.recordRegisterRead()
-            yield storedRegisters
+            if sharesRegisters, let arrivalRegisters {
+                yield arrivalRegisters.current
+            } else {
+                yield storedRegisters
+            }
         }
         _modify {
             observations?.recordRegisterWrite(mayRead: true)
+            if sharesRegisters, let arrivalRegisters { storedRegisters = arrivalRegisters.current }
             defer { arrivalRegisters?.record(storedRegisters) }
             yield &storedRegisters
         }
@@ -138,6 +147,7 @@ public struct CheckingContext<Registers: Sendable>: Sendable {
     @_documentation(visibility: internal)
     public mutating func _assignCheckingRegister<Value>(_ value: Value, at field: WritableKeyPath<Registers, Value>) {
         observations?.recordRegisterWrite(mayRead: MemoryLayout<Registers>.offset(of: field) == nil)
+        if sharesRegisters, let arrivalRegisters { storedRegisters = arrivalRegisters.current }
         storedRegisters[keyPath: field] = value
         arrivalRegisters?.record(storedRegisters)
     }

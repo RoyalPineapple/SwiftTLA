@@ -8,7 +8,8 @@
 /// A generated machine steps through this function, so the step it checks is the author's compiled method.
 @inlinable
 func forEachSuccessor<Model>(
-    of state: Model, _ body: (inout Model) throws -> Void, _ visit: (Model) throws -> Void
+    of state: Model, onEvaluationFailure: (NativeMachineEvaluationError) throws -> Void = { throw $0 },
+    _ body: (inout Model) throws -> Void, _ visit: (Model) throws -> Void
 ) throws {
     let picker = ChoicePicker.picking
     let script = ChoiceScript(picker: picker)
@@ -26,6 +27,12 @@ func forEachSuccessor<Model>(
                 }
             } catch let refusal as Refused {
                 RefusalReasons.note(refusal.reason)
+                running = script.advance()
+                continue
+            } catch let reason as NativeMachineEvaluationError where picker == nil && reason.isModelEvaluationFailure {
+                // The choice script still knows which alternatives follow this failed run. Keep consumer
+                // throws outside the catch so they cannot be mistaken for another model outcome.
+                try onEvaluationFailure(reason)
                 running = script.advance()
                 continue
             }

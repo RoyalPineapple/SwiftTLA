@@ -10,7 +10,7 @@ struct NestedOwnedKeyTests {
         let flipped = { var room = room; _ = room._apply(.flip); return room }()
         #expect(room._linkedKey != flipped._linkedKey)
         let composition = try #require(LinkedComposition(composing: room, inputs: [.flip]))
-        let explored = composition.explore()
+        let explored = try composition.explore()
         #expect(explored.states.count == 2)
         #expect(explored.edges.count == 2)
     }

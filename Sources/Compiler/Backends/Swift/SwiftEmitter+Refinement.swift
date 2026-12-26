@@ -158,26 +158,21 @@ extension SwiftEmitter {
             // argument list so Swift diagnoses the missing field by its label.
             checks.append("""
             if checking.contains(.\(property)) {
-                let failure = try \(refinement.target)._swiftTLAProject(\(storage)\(arguments), { initial, mapping in
-                    try graph._checkRefinement(.\(property), initialMachines: initial,
+                try \(refinement.target)._swiftTLAProject(\(storage)\(arguments), { initial, mapping in
+                    try visitor.visit(.\(property), initialMachines: initial,
                         abstractBehavior: .\(refinement.behavior.rawValue), mapping: mapping)
                 })
-                if let failure { failures[.\(property)] = failure }
             }
             """)
         }
-        let failureType = "RefinementFailure<Snapshot, Action>"
-        let body = checks.isEmpty
-            ? "return [:]"
-            : "var failures: [Property: \(failureType)] = [:]\n"
-                + checks.joined(separator: "\n") + "\nreturn failures"
+        let body = checks.joined(separator: "\n")
         let set = swiftCollectionName("Set")
         let checking = "checking: \(set)<Property> = \(set)(Property.allCases)"
         return try fragments.declarations("""
         public static var refinementProperties: [Property] {
             [\(try program.generatedRefinements.map { ".\(try propertyCase($0.id))" }.joined(separator: ", "))]
         }
-        public func refinementFailures(in graph: inout ReachabilityGraph<Self>, \(checking)) throws -> [Property: \(failureType)] {
+        public func _visitRefinements(\(checking), _ visitor: some SwiftTLA._RefinementVisitor<Self>) throws {
             \(body)
         }
         """)

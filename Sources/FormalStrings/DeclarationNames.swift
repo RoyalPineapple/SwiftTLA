@@ -45,6 +45,15 @@ package enum DeclarationNames {
             && name.utf8.contains { (65...90).contains($0) || (97...122).contains($0) }
     }
 
+    /// In a record literal only the first label can be a keyword or a lone underscore.
+    /// Record sets require identifiers at every position. Selectors allow any field name.
+    package static func canSpellRecord(_ names: [String], literal: Bool) -> Bool {
+        guard !names.isEmpty else { return false }
+        return names.enumerated().allSatisfy { index, name in
+            isTLARecordFieldName(name) && ((literal && index == 0) || (name != "_" && !tlaReservedWords.contains(name)))
+        }
+    }
+
     // Escape lexer restrictions here without changing accepted source names.
     package static func tlaDeclarationStem(_ name: String) -> String {
         if tlaReservedWords.contains(name) || name.hasPrefix("WF_") || name.hasPrefix("SF_") {

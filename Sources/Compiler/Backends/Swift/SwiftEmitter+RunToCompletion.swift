@@ -263,6 +263,7 @@ extension SwiftEmitter {
         enum Stutter {
             case still
             case compare([String])
+            case holder
         }
 
         let method: String
@@ -328,13 +329,17 @@ extension SwiftEmitter {
             let entry = try location(ofTurn: .init(process: 0, index: turn.index)).ordinal
             let fields: [String]
             switch check {
-            case .still: fields = []
+            case .still, .holder: fields = []
             case .compare(let written): fields = written
             }
             before = fields.enumerated().map { "let _was\($0.offset) = _model.\($0.element)\n" }.joined()
             var same = fields.enumerated().map { ", _model.\($0.element) == _was\($0.offset)" }.joined()
             // A turn that said something is a step even where it changed no field.
-            if model.effectsType != nil, case .compare = check {
+            if case .holder = check {
+                before += "let _wasHolder = _model._linkedKey\n"
+                before += "let _sent = _model._said.count + SwiftTLA._LinkedHolding.sentCount\n"
+                same += ", _model._linkedKey == _wasHolder, _model._said.count + SwiftTLA._LinkedHolding.sentCount == _sent"
+            } else if model.effectsType != nil, case .compare = check {
                 before += "let _said = _model._swiftTLAOutputs._said.count\n"
                 same += ", _model._swiftTLAOutputs._said.count == _said"
             }
@@ -463,7 +468,7 @@ extension SwiftEmitter {
               let checked = authored.processes[0].plan, !checked.storesFrames, checked.turns.indices.contains(index),
               let (name, labels, place) = authoredMethod(of: action.compiledAction),
               place?.process == 0, place?.index == index,
-              !quiet || authored.quietSteps.contains(name),
+              !quiet || (authored.quietSteps.contains(name) && !model.surface.memberSteps.contains(name)),
               !asksEnabledness(action.compiledAction) else { return nil }
         // A turn that makes a choice runs in place only on a held struct, where the run has a picker or a check's script.
         let picks = !authored.inPlaceSteps.contains(name)
@@ -502,6 +507,11 @@ extension SwiftEmitter {
         }
         guard pends || returns(paths.completed) || (turn.returnsBoolean && returns(paths.otherwise)) else {
             return InPlaceTurn(method: name, turn: turn, arguments: arguments, picks: picks)
+        }
+        // The own view blanks a step that uses a member. Its writes include the member's and those of output handlers.
+        if model.surface.memberSteps.contains(name) {
+            guard model.surface.hasHolderKey else { return nil }
+            return InPlaceTurn(method: name, turn: turn, arguments: arguments, picks: picks, pends: pends, stutter: .holder)
         }
         if authored.stillSteps.contains(name) {
             return InPlaceTurn(method: name, turn: turn, arguments: arguments, picks: picks, pends: pends, stutter: .still)

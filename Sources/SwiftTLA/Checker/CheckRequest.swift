@@ -21,6 +21,7 @@ package struct CheckRequest<Machine: StateMachine>: ModelValidationScenario {
     private let samplesStarts: Bool
     private let parameters: @Sendable () throws -> TLAStateProjection?
     private let interactions: Interactions
+    package var serviceReplies: ServiceReplyEvidence?
     private var configurationValue: (any Sendable)?
 
     /// The public-action expectations a search also checks, and their formal contracts for the TLA+ export.
@@ -76,7 +77,10 @@ package struct CheckRequest<Machine: StateMachine>: ModelValidationScenario {
     package var formalPropertyNames: [Property: String] { Machine.formalPropertyNames }
 
     package var checking: ModelChecks<Property> {
-        .init(properties: Set(expectations.keys), checkDeadlock: deadlockExpectation != nil, globalFreeze: globalFreeze)
+        var checks = ModelChecks(properties: Set(expectations.keys), checkDeadlock: deadlockExpectation != nil, globalFreeze: globalFreeze)
+        checks.serviceReplies = serviceReplies
+        if serviceReplies != nil { checks.capturesIdentityEvidence = true }
+        return checks
     }
 
     package var usesView: Bool { view != nil }
@@ -120,9 +124,13 @@ package struct CheckRequest<Machine: StateMachine>: ModelValidationScenario {
                 checking: checking, stopOnViolation: stopOnViolation, stopOnReachability: stopOnReachability,
                 fairness: fairness, emit: emit)
         }
-        return try Machine._search(view: view, initialOutcomes: initialOutcomes, maximumStates: maximumStates,
-            checking: checking, stopOnViolation: stopOnViolation, stopOnReachability: stopOnReachability,
-            fairness: fairness, emit: emit)
+        return try withoutActuallyEscaping(emit) { emit in
+            let search = ViewRun(initialOutcomes: initialOutcomes, maximumStates: maximumStates, checking: checking,
+                stopOnViolation: stopOnViolation, stopOnReachability: stopOnReachability, fairness: fairness, emit: emit)
+            try Machine._visitView(view, search)
+            guard let summary = search.summary else { throw ExplorationError.configurationMismatch }
+            return summary
+        }
     }
 
     package func captureValidation(
@@ -135,15 +143,19 @@ package struct CheckRequest<Machine: StateMachine>: ModelValidationScenario {
                 checking: checking, stopOnViolation: stopOnViolation, stopOnReachability: stopOnReachability,
                 fairness: fairness, observe: observe)
         }
-        return try Machine._capture(view: view, initialMachines: initialMachines, maximumStates: maximumStates,
-            checking: checking, stopOnViolation: stopOnViolation, stopOnReachability: stopOnReachability,
-            fairness: fairness, observe: observe)
+        return try withoutActuallyEscaping(observe) { observe in
+            let capture = ViewCapture(initialMachines: initialMachines, maximumStates: maximumStates, checking: checking,
+                stopOnViolation: stopOnViolation, stopOnReachability: stopOnReachability, fairness: fairness, observe: observe)
+            try Machine._visitView(view, capture)
+            guard let summary = capture.summary else { throw ExplorationError.configurationMismatch }
+            return summary
+        }
     }
 
     package func formalIdentityProjection(
         of snapshot: Machine.Snapshot, using machine: Machine,
         atLevel level: Int) throws -> TLAStateProjection {
-        guard let view else { return try machine.formalProjection(of: snapshot) }
+        guard let view else { return try machine.exportedProjection(of: snapshot) }
         return try machine._viewProjection(view, of: snapshot, atLevel: level)
     }
 }
@@ -190,8 +202,12 @@ extension CheckRequest.Interactions where Machine: _PublicActionChecking {
     /// The public-action expectations of a generated machine, checked from the starts of `configuration`.
     package init(_ expectations: [PublicActionExpectation<Machine.State, Machine.Action>],
                  configuration: Machine.Configuration) {
-        self.init(formal: { try Machine._formalInteractions(expectations) },
-                  check: { try Machine._checkInteractions(expectations, configuration: configuration) })
+        self.init(formal: {
+            try PublicActionExpectation._formalContracts(expectations, project: Machine._interactionProjection,
+                                                         call: Machine._interactionCall(for:))
+        }, check: {
+            PublicActionExpectation._checkAll(expectations) { try Machine._interactionMachine($0, configuration: configuration) }
+        })
     }
 }
 
@@ -203,7 +219,7 @@ extension CheckRequest {
         checkingMode: ValidationCheckingMode = .exhaustive, behavior: ModelBehavior = .specification)
     where Machine == SystemMachine<Spec> {
         self.init(name, label: label, checking: checking, expectingViolations: expectingViolations, deadlock: deadlock,
-                  checkingMode: checkingMode, behavior: behavior,
+                  checkingMode: checkingMode, behavior: behavior, parameters: { try configuration.formalParameters() },
                   starts: { _ in .init(states: try Machine.initialMachines(configuration: configuration), failures: []) })
         configurationValue = configuration
     }
@@ -223,5 +239,70 @@ extension CheckRequest {
 extension CheckRequest.Interactions where Machine: _PublicActionChecking, Machine.Configuration == EmptyModelConfiguration {
     package init(_ expectations: [PublicActionExpectation<Machine.State, Machine.Action>]) {
         self.init(expectations, configuration: EmptyModelConfiguration())
+    }
+}
+
+/// Searches with the `@StateView` a model hands over: states with the same view value are one state.
+private final class ViewRun<Machine: StateMachine>: _ViewVisitor {
+    let initialOutcomes: InitialEvaluationOutcomes<Machine>
+    let maximumStates: Int
+    let checking: ModelChecks<Machine.Property>
+    let stopOnViolation: Bool
+    let stopOnReachability: Bool
+    let fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>]
+    let emit: (MachineValidationEvent<Machine>) throws -> Void
+    var summary: MachineValidationSummary<Machine.Property>?
+
+    init(initialOutcomes: InitialEvaluationOutcomes<Machine>, maximumStates: Int, checking: ModelChecks<Machine.Property>,
+         stopOnViolation: Bool, stopOnReachability: Bool,
+         fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>],
+         emit: @escaping (MachineValidationEvent<Machine>) throws -> Void) {
+        self.initialOutcomes = initialOutcomes
+        self.maximumStates = maximumStates
+        self.checking = checking
+        self.stopOnViolation = stopOnViolation
+        self.stopOnReachability = stopOnReachability
+        self.fairness = fairness
+        self.emit = emit
+    }
+
+    func visit<Identity: Hashable & Sendable>(identity: (Machine, Int) throws -> Identity,
+                                              project: (Identity) throws -> ValidationCaptureIdentity) throws {
+        summary = try MachineValidator.run(initialOutcomes: initialOutcomes, maximumStates: maximumStates,
+            checking: checking, stopOnViolation: stopOnViolation, stopOnReachability: stopOnReachability,
+            fairness: fairness, identity: identity, _generatedView: true, emit: emit)
+    }
+}
+
+/// Captures the search with the `@StateView` a model hands over, keeping each state's view value as TLA+.
+private final class ViewCapture<Machine: StateMachine>: _ViewVisitor {
+    let initialMachines: [Machine]
+    let maximumStates: Int
+    let checking: ModelChecks<Machine.Property>
+    let stopOnViolation: Bool
+    let stopOnReachability: Bool
+    let fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>]
+    let observe: (MachineValidationObservation<Machine>) throws -> Void
+    var summary: MachineValidationSummary<Machine.Property>?
+
+    init(initialMachines: [Machine], maximumStates: Int, checking: ModelChecks<Machine.Property>,
+         stopOnViolation: Bool, stopOnReachability: Bool,
+         fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>],
+         observe: @escaping (MachineValidationObservation<Machine>) throws -> Void) {
+        self.initialMachines = initialMachines
+        self.maximumStates = maximumStates
+        self.checking = checking
+        self.stopOnViolation = stopOnViolation
+        self.stopOnReachability = stopOnReachability
+        self.fairness = fairness
+        self.observe = observe
+    }
+
+    func visit<Identity: Hashable & Sendable>(identity: (Machine, Int) throws -> Identity,
+                                              project: (Identity) throws -> ValidationCaptureIdentity) throws {
+        summary = try MachineValidator.capture(initialMachines: initialMachines, maximumStates: maximumStates,
+            checking: checking, stopOnViolation: stopOnViolation, stopOnReachability: stopOnReachability,
+            fairness: fairness, identity: identity, _generatedView: true,
+            project: project, observe: observe)
     }
 }

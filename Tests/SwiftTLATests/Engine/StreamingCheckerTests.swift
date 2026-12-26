@@ -1,0 +1,121 @@
+@_spi(Checking) @testable import SwiftTLA
+import Testing
+
+struct StreamingCheckerTests {
+    private func started(violations: Bool = false, goals: Bool = false, shorter: Bool = false,
+                         graph: Bool = false) throws -> Checker.Machine {
+        var checker = try Checker.Machine.makeMachine(configuration: .init(
+            budget: 3, goals: 1, invariants: 1, usesView: false, frozenFields: 0, shorterStops: shorter,
+            stopOnViolation: violations, stopOnReachability: goals, retainGraph: graph, temporalClaims: 0))
+        let questions = try checker.send(.start)
+        #expect(questions == [.initialStates])
+        return checker
+    }
+
+    /// The initial state answers the constraint and claims before identity.
+    private func initial(_ checker: inout Checker.Machine, goal: Bool = false, broken: Bool = false) throws
+        -> [Checker.Machine.Output] {
+        let boundary = try checker.send(.arrive(changed: .init(members: []), containsGoal: .init(members: []), permitted: true))
+        #expect(boundary == [.checkConstraint])
+        let claims = try checker.send(.constraint(holds: true))
+        #expect(claims == [.reachability])
+        let safety = try checker.send(.observedGoals(found: .init(members: [goal])))
+        #expect(safety == [.invariants])
+        return try checker.send(.safety(broken: .init(members: [broken])))
+    }
+
+    private func admitStart(_ checker: inout Checker.Machine) throws {
+        let lookup = try initial(&checker)
+        #expect(lookup == [.lookUpIdentity])
+        let admission = try checker.send(.identity(seen: 0, moved: false))
+        #expect(admission.count == 1)
+        guard case .admitted = admission.first else { Issue.record("Expected an admission"); return }
+    }
+
+    @Test("Retaining the checker struct gives the same ordered outputs as a stored machine")
+    func heldReplies() throws {
+        let configuration = Checker.Configuration(
+            budget: 3, goals: 1, invariants: 1, usesView: false, frozenFields: 0, shorterStops: false,
+            stopOnViolation: true, stopOnReachability: false, retainGraph: false, temporalClaims: 0)
+        var machine = try Checker.Machine.makeMachine(configuration: configuration)
+        var held = try CheckerRun(configuration: configuration)
+        func compare(_ input: Checker.Machine.Action, _ reply: Checker.Action) throws {
+            let expected = try machine.sendTakingOnlyOutcome(input)
+            let actual = try held.send(reply)
+            #expect(actual == expected)
+        }
+        try compare(.start, .start)
+        let empty = FieldSet(members: [])
+        try compare(.arrive(changed: empty, containsGoal: empty, permitted: true),
+                    .arrive(changed: empty, containsGoal: empty, permitted: true))
+        try compare(.constraint(holds: true), .constraint(holds: true))
+        try compare(.observedGoals(found: .init(members: [false])), .observedGoals(found: .init(members: [false])))
+        try compare(.safety(broken: .init(members: [true])), .safety(broken: .init(members: [true])))
+    }
+
+    @Test("Safety outranks a simultaneous goal, and either result stops before admission")
+    func orderedFindings() throws {
+        var both = try started(violations: true, goals: true)
+        let result = try initial(&both, goal: true, broken: true)
+        #expect(result == [.found(number: 1), .finished(outcome: .violation)])
+        var goals = try started(goals: true)
+        let reached = try initial(&goals, goal: true, broken: true)
+        #expect(reached == [.found(number: 1), .finished(outcome: .reachability)])
+    }
+
+    @Test("A shorter deadlock is sought only among the remaining sources at the same level")
+    func shorterStop() throws {
+        var checker = try started(violations: true, shorter: true)
+        for _ in 0..<3 { try admitStart(&checker) }
+        let expand = try checker.send(.initialsDone)
+        #expect(expand == [.expand(state: .init(number: 1))])
+        _ = try checker.send(.arrive(changed: .init(members: []), containsGoal: .init(members: []), permitted: true))
+        _ = try checker.send(.identity(seen: 0, moved: false))
+        _ = try checker.send(.constraint(holds: true))
+        _ = try checker.send(.observedGoals(found: .init(members: [false])))
+        let first = try checker.send(.safety(broken: .init(members: [true])))
+        #expect(first == [.found(number: 1), .probeStop(state: .init(number: 2))])
+        let later = try checker.send(.checkedStop(stopped: false))
+        #expect(later == [.probeStop(state: .init(number: 3))])
+        let done = try checker.send(.checkedStop(stopped: true))
+        #expect(done == [.finished(outcome: .violation)])
+    }
+
+    @Test("A failed evaluation cannot prove deadlock, and a partial start can still reach a goal")
+    func partialFailures() throws {
+        var checker = try started(violations: true)
+        try admitStart(&checker)
+        _ = try checker.send(.initialsDone)
+        _ = try checker.send(.evaluationFailed(stopNow: false))
+        let done = try checker.send(.expanded(stoppedWithMoves: false, stoppedWithout: true))
+        #expect(done == [.finished(outcome: .evaluationFailure)])
+
+        var partial = try started(goals: true)
+        _ = try partial.send(.evaluationFailed(stopNow: false))
+        let reached = try initial(&partial, goal: true)
+        #expect(reached == [.finished(outcome: .reachability)])
+    }
+
+    @Test("Only a full graph check asks for findings and replay")
+    func graphPolicy() throws {
+        for graph in [false, true] {
+            var checker = try started(graph: graph)
+            try admitStart(&checker)
+            _ = try checker.send(.initialsDone)
+            _ = try checker.send(.arrive(changed: .init(members: []), containsGoal: .init(members: []), permitted: true))
+            let edge = try checker.send(.identity(seen: 1, moved: false))
+            #expect(edge == [.retained])
+            let done = try checker.send(.expanded(stoppedWithMoves: false, stoppedWithout: false))
+            if graph {
+                guard case .findings = done.first else { Issue.record("Expected findings"); return }
+                #expect(try checker._liveState.graph.targets == [1])
+            } else {
+                #expect(done == [.finished(outcome: .exhausted)])
+                let model = try checker._liveState
+                #expect(model.explore.targets.isEmpty)
+                #expect(model.explore.initial.isEmpty)
+                #expect(model.explore.offsets == [0])
+            }
+        }
+    }
+}

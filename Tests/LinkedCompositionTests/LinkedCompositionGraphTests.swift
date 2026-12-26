@@ -16,7 +16,7 @@ struct LinkedCompositionGraphTests {
     @Test(arguments: shapes)
     func graphIsTLCs(_ name: String) throws {
         let composition = LinkedShapes.composition(name)
-        let explored = composition.explore()
+        let explored = try composition.explore()
         let found = HeldGraph(composition, explored)
         let expected = try HeldGraph(golden: name)
         print("\(name): composer \(found.states.count) states, \(found.edges.count) edges; " +
@@ -39,7 +39,7 @@ struct LinkedCompositionGraphTests {
     @Test(arguments: ["T_LC_NNN", "WO_LC_NNN", "WL_LC_NNN", "T_LC_Reopen"])
     func copiesGraphIsTLCs(_ name: String) throws {
         let composition = LinkedShapes.copiesComposition(name)
-        let explored = composition.explore()
+        let explored = try composition.explore()
         let found = HeldGraph(composition, explored)
         let expected = try HeldGraph(golden: name, in: name == "T_LC_Reopen" ? "LinkedCopies" : "CompositionShapes")
         print("\(name): composer \(found.states.count) states, \(found.edges.count) edges; " +

@@ -132,6 +132,7 @@ extension Translator {
         switch parameter.domain {
         case .wholeType: .init(tla: try values(of: parameter.type), defined: nil)
         case .members(let collection): try members(collection, .init(parameters: arguments))
+        case .sentByHolder: throw ExportDefect("\(parameter.name.swift) has no values of its own: its holder sends them")
         }
     }
 }

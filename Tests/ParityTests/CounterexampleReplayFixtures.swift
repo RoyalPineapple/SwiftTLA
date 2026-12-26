@@ -30,8 +30,7 @@ struct CounterexampleReplayProbe: StateMachine {
     func matchedReachabilityProperties(checking: Set<Property>) throws -> [Property] { [] }
     func fairnessConditions() throws -> [MachineFairnessCondition<Snapshot, Action>] { [] }
     func temporalProperties(checking: Set<Property>) throws -> [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> Bool>] { [:] }
-    func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property>) throws
-        -> [Property: RefinementFailure<Snapshot, Action>] { [:] }
+    func _visitRefinements(checking: Set<Property>, _ visitor: some _RefinementVisitor<Self>) throws {}
 
     func formalProjection(of snapshot: Snapshot) throws -> TLAStateProjection {
         guard let token = TLAStateProjection.Token(validating: "node") else { throw Failure.unexpectedEvaluation }

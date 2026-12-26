@@ -1,6 +1,123 @@
 import SwiftTLA
 import SwiftTLADeclarations
 
+/// One state of the author's model, numbered from one in the order the check admits it. The engine models
+/// number states this one way, so a state's number means the same on every wire.
+@TLAShared
+package struct StateID: Hashable, Sendable {
+    package let number: Int
+}
+
+/// Some states of the author's model: `members[n - 1]` says whether state `n` is in the set.
+@TLAShared
+package struct StateSet: Hashable, Sendable {
+    package let members: [Bool]
+}
+
+/// The states a check admitted and the moves between them, numbered from one, and where the model starts.
+/// The moves that leave state `n` are positions `offsets[n - 1] + 1` through `offsets[n]` of `targets`.
+@TLAShared
+package struct StateGraph: Hashable, Sendable {
+    package let count: Int
+    package let offsets: [Int]
+    package let targets: [Int]
+    package let initial: [Int]
+}
+
+/// One claim of the author's model, numbered from one in declaration order.
+@TLAShared
+package struct ClaimID: Hashable, Sendable {
+    package let number: Int
+}
+
+/// Some goals (`@Reachable` claims) of the author's model, numbered from one in declaration order:
+/// `members[g - 1]` says whether goal `g` is in the set.
+@TLAShared
+package struct GoalSet: Hashable, Sendable {
+    package let members: [Bool]
+}
+
+/// Some invariants of the author's model, numbered from one in the order the check names them:
+/// `members[i - 1]` says whether invariant `i` is in the set.
+@TLAShared
+package struct InvariantSet: Hashable, Sendable {
+    package let members: [Bool]
+}
+
+/// What exploring found that breaks a claim. A finding is an arrival that first broke one or more invariants,
+/// numbered from one in the order found; `sources[k - 1]` is the state it came from, zero for an initial arrival.
+/// `firstBreaks[i - 1]` is the finding that first broke invariant `i`, zero for none. `stop` is the first state the
+/// model stops in, zero for none. `lead` and `leadStop` are what a check that ends at its first finding reports: a
+/// finding's number, or else the state of a stop, zero for neither.
+@TLAShared
+package struct Findings: Hashable, Sendable {
+    package let sources: [Int]
+    package let firstBreaks: [Int]
+    package let stop: Int
+    package let lead: Int
+    package let leadStop: Int
+}
+
+/// Some of the fields a global freeze watches, numbered from one in the order the check names them:
+/// `members[f - 1]` says whether field `f` is in the set.
+@TLAShared
+package struct FieldSet: Hashable, Sendable {
+    package let members: [Bool]
+}
+
+/// What a check says about each goal: the goals some state met are reached. Any other goal is unreached when the
+/// search went through every state it could reach, and undecided when it stopped early.
+@TLAShared
+package struct GoalReport: Hashable, Sendable {
+    package let reached: GoalSet
+    package let searchedAll: Bool
+}
+
+/// A run of the author's model: a path from an initial state, and the loop at its end when it goes on forever.
+@TLAShared
+package struct Trace: Hashable, Sendable {
+    package let path: [Int]
+    package let loop: [Int]
+    /// One move per adjacent pair in path + loop. Each is a one-based position in the original graph's
+    /// targets, or zero for an implicit stutter. A nonempty loop ends back at the last state of the path.
+    package let edges: [Int]
+}
+
+/// The fairness the author asked for: one condition for each fairness mark, in declaration order.
+/// Condition `c` (from one) is strong when `strong[c - 1]`. With `k` conditions, the edge at position `e` of
+/// `targets` (from zero) takes it when `takes[e * k + c - 1]`, and it is enabled at state `n` when
+/// `enabled[(n - 1) * k + c - 1]`: the layout FairLoopSearch and GroupJudge use today.
+@TLAShared
+package struct Fairness: Hashable, Sendable {
+    package let strong: [Bool]
+    package let takes: [Bool]
+    package let enabled: [Bool]
+}
+
+/// The end of exploration, passed from the frontier to the caller through Explore and Checker.
+@TLAShared
+package enum ExplorationOutcome: String, CaseIterable, Hashable, Sendable {
+    case running, exhausted, violation, reachability, evaluationFailure, stateLimit, noInitialStates
+}
+
+/// Why a check could not decide a claim.
+@TLAShared
+package enum Reason: String, CaseIterable, Hashable, Sendable {
+    case stateLimit, statesExcluded, searchStopped
+    /// The model has temporal claims, and this check left one undecided.
+    case temporalClaimsUnchecked
+    /// No fair behavior exists, so a claim about every fair behavior says nothing.
+    case noFairBehavior
+}
+
+/// What a check says about one claim. A broken claim carries a trace the author's code has replayed.
+@TLAShared
+package enum Verdict: Hashable, Sendable {
+    case holds
+    case broken(trace: Trace)
+    case undecided(reason: Reason)
+}
+
 /// A finite graph whose nodes are numbered from one, as the engine models number them.
 ///
 /// The edges that leave node `n` are positions `offsets[n] + 1` through `offsets[n + 1]` of `targets`, in order,

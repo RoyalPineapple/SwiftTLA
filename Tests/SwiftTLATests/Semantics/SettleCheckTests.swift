@@ -5,6 +5,35 @@ import Testing
 /// The check behind the built-in claim "every input leads to idle", run on the running model's own steps, and the
 /// step guard it lets the runtime keep only for application runs.
 struct SettleCheckTests {
+    @Test("The settling lasso keeps both fair turns that have the same endpoints")
+    func parallelTurns() throws {
+        let start = try ParallelTurns.Machine.makeMachine()
+        guard case .runsForever(let path, let cycleStart) =
+                try ParallelTurns.Machine._checkSettling(from: [start], maximumStates: 3)
+        else { Issue.record("ParallelTurns settled"); return }
+        let taken = path.dropFirst(cycleStart + 1).compactMap(\.action)
+        #expect(Set(taken).count == 2)
+        #expect(path.last?.machine.snapshot == path[cycleStart].machine.snapshot)
+        guard case .stateLimitReached = try ParallelTurns.Machine._checkSettling(from: [start], maximumStates: 2)
+        else { Issue.record("settling passed its state budget"); return }
+    }
+
+    @Test("A service's unchanged answer is seen by the concrete ordinary check")
+    func observesRepliesDuringExpansion() throws {
+        let start = try ServicePoll.Machine.makeMachine()
+        let observation = ServiceReplyEvidence()
+        var request = CheckRequest<ServicePoll.Machine>("ServicePoll", checking: Set(ServicePoll.Machine.Property.allCases),
+            deadlock: nil, starts: { _ in .init(states: [start], failures: []) })
+        request.serviceReplies = observation
+        let result = try request.checkReport(initial: [start], maximumStates: 100)
+        guard case .exhausted = result.outcome else { Issue.record("service graph did not finish"); return }
+        #expect(observation.stutters)
+        #expect(observation.answer == nil)
+        observation.complete()
+        #expect(observation.answer == true)
+        #expect(try ServicePoll.Machine._serviceAnswerMayChangeNothing(from: [start], maximumStates: 100) == true)
+    }
+
     @Test("Inside steps that repeat for ever after an input give the cycle, from a start back to its first state")
     func pumpRunsForever() throws {
         let start = try RunawayCounter.Machine.makeMachine()

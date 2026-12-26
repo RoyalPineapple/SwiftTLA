@@ -77,8 +77,11 @@ struct ModelReader {
         let ownStructs = declaration.memberBlock.members.compactMap { $0.decl.as(StructDeclSyntax.self) }
             .filter { Gate.modelAttribute(in: $0, names: modelNames) == nil }
         expressions.nestedRecords = Set(ownStructs.map(\.name.text))
-        let enums = shared.filter { !$0.attributes.has(Vocabulary.library) } + nested
         let aliases = declaration.memberBlock.members.compactMap { $0.decl.as(TypeAliasDeclSyntax.self) }
+        // A model's own type hides a shared one of the same name, as it does in Swift.
+        let ownNames = Set(nested.map(\.name.text) + ownStructs.map(\.name.text) + aliases.map { Name.unescaped($0.name.text) })
+        let enums = shared.filter { !$0.attributes.has(Vocabulary.library) && !ownNames.contains($0.name.text) } + nested
+        let sharedStructs = sharedStructs.filter { !ownNames.contains($0.name.text) }
         if !imports.isEmpty {
             let local = enums.map(\.name.text) + (sharedStructs + ownStructs).map(\.name.text) + aliases.map { Name.unescaped($0.name.text) }
             SharedTypes.install(imports, hiding: Set(local), in: &expressions)
@@ -195,7 +198,11 @@ struct ModelReader {
                                 throw expressions.refuse(variable, "Configured copies require their settings at each insertion.")
                             }
                             if !found.requirements.isEmpty {
-                                let constructors = Gate.linkedConstructors(in: declaration, copies: name)
+                                let writes = Gate.copyWrites(in: declaration, copies: name, of: held.name.text)
+                                if let indirect = writes.indirect {
+                                    throw expressions.refuse(indirect, Gate.inPlaceCopies(name, of: held.name.text))
+                                }
+                                let constructors = writes.constructors
                                 guard let first = constructors.first else {
                                     throw expressions.refuse(variable, "Insert copies with each of their required @Linked arguments.")
                                 }
@@ -255,6 +262,13 @@ struct ModelReader {
                             continue
                         }
                         slots[field.index].storage = .linked
+                        // A linked member takes each message through its own machine, which tries a holder-sent value
+                        // against values it does not have. Until that delivery carries the value as sent, refuse it.
+                        if let sent = member.model.actions.first(where: { $0.parameters.contains { $0.domain == .sentByHolder } }),
+                           let parameter = sent.parameters.first(where: { $0.domain == .sentByHolder }) {
+                            throw expressions.refuse(variable, "`\(member.model.name.swift)` is linked, so `\(sent.name.swift)` "
+                                + "needs the values of `\(parameter.name.swift)`: give them with `@In(...)`, or hold it `@Owned`.")
+                        }
                         owned.append(.init(name: door, field: field, member: member, node: variable, capacity: role.capacity,
                             copies: key != nil, constructor: constructor))
                         continue
@@ -379,8 +393,9 @@ struct ModelReader {
         } catch { refusals.append(error) }
 
         var steps: [Gate.ActionHeader] = []
-        /// `@In` parameters: each with the values it can take. Leaves them in scope.
-        func domains(_ inputs: [Gate.InputParameter]) throws(Refusal) -> [Model.Parameter] {
+        /// `@In` parameters: each with the values it can take. Leaves them in scope. An action's parameter without
+        /// `@In` takes what the model's holder sends: inside a holder only the holder calls the action.
+        func domains(_ inputs: [Gate.InputParameter], holderSends: Bool = false) throws(Refusal) -> [Model.Parameter] {
             var parameters: [Model.Parameter] = []
             scope.parameters = []
             for input in inputs {
@@ -398,6 +413,8 @@ struct ModelReader {
                     domain = .wholeType
                 } else if case .enumeration(let declared) = type, expressions.enums[declared.name]?.isCaseIterable == true {
                     domain = .wholeType
+                } else if holderSends {
+                    domain = .sentByHolder
                 } else {
                     throw expressions.refuse(
                         parameter, "Say which values `\(name)` can take with `@In(...)`; only Bool and an enum without payloads need none.")
@@ -1371,7 +1388,12 @@ struct ModelReader {
                 }
                 var resultType: ModelType?
                 if let type = input.result { resultType = try types.read(type) }
-                let parameters = try domains(input.parameters)
+                let parameters = try domains(input.parameters, holderSends: true)
+                if [.weakEach, .strongEach].contains(input.fairness),
+                   let sent = zip(parameters, input.parameters).first(where: { $0.0.domain == .sentByHolder }) {
+                    throw expressions.refuse(sent.1.syntax, "`@Fair(.each)` makes a promise for each value of `\(sent.1.name)`: "
+                        + "say which values it can take with `@In(...)`.")
+                }
                 var projection: Expr?
                 if let (property, path) = input.projection {
                     guard let value = scope.member(property.text, at: expressions.span(path)) else {

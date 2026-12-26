@@ -482,3 +482,30 @@ struct SlowHost {
         try waiter.arm()
     }
 }
+
+/// The second inside action has the same target as the first. Both processes must take a turn in the fair cycle.
+@TLAModel
+struct ParallelTurns {
+    private(set) var started = false
+    private(set) var flip = false
+
+    @Action mutating func start() { started = true }
+
+    @Process private static func left() async throws {
+        while true { try await flipLeft() }
+    }
+
+    @Step private mutating func flipLeft() throws {
+        try #when(started)
+        flip = !flip
+    }
+
+    @Process private static func right() async throws {
+        while true { try await flipRight() }
+    }
+
+    @Step private mutating func flipRight() throws {
+        try #when(started)
+        flip = !flip
+    }
+}

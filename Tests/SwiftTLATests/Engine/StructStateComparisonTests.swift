@@ -1,30 +1,30 @@
-import Foundation
 @testable import SwiftTLA
 @testable import SwiftTLAEngineModels
 import Testing
 
-/// The composer's states, edges and export of three engine models, and the time to explore them, printed so two heads
-/// can be compared: one where the key and the export are read from a machine built from the author's struct, and one
-/// where they are read from the struct. The two must print the same states, edges and export hash.
+/// Compare the composer's finite graphs against the expected state and labelled edge counts.
+/// Print each export hash for comparison across compiler revisions.
 struct StructStateComparisonTests {
     @Test("a small model, a model with outputs and the largest single engine model")
     func compare() throws {
-        try row("PublicActionVerdict", try SwiftTLAEngineModels.PublicActionVerdict.Machine.makeMachine(), runs: 2_000, expect: (121, 240),
+        try row("PublicActionVerdict", try SwiftTLAEngineModels.PublicActionVerdict.Machine.makeMachine(), expect: (121, 240),
                 model: { try $0._systemModel() }, successors: { try $0.successors() }, key: { AnyHashable($0.snapshot) })
         // Three states in a cycle, two promises: one strong, one weak.
-        let judge = SwiftTLAEngineModels.GroupJudge.Configuration(
-            nodeCount: 3, offsets: [0, 1, 2, 3], targets: [2, 3, 1], conditionCount: 2, strong: [true, false],
-            takes: [true, false, false, false, false, true], enabled: [true, true, false, true, true, false])
-        try row("GroupJudge", try SwiftTLAEngineModels.GroupJudge.Machine.makeMachine(configuration: judge), runs: 2_000, expect: (1, 8),
-                model: { try $0._systemModel() }, successors: { try $0.successors() }, key: { AnyHashable($0.snapshot) })
-        try row("ExplorationControl", try SwiftTLAEngineModels.ExplorationControl.Machine.makeMachine(configuration: SwiftTLAEngineModels.ExplorationControl.Configuration(budget: 3)), runs: 20,
-                expect: (245, 298),
+        // The holder now supplies the graph and each group. Exercise all eight subsets of these same three states.
+        var judge = SwiftTLAEngineModels.GroupJudge()
+        judge.load(graph: .init(count: 3, offsets: [0, 1, 2, 3], targets: [2, 3, 1], initial: [1]),
+                   fairness: .init(strong: [true, false], takes: [true, false, false, false, false, true],
+                                   enabled: [true, true, false, true, true, false]))
+        try measure("GroupJudge", judge, inputs: Set<Int>.all(subsetsOf: 1..<4).map { .judge(group: $0) },
+                    expect: (1, 8))
+        let driver = try ExplorationControlSelfCheck.Machine.makeMachine(configuration: .init(budget: 3))
+        try row("ExplorationControlSelfCheck", driver, expect: (264, 381),
                 model: { try $0._systemModel() }, successors: { try $0.successors() }, key: { AnyHashable($0.snapshot) })
     }
 
     /// Explores `start`'s model with the composer, over every input any reachable state of today's machine offers.
     private func row<Model: _LinkedComposable, Machine>(
-        _ name: String, _ start: Machine, runs: Int, expect: (states: Int, edges: Int), model: (Machine) throws -> Model,
+        _ name: String, _ start: Machine, expect: (states: Int, edges: Int), model: (Machine) throws -> Model,
         successors: (Machine) throws -> [(action: Model._Input, machine: Machine)], key: (Machine) -> AnyHashable
     ) throws where Model._Input: Hashable {
         var seen: Set<AnyHashable> = [key(start)]
@@ -33,27 +33,32 @@ struct StructStateComparisonTests {
         while let machine = queue.popLast() {
             for (action, next) in try successors(machine) {
                 inputs.insert(action)
-                if seen.insert(key(next)).inserted { queue.append(next) }
+                if seen.insert(key(next)).inserted {
+                    try #require(seen.count <= expect.states, "\(name) machine exceeded \(expect.states) states")
+                    queue.append(next)
+                }
             }
         }
+        #expect(seen.count == expect.states)
+        try measure(name, model(start), inputs: Array(inputs), expect: expect)
+    }
+
+    private func measure<Model: _LinkedComposable>(
+        _ name: String, _ model: Model, inputs: [Model._Input], expect: (states: Int, edges: Int)
+    ) throws {
         let ordered = inputs.sorted { "\($0)" < "\($1)" }
-        let composition = try #require(LinkedComposition(composing: try model(start), inputs: ordered))
-        let explored = composition.explore()
+        let composition = try #require(LinkedComposition(composing: model, inputs: ordered))
+        let explored = try composition.explore(maximumStates: expect.states)
+        try #require(explored.states.count <= expect.states, "\(name) composer exceeded \(expect.states) states")
         let exports = explored.states.map { "\(composition.formal($0))" }.sorted().joined(separator: "\n")
         var hash: UInt64 = 0xcbf2_9ce4_8422_2325
         for byte in exports.utf8 { hash = (hash ^ UInt64(byte)) &* 0x0000_0100_0000_01b3 }
-        let clock = ContinuousClock()
-        var total = 0
-        let elapsed = clock.measure {
-            for _ in 0..<runs { total += composition.explore().states.count }
-        }
         print("""
             StructStateComparison \(name): \(explored.states.count) states, \(explored.edges.count) edges, \
-            \(ordered.count) inputs, export hash \(String(hash, radix: 16)), \(runs) explorations in \(elapsed)
+            \(ordered.count) inputs, export hash \(String(hash, radix: 16))
             """)
-        // Today's checker's machine and the struct agree on these, measured on both sides on 25 Dec.
+        // Count each labelled move, including two actions that lead to the same state.
         #expect(explored.states.count == expect.states)
         #expect(explored.edges.count == expect.edges)
-        #expect(total == runs * explored.states.count)
     }
 }
