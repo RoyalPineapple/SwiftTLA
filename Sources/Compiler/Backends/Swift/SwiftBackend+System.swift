@@ -1277,13 +1277,18 @@ extension SwiftBackend {
         let ownStorage = Gate.NativeStorage(own.view, checked: ownChecked)
         // A holder of linked members has no process of its own: its members' values are the composer's, not its key's.
         let answers = authorAnswers(of: host, positions: [], keyFields: ownStorage.state + ownStorage.settings)
-        // Its own marks, read from its struct without its members: its whole next step and its actions. Its members
-        // write their own, and the composer promises each mailbox's delivery. [dent] A holder with a process of its own
-        // writes none yet: its temporal claims stay undecided.
-        let fairness = hasTurns || own.hasProcess ? [] : ownChecked.model.map { model in
-            linkedFairness(of: model, processes: [], inputs: Dictionary(uniqueKeysWithValues: own.actions.map { action in
-                (action, "._action(.\(name(WiredSystemSyntax.inputCaseName(action))))")
-            }))
+        // Its own marks, read from its struct without its members: its whole next step, its process, its actions. Its
+        // members write their own, and the composer promises each mailbox's delivery. Its turns are its process's steps
+        // in `turnMethods` order; a holder whose turn the gate can't name writes none, so its claims stay undecided.
+        let fairness = ownChecked.model.map { model -> [String] in
+            let actions = Dictionary(model.actions.enumerated().map { ($0.element.name.unescapedSwift, $0.offset) },
+                                     uniquingKeysWith: { first, _ in first })
+            let turns = turnMethods.map { $0.flatMap { actions[$0] } }
+            guard hasTurns ? turns.allSatisfy({ $0 != nil }) : !own.hasProcess else { return [] }
+            return linkedFairness(of: model, processes: hasTurns ? ownChecked.processes : [], turns: turns.compactMap { $0 },
+                                  inputs: Dictionary(uniqueKeysWithValues: own.actions.map { action in
+                                      (action, "._action(.\(name(WiredSystemSyntax.inputCaseName(action))))")
+                                  }))
         } ?? []
         return """
             \(answers.joined(separator: "\n"))

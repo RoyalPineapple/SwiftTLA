@@ -14,10 +14,13 @@ extension SwiftBackend {
     ///
     /// - Parameters:
     ///   - processes: the model's own processes, whose steps are its turns.
+    ///   - turns: the actions of the model's turns in turn order; by default its processes' steps in order.
     ///   - inputs: each action the model takes from outside, by its Swift name, with the pattern of `_Input` that holds
     ///     it (``.`ring` ``).
-    package static func linkedFairness(of formal: Model, processes: [Model.Process], inputs: [String: String]) -> [String] {
-        guard let conditions = fairnessConditions(of: formal, processes: processes, inputs: inputs) else { return [] }
+    package static func linkedFairness(
+        of formal: Model, processes: [Model.Process], turns: [Int]? = nil, inputs: [String: String]
+    ) -> [String] {
+        guard let conditions = fairnessConditions(of: formal, processes: processes, turns: turns, inputs: inputs) else { return [] }
         return ["""
             public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
                 [\(conditions.joined(separator: ",\n"))]
@@ -26,12 +29,15 @@ extension SwiftBackend {
     }
 
     /// The conditions `linkedFairness` lists, each a `_LinkedFairness` expression; nil for a model whose marks the
-    /// composer can't read yet.
-    static func fairnessConditions(of formal: Model, processes: [Model.Process], inputs: [String: String]) -> [String]? {
-        let turns = processes.flatMap(\.steps)
+    /// composer can't read yet. `turns` are the actions of the model's turns in turn order, when the model numbers them
+    /// otherwise than its processes' steps in order.
+    static func fairnessConditions(
+        of formal: Model, processes: [Model.Process], turns: [Int]? = nil, inputs: [String: String]
+    ) -> [String]? {
+        let turns = turns ?? processes.flatMap(\.steps)
         func marks(_ steps: [Int]) -> Set<Model.Fairness> { Set(steps.map { formal.actions[$0].fairness }) }
         guard formal.fairnessGroups.isEmpty, !formal.actions.contains(where: { $0.fairnessProjection != nil }),
-              processes.allSatisfy({ $0.family == nil && marks($0.steps).count <= 1 })
+              processes.allSatisfy({ $0.family == nil && marks($0.steps).count <= 1 && Set($0.steps).isSubset(of: turns) })
         else { return nil }
         func label(_ name: String?, _ swift: String) -> String { String(reflecting: name ?? swift) }
         var conditions: [String] = []

@@ -3609,6 +3609,19 @@ struct TemporalCheck {
     }
 
     @_documentation(visibility: internal)
+    public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
+        SwiftTLA._LinkedFairness.all([[.init("search", strong: false, covers: {
+                            if case .input(.`_input_search`) = $0 {
+                                true
+                            } else {
+                                false
+                            }
+                        })], SwiftTLA._LinkedFairness.ownPartTakes,
+                                      SwiftTLA._ownedMemberFairness(\Self.`loops`, box: 1, named: "loops"),
+                SwiftTLA._ownedMemberFairness(\Self.`paths`, box: 2, named: "paths")])
+    }
+
+    @_documentation(visibility: internal)
     public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
         ([SwiftTLA._LinkedClaim("claimsInOrder", .invariant, holds: {
                         $0.`claimsInOrder`
@@ -3922,7 +3935,7 @@ struct TemporalCheck {
         #else
         let _build = "release"
         #endif
-        return ("3901d9f9f4bcd0502666945446f78b29534d16276589ca7d1a8fa7fee6c6cc0c", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairLoopSearch.self, PathSearch.self])
+        return ("c9e230c62fa85862d879651e118507cd798af957f93804c25ded5e945e02791d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairLoopSearch.self, PathSearch.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

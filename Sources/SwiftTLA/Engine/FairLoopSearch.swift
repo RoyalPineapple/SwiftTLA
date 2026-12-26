@@ -1793,6 +1793,19 @@ struct FairLoopSearch {
     }
 
     @_documentation(visibility: internal)
+    public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
+        SwiftTLA._LinkedFairness.all([[.init("judgeNext", strong: false, covers: {
+                            if case .input(.`_input_judgeNext`) = $0 {
+                                true
+                            } else {
+                                false
+                            }
+                        })], SwiftTLA._LinkedFairness.ownPartTakes,
+                                      SwiftTLA._ownedMemberFairness(\Self.`splitter`, box: 1, named: "splitter"),
+                SwiftTLA._ownedMemberFairness(\Self.`judge`, box: 2, named: "judge")])
+    }
+
+    @_documentation(visibility: internal)
     public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
         ([SwiftTLA._LinkedClaim("fairGroupsAreFair", .invariant, holds: {
                         $0.`fairGroupsAreFair`
@@ -2017,7 +2030,7 @@ struct FairLoopSearch {
         #else
         let _build = "release"
         #endif
-        return ("9c3477c956e7e4235354622f79dfb84be31b679b6d4edbfc60158c04fa5eca3a", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("4acbc832ec770f538d458450c1b480f9fe3d86cf0b01c8ea0ee18fb0d283ddc8", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

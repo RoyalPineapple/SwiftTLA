@@ -2758,6 +2758,12 @@ struct ArrivalReview {
     }
 
     @_documentation(visibility: internal)
+    public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
+        SwiftTLA._LinkedFairness.all([[], SwiftTLA._LinkedFairness.ownPartTakes,
+                                      SwiftTLA._ownedMemberFairness(\Self.`review`, box: 1, named: "review")])
+    }
+
+    @_documentation(visibility: internal)
     public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
         ([SwiftTLA._LinkedClaim("admitsOnlyNewIncludedStates", .invariant, holds: {
                         $0.`admitsOnlyNewIncludedStates`
@@ -3060,7 +3066,7 @@ struct ArrivalReview {
         #else
         let _build = "release"
         #endif
-        return ("38e503c742011ef42acb5cd830d45b27f18e2134df61cf4f320b741c71120d36", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
+        return ("00bcdfd21319016214419fd2f6585db8d340e0917bb7d52b2383240430022355", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

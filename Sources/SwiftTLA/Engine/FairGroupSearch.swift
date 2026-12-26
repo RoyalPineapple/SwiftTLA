@@ -1757,6 +1757,19 @@ struct FairGroupSearch {
     }
 
     @_documentation(visibility: internal)
+    public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
+        SwiftTLA._LinkedFairness.all([[.init("judgeNext", strong: false, covers: {
+                            if case .input(.`_input_judgeNext`) = $0 {
+                                true
+                            } else {
+                                false
+                            }
+                        })], SwiftTLA._LinkedFairness.ownPartTakes,
+                                      SwiftTLA._ownedMemberFairness(\Self.`splitter`, box: 1, named: "splitter"),
+                SwiftTLA._ownedMemberFairness(\Self.`judge`, box: 2, named: "judge")])
+    }
+
+    @_documentation(visibility: internal)
     public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
         ([SwiftTLA._LinkedClaim("fairAndWaitingGroupsNeverOverlap", .invariant, holds: {
                         $0.`fairAndWaitingGroupsNeverOverlap`
@@ -1983,7 +1996,7 @@ struct FairGroupSearch {
         #else
         let _build = "release"
         #endif
-        return ("45cef250973ecc439610397f5e82b364a4f3eba742c05131a37d511078225529", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("69d95ce81c328aaa4730bef2b230f5b7d30cf5f725d0d3353512a428539c4622", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -67,12 +67,11 @@ struct AuthorModelCheckTests {
         .init("WO_O1_PNN", { WO_O1_PNN() }, inputs: [.ring]),
     ]
 
-    /// Shapes with a model whose fairness marks are not written yet: a holder with a process of its own (`WO_`, and a
-    /// linked member with a process that holds links, `P_L`, `P_S`, `PNS`, `PON`), or an owned member that holds owned
-    /// members of its own (`T_O1_NON`). NEEDS: those marks.
+    /// Shapes with a model whose fairness marks are not written yet: a holder of owned members with a process of its
+    /// own (`WO_`, and the `PON` members), or an owned member that holds owned members of its own (`T_O1_NON`).
+    /// NEEDS: those marks.
     static let fairnessUnread: Set<String> = [
-        "T_L1_PLN", "T_L1_PLS", "T_L1_PNS", "T_L1_PON", "WL_L1_PLN", "WL_L1_PLS", "WL_L1_PNS", "WL_L1_PON",
-        "T_O1_NON", "WO_O1_NNN", "WO_O1_NON", "WO_O1_PNN",
+        "T_L1_PON", "WL_L1_PON", "T_O1_NON", "WO_O1_NNN", "WO_O1_NON", "WO_O1_PNN",
     ]
 
     /// Linked shapes with a member the composer can't read yet (`_LinkWiring.unread`): it awaits, or it both says and sends.
