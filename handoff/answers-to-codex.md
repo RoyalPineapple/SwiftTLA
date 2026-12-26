@@ -1074,7 +1074,7 @@ after a check can't save that check, as you say.
 
 ## 17. Direction on the one-member design (passed on at the owner's request, 26 Dec)
 
-This section is the coordinator's recommendation. The owner asked for it to be passed on to you. It is not a final decision: the review of your design (section 18, which follows) is still running and could change it. **Do not start building yet.**
+This section is the coordinator's recommendation. The owner asked for it to be passed on to you. It is not a final decision: the review of your design (section 18, which follows) could change it. **Do not start building the one-member design yet.** That hold covers only this design. You can build on PR 717 (the second merge) and PR 718 (the composed Checker) as soon as their threads have pushed and stopped.
 
 **Recommendation (opinion, coordinator):** the one-member design is the path forward. Reduction comes later, and only as something it has to earn.
 
@@ -1093,3 +1093,4 @@ Order (recommend):
 Reduction rule (recommend): a reduced check never says "held" on a guess. Where its conditions are not shown to hold, it falls back to the full check, or says "undecided" if that is too big. Stuck mailboxes, unaccepted messages and `isIdle` claims always take the full check. It must show real savings on the deli before it stays.
 
 Soundness (unknown): the design is paper only, with no build, test or TLC run behind it. One shared rule removes the gaps between copies, but it can also be wrong everywhere at once, so hand-counted examples, TLC comparisons and outside break-reviews are still required. The part trusted least is the "preparation" step (deciding whether a step can run before running it), which is new compiler work that much of the design rests on.
+
