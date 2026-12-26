@@ -2244,9 +2244,7 @@ package struct TemporalPolicy {
     }
 
     public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
-        [.init("Next", strong: false, covers: { _ in
-                    true
-                })]
+        [.next(strong: false)]
     }
 
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
@@ -2278,7 +2276,7 @@ package struct TemporalPolicy {
         #else
         let _build = "release"
         #endif
-        return ("a81738a0d7b2252e0a110eb3e0b3ffec4d4295193f1a1ddad85ee6705f76c1cf", _build, [])
+        return ("fdc40e02535271c2b41690a03c559c8e067665ac42af399228338b3a3c70beaa", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

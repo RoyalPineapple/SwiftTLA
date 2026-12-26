@@ -1455,9 +1455,7 @@ package struct LinkedPartition {
     }
 
     public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
-        [.init("Next", strong: false, covers: { _ in
-                    true
-                })]
+        [.next(strong: false)]
     }
 
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
@@ -1500,7 +1498,7 @@ package struct LinkedPartition {
         #else
         let _build = "release"
         #endif
-        return ("27dcdcedf212ec4a2d6e5e09cb71fe293c9cc758c90645ce694c765342c616ad", _build, [])
+        return ("780ea95d87630eef374ea7a50c9639a6b858b8a96e5a918e92880414a9faf958", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

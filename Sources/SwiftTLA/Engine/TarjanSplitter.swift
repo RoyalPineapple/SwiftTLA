@@ -2207,30 +2207,9 @@ struct TarjanSplitter {
     }
 
     public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
-        [.init("takeRequest", strong: false, covers: {
-                    if case .turn(1) = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }),
-            .init("startWalk", strong: false, covers: {
-                    if case .turn(2) = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }),
-            .init("walk", strong: false, covers: {
-                    if case .turn(3) = $0 {
-                        true
-                    } else {
-                        false
-                    }
-                }),
-            .init("answer", strong: false, covers: {
-                    if case .turn(4) = $0 {
-                        true
+        [.init("run", strong: false, covers: {
+                    if case .turn(let _turn) = $0 {
+                        [1, 2, 3, 4].contains(_turn)
                     } else {
                         false
                     }
@@ -2273,7 +2252,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("20b362d9356bb6b95e3baa7f0f5f238f9bc5e0f3df8b8cc9b3e9e1e186802500", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("c28ce43665c014826b5e4cf6c949cbfbc5987baf7658b015aa3347228051274a", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

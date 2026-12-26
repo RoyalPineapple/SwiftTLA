@@ -1105,9 +1105,7 @@ package struct OrderedSelection {
     }
 
     public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
-        [.init("Next", strong: false, covers: { _ in
-                    true
-                })]
+        [.next(strong: false)]
     }
 
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
@@ -1139,7 +1137,7 @@ package struct OrderedSelection {
         #else
         let _build = "release"
         #endif
-        return ("92ed9880c5ef5cc92491678dbba51d75ad4d53b8fbff6dacf497e09dfea9c73e", _build, [])
+        return ("fb0c4a7c7fc1a347e3e2d742bc16e3257ed639cd2ee05bae7dc3df214cd8cf67", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

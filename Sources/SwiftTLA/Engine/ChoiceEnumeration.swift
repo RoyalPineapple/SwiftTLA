@@ -1477,9 +1477,7 @@ package struct ChoiceEnumeration {
     }
 
     public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
-        [.init("Next", strong: false, covers: { _ in
-                    true
-                })]
+        [.next(strong: false)]
     }
 
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
@@ -1524,7 +1522,7 @@ package struct ChoiceEnumeration {
         #else
         let _build = "release"
         #endif
-        return ("bfe9dbacc2619506b33e469bce7a5c0da642e24bccb21aa379b0abdedfbc632a", _build, [])
+        return ("1a3774973a09e93ee58d1d0b8e3d4e815e9ed896360ba053cf37e435a840fd01", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

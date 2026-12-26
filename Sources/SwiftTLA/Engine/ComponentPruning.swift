@@ -1746,9 +1746,7 @@ package struct ComponentPruning {
     }
 
     public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
-        [.init("Next", strong: false, covers: { _ in
-                    true
-                })]
+        [.next(strong: false)]
     }
 
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
@@ -1821,7 +1819,7 @@ package struct ComponentPruning {
         #else
         let _build = "release"
         #endif
-        return ("fc7f4c3c389c6d1f218d0e4fecf414e22289640cfd4250672e7db9118345c8fd", _build, [])
+        return ("23606ef26540b571cbabfd95e208a370bb5a97bc02e45eb13842214bcac94026", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

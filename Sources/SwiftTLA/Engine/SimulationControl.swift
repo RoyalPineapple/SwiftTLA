@@ -3451,9 +3451,7 @@ struct SimulationControl {
     }
 
     public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
-        [.init("Next", strong: false, covers: { _ in
-                    true
-                })]
+        [.next(strong: false)]
     }
 
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
@@ -3485,7 +3483,7 @@ struct SimulationControl {
         #else
         let _build = "release"
         #endif
-        return ("8a162cc0fa81308175927db90bb8c9e6116b427f577a45a02dc196544ed65742", _build, [])
+        return ("9c8a7be7fab32f3e3cf3b0559705d4c2c56a3507b07deeb926292ac3ff29941a", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -1310,9 +1310,7 @@ package struct WitnessSelection {
     }
 
     public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
-        [.init("Next", strong: false, covers: { _ in
-                    true
-                })]
+        [.next(strong: false)]
     }
 
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
@@ -1344,7 +1342,7 @@ package struct WitnessSelection {
         #else
         let _build = "release"
         #endif
-        return ("b72a56402452d096056029b5f8d1e788be63fcc7cd816ee9bee0ef8aa4be0e51", _build, [])
+        return ("de9a1fb21bc4b0039f4bef83dd9e26c238e717c9e5a8e769b19ec683c7246a0e", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

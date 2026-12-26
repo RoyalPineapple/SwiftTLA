@@ -2124,9 +2124,7 @@ package struct ReplayControl {
     }
 
     public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
-        [.init("Next", strong: false, covers: { _ in
-                    true
-                })]
+        [.next(strong: false)]
     }
 
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
@@ -2158,7 +2156,7 @@ package struct ReplayControl {
         #else
         let _build = "release"
         #endif
-        return ("dfe556a76d9b61a0e405a1ee60c202c04669ff7eeb51952139bc36ee7a2ade61", _build, [])
+        return ("ed4c9d4649c546675b030cd21e935c0b80146b02476d4f76e7fb5465ebf76159", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

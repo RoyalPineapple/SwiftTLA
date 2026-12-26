@@ -1763,9 +1763,7 @@ package struct FiniteDomainOperations {
     }
 
     public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
-        [.init("Next", strong: false, covers: { _ in
-                    true
-                })]
+        [.next(strong: false)]
     }
 
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
@@ -1805,7 +1803,7 @@ package struct FiniteDomainOperations {
         #else
         let _build = "release"
         #endif
-        return ("4c15729b9bd9d0f8611e0c79cfc0bf6d3ed0ac43b0e2625d3476ef53babc1ced", _build, [])
+        return ("d4ed8fbf662875149cb995b99ca01ec605584510c7ec76ff39bb4a78d55c838b", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

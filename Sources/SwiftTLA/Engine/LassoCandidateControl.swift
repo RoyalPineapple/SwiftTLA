@@ -1945,9 +1945,7 @@ package struct LassoCandidateControl {
     }
 
     public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
-        [.init("Next", strong: false, covers: { _ in
-                    true
-                })]
+        [.next(strong: false)]
     }
 
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
@@ -1979,7 +1977,7 @@ package struct LassoCandidateControl {
         #else
         let _build = "release"
         #endif
-        return ("ef66989fec65dce1443ac2d872965345fb4271f7b4af426ccdcbcb453585bea0", _build, [])
+        return ("2b9016cdfbdb7dc2f24d9c3af0879937423ecb6d0cd92e58f55fc42d079415c9", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

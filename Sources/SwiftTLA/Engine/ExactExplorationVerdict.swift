@@ -1295,9 +1295,7 @@ package struct ExactExplorationVerdict {
     }
 
     public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
-        [.init("Next", strong: false, covers: { _ in
-                    true
-                })]
+        [.next(strong: false)]
     }
 
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
@@ -1329,7 +1327,7 @@ package struct ExactExplorationVerdict {
         #else
         let _build = "release"
         #endif
-        return ("e6737fe3d4c5f814be49236c4f00f2c32df1979c467c10b8a0e99582935097fe", _build, [])
+        return ("9b111903fe5528af3becac0d822aecf9fd7c11976841efec1c2f8a845b740c11", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

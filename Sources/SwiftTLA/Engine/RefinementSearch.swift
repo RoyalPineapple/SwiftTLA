@@ -2613,9 +2613,7 @@ package struct RefinementSearch {
     }
 
     public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
-        [.init("Next", strong: false, covers: { _ in
-                    true
-                })]
+        [.next(strong: false)]
     }
 
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
@@ -2647,7 +2645,7 @@ package struct RefinementSearch {
         #else
         let _build = "release"
         #endif
-        return ("1d3459b008c377ba221815c10c4f860f8b82096c82dc877e0704252145839584", _build, [])
+        return ("5704a518963b0a64d7035c9260e9d5cb58d6a29b9cba0df228ed0ec39801082f", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
