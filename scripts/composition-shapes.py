@@ -217,6 +217,8 @@ def shapes():
 # Why a shape does not work yet. Each gap names the cause; see shapes.json.
 def gap(s):
     member = s["p"] + s["i"] + s["k"]
+    if s["kind"] == "AW" and member not in ("NNN", "PNN"):
+        return "awaitsAMember"
     if s["count"] == "C":
         # Owned copies whose process awaits an answer on a link their holder gives them stay refused too: their holder
         # would take an input before the copy's call is made (WL_OC_PNA gave 59 states, TLC 58).
@@ -228,10 +230,16 @@ def gap(s):
         return "deliversToABusyMember"           # the system machine delivers while an owned turn can run
     return None
 
-# Why the new checker (the composer) cannot take a shape yet, by name; see ComposedShapeTests.swift. Shapes with
-# copies are missing for `copiesNeedIDs` unless listed otherwise.
-COMPOSER_GAPS = {
-}
+# An owned copy that holds or needs a link has no composer view. For an unwrapped holder
+# that supplies the link, the top itself is missing the view. Otherwise a member is missing it.
+def composer_gap(s):
+    if s["mark"] != "O" or s["count"] != "C":
+        return None
+    if s["k"] != "N":
+        return "notComposable" if s["kind"] == "T" else "memberNotComposable"
+    if s["i"] == "L":
+        return "memberNotComposable"
+    return None
 
 def copies_key(s):
     """The path `#check(copies:)` names the copies by: `ms`, or `p.ms` for copies the wrapped member holds."""
@@ -281,12 +289,9 @@ def main():
         lines.append(f'    .init({", ".join(args)}),')
     lines += ["]", "", "/// Every shape whose Swift compiles, as the new checker (the composer) explores it, with no system machine.",
               "let composedShapes: [ComposedCase] = ["]
-    for e in manifest:
+    for s, e in zip(all_shapes, manifest):
         n = e["name"]
-        g = COMPOSER_GAPS.get(n)
-        if g == "copiesNeedIDs":
-            lines.append(f'    .init("{n}", gap: .{g}),')
-            continue
+        g = composer_gap(s)
         if e["copies"]:
             # Copies are named by ids from a pool of two, as the TLC graphs' `#check(copies:)` bound has them.
             inputs = f'MemberID<{e["member"]}>.pool(2).map {{ {n}.Machine.Action.add(id: $0) }}'

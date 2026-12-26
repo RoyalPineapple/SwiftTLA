@@ -153,7 +153,7 @@
   "name": "AW_NNS",
   "member": "M_NNS_Q",
   "copies": null,
-  "gap": null
+  "gap": "awaitsAMember"
  },
  {
   "name": "T_O1_NON",
@@ -231,7 +231,7 @@
   "name": "AW_NON",
   "member": "M_NON_Q",
   "copies": null,
-  "gap": null
+  "gap": "awaitsAMember"
  },
  {
   "name": "T_O1_NOS",
@@ -309,7 +309,7 @@
   "name": "AW_NOS",
   "member": "M_NOS_Q",
   "copies": null,
-  "gap": null
+  "gap": "awaitsAMember"
  },
  {
   "name": "T_O1_NLN",
@@ -387,7 +387,7 @@
   "name": "AW_NLN",
   "member": "M_NLN_Q",
   "copies": null,
-  "gap": null
+  "gap": "awaitsAMember"
  },
  {
   "name": "T_O1_NLS",
@@ -465,7 +465,7 @@
   "name": "AW_NLS",
   "member": "M_NLS_Q",
   "copies": null,
-  "gap": null
+  "gap": "awaitsAMember"
  },
  {
   "name": "T_O1_PNN",
@@ -621,7 +621,7 @@
   "name": "AW_PNS",
   "member": "M_PNS_Q",
   "copies": null,
-  "gap": null
+  "gap": "awaitsAMember"
  },
  {
   "name": "T_O1_PNA",
@@ -699,7 +699,7 @@
   "name": "AW_PNA",
   "member": "M_PNA_Q",
   "copies": null,
-  "gap": null
+  "gap": "awaitsAMember"
  },
  {
   "name": "T_O1_PON",
@@ -777,7 +777,7 @@
   "name": "AW_PON",
   "member": "M_PON_Q",
   "copies": null,
-  "gap": null
+  "gap": "awaitsAMember"
  },
  {
   "name": "T_O1_POS",
@@ -855,7 +855,7 @@
   "name": "AW_POS",
   "member": "M_POS_Q",
   "copies": null,
-  "gap": null
+  "gap": "awaitsAMember"
  },
  {
   "name": "T_O1_POA",
@@ -933,7 +933,7 @@
   "name": "AW_POA",
   "member": "M_POA_Q",
   "copies": null,
-  "gap": null
+  "gap": "awaitsAMember"
  },
  {
   "name": "T_O1_PLN",
@@ -1011,7 +1011,7 @@
   "name": "AW_PLN",
   "member": "M_PLN_Q",
   "copies": null,
-  "gap": null
+  "gap": "awaitsAMember"
  },
  {
   "name": "T_O1_PLS",
@@ -1089,7 +1089,7 @@
   "name": "AW_PLS",
   "member": "M_PLS_Q",
   "copies": null,
-  "gap": null
+  "gap": "awaitsAMember"
  },
  {
   "name": "T_O1_PLA",
@@ -1167,6 +1167,6 @@
   "name": "AW_PLA",
   "member": "M_PLA_Q",
   "copies": null,
-  "gap": null
+  "gap": "awaitsAMember"
  }
 ]
