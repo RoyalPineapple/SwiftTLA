@@ -1297,6 +1297,10 @@ struct GroupJudge {
         Swift.AnyHashable([Swift.AnyHashable(self.`graph`), Swift.AnyHashable(self.`fairness`)] as [Swift.AnyHashable])
     }
 
+    public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
+        []
+    }
+
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
         _action
     }
@@ -1333,7 +1337,7 @@ struct GroupJudge {
         #else
         let _build = "release"
         #endif
-        return ("d1026f8f61e8709403226ecb7fce2e4242d108124bcecab9b32479a0fca2c784", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("408bcd588c5f4bc8c058e68447fa91ebf2e49c860fc133567c639d2caec9a4bd", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

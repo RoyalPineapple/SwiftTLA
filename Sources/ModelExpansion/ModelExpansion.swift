@@ -720,35 +720,35 @@ extension ModelExpansion {
 
     /// The fairness conditions of a model without members, as the composer reads them (`_linkedFairness`), from the
     /// gate's resolved marks, which the TLA+ export also writes: the whole next step (`@Fair` on the model), then each
-    /// action's own, in the model's order. A process step is weakly fair unless marked `@Unfair`, and it is one of the
-    /// model's turns, numbered as `_heldTurns` numbers them; every other action is an input. Nothing is written for a
-    /// model the composer can't read the marks of yet: a `@Fairness` group, or an `on:` projection. Its default, nil,
-    /// keeps its temporal claims undecided.
+    /// process, then each action's own, in the model's order. A process is one condition over all its steps, as the
+    /// export's promise is: it owes a turn whenever one of its steps can run. Its steps are the model's turns, numbered
+    /// in `processes` order as `_heldTurns` numbers them; every other action is an input. Nothing is written for a model
+    /// the composer can't read the marks of yet: a `@Fairness` group, an `on:` projection, a family of processes, or a
+    /// process whose steps are marked differently. Its default, nil, keeps its temporal claims undecided.
     ///
-    /// - Parameters:
-    ///   - turns: the process steps, in turn order.
-    ///   - inputs: the actions the model takes from outside.
-    static func linkedFairness(of formal: Model, turns: [Name], inputs: [Name]) -> [String] {
-        guard formal.fairnessGroups.isEmpty, !formal.actions.contains(where: { $0.fairnessProjection != nil }) else {
-            return []
-        }
+    /// - Parameter inputs: the actions the model takes from outside.
+    static func linkedFairness(of formal: Model, processes: [Model.Process], inputs: [Name]) -> [String] {
+        let turns = processes.flatMap(\.steps)
+        func marks(_ steps: [Int]) -> Set<Model.Fairness> { Set(steps.map { formal.actions[$0].fairness }) }
+        guard formal.fairnessGroups.isEmpty, !formal.actions.contains(where: { $0.fairnessProjection != nil }),
+              processes.allSatisfy({ $0.family == nil && marks($0.steps).count <= 1 })
+        else { return [] }
         func label(_ name: Name) -> String { String(reflecting: name.tla ?? name.unescapedSwift) }
         var conditions: [String] = []
         if formal.nextFairness != .none {
             conditions.append(".init(\"Next\", strong: \(formal.nextFairness == .strong), covers: { _ in true })")
         }
-        for action in formal.actions where action.fairness != .none {
+        for process in processes {
+            guard let mark = marks(process.steps).first, mark != .none else { continue }
+            let numbers = process.steps.map { step in String(turns.firstIndex(of: step)! + 1) }
+            let covers = "if case .turn(let _turn) = $0 { [\(numbers.joined(separator: ", "))].contains(_turn) } else { false }"
+            conditions.append(".init(\(label(process.name)), strong: \(mark == .strong), covers: { \(covers) })")
+        }
+        for action in formal.actions where action.fairness != .none && inputs.contains(action.name) {
             let strong = action.fairness == .strong || action.fairness == .strongEach
-            let each = action.fairness == .weakEach || action.fairness == .strongEach
-            let covers: String
-            if let turn = turns.firstIndex(of: action.name) {
-                covers = "if case .turn(\(turn + 1)) = $0 { true } else { false }"
-            } else if inputs.contains(action.name) {
-                covers = "if case .input(.`\(action.name.unescapedSwift)`) = $0 { true } else { false }"
-            } else {
-                continue
-            }
+            let covers = "if case .input(.`\(action.name.unescapedSwift)`) = $0 { true } else { false }"
             // `@Fair(.each)`: one condition for each value of the action's arguments, which the input carries.
+            let each = action.fairness == .weakEach || action.fairness == .strongEach
             let arguments = each ? ", each: { if case .input(let _input) = $0 { \"\\(_input)\" } else { \"\" } }" : ""
             conditions.append(".init(\(label(action.name)), strong: \(strong), covers: { \(covers) }\(arguments))")
         }
@@ -866,7 +866,7 @@ extension ModelExpansion {
             }
             """,
             "public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {}"
-        ] + answers + linkedFairness(of: formal, turns: turns.map(\.name), inputs: inputs.map(\.name)) + [
+        ] + answers + linkedFairness(of: formal, processes: checked.processes, inputs: inputs.map(\.name)) + [
             // How a holder hands this model its messages and takes its outputs (`_LinkWiring.link`).
             "public static func _linkedInput(_ _action: Machine.Action) -> _Input { _action }"
         ] + (says ? [

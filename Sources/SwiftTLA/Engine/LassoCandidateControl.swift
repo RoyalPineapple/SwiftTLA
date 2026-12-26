@@ -1944,6 +1944,12 @@ package struct LassoCandidateControl {
         Swift.AnyHashable([Swift.AnyHashable(self.`phase`), Swift.AnyHashable(self.`component`), Swift.AnyHashable(self.`root`), Swift.AnyHashable(self.`initial`), Swift.AnyHashable(self.`required`), Swift.AnyHashable(self.`cyclesAnswered`), Swift.AnyHashable(self.`prefixesAnswered`), Swift.AnyHashable(self.`producedCandidate`), Swift.AnyHashable(self.`candidateCount`), Swift.AnyHashable(self.`cycleFound`), Swift.AnyHashable(self.`prefixFound`), Swift.AnyHashable(self.`continuationFound`), Swift.AnyHashable(self.`continuationAnswered`), Swift.AnyHashable(self.`successfulAnswers`), Swift.AnyHashable(self.`componentSizes`), Swift.AnyHashable(self.`initialCount`), Swift.AnyHashable(self.`requiresPrefix`), Swift.AnyHashable(self.`requiredPrefixCount`)] as [Swift.AnyHashable])
     }
 
+    public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
+        [.init("Next", strong: false, covers: { _ in
+                    true
+                })]
+    }
+
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
         _action
     }
@@ -1973,7 +1979,7 @@ package struct LassoCandidateControl {
         #else
         let _build = "release"
         #endif
-        return ("d5fa93c35133bed3921dad953bf65102d991d8305c0606e79b085f76da1505ec", _build, [])
+        return ("ef66989fec65dce1443ac2d872965345fb4271f7b4af426ccdcbcb453585bea0", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

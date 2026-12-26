@@ -1353,6 +1353,10 @@ struct Replay {
         Swift.AnyHashable([Swift.AnyHashable(self.`trace`), Swift.AnyHashable(self.`path`), Swift.AnyHashable(self.`step`), Swift.AnyHashable(self.`replaying`)] as [Swift.AnyHashable])
     }
 
+    public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
+        []
+    }
+
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
         _action
     }
@@ -1397,7 +1401,7 @@ struct Replay {
         #else
         let _build = "release"
         #endif
-        return ("32c6f7b1984c720cb173135996e40892eeeb94f2896d751379a0be4d93cc13c7", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("1f06c259474bf13a2084d847a4d7103c23c936d82a442916aef962c179a360da", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

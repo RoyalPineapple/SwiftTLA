@@ -2782,6 +2782,12 @@ struct ExplorationControl {
         Swift.AnyHashable([Swift.AnyHashable(self.`phase`), Swift.AnyHashable(self.`outcome`), Swift.AnyHashable(self.`discovered`), Swift.AnyHashable(self.`head`), Swift.AnyHashable(self.`layerStart`), Swift.AnyHashable(self.`layerEnd`), Swift.AnyHashable(self.`level`), Swift.AnyHashable(self.`visiting`), Swift.AnyHashable(self.`failureRecorded`), Swift.AnyHashable(self.`violationHeld`), Swift.AnyHashable(self.`budget`)] as [Swift.AnyHashable])
     }
 
+    public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
+        [.init("Next", strong: false, covers: { _ in
+                    true
+                })]
+    }
+
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
         _action
     }
@@ -2819,7 +2825,7 @@ struct ExplorationControl {
         #else
         let _build = "release"
         #endif
-        return ("58aef1455cbba12a58507dda6d29c8a1711116732d158eb357d6aea5a16a9093", _build, [])
+        return ("a5f91b7ac6c94c84207d1b8f92bbfff1a6e72241ec046d7ed6c0c19b931ab26f", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

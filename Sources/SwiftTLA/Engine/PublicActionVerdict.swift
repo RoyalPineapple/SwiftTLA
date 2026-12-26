@@ -1372,6 +1372,12 @@ package struct PublicActionVerdict {
         Swift.AnyHashable([Swift.AnyHashable(self.`expectedKind`), Swift.AnyHashable(self.`observedKind`), Swift.AnyHashable(self.`payloadMatches`), Swift.AnyHashable(self.`snapshotUnchanged`), Swift.AnyHashable(self.`evaluated`), Swift.AnyHashable(self.`verdict`)] as [Swift.AnyHashable])
     }
 
+    public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
+        [.init("Next", strong: false, covers: { _ in
+                    true
+                })]
+    }
+
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
         _action
     }
@@ -1401,7 +1407,7 @@ package struct PublicActionVerdict {
         #else
         let _build = "release"
         #endif
-        return ("887b2fc39b6c1850355dedb47b125e7a83a6dd17ae4d168605c135225ade38f4", _build, [])
+        return ("9ec2bcd34d4a7276fc05f5f6daf9f3d299da3c370529c5d6e80cfe0d54fdf8cb", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

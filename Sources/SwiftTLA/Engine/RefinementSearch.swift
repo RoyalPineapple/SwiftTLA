@@ -2612,6 +2612,12 @@ package struct RefinementSearch {
         Swift.AnyHashable([Swift.AnyHashable(self.`phase`), Swift.AnyHashable(self.`verdict`), Swift.AnyHashable(self.`initial`), Swift.AnyHashable(self.`source`), Swift.AnyHashable(self.`edge`), Swift.AnyHashable(self.`condition`), Swift.AnyHashable(self.`approvedEdges`), Swift.AnyHashable(self.`approvedConditions`), Swift.AnyHashable(self.`approvedProbes`), Swift.AnyHashable(self.`rejectedEdge`), Swift.AnyHashable(self.`rejectedCondition`), Swift.AnyHashable(self.`behaviorAnswer`), Swift.AnyHashable(self.`initialAllowed`), Swift.AnyHashable(self.`offsets`), Swift.AnyHashable(self.`targets`), Swift.AnyHashable(self.`projections`), Swift.AnyHashable(self.`fairnessCount`), Swift.AnyHashable(self.`scope`), Swift.AnyHashable(self.`fairnessUnavailable`)] as [Swift.AnyHashable])
     }
 
+    public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
+        [.init("Next", strong: false, covers: { _ in
+                    true
+                })]
+    }
+
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
         _action
     }
@@ -2641,7 +2647,7 @@ package struct RefinementSearch {
         #else
         let _build = "release"
         #endif
-        return ("01cc9637cdcda688a5ee5ae1297b56c8cef9fcffb450e91dc68d9c997934f7f8", _build, [])
+        return ("1d3459b008c377ba221815c10c4f860f8b82096c82dc877e0704252145839584", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

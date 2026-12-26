@@ -1745,6 +1745,12 @@ package struct ComponentPruning {
         Swift.AnyHashable([Swift.AnyHashable(self.`phase`), Swift.AnyHashable(self.`requested`), Swift.AnyHashable(self.`budget`), Swift.AnyHashable(self.`pending`), Swift.AnyHashable(self.`position`), Swift.AnyHashable(self.`partitionCounts`), Swift.AnyHashable(self.`lastVerdict`), Swift.AnyHashable(self.`lastRemaining`), Swift.AnyHashable(self.`reductionPending`), Swift.AnyHashable(self.`classified`), Swift.AnyHashable(self.`accepted`), Swift.AnyHashable(self.`fairCount`), Swift.AnyHashable(self.`rejectedCount`), Swift.AnyHashable(self.`nodeCount`)] as [Swift.AnyHashable])
     }
 
+    public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
+        [.init("Next", strong: false, covers: { _ in
+                    true
+                })]
+    }
+
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
         _action
     }
@@ -1815,7 +1821,7 @@ package struct ComponentPruning {
         #else
         let _build = "release"
         #endif
-        return ("3cad4cff1fadd10c870f329d8152ecdb28080ebfbb8d3e94fd623424bf46d8e9", _build, [])
+        return ("fc7f4c3c389c6d1f218d0e4fecf414e22289640cfd4250672e7db9118345c8fd", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

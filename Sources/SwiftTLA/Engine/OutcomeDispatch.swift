@@ -1604,6 +1604,12 @@ package struct OutcomeDispatch {
         Swift.AnyHashable([Swift.AnyHashable(self.`visited`), Swift.AnyHashable(self.`observations`), Swift.AnyHashable(self.`successes`), Swift.AnyHashable(self.`failures`), Swift.AnyHashable(self.`firstFailure`), Swift.AnyHashable(self.`outcome`), Swift.AnyHashable(self.`phase`), Swift.AnyHashable(self.`alternatives`)] as [Swift.AnyHashable])
     }
 
+    public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
+        [.init("Next", strong: false, covers: { _ in
+                    true
+                })]
+    }
+
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
         _action
     }
@@ -1641,7 +1647,7 @@ package struct OutcomeDispatch {
         #else
         let _build = "release"
         #endif
-        return ("87a73333e97ed1388242849e4359112bfcaf9cd9445e6c8d3d8531468bb2801d", _build, [])
+        return ("0d92b0f85746b078ee519619daa8a852d90779fce2e51e7f2cd329279ba01ea6", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

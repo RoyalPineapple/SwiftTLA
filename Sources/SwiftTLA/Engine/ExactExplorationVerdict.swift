@@ -1294,6 +1294,12 @@ package struct ExactExplorationVerdict {
         Swift.AnyHashable([Swift.AnyHashable(self.`limit`), Swift.AnyHashable(self.`applies`), Swift.AnyHashable(self.`finished`), Swift.AnyHashable(self.`projected`), Swift.AnyHashable(self.`fingerprints`), Swift.AnyHashable(self.`exhaustiveStarts`), Swift.AnyHashable(self.`configuredStarts`), Swift.AnyHashable(self.`startsMatch`), Swift.AnyHashable(self.`exhausted`), Swift.AnyHashable(self.`excluded`), Swift.AnyHashable(self.`traversalDependent`), Swift.AnyHashable(self.`traversalAvailable`), Swift.AnyHashable(self.`missingProperties`), Swift.AnyHashable(self.`unknownProperties`), Swift.AnyHashable(self.`needsDeadlock`), Swift.AnyHashable(self.`deadlockSelected`), Swift.AnyHashable(self.`deadlockDefinite`)] as [Swift.AnyHashable])
     }
 
+    public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
+        [.init("Next", strong: false, covers: { _ in
+                    true
+                })]
+    }
+
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
         _action
     }
@@ -1323,7 +1329,7 @@ package struct ExactExplorationVerdict {
         #else
         let _build = "release"
         #endif
-        return ("4dace6d551437368089e3486b48e350a4b539592592fc722eb1b77f7035e17eb", _build, [])
+        return ("e6737fe3d4c5f814be49236c4f00f2c32df1979c467c10b8a0e99582935097fe", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

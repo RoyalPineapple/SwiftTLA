@@ -3450,6 +3450,12 @@ struct SimulationControl {
         Swift.AnyHashable([Swift.AnyHashable(self.`phase`), Swift.AnyHashable(self.`outcome`), Swift.AnyHashable(self.`result`), Swift.AnyHashable(self.`eligible`), Swift.AnyHashable(self.`tracesDone`), Swift.AnyHashable(self.`depth`), Swift.AnyHashable(self.`inspection`), Swift.AnyHashable(self.`rawSuccessorSeen`), Swift.AnyHashable(self.`observedRawSinceLastStep`), Swift.AnyHashable(self.`traceCount`), Swift.AnyHashable(self.`maximumDepth`)] as [Swift.AnyHashable])
     }
 
+    public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
+        [.init("Next", strong: false, covers: { _ in
+                    true
+                })]
+    }
+
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
         _action
     }
@@ -3479,7 +3485,7 @@ struct SimulationControl {
         #else
         let _build = "release"
         #endif
-        return ("3a1712277ee513df9788464ed2e20e99f327d66b93bfd0344ed3cf428777fc7b", _build, [])
+        return ("8a162cc0fa81308175927db90bb8c9e6116b427f577a45a02dc196544ed65742", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

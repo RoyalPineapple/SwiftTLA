@@ -2206,6 +2206,37 @@ struct TarjanSplitter {
         Swift.AnyHashable([Swift.AnyHashable(self.`graph`), Swift.AnyHashable(self.`asked`), Swift.AnyHashable(self.`nodes`), Swift.AnyHashable(self.`index`), Swift.AnyHashable(self.`lowlink`), Swift.AnyHashable(self.`next`), Swift.AnyHashable(self.`slot`), Swift.AnyHashable(self.`reached`), Swift.AnyHashable(self.`base`), Swift.AnyHashable(self.`order`), Swift.AnyHashable(self.`tried`), Swift.AnyHashable(self.`stack`), Swift.AnyHashable(self.`height`), Swift.AnyHashable(self.`path`), Swift.AnyHashable(self.`groups`), Swift.AnyHashable(self._swiftTLAPosition)] as [Swift.AnyHashable])
     }
 
+    public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
+        [.init("takeRequest", strong: false, covers: {
+                    if case .turn(1) = $0 {
+                        true
+                    } else {
+                        false
+                    }
+                }),
+            .init("startWalk", strong: false, covers: {
+                    if case .turn(2) = $0 {
+                        true
+                    } else {
+                        false
+                    }
+                }),
+            .init("walk", strong: false, covers: {
+                    if case .turn(3) = $0 {
+                        true
+                    } else {
+                        false
+                    }
+                }),
+            .init("answer", strong: false, covers: {
+                    if case .turn(4) = $0 {
+                        true
+                    } else {
+                        false
+                    }
+                })]
+    }
+
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
         _action
     }
@@ -2242,7 +2273,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("8437a212b88aa7ad6fa659a7960c7bbf1f1fdabb727715ff38341773998d4ff5", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("20b362d9356bb6b95e3baa7f0f5f238f9bc5e0f3df8b8cc9b3e9e1e186802500", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

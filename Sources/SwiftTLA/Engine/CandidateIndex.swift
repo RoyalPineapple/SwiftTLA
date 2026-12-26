@@ -1805,6 +1805,12 @@ package struct CandidateIndex {
         Swift.AnyHashable([Swift.AnyHashable(self.`phase`), Swift.AnyHashable(self.`consumed`), Swift.AnyHashable(self.`kept`), Swift.AnyHashable(self.`slots`), Swift.AnyHashable(self.`position`), Swift.AnyHashable(self.`rebuilding`), Swift.AnyHashable(self.`hashes`), Swift.AnyHashable(self.`identities`), Swift.AnyHashable(self.`linearLimit`)] as [Swift.AnyHashable])
     }
 
+    public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
+        [.init("Next", strong: false, covers: { _ in
+                    true
+                })]
+    }
+
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
         _action
     }
@@ -1834,7 +1840,7 @@ package struct CandidateIndex {
         #else
         let _build = "release"
         #endif
-        return ("bff5fe64e53370a1e180e2c648bd4a639b6dd9242e84f32dd4442c18ff619b7e", _build, [])
+        return ("1f8e2ea1e5e6c63c2690f5cf56a1cc1b955e5798764f3fedaaec299ca93f08cd", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -1104,6 +1104,12 @@ package struct OrderedSelection {
         Swift.AnyHashable([Swift.AnyHashable(self.`position`), Swift.AnyHashable(self.`selected`), Swift.AnyHashable(self.`finished`), Swift.AnyHashable(self.`matches`)] as [Swift.AnyHashable])
     }
 
+    public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
+        [.init("Next", strong: false, covers: { _ in
+                    true
+                })]
+    }
+
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
         _action
     }
@@ -1133,7 +1139,7 @@ package struct OrderedSelection {
         #else
         let _build = "release"
         #endif
-        return ("6a94a3e7183d57ed8013402233c53960fd5fe0ccfc1bff9b4ad4bf1edd1ac9b8", _build, [])
+        return ("92ed9880c5ef5cc92491678dbba51d75ad4d53b8fbff6dacf497e09dfea9c73e", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

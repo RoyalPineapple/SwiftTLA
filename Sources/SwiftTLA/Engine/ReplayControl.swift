@@ -2123,6 +2123,12 @@ package struct ReplayControl {
         Swift.AnyHashable([Swift.AnyHashable(self.`phase`), Swift.AnyHashable(self.`verdict`), Swift.AnyHashable(self.`step`), Swift.AnyHashable(self.`dispatched`), Swift.AnyHashable(self.`matched`), Swift.AnyHashable(self.`shapesAccepted`), Swift.AnyHashable(self.`branchesAccepted`), Swift.AnyHashable(self.`configurationsAccepted`), Swift.AnyHashable(self.`observedAction`), Swift.AnyHashable(self.`observedBranchEvidence`), Swift.AnyHashable(self.`observedBranchMatch`), Swift.AnyHashable(self.`observedDispatch`), Swift.AnyHashable(self.`observedConfiguration`), Swift.AnyHashable(self.`observedSnapshot`), Swift.AnyHashable(self.`traceCount`)] as [Swift.AnyHashable])
     }
 
+    public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
+        [.init("Next", strong: false, covers: { _ in
+                    true
+                })]
+    }
+
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
         _action
     }
@@ -2152,7 +2158,7 @@ package struct ReplayControl {
         #else
         let _build = "release"
         #endif
-        return ("6f44fc791f15f6d6932098f67e7cbfd1654d41fcdabd75cd00690ac7f63da6cf", _build, [])
+        return ("dfe556a76d9b61a0e405a1ee60c202c04669ff7eeb51952139bc36ee7a2ade61", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

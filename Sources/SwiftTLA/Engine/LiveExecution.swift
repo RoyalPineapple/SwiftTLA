@@ -1650,6 +1650,12 @@ package struct LiveExecution {
         Swift.AnyHashable([Swift.AnyHashable(self.`phase`), Swift.AnyHashable(self.`committed`), Swift.AnyHashable(self.`failed`), Swift.AnyHashable(self.`everStopped`), Swift.AnyHashable(self.`stepLimit`)] as [Swift.AnyHashable])
     }
 
+    public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
+        [.init("Next", strong: false, covers: { _ in
+                    true
+                })]
+    }
+
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
         _action
     }
@@ -1687,7 +1693,7 @@ package struct LiveExecution {
         #else
         let _build = "release"
         #endif
-        return ("a3662a9249f95c738951f003cbe0117f9e9641bdbb4924e740f385b14fc36eae", _build, [])
+        return ("7e2b314f26648a3636939adc57c5942de65732b6f189a2a277e4fe3306098fed", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

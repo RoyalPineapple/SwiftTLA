@@ -1762,6 +1762,12 @@ package struct FiniteDomainOperations {
         Swift.AnyHashable([Swift.AnyHashable(self.`phase`), Swift.AnyHashable(self.`rank`), Swift.AnyHashable(self.`points`), Swift.AnyHashable(self.`picked`), Swift.AnyHashable(self.`dimensions`), Swift.AnyHashable(self.`radix`), Swift.AnyHashable(self.`bound`), Swift.AnyHashable(self.`requested`), Swift.AnyHashable(self.`sample`)] as [Swift.AnyHashable])
     }
 
+    public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
+        [.init("Next", strong: false, covers: { _ in
+                    true
+                })]
+    }
+
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
         _action
     }
@@ -1799,7 +1805,7 @@ package struct FiniteDomainOperations {
         #else
         let _build = "release"
         #endif
-        return ("05a9f6c99764911474506b43c1997541e19bfe793775d56268fff59954a8436b", _build, [])
+        return ("4c15729b9bd9d0f8611e0c79cfc0bf6d3ed0ac43b0e2625d3476ef53babc1ced", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

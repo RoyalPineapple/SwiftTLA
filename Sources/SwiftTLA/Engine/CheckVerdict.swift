@@ -2139,6 +2139,12 @@ package struct CheckVerdict {
         Swift.AnyHashable([Swift.AnyHashable(self.`recorded`), Swift.AnyHashable(self.`selectedRequirements`), Swift.AnyHashable(self.`lastObservation`), Swift.AnyHashable(self.`lastExplicit`), Swift.AnyHashable(self.`lastWasGoal`), Swift.AnyHashable(self.`lastExpectation`), Swift.AnyHashable(self.`lastClaim`), Swift.AnyHashable(self.`firstViolation`), Swift.AnyHashable(self.`firstUndetermined`), Swift.AnyHashable(self.`mismatches`), Swift.AnyHashable(self.`unknown`), Swift.AnyHashable(self.`summary`), Swift.AnyHashable(self.`report`), Swift.AnyHashable(self.`maximumRequirements`), Swift.AnyHashable(self.`claims`), Swift.AnyHashable(self.`deadlock`), Swift.AnyHashable(self.`stateLimit`)] as [Swift.AnyHashable])
     }
 
+    public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
+        [.init("Next", strong: false, covers: { _ in
+                    true
+                })]
+    }
+
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
         _action
     }
@@ -2168,7 +2174,7 @@ package struct CheckVerdict {
         #else
         let _build = "release"
         #endif
-        return ("6f4e54f98e19cee35d3bd3c93a0848b7d06f0f0a16d0608ec6b44a326a2c9495", _build, [])
+        return ("d04f25e926d96c45d5b7248aba6c192cbd03e5f838f73ee0bbc37d1f4cb8215a", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

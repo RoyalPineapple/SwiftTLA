@@ -2243,6 +2243,12 @@ package struct TemporalPolicy {
         Swift.AnyHashable([Swift.AnyHashable(self.`plan`), Swift.AnyHashable(self.`failure`), Swift.AnyHashable(self.`selection`), Swift.AnyHashable(self.`shape`), Swift.AnyHashable(self.`nonviolating`), Swift.AnyHashable(self.`result`), Swift.AnyHashable(self.`behaviorRequest`), Swift.AnyHashable(self.`finished`), Swift.AnyHashable(self.`kind`), Swift.AnyHashable(self.`safetyPrefixes`), Swift.AnyHashable(self.`fairnessAvailable`), Swift.AnyHashable(self.`complete`), Swift.AnyHashable(self.`initialsValid`), Swift.AnyHashable(self.`topologyValid`), Swift.AnyHashable(self.`actionsValid`), Swift.AnyHashable(self.`previous`), Swift.AnyHashable(self.`child`), Swift.AnyHashable(self.`hasBehavior`), Swift.AnyHashable(self.`hasWitness`), Swift.AnyHashable(self.`rootsExist`), Swift.AnyHashable(self.`fairnessEmpty`)] as [Swift.AnyHashable])
     }
 
+    public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
+        [.init("Next", strong: false, covers: { _ in
+                    true
+                })]
+    }
+
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
         _action
     }
@@ -2272,7 +2278,7 @@ package struct TemporalPolicy {
         #else
         let _build = "release"
         #endif
-        return ("6247cc1a9a0e50e516f3494ec32e438a16469cf5d95e9361be2f26e7026295f1", _build, [])
+        return ("a81738a0d7b2252e0a110eb3e0b3ffec4d4295193f1a1ddad85ee6705f76c1cf", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

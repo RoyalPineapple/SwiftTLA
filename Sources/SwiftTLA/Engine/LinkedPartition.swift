@@ -1454,6 +1454,12 @@ package struct LinkedPartition {
         Swift.AnyHashable([Swift.AnyHashable(self.`blocks`), Swift.AnyHashable(self.`next`), Swift.AnyHashable(self.`representatives`), Swift.AnyHashable(self.`pc`), Swift.AnyHashable(self.`observations`), Swift.AnyHashable(self.`offsets`), Swift.AnyHashable(self.`labels`), Swift.AnyHashable(self.`targets`)] as [Swift.AnyHashable])
     }
 
+    public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
+        [.init("Next", strong: false, covers: { _ in
+                    true
+                })]
+    }
+
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
         _action
     }
@@ -1494,7 +1500,7 @@ package struct LinkedPartition {
         #else
         let _build = "release"
         #endif
-        return ("71bf9687df2295eb33f8da3bdcc85e929a4a2c6b67cc44ed1f905ce8d8e08a83", _build, [])
+        return ("27dcdcedf212ec4a2d6e5e09cb71fe293c9cc758c90645ce694c765342c616ad", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

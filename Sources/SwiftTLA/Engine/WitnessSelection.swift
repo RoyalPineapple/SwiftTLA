@@ -1309,6 +1309,12 @@ package struct WitnessSelection {
         Swift.AnyHashable([Swift.AnyHashable(self.`considered`), Swift.AnyHashable(self.`selected`), Swift.AnyHashable(self.`finished`), Swift.AnyHashable(self.`keys`)] as [Swift.AnyHashable])
     }
 
+    public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
+        [.init("Next", strong: false, covers: { _ in
+                    true
+                })]
+    }
+
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
         _action
     }
@@ -1338,7 +1344,7 @@ package struct WitnessSelection {
         #else
         let _build = "release"
         #endif
-        return ("cc2fdbc837439a929d5cca9dc8475092c8675340ce2c6b82c28d418d58727bca", _build, [])
+        return ("b72a56402452d096056029b5f8d1e788be63fcc7cd816ee9bee0ef8aa4be0e51", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

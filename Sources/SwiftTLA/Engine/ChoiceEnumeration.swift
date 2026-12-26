@@ -1476,6 +1476,12 @@ package struct ChoiceEnumeration {
         Swift.AnyHashable([Swift.AnyHashable(self.`script`), Swift.AnyHashable(self.`taken`), Swift.AnyHashable(self.`sizes`), Swift.AnyHashable(self.`orderCount`), Swift.AnyHashable(self.`orderNodes`), Swift.AnyHashable(self.`node`), Swift.AnyHashable(self.`ended`), Swift.AnyHashable(self.`phase`), Swift.AnyHashable(self.`offered`), Swift.AnyHashable(self.`first`)] as [Swift.AnyHashable])
     }
 
+    public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
+        [.init("Next", strong: false, covers: { _ in
+                    true
+                })]
+    }
+
     public static func _linkedInput(_ _action: Machine.Action) -> _Input {
         _action
     }
@@ -1518,7 +1524,7 @@ package struct ChoiceEnumeration {
         #else
         let _build = "release"
         #endif
-        return ("dfbbffcf428a540743def6a8a44567d3e8098f2ebffdb660be5fd70387268059", _build, [])
+        return ("bfe9dbacc2619506b33e469bce7a5c0da642e24bccb21aa379b0abdedfbc632a", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
