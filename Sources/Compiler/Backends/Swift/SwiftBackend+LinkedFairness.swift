@@ -17,11 +17,22 @@ extension SwiftBackend {
     ///   - inputs: each action the model takes from outside, by its Swift name, with the pattern of `_Input` that holds
     ///     it (``.`ring` ``).
     package static func linkedFairness(of formal: Model, processes: [Model.Process], inputs: [String: String]) -> [String] {
+        guard let conditions = fairnessConditions(of: formal, processes: processes, inputs: inputs) else { return [] }
+        return ["""
+            public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
+                [\(conditions.joined(separator: ",\n"))]
+            }
+            """]
+    }
+
+    /// The conditions `linkedFairness` lists, each a `_LinkedFairness` expression; nil for a model whose marks the
+    /// composer can't read yet.
+    static func fairnessConditions(of formal: Model, processes: [Model.Process], inputs: [String: String]) -> [String]? {
         let turns = processes.flatMap(\.steps)
         func marks(_ steps: [Int]) -> Set<Model.Fairness> { Set(steps.map { formal.actions[$0].fairness }) }
         guard formal.fairnessGroups.isEmpty, !formal.actions.contains(where: { $0.fairnessProjection != nil }),
               processes.allSatisfy({ $0.family == nil && marks($0.steps).count <= 1 })
-        else { return [] }
+        else { return nil }
         func label(_ name: String?, _ swift: String) -> String { String(reflecting: name ?? swift) }
         var conditions: [String] = []
         if formal.nextFairness != .none {
@@ -44,10 +55,6 @@ extension SwiftBackend {
             conditions.append(".init(\(label(action.name.tla, action.name.unescapedSwift)), strong: \(strong), "
                 + "covers: { \(covers) }\(arguments))")
         }
-        return ["""
-            public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
-                [\(conditions.joined(separator: ",\n"))]
-            }
-            """]
+        return conditions
     }
 }

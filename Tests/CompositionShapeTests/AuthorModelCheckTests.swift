@@ -67,12 +67,12 @@ struct AuthorModelCheckTests {
         .init("WO_O1_PNN", { WO_O1_PNN() }, inputs: [.ring]),
     ]
 
-    /// Linked shapes with a model whose fairness marks are not written yet, besides every owned shape: a member that
-    /// holds links and has a process of its own (`P_L`, `P_S`, `P_N` with a link given), or that holds an owned
-    /// member (`_O_`). NEEDS: those marks.
+    /// Shapes with a model whose fairness marks are not written yet: a holder with a process of its own (`WO_`, and a
+    /// linked member with a process that holds links, `P_L`, `P_S`, `PNS`, `PON`), or an owned member that holds owned
+    /// members of its own (`T_O1_NON`). NEEDS: those marks.
     static let fairnessUnread: Set<String> = [
-        "T_L1_NON", "T_L1_PLN", "T_L1_PLS", "T_L1_PNS", "T_L1_PON",
-        "WL_L1_NON", "WL_L1_PLN", "WL_L1_PLS", "WL_L1_PNS", "WL_L1_PON",
+        "T_L1_PLN", "T_L1_PLS", "T_L1_PNS", "T_L1_PON", "WL_L1_PLN", "WL_L1_PLS", "WL_L1_PNS", "WL_L1_PON",
+        "T_O1_NON", "WO_O1_NNN", "WO_O1_NON", "WO_O1_PNN",
     ]
 
     /// Linked shapes with a member the composer can't read yet (`_LinkWiring.unread`): it awaits, or it both says and sends.
@@ -108,7 +108,7 @@ struct AuthorModelCheckTests {
             """
         // Every shape settles under the fairness the export promises, except where some model's marks are not written
         // yet: then its temporal claims stay undecided, and once they are written the shape leaves the list.
-        let unread = shape.name.contains("_O1_") || Self.fairnessUnread.contains(shape.name)
+        let unread = Self.fairnessUnread.contains(shape.name)
         #expect(run.verdict == (unread ? "undecided" : "holds"), "\(line)")
         #expect(run.temporal.values.allSatisfy { unread ? $0 == .unavailable : $0 == .satisfied }, "\(line)")
         #expect(run.findings?.lead == 0 && run.findings?.leadStop == 0, "\(line)")

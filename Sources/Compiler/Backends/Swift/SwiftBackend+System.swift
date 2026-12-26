@@ -952,6 +952,28 @@ extension SwiftBackend {
         }
     }
 
+    /// The fairness conditions of a holder of owned members: its own marks, read from its struct without its members,
+    /// then each owned member's process marks on that member's box of the holder's turns (`_ownedMemberFairness`). The
+    /// holder's action marks cover its inputs, the system's actions; its own part's turns, which take what its members
+    /// say, are each weakly fair (`ownPartTakes`). [dent] A holder with a process of its own writes
+    /// none yet, nor one without an own part: its temporal claims stay undecided.
+    static func ownedHolderFairness(_ system: WiredSystemSyntax.System) -> String {
+        guard let own = system.own, !own.hasProcess, let formal = Gate.check(declaration: own.view).model else { return "" }
+        let inputs = Dictionary(uniqueKeysWithValues: own.actions.map { ($0, ".`\(WiredSystemSyntax.inputCaseName($0))`") })
+        guard let marks = fairnessConditions(of: formal, processes: [], inputs: inputs) else { return "" }
+        // Its own part is box 0 of its turns; the members' boxes follow, in declaration order.
+        let members = system.members.enumerated().map { offset, member in
+            "SwiftTLA._ownedMemberFairness(\\Self.`\(member.handle)`, box: \(offset + 1), named: \(String(reflecting: member.handle)))"
+        }
+        return """
+            @_documentation(visibility: internal)
+            public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
+                SwiftTLA._LinkedFairness.all([[\(marks.joined(separator: ",\n"))], SwiftTLA._LinkedFairness.ownPartTakes,
+                                              \(members.joined(separator: ",\n"))])
+            }
+            """
+    }
+
     /// The members of the one model protocol (`_LinkedModel`) on the author's struct of a model that holds only owned
     /// members (`WiredSystemSyntax.System.holdsOnlyOwned`): its inputs are the system's actions, its turns the system's
     /// inside steps, what it says is its own `@Outputs` enum. A step runs in place where `inPlaceStepSource` has a case
@@ -961,6 +983,7 @@ extension SwiftBackend {
         guard system.holdsOnlyOwned else { return "" }
         let answers = ownedHolderAnswers(
             of: host, own: system.own?.view, members: system.members.map { ($0.handle, $0.typeName) })
+        let fairness = ownedHolderFairness(system)
         let holding = "SwiftTLA._OwnedHolding<\(systemSpecificationName)>"
         let cases = inPlaceStepSource(system, host: host.name.text, inPlace: inPlace)
         // Without an `@Outputs` enum, `_Said` has no value, and the body of a function taking one is empty.
@@ -1037,6 +1060,7 @@ extension SwiftBackend {
                 if let _ran { return _ran }
             """
         return """
+            \(fairness)
             \(answers.joined(separator: "\n"))
             @_documentation(visibility: internal)
             public typealias _Input = Machine.Action
