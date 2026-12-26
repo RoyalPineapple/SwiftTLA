@@ -9,7 +9,9 @@ enum ComposerGap: String, Error, Sendable, CaseIterable {
     /// copies is one (`WiredSystemSyntax.System.holdsOnlyLinked` takes no owned copies yet): the T_OC and WL_OC shapes
     /// whose copies hold or need a link.
     case notComposable
-    /// The top is composable, but some member, at any depth, is not (`_LinkWiring.unread`).
+    /// The top is composable, but some member, at any depth, is not (`_LinkWiring.unread`): among them a member that
+    /// holds links and owned copies, which has no composer view yet (the WO_OC shapes, and T_OC and WL_OC shapes whose
+    /// copies hold a link).
     case memberNotComposable
     /// The top's inputs name members by id (`add(_ id:)`): the composer has no pool of ids to try.
     case copiesNeedIDs
