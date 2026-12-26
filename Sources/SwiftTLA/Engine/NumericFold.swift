@@ -1337,13 +1337,14 @@ package struct NumericFold {
             2
         }
         @_documentation(visibility: internal)
-        public func _systemInsideSteps(_ number: SwiftTLA.TLAValue.IntegerLiteralType) throws
+        public func _systemInsideSteps(_ number: SwiftTLA.TLAValue.IntegerLiteralType,
+                                       failed: (Action, SwiftTLA.NativeMachineEvaluationError) throws -> ()) throws
             -> [(action: Action, member: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
             switch number {
             case 1:
-                return try _systemTurnSteps(of: .cancel)
+                return try _systemTurnSteps(of: .cancel, failed: failed)
             case 2:
-                return try _systemTurnSteps(of: .accumulate)
+                return try _systemTurnSteps(of: .accumulate, failed: failed)
             default:
                 return []
             }
@@ -1799,7 +1800,7 @@ package struct NumericFold {
         #else
         let _build = "release"
         #endif
-        return ("a65eec5cb39cb2672999e75835b17dcec030d63bf15ec1e3f6dc2b1bbc830664", _build, [])
+        return ("e5d7ecf4fc664201befd3f0782e2acc57f4e92fa8c09d605435611856533b829", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

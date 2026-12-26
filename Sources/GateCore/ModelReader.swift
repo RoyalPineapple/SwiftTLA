@@ -416,8 +416,7 @@ struct ModelReader {
                 } else if holderSends {
                     domain = .sentByHolder
                 } else {
-                    throw expressions.refuse(
-                        parameter, "Say which values `\(name)` can take with `@In(...)`; only Bool and an enum without payloads need none.")
+                    throw expressions.refuse(parameter, Gate.missingDomain(name))
                 }
                 parameters.append(.init(name: Name(name), type: type, domain: domain, span: expressions.span(parameter)))
                 scope.parameters.append((name, type))

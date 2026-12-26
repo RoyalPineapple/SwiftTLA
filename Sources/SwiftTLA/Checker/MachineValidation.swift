@@ -104,7 +104,8 @@ package struct ExplorationPrefix<Machine: StateMachine> {
     private var seen: SeenIdentities<Machine.Snapshot>
     private var waiting: [Machine?] = []
     private var context: CheckingContext<Machine.CheckingRegisters>
-    private var expanded: [Machine.Snapshot: [(action: Machine.Action, machine: Machine)]] = [:]
+    package typealias Move = (action: Machine.Action, machine: Machine, permitted: Bool)
+    private var expanded: [Machine.Snapshot: [Move]] = [:]
     private var awaitingAdmission: Machine.Snapshot?
     private var freeze: FreezeTraversal?
 
@@ -114,7 +115,11 @@ package struct ExplorationPrefix<Machine: StateMachine> {
         self.initial = initial
         self.maximumStates = maximumStates
         freeze = try globalFreeze.map { try FreezeTraversal($0) }
-        context = CheckingContext(registers: try initial.initialCheckingRegisters())
+        let registers = try initial.initialCheckingRegisters()
+        let sharesRegisters = Machine.hasActionConstraint && Machine.CheckingRegisters.self != Void.self
+        context = CheckingContext(registers: registers, observations: nil,
+                                  arrivalRegisters: sharesRegisters ? ArrivalCheckingRegisters(registers) : nil)
+        context.sharesRegisters = sharesRegisters
         let comparison = NativeStateComparison.effective(generatedIdentity: Machine.self is any GeneratedModelMachine.Type, requested: nil)
         seen = SeenIdentities(compareValues: comparison == .exact)
         engine = try CheckerRun(configuration: .init(budget: maximumStates, goals: 0, invariants: 0,
@@ -130,9 +135,9 @@ package struct ExplorationPrefix<Machine: StateMachine> {
     }
 
     /// The replay consumes raw moves before admitting them, with no selected claims.
-    private mutating func discover(_ machine: Machine) throws {
+    private mutating func discover(_ machine: Machine, permitted: Bool = true) throws {
         guard machine.hasSameConfiguration(as: initial) else { throw ExplorationError.configurationMismatch }
-        var question = try engine.ask(.arrive(changed: .init(members: []), containsGoal: .init(members: []), permitted: true))
+        var question = try engine.ask(.arrive(changed: .init(members: []), containsGoal: .init(members: []), permitted: permitted))
         var lookup: SeenIdentities<Machine.Snapshot>.Lookup?
         while true {
             switch question {
@@ -157,11 +162,15 @@ package struct ExplorationPrefix<Machine: StateMachine> {
         }
     }
 
-    package mutating func successors(of snapshot: Machine.Snapshot) throws -> [(action: Machine.Action, machine: Machine)] {
+    /// An excluded move can witness a boundary violation and still counts against deadlock.
+    /// Only permitted moves can put another source on the frontier.
+    package mutating func successors(of snapshot: Machine.Snapshot) throws -> [Move] {
         while expanded[snapshot] == nil {
             try Task.checkCancellation()
             if let previous = awaitingAdmission {
-                for successor in expanded[previous]! { try discover(successor.machine) }
+                for successor in expanded[previous]! {
+                    try discover(successor.machine, permitted: successor.permitted)
+                }
                 source = try engine.ask(.expanded(stoppedWithMoves: false, stoppedWithout: false))
                 awaitingAdmission = nil
             }
@@ -170,9 +179,11 @@ package struct ExplorationPrefix<Machine: StateMachine> {
             }
             waiting[state.number - 1] = nil
             if context.currentLevel != engine.level { try context.advanceLevel() }
-            var row: [(action: Machine.Action, machine: Machine)] = []
+            var row: [Move] = []
+            var constraints = context
             _ = try machine.visitValidationOutcomes(checking: &context, { action, next in
-                row.append((action, next))
+                let permitted = try !Machine.hasActionConstraint || machine.satisfiesActionConstraint(to: next, checking: &constraints)
+                row.append((action, next, permitted))
                 return true
             }, onEvaluationFailure: { action, reason in throw MachineActionEvaluationFailure(action: action, reason: reason) })
             if freeze != nil {

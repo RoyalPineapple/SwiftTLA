@@ -1751,17 +1751,18 @@ package struct DependencyOrder {
             4
         }
         @_documentation(visibility: internal)
-        public func _systemInsideSteps(_ number: SwiftTLA.TLAValue.IntegerLiteralType) throws
+        public func _systemInsideSteps(_ number: SwiftTLA.TLAValue.IntegerLiteralType,
+                                       failed: (Action, SwiftTLA.NativeMachineEvaluationError) throws -> ()) throws
             -> [(action: Action, member: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
             switch number {
             case 1:
-                return try _systemTurnSteps(of: .placeFirstReady)
+                return try _systemTurnSteps(of: .placeFirstReady, failed: failed)
             case 2:
-                return try _systemTurnSteps(of: .startCycle)
+                return try _systemTurnSteps(of: .startCycle, failed: failed)
             case 3:
-                return try _systemTurnSteps(of: .extendPath)
+                return try _systemTurnSteps(of: .extendPath, failed: failed)
             case 4:
-                return try _systemTurnSteps(of: .copy)
+                return try _systemTurnSteps(of: .copy, failed: failed)
             default:
                 return []
             }
@@ -2314,7 +2315,7 @@ package struct DependencyOrder {
         #else
         let _build = "release"
         #endif
-        return ("b8dde7f5199604765cdbda68d855516ab9777affbb2c3f83010f1b560e1518cd", _build, [])
+        return ("02d12d86f04e6bd11573aa402d04e4f889479762c04f611e92de0373afaf54e4", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

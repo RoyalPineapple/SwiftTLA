@@ -255,14 +255,15 @@ extension SwiftEmitter {
         // the model's inputs, which can be every subset of a set, to find it.
         let insideCases = turns.enumerated().map { index, action in
             action.bindings.isEmpty
-                ? "case \(index + 1): return try _systemTurnSteps(of: .\(action.swiftIdentifier))"
-                : "case \(index + 1): return try _systemTurnSteps { if case .\(action.swiftIdentifier) = $0 { true } else { false } }"
+                ? "case \(index + 1): return try _systemTurnSteps(of: .\(action.swiftIdentifier), failed: failed)"
+                : "case \(index + 1): return try _systemTurnSteps(failed: failed) { if case .\(action.swiftIdentifier) = $0 { true } else { false } }"
         }
         let inside = turns.isEmpty ? "" : """
             @_documentation(visibility: internal)
             public static var _systemInsideStepCount: SwiftTLA.TLAValue.IntegerLiteralType { \(turns.count) }
             @_documentation(visibility: internal)
-            public func _systemInsideSteps(_ number: SwiftTLA.TLAValue.IntegerLiteralType) throws
+            public func _systemInsideSteps(_ number: SwiftTLA.TLAValue.IntegerLiteralType,
+                                           failed: (Action, SwiftTLA.NativeMachineEvaluationError) throws -> ()) throws
                 -> [(action: Action, member: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
                 switch number {
                 \(insideCases.joined(separator: "\n"))

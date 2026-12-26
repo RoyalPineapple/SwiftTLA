@@ -27,7 +27,7 @@ package struct TLCTraceParser: Sendable {
 
     package func parseCounterexample(_ data: Data, states knownStates: some Collection<CanonicalState>,
         renderedActions: [RenderedAction] = []) throws -> GraphTrace {
-        try parseCounterexample(data, renderedActions: renderedActions) { bindings, index in
+        try parseCounterexample(data, renderedActions: renderedActions) { bindings, index, _ in
             let matches = Array(knownStates.lazy.filter { matchesBindings(bindings, state: $0) }.prefix(2))
             guard let match = matches.first else { throw TLCTraceError.invalidState(index) }
             guard matches.count == 1 else { throw TLCTraceError.ambiguousState(index) }
@@ -46,11 +46,13 @@ package struct TLCTraceParser: Sendable {
         let actionNames = Dictionary(uniqueKeysWithValues: renderedActions.map {
             ($0.sourceInvocationName, $0.renderedName)
         })
-        let trace = try parseCounterexample(data, renderedActions: renderedActions) { bindings, index in
+        let trace = try parseCounterexample(data, renderedActions: renderedActions) { bindings, index, last in
             let candidates: [(action: Machine.Action?, machine: Machine)]
             if let previous = machines.last {
                 guard try previous.satisfiesStateConstraint() else { throw TLCTraceError.invalidState(index - 1) }
-                candidates = try exploration.successors(of: previous.snapshot).map { ($0.action, $0.machine) }
+                // Only a final safety or reachability observation can occur on an excluded move.
+                let moves = try exploration.successors(of: previous.snapshot)
+                candidates = moves.filter { $0.permitted || (last && !checkingDeadlock) }.map { ($0.action, $0.machine) }
             } else {
                 candidates = initialMachines.map { (nil, $0) }
             }
@@ -100,7 +102,7 @@ package struct TLCTraceParser: Sendable {
         let actionNames = Dictionary(uniqueKeysWithValues: renderedActions.map {
             ($0.sourceInvocationName, $0.renderedName)
         })
-        let trace = try parseCounterexample(data, renderedActions: renderedActions) { bindings, index in
+        let trace = try parseCounterexample(data, renderedActions: renderedActions) { bindings, index, _ in
             let candidates: [(action: Machine.Action?, machine: Machine)]
             if let previous = machines.last {
                 candidates = try previous.successors(checking: &context).map { ($0.action, $0.machine) }
@@ -151,7 +153,7 @@ package struct TLCTraceParser: Sendable {
     }
 
     private func parseCounterexample(_ data: Data, renderedActions: [RenderedAction],
-        resolve: ([String: Any], Int) throws -> CanonicalState) throws -> GraphTrace {
+                                     resolve: ([String: Any], Int, Bool) throws -> CanonicalState) throws -> GraphTrace {
         guard let source = String(data: data, encoding: .utf8) else { throw TLCTraceError.invalidUTF8 }
         let trimmed = source.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.hasPrefix("digraph"), !trimmed.hasPrefix("strict graph") else {
@@ -167,7 +169,7 @@ package struct TLCTraceParser: Sendable {
         else { throw TLCTraceError.missingStates }
         let states = try rawStates.enumerated().map { index, state in
             let bindings = try parseBindings(state, variables: variables, index: index)
-            return try resolve(bindings, index)
+            return try resolve(bindings, index, index == rawStates.count - 1)
         }
         guard rawActions.count == states.count - 1 || rawActions.count == states.count else {
             throw TLCTraceError.invalidAction(rawActions.count)

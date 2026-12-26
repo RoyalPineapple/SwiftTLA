@@ -80,6 +80,43 @@ struct AssertingMemberTests {
         _ = try reportedAssert { _ = try start.successors() }
     }
 
+    @Test func validationAttributesTheFailureToTheWholeTurn() throws {
+        let start = try #require(try AssertInWholeTurn.Machine.initialMachines().first)
+        let advance = try #require(try start.actionCandidates().first { try start.formalCall(for: $0).name.hasSuffix("_advance") })
+        #expect(try start.isEnabled(.nudge))
+        var context = CheckingContext(registers: try start.initialCheckingRegisters())
+        var seen: [AssertInWholeTurn.Machine.Action] = []
+        _ = try start.visitValidationOutcomes(checking: &context, { action, _ in
+            seen.append(action)
+            return true
+        }, onEvaluationFailure: { action, failure in
+            #expect(action == advance)
+            guard case .assertionFailed = failure else { Issue.record("\(failure)"); return false }
+            seen.append(action)
+            return true
+        })
+        #expect(seen == [.nudge, advance])
+    }
+
+    @Test func validationLiftsANestedFailureToItsHolder() throws {
+        let start = try #require(try HoldsFailingTurn.Machine.initialMachines().first)
+        var context = CheckingContext(registers: try start.initialCheckingRegisters())
+        var moves: [HoldsFailingTurn.Machine.Action] = []
+        var failures: [HoldsFailingTurn.Machine.Action] = []
+        _ = try start.visitValidationOutcomes(checking: &context, { action, _ in
+            moves.append(action)
+            return true
+        }, onEvaluationFailure: { action, reason in
+            guard case .assertionFailed = reason else { Issue.record("\(reason)"); return false }
+            failures.append(action)
+            return true
+        })
+        #expect(moves == [.inspect])
+        let labels = try failures.map { try start.formalCall(for: $0).name }
+        #expect(labels.count == 1)
+        #expect(labels.first?.hasSuffix("_advance") == true)
+    }
+
     /// An app that sends the action past its false assert stops there, on the machine's own path too.
     @Test func appStopsAtAFalseActionAssert() async {
         await #expect(processExitsWith: .failure) {

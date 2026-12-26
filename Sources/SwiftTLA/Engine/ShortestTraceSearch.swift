@@ -2187,19 +2187,20 @@ package struct ShortestTraceSearch {
             5
         }
         @_documentation(visibility: internal)
-        public func _systemInsideSteps(_ number: SwiftTLA.TLAValue.IntegerLiteralType) throws
+        public func _systemInsideSteps(_ number: SwiftTLA.TLAValue.IntegerLiteralType,
+                                       failed: (Action, SwiftTLA.NativeMachineEvaluationError) throws -> ()) throws
             -> [(action: Action, member: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
             switch number {
             case 1:
-                return try _systemTurnSteps(of: .admit)
+                return try _systemTurnSteps(of: .admit, failed: failed)
             case 2:
-                return try _systemTurnSteps(of: .take)
+                return try _systemTurnSteps(of: .take, failed: failed)
             case 3:
-                return try _systemTurnSteps(of: .scan)
+                return try _systemTurnSteps(of: .scan, failed: failed)
             case 4:
-                return try _systemTurnSteps(of: .startTrace)
+                return try _systemTurnSteps(of: .startTrace, failed: failed)
             case 5:
-                return try _systemTurnSteps(of: .extendTrace)
+                return try _systemTurnSteps(of: .extendTrace, failed: failed)
             default:
                 return []
             }
@@ -2885,7 +2886,7 @@ package struct ShortestTraceSearch {
         #else
         let _build = "release"
         #endif
-        return ("ae39478fe7c7c17ce8ee8f368731e9dcdf913aa9bb5b14c00970e6a6d82ca0e4", _build, [])
+        return ("10548a470e34bae19e56fa3650bc923491a0b7e7912b481728a0ba61d158a696", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

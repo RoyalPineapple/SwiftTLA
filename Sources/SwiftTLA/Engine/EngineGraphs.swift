@@ -205,6 +205,57 @@ package enum ExplorationOutcome: String, CaseIterable, Hashable, Sendable {
     }
 }
 
+/// Result of judging one temporal claim on a completed graph.
+package enum TemporalStatus: String, CaseIterable, Hashable, Sendable {
+    case satisfied, violated, unavailable, vacuous
+
+    package static let _tlaSource: Swift.String = "enum TemporalStatus: String, CaseIterable, Hashable, Sendable {\n    case satisfied, violated, unavailable, vacuous\n}"
+
+    private var _formalSetIndex: SwiftTLA._NativeMachineOperations.CaseIndex {
+        switch self {
+        case .satisfied:
+            return 0
+        case .violated:
+            return 1
+        case .unavailable:
+            return 2
+        case .vacuous:
+            return 3
+        }
+    }
+
+    public static func == (lhs: Self, rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
+        lhs._formalSetIndex == rhs._formalSetIndex
+    }
+
+    public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
+        hasher.combine(_formalSetIndex)
+    }
+
+    public static func equal(_ lhs: Self, _ rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
+        lhs._formalSetIndex == rhs._formalSetIndex
+    }
+
+    public static func hash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
+        hasher.combine(value._formalSetIndex)
+    }
+
+    private static let _formalHashInputs: [SwiftTLA._FormalHash.Input] =
+        SwiftTLA._FormalHash.inputs(of: [.satisfied, .violated, .unavailable, .vacuous] as [Self])
+
+    public static func _formalHash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
+        SwiftTLA._FormalHash.combine(Self._formalHashInputs[value._formalSetIndex], into: &hasher)
+    }
+
+    public static var defaultValue: Self {
+        .satisfied
+    }
+
+    public static var finiteValues: [Self] {
+        [.satisfied, .violated, .unavailable, .vacuous]
+    }
+}
+
 /// Why a check could not decide a claim.
 package enum Reason: String, CaseIterable, Hashable, Sendable {
     case stateLimit, statesExcluded, searchStopped
@@ -1113,6 +1164,21 @@ extension ExplorationOutcome: SwiftTLA.TLAValueType {
 extension ExplorationOutcome: SwiftTLA.TLALinked {
     package static var tlaSwiftName: Swift.String {
         "ExplorationOutcome"
+    }
+    package static var tlaLinkage: SwiftTLA.TLALinkage {
+        .source(_tlaSource)
+    }
+}
+
+extension TemporalStatus: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
+}
+
+extension TemporalStatus: SwiftTLA.TLAValueType {
+}
+
+extension TemporalStatus: SwiftTLA.TLALinked {
+    package static var tlaSwiftName: Swift.String {
+        "TemporalStatus"
     }
     package static var tlaLinkage: SwiftTLA.TLALinkage {
         .source(_tlaSource)

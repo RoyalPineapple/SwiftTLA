@@ -104,6 +104,25 @@ struct Kettle {
     }
 }
 
+/// After the first signal every subsequent one leaves the complete snapshot unchanged.
+@TLAModel
+struct RepeatingSignal {
+    @Outputs enum Output: Hashable, Sendable { case pulse }
+
+    private(set) var started = false
+
+    @Action mutating func start() { started = true }
+
+    @Process private static func run() async throws {
+        while true { try await signal() }
+    }
+
+    @Step private mutating func signal() throws {
+        try #when(started)
+        outputs.pulse()
+    }
+}
+
 /// A process that never stops: it is never idle.
 @TLAModel
 struct Spinner {

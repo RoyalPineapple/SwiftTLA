@@ -1750,17 +1750,18 @@ struct TarjanSplitter {
             4
         }
         @_documentation(visibility: internal)
-        public func _systemInsideSteps(_ number: SwiftTLA.TLAValue.IntegerLiteralType) throws
+        public func _systemInsideSteps(_ number: SwiftTLA.TLAValue.IntegerLiteralType,
+                                       failed: (Action, SwiftTLA.NativeMachineEvaluationError) throws -> ()) throws
             -> [(action: Action, member: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
             switch number {
             case 1:
-                return try _systemTurnSteps(of: .takeRequest)
+                return try _systemTurnSteps(of: .takeRequest, failed: failed)
             case 2:
-                return try _systemTurnSteps(of: .startWalk)
+                return try _systemTurnSteps(of: .startWalk, failed: failed)
             case 3:
-                return try _systemTurnSteps(of: .walk)
+                return try _systemTurnSteps(of: .walk, failed: failed)
             case 4:
-                return try _systemTurnSteps(of: .answer)
+                return try _systemTurnSteps(of: .answer, failed: failed)
             default:
                 return []
             }
@@ -2376,7 +2377,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("efca533fc29b82090a3cc2006eeff07c3906882f2e4a795ba2b79fdc36005f0e", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("25452b94b350c592f97680dd1426423dd1c8142e3b59b2d7785e299cc8434427", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -1810,15 +1810,16 @@ package struct PostOrderClosure {
             3
         }
         @_documentation(visibility: internal)
-        public func _systemInsideSteps(_ number: SwiftTLA.TLAValue.IntegerLiteralType) throws
+        public func _systemInsideSteps(_ number: SwiftTLA.TLAValue.IntegerLiteralType,
+                                       failed: (Action, SwiftTLA.NativeMachineEvaluationError) throws -> ()) throws
             -> [(action: Action, member: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
             switch number {
             case 1:
-                return try _systemTurnSteps(of: .walk)
+                return try _systemTurnSteps(of: .walk, failed: failed)
             case 2:
-                return try _systemTurnSteps(of: .stoppedAtCycle)
+                return try _systemTurnSteps(of: .stoppedAtCycle, failed: failed)
             case 3:
-                return try _systemTurnSteps(of: .copy)
+                return try _systemTurnSteps(of: .copy, failed: failed)
             default:
                 return []
             }
@@ -2343,7 +2344,7 @@ package struct PostOrderClosure {
         #else
         let _build = "release"
         #endif
-        return ("3a254591ebb1a346e6d63e37f3b4e659292329193eb73e807043af86362bcd27", _build, [])
+        return ("bd824d01bcb4f8b4a11d59df75233088ba53bfc2ec08514314bd4c601d283e48", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

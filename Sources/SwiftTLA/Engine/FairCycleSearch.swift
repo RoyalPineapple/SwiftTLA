@@ -2344,19 +2344,20 @@ package struct FairCycleSearch {
             5
         }
         @_documentation(visibility: internal)
-        public func _systemInsideSteps(_ number: SwiftTLA.TLAValue.IntegerLiteralType) throws
+        public func _systemInsideSteps(_ number: SwiftTLA.TLAValue.IntegerLiteralType,
+                                       failed: (Action, SwiftTLA.NativeMachineEvaluationError) throws -> ()) throws
             -> [(action: Action, member: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
             switch number {
             case 1:
-                return try _systemTurnSteps(of: .start)
+                return try _systemTurnSteps(of: .start, failed: failed)
             case 2:
-                return try _systemTurnSteps(of: .take)
+                return try _systemTurnSteps(of: .take, failed: failed)
             case 3:
-                return try _systemTurnSteps(of: .scan)
+                return try _systemTurnSteps(of: .scan, failed: failed)
             case 4:
-                return try _systemTurnSteps(of: .startCycle)
+                return try _systemTurnSteps(of: .startCycle, failed: failed)
             case 5:
-                return try _systemTurnSteps(of: .extendCycle)
+                return try _systemTurnSteps(of: .extendCycle, failed: failed)
             default:
                 return []
             }
@@ -3051,7 +3052,7 @@ package struct FairCycleSearch {
         #else
         let _build = "release"
         #endif
-        return ("eb8d780653051bc065fa565d515dfc4ce05c70c567dad4a94839e99351df76f4", _build, [])
+        return ("6b9c08edc457e6c03dacc255899940020fe63dbb1ecf0521db8149ea9ab3ad88", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

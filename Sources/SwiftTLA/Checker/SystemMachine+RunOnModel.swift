@@ -8,7 +8,7 @@ extension SystemMachine {
         // An owned member that links or holds copies, at any depth, sends to members no actor of this struct runs.
         guard Spec.members.allSatisfy({ !$0.isLinked && $0.copyRoles.isEmpty && $0.linkedRunners.isEmpty }) else { return false }
         let shape = self
-        return try _runOnModel(&self, input: action, everyStep: everyStep, guarded: guarded, committed: &committed, loaded: try _systemModel(),
+        return try _runOnModel(&self, input: action, everyStep: everyStep, guarded: guarded, committed: &committed, loaded: try _systemModelForStep(),
                                store: { try shape._systemStored($0) }, deliver: deliver)
     }
 }

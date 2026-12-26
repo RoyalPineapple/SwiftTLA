@@ -1653,17 +1653,18 @@ package struct InitializationCertificate {
             4
         }
         @_documentation(visibility: internal)
-        public func _systemInsideSteps(_ number: SwiftTLA.TLAValue.IntegerLiteralType) throws
+        public func _systemInsideSteps(_ number: SwiftTLA.TLAValue.IntegerLiteralType,
+                                       failed: (Action, SwiftTLA.NativeMachineEvaluationError) throws -> ()) throws
             -> [(action: Action, member: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
             switch number {
             case 1:
-                return try _systemTurnSteps(of: .nextToAdmit)
+                return try _systemTurnSteps(of: .nextToAdmit, failed: failed)
             case 2:
-                return try _systemTurnSteps(of: .admit)
+                return try _systemTurnSteps(of: .admit, failed: failed)
             case 3:
-                return try _systemTurnSteps(of: .cover)
+                return try _systemTurnSteps(of: .cover, failed: failed)
             case 4:
-                return try _systemTurnSteps(of: .certify)
+                return try _systemTurnSteps(of: .certify, failed: failed)
             default:
                 return []
             }
@@ -2198,7 +2199,7 @@ package struct InitializationCertificate {
         #else
         let _build = "release"
         #endif
-        return ("d354db49d99158500507ac1de96869cdab75c3f798784ed1d494e6fe8fee0f85", _build, [])
+        return ("5613e1b3b0b8f560d74f660a668d005b51a1b18a9e5d38dd34253cd4a0641a49", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -7,7 +7,7 @@ struct CheckerRun {
     init(configuration: Checker.Configuration) throws {
         let start = try Checker.Machine.makeMachine(configuration: configuration)
         self.start = start
-        held = _ModelRun(model: Replies(checker: try start._systemModel()))
+        held = _ModelRun(model: Replies(checker: try start._systemModelForStep()))
     }
 
     /// Use the same deterministic run as sendTakingOnlyOutcome. The runtime schedules all owned turns and
@@ -53,7 +53,7 @@ struct CheckerRun {
     }
 
     /// A reply is an owned call of the Checker's own action. The small @In domains enumerate its sample checks.
-    /// This edge accepts the six graph-sized answers at the size of the query. The generated dispatch still runs the
+    /// This edge accepts graph-sized answers at the size of the query. The generated dispatch still runs the
     /// author's guards, choices and output handlers. No permission is installed on the caller's task or on other models.
     private struct Replies: _LinkedModel {
         typealias _Input = Checker.Action
@@ -71,12 +71,18 @@ struct CheckerRun {
                 guard found.members.count == checker.goals else { return false }
             case .safety(let broken):
                 guard broken.members.count == checker.invariants else { return false }
-            case .promised(let fairness):
+            case .judged(let status, let trace):
                 let graph = checker.graph
-                guard fairness.takes.count == graph.targets.count * fairness.strong.count,
-                      fairness.enabled.count == graph.count * fairness.strong.count else { return false }
-            case .answered(let claim):
-                guard TemporalCheck.fits(claim, graph: checker.graph) else { return false }
+                if trace.path.isEmpty {
+                    guard status != .violated, trace.loop.isEmpty, trace.edges.isEmpty else { return false }
+                } else {
+                    guard status == .violated, let first = trace.path.first, graph.initial.contains(first),
+                          trace.edges.count + 1 == trace.path.count + trace.loop.count,
+                          trace.loop.last == trace.path.last,
+                          trace.path.allSatisfy({ $0 > 0 && $0 <= graph.count }),
+                          trace.loop.allSatisfy({ $0 > 0 && $0 <= graph.count }),
+                          trace.edges.allSatisfy({ $0 >= 0 && $0 <= graph.targets.count }) else { return false }
+                }
             default:
                 guard Checker.OwnMachine._admits(reply, on: checker) else { return false }
             }

@@ -1877,17 +1877,18 @@ package struct VisibleSymbols {
             4
         }
         @_documentation(visibility: internal)
-        public func _systemInsideSteps(_ number: SwiftTLA.TLAValue.IntegerLiteralType) throws
+        public func _systemInsideSteps(_ number: SwiftTLA.TLAValue.IntegerLiteralType,
+                                       failed: (Action, SwiftTLA.NativeMachineEvaluationError) throws -> ()) throws
             -> [(action: Action, member: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
             switch number {
             case 1:
-                return try _systemTurnSteps(of: .nextModule)
+                return try _systemTurnSteps(of: .nextModule, failed: failed)
             case 2:
-                return try _systemTurnSteps(of: .nextSymbol)
+                return try _systemTurnSteps(of: .nextSymbol, failed: failed)
             case 3:
-                return try _systemTurnSteps(of: .qualify)
+                return try _systemTurnSteps(of: .qualify, failed: failed)
             case 4:
-                return try _systemTurnSteps(of: .insert)
+                return try _systemTurnSteps(of: .insert, failed: failed)
             default:
                 return []
             }
@@ -2426,7 +2427,7 @@ package struct VisibleSymbols {
         #else
         let _build = "release"
         #endif
-        return ("e2047db0cae383b6d0e386654416217baf31f065e351245f6c819b605b14fb01", _build, [])
+        return ("02883389b7be2db0cdb1cbd915aa222ed1cbf08d759bad3426b1a1c020093608", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

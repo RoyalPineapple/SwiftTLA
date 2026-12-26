@@ -39,10 +39,8 @@ package protocol ComposedSide {
     var usesView: Bool { get }
     /// The temporal claims, in the order the Checker numbers them.
     var temporalClaims: [Claim] { get }
-    /// The fairness promises over the finished graph, each move named by `moves`, in graph order.
-    mutating func promises(over graph: StateGraph, states: [State], moves: [Move]) throws -> Fairness
-    /// A temporal claim's parts over the finished graph.
-    func claim(_ claim: Claim, over graph: StateGraph, states: [State]) throws -> TemporalClaim
+    /// One analysis of the retained topology, reused for all the Checker's claim questions.
+    mutating func judgment(over graph: StateGraph, states: [State], moves: [Move]) throws -> ComposedJudgment<Claim>
 }
 
 extension ComposedSide {
@@ -51,11 +49,28 @@ extension ComposedSide {
     }
     package var usesView: Bool { false }
     package var temporalClaims: [Claim] { [] }
-    package mutating func promises(over graph: StateGraph, states: [State], moves: [Move]) throws -> Fairness {
-        Fairness(strong: [], takes: [], enabled: [])
-    }
-    package func claim(_ claim: Claim, over graph: StateGraph, states: [State]) throws -> TemporalClaim {
+    package mutating func judgment(over graph: StateGraph, states: [State], moves: [Move]) throws -> ComposedJudgment<Claim> {
         throw ComposedRefusal(action: "a temporal claim of a model with none")
+    }
+}
+
+/// The graph uses one-based state and edge numbers. An unnamed cycle step is an implicit stutter,
+/// numbered zero for Replay. Preserve the edge selected by the ranked search, even between parallel moves.
+package typealias ComposedJudgment<Claim> = (Claim) throws -> TemporalAnalysis<Int, Int?>
+
+private extension TemporalAnalysis where State == Int, Action == Int? {
+    var reply: (TemporalStatus, Trace) {
+        let status: TemporalStatus = switch self.status {
+        case .satisfied: .satisfied
+        case .violated: .violated
+        case .vacuous: .vacuous
+        case .unavailable: .unavailable
+        }
+        if let witness {
+            return (status, Trace(path: witness.prefix, loop: Array(witness.cycle.dropFirst()),
+                edges: (witness.prefixActions + witness.cycleActions).map { $0 ?? 0 }))
+        }
+        return (status, Trace(path: [], loop: [], edges: []))
     }
 }
 
@@ -87,7 +102,6 @@ package struct ComposedCheck<Side: ComposedSide> {
     /// Every invariant some finding broke.
     package var broken: Set<Side.Claim> { Set(findingClaims.joined()) }
     /// The state each stored state was first reached from, 0 for a start, so a met goal has a shortest path.
-    /// [dent] The Checker's PathSearch should give a goal's path, as it gives a finding's.
     package var parents: [Int] = []
     /// For each goal some arrival met first: the path to the state it was reached from, and the arrival.
     package var goalWitnesses: [Side.Claim: (path: [Int], arrival: Side.State, move: Side.Move?)] = [:]
@@ -95,8 +109,7 @@ package struct ComposedCheck<Side: ComposedSide> {
     package var goals: GoalReport?
     /// Each temporal claim's result, once the graph is judged.
     package var temporal: [Side.Claim: TemporalStatus] = [:]
-    /// For each broken temporal claim with a behavior inside the graph: the path, then the loop (empty for a broken
-    /// `always` outside any conditional).
+    /// Each broken temporal claim carries its replayed path and loop.
     package var temporalTraces: [Side.Claim: Trace] = [:]
     /// The graph retained by the Checker in move order, available even without authored temporal claims.
     package var exploredGraph = StateGraph(count: 0, offsets: [0], targets: [], initial: [])
@@ -143,15 +156,9 @@ package struct ComposedCheck<Side: ComposedSide> {
                 try send(.arrive(changed: FieldSet(members: []), containsGoal: FieldSet(members: []), permitted: permitted))
             }
         }
-        var explored = StateGraph(count: 0, offsets: [0], targets: [], initial: [])
-        var searchingLoops = false
+        var judge: ComposedJudgment<Side.Claim>?
         try send(.start)
-        while !pending.isEmpty || (verdict == nil && searchingLoops) {
-            // [dent] The temporal check's loop search takes turns only when sent.
-            if pending.isEmpty {
-                try send(.searchLoops)
-                continue
-            }
+        while !pending.isEmpty {
             let output = pending.removeFirst()
             if case .verdict(_, let report) = output { goals = report }
             switch output {
@@ -180,12 +187,14 @@ package struct ComposedCheck<Side: ComposedSide> {
                 // Linked temporal claims are evaluated on the retained graph. Actor runs have no temporal claims.
                 try send(.probed)
             case .fairness(let graph):
-                explored = graph
-                searchingLoops = true
-                try send(.promised(fairness: try self.side.promises(over: graph, states: stored, moves: moves)))
+                exploredGraph = graph
+                judge = try self.side.judgment(over: graph, states: stored, moves: moves)
             case .temporalClaim(let number):
-                try send(.answered(claim: try self.side.claim(temporalOrder[number.number - 1], over: explored,
-                                                               states: stored)))
+                guard let judge, temporalOrder.indices.contains(number.number - 1) else {
+                    throw ComposedRefusal(action: "temporal question without its graph or claim")
+                }
+                let (status, trace) = try judge(temporalOrder[number.number - 1]).reply
+                try send(.judged(status: status, trace: trace))
             case .temporalVerdict(let claim, let status, let trace):
                 temporal[temporalOrder[claim.number - 1]] = status
                 if status == .violated && !trace.path.isEmpty {
@@ -239,7 +248,11 @@ package struct ComposedCheck<Side: ComposedSide> {
                 try nextArrival()
             case .skipped: try nextArrival()
             case .confirm(let from, let to, let edge):
-                guard moves.indices.contains(edge - 1) else { throw ComposedRefusal(action: "missing replay move") }
+                let graph = engine.exploredGraph
+                guard moves.indices.contains(edge - 1), graph.offsets[from.number - 1] <= edge - 1,
+                      edge <= graph.offsets[from.number], graph.targets[edge - 1] == to.number else {
+                    throw ComposedRefusal(action: "missing replay move")
+                }
                 let selected = moves[edge - 1]
                 let target = stored[to.number - 1]
                 try send(.stepped(taken: try self.side.moves(from: stored[from.number - 1]).contains {
@@ -286,15 +299,25 @@ package struct ComposedCheck<Side: ComposedSide> {
         }
         var result: [(move: Side.Move?, state: Side.State)] = []
         for (index, id) in path.enumerated() {
+            guard id > 0, id <= stored.count else { throw ComposedRefusal(action: "unknown trace state") }
             let move: Side.Move?
             if index == 0 {
                 move = nil
             } else if let edges {
                 let edge = edges[index - 1]
-                guard edge == 0 || moves.indices.contains(edge - 1) else {
-                    throw ComposedRefusal(action: "unknown trace edge")
+                if edge == 0 {
+                    guard index == path.count - 1, path[index - 1] == id else {
+                        throw ComposedRefusal(action: "invalid implicit stutter")
+                    }
+                    move = nil
+                } else {
+                    let source = path[index - 1]
+                    guard edge > 0, edge <= moves.count, exploredGraph.offsets[source - 1] <= edge - 1,
+                          edge <= exploredGraph.offsets[source], exploredGraph.targets[edge - 1] == id else {
+                        throw ComposedRefusal(action: "unknown trace edge")
+                    }
+                    move = moves[edge - 1]
                 }
-                move = edge == 0 ? nil : moves[edge - 1]
             } else {
                 move = incoming[id - 1]
             }

@@ -5,6 +5,24 @@ import Testing
 /// The check behind the built-in claim "every input leads to idle", run on the running model's own steps, and the
 /// step guard it lets the runtime keep only for application runs.
 struct SettleCheckTests {
+    @Test("A process that finishes with an output settles after its final turn")
+    func finalOutputIsDeliveredOnce() throws {
+        let start = try Kettle.Machine.makeMachine()
+        guard case .settles(let longest) = try Kettle.Machine._checkSettling(from: [start], maximumStates: 3)
+        else { Issue.record("The finished kettle did not settle"); return }
+        #expect(longest == 1)
+    }
+
+    @Test("An unfinished turn can keep sending the same output with no state change")
+    func repeatedOutputKeepsRunning() throws {
+        let start = try RepeatingSignal.Machine.makeMachine()
+        guard case .runsForever(let path, let cycleStart) =
+                try RepeatingSignal.Machine._checkSettling(from: [start], maximumStates: 3)
+        else { Issue.record("The repeating signal settled"); return }
+        #expect(path.last?.machine.snapshot == path[cycleStart].machine.snapshot)
+        #expect(path.count - cycleStart == 2)
+    }
+
     @Test("The settling lasso keeps both fair turns that have the same endpoints")
     func parallelTurns() throws {
         let start = try ParallelTurns.Machine.makeMachine()

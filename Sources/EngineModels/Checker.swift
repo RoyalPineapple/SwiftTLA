@@ -6,7 +6,7 @@ import SwiftTLAMacros
 /// Out loud: explore every state the model can reach, going on past what breaks a claim so that every claim is
 /// decided. For each finding (the first arrival to break an invariant, and the first state the model stops in) find
 /// the shortest path to it, have the author's code replay it, and report it. A path that does not replay is a bug in
-/// the checker. Once every state is explored, `TemporalCheck` judges each temporal claim on the graph, and a broken
+/// the checker. Once every state is explored, the shared liveness search judges each temporal claim, and a broken
 /// one's behavior is replayed the same way. The verdict comes last: broken with the trace of the finding a check
 /// that ends at its first finding would report, and the goals some state met; the others are unreached only if every
 /// state was explored.
@@ -60,8 +60,9 @@ struct Checker {
     @Owned private(set) var explore: Explore
     @Owned private(set) var paths = PathSearch()
     @Owned private(set) var replay = Replay()
-    @Owned private(set) var temporal: TemporalCheck
-    /// The temporal claim whose behavior is being replayed, zero while none is.
+    /// One-based claim waiting for the shared liveness search, or zero when no reply is due.
+    private(set) var pendingClaim = 0
+    /// The claim awaiting replay of its counterexample. No new claim may begin until replay completes.
     private(set) var temporalBroken = 0
     /// After exploring: the graph, what was found, whether every state was explored, the findings still to trace
     /// (a finding's number, or minus a stop's state), and the lead's trace once known.
@@ -92,11 +93,10 @@ struct Checker {
         explore = Explore(budget: budget, goals: goals, invariants: invariants, usesView: usesView,
                           frozenFields: frozenFields, shorterStops: shorterStops, stopOnViolation: stopOnViolation,
                           stopOnReachability: stopOnReachability, retainGraph: retainGraph)
-        temporal = TemporalCheck(projected: usesView)
     }
 
     /// Temporal judgment reads the complete retained graph.
-    var temporalHasGraph: Bool { temporalClaims == 0 || retainGraph }
+    var temporalHasGraph: Bool { temporalClaims == 0 || (retainGraph && !usesView) }
     @Assumption var validGraphPolicy: Bool { temporalHasGraph }
 
     @Action mutating func start() throws {
@@ -130,29 +130,22 @@ struct Checker {
         try explore.expanded(stoppedWithMoves: stoppedWithMoves, stoppedWithout: stoppedWithout)
     }
     @Action mutating func stepped(@In([false, true]) taken: Bool) throws { try replay.stepped(taken: taken) }
-    @Action mutating func promised(@In([Fairness(strong: [], takes: [], enabled: []),
-                                        Fairness(strong: [false], takes: [true, false], enabled: [true, true])]) fairness: Fairness) throws {
-        try temporal.promised(fairness: fairness)
-    }
-    /// One turn of the temporal check's loop search. [dent] Sent from outside until a process can reach a member.
-    @Action mutating func searchLoops() throws { try temporal.search() }
-    @Action mutating func answered(@In([
-        TemporalClaim(parts: [TemporalPart(kind: .eventually, holds: StateSet(members: [false, true]),
-                                           trigger: StateSet(members: [false, false]), steps: [], parts: [])],
-                      settled: .none),
-        TemporalClaim(parts: [TemporalPart(kind: .always, holds: StateSet(members: [true, true]),
-                                           trigger: StateSet(members: [false, false]), steps: [true, false], parts: [])],
-                      settled: .none),
-        TemporalClaim(parts: [TemporalPart(kind: .conjunction, holds: StateSet(members: [true, true]),
-                                           trigger: StateSet(members: [false, false]), steps: [], parts: [1]),
-                              TemporalPart(kind: .leadsTo, holds: StateSet(members: [false, true]),
-                                           trigger: StateSet(members: [true, false]), steps: [], parts: [])],
-                      settled: .none),
-        TemporalClaim(parts: [TemporalPart(kind: .eventually, holds: StateSet(members: [false]),
-                                           trigger: StateSet(members: [false]), steps: [], parts: [])],
-                      settled: .violated)
-    ]) claim: TemporalClaim) throws {
-        try temporal.answered(claim: claim)
+    /// Both graph consumers use the same fair groups, shortest paths and ranked witness. A supplied
+    /// counterexample must replay against the stored labelled edges before this model reports it.
+    @Action mutating func judged(@In([TemporalStatus.satisfied, TemporalStatus.violated, TemporalStatus.vacuous,
+                                      TemporalStatus.unavailable]) status: TemporalStatus,
+                                 @In([Trace(path: [], loop: [], edges: []), Trace(path: [1], loop: [1], edges: [0])]) trace: Trace) throws {
+        try #when(pendingClaim > 0)
+        try #when((status == .violated && !trace.path.isEmpty && !trace.loop.isEmpty)
+                  || (status != .violated && trace.path.isEmpty && trace.loop.isEmpty && trace.edges.isEmpty))
+        let number = pendingClaim
+        pendingClaim = 0
+        if trace.path.isEmpty {
+            reportTemporal(number, status: status, trace: trace)
+        } else {
+            temporalBroken = number
+            replay.replay(trace: trace)
+        }
     }
 
     @Outputs(of: \Self.explore)
@@ -194,7 +187,9 @@ struct Checker {
     /// Finds the shortest path to the next thing to trace, or, with none left, judges the temporal claims.
     private mutating func traceNext() {
         if tracing.isEmpty && searchedAll && temporalClaims > 0 {
-            temporal.check(graph: graph, claims: temporalClaims)
+            pendingClaim = 1
+            outputs.fairness(graph: graph)
+            outputs.temporalClaim(number: ClaimID(number: 1))
         } else if tracing.isEmpty {
             conclude()
         } else {
@@ -240,7 +235,7 @@ struct Checker {
             temporalBrokeAny = true
             temporalTrace = trace
         }
-        if status == .unavailable || status == .none {
+        if status == .unavailable {
             temporalOpen = true
         }
         if status == .vacuous {
@@ -263,31 +258,29 @@ struct Checker {
         case .diverged: outputs.checkerBug()
         case .confirmed(let trace):
             if temporalBroken > 0 {
-                noteTemporal(.violated, trace: trace)
-                outputs.temporalVerdict(claim: ClaimID(number: temporalBroken), status: .violated, trace: trace)
+                let number = temporalBroken
                 temporalBroken = 0
-                temporal.reported()
+                reportTemporal(number, status: .violated, trace: trace)
             } else {
                 traced(trace)
             }
         }
     }
 
-    @Outputs(of: \Self.temporal)
-    private mutating func judged(_ output: TemporalCheck.Output) {
-        switch output {
-        case .fairness(let graph): outputs.fairness(graph: graph)
-        case .claim(let number): outputs.temporalClaim(number: number)
-        case .verdict(let claim, let status, let trace):
-            if trace.path.isEmpty {
-                noteTemporal(status, trace: trace)
-                outputs.temporalVerdict(claim: claim, status: status, trace: trace)
-            } else {
-                temporalBroken = claim.number
-                replay.replay(trace: trace)
-            }
-        case .contradiction: outputs.checkerBug()
-        case .done: conclude()
+    private mutating func reportTemporal(_ number: Int, status: TemporalStatus, trace: Trace) {
+        noteTemporal(status, trace: trace)
+        outputs.temporalVerdict(claim: ClaimID(number: number), status: status, trace: trace)
+        if number < temporalClaims {
+            pendingClaim = number + 1
+            outputs.temporalClaim(number: ClaimID(number: pendingClaim))
+        } else {
+            conclude()
         }
+    }
+
+    @Invariant var temporalOrder: Bool {
+        (pendingClaim == 0 && temporalBroken == 0) || (searchedAll && tracing.isEmpty
+            && ((pendingClaim > 0 && pendingClaim <= temporalClaims && temporalBroken == 0)
+                || (temporalBroken > 0 && temporalBroken <= temporalClaims && pendingClaim == 0)))
     }
 }

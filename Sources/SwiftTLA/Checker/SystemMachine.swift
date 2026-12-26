@@ -100,13 +100,21 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
     /// actor takes an input only between two runs, so only when it is quiet: none of its own inside steps can run. Steps
     /// another actor takes do not count, and neither do the deliveries of a `@Linked` member's outputs to the model's
     /// `@Outputs` methods: a member's actor may make one at any time, also after the model's last run ended.
-    func steps(checking context: inout CheckingContext<CheckingRegisters>) throws -> [Step] {
-        let (inside, busy) = try insideSteps(checking: &context)
+    func steps(checking context: inout CheckingContext<CheckingRegisters>,
+               inputs: [SystemPassthrough<Spec>.Turn]? = nil, forInput: Bool = false,
+               failed: (Action, NativeMachineEvaluationError) throws -> Void = { _, reason in throw reason }) throws -> [Step] {
+        let (inside, busy) = try insideSteps(checking: &context, forInput: forInput, failed: failed)
         guard !busy else { return inside }
         var steps: [Step] = []
-        let inputs = try withIDPools { try Spec.inputs(at: snapshot.members, configuration: snapshot.configuration) }
-        for input in inputs {
-            steps += try sending(input.step, onto: snapshot.queues, as: input.action, checking: &context)
+        let alternatives = try withIDPools {
+            try Spec.inputs(at: snapshot.members, configuration: snapshot.configuration, turns: inputs, failed: failed)
+        }
+        for input in alternatives {
+            do {
+                steps += try sending(input.step, onto: snapshot.queues, as: input.action, checking: &context)
+            } catch let reason as NativeMachineEvaluationError where reason.isModelEvaluationFailure {
+                try failed(input.action, reason)
+            }
         }
         return steps + inside
     }
@@ -119,7 +127,9 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
     }
 
     /// Every inside step, and whether one that keeps the model from taking an input can run.
-    private func insideSteps(checking context: inout CheckingContext<CheckingRegisters>) throws -> (steps: [Step], busy: Bool) {
+    func insideSteps(checking context: inout CheckingContext<CheckingRegisters>, forInput: Bool = false,
+                     failed: (Action, NativeMachineEvaluationError) throws -> Void = { _, reason in throw reason }) throws
+        -> (steps: [Step], busy: Bool) {
         var inside: [Step] = [], busy = false
         let layout = self.layout
         // The model's own process turns hold no input back (`_LinkedModel._holdsActions`): its actor takes an input
@@ -130,7 +140,9 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
             return start..<(start + layout.memberCounts[own])
         } ?? 0..<0
         for number in 1..<layout.count + 1 {
-            var taken = try insideStep(number, checking: &context)
+            // An input only depends on the turns that keep the system busy.
+            if forInput && (layout.exempt.contains(number) || ownTurns.contains(number)) { continue }
+            var taken = try insideStep(number, checking: &context, failed: failed)
             if context.linkedStepRecorder != nil {
                 for index in taken.indices { taken[index].inside = number }
             }
@@ -203,8 +215,18 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
     }
 
     /// The inside step numbered `number`: the delivery on its wire, or the member's own inside step.
-    func insideStep(_ number: Int, checking context: inout CheckingContext<CheckingRegisters>) throws -> [Step] {
-        guard number > snapshot.queues.count else { return try delivery(on: number - 1, checking: &context) }
+    func insideStep(_ number: Int, checking context: inout CheckingContext<CheckingRegisters>,
+                    failed: (Action, NativeMachineEvaluationError) throws -> Void = { _, reason in throw reason }) throws -> [Step] {
+        func evaluate(_ action: Action, _ body: () throws -> [Step]) throws -> [Step] {
+            do { return try body() } catch let reason as NativeMachineEvaluationError where reason.isModelEvaluationFailure {
+                try failed(action, reason)
+                return []
+            }
+        }
+        guard number > snapshot.queues.count else {
+            let wire = wires[number - 1]
+            return try evaluate(wire.delivery) { try delivery(on: number - 1, wire: wire, checking: &context) }
+        }
         var rest = number - snapshot.queues.count
         let layout = self.layout
         for (box, member) in Spec.members.enumerated() {
@@ -215,13 +237,17 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
                     let index = rest - 1
                     guard Spec._wholeTurns.indices.contains(index) else { throw SystemMachineError.memberMismatch }
                     let action = Spec._wholeTurns[index].0
-                    let outcomes = try Spec.ownSteps(snapshot.members, snapshot.configuration) {
-                        try Spec.takeWholeTurn(index, on: &$0)
+                    return try evaluate(action) {
+                        let outcomes = try Spec.ownSteps(snapshot.members, snapshot.configuration) {
+                            try Spec.takeWholeTurn(index, on: &$0)
+                        }
+                        return try outcomes.flatMap { try sending($0, onto: snapshot.queues, as: action, checking: &context) }
                     }
-                    return try outcomes.flatMap { try sending($0, onto: snapshot.queues, as: action, checking: &context) }
                 }
-                return try member.inside(snapshot.members[box], rest).flatMap { inside in
-                    try sending(SystemBoxStep(box: box, inside.step), onto: snapshot.queues, as: inside.action, checking: &context)
+                return try member.inside(snapshot.members[box], rest, failed: failed).flatMap { inside in
+                    try evaluate(inside.action) {
+                        try sending(SystemBoxStep(box: box, inside.step), onto: snapshot.queues, as: inside.action, checking: &context)
+                    }
                 }
             }
             rest -= layout.memberCounts[box]
@@ -250,8 +276,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
     }
 
     /// The delivery on the wire at `index`, as the model decides it from the queue, the receiver's answer and the wire.
-    func delivery(on index: Int, checking context: inout CheckingContext<CheckingRegisters>) throws -> [Step] {
-        let wire = wires[index]
+    private func delivery(on index: Int, wire: SystemWire<Spec>, checking context: inout CheckingContext<CheckingRegisters>) throws -> [Step] {
         let queue = snapshot.queues[index]
         let front = SystemScheduling.frontIndex(queued: queue.count)
         let message = front == 0 ? nil : queue[front - 1]
@@ -400,7 +425,7 @@ extension SystemMachine: LiveMachine {
         // The app's input, as sent: its arguments need not be in any domain a check lists, such as an id the app made.
         guard let sent = try Spec.sent(action, at: snapshot.members, configuration: snapshot.configuration) else {
             guard !inputOnly else { throw LinkedDoorError.cannotSend(String(describing: Spec.Model.self)) }
-            return try steps(checking: &context).filter { $0.action == action }.map { (machine: $0.machine, requests: $0.outputs) }
+            return try selectedSteps(for: action, checking: &context).map { (machine: $0.machine, requests: $0.outputs) }
         }
         // Busy is decided over every outcome of the inside steps, with no random pick: one pick that is no step would
         // let the input in while another pick keeps the model running.

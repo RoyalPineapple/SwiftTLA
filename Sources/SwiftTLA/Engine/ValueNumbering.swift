@@ -2166,21 +2166,22 @@ package struct ValueNumbering {
             6
         }
         @_documentation(visibility: internal)
-        public func _systemInsideSteps(_ number: SwiftTLA.TLAValue.IntegerLiteralType) throws
+        public func _systemInsideSteps(_ number: SwiftTLA.TLAValue.IntegerLiteralType,
+                                       failed: (Action, SwiftTLA.NativeMachineEvaluationError) throws -> ()) throws
             -> [(action: Action, member: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
             switch number {
             case 1:
-                return try _systemTurnSteps(of: .nextRoot)
+                return try _systemTurnSteps(of: .nextRoot, failed: failed)
             case 2:
-                return try _systemTurnSteps(of: .startWalk)
+                return try _systemTurnSteps(of: .startWalk, failed: failed)
             case 3:
-                return try _systemTurnSteps(of: .descend)
+                return try _systemTurnSteps(of: .descend, failed: failed)
             case 4:
-                return try _systemTurnSteps(of: .leave)
+                return try _systemTurnSteps(of: .leave, failed: failed)
             case 5:
-                return try _systemTurnSteps(of: .numberNode)
+                return try _systemTurnSteps(of: .numberNode, failed: failed)
             case 6:
-                return try _systemTurnSteps(of: .price)
+                return try _systemTurnSteps(of: .price, failed: failed)
             default:
                 return []
             }
@@ -2679,7 +2680,7 @@ package struct ValueNumbering {
         #else
         let _build = "release"
         #endif
-        return ("b9b5382cf2f29582301e17a920b9724769d5b398b017dc1c44df1686adeb8389", _build, [])
+        return ("e90b0d98aed1f4b2e1237ed8946e2e3d7c26e391e88bbed3c826da1ea443e965", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

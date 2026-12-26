@@ -2,9 +2,8 @@
 //
 // A `send` (and every run of a `MachineActor`) takes its input, then inside steps, one at a time, until none can run
 // (`MachineRun.run`). A model whose inside steps can go on forever never gives `send` back. This check walks the
-// states the running model reaches, with the run's own entries: inside steps through `MachineRun.moves`, the
-// steps `MachineRun` takes, and inputs only where the model's own actor would take one, when none of its inside steps
-// can run. It looks for a cycle of inside steps that the run could follow for ever. Like every claim, it holds within
+// running machine's successors. It accepts inputs only between actor runs, after the actor's own inside steps
+// have finished. It looks for a cycle of inside steps that the run could follow for ever. Like every claim, it holds within
 // the model's `@Constraint` and `@ActionConstraint`. But the running model never reads them: an inside step that leaves
 // them takes a run out of the checked scope, so the claim is then undecided, not held.
 //
@@ -214,6 +213,9 @@ private struct ActorSide<Machine: LiveMachine>: RunSide {
             } else if Machine._isInput(action) {
                 (step, said) = (nil, false)
             } else {
+                // Once all processes finish, the checker's closing stutter keeps the last turn's
+                // requests in the snapshot. No live turn runs there to send those requests again.
+                if Machine.hasProcess, try !state._hasUnfinishedProcess { return true }
                 guard let member = memberSlots[action] else { throw SettleCheckError.noWitness }
                 step = member
                 said = try !saysNothing(next)

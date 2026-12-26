@@ -118,7 +118,7 @@ extension SystemMachine {
 
     public func isEnabled(_ action: Action) throws -> Bool {
         var context = CheckingContext(registers: CheckingRegisters())
-        return try withSentIDs(action) { try steps(checking: &context).contains { $0.action == action } }
+        return try withSentIDs(action) { try !selectedSteps(for: action, checking: &context).isEmpty }
     }
 
     // MARK: Successors
@@ -154,8 +154,15 @@ extension SystemMachine {
 
     public func visitSuccessors(for action: Action, checking context: inout CheckingContext<CheckingRegisters>,
                                 _ visit: (Self) throws -> Bool) throws -> Bool {
-        let selected = try steps(checking: &context).filter { $0.action == action }
+        let selected = try selectedSteps(for: action, checking: &context)
         return try visitSteps(selected, checking: &context) { try visit($0.machine) }
+    }
+
+    func selectedSteps(for action: Action, checking context: inout CheckingContext<CheckingRegisters>) throws -> [Step] {
+        let inputs = try inputTurns().filter { $0.action == action }
+        return try steps(checking: &context, inputs: inputs, forInput: !inputs.isEmpty) { candidate, reason in
+            if candidate == action { throw reason }
+        }.filter { $0.action == action }
     }
 
     /// The system scheduler already computes every enabled turn together.
@@ -166,11 +173,17 @@ extension SystemMachine {
         _ visit: (Action, Self) throws -> Bool,
         onEvaluationFailure: (Action, NativeMachineEvaluationError) throws -> Bool
     ) throws -> Bool {
-        let candidates = try actionCandidates()
+        let inputs = try inputTurns()
+        let candidates = try inputs.map(\.action) + insideCandidates()
         guard !candidates.isEmpty else { return false }
-        let groups = Result { Dictionary(grouping: try steps(checking: &context), by: \.action) }
+        var failures: [Action: NativeMachineEvaluationError] = [:]
+        let row = try steps(checking: &context, inputs: inputs) { action, reason in
+            if failures[action] == nil { failures[action] = reason }
+        }
+        let groups = Dictionary(grouping: row, by: \.action)
         return try visitValidationCandidates(candidates, visit, onEvaluationFailure: onEvaluationFailure) { action, yield in
-            guard let selected = try groups.get()[action] else { return false }
+            if let reason = failures[action] { throw reason }
+            guard let selected = groups[action] else { return false }
             return try visitSteps(selected, checking: &context) { try yield($0.machine) }
         }
     }
@@ -180,18 +193,22 @@ extension SystemMachine {
         return try successors(checking: &context)
     }
 
+    private func inputTurns() throws -> [SystemPassthrough<Spec>.Turn] {
+        try withIDPools { try Spec.inputTurns(at: snapshot.members) }
+    }
+
     func inputCandidates() throws -> [Action] {
-        var result: [Action] = []
-        for passthrough in Spec.passthroughs {
-            result += try withIDPools { try passthrough.input?.candidates(snapshot.members[passthrough.member]) ?? [] }
-        }
-        return result
+        try withIDPools { try Spec.mapInputs(at: snapshot.members) { _, action in action } }
     }
 
     /// Each passed-through action, at each of the member's arguments, then each delivery, then the actions
     /// of each member's inside steps.
     public func actionCandidates() throws -> [Action] {
-        var result = try inputCandidates()
+        try inputCandidates() + insideCandidates()
+    }
+
+    private func insideCandidates() throws -> [Action] {
+        var result: [Action] = []
         for wire in wires {
             result.append(wire.delivery)
         }
@@ -606,14 +623,22 @@ extension SystemMachine: SystemMemberMachine {
         Spec.members.flatMap(\.copyRoles)
     }
 
-    public func _systemInsideSteps(_ number: Int) throws
+    public func _systemInsideSteps(_ number: Int, failed: (Action, NativeMachineEvaluationError) throws -> Void) throws
         -> [(action: Action, member: Self, requests: [TransitionEffectObservation])] {
         var context = CheckingContext(registers: CheckingRegisters())
-        return try insideStep(number, checking: &context).map { (action: $0.action, member: $0.machine, requests: $0.outputs) }
+        return try insideStep(number, checking: &context, failed: failed).map {
+            (action: $0.action, member: $0.machine, requests: $0.outputs)
+        }
     }
 
     public func _systemModel() throws -> Spec.Model {
         try Self.model(at: snapshot)
+    }
+
+    /// Only a claim reads `isIdle`. Probing it here would take the member's turns again and
+    /// attribute a failed turn to whichever input loaded the holder.
+    public func _systemModelForStep() throws -> Spec.Model {
+        try Spec.load(SystemModels(members: snapshot.members, configuration: snapshot.configuration))
     }
 
     /// Each box stored back from the struct; the queues stay. An own action of a model holding this one may change

@@ -241,8 +241,7 @@ public enum Gate {
         for (id, _) in order where !held.contains(id) {
             guard let model = read[id], model.checkedOnlyInHolder else { continue }
             for parameter in model.actions.flatMap(\.parameters) where parameter.domain == .sentByHolder {
-                let refusal = Refusal(message: "Say which values `\(parameter.name.swift)` can take with `@In(...)`; "
-                    + "only Bool and a `CaseIterable` enum need none.", span: parameter.span)
+                let refusal = Refusal(message: missingDomain(parameter.name.swift), span: parameter.span)
                 diagnostics.append(Diagnostic(refusal, locations[parameter.span.file]))
             }
             read[id] = nil
@@ -292,6 +291,10 @@ struct Refusal: Error {
 }
 
 extension Gate {
+    static func missingDomain(_ name: String) -> String {
+        "Say which values `\(name)` can take with `@In(...)`."
+    }
+
     /// Identify a replaced source file without resolving its sibling declarations.
     package static func declares(_ name: String, in source: String) -> Bool {
         parse(source).statements.contains { item in

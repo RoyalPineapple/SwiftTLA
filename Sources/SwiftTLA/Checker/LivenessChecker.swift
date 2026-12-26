@@ -473,7 +473,7 @@ package struct LivenessChecker<State: Hashable & Sendable, Action: Hashable & Se
         return takes[start..<start + fairness.count]
     }
 
-    /// The same loop search that TemporalCheck owns. Number roots in state order and read each row in traversal
+    /// The loop search shared by the public check and composition. Number roots in state order and read each row in traversal
     /// order, so the component diagnostics keep their order even after a strong condition splits a group again.
     private func fairComponents(
         in states: Set<State>, allowsEdge: (GraphEdge<State, Action>) -> Bool = { _ in true }
@@ -497,17 +497,22 @@ package struct LivenessChecker<State: Hashable & Sendable, Action: Hashable & Se
             enabled: ordered.flatMap { state in fairness.map { enabled[$0.scope]?[state] == true } })
         // No meeting filter is needed. The sparse groups retain rejected parents and avoid a full state mask for
         // every singleton. The generated turns deliver each split and judgment to their holder in place.
-        var search = FairLoopSearch()
-        let turns = FairLoopSearch._fixedTurns ?? search._turnList
+        let start = try FairLoopSearch.Machine.makeMachine()
+        var run = _ModelRun<FairLoopSearch, FairLoopSearch.Machine>(model: try start._systemModelForStep())
+        var committed = 0
         try withoutPicking {
-            search.search(graph: graph, fairness: promises,
+            run.model.search(graph: graph, fairness: promises,
                 within: StateSet(members: Array(repeating: true, count: graph.count)),
                 meeting: StateSet(members: Array(repeating: false, count: graph.count)))
-            while search.searching {
-                if turns.contains(where: { search._take($0) }) { continue }
-                try search.judgeNext()
+            // The caller supplies judgeNext. The ordinary runtime settles the owned splitter and judge first.
+            while run.model.searching {
+                _ = try run.drive(input: nil, guarded: false, committed: &committed,
+                                  store: { try start._systemStored($0) }, publish: { _ in },
+                                  settle: { _, _ in }, retry: { _, _ in false })
+                try run.model.judgeNext()
             }
         }
+        let search = run.model
         func decode(_ group: Set<Int>) -> Set<State> {
             Set(group.map { ordered[$0 - 1] })
         }

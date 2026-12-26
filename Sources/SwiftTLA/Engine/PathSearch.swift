@@ -1739,17 +1739,18 @@ struct PathSearch {
             4
         }
         @_documentation(visibility: internal)
-        public func _systemInsideSteps(_ number: SwiftTLA.TLAValue.IntegerLiteralType) throws
+        public func _systemInsideSteps(_ number: SwiftTLA.TLAValue.IntegerLiteralType,
+                                       failed: (Action, SwiftTLA.NativeMachineEvaluationError) throws -> ()) throws
             -> [(action: Action, member: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
             switch number {
             case 1:
-                return try _systemTurnSteps(of: .start)
+                return try _systemTurnSteps(of: .start, failed: failed)
             case 2:
-                return try _systemTurnSteps(of: .take)
+                return try _systemTurnSteps(of: .take, failed: failed)
             case 3:
-                return try _systemTurnSteps(of: .scan)
+                return try _systemTurnSteps(of: .scan, failed: failed)
             case 4:
-                return try _systemTurnSteps(of: .write)
+                return try _systemTurnSteps(of: .write, failed: failed)
             default:
                 return []
             }
@@ -2374,7 +2375,7 @@ struct PathSearch {
         #else
         let _build = "release"
         #endif
-        return ("9a0726df60af35750a5059736a5daf3be34ff334db91f832bd9f89a78c74e54f", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("3b325934d34e09f6c4175874599a3b72cd7f56f9d1c2e13d05d6672e4c5d9d0b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

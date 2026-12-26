@@ -1871,17 +1871,18 @@ struct BipartiteMatching {
             4
         }
         @_documentation(visibility: internal)
-        public func _systemInsideSteps(_ number: SwiftTLA.TLAValue.IntegerLiteralType) throws
+        public func _systemInsideSteps(_ number: SwiftTLA.TLAValue.IntegerLiteralType,
+                                       failed: (Action, SwiftTLA.NativeMachineEvaluationError) throws -> ()) throws
             -> [(action: Action, member: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
             switch number {
             case 1:
-                return try _systemTurnSteps(of: .nextLeft)
+                return try _systemTurnSteps(of: .nextLeft, failed: failed)
             case 2:
-                return try _systemTurnSteps(of: .scan)
+                return try _systemTurnSteps(of: .scan, failed: failed)
             case 3:
-                return try _systemTurnSteps(of: .foundPath)
+                return try _systemTurnSteps(of: .foundPath, failed: failed)
             case 4:
-                return try _systemTurnSteps(of: .augment)
+                return try _systemTurnSteps(of: .augment, failed: failed)
             default:
                 return []
             }
@@ -2429,7 +2430,7 @@ struct BipartiteMatching {
         #else
         let _build = "release"
         #endif
-        return ("289473954fa30f7835faaf7a511aff6904304cebf03231db8d4d842e6565565d", _build, [])
+        return ("4269731f0334c9b6d165af2d5416b77e980e8227df730509643bc127ec597a13", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

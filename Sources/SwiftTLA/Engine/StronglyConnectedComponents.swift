@@ -1857,13 +1857,14 @@ package struct StronglyConnectedComponents {
             2
         }
         @_documentation(visibility: internal)
-        public func _systemInsideSteps(_ number: SwiftTLA.TLAValue.IntegerLiteralType) throws
+        public func _systemInsideSteps(_ number: SwiftTLA.TLAValue.IntegerLiteralType,
+                                       failed: (Action, SwiftTLA.NativeMachineEvaluationError) throws -> ()) throws
             -> [(action: Action, member: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
             switch number {
             case 1:
-                return try _systemTurnSteps(of: .nextRoot)
+                return try _systemTurnSteps(of: .nextRoot, failed: failed)
             case 2:
-                return try _systemTurnSteps(of: .walk)
+                return try _systemTurnSteps(of: .walk, failed: failed)
             default:
                 return []
             }
@@ -2416,7 +2417,7 @@ package struct StronglyConnectedComponents {
         #else
         let _build = "release"
         #endif
-        return ("b2d2e421ae433f15d7badc418e74c0ebbbf5fab7d1a216777d382d023f83530d", _build, [])
+        return ("ce49ddfc6be5b1adab76ce16b734b40e4816016f1d2989f235f7b877c662a1b8", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

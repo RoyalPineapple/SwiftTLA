@@ -100,6 +100,12 @@ package enum ExplorationOutcome: String, CaseIterable, Hashable, Sendable {
     case running, exhausted, violation, reachability, evaluationFailure, stateLimit, noInitialStates
 }
 
+/// Result of judging one temporal claim on a completed graph.
+@TLAShared
+package enum TemporalStatus: String, CaseIterable, Hashable, Sendable {
+    case satisfied, violated, unavailable, vacuous
+}
+
 /// Why a check could not decide a claim.
 @TLAShared
 package enum Reason: String, CaseIterable, Hashable, Sendable {
