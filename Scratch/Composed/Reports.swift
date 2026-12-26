@@ -90,10 +90,10 @@ enum StructSide {
 
     static func compare<Machine: StateMachine>(_ name: String, _ machines: [Machine], budget: Int) {
         do {
-            guard let checked = Machine.self as? any _CompositionChecked.Type else { return unread.append(name) }
-            guard let side = try open(checked, machines, checkDeadlock: Machine._checksStopping) else {
-                return unread.append(name + " (the composer can't take it)")
-            }
+            let checked = Machine.self as? any _CompositionChecked.Type
+            let opened = try checked.map { try open($0, machines, checkDeadlock: Machine._checksStopping) }
+                ?? CompositionSide.single(machines, checkDeadlock: Machine._checksStopping)
+            guard let side = opened else { return unread.append(name) }
             let structRun = try ComposedCheck(side, budget: budget)
             let machineRun = try ComposedCheck(machines, properties: Set(Machine.Property.allCases), budget: budget,
                                                checkDeadlock: Machine._checksStopping)

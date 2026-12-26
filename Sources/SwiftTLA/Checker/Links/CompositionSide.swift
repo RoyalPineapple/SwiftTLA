@@ -126,6 +126,27 @@ package protocol _CompositionChecked {
     static func _compositionSide(_ initial: [Self], checkDeadlock: Bool) throws -> CompositionSide?
 }
 
+extension CompositionSide {
+    /// The side of a single model, the machine `machines` hold at its one start: its inputs are the machine's input
+    /// candidates (`LiveMachine._isInput`), taken as the author's `_Input`s. Nil when the machine does not run on the
+    /// author's struct, the struct is not one the composer reads, or the model has several starts.
+    package static func single<Machine: StateMachine>(_ machines: [Machine], checkDeadlock: Bool) throws -> Self? {
+        guard machines.count == 1, let start = machines.first as? any _HeldRunning else { return nil }
+        return try opened(start, checkDeadlock: checkDeadlock)
+    }
+
+    private static func opened<Held: _HeldRunning>(_ start: Held, checkDeadlock: Bool) throws -> Self? {
+        let inputs = try start.actionCandidates().filter(Held._isInput)
+        guard let model = try start._heldLoaded() as? any _LinkedComposable else { return nil }
+        return side(model, inputs, checkDeadlock: checkDeadlock)
+    }
+
+    private static func side<Top: _LinkedComposable, Action>(_ top: Top, _ inputs: [Action], checkDeadlock: Bool) -> Self? {
+        guard let typed = inputs as? [Top._Input] else { return nil }
+        return Self(top, inputs: typed, checkDeadlock: checkDeadlock)
+    }
+}
+
 extension SystemMachine: _CompositionChecked where Spec.Model: _LinkedComposable, Spec.Model._Input == Spec.Action {
     package static func _compositionSide(_ initial: [Self], checkDeadlock: Bool) throws -> CompositionSide? {
         guard initial.count == 1, let start = initial.first else { return nil }
