@@ -576,6 +576,14 @@ The fix that matters most is 1: a model's fields and claim names should not chan
 
 ## 13. What evidence exists outside the repository?
 
+**Update, 26 Dec:** the evidence is now in a private support repo, `RoyalPineapple/SwiftTLA-support` (main at
+`0362ff35`). It copies the project folder with the same paths, so references such as
+`soundness/review-704/REPORT.md` work as written.
+- Its `README.md` lists every folder and the findings that matter most.
+- `FINDINGS-FROM-PROJECT-NOTES.md` writes up the findings that existed only in notes.
+- Left out: the TLC jar, build output, TLC state dumps, screenshots and three raw outputs over 10 MB. Their summary
+  reports are kept.
+
 Most of it is in the project folder, not the repo. The owner is setting up a private support repo for it [decided,
 26 Dec]; the thread doing that will publish the file list. Folder sizes on 26 Dec [measured]:
 - `soundness/`, 165 MB: the argument, attack folders, and more than 60 review reports with cases and TLC output.
@@ -663,3 +671,286 @@ concurrency and actors as the main reason to use it, and SwiftTLA built in Swift
 **What I'd refuse to ship without:** the single executable model of composition (answer 2), and action coverage in
 every report (answer 10). Together they close the two ways a confident "held" goes wrong: the check and the app
 disagreeing, and a specification that checks nothing.
+
+---
+
+## 15. Recursive Driver composition
+
+Written 26 Dec. This is a design answer: no new builds or runs. Sources:
+- The code at the Driver branch `claude/project-thread-zkwr8r-driver-reply` @ `e09d20d0b`, which carries the composer
+  and the runtime too.
+- The answers of the thread that built the Driver ("the Driver builder").
+- One read of 15.1 and 15.3 by the outside soundness reviewer. Its five points are folded in.
+
+Labels:
+- **[code]**: read at e09d20d0b, with file:line.
+- **[recommend]**: our design opinion.
+- **[unknown]**: nobody has worked it out or pinned it with a test.
+
+Where the Driver builder's notes and the code disagreed, the code wins. That case is marked.
+
+### 15.1 Is the schedule legal? Yes. Most expectations are right; four need correcting
+
+**Your system, as the composer would read it** [code]:
+- **Two actors.** Store, Sales, Checkout and Warehouse are one actor: owned members are stepped inside their holder's
+  value. Inventory and Stock are the other actor.
+- **The linked Inventory has one inbox and one outbox, each with capacity one.** Capacity is per member and applies to
+  both boxes (`LinkedComposition.swift:294`).
+  - Both callers' requests share the inbox.
+  - Inventory's outputs to Store and its *answers to awaited requests* share the outbox.
+- **A request carries a return address.** It holds the caller node, the await site, and the copy id when there is one
+  (`LinkedRequest`, `LinkedComposable.swift:833-857`).
+  - The caller node is **Store**, the actor that holds the awaiting member: "the caller is the holder, whose value holds
+    the member" (`LinkedComposable.swift:218-223`).
+  - Checkout and Warehouse are told apart by their await site, not by their own node.
+- **The export does the same.** It enqueues the reply on the answering member's outbox
+  (`GateCore/ModelReader.swift:1647-1650`).
+
+Walking the schedule:
+1. **Inventory takes Checkout's `reserve`; the answer fills the outbox.** Legal.
+   - Delivering a request reserves room for the handler's most sends *plus one* for the answer in the outbox
+     (`LinkedComposable.swift:659-666`).
+   - Port 0 is the outbox, which carries the handler's outputs to Store. `sends(_:)` takes the handler's static
+     per-port counts, outputs included, and adds 1 to port 0, so the +1 sits on top of the outputs' most.
+   - The outbox was empty, so the delivery runs. Stock goes from 1 to 0, and `answer(true) → Store@site(Checkout)` is
+     in the outbox.
+   - Warehouse's `remove` could only enter the inbox once `reserve` had left it, because the inbox capacity is one.
+     So step 2's state is reachable.
+2. **Warehouse's `remove` is at the front of the inbox. It is blocked, not refused.**
+   - The delivery needs one slot in the outbox, which is full. Room is checked *before* the handler runs
+     (`roomy`, `LinkedComposition.swift:382` and `:423-433`), so this is not a successor.
+   - It is not a `NoUnacceptedMessage` finding either: only a delivery that has room *and* whose handler refuses is one
+     (`refused`, `:388-391`).
+   - Stock is untouched and the request stays queued. **Your expectation is right.**
+3. **The answer to Checkout leaves the outbox.** This is the step `inventory.outputs` / reply, with the receiver Store.
+   - Outbox deliveries reach a holder **even while it is busy** with an owned member's turn (`:371-373`; only inbox
+     fronts wait for busy receivers). So an answer can't be held behind its own caller. That is what keeps this system
+     free of a circular wait.
+   - The answer step applies `._answer(reply, address)`, which moves the awaiting process past its await and **sends
+     nothing** (`_sent = []`, `SwiftBackend+System.swift:1513-1521`).
+   - Whatever Checkout does next, including any send, comes in a **later turn**. Your "resumes in a separate turn" is
+     the current behaviour.
+   - After step 3 the outbox is empty, and Warehouse's delivery is enabled.
+
+**Corrections:**
+- **(a) "Its handler would return false" doesn't decide anything.** Room is reserved for the handler's *static* most
+  (the gate's per-link count, plus one for the answer) before the handler runs.
+  - The reply value plays no part. A reply of `false` is still one reply.
+  - If "return false" meant a `#when` that refuses, that is a different outcome: once room exists, it is a
+    `NoUnacceptedMessage` finding, not a reply.
+- **(b) "No scheduler credit for a blocked delivery":** right in effect, wrong in mechanism.
+  - Deliveries are never scheduler picks. In the check there is no scheduler: every enabled step is explored. Fairness
+    is one *weak* condition per mailbox, per copy id for copies, and a delivery takes the receiver's own mark
+    (`LinkedFairnessCondition.delivery`).
+  - A delivery without room is not enabled, so it is owed nothing.
+  - In the Driver design the scheduler orders only the actor's own process turns. Deliveries are the Driver's separate
+    `deliver` step.
+- **(c) "Exactly one reply to each original caller":** right, with one nuance. The reply goes to Store plus a site,
+  and Store's generated `_linkedAnswered` routes it to Checkout's or Warehouse's await.
+  - If a caller is removed (a copy), its answer is marked retired and dropped (`retireCalls`, `:493-505`).
+- **(d) "No extra interleaving introduced by Sales":** right while Sales has no process of its own.
+  - Checkout's process turns are Store's turns, wrapped through Sales as `_OwnedTurn(box:turn:copy:inner:)`
+    (`OwnedHolding.swift:155-171`). They have the same number of interleavings, with a longer label.
+  - Every owned member's turn holds back the holder's *actions* (`_holdsActions` is `box >= 1`,
+    `SwiftBackend+System.swift:1275-1277`).
+  - A turn blocked at an await yields no outcome, so it should not make Store busy. That is an inference; it is not
+    traced to the end [unknown].
+
+**The Driver builder's note said there is no shared outbox, and that replies go to a per-site route that needs no
+room.** That is wrong at e09d20d0b:
+- The per-site *route* is the return address (`_linkedAwaitSites` → `LinkedCaller`).
+- The *message* still travels through the answering member's outbox and takes room there.
+- A design where replies bypass the outbox is possible, and arguably better: a caller blocked at a site has at most
+  one call open there, so a reply slot per site never overflows. **That is a semantic change.** It must change the
+  export and the composer together, and get an outside review. It is not current behaviour.
+
+**What would make this schedule *unsafe* today** [code]:
+- In the composer, sends made by **owned members** on links given to them are checked for room *after* the step, by
+  the sends that actually happened (`sendsUncounted`, `LinkedComposition.swift:479-488`). Checkout's `reserve` is one
+  of these.
+- The export reserves the *static* most *before* the step.
+- For a send that always happens, the two agree. For a conditional send they can disagree. That is the PR 716 class
+  (Q_Quiet), already ruled: "#check and the app both reserve the gate's static count".
+- The same class covers owned members' *own turns*.
+  - An owned member's process turn whose holder's `@Outputs` handler may send gets no room check in `#check` today.
+  - QHost: `#check` 5 states, TLC 4. Main has this too.
+- In both cases Swift finds more states than TLC, so no safety claim is wrongly held. **It is not harmless:**
+  stuck-mailbox and liveness answers can differ.
+- Pin your case with a conditional send from Checkout to catch it.
+
+**The app can't run this system yet** [code]:
+- On this branch `LinkedActor` has no request/answer path. `LinkedRequest` exists only under `Checker/Links/`, and
+  `LinkedActor.deliver` reserves `_sends(message)` with no +1 (`LinkedActor.swift:413-414`).
+- A request kind was built on `claude/project-thread-zkwr8r-app-wiring` (`LinkRequests.swift`) for the linked shapes,
+  where the answer also goes in the answering actor's outbox after the step's own sends.
+- Owned members with links of their own are `appUnwired` there.
+
+### 15.2 Where the decisions should live
+
+Your split is right, with one change: **room is not a per-Driver decision.** No Driver can see another actor's
+mailbox.
+
+| Decision | Who sees it | Today [code] | Recommendation |
+|---|---|---|---|
+| Local guard (`#when`, picks, nested owned calls) | the actor's own model, through its owned tree | `_take`/`_apply` refuse; `turns` lists every turn and `run` refuses one that can't go | `_canTake(turn)`: the turn's *whole* refusal condition, evaluated without running it |
+| Nested sends, and their static count per link | the gate | `_mostSends` per link from the gate record; owned members' given-link sends counted after the step | one static count per step and link, including owned members' door sends, read before the step everywhere |
+| Shared capacity, room for a batch | the product of the actors | composer `roomy` + `after` (`AdmissionRules.admitsBatch`); app `LinkSystem.publishing` lock + `hasRoom` | one rule, `AdmissionRules`, called by the composer and by the app's edge. It is half true today |
+| Exact return address | the compiler (routes), carried in the message | `LinkedRequest(caller, route, address, copy)` built in closures by `_compose(wiring:)`, `AnyHashable` messages | resolved by the compiler into typed routes, recursively through owned holders; agreed |
+| Which ready turn runs | the actor's scheduler | none in the check (all turns explored); app `Scheduler` oldest-first, kept by turn | `scheduler.next(of: readyTurnIDs)`, asked only with turns that will commit |
+
+**The smallest types** [recommend; the first five lines exist as `AuthoredDriver`]:
+```swift
+@TLAModel struct Driver<Model: LinkedModel> {
+    @Owned private(set) var model: Model              // the whole owned tree, stepped in place
+    private(set) var inbox: [Model._Input] = []       // today capacity 1 by #when(inbox.isEmpty)
+    @Service var scheduler: any TurnOrder             // next(of ready: [Model._Turn]) -> Model._Turn, by id
+    @Service var links: any LinkRoom                  // room(for: LinkSlots) -> Bool, valid until this step commits
+    @Step mutating func deliver() throws              // #when(!inbox.isEmpty && model.accepts(inbox[0]) && links.room(for: Model._sends(inbox[0])))
+    @Step mutating func runTurn() throws              // let ready = model.ready(where: links.room); try #when(!ready.isEmpty); model.run(scheduler.next(of: ready))
+}
+// The product, not a model anyone schedules: [Driver values] + one (inbox, outbox) pair per linked actor,
+// which is exactly LinkedComposition's LinkedState(values:, queues:) today.
+```
+- **A holder needs no composition model of its own.** The owned tree is one `Model`, stepped in place.
+  `SlotHolderExpansion` already emits that for one generic member.
+- **What stops "a Driver for the Driver"?** The product is not scheduled by a model.
+  - In the check, interleaving is a free choice over every enabled step of every Driver.
+  - In the app, the OS runs the actors.
+  - The only scheduling *decision* is inside one actor: which of its own ready turns goes next.
+- **Existing behaviour against this:** the composer is the product. Under answer 2 we recommend generating it from
+  the Drivers instead of hand-writing it, so that the check and the app can't drift.
+
+### 15.3 The blocked and enabled cases: who sees what, and what is synchronised
+
+**The ready set, computed once, with stable ids** [recommend]:
+- `ready = { t ∈ model._turnList | model._canTake(t) ∧ room(for: Model._sends(t)) }`, keyed by turn id, never by
+  position.
+- `Model._sends(t)` must be the static most, including what the holder's `@Outputs` handler can send for each output
+  the turn can say.
+- Add the owned-member idle guard: the holder's inputs and inbox deliveries wait while an owned member's turn can run,
+  never for the holder's own process turns. Answers still arrive.
+- **The counterexample that rules out positions:** ready lists alternate [t0, t1] / [t1, t2]. Both indices are picked
+  forever, yet t0 and t2 never run (ready-turn review, `ready-turn-rule.md`).
+- `_canTake` must include every refusal the turn can make before its first write: its own `#when`s, a `#when` that
+  reads a pick made inside the turn, nested owned calls and helpers, and room. If the gate can't prove that, it
+  refuses to let the holder drive that turn. If `run` refuses anyway, the app traps, with a test.
+- **No choice is spent and the scheduler doesn't move before a step can commit.**
+  - In the check, `next(of:)` is a `#oneOf` over `ready`, so nothing is spent: it is one branch per ready turn.
+  - In the app, the order is:
+    1. Take the lock.
+    2. Compute `ready`.
+    3. If it is empty, mark the actor asleep, release, and recheck on wake. **Wake must cover takes as well as
+       arrivals.** An actor blocked only on room must wake when a take frees room in a mailbox it waits on. Otherwise
+       the wake is lost.
+    4. Ask the scheduler.
+    5. Run the turn in place.
+    6. Publish every send.
+    7. Release.
+  - The scheduler's bookkeeping updates only after the commit. A blocked turn is not in `ready`, so it earns no credit
+    and loses no place.
+
+**What the actor must synchronise** [code for today's rule, recommend for the rest]:
+- One lock held from the room read to the last put, covering every mailbox the step can write and every writer of
+  those mailboxes. Today one system-wide lock does this (`LinkSystem.publishing`, `LinkedActor.swift:394-407` and
+  `430-446`).
+- All of a step's sends are published at once. **Failed approach:** publishing one mailbox at a time let another actor
+  take the first send before the second landed. At capacity ≥ 2, the app reordered and refused where the check didn't
+  (PR 595, found by TLC).
+- If locks ever become per-mailbox, a step must take every target's lock in a fixed order. **[unknown]** Nobody has
+  designed that.
+- **Room for an answer is part of the request's delivery.** Lock Inventory's outbox together with its inbox and
+  Stock's state.
+
+**The blocked case, in the walk above:**
+- Inventory's `deliver` is not enabled, because `room(for: sends(remove) + 1 answer)` is false.
+- Store's turns are unaffected.
+- Inventory's outbox delivery to Store is enabled; its receiver needs no room, because `_answer` sends nothing.
+- Under weak fairness of that outbox delivery, step 3 must eventually happen. Then the blocked delivery becomes
+  enabled and, under weak fairness of Inventory's inbox, eventually runs.
+- **Weak fairness is enough here only because nothing but that delivery writes Inventory's outbox.**
+  - If Inventory had its own process, or other senders of outputs, the outbox could refill each time it emptied. The
+    delivery would then be enabled only on and off, and WF guarantees nothing.
+  - That would need strong fairness, which the gate refuses across actors.
+  - [unknown] Whether such a system should be refused, or reported as a liveness risk.
+
+**The enabled case:** with the outbox empty, Inventory's `deliver(remove)` commits in one step. The request leaves the
+inbox, Stock stays 0 (or the handler's own result), and `answer(false) → Store@site(Warehouse)` enters the outbox.
+
+### 15.4 What the gate can express today, and the smallest missing primitive
+
+**Today** [code; reviewed PASS at e09d20d0b, with notes]:
+- A generic `Driver<Model: LinkedModel>` over one model with `take`, `run`, `accepts` and `turns`, read at a
+  `typealias`.
+- The driven-member rule (`Gate.drivenMembers`): a member the holder runs itself has no turns of its own, so messages
+  arrive at any time.
+- A reply drawn from an argument, with a proof that the argument isn't empty. The library `TurnOrder`.
+- DrivenBell's composer graph equals TLC's whole graph: 12 states and 15 labelled steps.
+
+**Missing:**
+1. `model.ready`, with `_canTake` as the whole refusal condition and turn ids in place of indices. Designed in
+   `ready-turn-rule.md`. Its review said "not sound as written", listed the fixes, and none is built.
+2. Room readable by the Driver's guard: the `links` service above, a synchronous request answered by the product and
+   valid until commit. **[unknown]** Its check reading (the composer answers it from the current queues) has not been
+   reviewed.
+3. A Driver over a model with `@Linked` members or outputs. Today `_Said` must be `Never`: member outputs trap, inputs
+   with payloads through a slot are refused, and a slot holder's state is formalised as strings with no judged gate
+   record.
+
+**The smallest primitive:** (1). Without it the scheduler can't appear in the check at all; `#oneOf(model.turns)`
+stands in. (2) is needed before a Driver can hold an actor that sends.
+
+**What changes this answer most:**
+- **The PR 716 / Q_Quiet counterexample.** The export reserved the static most while Swift and the app used actual
+  sends. TLC then reported a stuck mailbox where the app never sticks. Room is either decided from static counts
+  everywhere, or it is wrong somewhere.
+- **The ready-turn starvation case**, which rules out indices.
+
+**The one labelled transition to pin by hand** [recommend]. Use the middle state S2:
+- Inventory's inbox = `[remove@Warehouse]`; its outbox = `[answer(true)@Store.site(Checkout)]`.
+- Stock = 0, Checkout at its await with the reply not yet taken, and Warehouse at its await.
+
+Derive the edges out of S2 by hand from the TLA+ meaning, not from either tool:
+- `Inventory.receive` must **not** be an edge, because the outbox has no room for the answer.
+- `inventory.outputs` (answer to Checkout) **must** be one, and it must lead to a state where the outbox is empty,
+  Checkout is past its await with `true`, nothing was sent, and the inbox is unchanged.
+
+This pins the two places where our own builders disagreed in writing:
+- whether answers need room (they do, today);
+- whether taking an answer and continuing are one step (they aren't, today).
+
+A checker and an export that both changed either one would agree on the wrong graph. Add a second, conditional send
+from Checkout after its await, to pin the static-count rule for owned members' sends.
+
+### 15.5 Failed approaches and decisions not written down elsewhere
+
+From the Driver builder; checked against the code where it touches it.
+- **`_inputsWaitForIdle` for the Driver:** inputs waited until members were idle, which gave 8 states where TLC's
+  actor model gives 12. It was replaced by the driven-member rule (the coordinator's ruling, backed by the owner:
+  concurrency and actors are a main reason to use the product). Merge 2 replaced the flag with per-turn
+  `_holdsActions`.
+- **`#oneOf` inside the composer before the actor-picks base:** it trapped ("only meaningful while a check or a machine
+  runs the step"). Picks need `_pickInPlace`.
+- **A protocol nested in a generic struct** isn't allowed in Swift, and a top-level protocol is invisible to a macro.
+  So `TurnOrder` is a library protocol (`Gate.libraryServices`).
+- **`_canTake` by running `_take` on a copy:** it uses up the check's picks.
+- **Asking the scheduler by index:** unsound (15.3).
+- **Forgetting a departed turn in the Scheduler:** it broke strong fairness for re-paired copies (PR 684 review). A
+  turn that leaves keeps its place and its overtaken count.
+- **Committing sends one mailbox at a time:** PR 595 (15.3).
+- **Undo or rollback of refused steps:** rejected by the owner. A refusal after a write is a compile error.
+- **Hand-written stand-ins for services:** rejected by the owner. Replies are generated from their types.
+- **`@Policy` for the scheduler:** dropped for a `@Service` scheduler checked alone (the `Scheduler` engine model,
+  oldest first, order kept by turn).
+- **An empty handed list:** it trapped the check. Fixed at e09d20d0b: the gate refuses such a request unless a test
+  before it proves the list isn't empty.
+- **Not written down elsewhere:**
+  - The Driver's inbox is a plain array, because `Mailbox<Message>` needs `TLAKey` messages and `Model._Input` isn't
+    one. Capacity 1 is hard-coded by `#when(inbox.isEmpty)`. [recommend] Make `_Input` a `TLAKey` and use `Mailbox`
+    with the `@Linked` capacity.
+  - `Gate.drivenMembers` treats only `x.run(arg)` with one unlabelled argument as driving. A member's own `@Action run`
+    is a call.
+  - An empty ready list needs the author's own `try #when(!ready.isEmpty)`. The gate enforces this for any reply drawn
+    from an argument.
+  - The composer's answer delivery for a holder with awaits still goes through the old machine
+    (`OwnMachine._heldMachine(self)._systemReceiving(...)`, `SwiftBackend+System.swift:1517`). It has to move to the
+    struct before `SystemMachine` can be deleted [code; not on any deletion list we have seen].
