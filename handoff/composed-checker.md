@@ -8,6 +8,16 @@
   + recheck fixes + `_applyBeyondCheckedSizes` (head 5d60da6ca), PR 718 fairness marks on the author's struct (head
   838c700f7, merged by fast-forward). Their branches (`claude/project-thread-if4ssk-refinement`, `-speed`,
   `-fairness`) are spent; work goes on `claude/composed-checker` or a new branch stacked on it.
+- **In the middle of (unfinished, UNVERIFIED):** commit `2688feb3d` on `claude/project-thread-if4ssk-fairness`
+  (one commit on top of 838c700f7; NOT on `claude/composed-checker`; PR 718 is already merged, so no open PR carries
+  it). It adds `CompositionSide.single` (CompositionSide.swift), which opens a single model at its one start (the
+  author's struct from `_HeldRunning._heldLoaded`, inputs = the machine's `actionCandidates()` filtered by
+  `LiveMachine._isInput`), and makes `STRUCTSIDE=1` in Scratch/Composed/Reports.swift fall back to it. It has not
+  been compiled or run. Next: `SWIFTTLA_UPSTREAM_EXAMPLES=1 swift build --product composed-scratch`, then
+  `ulimit -s unlimited; STRUCTSIDE=1 BUDGET=5000 PORTS=all SWIFTTLA_UPSTREAM_EXAMPLES=1 .build/debug/composed-scratch`;
+  every port the composer reads must match the machine side (verdict, states, edges, violated, trace length). If
+  it holds, merge it into `claude/composed-checker`; if not, drop it.
+- Nothing else exists only on the container: everything else is pushed.
 - **What it is:** the checker written as composed SwiftTLA models: `Checker` holds `Explore` (ExplorationControl +
   ArrivalReview), `PathSearch`, `Replay` and `TemporalCheck`. Sources: `Sources/EngineModels/`. Generated code:
   `Sources/SwiftTLA/Engine/` (never edit by hand; see Build). Outer edge: `ComposedCheck<Side>`
