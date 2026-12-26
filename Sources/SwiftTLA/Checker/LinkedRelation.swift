@@ -68,7 +68,7 @@ struct LinkedGraph: Sendable {
             while true {
                 let chunk = min(round, limit - steps)
                 do {
-                    steps += try machine.runToCompletion(maximumSteps: chunk)
+                    steps += try withoutPicking { try machine.runToCompletion(maximumSteps: chunk) }
                     break
                 } catch RunToCompletionError.stepLimitExceeded {
                     steps += chunk

@@ -1,5 +1,6 @@
 import SwiftTLACompilerSupport
 import Foundation
+import ModelRunSupport
 import Testing
 import SwiftParser
 import SwiftSyntax
@@ -50,12 +51,11 @@ struct IntegerRangeDomainEqualityTests {
         for members in populations {
             for (lower, upper) in [(1, 2), (2, 1), (1, 3), (-1, 1)] {
                 let expected = members == (lower <= upper ? Set(lower...upper) : [])
-                let configuration = IntegerRangeDomainEqualityModel.Configuration(
-                    members: members, lower: lower, upper: upper)
-                var machine = try IntegerRangeDomainEqualityModel.Machine.makeMachine(configuration: configuration)
+                let model = IntegerRangeDomainEqualityModel(members: members, lower: lower, upper: upper)
+                var machine = ModelRun(model)
                 try machine.send(.check)
                 #expect(machine.state.result == expected)
-                machine = try IntegerRangeDomainEqualityModel.Machine.makeMachine(configuration: configuration)
+                machine = ModelRun(model)
                 try machine.send(.reversed)
                 #expect(machine.state.result == expected)
                 let compiled = try evaluator(program: program, members: members, lower: lower, upper: upper)

@@ -115,7 +115,7 @@ private struct ExplorationFrontier<Machine: StateMachine, Identity: Hashable> {
         control = try ExplorationControl.Machine.makeMachine(configuration: .init(budget: maximumStates))
     }
 
-    mutating func send(_ action: ExplorationControl.Action) throws { try control.step(action) }
+    mutating func send(_ action: ExplorationControl.Action) throws { try control._step(action) }
 
     func lookup(_ identity: Identity, hash: Int) -> SeenIdentities<Identity>.Lookup {
         seen.lookup(identity, hash: hash)

@@ -10,10 +10,41 @@ public enum LinkCopyCarry<ID: Hashable & Sendable, Input: Sendable>: Sendable {
     /// Put `message` on the copy's inbox, `mailbox`.
     case put(mailbox: ObjectIdentifier, message: any Sendable)
     case removed
-    /// The copy's inbox has no room. The check reads room in the inbox of the copy a step sends to, once the step has
-    /// run; the runtime can't, with no undo. Until the gate requires a send to a copy the step did not insert to come
-    /// before the step's first write, where it waits for room like a `#when`, the run stops here.
+    /// The copy's inbox has no room: the step sent without asking `LinkCopyRoom` first, as only a hand-wired model can.
     case noRoom
+}
+
+/// Room in the inboxes of a holder's copies, while one of the holder's steps runs. The check reads room in the inbox of
+/// the copy a step sends to, and the step waits, like a `#when`, when there is none. The gate puts a send to a copy the
+/// step did not insert before the step's first write, so the runtime reads the same room at the send itself: the send
+/// says no and the step has changed nothing.
+public struct LinkCopyRoom: Sendable {
+    @TaskLocal static var current: LinkCopyRoom?
+    let links: [LinkCopiesRoom]
+    /// The holder's actor, woken when a copy's inbox it found full frees room.
+    let holder: LinkWaker
+    /// Set when a send found no room: the step waits, and is not a message the model refused.
+    let waited = LinkLock(false)
+
+    init(_ links: [LinkCopiesRoom], holder: LinkWaker) {
+        self.links = links
+        self.holder = holder
+    }
+
+    /// Whether the copy `id` on the holder's copies link `role` has room for a message. Outside a holder's step in the
+    /// app (in the check, which reads room after the step) it has.
+    public static func admits(_ role: String, copy id: AnyHashable) -> Bool {
+        guard let current, let link = current.links.first(where: { $0.role == role }) else { return true }
+        if link.admits(id, current.holder) { return true }
+        current.waited.withLock { $0 = true }
+        return false
+    }
+}
+
+/// One copies link's room: `admits` reads it for a copy, by its id, and remembers the holder to wake if it is full.
+@usableFromInline struct LinkCopiesRoom: Sendable {
+    @usableFromInline let role: String
+    @usableFromInline let admits: @Sendable (AnyHashable, LinkWaker) -> Bool
 }
 
 /// One holder's copies link at run time (`@Linked var ms: [MemberID<M>: M]`): each copy runs on an actor of its own,
@@ -29,6 +60,8 @@ public final class LinkCopies<Holder: _LinkedModel>: Sendable {
     @usableFromInline let put: @Sendable (Holder._Said, Holder, inout LinkWoken) -> LinkCopyPut
     /// After a step: starts each copy the holder holds that does not run yet.
     @usableFromInline let start: @Sendable (Holder, inout LinkWoken) -> Void
+    /// Room in the copies' inboxes, for a send in the holder's step (`LinkCopyRoom`).
+    @usableFromInline let room: LinkCopiesRoom
     /// The copies running now, each with its id and its model, for a test that reads the state.
     public let running: @Sendable () async -> [(id: AnyHashable, value: any Sendable)]
     /// Every copy started so far, removed ones too, with its mailboxes, for an observer that names them.
@@ -37,11 +70,14 @@ public final class LinkCopies<Holder: _LinkedModel>: Sendable {
     /// The copies link on the holder's link `port`. `held` reads the copies a value of the holder holds, each as
     /// inserted; `carries` reads a thing the holder said on the link; `delivers` makes a copy's output the holder's
     /// input (its `@Outputs(of:)` method with the copy's id). Each copy's inbox and outbox hold `capacity` messages.
+    /// `given` wires the links the holder gives each copy at its insert (`M(svc: \Self.$svc)`): the mailboxes it
+    /// also takes from, after its own inbox, and its links after its outbox, numbered as its `LinkSlots` number them.
     public init<ID: Hashable & Sendable, Copy: _LinkedModel>(
         port: Int, role: String, capacity: Int, in system: LinkSystem,
         held: @escaping @Sendable (Holder) -> [ID: Copy],
         carries: @escaping @Sendable (Holder._Said) -> LinkCopyCarry<ID, Copy._Input>,
-        delivers: @escaping @Sendable (ID, Copy._Said) -> Holder._Input
+        delivers: @escaping @Sendable (ID, Copy._Said) -> Holder._Input,
+        given: @escaping @Sendable (ID) -> LinkCopyGiven<Copy> = { _ in LinkCopyGiven() }
     ) {
         typealias Live = LinkCopiesLive<ID, Copy>
         let outboxes = LinkCopyOutboxes<Holder._Input>(system: system)
@@ -51,8 +87,10 @@ public final class LinkCopies<Holder: _LinkedModel>: Sendable {
         let started: @Sendable (ID, Copy, inout LinkWoken) -> Live.Copy = { id, value, woken in
             let inbox = Mailbox<Copy._Input>(capacity: capacity, in: system)
             let outbox = Mailbox<Holder._Input>(capacity: capacity, in: system)
-            let actor = LinkedActor(value, name: "\(role)[\(id)]", system: system, inboxes: [LinkInbox(inbox)],
-                                    ports: [LinkPort(outbox) { delivers(id, $0) }])
+            let links = given(id)
+            let actor = LinkedActor(value, name: "\(role)[\(id)]", system: system,
+                                    inboxes: [LinkInbox(inbox)] + links.inboxes,
+                                    ports: [LinkPort(outbox) { delivers(id, $0) }] + links.ports)
             outboxes.add(outbox)
             let copy = Live.Copy(actor: actor, inbox: inbox, outbox: outbox.id)
             live.withLock { live in
@@ -94,6 +132,11 @@ public final class LinkCopies<Holder: _LinkedModel>: Sendable {
                 return .put(mailbox: copy.inbox.id, message: input)
             }
         }
+        // A copy the step inserts has no inbox yet: it starts empty, so it has room.
+        room = LinkCopiesRoom(role: role) { key, holder in
+            guard let id = key.base as? ID, let copy = live.withLock({ $0.copies[id] }) else { return true }
+            return copy.inbox.hasRoom(for: 1, after: 0, by: holder, popping: false)
+        }
         start = { holder, woken in
             let running = live.withLock { live in
                 live.puts.removeAll(keepingCapacity: true)
@@ -107,6 +150,18 @@ public final class LinkCopies<Holder: _LinkedModel>: Sendable {
             for (id, copy) in live.withLock({ $0.copies }) { result.append((AnyHashable(id), await copy.actor.model)) }
             return result
         }
+    }
+}
+
+/// The links a holder gives one of its copies: the mailboxes the copy takes from besides its own inbox (a mailbox it
+/// shares, for answers it awaits), and its links besides its outbox.
+public struct LinkCopyGiven<Copy: _LinkedModel>: Sendable {
+    public var inboxes: [LinkInbox<Copy._Input>]
+    public var ports: [LinkPort<Copy._Said>]
+
+    public init(inboxes: [LinkInbox<Copy._Input>] = [], ports: [LinkPort<Copy._Said>] = []) {
+        self.inboxes = inboxes
+        self.ports = ports
     }
 }
 

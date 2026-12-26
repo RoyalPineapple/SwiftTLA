@@ -185,7 +185,7 @@ struct ClaimResolution {
     /// actions (`_systemRequesting`). A trace names the holder's method that took each output by it.
     var _swiftTLARequester: SwiftTLA.TLAValue.IntegerLiteralType = 0
 
-    public struct Machine: SwiftTLA.PublicDispatchMachine, SwiftTLA.UnconfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.UnconfiguredSystemMemberMachine, SwiftTLA._HeldRunning, SwiftTLA._HeldFields {
+    public struct Machine: SwiftTLA.PublicDispatchMachine, SwiftTLA.UnconfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.UnconfiguredSystemMemberMachine, SwiftTLA._HeldMachine {
         public typealias State = ClaimResolution.State
         public typealias Action = ClaimResolution.Action
         public typealias Effects = ClaimResolution.Effects
@@ -311,7 +311,7 @@ struct ClaimResolution {
         public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
             _ left: ClaimResolution, _ right: ClaimResolution, into visitor: inout Visitor) throws {
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), left.pending, right.pending, ClaimResolution.Machine._nativeFormalVisit0)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), left._swiftTLAOutputs._said.map(type(of: left._swiftTLAOutputs)._observation), right._swiftTLAOutputs._said.map(type(of: right._swiftTLAOutputs)._observation), {
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), SwiftTLA._heldOutputs(left._swiftTLAOutputs), SwiftTLA._heldOutputs(right._swiftTLAOutputs), {
                     try $1.projected(.tuple(try $0.map {
                                 try $0.formalValue
                             }))
@@ -500,6 +500,17 @@ struct ClaimResolution {
                 return FormalActionCall(name: "resolve", arguments: [SwiftTLA.TLAValue.bool(_reached_9), SwiftTLA.TLAValue.bool(_failed_11)])
             }
         }
+        /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
+        /// writes them as a record (`_LinkedFormal.message`).
+        @_documentation(visibility: internal)
+        public static func _systemFormalLabels(for action: Action) -> [SwiftTLA.TLAValue.StringLiteralType] {
+            switch action {
+            case .start:
+                ["violations", "goals"]
+            case .resolve:
+                ["reached", "failed"]
+            }
+        }
         private func _successors(for action: Action) throws -> [Snapshot] {
             var context: CheckingContext<CheckingRegisters>?
             return try _successors(for: action, checking: &context)
@@ -678,9 +689,23 @@ struct ClaimResolution {
             let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
             _execution = next
         }
-        /// Takes `action` as one step and nothing more: the step a check takes and a trace records. An
-        /// application sends an input with `send(_:)`, which takes the inside steps after it too.
+        /// Takes `action` as one step and nothing more. A `#oneOf` with several values takes one at random, as
+        /// `send(_:)` does; `send(_:)` also takes the inside steps after an input.
         public mutating func step(_ action: Action) throws {
+            try SwiftTLA._pickingChoices {
+                try _step(action)
+            }
+        }
+        /// Takes `action` as `step(_:)` does, with `generator` as the source of its random picks.
+        public mutating func step(_ action: Action, using generator: inout some SwiftTLA._NativeRandomNumberGenerator)
+            throws {
+            try SwiftTLA._pickingChoices(using: &generator) {
+                try _step(action)
+            }
+        }
+        /// The step a check takes and a trace records: a step with several outcomes takes the pick of the run it
+        /// is part of, and throws `ambiguousAction` in a check.
+        public mutating func _step(_ action: Action) throws {
             try _applySelected(action)
         }
         public typealias Output = OutputRequests.Declaration
@@ -700,7 +725,7 @@ struct ClaimResolution {
         public func _liveInputOutcomes(_ action: Action) throws
             -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
             var next = self
-            try next.step(action)
+            try next._step(action)
             return [(machine: next, requests: Self._effectObservations(in: next._execution))]
         }
         @_documentation(visibility: internal)
@@ -908,10 +933,6 @@ struct ClaimResolution {
 
 
         @_documentation(visibility: internal)
-        public func _systemReleased() -> Self {
-            self
-        }
-        @_documentation(visibility: internal)
         public func _systemModel() throws -> ClaimResolution {
             try Self._authoredModel(_execution)
         }
@@ -920,31 +941,21 @@ struct ClaimResolution {
             Self(execution: Snapshot(state: State(stopOnViolation: _model.stopOnViolation, stopOnReachability: _model.stopOnReachability, pending: _model.pending), _value__swiftTLA_effects_3: []))
         }
         @_documentation(visibility: internal)
-        public func _heldLoaded() throws -> ClaimResolution {
-            try _systemModel()
+        public mutating func _liveRunOnModel(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+                                             guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
+                                             committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
+                                             deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _loaded = try _systemModel()
+            return try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, guarded: _guarded,
+                                     committed: &_committed, loaded: _loaded, store: {
+                    Self._heldMachine($0)
+                },
+                                     unmoved: {
+                    Self._heldUnmoved($0)
+                }, deliver: _deliver)
         }
-        @_documentation(visibility: internal)
-        public static func _heldTakeOutputs(_ _model: inout ClaimResolution) -> [Output] {
-            {
-            defer {
-                _model._swiftTLAOutputs._said.removeAll(keepingCapacity: true)
-            }
-            return _model._swiftTLAOutputs._said
-            }()
-        }
-        @_documentation(visibility: internal)
-        public static func _heldSaid(_ _model: ClaimResolution) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            !_model._swiftTLAOutputs._said.isEmpty
-        }
-        @_documentation(visibility: internal)
-        public func _heldSame(as _other: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            _execution == _other._execution
-        }
-        @_documentation(visibility: internal)
-        public mutating func _liveRunHeld(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
-                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
-                                          deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try SwiftTLA._runHeld(&self, input: _action, everyStep: _everyStep, committed: &_committed, deliver: _deliver)
+        private static func _heldUnmoved(_ _model: ClaimResolution) -> Self {
+            Self(execution: Snapshot(state: State(stopOnViolation: _model.stopOnViolation, stopOnReachability: _model.stopOnReachability, pending: _model.pending), _value__swiftTLA_effects_3: _model._swiftTLAArriving ?? []))
         }
         @_documentation(visibility: internal)
         public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
@@ -952,7 +963,7 @@ struct ClaimResolution {
         }
         @_documentation(visibility: internal)
         public static func _heldMachine(_ _model: ClaimResolution) -> Self {
-            Self(execution: Snapshot(state: State(stopOnViolation: _model.stopOnViolation, stopOnReachability: _model.stopOnReachability, pending: _model.pending), _value__swiftTLA_effects_3: _model._swiftTLAOutputs._said.map(type(of: _model._swiftTLAOutputs)._observation)))
+            Self(execution: Snapshot(state: State(stopOnViolation: _model.stopOnViolation, stopOnReachability: _model.stopOnReachability, pending: _model.pending), _value__swiftTLA_effects_3: SwiftTLA._heldOutputs(_model._swiftTLAOutputs)))
         }
         @_documentation(visibility: internal)
         public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout ClaimResolution)
@@ -985,27 +996,29 @@ struct ClaimResolution {
                 try $0._systemSteps(for: _input)
             }
         }
-        @_documentation(visibility: internal)
-        public static func _heldIsQuiet(_ _model: ClaimResolution) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _machine = _heldMachine(_model)
-            for _turn in _heldTurns where (try? _machine._systemInsideSteps(_turn).isEmpty) == false {
-                return false
-            }
-            return true
-        }
         private static func _heldStep(
             _ _model: inout ClaimResolution,
+            moving: SwiftTLA.TLAValue.BooleanLiteralType = false,
             _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
         ) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
+            let _here = _heldMachine(_model)
+            // A turn that changes nothing and says nothing is no step, so a turn takes only its moves.
+            guard let _found = try? _steps(_here) else {
                 return false
             }
-            let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
-            guard var _next = try? _step.member._systemModel() else {
+            let _outcomes = !moving ? _found : _found.filter {
+                SwiftTLA._isMove(changed: $0.member.snapshot != _here.snapshot, said: !$0.requests.isEmpty)
+            }
+            guard !_outcomes.isEmpty, let _pick = SwiftTLA._heldPick(below: _outcomes.count) else {
+                return false
+            }
+            let _step = _outcomes[_pick]
+            guard var _next = try? _step.member._systemModel()
+            else {
                 return false
             }
             _next._swiftTLAOutputs = _model._swiftTLAOutputs
-            for _request in _step.requests {
+            for _request in _step.requests where !SwiftTLA._recordDoorMessage(_request) {
                 guard let _output = try? OutputRequests._output(_request) else {
                 return false
             }
@@ -1026,6 +1039,14 @@ struct ClaimResolution {
     }
 
     public typealias Effects = OutputRequests.Declaration
+
+    public static var _swiftTLAMostOutputs_start: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_resolve: SwiftTLA.TLAValue.IntegerLiteralType {
+        1
+    }
 
     static func _swiftTLAProject<_Source, _Result>(
         _ _carry: @escaping (_Source) -> Machine.Snapshot._Carried, stopOnViolation _field0: @escaping (_Source) throws -> SwiftTLA.TLAValue.BooleanLiteralType, stopOnReachability _field1: @escaping (_Source) throws -> SwiftTLA.TLAValue.BooleanLiteralType, pending _field2: @escaping (_Source) throws -> SwiftTLA.TLAValue.BooleanLiteralType,
@@ -1078,7 +1099,7 @@ struct ClaimResolution {
         #else
         let _build = "release"
         #endif
-        return ("e351171ed04c21822ed55650ac13cc0245d6976ddc23ad5e3ea82844157bf710", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("7cd5ab9ad52ccbb10acee5a699fde09f37082f84e184c0c83dbeeb0a2870b087", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

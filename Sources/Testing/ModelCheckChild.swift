@@ -26,6 +26,7 @@ public func _runCheckInChild<Machine: StateMachine>(
     recovering: Bool = false, named model: String, claims selection: [String], failing: [String], fairness: String?,
     maximumStates: Int, _ initialMachines: @escaping @Sendable () throws -> [Machine]
 ) -> Never {
+    if let refusal = composerOnlyRefusal(Machine.self, model: model) { finishChild(.failed, message: refusal) }
     do {
         let claims = try ClaimSelection<Machine>(model: model, selection: selection, failing: failing)
         try PropertySelectionError.check(fairness, of: model, kind: "@Fairness group", among: Machine._fairnessGroupNames)
@@ -245,6 +246,7 @@ public func _runTracedCheckInChild<Machine: StateMachine>(
     named model: String, claims selection: [String], failing: [String], fairness: String?,
     maximumStates: Int, _ initialMachines: @escaping @Sendable () throws -> [Machine]
 ) -> Never {
+    if let refusal = composerOnlyRefusal(Machine.self, model: model) { finishChild(.failed, message: refusal) }
     do {
         let claims = try ClaimSelection<Machine>(model: model, selection: selection, failing: failing)
         try tracedSearch(claims: claims, maximumStates: maximumStates, initialMachines)

@@ -83,6 +83,33 @@ struct StrongFairnessGateTests {
         #expect(text == "@Fair(.strong)")
     }
 
+    /// A send to one copy waits for room in that copy's mailbox, as a send to one member does.
+    @Test func aStrongActionThatSendsToACopyIsRefusedAtTheMark() throws {
+        let source = """
+            @TLAModel
+            struct Light {
+                private(set) var on = false
+                @Action mutating func toggle() { on.toggle() }
+            }
+
+            @TLAModel
+            struct Hub {
+                @Linked var lights: [MemberID<Light>: Light] = [:]
+                @Action mutating func add(_ id: MemberID<Light>) throws {
+                    try #when($lights[id] == nil)
+                    $lights.insert(Light(), forKey: id)
+                }
+                @Fair(.strong) @Action mutating func toggle(_ id: MemberID<Light>) throws {
+                    try $lights[id]?.send(.toggle)
+                }
+            }
+            """
+        let (diagnostic, text) = try Self.refusal(source, model: "Hub")
+        #expect(diagnostic.message == "`@Fair(.strong)` can't be kept for `toggle`: it waits for room in `$lights`'s mailbox, "
+            + "which another sender can take each time it frees. Use `@Fair`.")
+        #expect(text == "@Fair(.strong)")
+    }
+
     @Test func aStrongEachActionIsToldToUseEach() throws {
         let source = Self.door(members: """
                 @Fair(.strong, .each) @Action mutating func ring(@In(1...2) times: Int) throws {

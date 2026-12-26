@@ -7,9 +7,8 @@ struct SequenceMappingFixture {
     @Assumption var mapped: Bool { (1...3).map { index in index * 2 } == [2, 4, 6] }
 }
 
-/// Initial arrays mapped over one through a configured length, and one step that reads them.
-/// The machine computes the initial arrays from the compiled program, which gives the empty array for a length below
-/// one; a step builds the author's struct, where Swift's `1...length` needs a length of at least one.
+/// Initial arrays mapped over one through a configured length, and one step that reads them. Swift's `1...length`
+/// needs a length of at least one, so a shorter length traps in the init.
 @TLAModel
 struct ConfiguredSequenceMapping {
     let length: Int

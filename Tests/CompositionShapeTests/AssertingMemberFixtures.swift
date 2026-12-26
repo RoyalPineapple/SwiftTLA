@@ -59,3 +59,33 @@ struct SoloFalseAsserter {
         assert(log.isEmpty)
     }
 }
+
+/// The way people use `assert`: it guards the index the next line writes. Under the check, the turn runs on past a
+/// false assertion, and the write traps.
+@TLAModel
+struct GuardedWrite {
+    private(set) var slots: [Int] = [0, 0]
+    private(set) var index = 0
+
+    @Process private static func run() async throws {
+        while true { try await write() }
+    }
+
+    @Step private mutating func write() {
+        index += 1
+        assert(index < slots.count)
+        slots[index] = 1
+    }
+}
+
+/// From the soundness review: a false assert in a plain action, which has no claim of its own.
+@TLAModel
+struct AssertInAction {
+    private(set) var n = 0
+
+    @Action mutating func up() throws {
+        try #when(n < 3)
+        n += 1
+        assert(n < 3)
+    }
+}

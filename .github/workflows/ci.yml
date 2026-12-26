@@ -389,16 +389,21 @@ jobs:
         run: |
           set -o pipefail
           configuration=release
+          serial=()
+          serial_product=()
           case '${{ matrix.suite }}' in
-            # LinkedRunTests runs after the products, alone; see the comment there.
-            ordinary) configuration=debug; selection=(--filter 'SwiftTLATests|SwiftTLATestingTests|SwiftTLAGateTests|SwiftTLAExportTests|SwiftTLACheckedModelTests|CompositionShapeTests'); selection+=(--skip LinkedRunTests) ;;
+            # seeds.py reads the ordinary filter from this line.
+            ordinary) configuration=debug; selection=(--filter 'SwiftTLATests|SwiftTLATestingTests|SwiftTLAGateTests|SwiftTLAExportTests|SwiftTLACheckedModelTests|CompositionShapeTests')
+              serial=(LinkedRunTests)
+              serial_product=(--test-product SwiftTLATests) ;;
             # The two largest test targets build on separate runners: SwiftTLATestingTests (with CompositionShapeTests) here, the rest in ordinary.
             ordinary-testing) configuration=debug; selection=() ;;
             # Every test gated on FINITE_GRAPH_TOOL_ROOT is in these two targets.
             tlc-backed)
               configuration=debug
               export FINITE_GRAPH_TOOL_ROOT="$GITHUB_WORKSPACE/.build/finite-graph-tools"
-              selection=(--filter 'SwiftTLATests|SwiftTLAGateTests') ;;
+              selection=(--filter 'SwiftTLATests|SwiftTLAGateTests')
+              serial=(LinkedRunTests SystemSchedulingModelTests/tlcChecksTheClaims) ;;
             upstream-examples) configuration=debug; selection=(--filter 'SwiftTLAParityTests|PublishedPortCompilerTests|BakeryPopulationBoundaryTests' --skip 'UpstreamParityTests|ScenarioValidationTests') ;;
             upstream) selection=(--filter UpstreamParityTests) ;;
             scenarios-[0-9])
@@ -408,6 +413,7 @@ jobs:
               selection=(--filter ScenarioValidationTests) ;;
             *) exit 64 ;;
           esac
+          for filter in "${serial[@]}"; do selection+=(--skip "$filter"); done
           mkdir -p .build/test-diagnostics
           git rev-parse HEAD > .build/test-diagnostics/source-sha.txt
           test "$(git rev-parse HEAD)" = "$SWIFT_TLA_SHA"
@@ -472,16 +478,17 @@ jobs:
           fi
           # A filter or skip list that matches nothing must not pass.
           grep -Eq 'Test run with [1-9][0-9]* tests? .*passed' .build/test-diagnostics/swift-test.log
-          # LinkedRunTests (Tests/SwiftTLATests/Links) runs alone and one test at a time, from the build above. In the
-          # parallel suite the rest of the tests starve the thread pool its linked runs settle on, so its time limits
-          # would measure the queue, not the runtime.
-          if [[ '${{ matrix.suite }}' == ordinary ]]; then
-            echo "::group::LinkedRunTests"
-            "${launch[@]}" "${flags[@]}" --skip-build --no-parallel --test-product SwiftTLATests --filter LinkedRunTests \
-              2>&1 | tee .build/test-diagnostics/swift-test-LinkedRunTests.log
+          # Keep the linked actors' thread pool and the scheduling model's TLC process clear of the parallel suite.
+          # Run every excluded filter separately from the same build, with its original timeout.
+          for filter in "${serial[@]}"; do
+            echo "::group::$filter"
+            log=".build/test-diagnostics/swift-test-${filter//\//-}.log"
+            "${launch[@]}" "${flags[@]}" --skip-build --no-parallel "${serial_product[@]}" --filter "$filter" \
+              2>&1 | tee "$log"
             echo "::endgroup::"
-            grep -Eq 'Test run with [1-9][0-9]* tests? .*passed' .build/test-diagnostics/swift-test-LinkedRunTests.log
-          fi
+            grep -Eq 'Test run with [1-9][0-9]* tests? .*passed' "$log"
+            if grep -Eq ' (test|tests) skipped| skipped[ .]' "$log"; then exit 1; fi
+          done
           # The TLC-backed leg must start a gated suite of each target, not skip it: one gated on the suite and one on the test.
           if [[ '${{ matrix.suite }}' == tlc-backed ]]; then
             for gated in 'Suite "?CheckedOutputTLCTests"?' 'Test "TLC checks the exported strongly connected components model'; do

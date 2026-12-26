@@ -347,21 +347,40 @@ extension Model {
         for (index, take) in takes.enumerated() {
             var queue = translate.current(take.field.index)
             var type = fields[take.field.index].type
+            // The same id must select both the queue and the receiver that can take its front. The copies are keyed
+            // where the path meets their dictionary: inside it for a queue in a copy's record, else after it.
+            let parameters = take.address == nil ? [] : [names.position]
+            let arguments = parameters.map { TLA.name($0) }
+            var domain: TLA?
+            func key() {
+                guard let address = take.address, domain == nil, case .dictionary(let key, let value) = type, key == address.type
+                else { return }
+                domain = .prefix(.domain, queue)
+                queue = .apply(queue, arguments)
+                type = value
+            }
             for position in take.path {
+                key()
                 guard case .record(let declared) = type else { throw ExportDefect("a take's path leaves the records") }
                 queue = .reading(queue, declared.fields[position].name)
                 type = declared.fields[position].type
             }
-            // The same id must select both the queue and the receiver that can take its front.
-            let domain: TLA? = take.address == nil ? nil : .prefix(.domain, queue)
-            let parameters = domain == nil ? [] : [names.position]
-            let arguments = parameters.map { TLA.name($0) }
+            key()
             let step = { () throws(ExportDefect) in try sequencer.step(take.body, .init(parameters: arguments)) }
             let body = domain == nil ? try step() : try translate.insidePositions(step)
             declarations.append(.define(names.takes[index], parameters: parameters, as: formula(body.transition, names, linked)))
-            if domain != nil { queue = .apply(queue, arguments) }
             let enabled = TLA.prefix(.enabled, .call(names.takes[index], arguments))
-            let accepts = TLA.infix(.or, .infix(.equal, queue, .tuple([])), enabled)
+            var accepts = TLA.infix(.or, .infix(.equal, queue, .tuple([])), enabled)
+            // While the receiver is busy (one of its owned members can take a turn), its message waits: the claim
+            // asks the take only once the receiver is idle. The gate refuses linked copies that hold members, so an
+            // idle guard comes only with a take that has no address.
+            if !take.idle.isEmpty {
+                guard take.address == nil else { throw ExportDefect("a copy's take with an idle guard") }
+                let idle = try sequencer.step(take.idle, .init(parameters: []))
+                declarations.append(.define(names.takesIdle[index], as: formula(idle.transition, names, linked)))
+                accepts = .infix(.or, .infix(.or, .infix(.equal, queue, .tuple([])),
+                    .prefix(.not, .prefix(.enabled, .name(names.takesIdle[index])))), enabled)
+            }
             takers.append(domain.map { .quantified(.forAll, names.position, in: $0, accepts) } ?? accepts)
             let holds = TLA.infix(.notEqual, queue, .tuple([]))
             waiting.append(domain.map { .quantified(.exists, names.position, in: $0, holds) } ?? holds)

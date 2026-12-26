@@ -43,7 +43,6 @@ extension SwiftTLAGateRecord {
     static var _judged_SwiftTLATests_FlatAlarmEstate: Bool { true }
     static var _judged_SwiftTLATests_FlatAlarmHome: Bool { true }
     static var _judged_SwiftTLATests_FlatHouse: Bool { true }
-    static var _judged_SwiftTLATests_ForgetfulLendingCounter: Bool { true }
     static var _judged_SwiftTLATests_FramedProcedureClient: Bool { true }
     static var _judged_SwiftTLATests_FramedProcedureOwner: Bool { true }
     static var _judged_SwiftTLATests_GatedHost: Bool { true }
@@ -57,7 +56,6 @@ extension SwiftTLAGateRecord {
     static var _judged_SwiftTLATests_Hub: Bool { true }
     static var _judged_SwiftTLATests_InitialProductSystem: Bool { true }
     static var _judged_SwiftTLATests_LampAndCounter: Bool { true }
-    static var _judged_SwiftTLATests_LendingCounter: Bool { true }
     static var _judged_SwiftTLATests_LibraryCounterModel: Bool { true }
     static var _judged_SwiftTLATests_LibraryHoldingModel: Bool { true }
     static var _judged_SwiftTLATests_LightSource: Bool { true }
@@ -121,7 +119,6 @@ extension SwiftTLAGateRecord {
     static var _judged_SwiftTLATests_SimplePanel: Bool { true }
     static var _judged_SwiftTLATests_SingleJob: Bool { true }
     static var _judged_SwiftTLATests_SlowHost: Bool { true }
-    static var _judged_SwiftTLATests_SplitAndEcho: Bool { true }
     static var _judged_SwiftTLATests_Stereo: Bool { true }
     static var _judged_SwiftTLATests_StuckBell: Bool { true }
     static var _judged_SwiftTLATests_StuckRally: Bool { true }
@@ -141,4 +138,148 @@ extension SwiftTLAGateRecord {
     static var _judged_SwiftTLATests_WireCapacityThree: Bool { true }
     static var _judged_SwiftTLATests_WireCapacityTwo: Bool { true }
     static var _judged_SwiftTLATests_WorkDesk: Bool { true }
+}
+
+extension SwiftTLAGateRecord {
+    /// The same models, by name. No gate counted what their steps send on their links, so each takes the compiler's
+    /// stand-in count of its send sites (`SwiftBackend.standInMostSends`) until it moves. A model missing from this list
+    /// and from the plugin's record has no count, and its first step stops.
+    var _knownGateGaps_SwiftTLATests: [String] {
+        [
+            "AlarmEstate",
+            "AlarmHome",
+            "AlarmKeeper",
+            "AliasedUnionActionDomain",
+            "AnnotatedVertexSet",
+            "AnsweringHolder",
+            "ArrayQueue",
+            "AskingClerk",
+            "BoundaryRequester",
+            "ButtonEcho",
+            "CallRouting",
+            "CallSlot",
+            "CheckedViewInvariantMachine",
+            "ChoiceArmLocationModel",
+            "ClerkCaller",
+            "CompleteExplorationSafetyModel",
+            "ConfiguredLibraryModel",
+            "ConfiguredProjection",
+            "ConfiguredWideIntegerRefinementSource",
+            "ConstantProjectionRefinement",
+            "CopySource",
+            "CountedPress",
+            "CountedTicks",
+            "DelayedCounter",
+            "DescribedIntegerState",
+            "DetailedDispatch",
+            "DetailedPanel",
+            "DomainRestrictedCaller",
+            "Doorbell",
+            "EchoLamp",
+            "EchoingPair",
+            "EnablednessAssertionModel",
+            "ExportDoorbell",
+            "ExportHub",
+            "FairShift",
+            "FinishingPeer",
+            "FlatAlarmEstate",
+            "FlatAlarmHome",
+            "FlatHouse",
+            "FramedProcedureClient",
+            "FramedProcedureOwner",
+            "GatedHost",
+            "GeneratedSwiftRecord",
+            "GuardedReplyCaller",
+            "HandledDoorbell",
+            "HandledLinkedDoorbell",
+            "HolderImplicitOwnField",
+            "HolderLinkedAwait",
+            "House",
+            "Hub",
+            "InitialProductSystem",
+            "LampAndCounter",
+            "LibraryCounterModel",
+            "LibraryHoldingModel",
+            "LightSource",
+            "LinkedAnnouncer",
+            "LinkedDoorbell",
+            "LinkedDoorbellHouse",
+            "LinkedHub",
+            "LinkedKeywordCaller",
+            "LinkedLamps",
+            "LinkedParcelQueue",
+            "LinkedShift",
+            "LiteralTicks",
+            "LivenessSelfCheck",
+            "LocalFoldShadowModel",
+            "MemberIDSpellingOwner",
+            "MeteredLog",
+            "MixedOnceGate",
+            "MixedProjectionCounter",
+            "MutantFairGroupSearch",
+            "NativeSupportBindingModel",
+            "NestedInstanceMiddle",
+            "NestedInstanceSource",
+            "NestedLibraryModel",
+            "NestedOffice",
+            "NestedUnionSequenceAssignment",
+            "Office",
+            "OrderChainPanel",
+            "OwnedAnnouncer",
+            "OwnedDoorbell",
+            "OwnedParcelQueue",
+            "OwnedShift",
+            "PairedJobs",
+            "PairedLamps",
+            "Pairing",
+            "Porch",
+            "ProgressAliasBindingModel",
+            "QuietRoom",
+            "QuietSplit",
+            "ReadingDoorbell",
+            "ReadingSource",
+            "RecordUnionFieldModel",
+            "RecorderBox",
+            "RecorderShelf",
+            "RefinementViewWalk",
+            "Remote",
+            "RenamedDirectCaller",
+            "RenamedForwardedClient",
+            "RenamedLinkedOwner",
+            "RenamedRecorderBox",
+            "RenamedSplit",
+            "ReorderedTicks",
+            "ReplyOwner",
+            "Room",
+            "RoomyLinkedDoorbell",
+            "ScopedRequestClient",
+            "ScopedRequestOwner",
+            "SharedIdentityStateModel",
+            "Shift",
+            "ShiftedRefinementSource",
+            "SimpleDispatch",
+            "SimplePanel",
+            "SingleJob",
+            "SlowHost",
+            "Stereo",
+            "StuckBell",
+            "StuckRally",
+            "StutteringRefinementSource",
+            "SwitchArmAssertionModel",
+            "SymmetricBoundary",
+            "TaggedRefinementSource",
+            "TallyDesk",
+            "TallyWatcher",
+            "TickBox",
+            "TickerRoom",
+            "UnionResultInitialization",
+            "UnpromisedFairGroupSearch",
+            "WaiterHost",
+            "WaitingSource",
+            "WireCapacityOne",
+            "WireCapacityThree",
+            "WireCapacityTwo",
+            "WorkDesk"
+        ]
+    }
 }

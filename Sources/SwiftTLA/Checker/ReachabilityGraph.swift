@@ -264,6 +264,8 @@ public struct SwiftTLAGateRecord: Sendable {
     public init() {}
     public subscript(dynamicMember module: String) -> [String] { [] }
     public subscript(dynamicMember module: String) -> [String: ValueSymmetryRecord] { [:] }
+    /// The most each own action of a model can send on each link, by record key, action and link.
+    public subscript(dynamicMember module: String) -> [String: [String: [String: Int]]] { [:] }
     /// A model the macro could not read alone asks for the plugin's word that it judged the model. Without the plugin no
     /// read has judged it, so it does not build.
     @available(*, unavailable, message: """
@@ -271,6 +273,35 @@ public struct SwiftTLAGateRecord: Sendable {
         Add `plugins: [.plugin(name: "SwiftTLAGate", package: "SwiftTLA")]` to this target, so the gate reads the whole module.
         """)
     public static subscript(dynamicMember model: String) -> Bool { false }
+}
+
+/// A known gate gap's stand-in count of what an owned member sends on a link its holder gives it: the compiler can't
+/// name it alone, so the model stops rather than reserve too little room. Moving the model to a target the gate
+/// plugin reads gives it a count.
+@_documentation(visibility: internal)
+// swiftlint:disable:next unavailable_function
+public func _noStandInCount(_ action: String) -> Int {
+    preconditionFailure("No gate counted the sends of `\(action)`, and its stand-in count depends on another model's.")
+}
+
+/// What own step `action` sends on each link, as the gate counted it (`_swiftTLAMostSends`), by the link's property name.
+/// The gate writes a count for every own step of a model with links, zero included, so a step it did not count stops
+/// the program: a missing count must never reserve no room.
+@_documentation(visibility: internal)
+public func _gateMostSends(_ table: [String: [String: Int]], _ action: String) -> [String: Int] {
+    guard let sends = table[action] else {
+        preconditionFailure("The gate counted no sends for `\(action)`: build the model's target with the SwiftTLAGate plugin.")
+    }
+    return sends
+}
+
+/// The most own step `action` sends on `link`, as the gate counted it (`_gateMostSends`).
+@_documentation(visibility: internal)
+public func _gateMostSends(_ table: [String: [String: Int]], _ action: String, on link: String) -> Int {
+    guard let count = _gateMostSends(table, action)[link] else {
+        preconditionFailure("The gate counted no sends of `\(action)` on `\(link)`.")
+    }
+    return count
 }
 
 /// The public types chosen by an executable model declaration.
@@ -857,6 +888,7 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
         initialMachines: [Machine], maximumStates: Int, checking: ModelChecks<Machine.Property>?,
         behavior: ModelBehavior, fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>]?,
         search: Search) throws {
+        try StepsCallingMembersRefusal.check(Machine.self)
         guard case .exhausted(let graph) = try Self.run(initialMachines: initialMachines, maximumStates: maximumStates,
             checking: checking, behavior: behavior, fairness: fairness, stopOnViolation: false,
             stopOnReachability: nil, search: search) else {
@@ -1258,13 +1290,13 @@ extension ReachabilityGraph {
             let state = search.state
             switch state.phase {
             case .initials:
-                try search.step(.scanInitial)
+                try search._step(.scanInitial)
             case .edges:
                 try Task.checkCancellation()
-                try search.step(.scanEdge)
+                try search._step(.scanEdge)
             case .probing:
                 let allowed = try abstractSuccessors(mapped[state.source])[projections[targets[state.edge]]] != nil
-                try search.step(.answerTransition(allowed: allowed))
+                try search._step(.answerTransition(allowed: allowed))
             case .fairness:
                 try Task.checkCancellation()
                 if checker == nil {
@@ -1288,10 +1320,10 @@ extension ReachabilityGraph {
                     takesAction: { source, target in
                         taken[projections[source]]?.contains(projections[target]) == true
                     })
-                try search.step(.answerFairness(holds: fairnessWitness == nil))
+                try search._step(.answerFairness(holds: fairnessWitness == nil))
             case .fairBehavior:
                 guard let checker else { throw ExplorationError.configurationMismatch }
-                try search.step(.answerFairBehavior(exists: checker.hasFairBehavior(initialStates: initialIDs)))
+                try search._step(.answerFairBehavior(exists: checker.hasFairBehavior(initialStates: initialIDs)))
             case .done:
                 break
             }

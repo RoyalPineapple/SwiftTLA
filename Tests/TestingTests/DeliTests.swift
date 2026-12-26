@@ -2,6 +2,7 @@
 import Foundation
 import GateRecordFixtures
 import SwiftTLATesting
+import ModelRunSupport
 import Testing
 
 /// The Infinite Deli of the docs and the README, one report for each step of the walk. Each expectation is
@@ -43,7 +44,7 @@ struct DeliTests {
 
     @Test("the deli runs as plain Swift: serving nobody is refused, a payment then a serve hands over a sandwich")
     func playWithTheDeli() throws {
-        var deli = try Deli.Machine.makeMachine()
+        var deli = ModelRun(Deli())
         do {
             try deli.send(.serve)
             Issue.record("served with nobody waiting")
@@ -58,7 +59,7 @@ struct DeliTests {
 
     @Test("with its own counter, a payment is all it takes: the sandwich comes back")
     func payAndGetServed() throws {
-        var deli = try CounterDeli.Machine.makeMachine()
+        var deli = ModelRun(CounterDeli())
         #expect(try deli.send(.pay) == [.sandwich(ticket: 0)])
         #expect(try deli.send(.pay) == [.sandwich(ticket: 1)])
         #expect(deli.state.nowServing == 2)

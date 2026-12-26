@@ -9,12 +9,10 @@
 public enum _OwnedHolding<Spec: SystemSpecification> {
     typealias Machine = SystemMachine<Spec>
 
-    /// The most a step says, on the model's one link (to its holder). A member's turn says what the holder's
-    /// `@Outputs(of:)` method makes of the member's outputs, and the holder's macro sees neither the member's steps nor
-    /// their counts, so no bound is known yet: every step reports more than any mailbox holds. Run as the top model,
-    /// whose outputs leave the system, that bound is never asked for room; held on a link, such a model would never
-    /// step, so no holder links one until the gate's counts reach the macro.
-    public static var sends: LinkSlots { LinkSlots([Int(Int32.max)]) }
+    /// The most a step says on the model's one link (to its holder) when no bound is known: more than any mailbox
+    /// holds, so a step that is held on a link never runs. The macro bounds each own action and each member's turn
+    /// (`OwnedSaidCount`); only a step it cannot count, such as its own process's turn, reports this.
+    public static var sends: LinkSlots { LinkSlots([_unboundedSaid]) }
 
     /// The machine at the state `model` holds: the model's start, with every member stored from the struct. A holder
     /// of owned members has the same boxes in every state, so any start gives the shape.
@@ -82,33 +80,21 @@ public enum _OwnedHolding<Spec: SystemSpecification> {
         // move there either. An input that changes nothing was still taken.
         if turn { found.removeAll { $0.1.isEmpty && $0.0.snapshot == machine.snapshot } }
         guard !found.isEmpty else { return nil }
-        let (after, requests) = found[_heldPick(below: found.count)]
+        guard let pick = _heldPick(below: found.count) else { return nil }
+        let (after, requests) = found[pick]
         guard let next = try? after._systemModel(), let said = try? requests.map(Spec.output) else { return nil }
         model = next
         return said
     }
 }
 
-/// What the composer reads of a model whose members are all `@Owned` (`_LinkedComposable`): the system machine's state
-/// and export at the state the struct holds. Owned members live inside their holder, so its state and its export are
-/// the whole system's.
+/// What the composer reads of a model whose members are all `@Owned` (`_LinkedComposable`) besides its state, which it
+/// reads from the struct (`SwiftBackend.ownedKey`, `ownedFormal`).
 extension _OwnedHolding {
-    /// The model's state, for telling states apart.
-    public static func key(_ model: Spec.Model) -> AnyHashable {
-        guard let machine = try? machine(model) else { preconditionFailure("A model with owned members loads its machine.") }
-        return AnyHashable(machine.snapshot)
-    }
-
-    /// The model's state as the export writes it, its members' fields included.
-    public static func formal(_ model: Spec.Model) -> TLAValue {
-        let machine = try? machine(model)
-        return _LinkedFormal.record(machine.flatMap { try? $0.formalProjection(of: $0.snapshot) })
-    }
-
-    /// A turn's name: the member that takes it and the member's own turn number.
-    public static func name(_ turn: _OwnedTurn) -> String {
-        let member = Spec.members[turn.box].role + (turn.copy.map { "[\($0)]" } ?? "")
-        return "\(member).\(turn.inner.first.map { "\($0.box).\($0.turn)" } ?? String(turn.turn))"
+    /// A turn's name, as the export writes it: the role of the member that takes it, then the member's own name for
+    /// the turn, `own` (`_ownedTurnName`), and a copy's id.
+    public static func name(_ turn: _OwnedTurn, _ own: String) -> String {
+        Spec.members[turn.box].role + "_" + own + (turn.copy.map { "(\($0))" } ?? "")
     }
 }
 
@@ -153,6 +139,14 @@ public func _failInPlaceStep(_ error: any Error) -> Never {
     preconditionFailure("A step of the model failed: \(error)")
 }
 
+/// A turn of a holder's own process whose `@Step` uses a member, and which the own part's machine cannot take in place:
+/// that machine holds the step with an empty body, so the slow path would take a different step. The macro lets such a
+/// step through only when its turn runs in place.
+@_documentation(visibility: internal)
+public func _ownStepNotInPlace(_ turn: Int) -> Never {
+    preconditionFailure("The process turn \(turn) uses a member and does not run in place")
+}
+
 /// One turn of a model that holds owned members (`_LinkedModel._Turn`): its number, as the system machine numbers its
 /// inside steps in the state it was listed in, and the member box and member turn that take it, so the step finds its
 /// member without a lookup. In a dictionary of copies, `copy` is the number of the copy's id; a member whose turns
@@ -164,18 +158,22 @@ public struct _OwnedTurn: Hashable, Sendable, CustomStringConvertible {
     public let turn: Int
     public let copy: Int?
     public let inner: [_OwnedTurn]
+    /// The member's own turn, for a member that lists its turns through the one model protocol (a holder of links):
+    /// it takes the turn itself, so the turn reaches its linked members as messages.
+    public let member: _MemberTurn?
 
     @usableFromInline
-    init(number: Int, box: Int, turn: Int, copy: Int? = nil, inner: [_OwnedTurn] = []) {
+    init(number: Int, box: Int, turn: Int, copy: Int? = nil, inner: [_OwnedTurn] = [], member: _MemberTurn? = nil) {
         self.number = number
         self.box = box
         self.turn = turn
         self.copy = copy
         self.inner = inner
+        self.member = member
     }
 
     public static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.box == rhs.box && lhs.turn == rhs.turn && lhs.copy == rhs.copy && lhs.inner == rhs.inner
+        lhs.box == rhs.box && lhs.turn == rhs.turn && lhs.copy == rhs.copy && lhs.inner == rhs.inner && lhs.member == rhs.member
     }
 
     public func hash(into hasher: inout Hasher) {
@@ -183,20 +181,31 @@ public struct _OwnedTurn: Hashable, Sendable, CustomStringConvertible {
         hasher.combine(turn)
         hasher.combine(copy)
         hasher.combine(inner)
+        hasher.combine(member?.description)
     }
 
     public var description: String { String(number) }
 }
 
 /// Lists the turns of the member `model`, box `box` of its holder (`copy`: the id number of a copy), numbering them from
-/// `number` as the holder's system machine numbers its inside steps in this state. A member whose turns change from
-/// state to state lists its own (`SystemMemberMachine._ownedTurns`); any other has turns 1 through its count.
+/// `number` as the holder's system machine numbers its inside steps in this state. A member that holds owned members
+/// lists its own (`SystemMemberMachine._ownedTurns`), each the holder's turn's `inner`; any other has turns 1 through
+/// its count.
 @_documentation(visibility: internal)
 @inlinable
 public func _visitOwnedTurns<Machine: SystemMemberMachine, E: Error>(
     _: Machine.Type, _ model: Machine.SystemModel, box: Int, copy: Int?, number: inout Int,
     _ visit: (_OwnedTurn) throws(E) -> Void
 ) throws(E) {
+    if let turns = Machine._memberTurns(of: model) {
+        // The member's turns are its own; the turns of the boxes after it keep the system machine's numbers.
+        let start = number
+        for (offset, turn) in turns.enumerated() {
+            try visit(_OwnedTurn(number: start + offset, box: box, turn: offset + 1, copy: copy, member: turn))
+        }
+        number = start + Machine._systemInsideStepCount
+        return
+    }
     if let inner = Machine._ownedTurns(of: model) {
         for turn in inner {
             try visit(_OwnedTurn(number: number, box: box, turn: turn.number, copy: copy, inner: [turn]))
@@ -210,6 +219,16 @@ public func _visitOwnedTurns<Machine: SystemMemberMachine, E: Error>(
         try visit(_OwnedTurn(number: number, box: box, turn: turn, copy: copy))
         number += 1
     }
+}
+
+/// `turn`, one of a holder's turns that its member `Machine` takes, in the list of a holder whose turns are the same in
+/// every state (`_OwnedHolding.turns`): with the member's own turn as `inner` when the member holds owned members, as
+/// `_visitOwnedTurns` lists it, so that the holder names and takes the turn as the member does.
+@_documentation(visibility: internal)
+@inlinable
+public func _fixedOwnedTurn<Machine: SystemMemberMachine>(_: Machine.Type, _ turn: _OwnedTurn) -> _OwnedTurn {
+    guard let inner = Machine._fixedOwnedTurns, inner.indices.contains(turn.turn - 1) else { return turn }
+    return _OwnedTurn(number: turn.number, box: turn.box, turn: turn.turn, copy: turn.copy, inner: [inner[turn.turn - 1]])
 }
 
 /// Lists the turns of each copy in `copies`, box `box` of its holder, the copies in the order of their ids.
@@ -230,6 +249,7 @@ public func _visitOwnedCopyTurns<Machine: SystemMemberMachine, E: Error>(
 @inlinable
 public func _takeOwnedTurn<Machine: SystemMemberMachine>(_: Machine.Type, _ turn: _OwnedTurn,
                                                          on model: inout Machine.SystemModel) throws -> Bool? {
+    if let member = turn.member { return Machine._memberTake(member, on: &model) }
     if let inner = turn.inner.first { return Machine._ownedTake(inner, on: &model) }
     return try Machine._authoredTurn(turn.turn, on: &model)
 }
@@ -245,4 +265,128 @@ public func _takeOwnedCopyTurn<Machine: SystemMemberMachine>(
     let id = MemberID<Machine.SystemModel>(number: number)
     guard copies[id] != nil else { return false }
     return try _takeOwnedTurn(Machine.self, turn, on: &copies[id]!)
+}
+
+/// The state of the owned member `member`, as it tells its states apart (`_LinkedComposable._linkedKey`): read from
+/// its struct.
+@_documentation(visibility: internal)
+@inlinable
+public func _ownedKey<Member: _LinkedComposable>(_ member: Member) -> AnyHashable { member._linkedKey }
+
+/// The state of a dictionary of owned copies: each copy's (`_ownedKey`), by its id.
+@_documentation(visibility: internal)
+@inlinable
+public func _ownedKey<Member: _LinkedComposable>(_ copies: [MemberID<Member>: Member]) -> AnyHashable {
+    AnyHashable(Dictionary(uniqueKeysWithValues: copies.map { ($0.key.number, $0.value._linkedKey) }))
+}
+
+// swiftlint:disable unavailable_function
+/// An owned member the composer cannot read: its holder is never composed (`_LinkWiring.owned`). Generated holders
+/// call it, so it cannot be unavailable.
+@_documentation(visibility: internal)
+public func _ownedKey<Member>(_: Member) -> AnyHashable {
+    preconditionFailure("The composer never composes a member it cannot read.")
+}
+// swiftlint:enable unavailable_function
+
+/// The count of a step that says more than any mailbox holds: no bound is known.
+public let _unboundedSaid = Int(Int32.max)
+
+/// The most one call of the action written `action` says to the holder of the owned member `Member`
+/// (`_LinkedModel._mostSaid(byAction:)`): unbounded for a member that does not count it.
+@_documentation(visibility: internal)
+public func _ownedSaid<Member>(by _: Member.Type, action: String) -> Int {
+    (Member.self as? any _LinkedModel.Type)?._mostSaid(byAction: action) ?? _unboundedSaid
+}
+
+/// The most the turn `turn` of an owned member `Member` says to its holder: the member's own count of its turn
+/// (`_LinkedModel._sends(_:)`), unbounded for a member that is no `_LinkedModel`.
+@_documentation(visibility: internal)
+public func _ownedTurnSaid<Member>(_: Member.Type, _ turn: _OwnedTurn) -> Int {
+    guard let model = Member.self as? any _LinkedModel.Type else { return _unboundedSaid }
+    return _turnSaid(model, turn)
+}
+
+private func _turnSaid<Model: _LinkedModel>(_: Model.Type, _ turn: _OwnedTurn) -> Int {
+    // A holder of links takes its own turn (`member`); a member that holds owned members names its own turn (`inner`);
+    // any other numbers it.
+    if let member = turn.member { return _memberSends(member, of: Model.self)[0] }
+    if let inner = turn.inner.first as? Model._Turn { return Model._sends(inner)[0] }
+    if let number = turn.turn as? Model._Turn { return Model._sends(number)[0] }
+    return _unboundedSaid
+}
+
+/// Counts added, no count past unbounded.
+@_documentation(visibility: internal)
+public func _saidSum(_ counts: Int...) -> Int { Swift.min(counts.reduce(0) { Swift.min($0 + $1, _unboundedSaid) }, _unboundedSaid) }
+
+/// The largest of counts.
+@_documentation(visibility: internal)
+public func _saidLargest(_ counts: Int...) -> Int { counts.max() ?? 0 }
+
+/// Counts multiplied, no count past unbounded.
+@_documentation(visibility: internal)
+public func _saidTimes(_ left: Int, _ right: Int) -> Int {
+    let (product, overflow) = left.multipliedReportingOverflow(by: right)
+    return overflow ? _unboundedSaid : Swift.min(product, _unboundedSaid)
+}
+
+/// A system member's machine that takes its turns on the author's struct (`SwiftEmitter.heldSource`): the own part's
+/// machine of a model with owned members takes its process's turns through it.
+@_documentation(visibility: internal)
+public protocol _HeldMachine: _HeldFields {
+    /// Takes inside step `turn` on `model` in place. False, with `model` unchanged, when the step is not enabled or a
+    /// `#when` refuses.
+    static func _heldTake(_ turn: Int, on model: inout HeldModel) -> Bool
+}
+
+/// Takes the turn `turn` of the own part's machine `Own` on `model` through that machine, loaded from the struct and
+/// stored back (`_HeldMachine._heldTake`): true when it ran, false when it cannot run, nil when `Own` takes no turn
+/// on a struct of this type.
+@_documentation(visibility: internal)
+public func _takeHeldTurn<Own, Model>(_: Own.Type, _ turn: Int, on model: inout Model) -> Bool? {
+    guard let held = Own.self as? any _HeldMachine.Type else { return nil }
+    return _takeOpenedHeldTurn(held, turn, on: &model)
+}
+
+private func _takeOpenedHeldTurn<Held: _HeldMachine, Model>(_: Held.Type, _ turn: Int, on model: inout Model) -> Bool? {
+    guard var typed = model as? Held.HeldModel else { return nil }
+    guard Held._heldTake(turn, on: &typed) else { return false }
+    guard let back = typed as? Model else { return nil }
+    model = back
+    return true
+}
+
+/// The name the export gives an owned member's turn, without the member's role: the member's own name for it. A
+/// single model numbers its turns as the holder's machine does; a holder of owned members names the turn it listed
+/// (`_OwnedTurn.inner`).
+@_documentation(visibility: internal)
+@inlinable
+public func _ownedTurnName<Member: _LinkedComposable>(_: Member.Type, _ turn: _OwnedTurn) -> String
+where Member._Turn == Int {
+    Member._linkedName(turn.turn)
+}
+
+@_documentation(visibility: internal)
+@inlinable
+public func _ownedTurnName<Member: _LinkedComposable>(_: Member.Type, _ turn: _OwnedTurn) -> String
+where Member._Turn == _OwnedTurn {
+    Member._linkedName(turn.inner.first ?? turn)
+}
+
+/// A member that holds links: the holder takes the member's own turn (`_OwnedTurn.member`), named as the member names
+/// it.
+@_documentation(visibility: internal)
+@inlinable
+public func _ownedTurnName<Member: _LinkedComposable>(_: Member.Type, _ turn: _OwnedTurn) -> String {
+    guard let member = turn.member else { return String(turn.turn) }
+    return _memberTurnName(member, of: Member.self)
+}
+
+/// A member whose turns the holder lists by number alone.
+@_documentation(visibility: internal)
+@_disfavoredOverload
+@inlinable
+public func _ownedTurnName<Member>(_: Member.Type, _ turn: _OwnedTurn) -> String {
+    turn.inner.first.map { "\($0.box).\($0.turn)" } ?? String(turn.turn)
 }

@@ -41,6 +41,48 @@ struct AssertingMemberTests {
         }
     }
 
+    /// The check stops at `slots[2] = 1`, after the false assertion; the assertion was written out first, so the
+    /// output names it as the cause.
+    @Test func checkNamesTheAssertBeforeALaterTrap() async throws {
+        let result = try await #require(processExitsWith: .failure, observing: [\.standardErrorContent]) {
+            _ = try ReachabilityGraph.check(initialMachines: GuardedWrite.Machine.initialMachines(), maximumStates: 8)
+        }
+        let output = String(decoding: result.standardErrorContent, as: UTF8.self)
+        #expect(output.contains("SwiftTLA: assert failed at CompositionShapeTests/AssertingMemberFixtures.swift:"), "\(output)")
+        let named = try #require(output.range(of: "SwiftTLA: assert failed"))
+        let trapped = try #require(output.range(of: "Index out of range"))
+        #expect(named.lowerBound < trapped.lowerBound)
+    }
+
+    /// The failure the check reports for a false assert that no claim checks: where it is, in this file.
+    private func reportedAssert(_ check: () throws -> Void) throws -> String {
+        do {
+            try check()
+        } catch {
+            let text = "\(error)"
+            #expect(text.contains("assert failed at CompositionShapeTests/AssertingMemberFixtures.swift:"), "\(text)")
+            return text
+        }
+        Issue.record("The check passed")
+        return ""
+    }
+
+    /// A false assert in a plain action fails the check at its line, rather than stopping the checker.
+    @Test func actionAssertFailsTheCheck() throws {
+        let text = try reportedAssert {
+            _ = try ReachabilityGraph.check(initialMachines: AssertInAction.Machine.initialMachines(), maximumStates: 16)
+        }
+        #expect(text.contains("up"), "\(text)")
+    }
+
+    /// An app that sends the action past its false assert stops there, on the machine's own path too.
+    @Test func appStopsAtAFalseActionAssert() async {
+        await #expect(processExitsWith: .failure) {
+            var machine = try AssertInAction.Machine.makeMachine()
+            for _ in 0..<3 { _ = try? machine.send(.up) }
+        }
+    }
+
     /// The check reports the assertion at the state the third turn starts from, as it does for the member alone.
     @Test func checkReportsTheAssertion() async {
         await #expect(processExitsWith: .success) {

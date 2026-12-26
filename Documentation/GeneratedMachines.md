@@ -86,8 +86,9 @@ Both record forms expose typed fields. Finite unions become generated enums
 containing exactly their declared values. These mappings apply recursively to
 nested values.
 
-Use `try machine.step(action)` to commit the only distinct successor of an
-invocation: one transition, nothing more. It returns `Void`. Read
+Use `try machine.step(action)` to take one transition, nothing more. When a
+`#oneOf` gives the step several outcomes, it takes one at random, as `send`
+does. It returns `Void`. Read
 `machine.state` after success and save any fields you need before stepping.
 `try machine.send(action)` accepts a public `@Action` input and then runs the
 machine until it is idle. Use `step(_:)` to commit a particular internal turn
@@ -105,7 +106,7 @@ order. The checker can retain both authored occurrences.
 | --- | --- |
 | Zero successors | Throws `GeneratedMachineError.noMatchingSuccessor(reason:)`, with the reason the `#when` that said no gave (its condition, `count < 2 does not hold`, when it has no reason of its own), or what else stopped the step. When the runs of a `#oneOf` were refused for different reasons, each distinct reason appears once, sorted and joined by `; `. |
 | One distinct successor | Commits that complete snapshot. |
-| Several distinct successors | Throws `GeneratedMachineError.ambiguousAction`. |
+| Several distinct successors | Commits one, picked at random as `randomElement()` picks a `#oneOf` value. The checker's own steps throw `GeneratedMachineError.ambiguousAction` instead. |
 | An overflow, a missing dictionary key or a failed `precondition` | Stops the program with the ordinary Swift trap. |
 
 A throw preserves the starting snapshot. `isEnabled(_:)` on a generated machine
@@ -182,7 +183,7 @@ func runDirectAction() throws {
 ```
 
 Use `isEnabled(_:)` to inspect available transitions. Handle errors from
-`step(_:)`, including ambiguity and changes since the last enabledness check.
+`step(_:)`, such as changes since the last enabledness check.
 
 ### Work through a step
 
@@ -334,8 +335,9 @@ a payment was approved, is an input the app sends. For a run a test can
 repeat, pass a seeded generator, as for Swift's `randomElement(using:)`:
 `try machine.send(.drive, using: &generator)`. A `MachineActor` takes one too:
 `MachineActor(machine: machine, using: generator) { output, state, inbox in … }`.
-`step(_:)` stays the check's single step and still throws
-`GeneratedMachineError.ambiguousAction` when it has several outcomes.
+`step(_:)` and `runToCompletion(maximumSteps:)` pick the same way, and
+`step(_:using:)` takes a generator too. The checker's own runs never pick, so
+a check gives the same report every time.
 
 The bound is `SystemScheduling.maximumInsideSteps()`. A process that loops
 forever, such as the clock's `while true { try await tick() }`, never becomes
@@ -453,7 +455,7 @@ same methods as `send(_:)`. [Getting started](GettingStarted.md#check-a-model-in
 | Generated `State` | Holds declared model variables as Swift values. |
 | Generated `Action` | Represents declared actions and their typed parameters. |
 | Generated `state` | Reads the complete current generated state. |
-| Generated `step(_:)` | Takes one transition: one typed action, or throws. |
+| Generated `step(_:)` | Takes one transition: one typed action, or throws. A `#oneOf` with several values takes one at random. |
 | Generated `send(_:)` | Takes one input, then runs the machine's inside steps until it is idle, and returns the outputs. |
 | Generated `connect(_:)` | Connects a handler `{ output, state in … }` and returns a `MachineSession`. |
 | Generated `isEnabled(_:)` | Tests whether one typed action is currently permitted. |

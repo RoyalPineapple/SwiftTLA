@@ -46,6 +46,29 @@ struct ServiceCallTests {
         #expect(model.paid == approving && model.declined == !approving && !model.paying)
     }
 
+    @Test("A model that awaits a service runs on its struct: the turn waits for the answer, then uses it up")
+    func awaitingModelRunsOnItsStruct() throws {
+        let services = ServiceCalls()
+        var machine = try ServiceLock.Machine.makeMachine()
+        var committed = 0
+        func run(_ input: ServiceLock.Machine.Action?) throws -> Bool {
+            try ServiceCalls.$current.withValue(services) {
+                try machine._liveRunOnModel(input, everyStep: false, guarded: true, committed: &committed) { _, _ in }
+            }
+        }
+        #expect(try run(.unlock))
+        let questions = services.takeQuestions()
+        #expect(questions.count == 1 && committed == 2, "\(committed)")
+        let site = try #require(questions.first?.site)
+        #expect(try !machine._systemModel().locked)
+        services.give((), at: site)
+        #expect(try run(nil))
+        #expect(try machine._systemModel().locked)
+        // The answer was used up: the next unlock asks again.
+        #expect(try run(.unlock))
+        #expect(services.takeQuestions().map(\.site) == [site])
+    }
+
     struct InstantTimer: ServiceLock.Services {
         func wait(seconds: Int) async {}
     }

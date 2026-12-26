@@ -114,7 +114,7 @@ struct AuthoredBranchWitnessTests {
                         precondition(selected[0].state == selected[1].state && selected[0].state.value == 1)
                         precondition(selected[0].snapshot != selected[1].snapshot)
                         do {
-                            try sent.step(.advance)
+                            try sent._step(.advance)
                             fatalError("Different hidden control states must be ambiguous")
                         } catch GeneratedMachineError.ambiguousAction {}
                         precondition(sent.snapshot == start.snapshot)

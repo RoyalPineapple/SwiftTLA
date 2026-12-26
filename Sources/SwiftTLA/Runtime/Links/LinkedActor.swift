@@ -7,6 +7,9 @@ public enum LinkStop: Error, Equatable, Sendable {
     case stillRunning(model: String)
     /// A step sent to a copy whose inbox had no room (`LinkCopyPut.noRoom`).
     case noRoomForCopy(model: String)
+    /// A step of the model could say more messages than SwiftTLA can count (`LinkSlots.uncountable`): its owned
+    /// members' outputs answer each other through a chain. The check reports the same step as undecided.
+    case uncountableSends(model: String)
 }
 
 /// What every actor of one running system shares: how many runs are in flight (for `settle`), the steps taken since
@@ -98,6 +101,8 @@ public final class LinkSystem: Sendable {
 /// mutating call on a struct the actor holds (`LinkedCore.pass`): a step is the author's method on the model in place.
 public final actor LinkedActor<Model: _LinkedModel> {
     @usableFromInline var core: LinkedCore<Model>
+    /// A step that makes a choice picks at random, as in any application's run (`_pickInPlace`).
+    @usableFromInline let picker = _applicationPicker()
     /// The model now.
     public var model: Model { core.model }
     /// What mailboxes and other actors wake this one by.
@@ -146,7 +151,7 @@ public final actor LinkedActor<Model: _LinkedModel> {
     @inlinable func drain() async {
         while true {
             let seen = waker.pending.load()
-            core.pass()
+            _picking(with: picker) { core.pass() }
             var index = 0
             while index < core.woken.list.count {
                 let next = core.woken.list[index]
@@ -162,7 +167,7 @@ public final actor LinkedActor<Model: _LinkedModel> {
     /// went to sleep.
     @inlinable func once() async -> Bool {
         let seen = waker.pending.load()
-        core.pass()
+        _picking(with: picker) { core.pass() }
         // The pass is over, so the actor may suspend: hand off to each actor it woke, in the order first woken.
         var index = 0
         while index < core.woken.list.count {
@@ -361,9 +366,10 @@ public final actor LinkedActor<Model: _LinkedModel> {
     /// Runs step `step` (from 1) if it can run. True: it ran.
     @inlinable mutating func run<Observing: LinkObserving>(_ step: Int, _: Observing.Type) -> Bool {
         if step <= turns.count { return runTurn(turns[step - 1], index: step - 1, Observing.self) }
-        // A model that waits for idle takes a turn instead while one can run: the run does less than the check allows.
-        if Model._inputsWaitForIdle {
-            for index in turns.indices where runTurn(turns[index], index: index, Observing.self) { return true }
+        // A turn that holds back the model's actions runs first while it can, before any delivery: the run does less
+        // than the check allows.
+        for index in turns.indices where Model._holdsActions(turns[index]) {
+            if runTurn(turns[index], index: index, Observing.self) { return true }
         }
         let delivery = step - 1 - turns.count
         if delivery < inboxes.count { return deliver(from: inboxes[delivery], Observing.self) }
@@ -387,7 +393,7 @@ public final actor LinkedActor<Model: _LinkedModel> {
         }
         return system.publishing.withLock { published in
             guard hasRoom(most, popping: nil) else { return false }
-            guard model._take(turn) else { return false }
+            guard copies.isEmpty ? model._take(turn) : roomed({ $0._take(turn) }) == true else { return false }
             published &+= 1
             var puts: Puts = []
             let number = Observing.observed ? system.numbering.add(1) &+ 1 : 0
@@ -423,7 +429,12 @@ public final actor LinkedActor<Model: _LinkedModel> {
         }
         let taken = system.publishing.withLock { published -> Bool? in
             guard hasRoom(most, popping: inbox.id) else { return false }
-            guard model._apply(message) else { return nil }
+            if copies.isEmpty {
+                guard model._apply(message) else { return nil }
+            } else {
+                guard let applied = roomed({ $0._apply(message) }) else { return false }
+                guard applied else { return nil }
+            }
             published &+= 1
             var puts: Puts = []
             let number = Observing.observed ? system.numbering.add(1) &+ 1 : 0
@@ -520,6 +531,14 @@ public final actor LinkedActor<Model: _LinkedModel> {
         for link in copies { link.start(model, &woken) }
     }
 
+    /// Runs a step of a holder of copies, where a send to a copy reads room in its inbox (`LinkCopyRoom`). Nil: a send
+    /// found no room, so the step waits.
+    @usableFromInline mutating func roomed(_ step: (inout Model) -> Bool) -> Bool? {
+        let room = LinkCopyRoom(copies.map(\.room), holder: waker)
+        let taken = LinkCopyRoom.$current.withValue(room) { step(&model) }
+        return taken || !room.waited.withLock({ $0 }) ? taken : nil
+    }
+
     /// Whether every link has room for the most the step may send there, counting what it may send on earlier links
     /// into the same mailbox. The caller holds the publishing lock until the step has published. `popping`: the step
     /// is a delivery from this mailbox, whose front message leaves before the step sends (the check counts the queue
@@ -528,7 +547,11 @@ public final actor LinkedActor<Model: _LinkedModel> {
         for port in ports.indices where most[port] > 0 {
             var before = 0
             for same in earlier[port] { before += most[same] }
-            if !ports[port].hasRoom(most[port], before, waker, ports[port].mailbox == popped) { return false }
+            if !ports[port].hasRoom(most[port], before, waker, ports[port].mailbox == popped) {
+                // No mailbox has room for a count SwiftTLA couldn't work out: stop by name rather than wait forever.
+                if most[port] >= LinkSlots.uncountable { system.stop(.uncountableSends(model: name)) }
+                return false
+            }
         }
         return true
     }

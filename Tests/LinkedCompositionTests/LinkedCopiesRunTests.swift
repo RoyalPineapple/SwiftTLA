@@ -101,7 +101,9 @@ struct LinkedCopiesRunTests {
             for state in reached {
                 if let popped, popped >= state.queues.count || state.queues[popped].first?.input != taken { continue }
                 var refused: [Int] = []
-                for (_, to) in composition.successors(of: state, refused: &refused) {
+                var uncountable: [String] = []
+                var failed: [(step: String, reason: NativeMachineEvaluationError)] = []
+                for (_, to) in composition.successors(of: state, refused: &refused, uncountable: &uncountable, failed: &failed) {
                     // The member's own step: every other member's value stays (a holder's step starts and removes copies).
                     let others = to.values.indices.filter { $0 != member && $0 < state.values.count }
                     guard member == 0 || others.allSatisfy({ to.values[$0] == state.values[$0] }) else { continue }

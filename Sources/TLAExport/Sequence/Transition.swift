@@ -117,7 +117,11 @@ struct Sequencer {
             // refuses the step or a different choice can complete it.
             var assertions = after.assertions.mapValues { reached(test.defined, reached(test.tla, $0)) }
             if translate.reportingFailures { assertions[site] = reached(test.defined, test.tla) }
-            return Step(transition: path.guarded(Defined.all([test.defined, test.tla]), after.transition),
+            // Swift stops at a false assert, so the step never completes past it: the action has no successor
+            // there, and the invariant reports it at the state before.
+            let stops: Transition = path.checksEachChoice
+                ? path.guarded(Defined.all([test.defined, test.tla]), after.transition) : .guarded(test.tla, after.transition)
+            return Step(transition: stops,
                 defined: Defined.all([here(test.defined), test.tla, Defined.when(test.tla, after.defined)]), assertions: assertions)
         case .assign(let field, let value, _):
             var next = scope

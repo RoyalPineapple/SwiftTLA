@@ -68,8 +68,6 @@ package struct StructModelSyntax {
     let derived: [(name: TokenSyntax, body: CodeBlockItemListSyntax)]
     /// The model's processes in reading order.
     let processes: [ProcessMethod]
-    /// The copies of the processes' asserting steps that the machine asks before it runs the author's.
-    let assertionMethods: [FunctionDeclSyntax]
     /// The model's one process, when it has exactly one. Its claims read `position` itself.
     var soleProcess: ProcessMethod? { processes.count == 1 ? processes.first : nil }
     let checkedModel: SwiftTLACheckedModel.Model?
@@ -517,7 +515,7 @@ package struct StructModelSyntax {
         let identity = processes.isEmpty ? nil
             : GeneratedSwiftDigest.hash(type: model.name.text, declaration: model, members: [], dependencies: [:])
         return Self(model: model, state: state, settings: configuration, constants: constants,
-            derived: derived, processes: processes, assertionMethods: processes.isEmpty ? [] : checked.assertionMethods,
+            derived: derived, processes: processes,
             checkedModel: checked.model, turnIdentity: identity,
             procedures: procedures, effectDeclaration: effects?.name, holdsMembers: header.isSystem,
             actions: actions, actionCases: actionCases(for: actions), properties: properties,
@@ -669,7 +667,6 @@ package struct StructModelSyntax {
         if processes.count > 1 { source += positionsDeclaration }
         return Parser.parse(source: source).statements.compactMap { $0.item.as(DeclSyntax.self) }
             + (try processes.flatMap { try $0.executableImplicitMethods() }.map(DeclSyntax.init))
-            + assertionMethods.map(DeclSyntax.init)
     }
 
     /// With several processes, `position` reads where each one stands: `position.coordinator` for a process,

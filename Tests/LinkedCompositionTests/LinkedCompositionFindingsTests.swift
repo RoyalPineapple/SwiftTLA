@@ -48,6 +48,20 @@ struct LinkedCompositionFindingsTests {
         #expect(!graph.edges.contains { $0.step == "sink_receive" })
     }
 
+    @Test func aFalseAssertInAMemberIsAFindingAtItsLine() {
+        var composition = LinkedComposition(Feeder(), inputs: [], ports: [.to(.inbox(of: 1)) { LinkedMessage(to: 1, $0) }])
+        composition.link(Sink(accepts: true, most: 2), role: "sink", heldBy: 0, capacity: 3, outputsHandler: "sinkSaid",
+                         ports: [])
+        let graph = composition.explore()
+        // The third message the sink takes fails its assert: that delivery is a finding, and no state has it taken.
+        #expect(!graph.failedAsserts.isEmpty)
+        #expect(graph.failedAsserts.allSatisfy { $0.step == "sink_receive" })
+        #expect(graph.failedAsserts.allSatisfy {
+            "\($0.reason)".hasPrefix("assert failed at LinkedCompositionTests/LinkedCompositionFindingsTests.swift:")
+        })
+        #expect(!graph.states.contains { ($0.values[1].base as? Sink)?.got == 3 })
+    }
+
     @Test func aDeliveryDoesNotCountTheMessageItTakes() {
         // The echo's inbox holds one; each delivery takes it and sends one back to the same inbox.
         var composition = LinkedComposition(Starter(), inputs: [], ports: [.to(.inbox(of: 1)) { LinkedMessage(to: 1, $0) }])
@@ -163,6 +177,8 @@ struct Sink: _LinkedModel, Hashable, TLAValueConvertible {
         var tlaValue: TLAValue { message("m") }
     }
     let accepts: Bool
+    /// The most messages it can take: it asserts that it took no more.
+    var most = Int.max
     var got = 0
     var _said: [Never] = []
 
@@ -175,6 +191,7 @@ struct Sink: _LinkedModel, Hashable, TLAValueConvertible {
     mutating func _apply(_ input: Input) -> Bool {
         guard accepts else { return false }
         got += 1
+        if got > most { _authoredAssertionFailed("took too many", file: #fileID, line: #line, column: #column) }
         return true
     }
     var tlaValue: TLAValue { .record(["got": .int(got)]) }

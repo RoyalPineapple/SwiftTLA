@@ -188,8 +188,9 @@ to find the broken result and refused message in the mutated services.
   candidate when their subsystem changes. `pinnedTLCIsInstalled` and
   `FINITE_GRAPH_TOOL_ROOT` identify the tool-conditional tests. A manual run of
   ci.yml with `tlc_backed_tests` runs every one of them: its `tlc-backed` leg
-  runs SwiftTLATests and SwiftTLAGateTests with the pinned TLC installed. The
-  suites below give the selection by responsibility.
+  runs SwiftTLATests and SwiftTLAGateTests with the pinned TLC installed.
+  After the parallel tests it runs LinkedRunTests and the four scheduling model
+  comparisons separately, one case at a time, from the same build.
   - Wide arithmetic and process scheduling: `WideIntegerArithmeticTests` compares its graph with pinned TLC.
     Overflow itself is a Swift trap now and has no probe. `SystemSchedulingModelTests` checks the exported scheduling
     model with pinned TLC.
