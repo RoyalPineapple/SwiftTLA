@@ -59,7 +59,7 @@ struct CounterexampleReplayProbe: StateMachine {
         switch (snapshot, context.level) {
         case (.root, 1):
             guard try candidate(.fork, .side) else { return true }
-            if mode == .constrained && context.registers != 1 { throw Failure.unexpectedEvaluation }
+            if mode == .constrained && context.registers != 0 { throw Failure.unexpectedEvaluation }
             if mode == .failingRow { throw Failure.rowFailure }
             _ = try candidate(.fork, .witness)
             return true

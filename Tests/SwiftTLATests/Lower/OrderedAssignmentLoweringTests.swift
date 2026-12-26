@@ -88,7 +88,9 @@ struct OrderedAssignmentLoweringTests {
     func productModelsAgreeWithWitness(_ path: String, _ name: String) throws {
         let root = packageRoot()
         let source = try String(contentsOf: root.appendingPathComponent(path), encoding: .utf8)
-        try OrderedIntSourceWitness.verify(source: source, declarationNamed: name)
+        // Use the same shared declarations as the built-in plugin for engine models.
+        let linked = path.hasPrefix("Sources/EngineModels/") ? engineLinkedDeclarations : standardLinkedDeclarations
+        try OrderedIntSourceWitness.verify(source: source, declarationNamed: name, linked: linked)
     }
 
     @Test("The struct witness rejects changed initializers, ordered writes and one-based operands")

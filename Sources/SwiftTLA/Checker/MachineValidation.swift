@@ -116,10 +116,7 @@ package struct ExplorationPrefix<Machine: StateMachine> {
         self.maximumStates = maximumStates
         freeze = try globalFreeze.map { try FreezeTraversal($0) }
         let registers = try initial.initialCheckingRegisters()
-        let sharesRegisters = Machine.hasActionConstraint && Machine.CheckingRegisters.self != Void.self
-        context = CheckingContext(registers: registers, observations: nil,
-                                  arrivalRegisters: sharesRegisters ? ArrivalCheckingRegisters(registers) : nil)
-        context.sharesRegisters = sharesRegisters
+        context = CheckingContext(registers: registers, observations: nil)
         let comparison = NativeStateComparison.effective(generatedIdentity: Machine.self is any GeneratedModelMachine.Type, requested: nil)
         seen = SeenIdentities(compareValues: comparison == .exact)
         engine = try CheckerRun(configuration: .init(budget: maximumStates, goals: 0, invariants: 0,
@@ -180,12 +177,15 @@ package struct ExplorationPrefix<Machine: StateMachine> {
             waiting[state.number - 1] = nil
             if context.currentLevel != engine.level { try context.advanceLevel() }
             var row: [Move] = []
-            var constraints = context
             _ = try machine.visitValidationOutcomes(checking: &context, { action, next in
-                let permitted = try !Machine.hasActionConstraint || machine.satisfiesActionConstraint(to: next, checking: &constraints)
-                row.append((action, next, permitted))
+                row.append((action, next, true))
                 return true
             }, onEvaluationFailure: { action, reason in throw MachineActionEvaluationFailure(action: action, reason: reason) })
+            if Machine.hasActionConstraint {
+                for index in row.indices {
+                    row[index].permitted = try machine.satisfiesActionConstraint(to: row[index].machine, checking: &context)
+                }
+            }
             if freeze != nil {
                 guard context.currentLevel < Int.max else { throw ExplorationError.levelOverflow }
                 let level = context.currentLevel + 1
@@ -758,11 +758,8 @@ public enum MachineValidator {
         typealias Request = Checker.Machine.Output
         var next: Request?
         let initialRegisters = try first.initialCheckingRegisters()
-        let sharesRegisters = Machine.hasActionConstraint && Machine.CheckingRegisters.self != Void.self
-        let arrivalRegisters = Machine._recordsArrivalCheckingRegisters || sharesRegisters
-            ? ArrivalCheckingRegisters(initialRegisters) : nil
+        let arrivalRegisters = Machine._recordsArrivalCheckingRegisters ? ArrivalCheckingRegisters(initialRegisters) : nil
         var context = CheckingContext(registers: initialRegisters, observations: observations, arrivalRegisters: arrivalRegisters)
-        context.sharesRegisters = sharesRegisters
         context._linkedReplyRecorder = capture?.recordReply
         context.linkedStepRecorder = capture?.recordSystemStep
 
@@ -1025,7 +1022,6 @@ public enum MachineValidator {
             var branchBatches: [[NativeBranchYield]] = []
             var delivered = 0
             var stoppedVisitor = false
-            var constraints = context
             func inspect(_ action: Machine.Action, _ successor: Machine) throws -> Bool {
                 capture?.record(action, successor)
                 let processingStartedAt = processingTime.start()
@@ -1034,7 +1030,7 @@ public enum MachineValidator {
                 var permitted = true
                 if Machine.hasActionConstraint {
                     let started = actionConstraintTime.start()
-                    permitted = try machine.satisfiesActionConstraint(to: successor, checking: &constraints)
+                    permitted = try machine.satisfiesActionConstraint(to: successor, checking: &context)
                     actionConstraintTime.finish(started)
                 }
                 let position = edgeCount
@@ -1099,12 +1095,33 @@ public enum MachineValidator {
                 }
                 return found
             }
+            // A constrained step finishes generation before admission reads its registers or can stop
+            // on a budget or finding. Keep the ordered outcomes, including failures and coalesced yields.
             let hasSuccessor: Bool
-            do {
+            if Machine.hasActionConstraint {
+                var row: [(Machine.Action, Result<Machine, NativeMachineEvaluationError>)] = []
                 hasSuccessor = try visitOutcomes({ action, successor in
-                    do { return try inspect(action, successor) } catch { throw ValidationVisitorFailure(action: action, reason: error) }
-                }, onEvaluationFailure: evaluationFailure)
-            } catch let failure as ValidationVisitorFailure<Machine.Action> { throw failure.reason }
+                    row.append((action, .success(successor)))
+                    return true
+                }, onEvaluationFailure: { action, reason in
+                    row.append((action, .failure(reason)))
+                    return !stopsOnEvaluationFailure
+                })
+                for (action, outcome) in row {
+                    let proceed: Bool
+                    switch outcome {
+                    case .success(let successor): proceed = try inspect(action, successor)
+                    case .failure(let reason): proceed = try evaluationFailure(action, reason)
+                    }
+                    if !proceed { break }
+                }
+            } else {
+                do {
+                    hasSuccessor = try visitOutcomes({ action, successor in
+                        do { return try inspect(action, successor) } catch { throw ValidationVisitorFailure(action: action, reason: error) }
+                    }, onEvaluationFailure: evaluationFailure)
+                } catch let failure as ValidationVisitorFailure<Machine.Action> { throw failure.reason }
+            }
             capture?.end()
             branchEvidence?.record(branchBatches, for: inspectedDestinations, delivered: delivered, stoppedEarly: stoppedVisitor)
             guard next == nil else { return }

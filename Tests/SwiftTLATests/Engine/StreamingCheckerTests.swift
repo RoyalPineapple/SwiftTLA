@@ -96,6 +96,33 @@ struct StreamingCheckerTests {
         #expect(reached == [.finished(outcome: .reachability)])
     }
 
+    @Test("The checker replays a violation before asking for the next temporal claim")
+    func temporalClaimOrder() throws {
+        var checker = try Checker.Machine.makeMachine(configuration: .init(
+            budget: 3, goals: 1, invariants: 1, usesView: false, frozenFields: 0, shorterStops: false,
+            stopOnViolation: false, stopOnReachability: false, retainGraph: true, temporalClaims: 2))
+        _ = try checker.send(.start)
+        try admitStart(&checker)
+        _ = try checker.send(.initialsDone)
+        let questions = try checker.send(.expanded(stoppedWithMoves: false, stoppedWithout: false))
+        #expect(questions.last == .temporalClaim(number: ClaimID(number: 1)))
+        let asking = try checker._liveState
+        #expect(asking.temporalOrder && asking.pendingClaim == 1)
+        let trace = Trace(path: [1], loop: [1], edges: [0])
+        let first = try checker.send(.judged(status: .violated, trace: trace))
+        #expect(first == [.temporalVerdict(claim: ClaimID(number: 1), status: .violated, trace: trace),
+                          .temporalClaim(number: ClaimID(number: 2))])
+        let next = try checker._liveState
+        #expect(next.temporalOrder && next.pendingClaim == 2 && next.temporalBroken == 0)
+        let empty = Trace(path: [], loop: [], edges: [])
+        let last = try checker.send(.judged(status: .satisfied, trace: empty))
+        #expect(last.first == .temporalVerdict(claim: ClaimID(number: 2), status: .satisfied, trace: empty))
+        guard case .verdict(.broken(let witness), _) = last.last else { Issue.record("Lost the first violation"); return }
+        #expect(witness == trace)
+        let done = try checker._liveState
+        #expect(done.temporalOrder && done.pendingClaim == 0 && done.temporalBroken == 0)
+    }
+
     @Test("Only a full graph check asks for findings and replay")
     func graphPolicy() throws {
         for graph in [false, true] {

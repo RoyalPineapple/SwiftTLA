@@ -125,14 +125,15 @@ struct OrderedValidationVisitorTests {
         #expect(!replies.stutters)
     }
 
-    @Test("An action-constrained invariant violation stops the generator before the next alternative")
-    func stopsAtFirstSuccess() throws {
+    @Test("Constrained generation reaches the first failure, but admission stops on the earlier violation")
+    func preservesEarlierViolation() throws {
         let root = start()
         let summary = try MachineValidator.run(initialMachines: [root], maximumStates: 3,
             checking: .init(properties: [.allowed], checkDeadlock: false), stopOnViolation: true) { _ in }
         #expect(summary.completion == .decisiveViolation)
         #expect(summary.firstEvaluationFailure == nil)
-        #expect(root.attempts.withLock { $0 } == [1])
+        #expect(root.attempts.withLock { $0 } == [1, 2])
+        #expect(root.expansions.withLock { $0 } == [0])
     }
 
     @Test("A partially failed initializer still expands each successful start once and keeps the first reason")
