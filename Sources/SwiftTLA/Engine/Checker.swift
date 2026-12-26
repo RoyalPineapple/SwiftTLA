@@ -4414,8 +4414,7 @@ struct Checker {
 
     @_documentation(visibility: internal)
     public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
-        SwiftTLA._LinkedFairness.all([[], SwiftTLA._LinkedFairness.ownPartTakes,
-                                      SwiftTLA._ownedMemberFairness(\Self.`explore`, box: 1, named: "explore"),
+        SwiftTLA._LinkedFairness.all([[], SwiftTLA._ownedMemberFairness(\Self.`explore`, box: 1, named: "explore"),
                 SwiftTLA._ownedMemberFairness(\Self.`paths`, box: 2, named: "paths"),
                 SwiftTLA._ownedMemberFairness(\Self.`replay`, box: 3, named: "replay"),
                 SwiftTLA._ownedMemberFairness(\Self.`temporal`, box: 4, named: "temporal")])
@@ -4865,7 +4864,7 @@ struct Checker {
         #else
         let _build = "release"
         #endif
-        return ("4891b697f1c695f491feaeae6052d937cccacbe94d0e65be043dc2d722b3e6f8", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalCheck.self])
+        return ("212adc232755923c20c1655bc58c83a568aacc0e784786568eb7802bd582c5f0", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalCheck.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -1764,8 +1764,7 @@ struct FairGroupSearch {
                             } else {
                                 false
                             }
-                        })], SwiftTLA._LinkedFairness.ownPartTakes,
-                                      SwiftTLA._ownedMemberFairness(\Self.`splitter`, box: 1, named: "splitter"),
+                        })], SwiftTLA._ownedMemberFairness(\Self.`splitter`, box: 1, named: "splitter"),
                 SwiftTLA._ownedMemberFairness(\Self.`judge`, box: 2, named: "judge")])
     }
 
@@ -1996,7 +1995,7 @@ struct FairGroupSearch {
         #else
         let _build = "release"
         #endif
-        return ("69d95ce81c328aaa4730bef2b230f5b7d30cf5f725d0d3353512a428539c4622", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("cdf5c9d8d67b34f51b6934d4a688e9d1cdbd2d3e2cfd748a7f564008cfc24870", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

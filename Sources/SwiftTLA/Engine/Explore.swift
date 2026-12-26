@@ -3515,8 +3515,7 @@ struct Explore {
 
     @_documentation(visibility: internal)
     public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
-        SwiftTLA._LinkedFairness.all([[], SwiftTLA._LinkedFairness.ownPartTakes,
-                                      SwiftTLA._ownedMemberFairness(\Self.`exploration`, box: 1, named: "exploration"),
+        SwiftTLA._LinkedFairness.all([[], SwiftTLA._ownedMemberFairness(\Self.`exploration`, box: 1, named: "exploration"),
                 SwiftTLA._ownedMemberFairness(\Self.`arrival`, box: 2, named: "arrival")])
     }
 
@@ -3881,7 +3880,7 @@ struct Explore {
         #else
         let _build = "release"
         #endif
-        return ("e325dfdae3b0f5e4af69774f4f45f42b58576d951af625acce5afc6428537b7e", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
+        return ("b75fdc80434468550bf665910c7a07af9c2f3a5f2a75e0273bf47df7981344a8", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -67,12 +67,9 @@ struct AuthorModelCheckTests {
         .init("WO_O1_PNN", { WO_O1_PNN() }, inputs: [.ring]),
     ]
 
-    /// Shapes with a model whose fairness marks are not written yet: a holder of owned members with a process of its
-    /// own (`WO_`, and the `PON` members), or an owned member that holds owned members of its own (`T_O1_NON`).
-    /// NEEDS: those marks.
-    static let fairnessUnread: Set<String> = [
-        "T_L1_PON", "WL_L1_PON", "T_O1_NON", "WO_O1_NNN", "WO_O1_NON", "WO_O1_PNN",
-    ]
+    /// Shapes with an owned member that holds owned members of its own: their fairness marks are not written yet, so
+    /// every temporal claim stays undecided. NEEDS: nested owned members' marks.
+    static let fairnessUnread: Set<String> = ["T_O1_NON", "WO_O1_NNN", "WO_O1_NON", "WO_O1_PNN"]
 
     /// Linked shapes with a member the composer can't read yet (`_LinkWiring.unread`): it awaits, or it both says and sends.
     /// NEEDS: `_LinkedComposable` on those members (links thread). A shape that starts composing fails here, so it

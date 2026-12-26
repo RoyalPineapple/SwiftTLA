@@ -3616,8 +3616,7 @@ struct TemporalCheck {
                             } else {
                                 false
                             }
-                        })], SwiftTLA._LinkedFairness.ownPartTakes,
-                                      SwiftTLA._ownedMemberFairness(\Self.`loops`, box: 1, named: "loops"),
+                        })], SwiftTLA._ownedMemberFairness(\Self.`loops`, box: 1, named: "loops"),
                 SwiftTLA._ownedMemberFairness(\Self.`paths`, box: 2, named: "paths")])
     }
 
@@ -3935,7 +3934,7 @@ struct TemporalCheck {
         #else
         let _build = "release"
         #endif
-        return ("c9e230c62fa85862d879651e118507cd798af957f93804c25ded5e945e02791d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairLoopSearch.self, PathSearch.self])
+        return ("71af6b83c5f0d84d8b54b744d25cb4bab28e249da270b92bdd29c0d04bd6d5a4", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairLoopSearch.self, PathSearch.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

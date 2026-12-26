@@ -30,9 +30,11 @@ extension SwiftBackend {
 
     /// The conditions `linkedFairness` lists, each a `_LinkedFairness` expression; nil for a model whose marks the
     /// composer can't read yet. `turns` are the actions of the model's turns in turn order, when the model numbers them
-    /// otherwise than its processes' steps in order.
+    /// otherwise than its processes' steps in order; `turnIs` tests `_turn` against a list of turn numbers, for a model
+    /// whose `_Turn` is not the number itself.
     static func fairnessConditions(
-        of formal: Model, processes: [Model.Process], turns: [Int]? = nil, inputs: [String: String]
+        of formal: Model, processes: [Model.Process], turns: [Int]? = nil, inputs: [String: String],
+        turnIs: (String) -> String = { "[\($0)].contains(_turn)" }
     ) -> [String]? {
         let turns = turns ?? processes.flatMap(\.steps)
         func marks(_ steps: [Int]) -> Set<Model.Fairness> { Set(steps.map { formal.actions[$0].fairness }) }
@@ -47,7 +49,7 @@ extension SwiftBackend {
         for process in processes {
             guard let mark = marks(process.steps).first, mark != .none else { continue }
             let numbers = process.steps.map { step in String(turns.firstIndex(of: step)! + 1) }
-            let covers = "if case .turn(let _turn) = $0 { [\(numbers.joined(separator: ", "))].contains(_turn) } else { false }"
+            let covers = "if case .turn(let _turn) = $0 { \(turnIs(numbers.joined(separator: ", "))) } else { false }"
             conditions.append(".init(\(label(process.name.tla, process.name.unescapedSwift)), strong: \(mark == .strong), "
                 + "covers: { \(covers) })")
         }

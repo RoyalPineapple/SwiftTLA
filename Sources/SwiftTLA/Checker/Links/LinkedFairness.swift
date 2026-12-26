@@ -125,19 +125,6 @@ extension _LinkedFairness {
     }
 }
 
-extension _LinkedFairness where Model._Turn == _OwnedTurn {
-    /// Each turn of a holder's own part, box 0 of its turns: with no process of its own, its turns take what its
-    /// members say, and the TLA+ export promises each such take weak fairness, one condition each.
-    @_documentation(visibility: internal)
-    public static var ownPartTakes: [Self]? {
-        [Self("takes", strong: false, covers: { step in
-            if case .turn(let turn) = step { turn.box == 0 } else { false }
-        }, each: { step in
-            if case .turn(let turn) = step { "takes \(turn.turn)" } else { "" }
-        })]
-    }
-}
-
 /// The conditions an `@Owned` member's turns fall under, in box `box` of its holder's turns, as the member marks its
 /// processes. Inside its holder a member's own `@Fair` and its actions' marks promise nothing, as in the TLA+ export:
 /// its actions run only inside its holder's steps. Nil: the member's marks are not written.
