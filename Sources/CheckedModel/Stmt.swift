@@ -55,16 +55,19 @@ extension Stmt {
     /// The most messages `body` puts at each destination, over every way through it: statements in order add up, and
     /// an `if` counts its larger arm. A step waits until each destination has room for this many, and the generated
     /// `_sends` reports the same counts, so the check and the running actors agree on when a step may run.
-    package static func mostMessages(in body: [Stmt]) -> [MessageDestination: Int] {
+    /// With `throughCopies`, a write to one copy's queue in a dictionary of copies counts on that dictionary's queue,
+    /// as a send to a linked copy does.
+    package static func mostMessages(in body: [Stmt], throughCopies: Bool = false) -> [MessageDestination: Int] {
         var most: [MessageDestination: Int] = [:]
         for statement in body {
             switch statement {
             case .send(let requirement, _, _):
                 most[.requirement(requirement), default: 0] += 1
             case .assign(let field, let value, _):
-                most.merge(value.appends(to: field, at: []), uniquingKeysWith: +)
+                most.merge(value.appends(to: field, at: [], throughCopies: throughCopies), uniquingKeysWith: +)
             case .branch(_, let yes, let no, _):
-                most.merge(mostMessages(in: yes).merging(mostMessages(in: no), uniquingKeysWith: max), uniquingKeysWith: +)
+                most.merge(mostMessages(in: yes, throughCopies: throughCopies)
+                    .merging(mostMessages(in: no, throughCopies: throughCopies), uniquingKeysWith: max), uniquingKeysWith: +)
             case .when, .assertion, .pick, .request, .local:
                 break
             }
@@ -99,16 +102,22 @@ extension Expr {
     }
 
     /// The most messages this value, written to `field`, appends to each queue inside it at `path` and below.
-    fileprivate func appends(to field: FieldID, at path: [Int]) -> [MessageDestination: Int] {
+    fileprivate func appends(to field: FieldID, at path: [Int], throughCopies: Bool) -> [MessageDestination: Int] {
+        func inner(_ value: Expr, _ path: [Int]) -> [MessageDestination: Int] {
+            value.appends(to: field, at: path, throughCopies: throughCopies)
+        }
         switch kind {
         case .apply(.arrayAppending, let operands) where operands.count == 2:
-            return operands[0].appends(to: field, at: path).merging([.queue(field, path: path): 1], uniquingKeysWith: +)
+            return inner(operands[0], path).merging([.queue(field, path: path): 1], uniquingKeysWith: +)
         case .recordWith(let base, let index, let value):
-            return base.appends(to: field, at: path).merging(value.appends(to: field, at: path + [index]), uniquingKeysWith: +)
+            return inner(base, path).merging(inner(value, path + [index]), uniquingKeysWith: +)
         case .conditional(_, let yes, let no):
-            return yes.appends(to: field, at: path).merging(no.appends(to: field, at: path), uniquingKeysWith: max)
+            return inner(yes, path).merging(inner(no, path), uniquingKeysWith: max)
+        // A send to one copy writes that copy's queue back into the copies' dictionary: it counts on the same queue.
+        case .apply(.dictSetting, let operands) where throughCopies && operands.count == 3:
+            return inner(operands[0], path).merging(inner(operands[2], path), uniquingKeysWith: +)
         case .binding(_, _, let body):
-            return body.appends(to: field, at: path)
+            return inner(body, path)
         default:
             return [:]
         }

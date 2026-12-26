@@ -1905,7 +1905,7 @@ struct ModelReader {
             // the most each action sends there, zero included: a machine that finds no count stops (`_gateMostSends`).
             let links = rooms.filter(\.path.isEmpty).compactMap { room in room.link.map { (room.field, String($0.drop { $0 == "$" })) } }
             func sends(_ action: Model.Action) -> (String, [String: Int]) {
-                let most = Stmt.mostMessages(in: action.body)
+                let most = Stmt.mostMessages(in: action.body, throughCopies: true)
                 var counts = Dictionary(links.map { ($0.1, most[.queue($0.0, path: [])] ?? 0) }, uniquingKeysWith: max)
                 for link in holding.requiredLinks.keys { counts[link] = most[.requirement(link)] ?? 0 }
                 return (action.name.unescapedSwift, counts)
