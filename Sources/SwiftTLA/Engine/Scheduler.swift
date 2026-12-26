@@ -1509,7 +1509,7 @@ struct Scheduler {
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
     }
 
-    public func _visitLinkedInputs(_ _visit: (_Input) -> Swift.Void) throws {
+    public func _visitLinkedInputs(_ _visit: (_Input) -> ()) throws {
         try Machine._visitActionCandidates(model: .success(self)) { _candidate in
         if Machine._isInput(_candidate) {
             _visit(_candidate)
@@ -1615,7 +1615,7 @@ struct Scheduler {
         #else
         let _build = "release"
         #endif
-        return ("75f4fd8a64d4075f64dfa1bb2ceb609dead5de585080b739ef3f98077460e037", _build, [])
+        return ("3f840e6db247392e36a09af04171d261d46884410d4e52dda7f9d92f4a70f36c", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -3062,7 +3062,7 @@ struct ArrivalReview {
     }
 
     @_documentation(visibility: internal)
-    public func _visitLinkedInputs(_ _visit: (_Input) -> Swift.Void) throws {
+    public func _visitLinkedInputs(_ _visit: (_Input) -> ()) throws {
         try OwnMachine._visitActionCandidates(model: .success(self)) { _own in
         if case .`arrive` = _own {
             _visit(Self._linkedInput(.`_input_arrive`(_own)))
@@ -3202,7 +3202,7 @@ struct ArrivalReview {
         #else
         let _build = "release"
         #endif
-        return ("6d930db57bc8cfc3d995718314491b5147a1d6b454b84462768251f41cf257c9", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
+        return ("f07101f60c1380f48f6103709ee34a7f821a158a1c7ec9ace0e9051f08601d16", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

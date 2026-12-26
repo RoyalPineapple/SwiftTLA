@@ -1401,7 +1401,7 @@ package struct PublicActionVerdict {
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
     }
 
-    public func _visitLinkedInputs(_ _visit: (_Input) -> Swift.Void) throws {
+    public func _visitLinkedInputs(_ _visit: (_Input) -> ()) throws {
         try Machine._visitActionCandidates(model: .success(self)) { _candidate in
         if Machine._isInput(_candidate) {
             _visit(_candidate)
@@ -1472,7 +1472,7 @@ package struct PublicActionVerdict {
         #else
         let _build = "release"
         #endif
-        return ("2ed2b735356c83e416f30fa92268dbd105cf8956a717133efe915de577b6c93b", _build, [])
+        return ("111ec60f11d86f60729b6d40903f1023176aa1b0de26c52cac73f79b92251acf", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

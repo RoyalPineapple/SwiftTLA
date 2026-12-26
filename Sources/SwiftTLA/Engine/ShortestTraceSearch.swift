@@ -2720,7 +2720,7 @@ package struct ShortestTraceSearch {
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
     }
 
-    public func _visitLinkedInputs(_ _visit: (_Input) -> Swift.Void) throws {
+    public func _visitLinkedInputs(_ _visit: (_Input) -> ()) throws {
 
     }
 
@@ -2841,7 +2841,7 @@ package struct ShortestTraceSearch {
         #else
         let _build = "release"
         #endif
-        return ("6494f4eb879b62a52b530a4941e06c860136db0e2c9d5a050f97bb7d7b23dd45", _build, [])
+        return ("aa494a069bad9de6e37edf5b054fa59ce7993ad162fa373b749340f374b876f8", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

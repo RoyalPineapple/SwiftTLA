@@ -1675,7 +1675,7 @@ package struct LiveExecution {
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
     }
 
-    public func _visitLinkedInputs(_ _visit: (_Input) -> Swift.Void) throws {
+    public func _visitLinkedInputs(_ _visit: (_Input) -> ()) throws {
         try Machine._visitActionCandidates(model: .success(self)) { _candidate in
         if Machine._isInput(_candidate) {
             _visit(_candidate)
@@ -1757,7 +1757,7 @@ package struct LiveExecution {
         #else
         let _build = "release"
         #endif
-        return ("7d5bcc84a2d6e596bd0a50f86da2cd175afe5863e0c39075b03f812ff1d2edde", _build, [])
+        return ("601c66a138026d1d9ac6e43db399508bee0bb1d2403818c0697404d5d77fda27", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

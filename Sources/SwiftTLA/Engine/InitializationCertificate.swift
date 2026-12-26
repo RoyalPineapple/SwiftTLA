@@ -2072,7 +2072,7 @@ package struct InitializationCertificate {
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
     }
 
-    public func _visitLinkedInputs(_ _visit: (_Input) -> Swift.Void) throws {
+    public func _visitLinkedInputs(_ _visit: (_Input) -> ()) throws {
 
     }
 
@@ -2158,7 +2158,7 @@ package struct InitializationCertificate {
         #else
         let _build = "release"
         #endif
-        return ("2fc6fa82920224773708b419cf2b35c9aca9fa9adf66c10d1470092d8d337b0a", _build, [])
+        return ("4812cf8c0baae94c65a83510fd4067d1613eea2ccfaab5dcca29a9a34c5daab7", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -2640,7 +2640,7 @@ package struct RefinementSearch {
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
     }
 
-    public func _visitLinkedInputs(_ _visit: (_Input) -> Swift.Void) throws {
+    public func _visitLinkedInputs(_ _visit: (_Input) -> ()) throws {
         try Machine._visitActionCandidates(model: .success(self)) { _candidate in
         if Machine._isInput(_candidate) {
             _visit(_candidate)
@@ -2776,7 +2776,7 @@ package struct RefinementSearch {
         #else
         let _build = "release"
         #endif
-        return ("6cbfce6a993d53135341ee2db3fcf5d69cb97ccb46f8e1edddd509fb839fefee", _build, [])
+        return ("92ba92940057a4da25a64176f07c85b6f155b4e51659635962d698fb30727f2e", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

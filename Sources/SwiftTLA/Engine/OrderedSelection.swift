@@ -1130,7 +1130,7 @@ package struct OrderedSelection {
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
     }
 
-    public func _visitLinkedInputs(_ _visit: (_Input) -> Swift.Void) throws {
+    public func _visitLinkedInputs(_ _visit: (_Input) -> ()) throws {
         try Machine._visitActionCandidates(model: .success(self)) { _candidate in
         if Machine._isInput(_candidate) {
             _visit(_candidate)
@@ -1186,7 +1186,7 @@ package struct OrderedSelection {
         #else
         let _build = "release"
         #endif
-        return ("bfd02f463bb636210c05c2274486bce98c1fc910140df2d8cb17b04d0890884c", _build, [])
+        return ("e21c0fa7850563392b2f8b5830399b0ffdae270544cc7c2323606b2091e7ab67", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

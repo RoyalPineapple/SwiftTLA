@@ -1950,7 +1950,7 @@ package struct FairComponentVerdict {
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
     }
 
-    public func _visitLinkedInputs(_ _visit: (_Input) -> Swift.Void) throws {
+    public func _visitLinkedInputs(_ _visit: (_Input) -> ()) throws {
 
     }
 
@@ -2037,7 +2037,7 @@ package struct FairComponentVerdict {
         #else
         let _build = "release"
         #endif
-        return ("92c22f7521e18339c2ea1d0781e482c98a8f23f12765d4e0e5484597e03552a2", _build, [])
+        return ("176a7e6747d7b6a53f10c3204624db201f3bc752acb365274ade4ca9713c4997", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -2272,7 +2272,7 @@ package struct StronglyConnectedComponents {
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
     }
 
-    public func _visitLinkedInputs(_ _visit: (_Input) -> Swift.Void) throws {
+    public func _visitLinkedInputs(_ _visit: (_Input) -> ()) throws {
 
     }
 
@@ -2384,7 +2384,7 @@ package struct StronglyConnectedComponents {
         #else
         let _build = "release"
         #endif
-        return ("773a3a968c514dab6121d1be307f785b955c45a82b5824f90322e3f87327c29e", _build, [])
+        return ("343f8e3d0994efbc114eed52d04e34a040f19a62888769078ee0cf747194c3f5", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

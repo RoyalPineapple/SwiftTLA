@@ -3945,7 +3945,7 @@ struct TemporalCheck {
     }
 
     @_documentation(visibility: internal)
-    public func _visitLinkedInputs(_ _visit: (_Input) -> Swift.Void) throws {
+    public func _visitLinkedInputs(_ _visit: (_Input) -> ()) throws {
         try OwnMachine._visitActionCandidates(model: .success(self)) { _own in
         if case .`check` = _own {
             _visit(Self._linkedInput(.`_input_check`(_own)))
@@ -4097,7 +4097,7 @@ struct TemporalCheck {
         #else
         let _build = "release"
         #endif
-        return ("df6a82eff51f71de5e716a896f49a9f4eb9f4bd75251a46201410977c2c771a8", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairLoopSearch.self, PathSearch.self])
+        return ("0349ad3f4be9c68afdc187532b3f0db0210ffff97395b02d259f156c5decd77e", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairLoopSearch.self, PathSearch.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

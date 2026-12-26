@@ -2926,7 +2926,7 @@ struct ExplorationControl {
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
     }
 
-    public func _visitLinkedInputs(_ _visit: (_Input) -> Swift.Void) throws {
+    public func _visitLinkedInputs(_ _visit: (_Input) -> ()) throws {
         try Machine._visitActionCandidates(model: .success(self)) { _candidate in
         if Machine._isInput(_candidate) {
             _visit(_candidate)
@@ -3023,7 +3023,7 @@ struct ExplorationControl {
         #else
         let _build = "release"
         #endif
-        return ("d9b7b02f2d944a888bada109604da350307a4cb0ea7932698e9040954d236ef3", _build, [])
+        return ("9e2ad025569e58fb902020097a10d955a79db1e96c29c12925e7e62a14a69586", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

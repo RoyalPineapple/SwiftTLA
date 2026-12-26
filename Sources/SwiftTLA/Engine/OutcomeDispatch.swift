@@ -1630,7 +1630,7 @@ package struct OutcomeDispatch {
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
     }
 
-    public func _visitLinkedInputs(_ _visit: (_Input) -> Swift.Void) throws {
+    public func _visitLinkedInputs(_ _visit: (_Input) -> ()) throws {
         try Machine._visitActionCandidates(model: .success(self)) { _candidate in
         if Machine._isInput(_candidate) {
             _visit(_candidate)
@@ -1709,7 +1709,7 @@ package struct OutcomeDispatch {
         #else
         let _build = "release"
         #endif
-        return ("6fc6403551c8f4141aa4072c01bc3533fbd8e61cdecea724eb86105e5284797d", _build, [])
+        return ("f2fad1077fc3796898ab3e2c76b169d26f60de3222f5feb07d828922fda11752", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

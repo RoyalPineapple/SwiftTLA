@@ -2286,7 +2286,7 @@ package struct VisibleSymbols {
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
     }
 
-    public func _visitLinkedInputs(_ _visit: (_Input) -> Swift.Void) throws {
+    public func _visitLinkedInputs(_ _visit: (_Input) -> ()) throws {
 
     }
 
@@ -2384,7 +2384,7 @@ package struct VisibleSymbols {
         #else
         let _build = "release"
         #endif
-        return ("c270e3becee5530dfe64be0de9ec72da3f6eb2bc5befcbcb33e3b5cb19ce15b8", _build, [])
+        return ("a709b515e8d56264d167260c0c74f4d16d7c3f298797a719965e57ae84be10bc", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

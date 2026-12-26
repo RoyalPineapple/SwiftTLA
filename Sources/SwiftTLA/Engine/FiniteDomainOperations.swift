@@ -1814,7 +1814,7 @@ package struct FiniteDomainOperations {
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
     }
 
-    public func _visitLinkedInputs(_ _visit: (_Input) -> Swift.Void) throws {
+    public func _visitLinkedInputs(_ _visit: (_Input) -> ()) throws {
         try Machine._visitActionCandidates(model: .success(self)) { _candidate in
         if Machine._isInput(_candidate) {
             _visit(_candidate)
@@ -1893,7 +1893,7 @@ package struct FiniteDomainOperations {
         #else
         let _build = "release"
         #endif
-        return ("4439c2bdd7315f9d47c4503ba3cd337a6f7ef2efec3c48a678b56b9a6bc48daf", _build, [])
+        return ("9fbaae9b15a40db58beee04d55303fb4f7a182690d59163b6a6c8048031a85bc", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

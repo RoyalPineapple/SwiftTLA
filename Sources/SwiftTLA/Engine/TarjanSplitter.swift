@@ -2256,7 +2256,7 @@ struct TarjanSplitter {
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
     }
 
-    public func _visitLinkedInputs(_ _visit: (_Input) -> Swift.Void) throws {
+    public func _visitLinkedInputs(_ _visit: (_Input) -> ()) throws {
         try Machine._visitActionCandidates(model: .success(self)) { _candidate in
         if Machine._isInput(_candidate) {
             _visit(_candidate)
@@ -2331,7 +2331,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("6d07710ae4fc14d7357fde92d3b37c36f1bbbd78f533140cb77382c74228a249", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("16df36aad506dfdcea6b0b70fe553f262ffc7651c9f393e4093dcfaf09d31090", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

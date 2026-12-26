@@ -3553,7 +3553,7 @@ struct SimulationControl {
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
     }
 
-    public func _visitLinkedInputs(_ _visit: (_Input) -> Swift.Void) throws {
+    public func _visitLinkedInputs(_ _visit: (_Input) -> ()) throws {
         try Machine._visitActionCandidates(model: .success(self)) { _candidate in
         if Machine._isInput(_candidate) {
             _visit(_candidate)
@@ -3678,7 +3678,7 @@ struct SimulationControl {
         #else
         let _build = "release"
         #endif
-        return ("5dfc38219eef0e9aa3c15b15d7b52b65dd919dad542ae594bd714ffd6026e00b", _build, [])
+        return ("94af48f86d23ca6341ba77f6b38f06930e09d80d4027387e75db4748ddcbb3fd", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

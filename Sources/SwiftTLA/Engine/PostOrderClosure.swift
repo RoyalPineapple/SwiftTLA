@@ -2208,7 +2208,7 @@ package struct PostOrderClosure {
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
     }
 
-    public func _visitLinkedInputs(_ _visit: (_Input) -> Swift.Void) throws {
+    public func _visitLinkedInputs(_ _visit: (_Input) -> ()) throws {
 
     }
 
@@ -2307,7 +2307,7 @@ package struct PostOrderClosure {
         #else
         let _build = "release"
         #endif
-        return ("770e7e6dee3d2b34a789ec29ae23a96dc6eea40f9c1fd4bb1a695f08091c535a", _build, [])
+        return ("bd5997fbe9a30ccdfffe33bb581b38ebc115a2cbba46e1fed2e72c27f315e859", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

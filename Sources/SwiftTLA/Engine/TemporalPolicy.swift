@@ -2265,7 +2265,7 @@ package struct TemporalPolicy {
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
     }
 
-    public func _visitLinkedInputs(_ _visit: (_Input) -> Swift.Void) throws {
+    public func _visitLinkedInputs(_ _visit: (_Input) -> ()) throws {
         try Machine._visitActionCandidates(model: .success(self)) { _candidate in
         if Machine._isInput(_candidate) {
             _visit(_candidate)
@@ -2382,7 +2382,7 @@ package struct TemporalPolicy {
         #else
         let _build = "release"
         #endif
-        return ("5ca40fb0f23fd0e945d87ce346a64eebf93261fdd5fbcc8d2af527dcdba09e98", _build, [])
+        return ("d9e86eb13b1040f6586f61e679606b08e5c015dfe6ff22e3ca1bbd20ba22c7fb", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

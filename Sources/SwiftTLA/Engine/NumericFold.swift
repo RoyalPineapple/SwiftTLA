@@ -1683,7 +1683,7 @@ package struct NumericFold {
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
     }
 
-    public func _visitLinkedInputs(_ _visit: (_Input) -> Swift.Void) throws {
+    public func _visitLinkedInputs(_ _visit: (_Input) -> ()) throws {
 
     }
 
@@ -1767,7 +1767,7 @@ package struct NumericFold {
         #else
         let _build = "release"
         #endif
-        return ("7ecfed6dc09b8c93959519447516dc1178289fa85468a4c53313990a63c06f49", _build, [])
+        return ("0c7a1549e0e1ffdf525f78c2dac4417ecfcc10e6c162a5cbf72d50f46f256b8a", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

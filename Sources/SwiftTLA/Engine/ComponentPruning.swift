@@ -1795,7 +1795,7 @@ package struct ComponentPruning {
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
     }
 
-    public func _visitLinkedInputs(_ _visit: (_Input) -> Swift.Void) throws {
+    public func _visitLinkedInputs(_ _visit: (_Input) -> ()) throws {
         try Machine._visitActionCandidates(model: .success(self)) { _candidate in
         if Machine._isInput(_candidate) {
             _visit(_candidate)
@@ -1901,7 +1901,7 @@ package struct ComponentPruning {
         #else
         let _build = "release"
         #endif
-        return ("9041223cda01475fab9b5bca725179d529735d726f49f6df398ed2f028177b22", _build, [])
+        return ("d3f0bd00f491f1d02ca894b2a153c011a03e80ffe58631e362c6d28146f58a08", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

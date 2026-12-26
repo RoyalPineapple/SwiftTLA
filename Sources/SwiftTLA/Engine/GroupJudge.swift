@@ -1329,7 +1329,7 @@ struct GroupJudge {
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
     }
 
-    public func _visitLinkedInputs(_ _visit: (_Input) -> Swift.Void) throws {
+    public func _visitLinkedInputs(_ _visit: (_Input) -> ()) throws {
         try Machine._visitActionCandidates(model: .success(self)) { _candidate in
         if Machine._isInput(_candidate) {
             _visit(_candidate)
@@ -1387,7 +1387,7 @@ struct GroupJudge {
         #else
         let _build = "release"
         #endif
-        return ("d9cddc2ad007674a966c2805c640833864e565ae6099aa4196acd87c9e753d35", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("e5e0db89999ae9835b60bfe763350f71d9fe92ece045207ca0bba11827c61cd7", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

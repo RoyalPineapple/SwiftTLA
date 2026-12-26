@@ -1514,7 +1514,7 @@ package struct ChoiceEnumeration {
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
     }
 
-    public func _visitLinkedInputs(_ _visit: (_Input) -> Swift.Void) throws {
+    public func _visitLinkedInputs(_ _visit: (_Input) -> ()) throws {
         try Machine._visitActionCandidates(model: .success(self)) { _candidate in
         if Machine._isInput(_candidate) {
             _visit(_candidate)
@@ -1592,7 +1592,7 @@ package struct ChoiceEnumeration {
         #else
         let _build = "release"
         #endif
-        return ("d9dff35613218e80733f0d864b03aa46299d1ef0b3c854dd1a1128a2453df605", _build, [])
+        return ("445f4c9007c1274cfb2e86ac13e0b494ef3d9cbe258bfcc37f70a403067e4ee8", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

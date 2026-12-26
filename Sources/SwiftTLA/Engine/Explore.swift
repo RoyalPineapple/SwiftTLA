@@ -3871,7 +3871,7 @@ struct Explore {
     }
 
     @_documentation(visibility: internal)
-    public func _visitLinkedInputs(_ _visit: (_Input) -> Swift.Void) throws {
+    public func _visitLinkedInputs(_ _visit: (_Input) -> ()) throws {
         try OwnMachine._visitActionCandidates(model: .success(self)) { _own in
         if case .`start` = _own {
             _visit(Self._linkedInput(.`_input_start`(_own)))
@@ -4074,7 +4074,7 @@ struct Explore {
         #else
         let _build = "release"
         #endif
-        return ("087259a8081a14d3cd417765a418323435e1c9483ebdc77e425e7bc174e0ae55", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
+        return ("0ea02d62a00c497a4d379c2e3cec57db47ce9251b86c70b3d5770b558432d36f", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

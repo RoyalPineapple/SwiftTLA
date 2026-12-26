@@ -2140,7 +2140,7 @@ package struct LassoCandidateControl {
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
     }
 
-    public func _visitLinkedInputs(_ _visit: (_Input) -> Swift.Void) throws {
+    public func _visitLinkedInputs(_ _visit: (_Input) -> ()) throws {
         try Machine._visitActionCandidates(model: .success(self)) { _candidate in
         if Machine._isInput(_candidate) {
             _visit(_candidate)
@@ -2258,7 +2258,7 @@ package struct LassoCandidateControl {
         #else
         let _build = "release"
         #endif
-        return ("b6a70b7a40df1318daba4ebc793be2c197c5ccbb3a74cd252f8b9fd8dc6b6b11", _build, [])
+        return ("0cebd4ada8dab92d7cd255bbb1150186aca2af9904319e4a632ca0c09f3479c2", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

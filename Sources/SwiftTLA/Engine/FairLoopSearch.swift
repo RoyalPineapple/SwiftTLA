@@ -2095,7 +2095,7 @@ struct FairLoopSearch {
     }
 
     @_documentation(visibility: internal)
-    public func _visitLinkedInputs(_ _visit: (_Input) -> Swift.Void) throws {
+    public func _visitLinkedInputs(_ _visit: (_Input) -> ()) throws {
         try OwnMachine._visitActionCandidates(model: .success(self)) { _own in
         if case .`search` = _own {
             _visit(Self._linkedInput(.`_input_search`(_own)))
@@ -2155,7 +2155,7 @@ struct FairLoopSearch {
         #else
         let _build = "release"
         #endif
-        return ("04a3dc4067841964413df1c9a01b1e80c18b300e0f9d493b3b17cccddaefbb8e", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("09a5017f799ec918820adef854dc2661d83e3160f27872ed3b16e0ec5632ba28", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

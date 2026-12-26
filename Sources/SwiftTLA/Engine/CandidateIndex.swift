@@ -1862,7 +1862,7 @@ package struct CandidateIndex {
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
     }
 
-    public func _visitLinkedInputs(_ _visit: (_Input) -> Swift.Void) throws {
+    public func _visitLinkedInputs(_ _visit: (_Input) -> ()) throws {
         try Machine._visitActionCandidates(model: .success(self)) { _candidate in
         if Machine._isInput(_candidate) {
             _visit(_candidate)
@@ -1936,7 +1936,7 @@ package struct CandidateIndex {
         #else
         let _build = "release"
         #endif
-        return ("a2bbabe0c85ec38bbcb93ccbf32c42916cc8106be1ca2a86ffdc2dd4c2db9e78", _build, [])
+        return ("bccff0894297d45a15829be3a65f545702729aaf37a3fa6424390dd702e09aa7", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -2168,7 +2168,7 @@ package struct CheckVerdict {
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
     }
 
-    public func _visitLinkedInputs(_ _visit: (_Input) -> Swift.Void) throws {
+    public func _visitLinkedInputs(_ _visit: (_Input) -> ()) throws {
         try Machine._visitActionCandidates(model: .success(self)) { _candidate in
         if Machine._isInput(_candidate) {
             _visit(_candidate)
@@ -2272,7 +2272,7 @@ package struct CheckVerdict {
         #else
         let _build = "release"
         #endif
-        return ("0ba71771471346d5166d408c1f3dd968ea318eee167e706f1611fc376f120ffb", _build, [])
+        return ("26cd0acfa8ea7a54dd3b502ffc23761944328002935aa9cc2d0b602c99807f24", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

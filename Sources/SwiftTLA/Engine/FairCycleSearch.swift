@@ -2878,7 +2878,7 @@ package struct FairCycleSearch {
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
     }
 
-    public func _visitLinkedInputs(_ _visit: (_Input) -> Swift.Void) throws {
+    public func _visitLinkedInputs(_ _visit: (_Input) -> ()) throws {
 
     }
 
@@ -3007,7 +3007,7 @@ package struct FairCycleSearch {
         #else
         let _build = "release"
         #endif
-        return ("9e0c00fb5fae7320831b5385d4f55eda9995ad07ece76ad4d54b1f27c66896a8", _build, [])
+        return ("ef89895dcbfd9f03925bf43f8060ac72bc21c2aa1ee7748e7a6f9f4e4770636d", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

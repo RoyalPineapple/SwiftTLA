@@ -2166,7 +2166,7 @@ package struct ReplayControl {
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
     }
 
-    public func _visitLinkedInputs(_ _visit: (_Input) -> Swift.Void) throws {
+    public func _visitLinkedInputs(_ _visit: (_Input) -> ()) throws {
         try Machine._visitActionCandidates(model: .success(self)) { _candidate in
         if Machine._isInput(_candidate) {
             _visit(_candidate)
@@ -2268,7 +2268,7 @@ package struct ReplayControl {
         #else
         let _build = "release"
         #endif
-        return ("0cc745709bcc2342bfff83c09b6cb88232a21d9825289697c1e11977fd946822", _build, [])
+        return ("076d18d98c5504bf4ce97899493f0e217b2703470580e3f3950b3bddfec0a587", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

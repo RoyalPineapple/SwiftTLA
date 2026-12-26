@@ -2066,7 +2066,7 @@ struct FairGroupSearch {
     }
 
     @_documentation(visibility: internal)
-    public func _visitLinkedInputs(_ _visit: (_Input) -> Swift.Void) throws {
+    public func _visitLinkedInputs(_ _visit: (_Input) -> ()) throws {
         try OwnMachine._visitActionCandidates(model: .success(self)) { _own in
         if case .`findFairGroups` = _own {
             _visit(Self._linkedInput(.`_input_findFairGroups`(_own)))
@@ -2122,7 +2122,7 @@ struct FairGroupSearch {
         #else
         let _build = "release"
         #endif
-        return ("473fb267fbf7457da6fcaf00db1ff1eaeefc27f51107ac26225b385cab521588", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("6fa9a23d90244aad87951f1c8cae7037b62a06a4738cfe92cceeb2452e77f4f5", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

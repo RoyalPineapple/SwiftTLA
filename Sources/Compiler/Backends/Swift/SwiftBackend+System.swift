@@ -1200,7 +1200,7 @@ extension SwiftBackend {
             """
         return """
             @_documentation(visibility: internal)
-            public func _visitLinkedInputs(_ _visit: (_Input) -> Swift.Void) throws {
+            public func _visitLinkedInputs(_ _visit: (_Input) -> ()) throws {
                 \(body)
             }
             """

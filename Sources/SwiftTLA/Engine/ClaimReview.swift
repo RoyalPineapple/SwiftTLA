@@ -2164,7 +2164,7 @@ struct ClaimReview {
     }
 
     @_documentation(visibility: internal)
-    public func _visitLinkedInputs(_ _visit: (_Input) -> Swift.Void) throws {
+    public func _visitLinkedInputs(_ _visit: (_Input) -> ()) throws {
         try OwnMachine._visitActionCandidates(model: .success(self)) { _own in
         if case .`begin` = _own {
             _visit(Self._linkedInput(.`_input_begin`(_own)))
@@ -2275,7 +2275,7 @@ struct ClaimReview {
         #else
         let _build = "release"
         #endif
-        return ("9610d68c0e11a371e9ffcc4fdc7207766b0549543617bb2ee7074db694e9ee21", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self, ClaimResolution.self])
+        return ("72d7598d8d0c9591a900019d5904248612e7a89414070255de35784adedc2f7a", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self, ClaimResolution.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

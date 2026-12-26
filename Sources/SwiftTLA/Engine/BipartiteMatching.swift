@@ -2294,7 +2294,7 @@ struct BipartiteMatching {
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
     }
 
-    public func _visitLinkedInputs(_ _visit: (_Input) -> Swift.Void) throws {
+    public func _visitLinkedInputs(_ _visit: (_Input) -> ()) throws {
 
     }
 
@@ -2389,7 +2389,7 @@ struct BipartiteMatching {
         #else
         let _build = "release"
         #endif
-        return ("eeef5ec7ffdacc4dc1ef861dba53ef2524ea8d5705bc3d37581517c8078b2466", _build, [])
+        return ("14202c5d7b0122fd3c44899273b0166abac339c3727be0df4d2957decbe22b28", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

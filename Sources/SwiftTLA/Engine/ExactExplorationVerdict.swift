@@ -1337,7 +1337,7 @@ package struct ExactExplorationVerdict {
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
     }
 
-    public func _visitLinkedInputs(_ _visit: (_Input) -> Swift.Void) throws {
+    public func _visitLinkedInputs(_ _visit: (_Input) -> ()) throws {
         try Machine._visitActionCandidates(model: .success(self)) { _candidate in
         if Machine._isInput(_candidate) {
             _visit(_candidate)
@@ -1427,7 +1427,7 @@ package struct ExactExplorationVerdict {
         #else
         let _build = "release"
         #endif
-        return ("41e917eef9cc157bd0cae3e8fb88733ec7db876353566b83803113dac2cc46ca", _build, [])
+        return ("e7fc3f21b3e30bc8f1471423c77ba05c5f3d77b721a8fe2086c7da2a73d78291", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
