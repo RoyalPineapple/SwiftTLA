@@ -42,6 +42,22 @@ Thread: "Run every model on one machine". Repo: github.com/RoyalPineapple/SwiftT
   - a full build of 32d414326 with -warnings-as-errors;
   - the reviewer's look at the refusal.
 
+## CI failures at 0ea57671d that are NOT shape tests (found after the handoff; read these first)
+These are in the SwiftTLATests suite, in run 51924247733 job `swift-test-suites (ordinary)` and TLC-backed run
+51924241999. They likely come from H8's room reservation now applying to own steps and deliveries on `#check`:
+- SystemFollowsSchedulingModelTests.swift:105, "A check takes exactly the inside steps the model enables": 9 states
+  of the splitter fixture where the machine takes fewer inside steps than the `SystemScheduling` engine model enables
+  (e.g. `taken [] vs enabled …`). The machine now waits for room the scheduling model doesn't know about. Either the
+  model must reserve the same room, or the reservation is wrong here. Decide which before changing the test.
+- CheckingMachinesTogetherTests.swift:75, "a waiting delivery does happen": `recallArrives` is now violated (was
+  satisfied). Probably the same reservation starving a delivery. A soundness question: compare with TLC on the export.
+- LiveMachineTests.swift:91, "A full door refuses the input": only the refusal text changed ("A wire this step can
+  send on is full" instead of "sends on"). Update the expected text.
+- LinkedRunTests.swift:42 and :84 (courtRunsEndWhereTheCheckHasNoStep, aRefusedSenderIsWokenWhenRoomFrees): time
+  out at 120 s. Possibly a run that waits for room forever.
+- SystemSchedulingModelTests.swift:463 ("wires"): TLC timed out. Possibly unrelated.
+My local runs missed these: I ran that suite without the toolchain on PATH and wrongly put its failures down to that.
+
 ## Next steps, in order
 1. Run the shape suite on 32d414326: build, then run the CompositionShapeTests runner (commands below). Expect only the
    3 known issues.
