@@ -4,6 +4,13 @@ import SwiftTLATesting
 import Testing
 
 struct LinkedProcessWitnessTests {
+    @Test func ownedCopiesCannotAwaitThroughAProcedureOrForwardedLink() {
+        let refusal = SystemMachineError.copiesNotBuilt("checkouts",
+            "owned copies whose process awaits an answer on a link their holder gives them")
+        #expect(throws: refusal) { _ = try ProcedureCheckoutCopies.Machine.initialMachines(copies: ["checkouts": 2]) }
+        #expect(throws: refusal) { _ = try ForwardingCheckoutCopies.Machine.initialMachines(copies: ["checkouts": 2]) }
+    }
+
     @Test func aProcedureUsesTheDeliveredResult() async throws {
         let report = try await #check(LinkedProcedureWitnessStore.self)
         #expect(report.claims["atomicCompletion"] == .held)

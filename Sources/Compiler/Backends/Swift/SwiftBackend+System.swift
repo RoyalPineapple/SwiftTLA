@@ -381,10 +381,14 @@ extension SwiftBackend {
         }
         let members = boxes.map { member in
             let role = name(member.handle), inside = name(WiredSystemSyntax.insideCaseName(member.handle))
-            if copies.contains(member.handle) {
+            if let copy = roles[member.handle], copy.isCopies {
+                // Use the same per-requirement answer as the reply wires, including calls through procedures
+                // and forwarded bindings. The service may also have callers that never await it.
+                let waits = copy.bindings.map { "\(copy.typeName).\(specification)._awaits_\($0.label)" }
                 return """
                 SwiftTLA.SystemMember(copiesOf: \(member.machine).self, role: \(String(reflecting: member.handle)),
-                    linked: \(linkedHandles.contains(member.handle)), action: Action.\(inside),
+                    linked: \(copy.isLinked), awaitsSuppliedLink: \(waits.isEmpty ? "false" : waits.joined(separator: " || ")),
+                    action: Action.\(inside),
                     memberAction: { action in
                         guard case .\(inside)(let id, let value) = action else { return nil }
                         return (id, value)

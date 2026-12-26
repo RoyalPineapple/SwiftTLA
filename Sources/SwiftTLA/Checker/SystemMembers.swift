@@ -991,7 +991,7 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
     /// The box `role`: a dictionary of copies of the model whose machine is `Machine`, keyed by `MemberID`, which starts
     /// empty. Each live id contributes one block of process turns, in the same order as the stored copies.
     public init<Machine: UnconfiguredSystemMemberMachine>(
-        copiesOf _: Machine.Type, role: String, linked: Bool,
+        copiesOf _: Machine.Type, role: String, linked: Bool, awaitsSuppliedLink: Bool,
         action: @escaping @Sendable (MemberID<Machine.SystemModel>, Machine.Action) -> Spec.Action,
         memberAction: @escaping @Sendable (Spec.Action) -> (MemberID<Machine.SystemModel>, Machine.Action)?,
         property: @escaping @Sendable (Machine.Property) -> Spec.Property
@@ -1017,7 +1017,7 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
             let supplied = Set(Spec._bindings.filter { $0.box == index }.map(\.requirement))
             // An owned copy awaiting a supplied link lets its holder take an input before the call
             // (WL_OC_PNA reaches 59 states, TLC 58). Refuse that case even for a bound client.
-            let awaitsOwned = !linked && (Machine.SystemModel.self as? any _LinkedComposable.Type)?._linkedAwaitSites.isEmpty == false
+            let awaitsOwned = !linked && awaitsSuppliedLink
             guard !(Machine.self is any ScheduledSystem.Type) || (boundClient(supplied) && !awaitsOwned) else {
                 throw SystemMachineError.copiesNotBuilt(role, awaitsOwned
                     ? "owned copies whose process awaits an answer on a link their holder gives them"
