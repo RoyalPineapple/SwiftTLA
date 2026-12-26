@@ -36,6 +36,7 @@ struct BinaryEvaluationFailure: Encodable {
         case .emptyRandomElementDomain: self.init(19)
         case .nonEnumerableStringDomain: self.init(20)
         case .nonEnumerableKeyDomain: self.init(21)
+        case .assertionFailed(let place, let message): self.init(22, detail: place + (message.isEmpty ? "" : ": " + message))
         }
     }
 
@@ -65,7 +66,7 @@ struct BinaryEvaluationFailure: Encodable {
                 valid = false
             }
         case 13: valid = detail.isEmpty
-        case 17: valid = count == 0
+        case 17, 22: valid = count == 0
         default: valid = false
         }
         guard valid else { throw BinaryGraphEvidenceError.invalid("evaluation failure payload") }

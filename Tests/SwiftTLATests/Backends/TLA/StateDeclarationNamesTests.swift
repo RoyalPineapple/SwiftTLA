@@ -72,6 +72,7 @@ struct StateDeclarationNamesTests {
         #expect(names.allSatisfy { !$0.contains("`") })
         let scenario = try #require(EscapedStateNamesModel.scenarios().first)
         #expect(EscapedStateNamesModel.Machine.formalPropertyNames[.`defer`] == "defer")
+        #expect(EscapedStateNamesModel._linkedClaims.map(\.name) == ["defer"])
         #expect(EscapedStateNamesModel.State.displayNames[\EscapedStateNamesModel.State.`repeat`] == "repeat")
         let initial = try #require(scenario.initialMachines().first)
         #expect(initial.state.`repeat` == "payload")

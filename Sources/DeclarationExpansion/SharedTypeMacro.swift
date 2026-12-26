@@ -32,7 +32,7 @@ package enum NestedValueMacro: Equatable {
     package init?(_ declaration: some DeclGroupSyntax) {
         if declaration.is(StructDeclSyntax.self) { self = .record; return }
         guard let value = declaration.as(EnumDeclSyntax.self) else { return nil }
-        let inherited = SourceDeclarationTypes.inheritedTypeNames(in: value.inheritanceClause)
+        let inherited = SourceDeclarationTypes.inheritedTypeNames(of: value)
         let memberNames = Set(value.memberBlock.members.compactMap {
             $0.decl.as(VariableDeclSyntax.self)?.bindings.compactMap {
                 $0.pattern.as(IdentifierPatternSyntax.self)?.identifier.text

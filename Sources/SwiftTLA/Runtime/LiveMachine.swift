@@ -36,6 +36,9 @@ public protocol LiveMachine: StateMachine {
     /// without running anything.
     @_documentation(visibility: internal)
     static func _isInput(_ action: Action) -> Bool
+    /// The error a send of `action`, which is not an input, throws.
+    @_documentation(visibility: internal)
+    static func _notAnInput(_ action: Action) -> any Error
     /// The inside steps that each `@Linked` member's actor takes, one set for each linked member at any depth: the
     /// messages arriving at its door and its own inside steps. A `MachineActor` leaves them to those actors; a `send` on
     /// a value takes them in its run.
@@ -48,6 +51,10 @@ public protocol LiveMachine: StateMachine {
     /// The outcomes of the input `action` as one step: the machine after it, and the requests that left the model.
     @_documentation(visibility: internal)
     func _liveInputOutcomes(_ action: Action) throws -> [(machine: Self, requests: [TransitionEffectObservation])]
+    /// Whether the input `action` has an outcome from this state and only waits because the model is busy: one of its
+    /// inside steps can still run (`SystemMachine`'s busy rule), such as a member's startup steps before any run.
+    @_documentation(visibility: internal)
+    func _liveInputWaitsForQuiet(_ action: Action) throws -> Bool
     /// The outcomes of the inside step `number`: none when it cannot run.
     @_documentation(visibility: internal)
     func _liveInsideOutcomes(_ number: Int) throws -> [(machine: Self, requests: [TransitionEffectObservation])]
@@ -55,21 +62,17 @@ public protocol LiveMachine: StateMachine {
     /// in a fixed order: an empty list for a member that cannot run. Each member's turn is an inside step of its own.
     @_documentation(visibility: internal)
     func _liveMemberOutcomes(_ number: Int) throws -> [[(machine: Self, requests: [TransitionEffectObservation])]]
-    /// Takes the inside step `number` in place when the compiler lets it run so: true when it ran, false when it cannot
-    /// run here (the machine is unchanged), nil when the step runs on a copy, through `_liveInsideOutcomes`. A step that
+    /// Takes the inside step `number` in place when the compiler lets it run so: true when it moved, false when it cannot
+    /// run here or it stuttered, changing nothing and saying nothing (the machine is unchanged either way), nil when the step runs on a copy, through `_liveInsideOutcomes`. A step that
     /// runs in place makes no request.
     @_documentation(visibility: internal)
     mutating func _liveTakeInPlace(_ number: Int) throws -> Bool?
-    /// Runs the input `action`, if any, and the inside steps after it on the author's struct (`_runHeld`). False, with
-    /// nothing changed, when the model does not run that way or the input does not run in place.
+    /// Runs the input `action`, if any, and the inside steps after it on the author's struct, through the one model
+    /// protocol (`_runOnModel`). False, with nothing changed, when the model does not run that way or the input does not
+    /// run in place.
     @_documentation(visibility: internal)
-    mutating func _liveRunHeld(_ action: Action?, everyStep: Bool, committed: inout Int,
-                               deliver: ([Output], Self) throws -> Void) throws -> Bool
-    /// Runs the input `action` and the inside steps after it on the author's struct, when the model runs so
-    /// (`DirectRun`), handing each step's outputs to `deliver` with the machine after it.
-    @_documentation(visibility: internal)
-    mutating func _liveRunDirectly(_ action: Action, committed: inout Int,
-                                   deliver: ([Output], Self) throws -> Void) throws -> _LiveDirectOutcome
+    mutating func _liveRunOnModel(_ action: Action?, everyStep: Bool, guarded: Bool, committed: inout Int,
+                                  deliver: ([Output], Self) throws -> Void) throws -> Bool
     /// One request that left the model, as the application receives it.
     @_documentation(visibility: internal)
     static func _liveOutput(_ request: TransitionEffectObservation) throws -> Output
@@ -109,18 +112,55 @@ struct MachineRun<Machine: LiveMachine> {
     /// The requests the model's processes send to services, and the replies. A service call's step waits until its
     /// reply is here; a machine with no gateway never gets one.
     let services: ServiceCalls
+    /// Whether the run stops at the step guard (`SystemScheduling.continuesRun`): every run of an application's model
+    /// does. The library's own runs of its engine models do not.
+    let guarded: Bool
 
-    init(holding held: Set<Int> = [], picking picker: ChoicePicker? = nil, services: ServiceCalls = ServiceCalls()) {
+    init(holding held: Set<Int> = [], picking picker: ChoicePicker? = nil, services: ServiceCalls = ServiceCalls(),
+         guarded: Bool = true) {
         order = SystemScheduling.firstOrder(count: Machine._liveInsideStepCount)
         self.held = held
         self.picker = picker
         self.services = services
+        self.guarded = guarded
+    }
+
+    /// The outcomes of the inside step `number`, one list for each member, without the turns that are no step
+    /// (`SystemScheduling.isMove`): a turn that waits with `.pending` changes nothing and says nothing. A turn that
+    /// read a service's answer has heard from outside, and taking it uses the answer up, so it is a step.
+    static func moves(of machine: Machine, step number: Int) throws -> [[Outcome]] {
+        let before = machine.snapshot
+        let members = try machine._liveMemberOutcomes(number)
+        let heard = ServiceCalls.current?.readAnswer(number) ?? false
+        return members.map { outcomes in
+            outcomes.filter {
+                SystemScheduling.isMove(changed: $0.machine.snapshot != before, said: heard || !$0.requests.isEmpty)
+            }
+        }
+    }
+
+    /// How many inside steps `machine` has now: a system with copies numbers its steps in each state.
+    static func insideStepCount(of machine: Machine) -> Int {
+        (machine as? any ScheduledSystem)?.layout.count ?? Machine._liveInsideStepCount
+    }
+
+    /// Runs `body` as the app takes a step: choices from the run's picker, and a false `assert` stops the program.
+    private func live<Value>(_ body: () throws -> Value) rethrows -> Value {
+        try Self.live(picking: picker, body)
+    }
+
+    /// `live`, with the choices from `picker`, or every choice when it is nil.
+    private static func live<Value>(picking picker: ChoicePicker?, _ body: () throws -> Value) rethrows -> Value {
+        try _AuthoredAssertions.$live.withValue(true) {
+            // Without a picker the run takes every choice: a step that picks in place may not pick on its own.
+            try ChoicePicker.$current.withValue(picker ?? ChoicePicker.never) { try body() }
+        }
     }
 
     /// The input `action` as one step from `machine`. When it has no outcome, the error says why.
     func input(_ action: Machine.Action, to machine: Machine) throws -> Outcome {
         let (outcomes, reason) = try RefusalReasons.collecting {
-            try ChoicePicker.$current.withValue(picker) { try machine._liveInputOutcomes(action) }
+            try live { try machine._liveInputOutcomes(action) }
         }
         return try pick(outcomes, missing: .noMatchingSuccessor(reason: reason))
     }
@@ -153,28 +193,34 @@ struct MachineRun<Machine: LiveMachine> {
                 number += 1
             }
             guard !held.contains(number + 1) else { continue }
-            if populations[number] == 1, SystemScheduling.continuesRun(taken: taken) {
+            if populations[number] == 1, SystemScheduling.continuesRun(taken: taken, guarded: guarded) {
                 services.reading(number + 1)
-                switch try machine._liveTakeInPlace(number + 1) {
+                let read = services.answersRead
+                // A turn that read a service's answer is a step even when it changes nothing (`moves`).
+                switch try machine._liveTakeInPlace(number + 1).map({ $0 || services.answersRead > read }) {
                 case true?:
                     services.taken(number + 1)
                     order = SystemScheduling.afterRunning(position, in: order)
                     taken += 1
                     return (number: position, taken: .inPlace)
-                case false?:
+                case _?:
                     continue
                 case nil:
                     break
                 }
             }
             services.reading(number + 1)
+            // Every outcome is asked for, with no random pick, so the pick is made among the turns that are steps:
+            // a pick that is no step would end the run where another pick goes on.
             if asked[number] == nil {
-                asked[number] = try ChoicePicker.$current.withValue(picker) { try machine._liveMemberOutcomes(number + 1) }
+                asked[number] = try Self.live(picking: nil) { try Self.moves(of: machine, step: number + 1) }
             }
-            // A turn that changes nothing and says nothing is no step: the check sees no move there either.
-            let outcomes = (asked[number]?[member] ?? []).filter { !$0.requests.isEmpty || $0.machine.snapshot != machine.snapshot }
+            // `moves` keeps only the turns that are steps: the check sees no move in the others either.
+            let outcomes = asked[number]?[member] ?? []
             guard !outcomes.isEmpty else { continue }
-            guard SystemScheduling.continuesRun(taken: taken) else { throw MachineRunError.stillRunning(steps: taken) }
+            guard SystemScheduling.continuesRun(taken: taken, guarded: guarded) else {
+                throw MachineRunError.stillRunning(steps: taken)
+            }
             let outcome = try pick(outcomes, missing: .noMatchingSuccessor(reason: RefusalReasons.unexplained))
             services.taken(number + 1)
             order = SystemScheduling.afterRunning(position, in: order)
@@ -191,11 +237,11 @@ struct MachineRun<Machine: LiveMachine> {
         if let known = populationCounts { return (known, [:]) }
         let system = machine as? any ScheduledSystem
         let fixed = system.map { type(of: $0).hasFixedShape } ?? true
-        let count = system?.layout.count ?? Machine._liveInsideStepCount
+        let count = Self.insideStepCount(of: machine)
         var asked: [Int: [[Outcome]]] = [:]
         for number in 0..<count {
             services.reading(number + 1)
-            asked[number] = try ChoicePicker.$current.withValue(picker) { try machine._liveMemberOutcomes(number + 1) }
+            asked[number] = try Self.live(picking: nil) { try Self.moves(of: machine, step: number + 1) }
         }
         let counts = (0..<count).map { asked[$0]?.count ?? 0 }
         if fixed { populationCounts = counts }
@@ -209,32 +255,26 @@ struct MachineRun<Machine: LiveMachine> {
     /// before any step (nothing changed) from one after (the steps taken stand). After an error `machine` holds the
     /// state after its last step.
     static func run(_ machine: inout Machine, input: Machine.Action?, committed: inout Int, holding held: Set<Int> = [],
-                    picking picker: ChoicePicker? = nil, deliver: ([Machine.Output], Machine) throws -> Void) throws {
-        var run = MachineRun<Machine>(holding: held, picking: picker)
+                    picking picker: ChoicePicker? = nil, guarded: Bool = true,
+                    deliver: ([Machine.Output], Machine) throws -> Void) throws {
+        // A run inside another (`_ModelRun`'s fallback) keeps that run's service calls, with the answers they hold.
+        var run = MachineRun<Machine>(holding: held, picking: picker, services: ServiceCalls.current ?? ServiceCalls(),
+                                      guarded: guarded)
         var step: Taken?
-        // A model whose members are all `@Owned` runs on its own struct (`DirectRun`), and hands the run back when a
-        // step it cannot take in place could be next.
-        // A model that runs on its own struct (`_runHeld`) takes the whole run there.
-        // A run without a picker, as the checker runs its engine models, must see an ambiguous step, so it goes the
-        // other way.
-        if held.isEmpty, picker != nil,
-           try ChoicePicker.$current.withValue(picker, operation: {
-               try machine._liveRunHeld(input, everyStep: false, committed: &committed, deliver: deliver)
-           }) { return }
-        var direct: DirectRunOutcome?
-        if let input, held.isEmpty {
-            direct = try machine._liveRunDirectly(input, committed: &committed, deliver: deliver).outcome
+        // An action that is a step inside the model is refused before anything runs, so a refused send changes nothing.
+        if let input, !Machine._isInput(input) {
+            throw Machine._notAnInput(input)
         }
-        switch (input, direct) {
-        case (_, .finished?):
-            return
-        case (_, .handOver(let order, let taken)?):
-            run.order = order
-            run.taken = taken
-            step = try run.take(&machine)?.taken
-        case (let input?, _):
+        // A model that runs on its own struct (`_runOnModel`) takes the whole run there: a single model, and a holder
+        // of `@Owned` members. A run without a picker, as the checker runs its engine models, stops there before a
+        // step with several outcomes.
+        if held.isEmpty,
+           try ChoicePicker.$current.withValue(picker, operation: {
+               try machine._liveRunOnModel(input, everyStep: false, guarded: guarded, committed: &committed, deliver: deliver)
+           }) { return }
+        if let input {
             step = try run.inputWhenQuiet(input, to: &machine, committed: &committed, deliver: deliver)
-        case (nil, _):
+        } else {
             step = try run.take(&machine)?.taken
         }
         while let taken = step {
@@ -256,15 +296,16 @@ struct MachineRun<Machine: LiveMachine> {
     }
 
     /// The input `action` as one step from `machine`. A model takes no input while one of its inside steps can run
-    /// (`SystemMachine`'s busy rule), as at its start before any run: then the inside steps the model picks run first,
-    /// until none can, and the input after them, as the check also allows. When it still has no outcome, the error
+    /// (`SystemMachine`'s busy rule), as at its start before any run: when only that holds the input back, the inside
+    /// steps the model picks run first, until none can, and the input after them, as the check also allows. An input
+    /// the model refuses for any other reason is refused with the machine as it was. When it has no outcome, the error
     /// says why.
     private mutating func inputWhenQuiet(_ action: Machine.Action, to machine: inout Machine, committed: inout Int,
                                          deliver: ([Machine.Output], Machine) throws -> Void) throws -> Taken {
         do {
             return .copy(try input(action, to: machine))
         } catch GeneratedMachineError.noMatchingSuccessor(let reason) {
-            guard Machine._isInput(action), let first = try take(&machine)?.taken else {
+            guard Machine._isInput(action), try machine._liveInputWaitsForQuiet(action), let first = try take(&machine)?.taken else {
                 throw GeneratedMachineError.noMatchingSuccessor(reason: reason)
             }
             var step: Taken? = first
@@ -296,9 +337,18 @@ struct MachineRun<Machine: LiveMachine> {
 }
 
 extension LiveMachine {
+    /// A model with no busy rule takes or refuses an input as it stands.
+    @_documentation(visibility: internal)
+    public func _liveInputWaitsForQuiet(_ action: Action) throws -> Bool { false }
+
     /// A model whose every action is an input.
     @_documentation(visibility: internal)
     public static func _isInput(_: Action) -> Bool { true }
+
+    @_documentation(visibility: internal)
+    public static func _notAnInput(_ action: Action) -> any Error {
+        GeneratedMachineError.noMatchingSuccessor(reason: "\(action) is a step inside the model, not an input")
+    }
 
     /// A model without `@Linked` members: its own actor takes every inside step.
     @_documentation(visibility: internal)
@@ -313,16 +363,9 @@ extension LiveMachine {
 
     /// A machine that runs every step through its machine.
     @_documentation(visibility: internal)
-    public mutating func _liveRunHeld(_: Action?, everyStep _: Bool, committed _: inout Int,
-                                      deliver _: ([Output], Self) throws -> Void) throws -> Bool {
+    public mutating func _liveRunOnModel(_: Action?, everyStep _: Bool, guarded _: Bool, committed _: inout Int,
+                                         deliver _: ([Output], Self) throws -> Void) throws -> Bool {
         false
-    }
-
-    /// A machine that runs every step on the system machine or its own.
-    @_documentation(visibility: internal)
-    public mutating func _liveRunDirectly(_: Action, committed _: inout Int,
-                                          deliver _: ([Output], Self) throws -> Void) throws -> _LiveDirectOutcome {
-        _LiveDirectOutcome(.declined)
     }
 
     /// A machine with no process population: each inside step is one member's.
@@ -348,17 +391,21 @@ extension LiveMachine {
     }
 
     /// Takes the input `action` as `send(_:)` does, but a step with several outcomes throws
-    /// `GeneratedMachineError.ambiguousAction`: the checker runs its own engine models this way.
+    /// `GeneratedMachineError.ambiguousAction`, and the run has no step guard: the checker runs its own engine models
+    /// this way. Each engine model's check proves that its runs end, and a run's length grows with the graph it is
+    /// given, so no fixed guard fits it.
     @discardableResult
-    mutating func sendTakingOnlyOutcome(_ action: Action) throws -> [Output] {
-        try send(action, picking: nil)
+    package mutating func sendTakingOnlyOutcome(_ action: Action) throws -> [Output] {
+        try send(action, picking: nil, guarded: false)
     }
 
-    private mutating func send(_ action: Action, picking picker: ChoicePicker?) throws -> [Output] {
+    private mutating func send(_ action: Action, picking picker: ChoicePicker?, guarded: Bool = true) throws -> [Output] {
         guard !Self._sentByHolder(action) else { throw MachineRunError.sentByHolder }
         var outputs: [Output] = []
         var committed = 0
-        try MachineRun.run(&self, input: action, committed: &committed, picking: picker) { made, _ in outputs += made }
+        try MachineRun.run(&self, input: action, committed: &committed, picking: picker, guarded: guarded) { made, _ in
+            outputs += made
+        }
         return outputs
     }
 
@@ -461,11 +508,3 @@ public final class MachineSession<Machine: LiveMachine> {
 
 @available(*, unavailable)
 extension MachineSession: Sendable {}
-
-/// How far a run on the author's struct got (`LiveMachine._liveRunDirectly`).
-@_documentation(visibility: internal)
-public struct _LiveDirectOutcome {
-    let outcome: DirectRunOutcome
-
-    init(_ outcome: DirectRunOutcome) { self.outcome = outcome }
-}

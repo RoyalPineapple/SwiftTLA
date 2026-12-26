@@ -98,6 +98,10 @@ extension Model {
                 return ["\(pad)send \(requirement) \(text(message, parameters))"]
             case .pick(let id, let values, _):
                 return ["\(pad)let \(locals[id.index].name.swift) = oneOf \(text(values, parameters))"]
+            case .request(let id?, let values?, _):
+                return ["\(pad)let \(locals[id.index].name.swift) = request \(text(values, parameters))"]
+            case .request:
+                return ["\(pad)request"]
             case .local(let id, let value, _):
                 return ["\(pad)let \(locals[id.index].name.swift) = \(text(value, parameters))"]
             case .branch(let condition, let yes, let no, _):

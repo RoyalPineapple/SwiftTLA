@@ -122,12 +122,22 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
     private func insideSteps(checking context: inout CheckingContext<CheckingRegisters>) throws -> (steps: [Step], busy: Bool) {
         var inside: [Step] = [], busy = false
         let layout = self.layout
+        // The model's own process turns hold no input back (`_LinkedModel._holdsActions`): its actor takes an input
+        // between two of them, as the export's busy guard and the run on the struct do. Only its members' turns and
+        // the deliveries on its wires do.
+        let ownTurns: Range<Int> = Spec.members.firstIndex { $0.role == "self" }.map { own in
+            let start = snapshot.queues.count + layout.memberCounts[..<own].reduce(0, +) + 1
+            return start..<(start + layout.memberCounts[own])
+        } ?? 0..<0
         for number in 1..<layout.count + 1 {
             var taken = try insideStep(number, checking: &context)
             if context.linkedStepRecorder != nil {
                 for index in taken.indices { taken[index].inside = number }
             }
-            if !taken.isEmpty && !layout.exempt.contains(number) { busy = true }
+            // A turn that is no step (`SystemScheduling.isMove`), such as one waiting with `.pending`, keeps no one busy.
+            if !layout.exempt.contains(number), !ownTurns.contains(number), taken.contains(where: {
+                SystemScheduling.isMove(changed: $0.machine.snapshot != snapshot, said: !$0.outputs.isEmpty)
+            }) { busy = true }
             inside += taken
         }
         return (inside, busy)
@@ -209,7 +219,8 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
     }
 
     /// Takes the inside step `number` in place when it is a member's turn that runs in place
-    /// (`SystemMemberMachine._systemTakeInPlace`): true when it ran, false when it cannot run here, nil when the step
+    /// (`SystemMemberMachine._systemTakeInPlace`): true when it moved, false when it cannot run here or it stuttered
+    /// (changed nothing and said nothing: no step), nil when the step
     /// runs on a copy. Such a turn makes no request, so the system routes nothing after it and its queues stay as they
     /// are.
     mutating func takeInPlace(_ number: Int) throws -> Bool? {
@@ -233,8 +244,9 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         let front = SystemScheduling.frontIndex(queued: queue.count)
         let message = front == 0 ? nil : queue[front - 1]
         let taken = try wire.receiverSteps(snapshot.members, configuration: snapshot.configuration, front: message)
-        // A refused message waits, and `NoUnacceptedMessage` fails in this state.
-        switch SystemScheduling.delivery(queued: queue.count, accepted: !taken.isEmpty) {
+        // A refused message waits, and `NoUnacceptedMessage` fails in this state. A receiver that only waits for room
+        // to send in takes the message: it waits too, but refuses nothing.
+        switch SystemScheduling.delivery(queued: queue.count, accepted: try accepts(wire, front: message, taking: taken)) {
         case .deliver:
             var rest = snapshot.queues
             rest[index].remove(at: front - 1)
@@ -252,8 +264,9 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         var steps: [Step] = []
         // An `@Owned` member's outputs are taken inside the step, by the model's `@Outputs` methods, before the rest is
         // routed.
+        let most = Spec._mostSends(action)
         for settled in try Spec.settled(step, from: snapshot.members, configuration: snapshot.configuration) {
-            guard let routed = try routing(settled, onto: queues) else {
+            guard let routed = try routing(settled, onto: queues, reserving: most) else {
                 context._recordQueueCapacityRejection()
                 continue
             }
@@ -263,15 +276,31 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
     }
 
     /// Nested and top-level turns commit the same complete batch or roll it back.
-    func routing(_ settled: SystemBoxStep, onto queues: [[TransitionEffectObservation]]) throws
+    func routing(_ settled: SystemBoxStep, onto queues: [[TransitionEffectObservation]], reserving most: [String: Int]? = nil) throws
         -> (member: Self, outputs: [TransitionEffectObservation])? {
         var members = snapshot.members
         for box in settled.members { members[box.box] = box.member }
         let wires = Self.wires(for: members)
         let before = aligned(queues, to: wires)
+        // A step runs only once each link it can send on has room for the most it can send there, whatever it sends
+        // this time: the linked actor waits for that room before the step (`LinkedActor.hasRoom`), and the export
+        // writes the same guard.
+        for (index, wire) in wires.enumerated() where !SystemRoom.ignored && wire.sender == 0 && wire.copyNumber == nil {
+            guard let most, let carried = wire.carried, carried.hasPrefix(LinkedDoorSend.effectName("")) else { continue }
+            let link = String(carried.dropFirst(LinkedDoorSend.effectName("").count))
+            // Every link of a step the gate counted has a count, zero included: a missing one would reserve no room.
+            guard let count = most[link] else { preconditionFailure("No count of what this step sends on `\(link)`.") }
+            guard AdmissionRules.admitsBatch(before: before[index].count, after: before[index].count + count,
+                                             capacity: wire.capacity) else {
+                RefusalReasons.note("A wire this step can send on is full")
+                return nil
+            }
+        }
         let routed = try Spec.route(settled.requests, onto: before, wires: wires)
-        guard SystemScheduling.admits(before: before.map(\.count), after: routed.queues.map(\.count),
-                                      capacities: wires.map(\.capacity)) else {
+        // While room is `ignored` the question is only whether the receiver takes the message: the gate refuses a step
+        // that needs more than a link holds, so what it would send there is no refusal.
+        guard SystemRoom.ignored || SystemScheduling.admits(before: before.map(\.count), after: routed.queues.map(\.count),
+                                                            capacities: wires.map(\.capacity)) else {
             RefusalReasons.note("A wire this step sends on is full")
             return nil
         }
@@ -308,10 +337,19 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         return try wires.indices.contains { index in
             let queue = snapshot.queues[index]
             let front = SystemScheduling.frontIndex(queued: queue.count)
-            let taken = try wires[index].receiverSteps(snapshot.members, configuration: snapshot.configuration,
-                                                       front: front == 0 ? nil : queue[front - 1])
-            return SystemScheduling.isUnaccepted(queued: queue.count, accepted: !taken.isEmpty)
+            let message = front == 0 ? nil : queue[front - 1]
+            let taken = try wires[index].receiverSteps(snapshot.members, configuration: snapshot.configuration, front: message)
+            return SystemScheduling.isUnaccepted(queued: queue.count, accepted: try accepts(wires[index], front: message, taking: taken))
         }
+    }
+
+    /// Whether the receiver on `wire` takes `front`: it has a step for it, or it would have one once the links it
+    /// sends on have room (`SystemRoom`).
+    func accepts(_ wire: SystemWire<Spec>, front: TransitionEffectObservation?, taking taken: [SystemBoxStep]) throws -> Bool {
+        guard taken.isEmpty, front != nil, !SystemRoom.ignored else { return !taken.isEmpty }
+        return try !SystemRoom.$ignored.withValue(true) {
+            try wire.receiverSteps(snapshot.members, configuration: snapshot.configuration, front: front)
+        }.isEmpty
     }
 }
 
@@ -324,13 +362,27 @@ extension SystemMachine: LiveMachine {
 
     public static var _liveLinkedRunners: [Set<Int>] { _systemLinkedRunners }
 
+    /// Only an action a passed-through input names is sent from outside; a member's turn is a step inside.
+    public static func _isInput(_ action: Action) -> Bool { (try? _systemFormalCall(for: action)) != nil }
+
+    public static func _notAnInput(_: Action) -> any Error { LinkedDoorError.cannotSend(String(describing: Spec.Model.self)) }
+
     public func _liveInputOutcomes(_ action: Action) throws
         -> [(machine: Self, requests: [TransitionEffectObservation])] {
         try turnOutcomes(action, inputOnly: true)
     }
 
     /// Replay may select a scheduled turn by its action. Applications can only send a declared input.
+    ///
+    /// Every outcome is worked out, in the check's order, even in an application's run: a wire refuses a run only after
+    /// the author's step, so a pick made inside the step could land on a run the wire then refuses. The caller picks
+    /// among the outcomes.
     func turnOutcomes(_ action: Action, inputOnly: Bool, quiet: Bool = true) throws
+        -> [(machine: Self, requests: [TransitionEffectObservation])] {
+        try withoutPicking { try allTurnOutcomes(action, inputOnly: inputOnly, quiet: quiet) }
+    }
+
+    private func allTurnOutcomes(_ action: Action, inputOnly: Bool, quiet: Bool) throws
         -> [(machine: Self, requests: [TransitionEffectObservation])] {
         var context = CheckingContext(registers: CheckingRegisters())
         // The app's input, as sent: its arguments need not be in any domain a check lists, such as an id the app made.
@@ -338,18 +390,28 @@ extension SystemMachine: LiveMachine {
             guard !inputOnly else { throw LinkedDoorError.cannotSend(String(describing: Spec.Model.self)) }
             return try steps(checking: &context).filter { $0.action == action }.map { (machine: $0.machine, requests: $0.outputs) }
         }
-        guard try !quiet || !insideSteps(checking: &context).busy else { return [] }
+        // Busy is decided over every outcome of the inside steps, with no random pick: one pick that is no step would
+        // let the input in while another pick keeps the model running.
+        if quiet, try ChoicePicker.$current.withValue(nil, operation: { try insideSteps(checking: &context).busy }) {
+            return []
+        }
         return try sent.flatMap { try sending($0, onto: snapshot.queues, as: action, checking: &context) }
             .map { (machine: $0.machine, requests: $0.outputs) }
+    }
+
+    /// Whether the input `action` would have an outcome from this state if the model were quiet, while it is busy.
+    public func _liveInputWaitsForQuiet(_ action: Action) throws -> Bool {
+        try !turnOutcomes(action, inputOnly: true, quiet: false).isEmpty
     }
 
     public mutating func _liveTakeInPlace(_ number: Int) throws -> Bool? {
         try takeInPlace(number)
     }
 
+    /// Every outcome, as `turnOutcomes` works them out; the run picks among them.
     public func _liveInsideOutcomes(_ number: Int) throws -> [(machine: Self, requests: [TransitionEffectObservation])] {
         var context = CheckingContext(registers: CheckingRegisters())
-        return try insideStep(number, checking: &context).map { (machine: $0.machine, requests: $0.outputs) }
+        return try withoutPicking { try insideStep(number, checking: &context) }.map { (machine: $0.machine, requests: $0.outputs) }
     }
 
     public static func _liveOutput(_ request: TransitionEffectObservation) throws -> Spec.Output {
@@ -373,6 +435,8 @@ protocol ScheduledSystem {
     var layout: SystemStepLayout { get }
     /// Whether the system's wires and step numbering are the same in every state.
     static var hasFixedShape: Bool { get }
+    /// Whether the system has an input: an action of its own or of a member that it passes through.
+    static var declaresInput: Bool { get }
 }
 
 extension SystemMachine {
@@ -385,4 +449,12 @@ private let fixedSystemShapes = Locked<[ObjectIdentifier: any Sendable]>([:])
 /// Marks a system type whose shape changes with its copies, so it is built in each state.
 private struct Changing: Sendable {}
 
-extension SystemMachine: ScheduledSystem {}
+extension SystemMachine: ScheduledSystem {
+    static var declaresInput: Bool { Spec.passthroughs.contains { $0.input != nil } }
+}
+
+/// Whether a step that waits for room on its links counts as taking a message: while `ignored`, the system machine
+/// does not wait for that room, so a receiver that only waits is told apart from one that refuses (`NoUnacceptedMessage`).
+enum SystemRoom {
+    @TaskLocal static var ignored = false
+}

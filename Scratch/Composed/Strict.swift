@@ -1,4 +1,5 @@
 import Foundation
+@testable import GateRecordFixtures
 @testable import SwiftTLA
 import SwiftTLAMacros
 
@@ -139,38 +140,6 @@ func composedTable<Machine: StateMachine>(_ machines: [Machine], checking: Model
 }
 
 // MARK: - Planted-bug cases, each with its hand-worked expectation
-
-/// A process that chooses phase 1 or 2 and then finishes only from phase 1, held by an owner whose invariant says the
-/// process never finishes. By hand: level 2 has phase 1 and phase 2. Expanding phase 1 reaches phase 3, which breaks
-/// the invariant with a trace of three states. Phase 2, later in the same level, has no move while its process is
-/// unfinished: a stop with a trace of two, so with deadlock checked the stop is the finding (today's checker's
-/// shorter-stop rule, RootShortestStopTests). Without deadlock checking the violation stands.
-@TLAModel
-struct PlantedShorterStopProcess {
-    private(set) var phase = 0
-
-    @Process private static func run() async throws {
-        try await choose()
-        try await finish()
-    }
-
-    @Step private mutating func choose() throws {
-        let branch = try #oneOf(1...2)
-        phase = branch
-    }
-
-    @Step private mutating func finish() throws {
-        try #when(phase == 1)
-        phase = 3
-    }
-}
-
-@TLAModel
-struct PlantedShorterStop {
-    @Owned private(set) var job = PlantedShorterStopProcess()
-
-    @Invariant var neverFinished: Bool { job.phase != 3 }
-}
 
 /// A global freeze on `bins` when it holds 1. Moves: `fill` sets x to 1 from the start; `tick` counts steps to 2;
 /// `bump` sets x from 1 to 2; `rest` loops once steps reach 2. By hand: `fill` reaches x1 s0 at level 2, so from

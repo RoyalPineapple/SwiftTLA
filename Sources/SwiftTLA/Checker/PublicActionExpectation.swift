@@ -55,7 +55,7 @@ public struct PublicActionExpectation<State: Sendable, Action: Sendable>: Sendab
     ) -> [PublicActionResult]
     where Machine.State == State, Machine.Action == Action, State: Equatable {
         expectations.map {
-            $0._check(make: make, send: { try $0.step($1) }, state: { $0.state })
+            $0._check(make: make, send: { try $0._step($1) }, state: { $0.state })
         }
     }
 
@@ -156,19 +156,5 @@ public struct FormalPublicActionContract: Sendable {
         .init(code: .unsupportedGeneratedValueShape, stage: .rendering, path: "Expect.\(name)",
               expected: "a public action and outcome representable by the TLC interaction check",
               actual: detail, nextSafeAction: "Use checkPublicActions() for a native-only result.")
-    }
-}
-
-public struct RenderedPublicActionCheck: Sendable {
-    public let name: String
-    public let bundle: TLAModuleBundle
-    public let invariant: String
-    public let postcondition: String
-
-    package init(name: String, bundle: TLAModuleBundle, invariant: String, postcondition: String) {
-        self.name = name
-        self.bundle = bundle
-        self.invariant = invariant
-        self.postcondition = postcondition
     }
 }

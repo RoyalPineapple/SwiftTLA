@@ -1,5 +1,5 @@
 import Foundation
-@testable import SwiftTLA
+@_spi(Checking) @testable import SwiftTLA
 import SwiftTLAExport
 import SwiftTLAGateCore
 import Testing

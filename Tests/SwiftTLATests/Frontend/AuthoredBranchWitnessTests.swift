@@ -1,4 +1,5 @@
 import Foundation
+@_spi(Checking) import SwiftTLA
 import Testing
 import SwiftTLAExport
 
@@ -7,7 +8,7 @@ struct AuthoredBranchWitnessTests {
     func portableLocationsSurviveMovingTheBuildRoot() throws {
         let client = #"""
         import Foundation
-        import SwiftTLA
+        @_spi(Checking) import SwiftTLA
         import SwiftTLAMacros
 
         @TLAModel
@@ -58,7 +59,7 @@ struct AuthoredBranchWitnessTests {
     func equalYields() throws {
         let client = try runExternalGeneratedConsumer(#"""
         import Foundation
-        import SwiftTLA
+        @_spi(Checking) import SwiftTLA
         import SwiftTLAMacros
         @TLAModel
         struct Duplicate {
@@ -113,7 +114,7 @@ struct AuthoredBranchWitnessTests {
                         precondition(selected[0].state == selected[1].state && selected[0].state.value == 1)
                         precondition(selected[0].snapshot != selected[1].snapshot)
                         do {
-                            try sent.step(.advance)
+                            try sent._step(.advance)
                             fatalError("Different hidden control states must be ambiguous")
                         } catch GeneratedMachineError.ambiguousAction {}
                         precondition(sent.snapshot == start.snapshot)
@@ -159,6 +160,7 @@ struct AuthoredBranchWitnessTests {
         #expect(brokenBundle.configuration == movedBundle.configuration)
         let client = try runExternalGeneratedConsumer([broken, moved, clock, #"""
         import Foundation
+        @_spi(Checking) import SwiftTLA
         @main struct Client {
             static func main() throws {
                 let source = try String(contentsOfFile: #filePath, encoding: .utf8).components(separatedBy: "\n")

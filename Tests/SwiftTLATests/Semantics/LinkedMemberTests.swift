@@ -1,4 +1,4 @@
-@testable import SwiftTLA
+@_spi(Checking) @testable import SwiftTLA
 import SwiftTLACompiler
 import Testing
 
@@ -117,7 +117,7 @@ struct LinkedMemberTests {
 
     private static func door(_ own: String) -> String {
         """
-        import SwiftTLA
+        @_spi(Checking) import SwiftTLA
         @TLAModel
         struct Bell {
             @Outputs enum Output { case ring }
@@ -194,7 +194,7 @@ struct LinkedMemberTests {
     @Test("A member is @Owned or @Linked, not both")
     func bothMarks() {
         let source = """
-            import SwiftTLA
+            @_spi(Checking) import SwiftTLA
             @TLAModel
             struct Bell {
                 @Outputs enum Output { case ring }
@@ -214,7 +214,7 @@ struct LinkedMemberTests {
     @Test("Checked by Swift: a model held in an unmarked stored property is refused at the author's line")
     func unmarkedModelProperty() throws {
         let chime = """
-            import SwiftTLA
+            @_spi(Checking) import SwiftTLA
             import SwiftTLAMacros
 
             @TLAModel
@@ -224,7 +224,7 @@ struct LinkedMemberTests {
             }
             """
         let holder = """
-            import SwiftTLA
+            @_spi(Checking) import SwiftTLA
             import SwiftTLAMacros
 
             @TLAModel
@@ -238,7 +238,7 @@ struct LinkedMemberTests {
             ("main.swift", "")], run: false)
         #expect(result.status != 0, "\(result.output)")
         #expect(result.output.contains("Holder.swift:7:")
-            && result.output.contains("If HeldChime is a model, a property that holds it is a member: mark it @Owned or @Linked"),
+            && result.output.contains("If `HeldChime` is a model, mark the property that holds it @Owned or @Linked"),
             "\(result.output)")
     }
 }

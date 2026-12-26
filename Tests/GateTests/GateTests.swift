@@ -45,6 +45,40 @@ import Testing
         }
         """
 
+    @Test func aTLANameMayStartWithADigit() throws {
+        let model = try Self.model("""
+            @TLAModel struct Example {
+                @TLAName("2avSent") private(set) var twoAVSent: Set<Int> = []
+                @TLAName("1cSend") @Action mutating func send() throws {
+                    try #when(twoAVSent.isEmpty)
+                    twoAVSent.insert(1)
+                }
+                @TLAName("2avBounded") @Invariant var bounded: Bool { twoAVSent.count <= 1 }
+            }
+            """)
+        let tla = try model.exported().tla
+        #expect(tla.contains("VARIABLE 2avSent"))
+        #expect(tla.contains("1cSend =="))
+        #expect(tla.contains("2avBounded =="))
+    }
+
+    @Test func aKeywordFieldIsOneNameWithOrWithoutBackticks() throws {
+        let model = try Self.model("""
+            @TLAModel struct Example {
+                struct Packet: Hashable { var `Type`: Int }
+                private(set) var sent: Set<Packet> = []
+                @Action mutating func send() throws {
+                    try #when(sent.isEmpty)
+                    sent.insert(Packet(Type: 1))
+                }
+                @Invariant var typed: Bool { sent.allSatisfy { $0.`Type` == 1 } }
+            }
+            """)
+        let tla = try model.exported().tla
+        #expect(tla.contains("Type |-> 1"))
+        #expect(!tla.contains("`"))
+    }
+
     @Test func counterSourceBecomesTheGoldenModule() throws {
         #expect(try Self.model(Self.counter).exported().tla == Self.golden("Counter", "Counter"))
     }
@@ -249,11 +283,12 @@ import Testing
         ("private(set) var count: Int", "Give the property its starting value here or in `init`.", "private(set) var count: Int"),
         ("private(set) var a = 0\n    @Action mutating func f() { a = a ^ 1 }", "The operator `^` is not in the subset.", "^"),
         ("private(set) var a = 0\n    @Action mutating func f() { a = b }", "`b` is not a property, parameter or `let` of this model.", "b"),
-        ("private(set) var a = 0\n    @Action mutating func f(n: Int) { a = n }", "Say which values `n` can take with `@In(...)`; only Bool and a `CaseIterable` enum need none.", "n: Int"),
+        ("private(set) var a = 0\n    @Action mutating func f(n: Int) { a = n }", "Say which values `n` can take with `@In(...)`; only Bool and an enum without payloads need none.", "n: Int"),
         ("private(set) var a = 0\n    @Action mutating func f() { var t = 1 }", "A local is `let name = value` in the subset; a model changes only its own properties.", "var t = 1"),
         ("private(set) var a = 0\n    @Action mutating func f() { while a < 3 { a += 1 } }", "This kind of statement is not in the subset.", "while a < 3 { a += 1 }"),
         ("private(set) var a = 0\n    @Action mutating func f() throws { a = 1; throw CancellationError() }",
-            "An action says no with `try #when(condition)`; `throw` is not in the subset.", "throw CancellationError()"),
+            "A step says no with `guard condition else { throw reason }` or `try #when(condition)`, before its first change.",
+            "throw CancellationError()"),
         ("private(set) var a = 0\n    @Action mutating func f() { a = true ? 1 : false }", "This does not type-check in the subset: the arms differ: int and bool.", "true ? 1 : false"),
         ("private(set) var a = 0\n    @Action func f() { }", "An action is a `mutating func` with a body.", "f"),
         ("private(set) var s: Set<Int> = Set(1...3)\n    @Action mutating func f() { s = s.unsupported() }", "`.unsupported(...)` on set(int) is not in the subset.",
@@ -262,8 +297,8 @@ import Testing
             "`.values` is asked which values it holds, or how many keys hold a passing one: `Set(d.values)`, `.contains(v)`, "
                 + "`.allSatisfy { }`, `.contains { }`, `.count(where: { })`.", "sorted"),
         ("enum E { case a }\n    private(set) var e: E = .b", "`E` has no case `b`.", ".b"),
-        ("enum E { case a }\n    private(set) var e = E.a\n    @Action mutating func f(x: E) { e = x }",
-            "Say which values `x` can take with `@In(...)`; only Bool and a `CaseIterable` enum need none.", "x: E"),
+        ("enum E: String { case a }\n    private(set) var e = E.a\n    @Action mutating func f(x: E) { e = x }",
+            "Say which values `x` can take with `@In(...)`; only Bool and an enum without payloads need none.", "x: E"),
         ("private(set) var a = 0\n    @Action mutating func f() { a = [].count }", "An empty literal needs a place that says its type, such as a typed property.", "[]"),
         ("private(set) var a = 0\n    var twice: Int { if a > 0 { return 1 } }", "A helper's body is `let`, `if`, `guard`, `switch` and `return` in the subset, and every path ends in a value.",
             "var twice: Int { if a > 0 { return 1 } }"),
@@ -301,7 +336,9 @@ import Testing
             "ClosedRange<String>"),
         (#"private(set) var name = "count: \(1)""#, "A string with interpolation is not in the subset.", #""count: \(1)""#),
         ("private(set) var a = 0\n    static func == (l: M, r: M) -> Bool { true }",
-            "`M` keeps the `==` Swift writes for it; a hand-written one is not in the subset.", "=="),
+            "`M` has a hand-written `==`; remove it and let Swift synthesize it.", "=="),
+        ("private(set) var a = 0\n    private func `assert`(_ c: Bool) -> Bool { true }\n    @Action mutating func f() { _ = assert(a == 0) }",
+            "A declaration named `assert` can hide a model's `assert`, which the check then never sees. Rename it.", "`assert`"),
         ("private(set) var a = 0\n    static func + (l: M, r: M) -> M { l }", "A hand-written operator `+` can replace the standard one the subset reads.", "+"),
     ] as [(String, String, String)])
     func whatIsOutsideTheSubsetIsRefusedWhereItIsWritten(member: String, message: String, place: String) throws {
@@ -316,9 +353,9 @@ import Testing
 
     /// The reader knows which operation Swift runs only while the standard words keep their meaning.
     @Test(arguments: [
-        ("typealias Int = Int8", "`typealias Int` changes what a standard name means for every model in the module.", "Int"),
+        ("typealias Int = Int8", "`typealias Int` changes what a standard name means for every model in the module: give the alias a name of its own.", "Int"),
         ("typealias IntegerLiteralType = Int16",
-            "`typealias IntegerLiteralType` changes what a standard name means for every model in the module.", "IntegerLiteralType"),
+            "`typealias IntegerLiteralType` changes what a standard name means for every model in the module: give the alias a name of its own.", "IntegerLiteralType"),
         ("extension Set where Element == Int { func contains(_ x: Int) -> Bool { false } }",
             "An extension of `Set` can give a standard word another meaning for every model in the module.", "Set"),
         ("extension [Int] { var count: Int { 0 } }",
@@ -341,18 +378,40 @@ import Testing
         ("#if DEBUG\nextension Set where Element == Int { func contains(_ x: Int) -> Bool { false } }\n#endif",
             "An extension of `Set` can give a standard word another meaning for every model in the module.", "Set"),
         ("#if DEBUG\n#else\ntypealias Int = Int8\n#endif",
-            "`typealias Int` changes what a standard name means for every model in the module.", "Int"),
+            "`typealias Int` changes what a standard name means for every model in the module: give the alias a name of its own.", "Int"),
         ("#if os(Linux)\nfunc max(_ a: Int, _ b: Int) -> Int { a }\n#endif",
             "A function named `max` hides the standard one the subset reads.", "max"),
         ("enum Light: CaseIterable { case red, green\n#if DEBUG\n    static var allCases: [Light] { [.red] }\n#endif\n}",
-            "`Light` keeps the `allCases` Swift writes for it; a hand-written one is not in the subset.", "allCases"),
+            "`Light` has a hand-written `allCases`; remove it and let Swift synthesize it.", "allCases"),
         ("infix operator <>", "A new operator is not in the subset.", "<>"),
+        ("struct Z {}\nextension Z { func assert(_ condition: @autoclosure () -> Bool) {} }",
+            "A declaration named `assert` can hide a model's `assert`, which the check then never sees. Rename it.", "assert"),
+        ("extension ModelDefinition {\n#if DEBUG\n    static func assert(_ condition: Bool) {}\n#endif\n}",
+            "A declaration named `assert` can hide a model's `assert`, which the check then never sees. Rename it.", "assert"),
+        ("struct Z {}\nextension Z { var assert: (Bool) -> Void { { _ in } } }",
+            "A declaration named `assert` can hide a model's `assert`, which the check then never sees. Rename it.", "assert"),
+        ("struct Z {}\nextension Z { func `assert`(_ condition: Bool) {} }",
+            "A declaration named `assert` can hide a model's `assert`, which the check then never sees. Rename it.", "`assert`"),
+        ("struct Z {}\nextension Z { struct assert { init(_ condition: Bool) {} } }",
+            "A declaration named `assert` can hide a model's `assert`, which the check then never sees. Rename it.", "assert"),
+        ("struct Silent { init(_ condition: Bool) {} }\nextension M { typealias assert = Silent }",
+            "A declaration named `assert` can hide a model's `assert`, which the check then never sees. Rename it.", "assert"),
+        ("struct assert { init(_ condition: Bool) {} }",
+            "A declaration named `assert` can hide a model's `assert`, which the check then never sees. Rename it.", "assert"),
+        ("let assert: (Bool) -> Void = { _ in }",
+            "A declaration named `assert` can hide a model's `assert`, which the check then never sees. Rename it.", "assert"),
+        ("protocol Quiet {}\nextension Quiet { func `assert`(_ condition: Bool) {} }",
+            "A declaration named `assert` can hide a model's `assert`, which the check then never sees. Rename it.", "`assert`"),
+        ("extension M { private func `assert`(_ c: Bool) -> Bool { true } }",
+            "A declaration named `assert` can hide a model's `assert`, which the check then never sees. Rename it.", "`assert`"),
+        ("func run(_ assert: (Bool) -> Void) { assert(true) }",
+            "A declaration named `assert` can hide a model's `assert`, which the check then never sees. Rename it.", "assert"),
         ("func min(_ a: Int, _ b: Int) -> Int { b }", "A function named `min` hides the standard one the subset reads.", "min"),
         ("func + (l: Int, r: Int) -> Int { l }", "A hand-written operator `+` can replace the standard one the subset reads.", "+"),
         ("extension M { static func == (l: M, r: M) -> Bool { true } }",
-            "`M` keeps the `==` Swift writes for it; a hand-written one is not in the subset.", "=="),
+            "`M` has a hand-written `==`; remove it and let Swift synthesize it.", "=="),
         ("enum Light: CaseIterable { case red, green\n    static var allCases: [Light] { [.red] } }",
-            "`Light` keeps the `allCases` Swift writes for it; a hand-written one is not in the subset.", "allCases"),
+            "`Light` has a hand-written `allCases`; remove it and let Swift synthesize it.", "allCases"),
         ("import Foundation", "A file with a model imports only SwiftTLA: `Foundation` can give standard words another meaning.", "Foundation"),
     ] as [(String, String, String)])
     func aFileThatRedefinesAStandardWordIsRefused(declaration: String, message: String, place: String) throws {
@@ -363,6 +422,117 @@ import Testing
         #expect(diagnostic.message == message)
         let bytes = Array(source.utf8)[diagnostic.span.utf8]
         #expect(String(decoding: bytes, as: UTF8.self) == place)
+    }
+
+    /// A record the model holds. An extension that adds a conformance to it may add only one without an identity, and
+    /// nothing stands in for its fields.
+    static let holdsARecord = "@TLAModel struct M {\n    struct P: Hashable, Sendable { let x: Int }\n    private(set) var p = P(x: 0)\n"
+        + "    @Action mutating func f() { p = P(x: 1) }\n}\n"
+
+    @Test func theRecordModelIsAccepted() {
+        #expect(Gate.check(source: Self.holdsARecord, file: "M.swift").diagnostics.isEmpty)
+    }
+
+    @Test(arguments: [
+        ("extension M.P: Hashable {}",
+            "An extension that gives `M.P` `Hashable` can compare its values by something other than their fields: declare the conformance on the type itself.", "Hashable"),
+        ("extension M.P: `RawRepresentable` { init?(rawValue: Int) { nil } }",
+            "An extension that gives `M.P` ``RawRepresentable`` can compare its values by something other than their fields: declare the conformance on the type itself.", "`RawRepresentable`"),
+        ("extension M.P: Swift.Equatable {}",
+            "An extension that gives `M.P` `Swift.Equatable`, which brings `Equatable`, can compare its values by something other than their fields: declare the conformance on the type itself.", "Swift.Equatable"),
+        ("extension M.P: Sendable & Hashable {}",
+            "An extension that gives `M.P` `Sendable & Hashable`, which brings `Hashable`, can compare its values by something other than their fields: declare the conformance on the type itself.", "Sendable & Hashable"),
+        ("typealias Same = Sendable & Equatable\nextension M.P: Same {}",
+            "An extension that gives `M.P` `Same`, which brings `Equatable`, can compare its values by something other than their fields: declare the conformance on the type itself.", "Same"),
+        ("protocol Keyed: RawRepresentable where RawValue == Int {}\nextension M.P: Keyed {}",
+            "An extension that gives `M.P` `Keyed`, which brings `RawRepresentable`, can compare its values by something other than their fields: declare the conformance on the type itself.", "Keyed"),
+        ("extension M.P: OptionSet {}",
+            "An extension that gives `M.P` `OptionSet` can compare its values by something other than their fields: declare the conformance on the type itself.", "OptionSet"),
+        ("extension M.P: Strideable {}",
+            "An extension that gives `M.P` `Strideable` can compare its values by something other than their fields: declare the conformance on the type itself.", "Strideable"),
+        ("extension M.P: @retroactive Identifiable {}",
+            "An extension that gives `M.P` `@retroactive Identifiable`, which brings `Identifiable`, can compare its values by something other than their fields: declare the conformance on the type itself.", "@retroactive Identifiable"),
+        ("protocol Codable: Hashable, Strideable {}\nextension M.P: Codable {}",
+            "An extension that gives `M.P` `Codable`, which brings `Hashable`, can compare its values by something other than their fields: declare the conformance on the type itself.", "Codable"),
+        ("typealias CustomDebugStringConvertible = Hashable & Strideable\nextension M.P: CustomDebugStringConvertible {}",
+            "An extension that gives `M.P` `CustomDebugStringConvertible`, which brings `Hashable`, can compare its values by something other than their fields: declare the conformance on the type itself.", "CustomDebugStringConvertible"),
+        ("enum N { protocol Sendable: Equatable {} }\nextension M.P: Sendable {}",
+            "An extension that gives `M.P` `Sendable`, which brings `Equatable`, can compare its values by something other than their fields: declare the conformance on the type itself.", "Sendable"),
+        ("typealias Q = M.P\nextension Q: Hashable {}",
+            "An extension that gives `Q` `Hashable` can compare its values by something other than their fields: declare the conformance on the type itself.", "Hashable"),
+        ("typealias Q = M.P\nextension Q { var rawValue: Int { 0 } }",
+            "`Q` has a hand-written `rawValue`; remove it and let Swift synthesize it.", "rawValue"),
+        ("extension M.P { var rawValue: Int { 0 } }",
+            "`M.P` has a hand-written `rawValue`; remove it and let Swift synthesize it.", "rawValue"),
+        ("extension M.P { var `rawValue`: Int { 0 } }",
+            "`M.P` has a hand-written `rawValue`; remove it and let Swift synthesize it.", "`rawValue`"),
+        ("protocol Keyed {}\nextension Keyed { var rawValue: Int { 0 } }\nextension M.P: Keyed {}",
+            "`Keyed` has a hand-written `rawValue`; remove it and let Swift synthesize it.", "rawValue"),
+    ] as [(String, String, String)])
+    func anExtensionMayNotBringAnIdentity(declaration: String, message: String, place: String) throws {
+        let source = Self.holdsARecord + declaration + "\n"
+        let result = Gate.check(source: source, file: "M.swift")
+        #expect(result.models.isEmpty)
+        let diagnostic = try #require(result.diagnostics.first, "nothing was refused")
+        #expect(diagnostic.message == message)
+        #expect(String(decoding: Array(source.utf8)[diagnostic.span.utf8], as: UTF8.self) == place)
+    }
+
+    /// A type the check never compares may take any conformance: helpers, errors and classes beside a model.
+    @Test func aTypeNoModelNamesTakesAnyConformance() {
+        let source = Self.holdsARecord + "struct ViewState { let x: Int }\nextension ViewState: Equatable {}\n"
+            + "struct LoadError {}\nextension LoadError: Error {}\nfinal class Store {}\nextension Store: Identifiable {}\n"
+            + "struct Flags { var rawValue: Int }\n"
+        #expect(Gate.check(source: source, file: "M.swift").diagnostics.isEmpty)
+    }
+
+    /// A file that imports a module the gate does not read can mean that module's protocol by an allowed name.
+    @Test func anAllowedNameNeedsSwiftWhereAnotherModuleIsImported() {
+        let source = "import Dependency\nextension M.P: Sendable {}\nextension M.P: Swift.CustomStringConvertible { var description: String { \"\" } }\n"
+        let result = Gate.check(sources: [("M.swift", Self.holdsARecord), ("P.swift", source)])
+        #expect(result.diagnostics.map(\.message) == [
+            "An extension that gives `M.P` `Sendable` can compare its values by something other than their fields: declare the "
+                + "conformance on the type itself."
+        ])
+    }
+
+    /// `@_exported import` puts another module's names in every file of the module, so none of them can say `Sendable`
+    /// bare and mean the standard one.
+    @Test func anExportedImportReachesEveryFile() {
+        let result = Gate.check(sources: [
+            ("Exports.swift", "@_exported import Dependency\n"), ("M.swift", Self.holdsARecord + "extension M.P: Sendable {}\n")
+        ])
+        #expect(result.diagnostics.map(\.message) == [
+            "An extension that gives `M.P` `Sendable` can compare its values by something other than their fields: declare the "
+                + "conformance on the type itself."
+        ])
+    }
+
+    /// An alias or a protocol in another file of the module can carry an identity into an extension.
+    @Test func aConformanceFromAnotherFileIsRefused() throws {
+        for names in ["typealias Same = Hashable", "protocol Same: Hashable {}"] {
+            let result = Gate.check(sources: [("Names.swift", names), ("M.swift", Self.holdsARecord + "extension M.P: Same {}\n")])
+            #expect(result.models.isEmpty)
+            #expect(result.diagnostics.map(\.message) == [
+                "An extension that gives `M.P` `Same`, which brings `Hashable`, can compare its values by something other than their "
+                    + "fields: declare the conformance on the type itself."
+            ])
+        }
+    }
+
+    /// Conformances that bring no identity can still be added in an extension, directly or through the module's own names.
+    @Test func aConformanceWithoutIdentityIsAccepted() {
+        let source = "protocol Shown: CustomStringConvertible {}\ntypealias Safe = Sendable & Shown\n"
+            + "@TLAModel struct M {\n    struct P: Hashable { let x: Int }\n    private(set) var a = 0\n    @Action mutating func f() { a = 1 }\n}\n"
+            + "extension M.P: Safe, Swift.Sendable { var description: String { \"P\" } }\n"
+        #expect(Gate.check(source: source, file: "M.swift").diagnostics.isEmpty)
+    }
+
+    /// Swift writes the raw value of an enum declared with a raw type, so nothing hand-written stands in for the cases.
+    @Test func anEnumWithARawTypeIsAccepted() {
+        let source = "@TLAModel struct M {\n    enum Light: Int, CaseIterable { case red, green }\n"
+            + "    private(set) var a = Light.red\n    @Action mutating func f() { a = .green }\n}\n"
+        #expect(Gate.check(source: source, file: "M.swift").diagnostics.isEmpty)
     }
 
     @Test func aReversedRangeIsACrashTheExportAsksAbout() throws {

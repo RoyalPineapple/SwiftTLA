@@ -1,7 +1,6 @@
 import SwiftSyntax
 import SwiftTLA
 import enum SwiftTLACheckedModel.Stmt
-import enum SwiftTLAGateCore.Gate
 
 /// How the generated machine runs each action, and whether it can run its algorithm to the end.
 /// The report is a function of the compiled program. The generated code carries none of it.
@@ -225,12 +224,12 @@ extension SwiftEmitter {
 
     private var runToCompletionDocumentation: String {
         """
-        /// Takes the algorithm's one possible step again and again until the algorithm terminates, and
-        /// returns the number of steps taken. Each step is the step `send` takes, so the final state is
-        /// the state that sending the same actions one at a time reaches.
+        /// Takes the algorithm's next step again and again until the algorithm terminates, and returns the
+        /// number of steps taken. Each step is the step `step(_:)` takes: a `#oneOf` with several values
+        /// takes one at random.
         ///
-        /// Throws `SwiftTLA.RunToCompletionError` when more than one step is possible, when no step is
-        /// possible before the end, or when `maximumSteps` steps did not reach the end. Throws
+        /// Throws `SwiftTLA.RunToCompletionError` when no step is possible before the end, or when
+        /// `maximumSteps` steps did not reach the end. Throws
         /// `CancellationError` when the current task, or the task whose preparation lane runs it, is cancelled;
         /// the method asks once in every `SwiftTLA._RunToCompletion.cancellationInterval` steps, starting with
         /// the first.
@@ -259,8 +258,27 @@ extension SwiftEmitter {
     /// A step of the author's method that a run takes on the author's struct it holds: the method and, for a turn of
     /// the process, the turn's number and whether it returns the `Bool` that chooses the turn after it.
     struct InPlaceTurn {
+        /// How a turn that may return to where it stood tells a stutter, no step, from a step: a method that changes
+        /// nothing needs no test, one that writes compares the fields it writes with their values before.
+        enum Stutter {
+            case still
+            case compare([String])
+            case holder
+        }
+
         let method: String
         let turn: (index: Int, returnsBoolean: Bool)?
+        /// The method's arguments, read from the kept values the struct stores (`keptArguments`).
+        var arguments = ""
+        /// The kept value the struct stores the method's result in, for a turn whose result the process keeps.
+        var keeps: String?
+        /// The step makes a choice: it runs through `_pickInPlace`, which tries the next value when a run is refused.
+        var picks = false
+        /// The turn returns `Progress<Void>`: `.pending` leaves the process where it stands, waiting.
+        var pends = false
+        /// Set for a member's turn that may return to where it stood: the turn answers `false`, not taken, when it
+        /// stuttered, so a run counts only its steps.
+        var stutter: Stutter?
     }
 
     /// Whether a run can hold the author's struct between its steps: every step is a call of the author's method, the
@@ -280,14 +298,16 @@ extension SwiftEmitter {
     func inPlaceTurn(_ step: GeneratedMachineAPI.Action, plan: RunToCompletionPlan) -> InPlaceTurn? {
         guard authoredRunHolds(plan), let authored = model.surface.authoredStruct,
               let (name, labels, place) = authoredMethod(of: step.compiledAction), labels.isEmpty,
-              authored.inPlaceSteps.contains(name),
+              authored.inPlaceSteps.contains(name) || authored.pickingSteps.contains(name),
               !asksEnabledness(step.compiledAction) else { return nil }
+        // A step that makes a choice picks through `_pickInPlace` (`inPlaceTake`).
+        let picks = !authored.inPlaceSteps.contains(name)
         // Only a model with one process has a run of this shape.
-        guard let process = authored.processes.first else { return InPlaceTurn(method: name, turn: nil) }
+        guard let process = authored.processes.first else { return InPlaceTurn(method: name, turn: nil, picks: picks) }
         guard let index = place?.index else { return nil }
         switch process.turns[index].resultKind {
-        case .unit: return InPlaceTurn(method: name, turn: (index, false))
-        case .boolean: return InPlaceTurn(method: name, turn: (index, true))
+        case .unit: return InPlaceTurn(method: name, turn: (index, false), picks: picks)
+        case .boolean: return InPlaceTurn(method: name, turn: (index, true), picks: picks)
         default: return nil
         }
     }
@@ -295,33 +315,61 @@ extension SwiftEmitter {
     /// The code that takes process turn `turn` on `_model` and moves `_at` to where the process goes next. `run` wraps the
     /// call of the author's method, `_model.method()`, in the statement that takes it. Both the in-place and the
     /// ordinary step use the compiler-resolved destinations: assigning the location cannot fail after the method writes.
+    ///
+    /// A turn that picks moves `_at` inside `_pickInPlace`, and a pick that stuttered (`stutter`) is refused there.
     func inPlaceTake(_ step: InPlaceTurn, run: (String) -> String) throws -> String {
         guard let turn = step.turn, let process = model.surface.authoredStruct?.processes.first, let checked = process.plan,
               checked.turns.indices.contains(turn.index)
         else { throw unsupported("an in-place process turn without a checked plan") }
-        // A turn that asserts runs its asserting copy on the struct, which stops the program at a false assertion: the
-        // check reports that assertion at the state the turn starts from, before any run takes the turn.
-        let call = turnAsserts(.init(process: 0, index: turn.index))
-            ? "SwiftTLA._assertingInPlace(\(String(reflecting: model.typeName + "." + step.method))) { "
-                + "try _model.\(Gate.assertionMethod(checked.turns[turn.index].name))() }"
-            : "_model.`\(step.method)`()"
+        // A false `assert` in the turn stops the program; under a check it is recorded instead.
+        let call = "_model.`\(step.method)`(\(step.arguments))"
         let paths = checked.turns[turn.index]
+        var before = "", stutter = "", standing: String?
+        if let check = step.stutter {
+            let entry = try location(ofTurn: .init(process: 0, index: turn.index)).ordinal
+            let fields: [String]
+            switch check {
+            case .still, .holder: fields = []
+            case .compare(let written): fields = written
+            }
+            before = fields.enumerated().map { "let _was\($0.offset) = _model.\($0.element)\n" }.joined()
+            var same = fields.enumerated().map { ", _model.\($0.element) == _was\($0.offset)" }.joined()
+            // A turn that said something is a step even where it changed no field.
+            if case .holder = check {
+                before += "let _wasHolder = _model._linkedKey\n"
+                before += "let _sent = _model._said.count + SwiftTLA._LinkedHolding.sentCount\n"
+                same += ", _model._linkedKey == _wasHolder, _model._said.count + SwiftTLA._LinkedHolding.sentCount == _sent"
+            } else if model.effectsType != nil, case .compare = check {
+                before += "let _said = _model._swiftTLAOutputs._said.count\n"
+                same += ", _model._swiftTLAOutputs._said.count == _said"
+            }
+            standing = "case .location\(entry) = _at\(same)"
+            stutter = "\nif case .location\(entry) = _at\(same) { return false }"
+        }
         func destination(_ statements: [Stmt]?) throws -> String {
             guard let statements, statements.count == 1, case .assign(let field, let value, _) = statements[0],
                   field == process.position else { throw unsupported("an in-place step without one destination") }
             return try checkedDestination(value, process: 0)
         }
-        guard turn.returnsBoolean else {
-            return """
-            \(run("try SwiftTLA._authoredStep(\(call))"))
-            _at = \(try destination(paths.completed))
-            """
+        if let keeps = step.keeps {
+            // The struct stores a kept value as the machine does: one element while it is given.
+            return before + run("_model.\(keeps) = [try SwiftTLA._authoredResult(\(call))]") + "\n"
+                + "_at = \(try destination(paths.completed))" + stutter
         }
-        return """
-        var _turn = false
-        \(run("_turn = try SwiftTLA._authoredResult(\(call))"))
-        _at = _turn ? \(try destination(paths.completed)) : \(try destination(paths.otherwise))
-        """
+        let here = "_ControlLocation.location\(try location(ofTurn: .init(process: 0, index: turn.index)).ordinal)"
+        let (taking, move) = step.pends
+            ? ("_turn = try SwiftTLA._authoredResult(\(call))",
+               "if case .completed = _turn { _at = \(try destination(paths.completed)) } else { _at = \(here) }")
+            : turn.returnsBoolean
+            ? ("_turn = try SwiftTLA._authoredResult(\(call))",
+               "_at = _turn ? \(try destination(paths.completed)) : \(try destination(paths.otherwise))")
+            : ("try SwiftTLA._authoredStep(\(call))", "_at = \(try destination(paths.completed))")
+        let declare = step.pends ? "var _turn = SwiftTLA.Progress<Void>.pending\n" : turn.returnsBoolean ? "var _turn = false\n" : ""
+        guard step.picks else { return before + declare + run(taking) + "\n" + move + stutter }
+        // A pick that stuttered is refused like a refused pick: a run tries the next value, and a check drops that
+        // outcome and keeps the others.
+        let refuse = standing.map { "; if \($0) { throw SwiftTLA.Refusal(reason: \"The turn changes nothing.\") }" } ?? ""
+        return before + declare + run("try SwiftTLA._pickInPlace({ \(taking); \(move)\(refuse) })")
     }
 
     /// `runToCompletion(maximumSteps:)` for a run that holds the author's struct, `_model`, from its first step to its
@@ -332,6 +380,10 @@ extension SwiftEmitter {
     /// error leaves `_model` as it was. Any other step goes through `send`, with the state stored around it.
     /// Every way out of the run stores `_model` back.
     private mutating func authoredRunDeclarations(_ plan: RunToCompletionPlan) throws -> [DeclSyntax] {
+        // A step that picks takes its values from the run's picker: the caller's, or a random one (`_pickingChoices`).
+        func picking(_ statement: String, _ step: InPlaceTurn) -> String {
+            step.picks ? "try SwiftTLA._pickingChoices { \(statement) }" : statement
+        }
         guard let authored = model.surface.authoredStruct else { return [] }
         let configuration = machineArguments.isEmpty ? "" : ", " + machineArguments
         let load = "_model = try Self._authoredModel(_execution\(configuration))"
@@ -370,14 +422,16 @@ extension SwiftEmitter {
                 continue
             }
             guard step.turn != nil else {
+                let call = "try SwiftTLA._authoredStep(_model.`\(step.method)`())"
+                let take = picking(step.picks ? "try SwiftTLA._pickInPlace({ \(call) })" : call, step)
                 cases.append("""
                 \(pattern)
                     \(admit)
-                    try SwiftTLA._RunToCompletion.takeInPlace(at: \(label)) { try SwiftTLA._authoredStep(_model.`\(step.method)`()) }
+                    try SwiftTLA._RunToCompletion.takeInPlace(at: \(label)) { \(take) }
                 """)
                 continue
             }
-            let take = try inPlaceTake(step) { "try SwiftTLA._RunToCompletion.takeInPlace(at: \(label)) { \($0) }" }
+            let take = try inPlaceTake(step) { "try SwiftTLA._RunToCompletion.takeInPlace(at: \(label)) { \(picking($0, step)) }" }
             cases.append("""
             \(pattern)
                 \(admit)
@@ -412,21 +466,69 @@ extension SwiftEmitter {
     func memberInPlaceTurn(_ action: GeneratedMachineAPI.Action, index: Int, quiet: Bool = true) -> InPlaceTurn? {
         guard let authored = model.surface.authoredStruct, authored.processes.count == 1,
               let checked = authored.processes[0].plan, !checked.storesFrames, checked.turns.indices.contains(index),
-              action.bindings.isEmpty, let (name, labels, place) = authoredMethod(of: action.compiledAction), labels.isEmpty,
-              place?.process == 0, place?.index == index, authored.inPlaceSteps.contains(name),
-              !quiet || authored.quietSteps.contains(name),
+              let (name, labels, place) = authoredMethod(of: action.compiledAction),
+              place?.process == 0, place?.index == index,
+              !quiet || (authored.quietSteps.contains(name) && !model.surface.memberSteps.contains(name)),
               !asksEnabledness(action.compiledAction) else { return nil }
+        // A turn that makes a choice runs in place only on a held struct, where the run has a picker or a check's script.
+        let picks = !authored.inPlaceSteps.contains(name)
+        guard !picks || (!quiet && authored.pickingSteps.contains(name)) else { return nil }
         // Each way out of the turn only moves the process, so its destination is resolved (`inPlaceTake`).
         func moves(_ statements: [Stmt]?) -> Bool {
             guard let statements, statements.count == 1, case .assign(let field, _, _) = statements[0] else { return false }
             return field == authored.processes[0].position
         }
         let paths = checked.turns[index]
+        // A turn with arguments reads them from the kept values the struct stores; one without takes none.
+        var arguments = ""
+        if !(action.bindings.isEmpty && labels.isEmpty) {
+            guard !picks, paths.inputs.count == labels.count, let kept = keptArguments(paths) else { return nil }
+            arguments = kept
+        }
+        guard paths.captures.isEmpty, paths.call == nil else { return nil }
+        // A way out that comes back to this turn: the turn may stutter, and the run must tell it from a step.
+        func returns(_ statements: [Stmt]?) -> Bool {
+            guard let statements, statements.count == 1, case .assign(_, let value, _) = statements[0],
+                  case .enumCase(let target, _) = value.kind else { return false }
+            return target == index
+        }
+        let turn: (index: Int, returnsBoolean: Bool)
+        // A turn that returns `.pending` stays where it stands: it always may stutter.
+        var pends = false
         switch authored.processes[0].turns[index].resultKind {
-        case .unit where moves(paths.completed): return InPlaceTurn(method: name, turn: (index, false))
-        case .boolean where moves(paths.completed) && moves(paths.otherwise): return InPlaceTurn(method: name, turn: (index, true))
+        case .unit where moves(paths.completed): turn = (index, false)
+        case .boolean where moves(paths.completed) && moves(paths.otherwise): turn = (index, true)
+        case .progressUnit where moves(paths.completed): (turn, pends) = ((index, false), true)
+        case .value where !picks && moves(paths.completed) && paths.otherwise == nil:
+            // The process keeps what the turn gives, in a value the struct stores.
+            guard let result = paths.result, let kept = keptFields()?.first(where: { $0.field == result }) else { return nil }
+            return InPlaceTurn(method: name, turn: (index, false), arguments: arguments, keeps: kept.property)
         default: return nil
         }
+        guard pends || returns(paths.completed) || (turn.returnsBoolean && returns(paths.otherwise)) else {
+            return InPlaceTurn(method: name, turn: turn, arguments: arguments, picks: picks)
+        }
+        // The own view blanks a step that uses a member. Its writes include the member's and those of output handlers.
+        if model.surface.memberSteps.contains(name) {
+            guard model.surface.hasHolderKey else { return nil }
+            return InPlaceTurn(method: name, turn: turn, arguments: arguments, picks: picks, pends: pends, stutter: .holder)
+        }
+        if authored.stillSteps.contains(name) {
+            return InPlaceTurn(method: name, turn: turn, arguments: arguments, picks: picks, pends: pends, stutter: .still)
+        }
+        // A turn that writes is compared field by field: only plain values, since keeping a collection's old value
+        // would copy its buffer on the write. A turn that writes a collection still runs in place and counts as a step:
+        // a run that only stutters on it reaches the step guard, whose quiet test compares the whole state.
+        guard let written = authored.writtenFields[name] else { return nil }
+        var fields: [String] = []
+        for label in written.sorted() {
+            guard let field = model.api.variables.first(where: { $0.argumentLabel == label }) else { return nil }
+            guard authored.emptyValues[label] == nil else {
+                return InPlaceTurn(method: name, turn: turn, arguments: arguments, picks: picks)
+            }
+            fields.append(field.swiftIdentifier)
+        }
+        return InPlaceTurn(method: name, turn: turn, arguments: arguments, picks: picks, pends: pends, stutter: .compare(fields))
     }
 
     /// `_systemTakeInPlace(_:)` of a system member: the turns of its process that run in place (`memberInPlaceTurn`),
@@ -482,6 +584,16 @@ extension SwiftEmitter {
     /// `_systemTakeInPlace(_:)`, a turn here may make requests: the holder's `@Owned` accessor takes them to its
     /// `@Outputs` method inside the same step, and nothing is routed after it that could refuse the step. Nil for a turn
     /// that runs on a copy, false when the process is not at the turn or the turn refuses.
+    /// The turns of the process that do not run in place on the struct (`memberInPlaceTurn`), each named by the step
+    /// that takes it, or by its number when no step does. A model whose steps use a member must run every turn in
+    /// place, since the own part's machine holds such a step with an empty body (`SwiftBackend.systemMembers`).
+    func turnsNotInPlace() -> [String] {
+        let turns = model.insideTurnActions.enumerated()
+        let named = turns.map { index, action in authoredMethod(of: action.compiledAction)?.name ?? "turn \(index + 1)" }
+        guard model.surface.authoredStruct?.processes.count == 1, locatesPosition else { return named }
+        return turns.compactMap { index, action in memberInPlaceTurn(action, index: index, quiet: false) == nil ? named[index] : nil }
+    }
+
     func authoredTurnSource() throws -> String {
         // A turn on the struct moves the struct's `position`, which its machine reads back: only a struct that tells
         // every place apart can say where the process stands (`locatesPosition`).
@@ -494,18 +606,13 @@ extension SwiftEmitter {
         let cases = try direct.map { number, step in
             let entry = try location(ofTurn: .init(process: 0, index: number - 1))
             let take = try inPlaceTake(step) { "guard try SwiftTLA._takeMemberTurnInPlace({ \($0) }) else { return false }" }
-            // A turn that changes no field and says nothing, and leaves the process where it stood, is no step. Only a
-            // turn that can lead back to where it starts needs the test.
-            let here = "_ControlLocation.location\(entry.ordinal)"
-            let loops = take.ranges(of: here).contains { take[$0.upperBound...].first?.isNumber != true }
-            let stutter = authored.stillSteps.contains(step.method) && loops ? "\nif case .location\(entry.ordinal) = _at { return false }" : ""
             return """
             case \(number):
                 guard _model._swiftTLAPosition == Self._authoredPosition\(positionSuffix(of: 0))(.location\(entry.ordinal)) else {
                     return false
                 }
-                var _at = \(here)
-                \(take)\(stutter)
+                var _at = _ControlLocation.location\(entry.ordinal)
+                \(take)
                 _model._swiftTLAPosition = Self._authoredPosition\(positionSuffix(of: 0))(_at)
                 return true
             """

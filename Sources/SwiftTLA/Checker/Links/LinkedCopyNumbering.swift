@@ -21,8 +21,9 @@ struct LinkedCopyFamily {
     let outputsHandler: String
     /// The copies a value of the holder holds, each id with the copy's value as inserted.
     let held: (AnyHashable) -> [(id: AnyHashable, value: AnyHashable)]
-    /// Copy `id`, numbered `number`, as the composer drives it, from one of its values.
-    let member: (_ number: Int, _ id: AnyHashable, _ value: AnyHashable) -> LinkedMember
+    /// Copy `id`, numbered `number`, as the composer drives it, from one of its values: the copy, then the members it
+    /// links, numbered after it, in the order its own wiring declares them.
+    let member: (_ number: Int, _ id: AnyHashable, _ value: AnyHashable) -> [LinkedMember]
     /// A copy's id as the export writes it: the key of the functions `role`, `role_inbox` and `role_outbox`.
     let formalID: (AnyHashable) -> TLAValue
 }
@@ -37,8 +38,13 @@ final class LinkedCopyNumbering {
     private(set) var numbers: [LinkedCopyAddress: Int] = [:]
     private(set) var addresses: [LinkedCopyAddress] = []
     private(set) var members: [LinkedMember] = []
+    /// How many places each copy takes, by its number: itself and the members it links.
+    private(set) var spans: [Int: Int] = [:]
 
     func number(_ address: LinkedCopyAddress) -> Int? { numbers[address] }
+
+    /// Whether `number` is a copy itself, not a member a copy links.
+    func isCopy(_ number: Int) -> Bool { spans[number] != nil }
 
     /// The copy's number, from `first` (the number after the declared members), numbering it if it is new.
     func number(_ address: LinkedCopyAddress, first: Int, family: LinkedCopyFamily, value: AnyHashable) -> Int {
@@ -46,7 +52,9 @@ final class LinkedCopyNumbering {
         let number = first + members.count
         numbers[address] = number
         addresses.append(address)
-        members.append(family.member(number, address.id, value))
+        let added = family.member(number, address.id, value)
+        spans[number] = added.count
+        members.append(contentsOf: added)
         return number
     }
 
@@ -74,7 +82,7 @@ extension LinkedComposition {
             guard let id = stored.base as? ID else { preconditionFailure("A copy's id is of its link's type.") }
             return id
         }
-        families.append(LinkedCopyFamily(
+        return linkCopies(LinkedCopyFamily(
             role: role, holder: holder, within: within, capacity: capacity, outputsHandler: outputsHandler,
             held: { value in
                 guard let holder = value.base as? Holder else { preconditionFailure("A holder's value is of its own type.") }
@@ -84,11 +92,16 @@ extension LinkedComposition {
                 let copy = id(stored)
                 guard let model = value.base as? Model else { preconditionFailure("A copy's value is of its link's type.") }
                 // A copy's only link is its outbox, to its holder.
-                return LinkedMember(model, role: role, holder: holder, within: within, capacity: capacity,
-                                    outputsHandler: outputsHandler,
-                                    ports: [.to(.outbox(of: number)) { outbox(copy, $0) }])
+                return [LinkedMember(model, role: role, holder: holder, within: within, capacity: capacity,
+                                     outputsHandler: outputsHandler,
+                                     ports: [.to(.outbox(of: number)) { outbox(copy, $0) }])]
             },
             formalID: { formalID(id($0)) }))
+    }
+
+    /// Declares the copies link `family`, numbered `families.count`.
+    mutating func linkCopies(_ family: LinkedCopyFamily) -> Int {
+        families.append(family)
         return families.count - 1
     }
 
@@ -100,11 +113,22 @@ extension LinkedComposition {
                 let copy = copies.number(LinkedCopyAddress(family: number, id: id), first: members.count, family: family,
                                          value: value)
                 if copy < state.values.count, state.values[copy] != LinkedCopyNumbering.absent { continue }
-                if copy >= state.values.count {
-                    state.values += Array(repeating: LinkedCopyNumbering.absent, count: copy + 1 - state.values.count)
-                    state.queues += Array(repeating: [], count: copy * 2 - state.queues.count)
+                let span = copies.spans[copy] ?? 1
+                if copy + span > state.values.count {
+                    state.values += Array(repeating: LinkedCopyNumbering.absent, count: copy + span - state.values.count)
+                    state.queues += Array(repeating: [], count: (copy + span - 1) * 2 - state.queues.count)
                 }
                 state.values[copy] = value
+                guard span > 1 else { continue }
+                // The members it links start as this value declares them, which may differ from the value the copy was
+                // numbered from, with empty mailboxes. Their places and wiring come from the copy's type alone.
+                let linked = family.member(copy, id, value)
+                precondition(linked.count == span, "A copy links the same members whatever its value.")
+                for offset in 1 ..< span {
+                    state.values[copy + offset] = linked[offset].initial
+                    state.queues[LinkedBox.inbox(of: copy + offset).index] = []
+                    state.queues[LinkedBox.outbox(of: copy + offset).index] = []
+                }
             }
         }
     }

@@ -27,25 +27,49 @@ extension Gate {
     }
 
     private final class CopyConstructors: SyntaxVisitor {
+        let role: String
         let door: String
         var calls: [FunctionCallExprSyntax] = []
 
         init(role: String) {
+            self.role = role
             door = "$" + role
             super.init(viewMode: .sourceAccurate)
         }
 
         override func visit(_ node: StructDeclSyntax) -> SyntaxVisitorContinueKind { .skipChildren }
 
+        /// An owned copy is inserted by assignment: `ms[id] = Model(...)`.
+        override func visit(_ node: SequenceExprSyntax) -> SyntaxVisitorContinueKind {
+            let parts = Array(node.elements)
+            guard parts.count == 3, parts[1].is(AssignmentExprSyntax.self),
+                  let subscripted = parts[0].as(SubscriptCallExprSyntax.self)?.calledExpression,
+                  let constructor = parts[2].as(FunctionCallExprSyntax.self) else { return .visitChildren }
+            if names(subscripted, role) { calls.append(constructor) }
+            return .visitChildren
+        }
+
+        override func visit(_ node: InfixOperatorExprSyntax) -> SyntaxVisitorContinueKind {
+            guard node.operator.is(AssignmentExprSyntax.self),
+                  let subscripted = node.leftOperand.as(SubscriptCallExprSyntax.self)?.calledExpression,
+                  let constructor = node.rightOperand.as(FunctionCallExprSyntax.self) else { return .visitChildren }
+            if names(subscripted, role) { calls.append(constructor) }
+            return .visitChildren
+        }
+
+        /// `name` or `self.name`.
+        private func names(_ base: ExprSyntax, _ name: String) -> Bool {
+            if let reference = base.as(DeclReferenceExprSyntax.self) { return reference.baseName.text == name }
+            guard let access = base.as(MemberAccessExprSyntax.self),
+                  access.base?.as(DeclReferenceExprSyntax.self)?.baseName.tokenKind == .keyword(.self) else { return false }
+            return access.declName.baseName.text == name
+        }
+
         override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
             guard let access = node.calledExpression.as(MemberAccessExprSyntax.self), access.declName.baseName.text == "insert",
                   let base = access.base, let constructor = node.arguments.first?.expression.as(FunctionCallExprSyntax.self)
             else { return .visitChildren }
-            if base.as(DeclReferenceExprSyntax.self)?.baseName.text == door ||
-                (base.as(MemberAccessExprSyntax.self)?.base?.as(DeclReferenceExprSyntax.self)?.baseName.tokenKind == .keyword(.self)
-                 && base.as(MemberAccessExprSyntax.self)?.declName.baseName.text == door) {
-                calls.append(constructor)
-            }
+            if names(base, door) { calls.append(constructor) }
             return .visitChildren
         }
     }

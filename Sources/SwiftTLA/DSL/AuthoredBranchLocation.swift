@@ -9,6 +9,11 @@ public struct AuthoredBranchLocation: Codable, Hashable, Sendable, CustomStringC
     public let endLine: Int
     public let endColumn: Int
 
+    /// Whether this is where a call is that names `file` as its `#fileID`, at `line` and `column`.
+    package func locates(file: String, line: UInt, column: UInt) -> Bool {
+        UInt(self.line) == line && UInt(self.column) == column && (file == fileID || file.hasSuffix("/" + fileID))
+    }
+
     public init(file: String, line: Int, column: Int, endLine: Int, endColumn: Int, fileID: String? = nil) {
         self.file = file
         let parts = fileID?.split(separator: "/", omittingEmptySubsequences: false)

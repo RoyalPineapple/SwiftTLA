@@ -1,4 +1,4 @@
-@testable import SwiftTLA
+@_spi(Checking) @testable import SwiftTLA
 import Testing
 
 /// A random choice tree for `ChoiceEnumeration`: node 1 starts a run, a node with values offered has its children

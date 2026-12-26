@@ -86,8 +86,9 @@ Both record forms expose typed fields. Finite unions become generated enums
 containing exactly their declared values. These mappings apply recursively to
 nested values.
 
-Use `try machine.step(action)` to commit the only distinct successor of an
-invocation: one transition, nothing more. It returns `Void`. Read
+Use `try machine.step(action)` to take one transition, nothing more. When a
+`#oneOf` gives the step several outcomes, it takes one at random, as `send`
+does. It returns `Void`. Read
 `machine.state` after success and save any fields you need before stepping.
 `try machine.send(action)` accepts a public `@Action` input and then runs the
 machine until it is idle. Use `step(_:)` to commit a particular internal turn
@@ -103,9 +104,9 @@ order. The checker can retain both authored occurrences.
 
 | Result of evaluating the invocation | `step` |
 | --- | --- |
-| Zero successors | Throws `GeneratedMachineError.noMatchingSuccessor(reason:)`, with the reason of the first `#when` that said no (its condition, `count < 2 does not hold`, when it has no reason of its own), or what else stopped the step. |
+| Zero successors | Throws `GeneratedMachineError.noMatchingSuccessor(reason:)`, with the reason the `#when` that said no gave (its condition, `count < 2 does not hold`, when it has no reason of its own), or what else stopped the step. When the runs of a `#oneOf` were refused for different reasons, each distinct reason appears once, sorted and joined by `; `. |
 | One distinct successor | Commits that complete snapshot. |
-| Several distinct successors | Throws `GeneratedMachineError.ambiguousAction`. |
+| Several distinct successors | Commits one, picked at random as `randomElement()` picks a `#oneOf` value. The checker's own steps throw `GeneratedMachineError.ambiguousAction` instead. |
 | An overflow, a missing dictionary key or a failed `precondition` | Stops the program with the ordinary Swift trap. |
 
 A throw preserves the starting snapshot. `isEnabled(_:)` on a generated machine
@@ -182,7 +183,7 @@ func runDirectAction() throws {
 ```
 
 Use `isEnabled(_:)` to inspect available transitions. Handle errors from
-`step(_:)`, including ambiguity and changes since the last enabledness check.
+`step(_:)`, such as changes since the last enabledness check.
 
 ### Work through a step
 
@@ -271,7 +272,7 @@ session then hands `.stopWriter(attempt:)` to the connected handler.
 AVFoundation's callback sends `.writerFinished(attempt:)` with the original
 writer's attempt ID. The machine selects whether to discard or keep the clip.
 The file URL stays in the camera adapter. The Bluetooth example uses the same
-pattern. [Apple example apps](../Demo/ApplePlatformDemo/README.md)
+pattern. [Apple example apps](../Demo/Models/README.md)
 
 To deliver one model's outputs to another model's actions, hold both as members
 of one model and wire them: see [Checking machines together](CheckingMachinesTogether.md).
@@ -315,7 +316,17 @@ inside step throws.
 | --- | --- |
 | The input has no successor, for example because the wire it writes to is full | Throws `GeneratedMachineError.noMatchingSuccessor`; nothing changes. |
 | The input or an inside step has a `#oneOf` with several values | Takes one at random, as `values.randomElement()` does; a value a later `#when` refuses is skipped. |
-| Inside steps are still enabled after the bound in the `SystemScheduling` model | Throws `MachineRunError.stillRunning`. |
+| Inside steps are still enabled after 100,000 of them, the guard in the `SystemScheduling` model | Throws `MachineRunError.stillRunning`; a `MachineActor` stops. |
+
+`#check` makes sure the guard is never reached in a state it reached. For a
+model with an input it checks the built-in claim "every input leads to idle":
+after each input, and at the start, the inside steps stop, with every turn that
+can run taking its turn, as the runtime's round robin does. A cycle of inside
+steps fails it (`.neverIdle`, with the cycle in the trace), and so does a run
+longer than the guard (`.runsPastGuard`). When it holds, the report gives the
+longest run (`longestRun`). A model with no input has no `send` to hang, so a
+process of it may run for ever. The guard stays for states the check did not
+reach, so an app stops with a named error instead of hanging.
 
 The check tried every value of each `#oneOf`, so the random pick is always a
 step the check took. `#oneOf` is for choices nobody makes, such as which of
@@ -324,8 +335,9 @@ a payment was approved, is an input the app sends. For a run a test can
 repeat, pass a seeded generator, as for Swift's `randomElement(using:)`:
 `try machine.send(.drive, using: &generator)`. A `MachineActor` takes one too:
 `MachineActor(machine: machine, using: generator) { output, state, inbox in … }`.
-`step(_:)` stays the check's single step and still throws
-`GeneratedMachineError.ambiguousAction` when it has several outcomes.
+`step(_:)` and `runToCompletion(maximumSteps:)` pick the same way, and
+`step(_:using:)` takes a generator too. The checker's own runs never pick, so
+a check gives the same report every time.
 
 The bound is `SystemScheduling.maximumInsideSteps()`. A process that loops
 forever, such as the clock's `while true { try await tick() }`, never becomes
@@ -443,7 +455,7 @@ same methods as `send(_:)`. [Getting started](GettingStarted.md#check-a-model-in
 | Generated `State` | Holds declared model variables as Swift values. |
 | Generated `Action` | Represents declared actions and their typed parameters. |
 | Generated `state` | Reads the complete current generated state. |
-| Generated `step(_:)` | Takes one transition: one typed action, or throws. |
+| Generated `step(_:)` | Takes one transition: one typed action, or throws. A `#oneOf` with several values takes one at random. |
 | Generated `send(_:)` | Takes one input, then runs the machine's inside steps until it is idle, and returns the outputs. |
 | Generated `connect(_:)` | Connects a handler `{ output, state in … }` and returns a `MachineSession`. |
 | Generated `isEnabled(_:)` | Tests whether one typed action is currently permitted. |

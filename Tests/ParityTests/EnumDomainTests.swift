@@ -104,7 +104,7 @@ struct EnumDomainTests {
     let changed = source.replacingOccurrences(of: anchor, with: "\(anchor)\n        \(declaration)")
     let result = Gate.check(source: changed, file: fixture.path)
     let name = declaration.contains("==") ? "==" : "hash"
-    let rejection = try #require(result.diagnostics.first { $0.message.contains("`Mode` keeps the `\(name)`") })
+    let rejection = try #require(result.diagnostics.first { $0.message.contains("`Mode` has a hand-written `\(name)") })
     #expect(String(decoding: Array(changed.utf8)[rejection.span.utf8], as: UTF8.self) == name)
     #expect(throws: EvidenceFormatError.self) {
       try CheckedGraphSpecification(result: result, declaration: "IntEnumToggleModel")

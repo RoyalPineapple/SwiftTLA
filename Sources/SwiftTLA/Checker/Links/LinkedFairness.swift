@@ -172,19 +172,39 @@ public func _ownedMemberFairness<Holder: _LinkedComposable, Member: _LinkedCompo
 public func _ownedMemberFairness<Holder, Member>(_ member: KeyPath<Holder, Member>, box: Int, named role: String)
     -> [_LinkedFairness<Holder>]? where Holder: _LinkedComposable { nil }
 
-extension _LinkedFairness where Model._Turn == _OwnedTurn {
+extension _LinkedFairness {
     /// The member's conditions that cover some of its turns, as its holder's: a turn of the holder in box `box` falls
     /// under the condition that covers the member's turn it wraps (`wrapped`). For copies (`copies`), each copy keeps
     /// apart.
     static func owned<Member: _LinkedComposable>(
         _: Member.Type, box: Int, named role: String, copies: Bool, wrapped: @escaping (_OwnedTurn) -> Member._Turn?
-    ) -> [Self]? {
-        func memberTurn(_ step: Step) -> (copy: Int?, turn: Member._Turn)? {
+    ) -> [Self]? where Model._Turn == _OwnedTurn {
+        lift(Member.self, named: role, copies: copies) { step in
             guard case .turn(let turn) = step, turn.box == box, (turn.copy != nil) == copies,
                   let inner = wrapped(turn) else { return nil }
             return (turn.copy, inner)
         }
-        return Member._linkedFairness.map { list in
+    }
+
+    /// A mixed holder tags each owned member's turn with its role instead of numbering it in a box.
+    @_documentation(visibility: internal)
+    public static func mixed<Member: _LinkedComposable>(
+        _: Member.Type, named role: String, unwrap: @escaping (Model._Turn) -> _MemberTurn?
+    ) -> [Self]? {
+        lift(Member.self, named: role, copies: false) { step in
+            guard case .turn(let turn) = step, let inner = unwrap(turn)?.turn as? Member._Turn else { return nil }
+            return (nil, inner)
+        }
+    }
+
+    /// A member the composer cannot read makes the holder's fairness unavailable.
+    @_documentation(visibility: internal)
+    public static func mixed<Member>(_: Member.Type, named _: String, unwrap _: (Model._Turn) -> _MemberTurn?) -> [Self]? { nil }
+
+    private static func lift<Member: _LinkedComposable>(
+        _: Member.Type, named role: String, copies: Bool, memberTurn: @escaping (Step) -> (copy: Int?, turn: Member._Turn)?
+    ) -> [Self]? {
+        Member._linkedFairness.map { list in
             list.compactMap { condition in
                 // The member's whole next step promises nothing inside its holder.
                 guard let covers = condition.covers else { return nil }

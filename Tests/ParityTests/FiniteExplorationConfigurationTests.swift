@@ -1,6 +1,7 @@
 @testable import SwiftTLA
 @testable import SwiftTLACompiler
 import Testing
+import UpstreamParity
 
 struct FiniteExplorationConfigurationTests {
     @Test("finite exploration rejects non-positive state and permutation limits")

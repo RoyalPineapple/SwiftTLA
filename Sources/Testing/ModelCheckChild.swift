@@ -26,6 +26,7 @@ public func _runCheckInChild<Machine: StateMachine>(
     recovering: Bool = false, named model: String, claims selection: [String], failing: [String], fairness: String?,
     maximumStates: Int, _ initialMachines: @escaping @Sendable () throws -> [Machine]
 ) -> Never {
+    if let refusal = composerOnlyRefusal(Machine.self, model: model) { finishChild(.failed, message: refusal) }
     do {
         let report = try checkReport(recovering: recovering, named: model, claims: selection, failing: failing,
                                      fairness: fairness, maximumStates: maximumStates, initialMachines)
@@ -67,6 +68,69 @@ package func checkReport<Machine: StateMachine>(
     } else {
         report = try linkedReport(whole, initial: initial, claims: claims, maximumStates: maximumStates,
                                   recovering: recovering)
+    }
+    if report.outcome == .held, let running = Machine.self as? any ActorMachine.Type {
+        report = try settling(report, running, starts: initial, maximumStates: maximumStates)
+    }
+    if let replying = Machine.self as? any ServiceMachine.Type {
+        let temporal = try initial.first.map {
+            Set(try $0.temporalProperties(checking: Set(Machine.Property.allCases)).keys.map(ClaimSelection<Machine>.name))
+        } ?? []
+        report = try serviceReplies(report, replying, starts: initial, temporal: temporal, maximumStates: maximumStates)
+    }
+    return report
+}
+
+/// A temporal claim of a model whose service may answer with a reply that changes nothing is not judged: the
+/// checker's weak fairness counts only a step that changes something, so it assumes the service sooner or later gives
+/// a reply that does, which `@Service @Fair` does not promise (it promises a reply, not a good one).
+private func serviceReplies<Running: ServiceMachine>(_ report: CheckReport, _: Running.Type, starts: [some StateMachine],
+                                                     temporal: Set<String>, maximumStates: Int) throws -> CheckReport {
+    let machines = starts.compactMap { $0 as? Running }
+    guard machines.count == starts.count,
+          try Running._serviceAnswerMayChangeNothing(from: machines, maximumStates: maximumStates) != false
+    else { return report }
+    var report = report
+    let affected = report.claims.filter { temporal.contains($0.key) && $0.value == .held }.keys.sorted()
+    guard !affected.isEmpty else { return report }
+    for name in affected { report.claims[name] = .undetermined }
+    if report.outcome == .held { report.outcome = .undetermined(affected[0]) }
+    report.claimsNotJudged = "a service's reply may change nothing, and the check would assume a reply that does: "
+        + affected.joined(separator: ", ")
+    return report
+}
+
+/// The built-in claim's name, as a report gives it when the check could not decide it.
+let settleClaimName = "every input leads to idle"
+
+/// The built-in claim "every input leads to idle", for a model with an input whose claims hold: the running model's
+/// inside steps stop after every input and at the start, and no run takes more steps than a running model allows.
+/// A model that takes no input in any state it reaches has no `send` to hang, so a process of it may run for ever.
+private func settling<Running: ActorMachine>(_ report: CheckReport, _: Running.Type, starts: [some StateMachine],
+                                             maximumStates: Int) throws -> CheckReport {
+    let machines = starts.compactMap { $0 as? Running }
+    guard let first = machines.first, machines.count == starts.count else { return report }
+    func trace(_ path: [(action: Running.Action?, machine: Running)], cycleStart: Int? = nil) throws -> CheckReport.Trace {
+        CheckReport.Trace(steps: try path.map { try SearchTraces<Running>.step($0.action, $0.machine.snapshot, describedBy: first) },
+                          cycleStart: cycleStart)
+    }
+    var report = report
+    switch try Running._checkSettling(from: machines, maximumStates: maximumStates) {
+    case .settles(let longest):
+        report.longestRun = longest
+    case .takesNoInput:
+        report.idleNotJudged = "the model has no input, so whether its own steps stop is not checked"
+
+    case .runsForever(let path, let cycleStart):
+        report.outcome = .neverIdle
+        report.trace = try trace(path, cycleStart: cycleStart)
+    case .runsPastGuard(let path, let steps, let limit):
+        report.outcome = .runsPastGuard(steps: steps, guard: limit)
+        report.trace = try trace(path)
+    case .stateLimitReached, .noBound:
+        // The claims held: only the built-in claim is not decided. Its own search passed the state limit, or found a
+        // cycle the round robin leaves, whose length it cannot compare with the step guard.
+        report.outcome = .undetermined(settleClaimName)
     }
     return report
 }
@@ -193,6 +257,7 @@ public func _runTracedCheckInChild<Machine: StateMachine>(
     named model: String, claims selection: [String], failing: [String], fairness: String?,
     maximumStates: Int, _ initialMachines: @escaping @Sendable () throws -> [Machine]
 ) -> Never {
+    if let refusal = composerOnlyRefusal(Machine.self, model: model) { finishChild(.failed, message: refusal) }
     do {
         let claims = try ClaimSelection<Machine>(model: model, selection: selection, failing: failing)
         try tracedSearch(claims: claims, maximumStates: maximumStates, initialMachines)
@@ -323,6 +388,9 @@ extension CheckReport {
                   distinctStates: traversal?.distinctStates, transitions: traversal?.retainedTransitions,
                   depth: traversal?.maximumLevel, trace: trace, witnesses: witnesses, copies: machine.copyBounds)
         if case .violated(let claim) = outcome, let property = named[claim] { violatedId = try traces.violatedId(property) }
+        if coverage.searchIdentity == .view, coverage.stateComparison == .fingerprint64, let states = distinctStates {
+            viewFingerprintCollisionOdds = NativeStateComparison.fingerprintCollisionEstimate(storedIdentities: states)
+        }
     }
 }
 
@@ -347,7 +415,11 @@ struct SearchTraces<Machine: StateMachine> {
                     let prefix = Array(zip(lasso.prefixActions, lasso.prefix.dropFirst()))
                     let cycle = Array(zip(lasso.cycleActions, lasso.cycle.dropFirst()))
                     let path: Path = [(action: nil, state: start)] + (prefix + cycle).map { (action: $0.0, state: $0.1) }
-                    return try trace(path, cycleStart: lasso.prefix.count - 1)
+                    let fairness = graph.selectedFairness
+                    let untaken = UntakenCycleActions(possible: lasso.cycle.map { Array(graph.actions(leaving: $0)) },
+                        taken: lasso.cycleActions, isFair: { action in fairness.contains { $0.matches(action) } },
+                        name: { UntakenCycleActions.name(of: $0) })
+                    return try trace(path, cycleStart: lasso.prefix.count - 1, untaken: untaken)
                 }
                 if let prefix = analysis.safetyPrefix, let start = prefix.states.first {
                     let path: Path = [(action: nil, state: start)]
@@ -394,19 +466,21 @@ struct SearchTraces<Machine: StateMachine> {
         }
     }
 
-    func trace(_ path: Path, cycleStart: Int? = nil) throws -> CheckReport.Trace {
-        try Self.trace(path, cycleStart: cycleStart, describedBy: machine)
+    func trace(_ path: Path, cycleStart: Int? = nil, untaken: UntakenCycleActions? = nil) throws -> CheckReport.Trace {
+        try Self.trace(path, cycleStart: cycleStart, untaken: untaken, describedBy: machine)
     }
 
     /// The steps of `path`, each state described by `machine`.
-    static func trace(_ path: Path, cycleStart: Int? = nil, describedBy machine: Machine) throws -> CheckReport.Trace {
+    static func trace(_ path: Path, cycleStart: Int? = nil, untaken: UntakenCycleActions? = nil,
+                      describedBy machine: Machine) throws -> CheckReport.Trace {
         var previous: Machine.Snapshot?
         let steps = try path.map { entry in
             defer { previous = entry.state }
             let turn = try machine._recordedTurn(entry.action, from: previous, to: entry.state)
             return try Self.step(entry.action, entry.state, describedBy: machine, turn: turn)
         }
-        return CheckReport.Trace(steps: steps, cycleStart: cycleStart)
+        return CheckReport.Trace(steps: steps, cycleStart: cycleStart, alwaysPossible: untaken?.alwaysPossible ?? [],
+                                 repeatedlyPossible: untaken?.repeatedlyPossible ?? [])
     }
 
     static func step(_ action: Machine.Action?, _ state: Machine.Snapshot, describedBy machine: Machine,

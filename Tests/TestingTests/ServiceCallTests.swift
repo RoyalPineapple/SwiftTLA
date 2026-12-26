@@ -1,4 +1,10 @@
+import Foundation
 @testable import CheckFixtures
+#if canImport(os)
+import os
+#else
+import Synchronization
+#endif
 @testable import SwiftTLA
 import SwiftTLATesting
 import Testing
@@ -10,6 +16,13 @@ struct ServiceCallTests {
 
     struct Declining: ServicePayment.Services {
         func charge(_ cents: Int) async -> ServicePayment.Receipt { .declined }
+    }
+
+    @Test("A request answered inside an if arm, followed by another if, checks as TLC does: 4 states")
+    func requestInAnArmBeforeAnotherIf() async throws {
+        let report = try await #check(ShelfVisit.self)
+        #expect(report.outcome == .held, "\(report)")
+        #expect(report.distinctStates == 4, "\(report)")
     }
 
     @Test("A check tries every answer a service call allows")
@@ -31,6 +44,29 @@ struct ServiceCallTests {
         #expect(await iterator.next() == (approving ? .paid : .declined))
         let model = try await actor.model
         #expect(model.paid == approving && model.declined == !approving && !model.paying)
+    }
+
+    @Test("A model that awaits a service runs on its struct: the turn waits for the answer, then uses it up")
+    func awaitingModelRunsOnItsStruct() throws {
+        let services = ServiceCalls()
+        var machine = try ServiceLock.Machine.makeMachine()
+        var committed = 0
+        func run(_ input: ServiceLock.Machine.Action?) throws -> Bool {
+            try ServiceCalls.$current.withValue(services) {
+                try machine._liveRunOnModel(input, everyStep: false, guarded: true, committed: &committed) { _, _ in }
+            }
+        }
+        #expect(try run(.unlock))
+        let questions = services.takeQuestions()
+        #expect(questions.count == 1 && committed == 2, "\(committed)")
+        let site = try #require(questions.first?.site)
+        #expect(try !machine._systemModel().locked)
+        services.give((), at: site)
+        #expect(try run(nil))
+        #expect(try machine._systemModel().locked)
+        // The answer was used up: the next unlock asks again.
+        #expect(try run(.unlock))
+        #expect(services.takeQuestions().map(\.site) == [site])
     }
 
     struct InstantTimer: ServiceLock.Services {
@@ -68,4 +104,98 @@ struct ServiceCallTests {
         #expect(ServicePayment.Machine.Gateway.self == (any ServicePayment.Services).self)
         #expect(makesServiceCalls(ServicePayment.Machine.self))
     }
+
+    /// Answers a library visit's requests and records each, in order.
+    final class Shelves: LibraryVisit.Services, Sendable {
+        #if canImport(os)
+        private let asked = OSAllocatedUnfairLock(initialState: [String]())
+        #else
+        private let asked = Mutex([String]())
+        #endif
+        let open: Bool
+        init(open: Bool) { self.open = open }
+        func note(visit: Int) { record("note \(visit)") }
+        func isOpen() -> Bool { record("open"); return open }
+        func shelf(for genre: LibraryVisit.Genre) -> LibraryVisit.Shelf { record("shelf"); return .top }
+        var calls: [String] { asked.withLock { $0 } }
+        private func record(_ call: String) { asked.withLock { $0.append(call) } }
+    }
+
+    @Test("An actor asks its gateway once per request answered in place, inside the step", arguments: [true, false])
+    func actorAnswersInPlace(open: Bool) async throws {
+        let gateway = Shelves(open: open)
+        let actor = try await LibraryVisit.Machine.Actor(services: gateway)
+        try await actor.send(.visit)
+        try await actor.send(.visit)
+        let model = try await actor.model
+        #expect(model.visits == 2 && model.found == open && !model.missed)
+        #expect(gateway.calls == (open ? ["note 1", "open", "shelf", "note 2", "open", "shelf"] : ["note 1", "open", "note 2", "open"]))
+    }
+
+    @Test("A holder's check tries every reply its member's requests can get")
+    func holderCheck() async throws {
+        let report = try await #check(LibraryBranch.self)
+        #expect(report.claims["canFind"] == .reached, "\(report)")
+        #expect(report.claims["canMiss"] == .reached, "\(report)")
+    }
+
+    @Test("A holder started with the one gateway: its member asks it once per request, inside the holder's step")
+    func holderAsksTheGateway() async throws {
+        let gateway = Shelves(open: true)
+        let actor = try await LibraryBranch.Machine.Actor(services: gateway)
+        try await actor.send(.go)
+        try await actor.send(.go)
+        #expect(gateway.calls == ["note 1", "open", "shelf", "note 2", "open", "shelf"])
+    }
+
+    @Test("A holder keeps the value its owned member's action returns, in the same step, in a check and in an app")
+    func memberValue() async throws {
+        let report = try await #check(AdmittingHolder.self)
+        #expect(report.claims["follows"] == .held, "\(report)")
+        #expect(report.claims["reachesTwo"] == .reached, "\(report)")
+        let actor = try await AdmittingHolder.Machine.Actor()
+        try await actor.send(.step)
+        try await actor.send(.step)
+        let model = try await actor.model
+        #expect(model.last == 2 && model.seen.count == 2)
+    }
+
+    @Test("A request's argument that traps crashes the check, at the step where Swift traps")
+    func trappingArgument() async throws {
+        var report: SwiftTLATesting.CheckReport?
+        try await withKnownIssue {
+            report = try await #check(TrappingRequestArgument.self)
+        } matching: { issue in
+            issue.comments.contains { $0.rawValue.hasPrefix("TrappingRequestArgument crashed in action visit") }
+        }
+        guard case .crashed(let crash) = report?.outcome else {
+            Issue.record("expected a crash, got \(String(describing: report?.outcome))")
+            return
+        }
+        #expect(crash.during == "action visit", "\(String(describing: report))")
+        #expect(report?.trace?.steps.last?.state["visits"] == "1", "\(String(describing: report))")
+    }
+
+    struct SaysNo: NarrowedReply.Services {
+        func ask() async -> NarrowedReply.Answer { .no }
+    }
+
+    @Test("A check tries every case the reply's enum declares, whatever a hand-written `allCases` says")
+    func checkTriesEveryDeclaredCase() async throws {
+        let report = try await #check(NarrowedReply.self)
+        #expect(report.claims["canHearNo"] == .reached, "\(report)")
+    }
+
+    @Test("So the app may take any declared case: the gateway's `.no` is a reply the check tried")
+    func appTakesADeclaredCase() async throws {
+        let actor = try await NarrowedReply.Machine.Actor(services: SaysNo())
+        for _ in 0..<1_000 where try await !actor.model.heardNo { await Task.yield() }
+        #expect(try await actor.model.heardNo)
+    }
+}
+
+/// The hand-written `allCases` of `NarrowedReply.Answer` (Tests/CheckFixtures/ServiceCallFixtures.swift), outside the
+/// gate-recorded target that declares the model, where the gate would refuse it.
+extension NarrowedReply.Answer {
+    static var allCases: [Self] { [.yes] }
 }

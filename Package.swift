@@ -88,17 +88,21 @@ let package = Package(
             path: "Tests/GateRecordFixtures", swiftSettings: settings, plugins: [.plugin(name: "SwiftTLAGate")]),
         // The models SwiftTLATestingTests checks, in a target the gate reads whole: `#check` needs the gate record
         // of a model with members.
+        // Runs an author's model in place for tests that step it by hand.
+        .target(name: "ModelRunSupport", dependencies: ["SwiftTLA"], path: "Tests/ModelRunSupport", swiftSettings: settings),
         .target(name: "CheckFixtures", dependencies: ["SwiftTLA", "SwiftTLAMacros"],
             path: "Tests/CheckFixtures", swiftSettings: settings, plugins: [.plugin(name: "SwiftTLAGate")]),
         // Every way of composing models (scripts/composition-shapes.py): its graph is TLC's, or it is a listed gap.
-        .testTarget(name: "CompositionShapeTests", dependencies: ["SwiftTLA", "SwiftTLAMacros", "SwiftTLACompiler"],
-            path: "Tests/CompositionShapeTests", exclude: ["Refused", "shapes.json"], swiftSettings: settings),
+        .testTarget(name: "CompositionShapeTests", dependencies: ["SwiftTLA", "SwiftTLAMacros", "SwiftTLACompiler",
+            .product(name: "SwiftParser", package: "swift-syntax"), .product(name: "SwiftSyntax", package: "swift-syntax")],
+            path: "Tests/CompositionShapeTests", exclude: ["shapes.json"], swiftSettings: settings,
+            plugins: [.plugin(name: "SwiftTLAGate")]),
         // The checker's composer of linked models, held to TLC's graphs of the linked shapes, with conformances
         // written by hand as the macro will write them.
         .testTarget(name: "LinkedCompositionTests", dependencies: ["SwiftTLA"], path: "Tests/LinkedCompositionTests",
             swiftSettings: settings),
         .testTarget(name: "SwiftTLATestingTests", dependencies: [
-            "CheckFixtures", "GateRecordFixtures", "ParityModels",
+            "CheckFixtures", "GateRecordFixtures", "ParityModels", "ModelRunSupport",
             // Compare a native class table with the export of the same directed model.
             "UpstreamParity", "SwiftTLAGateCore", "SwiftTLACheckedModel", "SwiftTLAExport",
             "SwiftTLATesting", "SwiftTLA", "SwiftTLAMacros", "SwiftTLAModelPluginMacro",
@@ -176,11 +180,11 @@ let package = Package(
             path: "Sources/EngineModels", swiftSettings: settings, plugins: [.plugin(name: "SwiftTLAGate")]),
         // The sorted-merge example's model, built here so that its exported TLA+ can be compared with TLC.
         .target(name: "SortedMergeExampleModel", dependencies: ["SwiftTLA", "SwiftTLAMacros"],
-            path: "Demo/ApplePlatformDemo/Sources/MergeAlgorithm", exclude: ["MergeSession.swift"],
+            path: "Demo/Models/Sources/MergeAlgorithm", exclude: ["MergeSession.swift"],
             swiftSettings: settings, plugins: [.plugin(name: "SwiftTLAGate")]),
         // The sort visualizer's four models and the frames its window draws, built here so that the main tests run them.
         .target(name: "SortAlgorithmsExampleModel", dependencies: ["SwiftTLA", "SwiftTLAMacros"],
-            path: "Demo/ApplePlatformDemo/Sources/SortAlgorithms", swiftSettings: settings, plugins: [.plugin(name: "SwiftTLAGate")]),
+            path: "Demo/Models/Sources/SortAlgorithms", swiftSettings: settings, plugins: [.plugin(name: "SwiftTLAGate")]),
         // Expands a model source file to plain Swift, the way the compiler plugin does.
         .executableTarget(name: "swifttla-generate", dependencies: [
             "SwiftTLAModelExpansion", "SwiftTLA",
@@ -243,7 +247,7 @@ if hasPorts {
         // Corpus and conformance tests.
         .testTarget(name: "SwiftTLAParityTests", dependencies: [
             "SwiftTLA", "SwiftTLATesting", "SwiftTLAGateCore", "SwiftTLAExport",
-            "SwiftTLAMacros",
+            "SwiftTLAMacros", "ModelRunSupport",
             "SwiftTLAPortChecker", "PortRegistry", "GermanProtocolTypes",
             "UpstreamPorts",
             "UpstreamParity", "ParityModels",
@@ -254,19 +258,23 @@ if hasPorts {
     ]
 }
 
-// An optimized build compiles SwiftTLATests as one unit, which needs more memory than a hosted runner has. The
-// release-mode port suites run none of its tests, so they set SWIFTTLA_PARITY_TESTS_ONLY=1.
+// An optimized build compiles each test target as one unit, and several at once need more memory than a hosted
+// runner has. The release-mode port suites run only SwiftTLAParityTests, so they set SWIFTTLA_PARITY_TESTS_ONLY=1
+// and build no other test target.
+if Context.environment["SWIFTTLA_PARITY_TESTS_ONLY"] == "1" {
+    package.targets.removeAll { $0.type == .test && $0.name != "SwiftTLAParityTests" }
+}
 if FileManager.default.fileExists(atPath: Context.packageDirectory + "/Tests/SwiftTLATests"),
    Context.environment["SWIFTTLA_PARITY_TESTS_ONLY"] != "1" {
     // Shared declarations in their own module, for the tests of models that name them.
     // Check the Apple app's actual library and plugin on both hosts without requiring SwiftUI.
     package.targets.append(.target(name: "AccessoryPolicy", dependencies: ["SwiftTLA", "SwiftTLADeclarations"],
-        path: "Demo/ApplePlatformDemo/Sources/AccessoryPolicy", swiftSettings: settings))
+        path: "Demo/Models/Sources/AccessoryPolicy", swiftSettings: settings))
     package.targets.append(.macro(name: "AccessoryModelPlugin", dependencies: [
         "AccessoryPolicy", "SwiftTLA", "SwiftTLAModelExpansion",
         .product(name: "SwiftCompilerPlugin", package: "swift-syntax"),
         .product(name: "SwiftSyntaxMacros", package: "swift-syntax")
-    ], path: "Demo/ApplePlatformDemo/Sources/AccessoryModelPlugin", swiftSettings: settings))
+    ], path: "Demo/Models/Sources/AccessoryModelPlugin", swiftSettings: settings))
     package.targets.append(.target(name: "SharedTypeFixtures", dependencies: ["SwiftTLA", "SwiftTLADeclarations"],
         path: "Tests/SharedTypeFixtures", swiftSettings: settings))
     package.targets.append(.macro(name: "LibraryFixturePlugin", dependencies: [
@@ -278,7 +286,7 @@ if FileManager.default.fileExists(atPath: Context.packageDirectory + "/Tests/Swi
     package.targets.append(
         .testTarget(name: "SwiftTLATests", dependencies: [
             "SwiftTLA",
-            "SwiftTLAMacros",
+            "SwiftTLAMacros", "ModelRunSupport",
             "SwiftTLADeclarationExpansion", "SwiftTLAModelExpansion", "SwiftTLAEngineModels", "SortedMergeExampleModel", "SortAlgorithmsExampleModel",
             "SharedTypeFixtures", "LibraryFixturePlugin", "AccessoryPolicy", "AccessoryModelPlugin",
             "SwiftTLACompiler",

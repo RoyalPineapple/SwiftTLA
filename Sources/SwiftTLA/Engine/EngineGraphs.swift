@@ -1109,6 +1109,30 @@ extension Verdict: SwiftTLA.TLAValueType {
             return nil
         }
     }
+    package static func == (lhs: Self, rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
+    switch (lhs, rhs) {
+    case (.holds, .holds):
+        true
+    case (.broken(let l0), .broken(let r0)):
+        l0 == r0
+    case (.undecided(let l0), .undecided(let r0)):
+        l0 == r0
+    default:
+        false
+    }
+    }
+    package func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
+        switch self {
+        case .holds:
+        hasher.combine(0)
+    case .broken(let p0):
+        hasher.combine(1)
+        hasher.combine(p0)
+    case .undecided(let p0):
+        hasher.combine(2)
+        hasher.combine(p0)
+        }
+    }
 }
 
 extension Verdict: SwiftTLA.TLALinked {

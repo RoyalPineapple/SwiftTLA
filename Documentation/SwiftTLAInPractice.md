@@ -37,7 +37,7 @@ What must always be true, no matter who pays first?
 
 At most one person can own the seat. That’s an *invariant*, a rule that must hold at the start and after every step.
 
-In the [Ticket Office model](../Demo/ApplePlatformDemo/Sources/TicketBooking/TicketOffice.swift), we split the purchase at the `await`. Either buyer can begin a purchase, then have their payment approved or declined. We leave the order up to the checker.
+In the [Ticket Office model](../Demo/Models/Sources/TicketBooking/TicketOffice.swift), we split the purchase at the `await`. Either buyer can begin a purchase, then have their payment approved or declined. We leave the order up to the checker.
 
 It finds a way to break the rule in four steps.
 
@@ -53,7 +53,7 @@ From booked: [], pending: [] [snapshot 0]
 
 ### Keep the failure as a test
 
-Those four actions are Swift values. The check that finds them belongs in the [Ticket Office test target](../Demo/ApplePlatformDemo/Tests/ApplePlatformDemoTests/TicketOfficePolicyTests.swift). The violation is expected here, so the test marks the issue `#check` records as known and asserts on the report.
+Those four actions are Swift values. The check that finds them belongs in the [Ticket Office test target](../Demo/Models/Tests/DemoModelsTests/TicketOfficePolicyTests.swift). The violation is expected here, so the test marks the issue `#check` records as known and asserts on the report.
 
 ```swift
 import SwiftTLATesting
@@ -102,9 +102,9 @@ If Alice’s payment fails, Bob gets his chance. If it succeeds, the seat is her
 | Check availability without reserving | Both buyers booked A1 in four steps |
 | Reserve before payment | Five reachable states, six transitions, no double booking |
 
-For these two buyers and one seat, [there are no other reachable states left to check](../Demo/ApplePlatformDemo/Tests/ApplePlatformDemoTests/TicketOfficePolicyTests.swift#L41-L54). We also [tried the race on the actor](../Demo/ApplePlatformDemo/Tests/ApplePlatformDemoTests/TicketOfficeTests.swift#L69-L92), this time letting Bob go first at the payment step.
+For these two buyers and one seat, [there are no other reachable states left to check](../Demo/Models/Tests/DemoModelsTests/TicketOfficePolicyTests.swift#L41-L54). We also [tried the race on the actor](../Demo/Models/Tests/DemoModelsTests/TicketOfficeTests.swift#L69-L92), this time letting Bob go first at the payment step.
 
-**[Try both designs in the Ticket Office app →](../Demo/ApplePlatformDemo/README.md#ticket-office)** Choose when Alice and Bob arrive, and approve or decline their payments.
+**[Try both designs in the Ticket Office app →](../Demo/Models/README.md#ticket-office)** Choose when Alice and Bob arrive, and approve or decline their payments.
 
 ## Design it once. Check it. Run it.
 
@@ -112,7 +112,7 @@ Suppose you’ve checked a model of your booking system. How do you keep the imp
 
 Write the configuration, state, and transitions on one `@TLAModel` struct. The macro generates `Configuration`, `State`, `Action`, and `Machine`. Each `@Action` method becomes one atomic transition. `@In(Self.buyers)` limits the generated `buyer` argument to the two buyers.
 
-When the checker tries to book A1 for Bob, **it runs the same Swift code** that handles his purchase in the [ticket office actor](../Demo/ApplePlatformDemo/Sources/TicketBooking/TicketPurchaseSession.swift).
+When the checker tries to book A1 for Bob, **it runs the same Swift code** that handles his purchase in the [ticket office actor](../Demo/Models/Sources/TicketBooking/TicketPurchaseSession.swift).
 
 <details>
 <summary>See the complete Swift model</summary>
@@ -171,7 +171,7 @@ Imagine tapping **Discard Recording** and finding the video in your library late
 
 In our [SwiftUI camera app](../Demo/MacApps/Sources/AVPipelineDemo/AVPipelineDemoApp.swift), saving and discarding a recording both start by asking AVFoundation to stop the writer. When the writer finishes, the app has to decide what to do with the file.
 
-SwiftTLA can check what an action asks the outside world to do. The `cancellingDiscardsTheClip` invariant requires that in the discarding phase, the only request is to discard the current clip. The camera declares its outputs as an `@Outputs` enum and makes each request at the action line that issues it. [Camera workflow](../Demo/ApplePlatformDemo/Sources/AVPipeline/CameraWorkflow.swift#L178-L180)
+SwiftTLA can check what an action asks the outside world to do. The `cancellingDiscardsTheClip` invariant requires that in the discarding phase, the only request is to discard the current clip. The camera declares its outputs as an `@Outputs` enum and makes each request at the action line that issues it. [Camera workflow](../Demo/Models/Sources/AVPipeline/CameraWorkflow.swift#L178-L180)
 
 The test changes `discardClip` to `keepClip` while leaving the phase update to `discarding` in place. [Mutation test](../Tests/SwiftTLATests/Semantics/TransitionEffectDeliveryTests.swift#L75-L79)
 
@@ -187,9 +187,9 @@ The checker reports the broken invariant, the writer callback and the request to
 <details>
 <summary>Follow the writer callback</summary>
 
-The writer callback first checks that the attempt matches the current recording. It then checks the phase. A cancelling recording moves to `discarding` and requests `discardClip`. An accepted callback in `recording` or `stopping` moves to `saving` and requests `keepClip`. [Writer callback](../Demo/ApplePlatformDemo/Sources/AVPipeline/CameraWorkflow.swift#L93-L103) · [Late-callback tests](../Demo/ApplePlatformDemo/Tests/ApplePlatformDemoTests/CameraAdoptionProofTests.swift#L124-L184)
+The writer callback first checks that the attempt matches the current recording. It then checks the phase. A cancelling recording moves to `discarding` and requests `discardClip`. An accepted callback in `recording` or `stopping` moves to `saving` and requests `keepClip`. [Writer callback](../Demo/Models/Sources/AVPipeline/CameraWorkflow.swift#L93-L103) · [Late-callback tests](../Demo/Models/Tests/DemoModelsTests/CameraAdoptionProofTests.swift#L124-L184)
 
-The [live camera](../Demo/ApplePlatformDemo/Sources/AVPipeline/CameraLiveMachine.swift) runs the same transitions with larger limits. SwiftTLA checks the request. The [AVFoundation driver](../Demo/MacApps/Sources/AVPipelineDemo/CameraDriver.swift) and the file system carry out the deletion.
+The [live camera](../Demo/Models/Sources/AVPipeline/CameraLiveMachine.swift) runs the same transitions with larger limits. SwiftTLA checks the request. The [AVFoundation driver](../Demo/MacApps/Sources/AVPipelineDemo/CameraDriver.swift) and the file system carry out the deletion.
 
 </details>
 
@@ -199,7 +199,7 @@ The [live camera](../Demo/ApplePlatformDemo/Sources/AVPipeline/CameraLiveMachine
 
 Merge `[1]` and `[2]`. Suppose the result is `[1]`. It’s sorted. It has no duplicates. **It’s missing the 2.**
 
-Sorted Merge takes two sorted lists and emits each distinct value once. Its `pick` turn exits the loop only when both inputs are exhausted. The defective version exits as soon as either input runs out. [Sorted Merge model](../Demo/ApplePlatformDemo/Sources/MergeAlgorithm/SortedMerge.swift#L32-L57)
+Sorted Merge takes two sorted lists and emits each distinct value once. Its `pick` turn exits the loop only when both inputs are exhausted. The defective version exits as soon as either input runs out. [Sorted Merge model](../Demo/Models/Sources/MergeAlgorithm/SortedMerge.swift#L32-L57)
 
 ```diff
 - if leftTaken == left.count && rightTaken == right.count {
@@ -215,17 +215,17 @@ flowchart TD
     style Bad fill:#fee2e2,stroke:#b91c1c,color:#7f1d1d
 ```
 
-The defective result can satisfy the ordering invariant. The test checks a second invariant for missing values after completion. A temporal property asks whether the loop ever finishes. [Tail-dropping test](../Demo/ApplePlatformDemo/Tests/ApplePlatformDemoTests/SortedMergeCorrectnessTests.swift#L114-L125)
+The defective result can satisfy the ordering invariant. The test checks a second invariant for missing values after completion. A temporal property asks whether the loop ever finishes. [Tail-dropping test](../Demo/Models/Tests/DemoModelsTests/SortedMergeCorrectnessTests.swift#L114-L125)
 
 ```swift
 @Temporal var terminates: TemporalProperty { .eventually(position == .finished) }
 ```
 
-The bounded test requires an exhausted search and satisfied termination for all 400 pairs of sorted lists of length zero through three over `{0, 1, 2}`, including repeats. [Exhaustive merge test](../Demo/ApplePlatformDemo/Tests/ApplePlatformDemoTests/SortedMergeCorrectnessTests.swift#L126-L139)
+The bounded test requires an exhausted search and satisfied termination for all 400 pairs of sorted lists of length zero through three over `{0, 1, 2}`, including repeats. [Exhaustive merge test](../Demo/Models/Tests/DemoModelsTests/SortedMergeCorrectnessTests.swift#L126-L139)
 
-The compiler derives the control location from the `@Process` method, and `position == .finished` reads it. [Sorted Merge process](../Demo/ApplePlatformDemo/Sources/MergeAlgorithm/SortedMerge.swift#L25-L57)
+The compiler derives the control location from the `@Process` method, and `position == .finished` reads it. [Sorted Merge process](../Demo/Models/Sources/MergeAlgorithm/SortedMerge.swift#L25-L57)
 
-[Step through the algorithm in SwiftUI →](../Demo/ApplePlatformDemo/README.md#merge-two-sorted-lists)
+[Step through the algorithm in SwiftUI →](../Demo/Models/README.md#merge-two-sorted-lists)
 
 <details>
 <summary>Inspect the completion rule, fairness assumption and larger execution tests</summary>
@@ -239,9 +239,9 @@ The compiler derives the control location from the `@Process` method, and `posit
 @Fairness var progress: FairnessRule<Action> { .weak(anyOf: [.pick, .finish, .append]) }
 ```
 
-The invariant checks input coverage when the process finishes. The fairness rule supplies the scheduling assumption for the termination property. If a non-stuttering step from the group remains enabled, some step from that group must eventually occur. [Sorted Merge fairness declaration](../Demo/ApplePlatformDemo/Sources/MergeAlgorithm/SortedMerge.swift#L65)
+The invariant checks input coverage when the process finishes. The fairness rule supplies the scheduling assumption for the termination property. If a non-stuttering step from the group remains enabled, some step from that group must eventually occur. [Sorted Merge fairness declaration](../Demo/Models/Sources/MergeAlgorithm/SortedMerge.swift#L65)
 
-The execution tests compare the generated result with `Set(left).union(right).sorted()`, including a run with 5,000 elements on one side and 4,000 on the other. The stepping test checks that taking one step at a time reaches the same snapshot as a complete run. [Execution tests](../Demo/ApplePlatformDemo/Tests/ApplePlatformDemoTests/SortedMergeCorrectnessTests.swift#L25-L51) · [Stepping test](../Demo/ApplePlatformDemo/Tests/ApplePlatformDemoTests/SortedMergeCorrectnessTests.swift#L53-L74)
+The execution tests compare the generated result with `Set(left).union(right).sorted()`, including a run with 5,000 elements on one side and 4,000 on the other. The stepping test checks that taking one step at a time reaches the same snapshot as a complete run. [Execution tests](../Demo/Models/Tests/DemoModelsTests/SortedMergeCorrectnessTests.swift#L25-L51) · [Stepping test](../Demo/Models/Tests/DemoModelsTests/SortedMergeCorrectnessTests.swift#L53-L74)
 
 </details>
 
@@ -288,6 +288,6 @@ You tap **Save**, keep typing and see **Saved** just as an earlier save finishes
 | Building an app | [Generated machines, SwiftUI, actors and effects](GeneratedMachines.md) |
 | Writing a model | [Actions, choices and control flow](ModelAuthoring.md#independent-atomic-steps) |
 | Checking models together | [Members and wiring](CheckingMachinesTogether.md) |
-| Connected devices | [Browse a Bluetooth peripheral](../Demo/ApplePlatformDemo/README.md#browse-a-peripheral) · [Recover from a hub reset](../Demo/ApplePlatformDemo/README.md#accessory-reset) |
-| Algorithms | [Watch four sorts run](../Demo/ApplePlatformDemo/README.md#watch-four-sorts-run) · [Step through Sorted Merge](../Demo/ApplePlatformDemo/README.md#merge-two-sorted-lists) |
+| Connected devices | [Browse a Bluetooth peripheral](../Demo/Models/README.md#browse-a-peripheral) · [Recover from a hub reset](../Demo/Models/README.md#accessory-reset) |
+| Algorithms | [Watch four sorts run](../Demo/Models/README.md#watch-four-sorts-run) · [Step through Sorted Merge](../Demo/Models/README.md#merge-two-sorted-lists) |
 | Distributed systems | [Two-phase commit](../Examples/Sources/UpstreamPorts/transaction_commit/TwoPhaseCommit.swift) · [Snapshot isolation](../Examples/Sources/UpstreamPorts/KeyValueStore/KVsnap.swift) |

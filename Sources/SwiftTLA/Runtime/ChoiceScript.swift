@@ -36,12 +36,16 @@ final class ChoiceScript: Sendable {
     @usableFromInline let run = Locked(Run())
     /// The shuffles of an application's run; nil for a check, which takes every combination.
     @usableFromInline let picker: ChoicePicker?
+    /// Set for a run that may take only a step with one outcome (`_pickInPlace` without a picker): a choice among
+    /// several values refuses the step, before its first write.
+    @usableFromInline let single: Bool
 
     /// The script of the action that the current task is running, if a check or a machine is running one.
     @TaskLocal @usableFromInline static var current: ChoiceScript?
 
-    @usableFromInline init(picker: ChoicePicker? = nil) {
+    @usableFromInline init(picker: ChoicePicker? = nil, single: Bool = false) {
         self.picker = picker
+        self.single = single
     }
 
     @inlinable
@@ -56,6 +60,10 @@ final class ChoiceScript: Sendable {
     @inlinable
     func choose(among count: Int, empty: StaticString = "A #oneOf has no value to choose") throws(Refusal) -> Int {
         guard Self.offersChoice(count: count) else { throw Refusal(reason: empty) }
+        if single, count > 1 {
+            run.withLock { $0.sizes.append(count) }
+            throw Refusal(reason: "A step with several outcomes ran without a picker.")
+        }
         let picker = picker
         return run.withLock {
             let position = $0.taken.count
@@ -176,12 +184,29 @@ final class ChoicePicker: Sendable {
     }
 
     private let generator: Locked<SplitMix64>
+    /// False for `never`: the scope's steps take no pick.
+    @usableFromInline let picks: Bool
 
     /// The picker of the run an application is taking in the current task, if any.
     @TaskLocal @usableFromInline static var current: ChoicePicker?
 
-    init(using source: inout some RandomNumberGenerator) {
-        generator = Locked(SplitMix64(state: source.next()))
+    /// A scope whose steps never pick: the checker's own runs, and the engine models a check runs. A step with several
+    /// outcomes there throws `GeneratedMachineError.ambiguousAction`, so a check gives the same report every time.
+    @usableFromInline static let never = ChoicePicker(state: 0, picks: false)
+
+    convenience init(using source: inout some RandomNumberGenerator) {
+        self.init(state: source.next(), picks: true)
+    }
+
+    private init(state: UInt64, picks: Bool) {
+        generator = Locked(SplitMix64(state: state))
+        self.picks = picks
+    }
+
+    /// The picker a step in this scope takes its choices from: none in a check or under `never`.
+    @usableFromInline static var picking: ChoicePicker? {
+        guard let current, current.picks else { return nil }
+        return current
     }
 
     /// The indices `0..<count` in a random order.
@@ -194,6 +219,42 @@ final class ChoicePicker: Sendable {
     func index(below count: Int) -> Int {
         generator.withLock { .random(in: 0..<count, using: &$0) }
     }
+}
+
+/// Runs `body`, the public `step(_:)` of a generated machine or a system, so that a step with several outcomes takes one
+/// at random, drawn from the system generator. In a scope that already says how to pick, such as `send(_:using:)` or
+/// the checker's `never`, that scope's word holds.
+@_documentation(visibility: internal)
+public func _pickingChoices<Result>(_ body: () throws -> Result) rethrows -> Result {
+    guard ChoicePicker.current == nil else { return try body() }
+    var generator = SystemRandomNumberGenerator()
+    return try ChoicePicker.$current.withValue(ChoicePicker(using: &generator), operation: body)
+}
+
+/// Runs `body`, the `step(_:using:)` of a generated machine or a system, with its picks drawn from `generator`.
+@_documentation(visibility: internal)
+public func _pickingChoices<Result>(using generator: inout some RandomNumberGenerator,
+                                    _ body: () throws -> Result) rethrows -> Result {
+    try ChoicePicker.$current.withValue(ChoicePicker(using: &generator), operation: body)
+}
+
+/// A picker for an application's run that was given no generator: a linked actor's.
+@usableFromInline
+func _applicationPicker() -> ChoicePicker {
+    var generator = SystemRandomNumberGenerator()
+    return ChoicePicker(using: &generator)
+}
+
+/// Runs `body`, a linked actor's pass, so that its steps pick with `picker`, as an application's run does.
+@usableFromInline
+func _picking<Result>(with picker: ChoicePicker, _ body: () throws -> Result) rethrows -> Result {
+    try ChoicePicker.$current.withValue(picker, operation: body)
+}
+
+/// Runs `body` so that no step in it picks: a step with several outcomes throws `ambiguousAction`. The checker runs the
+/// machines it drives this way.
+func withoutPicking<Result>(_ body: () throws -> Result) rethrows -> Result {
+    try ChoicePicker.$current.withValue(ChoicePicker.never, operation: body)
 }
 
 /// Materializes a product by applying the odometer's decisions. The consumer supplies the actual typed values.
@@ -230,27 +291,29 @@ final class _ChoiceOrder<Element: Sendable>: _AnyChoiceOrder {
 @usableFromInline
 typealias Refused = Refusal
 
-/// The first reason a refused run gave while one application step was being worked out. A check installs none, so
+/// The reasons the refused runs gave while one application step was being worked out. A check installs none, so
 /// its runs only pay for reading the task local when a `#when` with a reason says no.
 @usableFromInline
 final class RefusalReasons: Sendable {
     @TaskLocal private static var current: RefusalReasons?
-    private let first = Locked<String?>(nil)
+    private let given = Locked<Set<String>>([])
 
     private init() {}
 
-    /// Keeps `reason` when it is the first one given while reasons are being collected.
+    /// Keeps `reason` while reasons are being collected.
     @usableFromInline
     static func note(_ reason: StaticString) {
-        current?.first.withLock { if $0 == nil { $0 = "\(reason)" } }
+        current?.given.withLock { _ = $0.insert("\(reason)") }
     }
 
-    /// Runs `body` and gives its result with the first reason a run inside it gave.
+    /// Runs `body` and gives its result with every distinct reason a run inside it gave, sorted and joined by "; ".
+    /// The runs of a `#oneOf` come in a random order in an application's run, so the first reason would vary.
     @usableFromInline
     static func collecting<Result>(_ body: () throws -> Result) rethrows -> (Result, reason: String) {
         let reasons = RefusalReasons()
         let result = try $current.withValue(reasons, operation: body)
-        return (result, reasons.first.withLock { $0 } ?? unexplained)
+        let given = reasons.given.withLock { $0.sorted() }
+        return (result, given.isEmpty ? unexplained : given.joined(separator: "; "))
     }
 
     /// The reason when no run gave one.

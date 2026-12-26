@@ -116,10 +116,21 @@ Dispatch `ci.yml` with `upstream_examples=true` to include the ports:
   `SWIFTTLA_FULL_DIAGNOSTICS=1` for the original exhaustion and expectation
   checks on these five inputs. The independent TLC comparison is unchanged.
 
+The product tests run on two Linux runners, each building only what it tests from the shared dependency
+cache: `ordinary` (SwiftTLATests, SwiftTLAGateTests, SwiftTLAExportTests and SwiftTLACheckedModelTests, then
+LinkedRunTests alone and one test at a time from the same build, because the parallel suite starves its linked
+runs, then the semantic probes) and `ordinary-testing` (SwiftTLATestingTests and CompositionShapeTests). Each test
+product runs in exactly one of them, and each must pass at least one test.
+
+A draft pull request runs only the cheap checks: documentation, SwiftLint, `portable-spec` and the engine
+machines. The three test jobs, `portable-clients` and `apple-platform-examples` start when it is marked
+ready (or when `ci.yml` is dispatched by hand on its branch). `swift-tests` fails while any of them is
+skipped, so a draft can never pass the required checks.
+
 Other client checks include the following.
 
 - `portable-spec`: two tests of `Tests/Fixtures/GeneratedMachineDocumentation` on Ubuntu.
-- `portable-clients`: every test of the demo models (`Demo/ApplePlatformDemo`), and the external Swift 6
+- `portable-clients`: every test of the demo models (`Demo/Models`), and the external Swift 6
   client under both isolation defaults, on Ubuntu.
 - `apple-platform-examples`: the only macOS job. It builds the demo apps in `Demo/MacApps`, runs the
   tests that need Apple's frameworks, and runs the whole `GeneratedMachineDocumentation` package, SwiftUI
@@ -177,8 +188,9 @@ to find the broken result and refused message in the mutated services.
   candidate when their subsystem changes. `pinnedTLCIsInstalled` and
   `FINITE_GRAPH_TOOL_ROOT` identify the tool-conditional tests. A manual run of
   ci.yml with `tlc_backed_tests` runs every one of them: its `tlc-backed` leg
-  runs SwiftTLATests and SwiftTLAGateTests with the pinned TLC installed. The
-  suites below give the selection by responsibility.
+  runs SwiftTLATests and SwiftTLAGateTests with the pinned TLC installed.
+  After the parallel tests it runs LinkedRunTests and the four scheduling model
+  comparisons separately, one case at a time, from the same build.
   - Wide arithmetic and process scheduling: `WideIntegerArithmeticTests` compares its graph with pinned TLC.
     Overflow itself is a Swift trap now and has no probe. `SystemSchedulingModelTests` checks the exported scheduling
     model with pinned TLC.

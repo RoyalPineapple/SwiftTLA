@@ -1,5 +1,5 @@
 import Foundation
-import SwiftTLA
+@_spi(Checking) import SwiftTLA
 import SwiftTLAGateCore
 @testable import UpstreamParity
 import Testing
@@ -38,7 +38,7 @@ struct TransitionEffectDeliveryTests {
           arguments: ["missingMember", "wrongArgument", "shadowedEffects"])
     func rejectsUntypedStructEffect(control: String) throws {
         let source = try String(contentsOf: packageRoot().appendingPathComponent(
-            "Demo/ApplePlatformDemo/Sources/AVPipeline/CameraWorkflow.swift"), encoding: .utf8)
+            "Demo/Models/Sources/AVPipeline/CameraWorkflow.swift"), encoding: .utf8)
         let original = "outputs.startWriter(attempt: currentAttempt)"
         try #require(source.components(separatedBy: original).count == 2)
         let bad: String
@@ -76,7 +76,7 @@ struct TransitionEffectDeliveryTests {
         let pin = try referencePin(from: lock, javaArchive: #require(lock.java.archives[architecture]), toolRoot: root)
         let tools = try ResolvedTLCToolchain(toolRoot: root, projectRoot: project, pin: pin)
         let source = try String(contentsOf: project.appendingPathComponent(
-            "Demo/ApplePlatformDemo/Sources/AVPipeline/CameraWorkflow.swift"), encoding: .utf8)
+            "Demo/Models/Sources/AVPipeline/CameraWorkflow.swift"), encoding: .utf8)
         let original = "phase = .discarding\n            outputs.discardClip(attempt: attempt)"
         try #require(source.components(separatedBy: original).count == 2)
         for corrupt in [false, true] {
@@ -87,7 +87,7 @@ struct TransitionEffectDeliveryTests {
             defer { try? FileManager.default.removeItem(at: directory) }
             let result = Gate.check(source: code, file: "CameraWorkflow.swift", values: ["attemptLimit": "2", "mediaLimit": "2"])
             let rendered = try CheckedGraphSpecification(result: result, declaration: "CameraWorkflow")
-            let client = try runExternalGeneratedConsumer(code + "\n" + #"""
+            let client = try runExternalGeneratedConsumer("@_spi(Checking) import SwiftTLA\n" + code + "\n" + #"""
             @main struct Client {
                 static func main() throws {
                     let configuration = CameraWorkflow.Configuration(attemptLimit: 2, mediaLimit: 2)

@@ -18,6 +18,9 @@ package struct ExportedConfiguration: Equatable, Sendable {
         case unknownView(TLAName)
         case unknownSymmetry(TLAName)
         case primitiveSymmetry(TLAName)
+        /// A `#choose` picks the least of the values this symmetry permutes. TLC would treat a state and its
+        /// permutation as one, though the two pick different members, and could miss a violation.
+        case orderedChoiceSymmetry(TLAName)
         case symmetryWithLiveness
         case multipleWitnesses
         case witnessWithDeadlockCheck
@@ -37,6 +40,7 @@ package struct ExportedConfiguration: Equatable, Sendable {
     package internal(set) var symmetries: [TLAName]
     package internal(set) var derivedSymmetry: TLAName?
     var primitiveSymmetries: Set<TLAName> = []
+    var orderedChoiceSymmetries: Set<TLAName> = []
     package let checksDeadlock: Bool
     package internal(set) var hasUnboundedInitialDomain = false
     package internal(set) var assumptionsOnly = false
@@ -98,6 +102,7 @@ package struct ExportedConfiguration: Equatable, Sendable {
         if let symmetry {
             guard symmetries.contains(symmetry) else { throw .unknownSymmetry(symmetry) }
             guard !primitiveSymmetries.contains(symmetry) else { throw .primitiveSymmetry(symmetry) }
+            guard !orderedChoiceSymmetries.contains(symmetry) else { throw .orderedChoiceSymmetry(symmetry) }
             for name in names {
                 switch claims[name] {
                 case .temporal, .refinement(_, .specification): throw .symmetryWithLiveness
@@ -170,6 +175,26 @@ package struct ExportedConfiguration: Equatable, Sendable {
         lines += probes.map { "INVARIANT \($0.text)" }
         lines.append(deadlock ? "CHECK_DEADLOCK TRUE" : "CHECK_DEADLOCK FALSE")
         return lines.joined(separator: "\n") + "\n"
+    }
+}
+
+extension ExportedConfiguration.SelectionError: CustomStringConvertible {
+    package var description: String {
+        switch self {
+        case .unboundedInitialDomain: "TLC cannot enumerate an unbounded domain in Init"
+        case .noStateMachine: "The module has only assumptions, so there is no state graph to check"
+        case .unknownClaims(let names): "Unknown claims: \(names.map(\.text).sorted().joined(separator: ", "))"
+        case .unknownProfile(let name): "Unknown fairness profile \(name.text)"
+        case .unknownView(let name): "Unknown view \(name.text)"
+        case .unknownSymmetry(let name): "Unknown symmetry \(name.text)"
+        case .primitiveSymmetry(let name): "TLC reduces states only by permutations of model values, and \(name.text) permutes other values"
+        case .orderedChoiceSymmetry(let name):
+            "A #choose picks the least of the values \(name.text) permutes, by the order of their names. "
+                + "A permuted state can pick a different member, so TLC could miss a violation under SYMMETRY \(name.text)"
+        case .symmetryWithLiveness: "TLC cannot check a temporal property under a symmetry"
+        case .multipleWitnesses: "Select at most one reachability witness per search"
+        case .witnessWithDeadlockCheck: "A reachability witness cannot be searched with a deadlock check"
+        }
     }
 }
 

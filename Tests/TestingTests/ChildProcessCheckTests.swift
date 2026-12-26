@@ -76,6 +76,20 @@ struct ChildProcessCheckTests {
         }
     }
 
+    @Test("#check throws only CheckReportUnavailable, which a catch reads without a cast")
+    func checkThrowsItsOneError() async {
+        await withKnownIssue {
+            do throws(CheckReportUnavailable) {
+                _ = try await #check(DividingCounter.self, claims: \.value)
+            } catch {
+                let unavailable: CheckReportUnavailable = error
+                #expect(unavailable.model == "DividingCounter")
+            }
+        } matching: { issue in
+            issue.comments.contains { $0.rawValue.contains("`value` is not a claim of DividingCounter") }
+        }
+    }
+
     @Test("a model with no process never stops: a state with no possible step is no finding")
     func noProcessNeverStops() async throws {
         let report = try await #check(RunningOut.self)
@@ -179,6 +193,26 @@ struct ChildProcessCheckTests {
         #expect(report?.transitions == nil)
         #expect(report?.trace?.steps.count == 1)
         #expect(report?.trace?.steps.first?.action == nil)
+    }
+
+    @Test("a model whose own init traps is reported as a crash while building the starting states, not started")
+    func trappingInit() async throws {
+        // The check starts from the compiled formula, not the author's init, so today it says held. When the struct's
+        // own init builds the start, this known issue stops being recorded and the wrapper must go.
+        await withKnownIssue("the check builds its start from the compiled formula, not the author's init") {
+            var report: CheckReport?
+            try await withKnownIssue {
+                report = try await #check(TrappingStart.self, configuration: .init(length: 0))
+            } matching: { issue in
+                issue.comments.contains { $0.rawValue.hasPrefix("TrappingStart crashed in building the initial states") }
+            }
+            guard case .crashed(let crash) = report?.outcome else {
+                Issue.record("expected a crash, got \(String(describing: report?.outcome))")
+                return
+            }
+            #expect(crash.during == "building the initial states")
+            #expect(report?.distinctStates == nil)
+        }
     }
 
     @Test("a missing dictionary key names the action's arguments and what Swift said, at the author's line")

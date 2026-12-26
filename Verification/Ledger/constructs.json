@@ -2527,7 +2527,7 @@
         "entryDisposition": "supported",
         "entryRule": "Model assertion is a reached failure rather than a guard. A false assertion retains failure evidence, with no successor.",
         "sources": [
-          "Sources/GateCore/TurnSites.swift#to name the model primitive",
+          "Sources/GateCore/TurnSites.swift#`assert(test)` or `Swift.assert(test)`",
           "Sources/GateCore/StmtReader.swift#statement"
         ],
         "relatedConstructs": [
@@ -3014,7 +3014,7 @@
         "entryRule": "Assumptions restrict configuration; state constraints limit graph admission, not public send. A check can probe an excluded invariant failure.",
         "sources": [
           "Sources/Compiler/Frontend/ModelParser+StructModel.swift#registerCheckingProperty",
-          "Sources/SwiftTLA/Checker/MachineSimulation.swift#constraints"
+          "Sources/SwiftTLA/Checker/MachineValidation.swift#constraintHolds"
         ],
         "relatedConstructs": [
           "I2",

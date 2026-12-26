@@ -364,7 +364,7 @@ package struct TemporalEvidence {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldRunning {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldMachine {
         public typealias State = TemporalEvidence.State
         public typealias Action = TemporalEvidence.Action
         public typealias Configuration = TemporalEvidence.Configuration
@@ -583,6 +583,25 @@ package struct TemporalEvidence {
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), snapshot.state.validIdentity, TemporalEvidence.Machine._nativeFormalVisit8)
             return true
         }
+        @_documentation(visibility: internal)
+        public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
+            _ left: TemporalEvidence, _ right: TemporalEvidence, into visitor: inout Visitor) throws {
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), left.decision, right.decision, TemporalEvidence.Machine._nativeFormalVisit7)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), left.finished, right.finished, TemporalEvidence.Machine._nativeFormalVisit8)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.missing, right.missing, TemporalEvidence.Machine._nativeFormalVisit12)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), left.request, right.request, TemporalEvidence.Machine._nativeFormalVisit17)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), left.validIdentity, right.validIdentity, TemporalEvidence.Machine._nativeFormalVisit8)
+            try visitor.setting(left.`traversal`, right.`traversal`)
+            try visitor.setting(left.`viewOmitted`, right.`viewOmitted`)
+            try visitor.setting(left.`fingerprintOmitted`, right.`fingerprintOmitted`)
+            try visitor.setting(left.`hasBoundary`, right.`hasBoundary`)
+            try visitor.setting(left.`boundaryLength`, right.`boundaryLength`)
+            try visitor.setting(left.`hasRetainedSafety`, right.`hasRetainedSafety`)
+            try visitor.setting(left.`retainedLength`, right.`retainedLength`)
+            try visitor.setting(left.`satisfiedOrVacuous`, right.`satisfiedOrVacuous`)
+            try visitor.setting(left.`requiresIdentity`, right.`requiresIdentity`)
+            try visitor.setting(left.`identityAvailable`, right.`identityAvailable`)
+        }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
             ["Terminating": .init(file: "TemporalEvidence.swift", line: 100, column: 5, endLine: 100, endColumn: 71, fileID: "SwiftTLA/TemporalEvidence.swift"),
                 "decide": .init(file: "TemporalEvidence.swift", line: 89, column: 5, endLine: 97, endColumn: 6, fileID: "SwiftTLA/TemporalEvidence.swift")]
@@ -779,6 +798,17 @@ package struct TemporalEvidence {
                 return FormalActionCall(name: "Terminating", arguments: [])
             }
         }
+        /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
+        /// writes them as a record (`_LinkedFormal.message`).
+        @_documentation(visibility: internal)
+        public static func _systemFormalLabels(for action: Action) -> [SwiftTLA.TLAValue.StringLiteralType] {
+            switch action {
+            case .decide:
+                []
+            case .Terminating:
+                []
+            }
+        }
         private func _successors(for action: Action) throws -> [Snapshot] {
             var context: CheckingContext<CheckingRegisters>?
             return try _successors(for: action, checking: &context)
@@ -841,7 +871,7 @@ package struct TemporalEvidence {
             }
             return nil
         }
-        private func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<TemporalEvidence>, _ visit: (Action) throws -> Void) throws {
+        fileprivate static func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<TemporalEvidence>, _ visit: (Action) throws -> Void) throws {
 
             do {
                 try visit(.decide)
@@ -854,7 +884,7 @@ package struct TemporalEvidence {
         }
         public func actionCandidates() throws -> [Action] {
             var result: [Action] = []
-            try _visitActionCandidates(model: _loadedModel()) {
+            try Self._visitActionCandidates(model: _loadedModel()) {
                 SwiftTLA._appendNativeOutcome(&result, $0)
             }
             return result
@@ -910,7 +940,7 @@ package struct TemporalEvidence {
                         }
                     }
                 }
-                try _visitActionCandidates(model: _loaded, _visitAction)
+                try Self._visitActionCandidates(model: _loaded, _visitAction)
             } catch is _StopSuccessorTraversal {
             }
             return found
@@ -930,9 +960,23 @@ package struct TemporalEvidence {
             let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action))
             _execution = next
         }
-        /// Takes `action` as one step and nothing more: the step a check takes and a trace records. An
-        /// application sends an input with `send(_:)`, which takes the inside steps after it too.
+        /// Takes `action` as one step and nothing more. A `#oneOf` with several values takes one at random, as
+        /// `send(_:)` does; `send(_:)` also takes the inside steps after an input.
         public mutating func step(_ action: Action) throws {
+            try SwiftTLA._pickingChoices {
+                try _step(action)
+            }
+        }
+        /// Takes `action` as `step(_:)` does, with `generator` as the source of its random picks.
+        public mutating func step(_ action: Action, using generator: inout some SwiftTLA._NativeRandomNumberGenerator)
+            throws {
+            try SwiftTLA._pickingChoices(using: &generator) {
+                try _step(action)
+            }
+        }
+        /// The step a check takes and a trace records: a step with several outcomes takes the pick of the run it
+        /// is part of, and throws `ambiguousAction` in a check.
+        public mutating func _step(_ action: Action) throws {
             try _applySelected(action)
         }
         public typealias Output = Never
@@ -952,7 +996,7 @@ package struct TemporalEvidence {
         public func _liveInputOutcomes(_ action: Action) throws
             -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
             var next = self
-            try next.step(action)
+            try next._step(action)
             return [(machine: next, requests: [])]
         }
         @_documentation(visibility: internal)
@@ -1163,10 +1207,6 @@ package struct TemporalEvidence {
 
 
         @_documentation(visibility: internal)
-        public func _systemReleased() -> Self {
-            self
-        }
-        @_documentation(visibility: internal)
         public func _systemModel() throws -> TemporalEvidence {
             try Self._authoredModel(_execution, configuration: configuration)
         }
@@ -1175,27 +1215,18 @@ package struct TemporalEvidence {
             Self(execution: Snapshot(state: State(missing: _model.missing, request: _model.request, decision: _model.decision, validIdentity: _model.validIdentity, finished: _model.finished)), configuration: configuration)
         }
         @_documentation(visibility: internal)
-        public func _heldLoaded() throws -> TemporalEvidence {
-            try _systemModel()
+        public mutating func _liveRunOnModel(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+                                             guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
+                                             committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
+                                             deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _loaded = try _systemModel()
+            return try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, guarded: _guarded,
+                                     committed: &_committed, loaded: _loaded, store: {
+                    Self._heldMachine($0)
+                },
+                                     deliver: _deliver)
         }
-        @_documentation(visibility: internal)
-        public static func _heldTakeOutputs(_ _model: inout TemporalEvidence) -> [Output] {
-            []
-        }
-        @_documentation(visibility: internal)
-        public static func _heldSaid(_ _model: TemporalEvidence) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            false
-        }
-        @_documentation(visibility: internal)
-        public func _heldSame(as _other: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            _execution == _other._execution
-        }
-        @_documentation(visibility: internal)
-        public mutating func _liveRunHeld(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
-                                          committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
-                                          deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try SwiftTLA._runHeld(&self, input: _action, everyStep: _everyStep, committed: &_committed, deliver: _deliver)
-        }
+
         @_documentation(visibility: internal)
         public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
             []
@@ -1232,26 +1263,30 @@ package struct TemporalEvidence {
                 try $0._systemSteps(for: _input)
             }
         }
-        @_documentation(visibility: internal)
-        public static func _heldIsQuiet(_ _model: TemporalEvidence) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _machine = _heldMachine(_model)
-            for _turn in _heldTurns where (try? _machine._systemInsideSteps(_turn).isEmpty) == false {
-                return false
-            }
-            return true
-        }
         private static func _heldStep(
             _ _model: inout TemporalEvidence,
+            moving: SwiftTLA.TLAValue.BooleanLiteralType = false,
             _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
         ) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard let _outcomes = try? _steps(_heldMachine(_model)), !_outcomes.isEmpty else {
+            let _here = _heldMachine(_model)
+            // A turn that changes nothing and says nothing is no step, so a turn takes only its moves.
+            guard let _found = try? _steps(_here) else {
                 return false
             }
-            let _step = _outcomes[SwiftTLA._heldPick(below: _outcomes.count)]
-            guard let _next = try? _step.member._systemModel() else {
+            let _outcomes = !moving ? _found : _found.filter {
+                SwiftTLA._isMove(changed: $0.member.snapshot != _here.snapshot, said: !$0.requests.isEmpty)
+            }
+            guard !_outcomes.isEmpty, let _pick = SwiftTLA._heldPick(below: _outcomes.count) else {
                 return false
             }
-
+            let _step = _outcomes[_pick]
+            guard let _next = try? _step.member._systemModel()
+            else {
+                return false
+            }
+            for _request in _step.requests {
+                _ = SwiftTLA._recordDoorMessage(_request)
+            }
             _model = _next
             return true
         }
@@ -1443,11 +1478,19 @@ package struct TemporalEvidence {
         return _all
     }
 
+    public static var _swiftTLAMostOutputs_decide: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static var _swiftTLAMostOutputs_Terminating: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
     public typealias _Input = Machine.Action
 
     public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
 
-    public typealias _Said = Never
+    public typealias _Said = SwiftTLA._NoOutput
 
     public static var _strong: SwiftTLA.TLAValue.BooleanLiteralType {
         false
@@ -1488,6 +1531,17 @@ package struct TemporalEvidence {
     public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType {
     }
 
+    public static func _mostSaid(byAction _name: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.TLAValue.IntegerLiteralType? {
+        switch _name {
+        case "decide":
+            0
+        case "Terminating":
+            0
+        default:
+            nil
+        }
+    }
+
     public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
         Machine._heldTake(_turn, on: &self)
     }
@@ -1496,17 +1550,20 @@ package struct TemporalEvidence {
         Machine._heldApply(_input, on: &self)
     }
 
-    public var _linkedFormal: SwiftTLA.TLAValue {
-        let _machine = Machine._heldMachine(self)
-        return SwiftTLA._LinkedFormal.record(try? _machine.formalProjection(of: _machine.snapshot))
+    public var _linkedKey: SwiftTLA._LinkedKey {
+        SwiftTLA._LinkedKey(SwiftTLA._HeldKey<Machine>(self))
     }
 
-    public static func _linkedKey(_ _input: _Input) -> Swift.AnyHashable {
-        Swift.AnyHashable(_input)
+    public var _linkedFormal: SwiftTLA.TLAValue {
+        SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Machine.self, self))
+    }
+
+    public static func _linkedKey(_ _input: _Input) -> SwiftTLA._LinkedKey {
+        SwiftTLA._LinkedKey(_input)
     }
 
     public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
-        SwiftTLA._LinkedFormal.message(try? Machine._systemFormalCall(for: _input))
+        SwiftTLA._LinkedFormal.message(try? Machine._systemFormalCall(for: _input), labels: Machine._systemFormalLabels(for: _input))
     }
 
     public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
@@ -1521,6 +1578,14 @@ package struct TemporalEvidence {
     }
 
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
+    }
+
+    public func _visitLinkedInputs(_ _visit: (_Input) -> Swift.Void) throws {
+        try Machine._visitActionCandidates(model: .success(self)) { _candidate in
+        if Machine._isInput(_candidate) {
+            _visit(_candidate)
+        }
+        }
     }
 
     @_documentation(visibility: internal)
@@ -1547,11 +1612,6 @@ package struct TemporalEvidence {
         true
     }
 
-    @_documentation(visibility: internal)
-    public var _linkedKey: Swift.AnyHashable {
-        Swift.AnyHashable([Swift.AnyHashable(self.`missing`), Swift.AnyHashable(self.`request`), Swift.AnyHashable(self.`decision`), Swift.AnyHashable(self.`validIdentity`), Swift.AnyHashable(self.`finished`), Swift.AnyHashable(self.`traversal`), Swift.AnyHashable(self.`viewOmitted`), Swift.AnyHashable(self.`fingerprintOmitted`), Swift.AnyHashable(self.`hasBoundary`), Swift.AnyHashable(self.`boundaryLength`), Swift.AnyHashable(self.`hasRetainedSafety`), Swift.AnyHashable(self.`retainedLength`), Swift.AnyHashable(self.`satisfiedOrVacuous`), Swift.AnyHashable(self.`requiresIdentity`), Swift.AnyHashable(self.`identityAvailable`)] as [Swift.AnyHashable])
-    }
-
     public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
         [.next(strong: false)]
     }
@@ -1560,10 +1620,41 @@ package struct TemporalEvidence {
         _action
     }
 
-    public static func _linkedOutput(_ _said: _Said) -> Swift.Never? {
+    public static func _linkedOutput(_ _said: _Said) -> SwiftTLA._NoOutput? {
     }
 
-    public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {
+    public static func _linkedOutputFormal(_ _output: SwiftTLA._NoOutput) -> SwiftTLA.TLAValue {
+    }
+
+    package init(traversal: Bool, viewOmitted: Bool, fingerprintOmitted: Bool, hasBoundary: Bool, boundaryLength: Int, hasRetainedSafety: Bool, retainedLength: Int, satisfiedOrVacuous: Bool, requiresIdentity: Bool, identityAvailable: Bool) {
+        self.traversal = traversal
+        self.viewOmitted = viewOmitted
+        self.fingerprintOmitted = fingerprintOmitted
+        self.hasBoundary = hasBoundary
+        self.boundaryLength = boundaryLength
+        self.hasRetainedSafety = hasRetainedSafety
+        self.retainedLength = retainedLength
+        self.satisfiedOrVacuous = satisfiedOrVacuous
+        self.requiresIdentity = requiresIdentity
+        self.identityAvailable = identityAvailable
+    }
+
+    init(traversal: Bool, viewOmitted: Bool, fingerprintOmitted: Bool, hasBoundary: Bool, boundaryLength: Int, hasRetainedSafety: Bool, retainedLength: Int, satisfiedOrVacuous: Bool, requiresIdentity: Bool, identityAvailable: Bool, missing: MissingGoal, request: Request, decision: Decision, validIdentity: Bool, finished: Bool) {
+        self.traversal = traversal
+        self.viewOmitted = viewOmitted
+        self.fingerprintOmitted = fingerprintOmitted
+        self.hasBoundary = hasBoundary
+        self.boundaryLength = boundaryLength
+        self.hasRetainedSafety = hasRetainedSafety
+        self.retainedLength = retainedLength
+        self.satisfiedOrVacuous = satisfiedOrVacuous
+        self.requiresIdentity = requiresIdentity
+        self.identityAvailable = identityAvailable
+        self.missing = missing
+        self.request = request
+        self.decision = decision
+        self.validIdentity = validIdentity
+        self.finished = finished
     }
 
     static func _swiftTLAProject<_Source, _Result, _Storage>(
@@ -1585,7 +1676,7 @@ package struct TemporalEvidence {
         #else
         let _build = "release"
         #endif
-        return ("53cc2c9c60f4ffaa28f172e9820821e01b39d79dfbec2cf54b58ef1e4b392e7e", _build, [])
+        return ("f4d6255cab3ddbc4210f4b89d6ac0ba6f641412e186348f212e9363367e989a5", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -207,6 +207,15 @@ struct Holding {
 
     /// `@Outputs(of: \\Self.name)` methods, by the member's property name.
     var handlers: [String: Gate.OutputHandler.Bound] = [:]
+    /// A process step that awaits an owned member's answer (`let path = try await paths.find(...)`), by the member's
+    /// property name: what the step does with the one output the member says, in place of an `@Outputs(of:)` method.
+    var answers: [String: Answer] = [:]
+
+    struct Answer {
+        let keep: (Expr) throws(Refusal) -> [Stmt]
+        let call: String
+        let span: SourceSpan
+    }
     /// Output methods in declaration order. The dictionary above also contains
     /// inline owned handlers, which have no queue.
     var linkedHandlers: [String] = []
@@ -306,13 +315,29 @@ extension StmtReader {
         guard held.copies == nil else {
             throw expressions.refuse(call, "Call a copy's action through its id: `\(held.name)[id]?.\(Self.method(of: call))()`.")
         }
-        return try invoke(call, access, on: held, &scope)
+        return try invoke(call, access, on: held, &scope).statements
+    }
+
+    /// `let id = try ledger.admit(arrival)`: an owned member's action that returns a value, carried into the holder's
+    /// step, then its value, read in the holder's scope after the member's body. Nil when `value` is not such a call.
+    func memberValue(_ value: ExprSyntax, _ scope: inout Scope) throws(Refusal) -> (statements: [Stmt], value: Expr)? {
+        var expression = value
+        if let attempt = expression.as(TryExprSyntax.self), attempt.questionOrExclamationMark == nil { expression = attempt.expression }
+        guard let call = expression.as(FunctionCallExprSyntax.self), let access = call.calledExpression.as(MemberAccessExprSyntax.self),
+              let held = held(call, scope), held.copies == nil, held.queues == nil,
+              let (action, _) = held.member.input(named: access.declName.baseName.text) else { return nil }
+        guard action.result != nil else {
+            throw expressions.refuse(call, "`\(access.declName.baseName.text)` returns nothing: call it as a statement.")
+        }
+        let made = try invoke(call, access, on: held, &scope)
+        guard let result = made.value else { return nil }
+        return (made.statements, result)
     }
 
     /// The caller evaluates every argument in its own scope. The callee's
     /// parameter names must not shadow the next argument or a later statement.
     private func invoke(_ call: FunctionCallExprSyntax, _ access: MemberAccessExprSyntax, on held: Held,
-                        _ scope: inout Scope) throws(Refusal) -> [Stmt] {
+                        _ scope: inout Scope) throws(Refusal) -> (statements: [Stmt], value: Expr?) {
         let method = access.declName.baseName.text
         guard let (action, labels) = held.member.input(named: method) else {
             throw expressions.refuse(access.declName, "`\(method)` is not an `@Action` of `\(held.member.model.name.swift)`.")
@@ -336,7 +361,9 @@ extension StmtReader {
             statements.append(.local(id, value, at))
             arguments.append(id)
         }
-        return statements + (try carry(action, of: held, arguments: arguments, &scope))
+        // A value the action returns is read after its body, in its own scope, carried into the holder's.
+        let carried = try carry(action, of: held, arguments: arguments, returning: action.result.map { [$0] } ?? [], &scope)
+        return (statements + carried.statements, carried.values.first)
     }
 
     /// A new id starts with two empty queues. An insertion for a live id leaves both queues alone.
@@ -439,7 +466,7 @@ extension StmtReader {
                 }
                 return [.local(id, key, at)] + wait + [.branch(present, then: sent, else: [], at)]
             }
-            let body = try invoke(call, access, on: held, &inner)
+            let body = try invoke(call, access, on: held, &inner).statements
             let present: Expr
             do throws(Expr.Malformed) {
                 let whole = Expr.field(held.field, held.fieldType, at: at)
@@ -534,12 +561,17 @@ extension StmtReader {
         let insert = !infix.rightOperand.is(NilLiteralExprSyntax.self)
         var change: (op: Op, operands: [Expr]) = (.dictRemoving, [whole, address])
         if insert {
-            guard let made = infix.rightOperand.as(FunctionCallExprSyntax.self), made.arguments.isEmpty, made.trailingClosure == nil,
+            guard let made = infix.rightOperand.as(FunctionCallExprSyntax.self), made.trailingClosure == nil,
                 made.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text == model, let fresh = copies.fresh
             else { throw expressions.refuse(infix.rightOperand, form) }
+            // Its only arguments are its required links, the same at every insertion (checked where the copies are read).
+            let links = made.arguments.compactMap(Gate.LinkedBinding.init)
+            guard links.count == made.arguments.count, links.count == held.bindings.count,
+                  links.allSatisfy({ held.bindings[$0.label] == "$" + $0.target }) else {
+                throw expressions.refuse(made, made.arguments.isEmpty ? form : "Use the checked service bindings of this copy role.")
+            }
             change = (.dictSetting, [whole, address, fresh])
-            // A copy's process is the state a new copy must not inherit (`CopyLifetime`). An owned copy holds no
-            // linked member, so it makes no calls of its own.
+            // A copy's process is the state a new copy must not inherit (`CopyLifetime`).
             if !held.member.model.processes.isEmpty {
                 let target = "\(name)[\(only.expression.trimmedDescription)]"
                 switch CopyLifetime.before(infix, target: .init(collection: name, key: only.expression)) {
@@ -635,7 +667,16 @@ extension StmtReader {
             }
             return .local(arguments[id.index], type, at: span)
         }, local: { locals[$0]! })
-        return (try carry(body, held, move, pending: [], &scope), values.map { $0.moved(move) })
+        if held.copies == nil, held.queues == nil, holding.answers[held.name] == nil {
+            // Read first with the outputs taken as early as they can be; a handler that cannot move keeps the copies.
+            let saved = scope
+            do {
+                return (try carry(body, held, move, pending: [], early: [], &scope), values.map { $0.moved(move) })
+            } catch {
+                scope = saved
+            }
+        }
+        return (try carry(body, held, move, pending: [], early: nil, &scope), values.map { $0.moved(move) })
     }
 
     /// Keep a member's process independent of the holder's inputs and queue takes.
@@ -741,14 +782,24 @@ extension StmtReader {
 
     /// The member's statements as the holder's. An output is kept until the member's step ends,
     /// on each of its paths; then the holder's method takes each one, in order.
-    private func carry(_ body: [Stmt], _ held: Held, _ move: Move, pending: [Stmt], _ scope: inout Scope) throws(Refusal) -> [Stmt] {
+    ///
+    /// Kept that way, an `if` whose arms say something has what follows it copied into both arms, each with its own
+    /// outputs waiting, so the text doubles at every such `if`. With `early` (the member's statements that follow
+    /// `body` in its step), the outputs said before such an `if` are taken just ahead of it and an arm's outputs at
+    /// the end of the arm, and what follows is read once. A handler moves only ahead of member statements it cannot
+    /// tell apart from running after them (`moveAhead`); otherwise the reading throws and the caller copies.
+    /// An awaited member's answer (`answers`) is read only that way: `said` counts its outputs on the path so far.
+    private func carry(_ body: [Stmt], _ held: Held, _ move: Move, pending: [Stmt], early later: [Stmt]?, said: Int = 0,
+                       _ scope: inout Scope) throws(Refusal) -> [Stmt] {
         var result: [Stmt] = []
         var pending = pending
+        var said = said
         for (position, statement) in body.enumerated() {
             switch statement {
             case .assertion(let test, let at): result.append(.assertion(test.moved(move), at))
             case .when(let test, let at): result.append(.when(test.moved(move), at))
             case .pick(let id, let values, let at): result.append(.pick(move.local(id), values.moved(move), at))
+            case .request(let id, let values, let at): result.append(.request(id.map(move.local), values?.moved(move), at))
             case .local(let id, let value, let at): result.append(.local(move.local(id), value.moved(move), at))
             case .send(let role, let message, let at):
                 guard let door = held.bindings[role] else {
@@ -776,6 +827,18 @@ extension StmtReader {
                         result.append(try LinkedDelivery.enqueue(message, to: held, queue: outbox, at: at))
                         continue
                     }
+                    if let answer = holding.answers[held.name] {
+                        // An awaited member's answer: the process keeps it when the member's step ends.
+                        said += 1
+                        guard said == 1 else {
+                            throw Refusal(message: "`\(answer.call)` says more than one output on a path, so a process can't "
+                                + "await its answer. Say one output on every path.", span: at)
+                        }
+                        let local = scope.bind("memberAnswer", operands[1].type, at: at)
+                        result.append(.local(local, operands[1].moved(move), at))
+                        pending += try answer.keep(.local(local, operands[1].type, at: at))
+                        continue
+                    }
                     let (bound, handler) = try take(operands[1].moved(move), from: held, at: at, &scope)
                     result += bound
                     pending += handler
@@ -793,15 +856,92 @@ extension StmtReader {
                     result += try retireCalls(from: removal.path, key: removal.key.moved(move), at: at, &scope)
                 }
             case .branch(let test, let then, let otherwise, let at):
-                // What follows the `if` runs after either arm, and the outputs wait for its end.
                 let rest = Array(body[(position + 1)...])
-                result.append(.branch(test.moved(move), then: try carry(then + rest, held, move, pending: pending, &scope),
-                    else: try carry(otherwise + rest, held, move, pending: pending, &scope), at))
+                let says = held.member.outputs.map { outputs in (then + otherwise).contains { $0.writtenFields.contains(outputs.index) } }
+                // Arms that say nothing leave the outputs waiting as they were, so what follows the `if` is read once. An
+                // awaited member counts what it says on each whole path, so its arms carry what follows.
+                if holding.answers[held.name] == nil, says != true || later != nil {
+                    if says == true, !pending.isEmpty, let later {
+                        try moveAhead(pending, of: Array(body[position...]) + later, held)
+                        result += pending
+                        pending = []
+                    }
+                    let after = later.map { rest + $0 }
+                    let yes = try carry(then, held, move, pending: [], early: after, &scope)
+                    let no = try carry(otherwise, held, move, pending: [], early: after, &scope)
+                    result.append(.branch(test.moved(move), then: yes, else: no, at))
+                    continue
+                }
+                // What follows the `if` runs after either arm, and the outputs wait for its end.
+                result.append(.branch(test.moved(move),
+                    then: try carry(then + rest, held, move, pending: pending, early: nil, said: said, &scope),
+                    else: try carry(otherwise + rest, held, move, pending: pending, early: nil, said: said, &scope), at))
                 return result
             }
         }
+        if let later, !later.isEmpty, !pending.isEmpty { try moveAhead(pending, of: later, held) }
+        if let answer = holding.answers[held.name], said == 0 {
+            throw Refusal(message: "`\(answer.call)` can end without saying an output, so a process awaiting it would "
+                + "never get an answer. Say one output on every path.", span: answer.span)
+        }
         // The outputs run after the member's step; the step rule keeps every refusal ahead of the first write (`StmtReader.lateWhen`).
         return result + pending
+    }
+
+    /// Throws unless the holder's `handlers` can run ahead of the member's statements `later` without changing what
+    /// the step does: `later` cannot say no and writes no part of the member the handlers read, the handlers cannot
+    /// say no, write the member or ask what is enabled while `later` writes it, and they cannot both trap, since Swift
+    /// stops at the first trap and the member's statements come first.
+    private func moveAhead(_ handlers: [Stmt], of later: [Stmt], _ held: Held) throws(Refusal) {
+        // Never shown: the caller reads the call again with the outputs taken at the end.
+        func refuse() -> Refusal { Refusal(message: "An output cannot be taken early.", span: handlers[0].span) }
+        let member = held.field.index
+        let model = held.member.model
+        guard !later.contains(where: \.refuses), !handlers.contains(where: \.refuses),
+            !handlers.contains(where: { $0.writtenFields.contains(member) }) else { throw refuse() }
+        var written: Set<Int> = [], retires = false
+        func writes(_ statements: [Stmt]) {
+            for statement in statements {
+                switch statement {
+                case .assign(let field, let value, _):
+                    guard field != held.member.outputs, let property = held.member.positions[field.index] else { continue }
+                    written.insert(property)
+                    // Taking a copy out retires its calls, a write outside the member.
+                    if !LinkedCalls.removals(value, path: "").isEmpty { retires = true }
+                case .branch(_, let then, let otherwise, _): writes(then + otherwise)
+                default: continue
+                }
+            }
+        }
+        writes(later)
+        if retires { throw refuse() }
+        let facts = HelperFacts.of(model.helpers)
+        let laterTraps = later.contains { statement in
+            statement.containsAssertion || statement.expressions.contains { expression in
+                expression.canTrapItself || expression.calledHelpers.contains { !facts.indices.contains($0) || facts[$0].canTrap }
+            }
+        }
+        var whole = false, parts: Set<Int> = []
+        func reads(_ expression: Expr) {
+            if case .recordField(let base, let part) = expression.kind, case .field(let id) = base.kind, id.index == member {
+                parts.insert(part)
+                return
+            }
+            if case .field(let id) = expression.kind, id.index == member { whole = true }
+            expression.children.forEach(reads)
+        }
+        var handlersTrap = handlers.contains(where: \.containsAssertion)
+        for expression in handlers.flatMap(\.expressions) {
+            reads(expression)
+            if !expression.queriedActions.isEmpty { whole = true }
+            handlersTrap = handlersTrap || expression.canTrapItself
+            for called in expression.calledHelpers {
+                guard helpers.indices.contains(called) else { throw refuse() }
+                if helpers[called].reads.contains(member) || helpers[called].asksEnabledness { whole = true }
+                handlersTrap = handlersTrap || helpers[called].canTrap
+            }
+        }
+        guard !written.isEmpty ? !whole && parts.isDisjoint(with: written) : true, !(handlersTrap && laterTraps) else { throw refuse() }
     }
 
     /// The holder's `@Outputs(of:)` method for one output: the output named now, as the member
@@ -957,6 +1097,9 @@ extension Stmt {
             case .local(let id, let value, _), .pick(let id, let value, _):
                 result.append(id)
                 expression(value)
+            case .request(let id, let replies, _):
+                if let id { result.append(id) }
+                replies.map(expression)
             case .branch(let test, let then, let otherwise, _):
                 expression(test)
                 result += locals(in: then) + locals(in: otherwise)
@@ -974,7 +1117,7 @@ extension Stmt {
             switch statement {
             case .assign(let field, _, _): result.insert(field)
             case .branch(_, let then, let otherwise, _): result.formUnion(assigned(in: then).union(assigned(in: otherwise)))
-            case .when, .assertion, .local, .pick, .send: break
+            case .when, .assertion, .local, .pick, .request, .send: break
             }
         }
         return result
@@ -1020,5 +1163,15 @@ extension Model {
             },
             processes: processes, refinements: refinements, symmetries: symmetries,
             nextFairness: nextFairness, fairnessGroups: fairnessGroups, pools: pools)
+    }
+}
+
+private extension Stmt {
+    var containsAssertion: Bool {
+        switch self {
+        case .assertion: true
+        case .branch(_, let then, let otherwise, _): (then + otherwise).contains(where: \.containsAssertion)
+        default: false
+        }
     }
 }

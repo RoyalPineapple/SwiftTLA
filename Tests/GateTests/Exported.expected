@@ -27,6 +27,7 @@ EdgeBound.reach.canReachFive ok 3
 EdgeBound.reach.canReachFour violates canReachFour_unreached
 EdgeBound.reach.canReachTwo violates canReachTwo_unreached
 FixedGrid ok 25
+FunctionChoice ok 2
 GroupFairness ok 3
 Handshake ok 12
 KeyTree ok 15

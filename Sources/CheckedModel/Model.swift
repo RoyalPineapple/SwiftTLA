@@ -92,8 +92,13 @@ public struct Model: Hashable, Sendable {
         public let name: Name, field: FieldID, path: [Int], body: [Stmt], span: SourceSpan
         /// A copy's take receives the same id as the delivery whose enabledness it checks.
         public let address: Parameter?
-        public init(name: Name, field: FieldID, path: [Int], address: Parameter? = nil, body: [Stmt], span: SourceSpan) {
-            self.address = address
+        /// What must hold before the receiver takes any message: a linked member takes none while one of its owned
+        /// members can take a turn. While it doesn't hold, the message waits; it is not refused.
+        public let idle: [Stmt]
+        public init(
+            name: Name, field: FieldID, path: [Int], address: Parameter? = nil, idle: [Stmt] = [], body: [Stmt], span: SourceSpan
+        ) {
+            self.address = address; self.idle = idle
             self.name = name; self.field = field; self.path = path; self.body = body; self.span = span
         }
     }

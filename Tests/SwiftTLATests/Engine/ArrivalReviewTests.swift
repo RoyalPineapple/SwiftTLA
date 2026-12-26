@@ -1,4 +1,4 @@
-@testable import SwiftTLA
+@_spi(Checking) @testable import SwiftTLA
 import Testing
 
 /// One arrival's answers, and the policy it runs under: the first three bits are the policy, the rest the answers.

@@ -25,6 +25,13 @@ package struct CompositionSide: ComposedSide {
         self.init(composition, checkDeadlock: checkDeadlock)
     }
 
+    /// Input domains depend only on configuration. The step's guard decides which candidates can run.
+    fileprivate init?<Top: _LinkedComposable>(checking top: Top, checkDeadlock: Bool) throws {
+        var inputs: [Top._Input] = []
+        try top._visitLinkedInputs { inputs.append($0) }
+        self.init(top, inputs: inputs, checkDeadlock: checkDeadlock)
+    }
+
     init(_ composition: LinkedComposition, checkDeadlock: Bool) {
         self.composition = composition
         self.checkDeadlock = checkDeadlock
@@ -41,9 +48,17 @@ package struct CompositionSide: ComposedSide {
     package func same(_ one: LinkedState, _ other: LinkedState) -> Bool { one == other }
 
     /// Every step the composer finds from the state, in its order: turns, inputs from outside, deliveries.
-    package func moves(from state: LinkedState) -> [(move: LinkedMove, to: LinkedState)] {
+    package func moves(from state: LinkedState) throws -> [(move: LinkedMove, to: LinkedState)] {
         var refused: [Int] = []
-        return composition.moves(of: state, refused: &refused).map { ($0, $0.to) }
+        var uncountable: [String] = []
+        var failed: [(step: String, reason: NativeMachineEvaluationError)] = []
+        let moves = composition.moves(of: state, refused: &refused, uncountable: &uncountable, failed: &failed)
+        // A failed path has no successor. Propagate its evaluation error even when another path ran.
+        if let failure = failed.first { throw failure.reason }
+        if let step = uncountable.first {
+            throw ComposedRefusal(action: "step \(step) because its message count is unbounded")
+        }
+        return moves.map { ($0, $0.to) }
     }
 
     package func constraintHolds(at state: LinkedState) -> Bool {
@@ -71,8 +86,8 @@ package struct CompositionSide: ComposedSide {
 
     /// Each condition some move of the graph falls under: a move takes it when it changes the state, and a state
     /// enables it when such a move can run there.
-    package mutating func promises(over graph: StateGraph, states: [LinkedState], moves: [LinkedMove]) -> Fairness {
-        let available = states.map { self.moves(from: $0).map(\.move) }
+    package mutating func promises(over graph: StateGraph, states: [LinkedState], moves: [LinkedMove]) throws -> Fairness {
+        let available = try states.map { try self.moves(from: $0).map(\.move) }
         conditions = Set(available.joined().flatMap(\.fairness)).sorted {
             $0.name != $1.name ? $0.name < $1.name : $0.rank.lexicographicallyPrecedes($1.rank)
         }
@@ -126,11 +141,22 @@ package protocol _CompositionChecked {
     static func _compositionSide(_ initial: [Self], checkDeadlock: Bool) throws -> CompositionSide?
 }
 
-extension SystemMachine: _CompositionChecked where Spec.Model: _LinkedComposable, Spec.Model._Input == Spec.Action {
+extension CompositionSide {
+    /// A single model at its one start.
+    package static func single<Machine: StateMachine>(_ machines: [Machine], checkDeadlock: Bool) throws -> Self? {
+        guard machines.count == 1, let start = machines.first as? any _HeldMachine & SystemMemberMachine else {
+            return nil
+        }
+        guard let top = try start._systemModel() as? any _LinkedComposable else { return nil }
+        return try Self(checking: top, checkDeadlock: checkDeadlock)
+    }
+}
+
+extension SystemMachine: _CompositionChecked where Spec.Model: _LinkedComposable, Spec.Model._Action == Spec.Action {
     package static func _compositionSide(_ initial: [Self], checkDeadlock: Bool) throws -> CompositionSide? {
         guard initial.count == 1, let start = initial.first else { return nil }
-        // [dent] The inputs are the start's candidates, listed through the system machine's own part. A static list of
-        // the model's inputs, written by the macro, replaces this, and the start is then the author's value as built.
-        return CompositionSide(try start._systemModel(), inputs: try start.inputCandidates(), checkDeadlock: checkDeadlock)
+        return try start.withIDPools {
+            try CompositionSide(checking: start._systemModel(), checkDeadlock: checkDeadlock)
+        }
     }
 }

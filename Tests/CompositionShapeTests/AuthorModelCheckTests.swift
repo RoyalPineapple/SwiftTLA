@@ -12,9 +12,9 @@ extension ComposedCheck where Side == CompositionSide {
 
     /// The run's graph, observed as the shape tests observe TLC's (`ShapeGraph`): each stored state's moves, to the
     /// states the Checker stored.
-    var graph: ShapeGraph {
-        let edges = stored.indices.flatMap { from in
-            side.moves(from: stored[from]).compactMap { move in keys[move.to].map { (from, $0 - 1) } }
+    func graph() throws -> ShapeGraph {
+        let edges = try stored.indices.flatMap { from in
+            try side.moves(from: stored[from]).compactMap { move in keys[move.to].map { (from, $0 - 1) } }
         }
         return ShapeGraph(states: stored.map { ShapeGraph.observe(composed: side.composition.formal($0)) },
                           starts: Set(parents.indices.filter { parents[$0] == 0 }), edges: edges)
@@ -53,9 +53,8 @@ struct AuthorModelShape: Sendable, CustomTestStringConvertible {
 
 @Suite("The composed Checker checks a composed model through the composer alone")
 struct AuthorModelCheckTests {
-    /// The shapes whose every model the composer can read: holders of `@Linked` members whose members await nothing,
-    /// and holders of `@Owned` members. NEEDS: an owned holder's key and formal record still go
-    /// through `_OwnedHolding` (the system machine).
+    /// The linked members include processes that await a reply and actions that both send and emit.
+    /// The catalog supplies the system machine graph for each of these shapes.
     static let shapes: [AuthorModelShape] = [
         .init("T_L1_NLN", { T_L1_NLN() }, inputs: [.ring]),
         .init("T_L1_NNN", { T_L1_NNN() }, inputs: [.ring]),
@@ -88,12 +87,6 @@ struct AuthorModelCheckTests {
         .init(T_OC_PNN._SwiftTLASystem.self, "T_OC_PNN", copies: ["ms": 2]),
         .init(WO_OC_NNN._SwiftTLASystem.self, "WO_OC_NNN", copies: ["p.ms": 2]),
         .init(WO_OC_PNN._SwiftTLASystem.self, "WO_OC_PNN", copies: ["p.ms": 2]),
-    ]
-
-    /// Linked shapes with a member the composer can't read yet (`_LinkWiring.unread`): it awaits, or it both says and sends.
-    /// NEEDS: `_LinkedComposable` on those members (links thread). A shape that starts composing fails here, so it
-    /// moves to `shapes`.
-    static let unread: [AuthorModelShape] = [
         .init("T_L1_NOS", { T_L1_NOS() }, inputs: [.ring]),
         .init("T_L1_PLA", { T_L1_PLA() }, inputs: [.ring]),
         .init("T_L1_PNA", { T_L1_PNA() }, inputs: [.ring]),
@@ -110,24 +103,26 @@ struct AuthorModelCheckTests {
     func sameGraph(_ shape: AuthorModelShape) throws {
         let composition = try #require(shape.composition(), "\(shape.name): a member the composer can't read")
         let run = try AuthorModelRun(composition, budget: 100_000)
-        let found = run.graph
+        let found = try run.graph()
         let explored = composition.explore()
-        let today = try compiledShapes.first { $0.name == shape.name }.map { try $0.graph($0.copies) }
-        let tlc = try ShapeFiles.golden(shape.name).map(ShapeGraph.init(held:))
+        let compiled = try #require(compiledShapes.first { $0.name == shape.name })
+        let today = try compiled.graph(compiled.copies)
+        let tlc = try ShapeGraph(held: #require(try ShapeFiles.golden(shape.name)))
         let line = """
             \(shape.name): verdict \(run.verdict ?? "none"); temporal \(run.temporal); \
             fairness \(run.side.conditions.map(\.name)); Checker \(found.states.count) states \
             \(found.edgeCount) edges; composer \(explored.states.count) states \(Set(explored.edges.map { "\($0.from)>\($0.to)" }).count) edges; \
-            today \(today.map { "\($0.states.count) states \($0.edgeCount) edges" } ?? "-"); \
-            TLC \(tlc.map { "\($0.states.count) states \($0.edgeCount) edges" } ?? "-")
+            today \(today.states.count) states \(today.edgeCount) edges; \
+            TLC \(tlc.states.count) states \(tlc.edgeCount) edges
             """
         // Every shape settles under the fairness the export promises.
         #expect(run.verdict == "holds", "\(line)")
+        #expect(run.temporal["\(shape.name).settles"] == .satisfied, "\(line)")
         #expect(run.temporal.values.allSatisfy { $0 == .satisfied }, "\(line)")
         #expect(run.findings?.lead == 0 && run.findings?.leadStop == 0, "\(line)")
         #expect(found.states.count == explored.states.count, "\(line)")
-        if let tlc { #expect(found.isIsomorphic(to: tlc), "\(line)") }
-        if let today { #expect(found.isIsomorphic(to: today), "\(line)") }
+        #expect(found.isIsomorphic(to: tlc), "\(line)")
+        #expect(found.isIsomorphic(to: today), "\(line)")
     }
 
     @Test("Each claim is named by where its model sits, and every @Reachable is reached", arguments: shapes)
@@ -136,6 +131,7 @@ struct AuthorModelCheckTests {
         let run = try AuthorModelRun(composition, budget: 100_000)
         let names = run.side.claims.map(\.name)
         #expect(names.starts(with: ["\(shape.name).done", "\(shape.name).settles"]), "\(names)")
+        #expect(run.side.goals.contains("\(shape.name).done"), "\(names)")
         for goal in run.side.goals {
             #expect(run.goalWitnesses[goal] != nil, "\(goal) is never reached")
         }
@@ -191,11 +187,6 @@ struct AuthorModelCheckTests {
         #expect(run.temporal["\(twin.shape.name).settles"] == .violated, "\(line)")
         let today = try twin.today()
         #expect(today.contains("settles violated"), "\(line); today: \(today)")
-    }
-
-    @Test("A shape with a member the composer can't read is not composed", arguments: unread)
-    func notComposed(_ shape: AuthorModelShape) {
-        #expect(shape.composition() == nil)
     }
 }
 

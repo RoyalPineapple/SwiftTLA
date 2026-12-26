@@ -1,0 +1,4 @@
+lamp=[on|->FALSE],lit=0,position="tick",ticks=0
+lamp=[on|->FALSE],lit=0,position="tick",ticks=0 -tick-> lamp=[on|->TRUE],lit=1,position="tick",ticks=1
+lamp=[on|->FALSE],lit=1,position="tick",ticks=2 -tick-> lamp=[on|->FALSE],lit=1,position="Done",ticks=2
+lamp=[on|->TRUE],lit=1,position="tick",ticks=1 -tick-> lamp=[on|->FALSE],lit=1,position="tick",ticks=2

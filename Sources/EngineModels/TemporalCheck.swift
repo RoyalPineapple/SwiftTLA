@@ -294,9 +294,9 @@ struct TemporalCheck {
             group = Set((1..<graph.count + 1).filter { state in held[0].members[state - 1] })
             let meets = Self.lassoShape(current.parts[part].kind) != .none && holds(part, home)
             if (meets && !(1..<graph.count + 1).contains { state in group.contains(state) && !holds(part, state) })
-                || (0..<promises.strong.count).contains { promise in
+                || ((0..<promises.strong.count).contains { promise in
                     needsMove(promise) && !(0..<graph.targets.count).contains { edge in keeps(edge, promise) }
-                } {
+                }) {
                 contradict()
             } else {
                 layOutLoop(part, home: home, meets: meets)

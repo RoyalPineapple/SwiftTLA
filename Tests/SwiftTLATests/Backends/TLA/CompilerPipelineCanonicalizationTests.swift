@@ -1,4 +1,5 @@
 import SwiftTLACompilerSupport
+import ModelRunSupport
 import Testing
 @testable import SwiftTLAModelExpansion
 @testable import SwiftTLACompiler
@@ -909,7 +910,7 @@ struct CompilerPipelineCanonicalizationTests {
         #expect(value == .boolean(true))
     }
 
-    @Test("Record names are validated when expressions are lowered", arguments: ["", "bad name", "1field", "é"])
+    @Test("Record names are validated when expressions are lowered", arguments: ["", "bad name", "12", "é"])
     func rejectsInvalidRecordNames(_ name: String) {
         let expressions: [StateExpr] = [
             .recordLiteral(.init([.init(name: name, value: .int(1))])),
@@ -994,10 +995,10 @@ struct CompilerPipelineCanonicalizationTests {
         let repeatedModel = try compiledFixture(CompilerPipelineAlgorithmModel.self, in: "CompilerPipelineModels.swift")
         let compilation = model.program
         let repeated = repeatedModel.program
-        let rendered = try CheckedTurn(machine: CompilerPipelineAlgorithmModel.Machine.self, in: "CompilerPipelineModels.swift").bundle
-        let repeatedRendered = try CheckedTurn(machine: CompilerPipelineAlgorithmModel.Machine.self, in: "CompilerPipelineModels.swift").bundle
+        let rendered = try CheckedTurn(model: CompilerPipelineAlgorithmModel.self, in: "CompilerPipelineModels.swift").bundle
+        let repeatedRendered = try CheckedTurn(model: CompilerPipelineAlgorithmModel.self, in: "CompilerPipelineModels.swift").bundle
         #expect(rendered.tla.contains("increment =="))
-        var machine = try CompilerPipelineAlgorithmModel.Machine.makeMachine()
+        var machine = ModelRun(CompilerPipelineAlgorithmModel())
         let transitionBefore = machine.state
         try machine.step(.increment)
 
@@ -1197,7 +1198,7 @@ struct CompilerPipelineCanonicalizationTests {
             actions: [
                 .init(
                     name: "step",
-                    body: .guard_(.forAll(.setLiteral([.int(1)]), "1item", .bool(true)))
+                    body: .guard_(.forAll(.setLiteral([.int(1)]), "1-item", .bool(true)))
                         && .unchanged(.named("counter"))
                 )
             ],
@@ -1211,7 +1212,7 @@ struct CompilerPipelineCanonicalizationTests {
             #expect(diagnostic.code == .invalidFormalDeclaration)
             #expect(diagnostic.stage == .binding)
             #expect(diagnostic.path == "actions.step.body.left.guard.binder")
-            #expect(diagnostic.actual.contains("1item"))
+            #expect(diagnostic.actual.contains("1-item"))
         } catch {
             Issue.record("Expected CompilationDiagnostic, got \(error)")
         }
@@ -1297,8 +1298,8 @@ struct CompilerPipelineCanonicalizationTests {
         let repeatedModel = try compiledFixture(CompilerPipelineGeneratedModel.self, in: "CompilerPipelineModels.swift")
         let compilation = model.program
         let repeated = repeatedModel.program
-        let rendered = try CheckedTurn(machine: CompilerPipelineGeneratedModel.Machine.self, in: "CompilerPipelineModels.swift").bundle
-        let repeatedRendered = try CheckedTurn(machine: CompilerPipelineGeneratedModel.Machine.self, in: "CompilerPipelineModels.swift").bundle
+        let rendered = try CheckedTurn(model: CompilerPipelineGeneratedModel.self, in: "CompilerPipelineModels.swift").bundle
+        let repeatedRendered = try CheckedTurn(model: CompilerPipelineGeneratedModel.self, in: "CompilerPipelineModels.swift").bundle
         #expect(rendered.tla.contains("increment =="))
 
         #expect(repeated.identity == compilation.identity)

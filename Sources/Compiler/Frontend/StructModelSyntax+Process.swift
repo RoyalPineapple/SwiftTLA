@@ -41,7 +41,7 @@ extension StructModelSyntax {
 
         var linkedOperations: [String: String] {
             linkedCalls.mapValues { call in
-                "\(call.serviceType.trimmedDescription).Machine._LinkedOperation_\(call.invocation.name)"
+                "\(call.serviceType.trimmedDescription)._LinkedOperation_\(call.invocation.name)"
             }
         }
 
@@ -60,7 +60,7 @@ extension StructModelSyntax {
                     throw SourceParseDiagnostic(message: "Missing the checked request for '\(turn.name)'.", source: function)
                 }
                 let invocation = linked.invocation
-                let factory: ExprSyntax = "\(linked.serviceType.trimmed).Machine._LinkedRequest_\(raw: invocation.name)"
+                let factory: ExprSyntax = "\(linked.serviceType.trimmed)._LinkedRequest_\(raw: invocation.name)"
                 let action = ExprSyntax(invocation.call.with(\.calledExpression, factory))
                 let family: ExprSyntax = parameter.map { ExprSyntax("\(raw: $0.name).tlaValue") } ?? "nil"
                 let request: ExprSyntax = """

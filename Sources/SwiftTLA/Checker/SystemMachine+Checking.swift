@@ -94,10 +94,26 @@ extension SystemMachine {
                                         missing: .noInitialState, using: &generator)
     }
 
-    /// Takes the step `action` and nothing more, as a trace records it. It must have exactly one outcome. An
-    /// application sends an input with `send(_:)`, which takes the inside steps after it too.
+    /// Takes the step `action` and nothing more. Several outcomes take one at random, as `send(_:)` does; `send(_:)`
+    /// also takes the inside steps after an input.
     public mutating func step(_ action: Action) throws {
-        self = try MachineRun<Self>.only(turnOutcomes(action, inputOnly: false)).machine
+        try _pickingChoices { try _step(action) }
+    }
+
+    /// Takes the step `action` as `step(_:)` does, with `generator` as the source of its random picks.
+    public mutating func step(_ action: Action, using generator: inout some RandomNumberGenerator) throws {
+        try _pickingChoices(using: &generator) { try _step(action) }
+    }
+
+    /// The step a check takes and a trace records: several outcomes take the pick of the run it is part of, and
+    /// throw `ambiguousAction` in a check.
+    public mutating func _step(_ action: Action) throws {
+        let outcomes = try turnOutcomes(action, inputOnly: false)
+        if outcomes.count > 1, let picker = ChoicePicker.picking {
+            self = outcomes[picker.index(below: outcomes.count)].machine
+        } else {
+            self = try MachineRun<Self>.only(outcomes).machine
+        }
     }
 
     public func isEnabled(_ action: Action) throws -> Bool {
@@ -193,6 +209,11 @@ extension SystemMachine {
             }
         }
         throw LinkedDoorError.cannotSend(String(describing: Spec.Model.self))
+    }
+
+    /// The names of the arguments of the input `action`, as its member names them.
+    public static func _systemFormalLabels(for action: Action) -> [String] {
+        Spec.passthroughs.lazy.compactMap { $0.input?.sentLabels(action) }.first ?? []
     }
 
     public func formalCall(for action: Action) throws -> FormalActionCall {
@@ -536,6 +557,11 @@ extension SystemMachine: SystemMemberMachine {
 
     public typealias SystemModel = Spec.Model
 
+    /// Whether a caller awaits an answer to `action`: an own action that returns a value, as its own machine says.
+    public static func _hasReply(_ action: Action) -> Bool {
+        Spec.passthroughs.contains { $0.input?.hasReply(action) == true }
+    }
+
     /// A model of members held by another takes its turns in place where its own step does (`_LinkedModel._take`).
     public static func _authoredTurn(_ number: Int, on model: inout Spec.Model) throws -> Bool? {
         Spec._authoredTurn(number, on: &model)
@@ -543,8 +569,18 @@ extension SystemMachine: SystemMemberMachine {
 
     public static func _ownedTurns(of model: Spec.Model) -> [_OwnedTurn]? { Spec._ownedTurns(of: model) }
 
+    public static var _fixedOwnedTurns: [_OwnedTurn]? { Spec._fixedOwnedTurns }
+
     public static func _ownedTake(_ turn: _OwnedTurn, on model: inout Spec.Model) -> Bool? {
         Spec._ownedTake(turn, on: &model)
+    }
+
+    public static var _takesMemberTurns: Bool { Spec._takesMemberTurns }
+
+    public static func _memberTurns(of model: Spec.Model) -> [_MemberTurn]? { Spec._memberTurns(of: model) }
+
+    public static func _memberTake(_ turn: _MemberTurn, on model: inout Spec.Model) -> Bool? {
+        Spec._memberTake(turn, on: &model)
     }
     public typealias SystemEffects = Spec.SystemEffects
     public typealias SystemActions = Spec.SystemActions
@@ -607,5 +643,57 @@ extension SystemMachine: SystemMemberMachine {
 
     public func _systemDescription(at path: String) throws -> [String] {
         try Self.describe(snapshot, prefix: path + ".")
+    }
+}
+
+/// A model whose process steps call or read owned members runs those steps in place on its struct, which the system
+/// machine does not do: it would check something other than what runs. `#check` refuses such a model until it explores
+/// through the composer.
+@_documentation(visibility: internal)
+public protocol _StepsCallingMembers {
+    /// The steps, by their Swift names, in the model and in its members at any depth.
+    static var _stepsCallingMembers: [String] { get }
+}
+
+extension SystemSpecification {
+    public static var _stepsCallingMembers: [String] { [] }
+}
+
+extension SystemMachine: _StepsCallingMembers {
+    public static var _stepsCallingMembers: [String] { Spec._stepsCallingMembers }
+}
+
+/// The steps of `model`, and of its members at any depth, that call or read an owned member.
+@_documentation(visibility: internal)
+public func _stepsCallingMembers(of model: Any.Type) -> [String] {
+    guard let model = model as? any CheckableModel.Type else { return [] }
+    func steps<Model: CheckableModel>(_: Model.Type) -> [String] {
+        (Model.Machine.self as? any _StepsCallingMembers.Type)?._stepsCallingMembers ?? []
+    }
+    return steps(model)
+}
+
+/// Why `#check` refuses a model of `Machine`, if it does: some process step calls or reads an owned member.
+package func composerOnlyRefusal<Machine>(_: Machine.Type, model: String) -> String? {
+    guard let steps = (Machine.self as? any _StepsCallingMembers.Type)?._stepsCallingMembers, !steps.isEmpty else {
+        return nil
+    }
+    return """
+        \(model) cannot be checked yet: its process steps \(steps.joined(separator: ", ")) call or read an @Owned \
+        member. Such a step runs in place on the model's struct, and #check does not explore that way until it runs \
+        through the composer, so a check now would claim results for steps it never ran.
+        """
+}
+
+/// A check refused because the model's process steps call or read an owned member (`composerOnlyRefusal`). Every
+/// check path throws it before exploring, so none reports on steps it never ran.
+public struct StepsCallingMembersRefusal: Error, CustomStringConvertible {
+    public let description: String
+
+    /// Throws for a model of `Machine` that the system machine cannot explore faithfully.
+    package static func check<Machine>(_: Machine.Type) throws(Self) {
+        if let refusal = composerOnlyRefusal(Machine.self, model: String(describing: Machine.self)) {
+            throw Self(description: refusal)
+        }
     }
 }

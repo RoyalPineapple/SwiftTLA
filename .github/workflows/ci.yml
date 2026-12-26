@@ -1,8 +1,9 @@
 name: CI
 
 # Static checks, the product's tests and the external consumers, on Linux, on every pull request and on
-# every push to main. The macOS apps (Demo/MacApps) build on main and on pull requests that are ready for
-# review; a draft skips them, and swift-tests counts that as not passed. exported-tla.yml also runs on
+# every push to main. A draft pull request runs only the cheap checks (documentation, lint, compiling and
+# running authored Swift, the engine machines): the test suites, the demo and isolation clients, and the macOS
+# apps (Demo/MacApps) start when it is marked ready, and swift-tests counts a skipped one as not passed. exported-tla.yml also runs on
 # both. There are no schedules.
 # Upstream example comparisons, port tests and the scenario suite run only when this workflow
 # is dispatched with upstream_examples.
@@ -11,7 +12,7 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
-    # ready_for_review starts the macOS job, which a draft skips.
+    # ready_for_review starts the jobs a draft skips.
     types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
     inputs:
@@ -50,7 +51,10 @@ permissions:
   actions: read
 
 env:
-  SWIFT_TLA_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+  # The commit every job checks out and tests. On a pull request this is the merge with main, the same commit the
+  # workflow file comes from, so a layout change on main never meets an older tree, and CI tests what would land.
+  # A manual run (the only kind with remote clients) tests the branch's own commit.
+  SWIFT_TLA_SHA: ${{ github.sha }}
 
 jobs:
   changes:
@@ -124,7 +128,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ env.SWIFT_TLA_SHA }}
       - name: Lint Sources against the committed baseline
         run: |
           set -euo pipefail
@@ -161,12 +165,35 @@ jobs:
         working-directory: Tests/Fixtures/ExternalConsumerContracts
         run: swift run -j 3 GeneratedTypedSurface
 
+  # The Infinite Deli is a package of its own, so no other job builds it. Every chapter's models, checks
+  # and actor runs are tests there. Its whole-deli checks take minutes each in a debug build, so it runs
+  # beside the other Ubuntu jobs rather than after them.
+  infinite-deli:
+    name: Build The Infinite Deli and run its chapter tests
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.prose_only != 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.SWIFT_TLA_SHA }}
+      - name: Build The Infinite Deli and run its chapter tests
+        working-directory: Documentation/TheInfiniteDeli
+        run: |
+          set -euo pipefail
+          swift --version
+          swift build --build-tests -j 3
+          swift test --skip-build 2>&1 | tee "$RUNNER_TEMP/infinite-deli.log"
+          grep -Eq 'Test run with [1-9][0-9]* tests? .*passed' "$RUNNER_TEMP/infinite-deli.log"
+
   # Everything a client of SwiftTLA writes is portable, so the demo models and the external Swift 6 client
   # build and pass their tests here. Only Demo/MacApps needs a Mac.
   portable-clients:
     name: Run the demo models and the isolation clients on Ubuntu
+    # A draft pull request skips this job; marking it ready runs it, and swift-tests fails until a run has passed it.
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.prose_only != 'true' }}
+    if: ${{ !cancelled() && needs.changes.outputs.prose_only != 'true' && !(github.event_name == 'pull_request' && github.event.pull_request.draft) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -183,7 +210,7 @@ jobs:
           git config --global http.https://github.com/.extraheader \
             "AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)"
       - name: Run the demo models' tests on Linux
-        working-directory: Demo/ApplePlatformDemo
+        working-directory: Demo/Models
         run: |
           set -euo pipefail
           swift --version
@@ -303,8 +330,9 @@ jobs:
           retention-days: 14
 
   swift-test-suites:
+    # A draft pull request skips this job; marking it ready runs it, and swift-tests fails until a run has passed it.
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.prose_only != 'true' }}
+    if: ${{ !cancelled() && needs.changes.outputs.prose_only != 'true' && !(github.event_name == 'pull_request' && github.event.pull_request.draft) }}
     strategy:
       fail-fast: false
       matrix:
@@ -315,12 +343,12 @@ jobs:
         # four slowest scenarios each take a shard of their own (ScenarioValidationTests.swift).
         # A manual run with tlc_backed_tests adds a leg that runs the two test targets holding the tests gated on
         # FINITE_GRAPH_TOOL_ROOT with the pinned TLC installed, so every gated test runs, not only the registered probes.
-        suite: ${{ fromJSON(github.event_name == 'workflow_dispatch' && inputs.upstream_examples && '["upstream-examples","upstream","scenarios-0","scenarios-1","scenarios-2","scenarios-3","scenarios-4","scenarios-5","scenarios-6","scenarios-7","scenarios-8","scenarios-9"]' || github.event_name == 'workflow_dispatch' && inputs.tlc_backed_tests && '["ordinary","tlc-backed"]' || '["ordinary"]') }}
+        suite: ${{ fromJSON(github.event_name == 'workflow_dispatch' && inputs.upstream_examples && '["upstream-examples","upstream","scenarios-0","scenarios-1","scenarios-2","scenarios-3","scenarios-4","scenarios-5","scenarios-6","scenarios-7","scenarios-8","scenarios-9"]' || github.event_name == 'workflow_dispatch' && inputs.tlc_backed_tests && '["ordinary","tlc-backed"]' || '["ordinary","ordinary-testing"]') }}
     runs-on: ${{ inputs.validation_runner || 'ubuntu-24.04' }}
     timeout-minutes: ${{ startsWith(matrix.suite, 'scenarios-') && 350 || matrix.suite == 'tlc-backed' && 240 || 120 }}
     env:
       # Package.swift builds the upstream ports and their tests only when this is set.
-      SWIFTTLA_UPSTREAM_EXAMPLES: ${{ matrix.suite != 'ordinary' && matrix.suite != 'tlc-backed' && '1' || '' }}
+      SWIFTTLA_UPSTREAM_EXAMPLES: ${{ matrix.suite != 'ordinary' && matrix.suite != 'ordinary-testing' && matrix.suite != 'tlc-backed' && '1' || '' }}
       # These two suites run optimized; Package.swift says what they leave out.
       SWIFTTLA_PARITY_TESTS_ONLY: ${{ (matrix.suite == 'upstream' || startsWith(matrix.suite, 'scenarios-')) && '1' || '' }}
     steps:
@@ -340,7 +368,7 @@ jobs:
       # The dependencies (swift-syntax is a large part of the build) change only with Package.resolved, so
       # their build products are kept between runs.
       - name: Restore dependency build products
-        if: matrix.suite == 'ordinary' || matrix.suite == 'tlc-backed'
+        if: matrix.suite == 'ordinary' || matrix.suite == 'ordinary-testing' || matrix.suite == 'tlc-backed'
         uses: actions/cache@v4
         with:
           path: .build
@@ -361,14 +389,21 @@ jobs:
         run: |
           set -o pipefail
           configuration=release
+          serial=()
+          serial_product=()
           case '${{ matrix.suite }}' in
-            # LinkedRunTests and LinkedCompositionTests run in the linked-run-tests job instead; see the comment there.
-            ordinary) configuration=debug; selection=(--filter 'SwiftTLATests|SwiftTLATestingTests|SwiftTLAGateTests|SwiftTLAExportTests|SwiftTLACheckedModelTests|CompositionShapeTests'); selection+=(--skip LinkedRunTests) ;;
+            # seeds.py reads the ordinary filter from this line.
+            ordinary) configuration=debug; selection=(--filter 'SwiftTLATests|SwiftTLATestingTests|SwiftTLAGateTests|SwiftTLAExportTests|SwiftTLACheckedModelTests|CompositionShapeTests')
+              serial=(LinkedRunTests)
+              serial_product=(--test-product SwiftTLATests) ;;
+            # The two largest test targets build on separate runners: SwiftTLATestingTests (with CompositionShapeTests) here, the rest in ordinary.
+            ordinary-testing) configuration=debug; selection=() ;;
             # Every test gated on FINITE_GRAPH_TOOL_ROOT is in these two targets.
             tlc-backed)
               configuration=debug
               export FINITE_GRAPH_TOOL_ROOT="$GITHUB_WORKSPACE/.build/finite-graph-tools"
-              selection=(--filter 'SwiftTLATests|SwiftTLAGateTests') ;;
+              selection=(--filter 'SwiftTLATests|SwiftTLAGateTests')
+              serial=(LinkedRunTests SystemSchedulingModelTests/tlcChecksTheClaims) ;;
             upstream-examples) configuration=debug; selection=(--filter 'SwiftTLAParityTests|PublishedPortCompilerTests|BakeryPopulationBoundaryTests' --skip 'UpstreamParityTests|ScenarioValidationTests') ;;
             upstream) selection=(--filter UpstreamParityTests) ;;
             scenarios-[0-9])
@@ -378,6 +413,7 @@ jobs:
               selection=(--filter ScenarioValidationTests) ;;
             *) exit 64 ;;
           esac
+          for filter in "${serial[@]}"; do selection+=(--skip "$filter"); done
           mkdir -p .build/test-diagnostics
           git rev-parse HEAD > .build/test-diagnostics/source-sha.txt
           test "$(git rev-parse HEAD)" = "$SWIFT_TLA_SHA"
@@ -409,19 +445,50 @@ jobs:
             fi
           fi
           flags=(--configuration "$configuration" -Xswiftc -assert-config -Xswiftc Debug -Xswiftc -warnings-as-errors -j "${{ runner.os == 'Linux' && 4 || 1 }}")
-          # The macro plugins (and the swift-syntax they link) run once per expanded declaration, so
-          # most of a debug test build is spent inside unoptimized plugins. Optimize the build tools
-          # only, keeping their assertions; the code under test stays a debug build.
+          # Optimize the build-time tools (the manifest and the package plugins' executables), keeping their
+          # assertions; the code under test stays a debug build. Since Swift 6.4 this flag no longer reaches the
+          # macro plugins or the swift-syntax they link: those build with -Onone like the rest of a debug build.
           flags+=(-Xbuild-tools-swiftc -O -Xbuild-tools-swiftc -assert-config -Xbuild-tools-swiftc Debug)
           # The product tests run in parallel; a suite that needs order says so with `.serialized`. By default
           # Swift Testing starts every test at once, so an asynchronous test queues behind thousands of others and
           # its time limit measures the queue. The manual upstream lanes keep running one test at a time.
           order=(--experimental-maximum-parallelization-width 8)
-          [[ '${{ matrix.suite }}' == ordinary || '${{ matrix.suite }}' == tlc-backed ]] || order=(--no-parallel)
-          "${launch[@]}" "${flags[@]}" "${order[@]}" "${selection[@]}" \
-            2>&1 | tee .build/test-diagnostics/swift-test.log
+          [[ '${{ matrix.suite }}' == ordinary* || '${{ matrix.suite }}' == tlc-backed ]] || order=(--no-parallel)
+          # Each ordinary leg builds and runs only its own test products, one product at a time.
+          products=()
+          case '${{ matrix.suite }}' in
+            ordinary) products=(SwiftTLATests SwiftTLAGateTests SwiftTLAExportTests SwiftTLACheckedModelTests) ;;
+            # CompositionShapeTests builds models that SwiftTLATests does not, so it shares this runner.
+            ordinary-testing) products=(SwiftTLATestingTests CompositionShapeTests) ;;
+          esac
+          if (( ${#products[@]} )); then
+            : > .build/test-diagnostics/swift-test.log
+            for product in "${products[@]}"; do
+              echo "::group::$product"
+              "${launch[@]}" "${flags[@]}" "${order[@]}" --test-product "$product" "${selection[@]}" \
+                2>&1 | tee ".build/test-diagnostics/swift-test-$product.log"
+              echo "::endgroup::"
+              cat ".build/test-diagnostics/swift-test-$product.log" >> .build/test-diagnostics/swift-test.log
+              # Every product must run at least one test.
+              grep -Eq 'Test run with [1-9][0-9]* tests? .*passed' ".build/test-diagnostics/swift-test-$product.log"
+            done
+          else
+            "${launch[@]}" "${flags[@]}" "${order[@]}" "${selection[@]}" \
+              2>&1 | tee .build/test-diagnostics/swift-test.log
+          fi
           # A filter or skip list that matches nothing must not pass.
           grep -Eq 'Test run with [1-9][0-9]* tests? .*passed' .build/test-diagnostics/swift-test.log
+          # Keep the linked actors' thread pool and the scheduling model's TLC process clear of the parallel suite.
+          # Run every excluded filter separately from the same build, with its original timeout.
+          for filter in "${serial[@]}"; do
+            echo "::group::$filter"
+            log=".build/test-diagnostics/swift-test-${filter//\//-}.log"
+            "${launch[@]}" "${flags[@]}" --skip-build --no-parallel "${serial_product[@]}" --filter "$filter" \
+              2>&1 | tee "$log"
+            echo "::endgroup::"
+            grep -Eq 'Test run with [1-9][0-9]* tests? .*passed' "$log"
+            if grep -Eq ' (test|tests) skipped| skipped[ .]' "$log"; then exit 1; fi
+          done
           # The TLC-backed leg must start a gated suite of each target, not skip it: one gated on the suite and one on the test.
           if [[ '${{ matrix.suite }}' == tlc-backed ]]; then
             for gated in 'Suite "?CheckedOutputTLCTests"?' 'Test "TLC checks the exported strongly connected components model'; do
@@ -443,7 +510,11 @@ jobs:
           selection=$(python3 scripts/check-semantic-probes.py --filter)
           test -n "$selection"
           result=0
-          swift test --skip-build --filter "$selection" 2>&1 | tee "$log" || result=$?
+          : > "$log"
+          # This leg builds only these products; the other leg's products hold no probe.
+          for product in SwiftTLATests SwiftTLAGateTests SwiftTLAExportTests SwiftTLACheckedModelTests; do
+            swift test --skip-build --test-product "$product" --filter "$selection" 2>&1 | tee -a "$log" || result=$?
+          done
           python3 scripts/check-semantic-probes.py --log "$log" | tee -a "$GITHUB_STEP_SUMMARY"
           exit "$result"
 
@@ -455,35 +526,6 @@ jobs:
           path: .build/test-diagnostics
           if-no-files-found: error
           retention-days: 14
-
-  linked-run-tests:
-    # Link tests run real actors and time how long a system takes to settle. In the parallel ordinary suite, other
-    # tests hold every pool thread for minutes, so a finished link system waits that long for the thread that reports
-    # it quiet (diagnosed on main: the watchdog's own timer fired 31 s late; not a lost wake). So they run here, alone,
-    # one test at a time. swift-tests does not need this job.
-    # A pull request that changes the link runtime (for example the link composer) does not merge while this is red.
-    name: Link tests, alone (not required)
-    needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.prose_only != 'true' }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 120
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          ref: ${{ env.SWIFT_TLA_SHA }}
-      - uses: actions/cache/restore@v4
-        with:
-          path: .build
-          key: swiftpm-${{ runner.os }}-${{ runner.arch }}-debug-${{ hashFiles('Package.resolved', '.github/workflows/ci.yml') }}
-          restore-keys: swiftpm-${{ runner.os }}-${{ runner.arch }}-debug-
-      - name: Run the link tests alone, one test at a time
-        run: |
-          set -o pipefail
-          stdbuf -oL -eL swift test --configuration debug -Xswiftc -assert-config -Xswiftc Debug -Xswiftc -warnings-as-errors -j 4 \
-            -Xbuild-tools-swiftc -O -Xbuild-tools-swiftc -assert-config -Xbuild-tools-swiftc Debug \
-            --no-parallel --filter 'LinkedRunTests|LinkedCompositionTests' 2>&1 | tee linked-run-tests.log
-          # A filter that matches nothing must not pass.
-          grep -Eq 'Test run with [1-9][0-9]* tests? .*passed' linked-run-tests.log
 
   engine-machines:
     # Its own job, so the generator's build runs beside the test build instead of after it.
@@ -514,7 +556,7 @@ jobs:
 
   swift-tests:
     name: swift-tests
-    needs: [changes, documentation, swiftlint, swift-test-suites, engine-machines, portable-spec, portable-clients, apple-platform-examples]
+    needs: [changes, documentation, swiftlint, swift-test-suites, engine-machines, portable-spec, infinite-deli, portable-clients, apple-platform-examples]
     if: ${{ always() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -528,6 +570,7 @@ jobs:
           RESULTS: ${{ toJSON(needs.*.result) }}
           SUITES: ${{ needs.swift-test-suites.result }}
           PORTABLE: ${{ needs.portable-spec.result }}
+          DELI: ${{ needs.infinite-deli.result }}
           CLIENTS: ${{ needs.portable-clients.result }}
           APPLE: ${{ needs.apple-platform-examples.result }}
           ENGINE: ${{ needs.engine-machines.result }}
@@ -539,15 +582,20 @@ jobs:
           test "$LINT" = success
           # A prose-only pull request skips these jobs; any other run must pass all of them.
           if [ "$PROSE_ONLY" = true ]; then expected=skipped; else expected=success; fi
+          # A draft skips these jobs, and a skipped one never passes here: the run that starts when the pull request
+          # is marked ready must pass them.
+          if [ "$PROSE_ONLY" != true ]; then
+            for result in "$SUITES" "$CLIENTS" "$APPLE"; do
+              if [ "$result" = skipped ]; then
+                echo "A draft runs only the cheap checks. Mark the pull request ready for review to run the test suites."
+                exit 1
+              fi
+            done
+          fi
           test "$SUITES" = "$expected"
           test "$PORTABLE" = "$expected"
+          test "$DELI" = "$expected"
           test "$CLIENTS" = "$expected"
-          # A draft skips the macOS job, and a skipped macOS job never passes here: the run that starts when the
-          # pull request is marked ready must pass it.
-          if [ "$PROSE_ONLY" != true ] && [ "$APPLE" = skipped ]; then
-            echo "The macOS apps have not been built yet. Mark the pull request ready for review to build them."
-            exit 1
-          fi
           test "$APPLE" = "$expected"
           test "$ENGINE" = "$expected"
 

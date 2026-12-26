@@ -89,9 +89,10 @@ struct CopyReplacementRefusalTests {
         #expect(found.map(\.message) == [Self.helper], "\(found)")
     }
 
-    /// An owned copy makes no linked calls: the gate refuses owned copies of a model that needs a linked service.
-    @Test("An owned copy with a linked service is refused before its lifetime matters")
-    func ownedCopyWithLinkedCallsRefused() {
+    /// An owned copy inserted with its required link (`Caller(desk: \Self.$desk)`) takes that link at insert and makes
+    /// its linked calls under its own id, as the copies shapes do (`WL_OC_*`): the gate accepts it.
+    @Test("An owned copy that takes its linked service at insert is accepted")
+    func ownedCopyWithLinkedCallsAccepted() {
         let source = """
             @TLAModel struct Desk {
                 private(set) var issued = 0
@@ -112,7 +113,7 @@ struct CopyReplacementRefusalTests {
             }
             """
         let found = Gate.check(source: source, file: "Hall.swift", copies: ["callers": 1]).diagnostics
-        #expect(found.contains { $0.message == "Insert copies with each of their required @Linked arguments." }, "\(found)")
+        #expect(found.isEmpty, "\(found)")
     }
 
     @Test("A copy with no process or linked calls has nothing to carry over")

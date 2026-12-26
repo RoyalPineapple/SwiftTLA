@@ -23,7 +23,8 @@ public struct CheckMacro: ExpressionMacro {
             throw CheckMacroError("Name the model as `Model.self`: the child process can name a type but not a value.")
         }
         let model = base.trimmedDescription
-        var configuration = ""
+        var configuration: String?
+        var copies: String?
         var claims: [String] = []
         var failing: [String] = []
         var fairness = "nil"
@@ -41,7 +42,7 @@ public struct CheckMacro: ExpressionMacro {
             case "fairness":
                 fairness = StringLiteralExprSyntax(content: try propertyName(argument.expression, of: "fairness")).description
             case "maximumStates": limit = argument.expression.trimmedDescription
-            case "copies": configuration = "copies: " + (try copyBounds(argument.expression))
+            case "copies": copies = "copies: " + (try copyBounds(argument.expression))
             default:
                 throw CheckMacroError("`#check` takes the model, then `configuration:`, `claims:`, `failing:`, `fairness:`, "
                     + "`maximumStates:` and `copies:`.")
@@ -50,18 +51,19 @@ public struct CheckMacro: ExpressionMacro {
         func literals(_ names: [String]) -> String {
             "[" + names.map { StringLiteralExprSyntax(content: $0).description }.joined(separator: ", ") + "]"
         }
+        let setup = [configuration, copies].compactMap { $0 }.joined(separator: ", ")
         let name = StringLiteralExprSyntax(content: model).description
         let unsupportedSite = "named: \(name), " + location(of: node, in: context)
         let site = "named: \(name), failing: \(literals(failing)), maximumStates: \(limit), location: .init(\(location(of: node, in: context)))"
         let child = "named: \(name), claims: \(literals(claims)), failing: \(literals(failing)), "
             + "fairness: \(fairness), maximumStates: \(limit), "
-            + "{ try \(model).Machine.initialMachines(\(configuration)) }"
+            + "{ try \(model).Machine.initialMachines(\(setup)) }"
         // `.failure` matches every nonzero exit code and every signal. The child exits nonzero even when the model
         // holds, so Swift Testing never records an issue of its own and the library records one issue for the outcome.
         // The first child writes its report on standard output; `_checkReport` makes the result discardable.
         let records = "gateRecorded: \(model)._swiftTLAGateRecorded, sentByHolder: \(model)._swiftTLASentByHolder"
         let source = """
-            SwiftTLATesting._checkReport({ () async throws -> SwiftTLATesting.CheckReport in
+            SwiftTLATesting._checkReport({ () async throws(SwiftTLATesting.CheckReportUnavailable) -> SwiftTLATesting.CheckReport in
                 #if os(macOS) || os(Linux)
                 return try await SwiftTLATesting._checkModel(\(site), \(records), checking: {
                     await #expect(processExitsWith: .failure, observing: [\\.standardOutputContent, \\.standardErrorContent]) {

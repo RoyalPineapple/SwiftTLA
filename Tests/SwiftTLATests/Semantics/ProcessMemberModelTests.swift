@@ -1,4 +1,4 @@
-@testable import SwiftTLA
+@_spi(Checking) @testable import SwiftTLA
 import SwiftTLACompiler
 import Testing
 
@@ -176,16 +176,18 @@ struct ProcessMemberModelTests {
         #expect(tally.transitions.count == 3 && edges(tally) == 2)
     }
 
-    /// A process turn that uses an owned member is refused: the checker found one state where TLC finds two for
-    /// `run() { ticks += 1; lamp.toggle() }`.
-    @Test("A holder's own process turn that uses an owned member is refused at the turn", arguments: [
-        ("Foreman", "@Process private static func run() async throws { try await assignOne(); try await assignOne() }",
-         "@Step private mutating func assignOne() { assigned += 1; worker.assign() }"),
-        ("InstanceForeman", "@Process private mutating func run() async throws { try await assignOne(); try await assignOne() }",
-         "@Step private mutating func assignOne() { assigned += 1; worker.assign() }"),
-        ("TouchingDesk", "@Process private mutating func run() async throws { assigned += 1; worker.assign() }", "")
+    /// A holder's own `@Step` may call an owned member: it runs in place on the whole struct (OwnStepShapeTests holds
+    /// the one runtime to TLC's graphs). A process body that calls a member itself is refused at the process, and a
+    /// step that sends through a linked member's door at the step: both would run on the own part's machine, which
+    /// holds no member.
+    @Test("A holder's own process that reaches a member other than from an owned member's @Step is refused", arguments: [
+        ("TouchingDesk", "@Process private mutating func run() async throws { assigned += 1; worker.assign() }", "",
+         "uses a member of 'TouchingDesk' in its own body"),
+        ("SendingDesk", "@Process private static func run() async throws { try await sendOne() }",
+         "@Linked var bell = Worker()\n@Step private mutating func sendOne() throws { assigned += 1; try $bell.send(.assign) }",
+         "uses a linked member, a door or copies")
     ])
-    func holderStepsAreRefused(name: String, process: String, step: String) {
+    func holderStepsAreRefused(name: String, process: String, step: String, message: String) {
         let source = """
             @TLAModel
             struct Worker {
@@ -205,7 +207,7 @@ struct ProcessMemberModelTests {
             _ = try CompiledModel(source: source, declarationNamed: name)
             Issue.record("\(name) compiled")
         } catch {
-            #expect(String(describing: error).contains("uses a member of '\(name)'"), "\(error)")
+            #expect(String(describing: error).contains(message), "\(error)")
         }
     }
 
@@ -311,7 +313,7 @@ struct ProcessMemberModelTests {
             _ = try CompiledModel(source: source, declarationNamed: "Dispatcher")
             Issue.record("Dispatcher compiled")
         } catch {
-            #expect(String(describing: error).contains("The process step 'dispatch' uses a member of 'Dispatcher'"), "\(error)")
+            #expect(String(describing: error).contains("The process step 'dispatch' uses a linked member, a door or copies of 'Dispatcher'"), "\(error)")
         }
     }
 }

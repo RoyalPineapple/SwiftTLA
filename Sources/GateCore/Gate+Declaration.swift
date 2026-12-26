@@ -14,10 +14,26 @@ extension Gate {
         /// `model` could not be read for that reason alone. Only the shape of its steps is used: `inPlaceSteps` and
         /// `stillSteps`. The module gate, which sees every file, checks the real model.
         package var shapeModel: Model?
+        /// `shapeModel` is a whole read, with no placeholder: an own part's view (`forOwnPart`). Its writes are exact.
+        package var shapeIsWhole = false
+        /// The most each step sends on each link, when the read judged the model (`ModelReader.Read.mostSends`).
+        package var mostSends: [String: [String: Int]] = [:]
 
         /// A method without a resolved body must keep the machine's rollback copy.
         /// If a method is reached in several contexts, all of them must be safe.
         package var inPlaceSteps: Set<String> {
+            if let ownPartSteps { return ownPartSteps.inPlace }
+            return stepsInPlace(picking: false)
+        }
+
+        /// Methods that make a choice (`#oneOf`) and otherwise run in place: every choice and every refusal comes before
+        /// the first write. A running model takes one in place and, when a run is refused, tries the next value, since
+        /// the refused run wrote nothing (`_pickInPlace`).
+        package var pickingSteps: Set<String> { stepsInPlace(picking: true) }
+
+        /// The methods whose every action runs in place: with `picking`, those of them that make a choice; without, those
+        /// that make none.
+        private func stepsInPlace(picking: Bool) -> Set<String> {
             guard let model = model ?? shapeModel else { return [] }
             let methods = Dictionary(grouping: model.actions, by: { $0.name.unescapedSwift })
             // A model with outputs starts each step by emptying the step's requests. That slot is the machine's, not
@@ -39,7 +55,7 @@ extension Gate {
                     guard case .branch(let test, let then, let otherwise, _) = statement else {
                         if written, statement.expressions.contains(where: asks) { return false }
                         switch statement {
-                        case .assign, .send: written = true
+                        case .assign, .send, .request: written = true
                         case .when, .assertion, .local, .pick, .branch: break
                         }
                         continue
@@ -53,10 +69,13 @@ extension Gate {
                 return true
             }
             return Set(methods.compactMap { name, actions in
-                actions.allSatisfy { action in
-                    var written = false
-                    return StmtReader.canRunInPlace(authored(action.body)) && asksBeforeWriting(authored(action.body), &written)
-                } ? name : nil
+                actions.contains { StmtReader.picks($0.body) } == picking
+                    && actions.allSatisfy { action in
+                        var written = false
+                        let body = authored(action.body)
+                        return StmtReader.canRunInPlace(body, allowingPicks: picking, strict: self.model == nil)
+                            && asksBeforeWriting(body, &written)
+                    } ? name : nil
             })
         }
 
@@ -64,6 +83,7 @@ extension Gate {
         /// the step's own emptying of its requests. A turn of such a method that leaves the process where it stood is a
         /// stutter, no step: it changes nothing a check can see.
         package var stillSteps: Set<String> {
+            if let ownPartSteps { return ownPartSteps.still }
             guard let model = model ?? shapeModel else { return [] }
             let methods = Dictionary(grouping: model.actions, by: { $0.name.unescapedSwift })
             let requests = Set(model.fields.indices.filter { model.fields[$0].storage == .effects }.map(FieldID.init))
@@ -72,7 +92,8 @@ extension Gate {
                 body.allSatisfy { statement in
                     switch statement {
                     case .assign(let field, _, _): positions.contains(field)
-                    case .send: false
+                    // A request to a service acts outside the model, so a step that makes one is a step.
+                    case .send, .request: false
                     case .branch(_, let then, let otherwise, _): still(then) && still(otherwise)
                     case .when, .assertion, .local, .pick: true
                     }
@@ -85,10 +106,54 @@ extension Gate {
             return Set(methods.compactMap { name, actions in actions.allSatisfy { still(authored($0.body)) } ? name : nil })
         }
 
+        /// The own part of a model with members takes the steps of its process from the whole model, which reads them
+        /// with their member calls: a step that calls a member runs in place on the whole struct, as the whole model's
+        /// reading says (`forOwnPart`).
+        package var ownPartSteps: (inPlace: Set<String>, still: Set<String>)?
+        /// For each method that sends nothing and writes only the author's own stored fields and its outputs, the names of
+        /// the fields it may write. A turn of one that leaves its process where it stood is a stutter exactly when those
+        /// fields keep their values and it said nothing, so a run that takes it in place compares them and counts what it
+        /// said (`stillSteps` need no comparison).
+        package var writtenFields: [String: Set<String>] {
+            guard let model = model ?? (shapeIsWhole ? shapeModel : nil) else { return [:] }
+            let methods = Dictionary(grouping: model.actions, by: { $0.name.unescapedSwift })
+            let requests = Set(model.fields.indices.filter { model.fields[$0].storage == .effects }.map(FieldID.init))
+            func writes(_ body: [Stmt]) -> Set<FieldID>? {
+                var fields: Set<FieldID> = []
+                for statement in body {
+                    switch statement {
+                    case .assign(let field, _, _): fields.insert(field)
+                    case .send: return nil
+                    case .branch(_, let then, let otherwise, _):
+                        guard let one = writes(then), let other = writes(otherwise) else { return nil }
+                        fields.formUnion(one.union(other))
+                    case .when, .assertion, .local, .pick, .request: break
+                    }
+                }
+                return fields
+            }
+            func authored(_ body: [Stmt]) -> [Stmt] {
+                guard case .assign(let field, _, _)? = body.first, requests.contains(field) else { return body }
+                return Array(body.dropFirst())
+            }
+            return methods.reduce(into: [:]) { written, method in
+                var names: Set<String> = []
+                for action in method.value {
+                    guard let fields = writes(authored(action.body)) else { return }
+                    for field in fields where model.fields[field.index].storage != .position
+                        && model.fields[field.index].storage != .effects {
+                        guard model.fields[field.index].storage == .state else { return }
+                        names.insert(model.fields[field.index].name.unescapedSwift)
+                    }
+                }
+                written[method.key] = names
+            }
+        }
+
         /// Authored member ordinal to checked claim index, including any preceding member claims.
         package let claimIndices: [Int: Int]
         /// The model's own processes in reading order.
-        package let processes: [Model.Process]
+        package var processes: [Model.Process]
         /// Direct calls for Swift signatures, including when a sibling type is not in scope.
         package let receivers: [SyntaxIdentifier: String]
         package var witnessServices: Set<String> { Set(receivers.values) }
@@ -98,7 +163,6 @@ extension Gate {
         package let implicitSteps: [String: FunctionDeclSyntax]
         /// The steps written for service calls, as the machine runs them: they ask the app's gateway on an actor.
         package var serviceSteps: [String: FunctionDeclSyntax] = [:]
-        package let assertionMethods: [FunctionDeclSyntax]
         package let linkedCalls: [String: LinkedAwaitSyntax]
         package let diagnostics: [SwiftDiagnostics.Diagnostic]
         /// Why the body could not be resolved in isolation. The module reader has all the
@@ -111,13 +175,31 @@ extension Gate {
         /// The own view omits member declarations and system claims. Preserve the
         /// process resolved against the complete host, but use the view's own
         /// declaration ordinals and storage layout.
-        package func forOwnPart(_ view: StructDeclSyntax) throws(HeaderError) -> Self? {
+        package func forOwnPart(_ view: StructDeclSyntax, memberSteps: [String] = []) throws(HeaderError) -> Self? {
             guard header?.processes.isEmpty == false else { return nil }
             var own = Self(header: try Gate.modelHeader(view), model: nil, claimIndices: [:], processes: processes, receivers: receivers,
                 procedureNames: procedureNames,
-                stepResults: stepResults, implicitSteps: implicitSteps, assertionMethods: assertionMethods, linkedCalls: linkedCalls,
+                stepResults: stepResults, implicitSteps: implicitSteps, linkedCalls: linkedCalls,
                 diagnostics: diagnostics, unresolved: unresolved, undeclared: undeclared)
             own.serviceSteps = serviceSteps
+            // The whole model is often not read alone (its members' types are in other files), so the view's reading
+            // says which steps run in place. A step that calls a member is empty in the view: it runs in place on the
+            // whole struct, and it is still only where the whole model's reading says so.
+            let reading = Gate.check(declaration: view)
+            let blanked = Set(memberSteps)
+            // The whole model's reading leaves a step that calls a member unresolved, so it takes the step to ask whether
+            // an action is enabled. Such a step cannot (`WiredSystemSyntax`, which refuses `isEnabled` beside it).
+            for process in own.processes.indices {
+                guard var plan = own.processes[process].plan else { continue }
+                for turn in plan.turns.indices where blanked.contains(plan.turns[turn].name) {
+                    plan.turns[turn].asksEnabledness = false
+                }
+                own.processes[process].plan = plan
+            }
+            own.ownPartSteps = (inPlaceSteps.union(reading.inPlaceSteps),
+                                stillSteps.union(reading.stillSteps.subtracting(blanked)))
+            own.shapeModel = reading.model ?? reading.shapeModel
+            own.shapeIsWhole = reading.model != nil
             return own
         }
     }
@@ -131,27 +213,39 @@ extension Gate {
     package static func check(declaration: StructDeclSyntax, nestedInModel: Bool = false) -> DeclarationResult {
         // The compiler stack runs on its own thread, which does not inherit task-local values.
         let shared = linkedShared
-        return CompilerStack.run { read(declaration: declaration, nestedInModel: nestedInModel, sharedSources: shared) }
+        return CompilerStack.run {
+            read(declaration: declaration, nestedInModel: nestedInModel, linksGiven: false, sharedSources: shared)
+        }
     }
 
-    private static func read(declaration: StructDeclSyntax, nestedInModel: Bool, sharedSources: [String]) -> DeclarationResult {
+    /// `check(declaration:)` of a model's own part that keeps the links its holder gives it and its process awaits:
+    /// the linked models' declarations are out of sight, so the gate takes the links as given (its holder checks them).
+    package static func check(ownPartAwaitingGivenLinks declaration: StructDeclSyntax) -> DeclarationResult {
+        let shared = linkedShared
+        return CompilerStack.run { read(declaration: declaration, nestedInModel: false, linksGiven: true, sharedSources: shared) }
+    }
+
+    private static func read(
+        declaration: StructDeclSyntax, nestedInModel: Bool, linksGiven: Bool, sharedSources: [String]
+    ) -> DeclarationResult {
         let header: ModelHeader
         do { header = try modelHeader(declaration) } catch {
             let issue = SwiftDiagnostics.Diagnostic(node: error.source, message: error)
             return .init(header: nil, model: nil, claimIndices: [:], processes: [],
-                receivers: [:], procedureNames: [], stepResults: [:], implicitSteps: [:], assertionMethods: [], linkedCalls: [:],
+                receivers: [:], procedureNames: [], stepResults: [:], implicitSteps: [:], linkedCalls: [:],
                 diagnostics: [issue], unresolved: [])
         }
         let (issues, _, receivers) = authoring(in: declaration, nestedInModel: nestedInModel)
         guard issues.isEmpty else {
             return .init(header: header, model: nil, claimIndices: [:], processes: [],
-                receivers: receivers, procedureNames: [], stepResults: [:], implicitSteps: [:], assertionMethods: [], linkedCalls: [:],
+                receivers: receivers, procedureNames: [], stepResults: [:], implicitSteps: [:], linkedCalls: [:],
                 diagnostics: issues, unresolved: [])
         }
         let source = declaration.detached
         let folded = OperatorTable.standardOperators.foldAll(source) { _ in }.as(StructDeclSyntax.self) ?? source
         var reader = ModelReader(file: declaration.name.text)
         reader.declarationOnly = true
+        reader.linksGiven = linksGiven
         let shared = sharedSources.compactMap { parse($0).statements.first?.item.as(DeclSyntax.self) }
         if !shared.isEmpty, let types = SharedTypes(module: "SwiftTLALinked", declarations: shared) { reader.imports = [types] }
         let result = readNested(folded, header: header, into: &reader)
@@ -164,13 +258,16 @@ extension Gate {
         var checked = DeclarationResult(header: header, model: result?.model, claimIndices: result?.claimIndices ?? [:],
             processes: reader.resolvedProcesses, receivers: receivers, procedureNames: reader.procedureNames,
             stepResults: reader.stepResults, implicitSteps: reader.implicitSteps,
-            assertionMethods: reader.assertionMethods, linkedCalls: reader.linkedCalls,
+            linkedCalls: reader.linkedCalls,
             diagnostics: definite, unresolved: unresolved, undeclared: definite)
         checked.serviceSteps = reader.serviceSteps
+        checked.mostSends = result?.mostSends ?? [:]
         // A name only another file declares stops the read here, though the steps' shape is plain. Read that shape.
         if result?.model == nil, !reader.refusals.isEmpty, reader.refusals.allSatisfy({ !$0.definite }) {
             var shape = ModelReader(file: declaration.name.text)
             shape.declarationOnly = true
+            shape.linksGiven = reader.linksGiven
+            shape.imports = reader.imports
             shape.opaqueTypeCalls = true
             if let read = readNested(folded, header: header, into: &shape), shape.refusals.isEmpty { checked.shapeModel = read.model }
         }

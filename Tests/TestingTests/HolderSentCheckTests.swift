@@ -6,6 +6,10 @@ import Testing
 /// `HeldSummer.sum(values:)` has no `@In`: only its holder calls it. Its holder's check covers it; a check of it alone
 /// would try no input and pass on nothing, so it is refused, and so is the input sent to it alone.
 @Suite struct HolderSentCheckTests {
+    @Test func aHoldersArgumentNeedsNoDomainCheck() {
+        #expect(HeldSummer.Machine._admits(.sum(values: [2, 5]), on: HeldSummer()))
+    }
+
     @Test func theHoldersCheckRunsTheMemberWithWhatTheHolderSends() async throws {
         let report = try await #check(SumAsker.self)
         #expect(report.outcome == .held)

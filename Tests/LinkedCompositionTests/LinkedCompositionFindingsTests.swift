@@ -29,6 +29,21 @@ struct LinkedCompositionFindingsTests {
         #expect(graph.overfilled.isEmpty && graph.unaccepted.isEmpty && graph.stuck.isEmpty)
     }
 
+    @Test func anUncountableStepRefusesTheCheckEvenWhenAnotherMoveIsAvailable() throws {
+        var composition = LinkedComposition(Feeder(uncountable: true), inputs: [], ports: [
+            .to(.inbox(of: 1)) { LinkedMessage(to: 1, $0) }
+        ])
+        composition.link(Sink(accepts: true), role: "sink", heldBy: 0, capacity: 2, outputsHandler: "sinkSaid", ports: [])
+        // After one, the sink can still receive, but the checker cannot decide whether the second batch fits.
+        let side = CompositionSide(composition, checkDeadlock: true)
+        do {
+            _ = try ComposedCheck(side, budget: 100)
+            Issue.record("The checker judged an incomplete graph.")
+        } catch let refusal as ComposedRefusal {
+            #expect(refusal.action == "step unknown because its message count is unbounded")
+        }
+    }
+
     @Test func anEmptyMailboxTakesAStepThatOverfillsItAndTheOverfillIsAFinding() {
         let composition = Self.feeding(capacity: 1)
         let graph = composition.explore()
@@ -46,6 +61,22 @@ struct LinkedCompositionFindingsTests {
         #expect(graph.states.count == 3)
         #expect(Set(graph.stuck.map { Self.queued(composition, graph.states[$0]) }) == [1, 2])
         #expect(!graph.edges.contains { $0.step == "sink_receive" })
+    }
+
+    @Test func aFalseAssertInAMemberIsAFindingAtItsLine() throws {
+        var composition = LinkedComposition(Feeder(), inputs: [], ports: [.to(.inbox(of: 1)) { LinkedMessage(to: 1, $0) }])
+        composition.link(Sink(accepts: true, most: 2), role: "sink", heldBy: 0, capacity: 3, outputsHandler: "sinkSaid",
+                         ports: [])
+        let graph = composition.explore()
+        // The third message the sink takes fails its assert: that delivery is a finding, and no state has it taken.
+        let failure = try #require(graph.failedAsserts.first)
+        let side = CompositionSide(composition, checkDeadlock: true)
+        #expect(throws: failure.reason) { _ = try ComposedCheck(side, budget: 100) }
+        #expect(graph.failedAsserts.allSatisfy { $0.step == "sink_receive" })
+        #expect(graph.failedAsserts.allSatisfy {
+            "\($0.reason)".hasPrefix("assert failed at LinkedCompositionTests/LinkedCompositionFindingsTests.swift:")
+        })
+        #expect(!graph.states.contains { ($0.values[1].base as? Sink)?.got == 3 })
     }
 
     @Test func aDeliveryDoesNotCountTheMessageItTakes() {
@@ -105,17 +136,24 @@ struct Copies: _LinkedModel, Hashable, TLAValueConvertible {
 
 /// Two turns, each once: `one` sends one message, `two` sends two.
 struct Feeder: _LinkedModel, Hashable, TLAValueConvertible {
-    enum Turn: Hashable, Sendable { case one, two }
+    enum Turn: Hashable, Sendable { case one, two, unknown }
+    var uncountable = false
     var one = false
     var two = false
     var _said: [Sink.Input] = []
 
     func _turns<E: Error>(_ visit: (Turn) throws(E) -> Void) throws(E) {
         try visit(.one)
-        try visit(.two)
+        try visit(uncountable ? .unknown : .two)
     }
     static var _strong: Bool { false }
-    static func _sends(_ turn: Turn) -> LinkSlots { LinkSlots([turn == .one ? 1 : 2]) }
+    static func _sends(_ turn: Turn) -> LinkSlots {
+        switch turn {
+        case .one: LinkSlots([1])
+        case .two: LinkSlots([2])
+        case .unknown: LinkSlots([LinkSlots.uncountable])
+        }
+    }
     static func _sends(_ input: Never) -> LinkSlots {}
     static func _port(_ said: Sink.Input) -> Int { 0 }
     mutating func _take(_ turn: Turn) -> Bool {
@@ -124,7 +162,7 @@ struct Feeder: _LinkedModel, Hashable, TLAValueConvertible {
             guard !one else { return false }
             one = true
             _said.append(.m)
-        case .two:
+        case .two, .unknown:
             guard !two else { return false }
             two = true
             _said += [.m, .m]
@@ -163,6 +201,8 @@ struct Sink: _LinkedModel, Hashable, TLAValueConvertible {
         var tlaValue: TLAValue { message("m") }
     }
     let accepts: Bool
+    /// The most messages it can take: it asserts that it took no more.
+    var most = Int.max
     var got = 0
     var _said: [Never] = []
 
@@ -175,6 +215,7 @@ struct Sink: _LinkedModel, Hashable, TLAValueConvertible {
     mutating func _apply(_ input: Input) -> Bool {
         guard accepts else { return false }
         got += 1
+        if got > most { _authoredAssertionFailed("took too many", file: #fileID, line: #line, column: #column) }
         return true
     }
     var tlaValue: TLAValue { .record(["got": .int(got)]) }

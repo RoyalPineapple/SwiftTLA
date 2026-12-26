@@ -51,7 +51,7 @@ struct HelperAssertionModel {
         self.check()
     }
 
-    private func check() { Swift.assert(value == 1) }
+    private func check() { assert(value == 1) }
 }
 
 /// The macro cannot resolve the sibling, so the turn asks the machine for enabledness around its assertion.

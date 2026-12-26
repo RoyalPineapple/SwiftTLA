@@ -11,6 +11,7 @@ A check covers every state within the sizes you choose. This guide walks through
 Rules
 
 - It goes on a `struct`, and the struct is the whole machine. Stored properties are the state, methods are the steps, and computed properties are the claims (the things you expect to be true).
+- Declare the structs and enums the state uses inside the model's struct, where the macro can read them. An enum without payloads needs nothing more: the checker tries each of its cases.
 - The macro writes `Foo.Machine` for you. Your app sends actions to it, the checker explores it, and both run your own methods. The machine you check is the machine you run.
 - If the macro can’t give something a precise meaning, you get a compile error right at your line. It never guesses.
 
@@ -128,7 +129,7 @@ private(set) var scores: TotalMap<Int, Int> = TotalMap(keys: 1...2, repeating: 0
 
 Here `scores[player]` gives you an `Int`. Reading or writing `scores[3]` traps because the keys stay fixed. Use a Swift dictionary when keys can come and go.
 
-To give each key its own starting value, write `TotalMap(keys: 1...2) { player in player * 10 }`. For a `CaseIterable` enum, `TotalMap<Player, Int>(repeating: 0)` covers every case.
+To give each key its own starting value, write `TotalMap(keys: 1...2) { player in player * 10 }`. For an enum without payloads, `TotalMap<Player, Int>(repeating: 0)` covers every case.
 
 ### Sharing helpers between models
 
@@ -209,7 +210,7 @@ A step you don’t name still shows up in reports, traces and the exported model
 
 - Only the process and its async procedures can await a named step. A linked action that returns a value is a separate kind of await. Its request and the preceding synchronous work commit together. Delivery stores the answer. The next turn runs the statements that use it.
 - Use `while`, `if`, or `guard` to choose the next step. Use `while let` to repeat a step that returns an optional value until it returns `nil`.
-- A step can return `Progress<Void>`: `.pending` stays put, `.completed()` moves on. That’s how you write “wait until”.
+- A step can return `Progress<Void>`: `.pending` stays put, `.completed()` moves on. That’s how you write “wait until”. A pending turn that changes nothing is not a step: the process waits until the step can change something or complete. A pending turn that writes a field or makes an output is a step that stays put, as a loop does. Whether a turn is a step is decided path by path: an output on one branch makes that branch a step. For fairness, and for an owned member that keeps its holder busy, a step counts only if it changes a field or makes an output; a turn that only clears the outputs of the step before does not count.
 - Want one copy per member? Give the process a parameter with a domain, `private static func baker(@In(\Self.processes) id: Int) async throws`, and pass `id` to each step. That’s a process family.
 - A procedure is a private `async` instance method. Await it in one place.
 - The generated `position` tells you where a process is. Its enum contains the steps in reading order, plus `.finished`. For a family it’s `position[id]`. Compare it to a Swift case such as `.start` or `Position.start`, even when `@TLAName` gives that step a different formal name. You can read it. The machine sets it.
@@ -544,7 +545,7 @@ A handful of small words say where the machine could go more than one way. Every
 | `try #when(x)` | in a step | The step can run only when `x` is true. `try #when(x, "reason")` also says why not, for the app |
 | `let v = try #oneOf(s)` | in a step | Try each member, with one successor (next state) for each. If `s` is empty, there is no successor |
 | `#anyOf(s)` | in a starting value of a  state`var` | The checker starts a run from each member. The app picks one when it makes the machine: `makeMachine(hr: 7)` |
-| `#choose(from: s) { test }` | anywhere | One fixed member that passes the test, the same in each run (TLA+ `CHOOSE`) |
+| `#choose(from: s) { test }` | anywhere | The least member that passes the test, in the order of formal values, so the same in each run. Enum cases without raw values come by the spelling of their names, so renaming a case can change the pick |
 | `@In(domain)` | on an action parameter | The values that the checker tries for that argument |
 
 Rules
@@ -598,7 +599,7 @@ Rules
 - Invariants, reachables, initials, assumptions, constraints and views run your own Swift property.
 - `@Eventually`, `@AlwaysEventually`, `@EventuallyAlways` and `@LeadsTo` talk about a whole run instead of a single state. [The Infinite Deli](WhatsTrueOverTime.md) shows them on a deli.
 - An `@Invariant` that reads `previous`, the model one move ago, is true on every move: `nowServing >= previous.nowServing`. Only a check reads `previous`.
-- A time mark on `TotalMap<Id, Bool>` makes one promise for each id. The ids come from a type’s cases, a setting or a constant, so every state has the same ones. `@Eventually` may instead read its ids from state and return `[Id: Bool]`, with a `Bool` or `CaseIterable` key: an id that ever shows up is later there with its Bool true, and an id that never shows up owes nothing.
+- A time mark on `TotalMap<Id, Bool>` makes one promise for each id. The ids come from a type’s cases, a setting or a constant, so every state has the same ones. `@Eventually` may instead read its ids from state and return `[Id: Bool]`, with a `Bool` key or an enum without payloads: an id that ever shows up is later there with its Bool true, and an id that never shows up owes nothing.
 - An `@Eventually` claim almost always needs actions to be annotated with an associated fairness (next section). Without it, a run where the machine just stops and nothing ever happens again is a legal run, so the claim fails on it. Fairness tells the checker which steps can’t be put off forever.
 - An `@Action` with no mark makes no promise. If a liveness claim fails because an action stays possible and is never taken, the report names that action and suggests marking it `@Fair`. An `@Action` that forwards to a member takes its own mark. Deliveries to and from linked members, and processes, are fair with no mark (see Fairness).
 - A claim reads state. It never changes it.
@@ -733,7 +734,9 @@ Rules
 - Pass `configuration:` for a model with inputs, and `maximumStates:` to change the limit (one million by default).
 - `failing: \.c` names a claim you expect to fail, such as a defect a test keeps on purpose. The claim is checked, and the test passes when it is violated (or, for `@Reachable`, not reached) and everything else holds. The report still shows the failure.
 - `fairness: \.g` assumes a `@Fairness` group instead of the model's own fairness.
-- `#check` returns the full report: the outcome (`.held`, `.violated(claim)`, `.stopped`, `.crashed`, `.stateLimitReached` or `.undetermined`), each claim’s result, the counts (`distinctStates`, `transitions`, `depth`), the trace to a finding as numbered steps (each step’s action, its arguments and the state after it), and the witnesses that reach each `@Reachable` claim. A test asserts on the report with `#expect`. A finding already fails the test; the report still comes back.
+- `#check` returns the full report: the outcome (`.held`, `.violated(claim)`, `.stopped`, `.neverIdle`, `.runsPastGuard`, `.crashed`, `.stateLimitReached` or `.undetermined`), each claim’s result, the counts (`distinctStates`, `transitions`, `depth`), the trace to a finding as numbered steps (each step’s action, its arguments and the state after it), and the witnesses that reach each `@Reachable` claim. A test asserts on the report with `#expect`. A finding already fails the test; the report still comes back.
+- `.neverIdle` means a model with an input can keep taking its own steps forever, after an input or from its start, so its `send` may never return (a step that picks at random may leave the loop by chance). The trace ends in the steps that repeat.
+- `.runsPastGuard` means every run stops, but one takes more than 100,000 steps after an input, and a running model stops there.
 - The outcome says what you actually know: **held** (every reachable state seen, every checked claim true), **state limit reached** (bounded, so not a proof), or a finding with its trace, which you can replay through the same `send` your app uses.
 - An expected failure is still a failure in the report. Name it in `failing:`, or wrap the check in `withKnownIssue`; either way the test notes that you saw it coming.
 - For a model composed of submodels, one `#check` on the outer model checks the submodels too.

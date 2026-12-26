@@ -52,14 +52,14 @@ struct TurnReadingTests {
         #expect(turns.map(\.assertions.count) == [0, 1])
     }
 
-    @Test("A helper with a typed throws is refused with its reason")
+    @Test("A helper may name the error it throws")
     func typedThrowsHelper() {
         let found = check("""
             @Process private static func run() async throws { try await a() }
-            @Step private mutating func a() throws { try bump() }
-            private mutating func bump() throws(Never) { count += 1 }
+            @Step private mutating func a() throws(Refusal) { try bump() }
+            private mutating func bump() throws(Refusal) { try #when(count < 3); count += 1 }
             """).diagnostics.map(\.message)
-        #expect(found.contains("A helper says no with `try #when`: write `throws(Refusal)`."), "\(found)")
+        #expect(found.isEmpty, "\(found)")
     }
 
     @Test("`break` with statements after it on its path is refused where it is written")
@@ -221,23 +221,136 @@ struct TurnReadingTests {
         #expect(checked.inPlaceSteps == ["bump", "toggle"])
     }
 
-    @Test("The copy of a step with a raw identifier keeps its backticks")
-    func rawIdentifierCopy() throws {
+    @Test("Two calls on other files' types read as one placeholder, so neither proves the other: a late test is not in place")
+    func placeholdersProveNothing() throws {
         let source = """
             @TLAModel struct M {
                 private(set) var count = 0
-                @Process private static func run() async throws { try await `my step`() }
-                @Step private mutating func `my step`() {
-                    count = 1
-                    assert(count == 1)
+                private(set) var limit = 3
+                @Action mutating func branch() throws {
+                    count += 1
+                    if Rules.a(limit) {
+                        try #when(Rules.b(limit))
+                    }
                 }
             }
             """
         let model = try #require(Parser.parse(source: source).statements.first?.item.as(StructDeclSyntax.self))
         let checked = Gate.check(declaration: model)
-        let copy = try #require(checked.assertionMethods.first, "\(checked.diagnostics)")
-        #expect(copy.name.text == "`_swiftTLAAsserting_my step`")
-        #expect(!Parser.parse(source: "struct S {\n\(copy.description)\n}").hasError)
+        #expect(checked.shapeModel != nil)
+        #expect(checked.inPlaceSteps.isEmpty)
+    }
+
+    @Test("A step that picks before its first write runs in place, trying the next value; one that writes first does not")
+    func pickingStepsRunInPlace() throws {
+        let source = """
+            @TLAModel struct M {
+                private(set) var value = 0
+                private(set) var blocked = 2
+                @Action mutating func roll() throws {
+                    let next = try #oneOf(1...3)
+                    try #when(next != blocked)
+                    value = next
+                }
+                @Action mutating func branch() throws {
+                    if try #oneOf([true, false]) {
+                        try #when(blocked == 0)
+                        value = 1
+                    } else {
+                        value = 2
+                    }
+                }
+                @Action mutating func late() throws {
+                    value += 1
+                    let next = try #oneOf(1...3)
+                    value = next
+                }
+                @Action mutating func plain() { value = 0 }
+            }
+            """
+        let model = try #require(Parser.parse(source: source).statements.first?.item.as(StructDeclSyntax.self))
+        let checked = Gate.check(declaration: model)
+        #expect(checked.diagnostics.isEmpty, "\(checked.diagnostics)")
+        #expect(checked.pickingSteps == ["roll", "branch"])
+        #expect(checked.inPlaceSteps == ["plain"])
+    }
+
+    @Test("A holder's step that picks and calls a member another file declares picks in place, never plainly in place")
+    func holderPickingStepCallsAMember() throws {
+        let source = """
+            @TLAModel struct Hall {
+                @Owned private(set) var doors = Doors()
+                @Action mutating func enter() throws {
+                    if try #oneOf([true, false]) {
+                        try doors.first()
+                    } else {
+                        try doors.second()
+                    }
+                }
+                @Action mutating func knock() throws { try doors.first() }
+            }
+            """
+        let model = try #require(Parser.parse(source: source).statements.first?.item.as(StructDeclSyntax.self))
+        let checked = Gate.check(declaration: model)
+        #expect(!checked.inPlaceSteps.contains("enter"))
+    }
+
+    @Test("The own part of a holder with its own process reads which of its steps run in place from its view")
+    func ownPartWithAProcessRunsInPlace() throws {
+        let source = """
+            @TLAModel struct Desk {
+                @Outputs enum Output: Hashable, Sendable { case done }
+                private(set) var rung = false
+                @Linked var bell: Bell
+                @Action mutating func ring() throws {
+                    try $bell.send(.ring)
+                    rung = true
+                }
+                @Process private static func run() async throws { try await finish() }
+                @Step private mutating func finish() throws {
+                    try #when(rung)
+                    outputs.done()
+                }
+            }
+            """
+        // The own part's view, as `WiredSystemSyntax` writes it: no member, and an action that reaches one is empty.
+        let view = """
+            @TLAModel struct Desk {
+                @Outputs enum Output: Hashable, Sendable { case done }
+                private(set) var rung = false
+                @Action mutating func ring() throws {}
+                @Process private static func run() async throws { try await finish() }
+                @Step private mutating func finish() throws {
+                    try #when(rung)
+                    outputs.done()
+                }
+            }
+            """
+        func parsed(_ text: String) throws -> StructDeclSyntax {
+            try #require(Parser.parse(source: text).statements.first?.item.as(StructDeclSyntax.self))
+        }
+        let own = try #require(try Gate.check(declaration: parsed(source)).forOwnPart(parsed(view)))
+        #expect(own.inPlaceSteps.contains("finish"))
+        #expect(own.inPlaceSteps.contains("ring"))
+        // `finish` writes nothing but its output: a turn of it that stayed put would compare what it said.
+        #expect(own.writtenFields["finish"] == [])
+    }
+
+    @Test("`Swift.assert` in a model is refused: the model's `assert` is the one the check sees")
+    func qualifiedAssertRefused() throws {
+        let source = """
+            @TLAModel struct M {
+                private(set) var count = 0
+                @Process private static func run() async throws { try await step() }
+                @Step private mutating func step() {
+                    count = 1
+                    Swift.assert(count == 1)
+                }
+            }
+            """
+        let model = try #require(Parser.parse(source: source).statements.first?.item.as(StructDeclSyntax.self))
+        let messages = Gate.check(declaration: model).diagnostics.map(\.message)
+        #expect(messages.contains { $0.contains("`Swift.assert` is left out of release builds") }, "\(messages)")
     }
 
     /// Reports and the generated Swift both show these names, so each must be an identifier.

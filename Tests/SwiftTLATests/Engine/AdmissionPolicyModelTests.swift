@@ -1,4 +1,4 @@
-@testable import SwiftTLA
+@_spi(Checking) @testable import SwiftTLA
 import Testing
 
 struct AdmissionPolicyModelTests {
@@ -50,15 +50,13 @@ struct AdmissionPolicyModelTests {
         #expect(AdmissionPolicy.sampledClaims() == [.invariant, .temporal])
     }
 
-    @Test("Fingerprints require an unrestricted generated identity on a 64-bit platform")
+    @Test("Fingerprints require a generated identity on a 64-bit platform, with or without a VIEW")
     func identityModeIsCompatible() {
-        for view in [false, true] {
-            for generated in [false, true] {
-                for word64 in [false, true] {
-                    for requestedExact in [false, true] {
-                        #expect(AdmissionPolicy.usesFingerprint(view: view, generated: generated, word64: word64,
-                            requestedExact: requestedExact) == (!view && generated && word64 && !requestedExact))
-                    }
+        for generated in [false, true] {
+            for word64 in [false, true] {
+                for requestedExact in [false, true] {
+                    #expect(AdmissionPolicy.usesFingerprints(generated: generated, word64: word64,
+                        requestedExact: requestedExact) == (generated && word64 && !requestedExact))
                 }
             }
         }

@@ -1,0 +1,18 @@
+lamp=[on|->FALSE],n=0,position="tick",pressed=0
+lamp=[on|->FALSE],n=0,position="tick",pressed=0 -press-> lamp=[on|->FALSE],n=0,position="tick",pressed=1
+lamp=[on|->FALSE],n=0,position="tick",pressed=0 -tick-> lamp=[on|->FALSE],n=1,position="tick",pressed=0
+lamp=[on|->FALSE],n=0,position="tick",pressed=1 -press-> lamp=[on|->FALSE],n=0,position="tick",pressed=2
+lamp=[on|->FALSE],n=0,position="tick",pressed=1 -tick-> lamp=[on|->FALSE],n=1,position="tick",pressed=1
+lamp=[on|->FALSE],n=0,position="tick",pressed=2 -tick-> lamp=[on|->FALSE],n=1,position="tick",pressed=2
+lamp=[on|->FALSE],n=1,position="tick",pressed=0 -press-> lamp=[on|->FALSE],n=1,position="tick",pressed=1
+lamp=[on|->FALSE],n=1,position="tick",pressed=0 -tick-> lamp=[on|->FALSE],n=2,position="tick",pressed=0
+lamp=[on|->FALSE],n=1,position="tick",pressed=1 -press-> lamp=[on|->FALSE],n=1,position="tick",pressed=2
+lamp=[on|->FALSE],n=1,position="tick",pressed=1 -tick-> lamp=[on|->FALSE],n=2,position="tick",pressed=1
+lamp=[on|->FALSE],n=1,position="tick",pressed=2 -tick-> lamp=[on|->FALSE],n=2,position="tick",pressed=2
+lamp=[on|->FALSE],n=2,position="Done",pressed=0 -press-> lamp=[on|->FALSE],n=2,position="Done",pressed=1
+lamp=[on|->FALSE],n=2,position="Done",pressed=1 -press-> lamp=[on|->FALSE],n=2,position="Done",pressed=2
+lamp=[on|->FALSE],n=2,position="tick",pressed=0 -press-> lamp=[on|->FALSE],n=2,position="tick",pressed=1
+lamp=[on|->FALSE],n=2,position="tick",pressed=0 -tick-> lamp=[on|->FALSE],n=2,position="Done",pressed=0
+lamp=[on|->FALSE],n=2,position="tick",pressed=1 -press-> lamp=[on|->FALSE],n=2,position="tick",pressed=2
+lamp=[on|->FALSE],n=2,position="tick",pressed=1 -tick-> lamp=[on|->FALSE],n=2,position="Done",pressed=1
+lamp=[on|->FALSE],n=2,position="tick",pressed=2 -tick-> lamp=[on|->FALSE],n=2,position="Done",pressed=2

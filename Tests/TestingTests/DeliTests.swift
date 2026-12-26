@@ -2,6 +2,7 @@
 import Foundation
 import GateRecordFixtures
 import SwiftTLATesting
+import ModelRunSupport
 import Testing
 
 /// The Infinite Deli of the docs and the README, one report for each step of the walk. Each expectation is
@@ -43,7 +44,7 @@ struct DeliTests {
 
     @Test("the deli runs as plain Swift: serving nobody is refused, a payment then a serve hands over a sandwich")
     func playWithTheDeli() throws {
-        var deli = try Deli.Machine.makeMachine()
+        var deli = ModelRun(Deli())
         do {
             try deli.send(.serve)
             Issue.record("served with nobody waiting")
@@ -58,7 +59,7 @@ struct DeliTests {
 
     @Test("with its own counter, a payment is all it takes: the sandwich comes back")
     func payAndGetServed() throws {
-        var deli = try CounterDeli.Machine.makeMachine()
+        var deli = ModelRun(CounterDeli())
         #expect(try deli.send(.pay) == [.sandwich(ticket: 0)])
         #expect(try deli.send(.pay) == [.sandwich(ticket: 1)])
         #expect(deli.state.nowServing == 2)
@@ -80,6 +81,9 @@ struct DeliTests {
         #expect(report.outcome == .violated("lineEmpties"))
         let last = try #require(report.trace?.steps.last?.state)
         #expect(last["nextTicket"] != last["nowServing"])
+        // `serve` stays possible while the customer waits and is never taken: the report says to mark it fair.
+        #expect(report.trace?.alwaysPossible.contains("serve") == true)
+        #expect(report.description.contains("`serve` stays possible here and is never taken. If it is sure to happen, mark it `@Fair`."))
     }
 
     @Test("when the counter never ignores a waiting customer, nobody waits forever")
