@@ -67,6 +67,14 @@ struct AuthorModelCheckTests {
         .init("WO_O1_PNN", { WO_O1_PNN() }, inputs: [.ring]),
     ]
 
+    /// Linked shapes with a model whose fairness marks are not written yet, besides every owned shape: a member that
+    /// holds links and has a process of its own (`P_L`, `P_S`, `P_N` with a link given), or that holds an owned
+    /// member (`_O_`). NEEDS: those marks.
+    static let fairnessUnread: Set<String> = [
+        "T_L1_NON", "T_L1_PLN", "T_L1_PLS", "T_L1_PNS", "T_L1_PON",
+        "WL_L1_NON", "WL_L1_PLN", "WL_L1_PLS", "WL_L1_PNS", "WL_L1_PON",
+    ]
+
     /// Linked shapes with a member the composer can't read yet (`_LinkWiring.unread`): it awaits, or it both says and sends.
     /// NEEDS: `_LinkedComposable` on those members (links thread). A shape that starts composing fails here, so it
     /// moves to `shapes`.
@@ -92,14 +100,17 @@ struct AuthorModelCheckTests {
         let today = try compiledShapes.first { $0.name == shape.name }.map { try $0.graph(nil) }
         let tlc = try ShapeFiles.golden(shape.name).map(ShapeGraph.init(held:))
         let line = """
-            \(shape.name): verdict \(run.verdict ?? "none"); Checker \(found.states.count) states \
+            \(shape.name): verdict \(run.verdict ?? "none"); temporal \(run.temporal); \
+            fairness \(run.side.conditions.map(\.name)); Checker \(found.states.count) states \
             \(found.edgeCount) edges; composer \(explored.states.count) states \(Set(explored.edges.map { "\($0.from)>\($0.to)" }).count) edges; \
             today \(today.map { "\($0.states.count) states \($0.edgeCount) edges" } ?? "-"); \
             TLC \(tlc.map { "\($0.states.count) states \($0.edgeCount) edges" } ?? "-")
             """
-        // A holder's fairness marks are not written yet, so its temporal claims stay undecided; every other claim holds.
-        #expect(run.verdict == "holds" || run.verdict == "undecided", "\(line)")
-        #expect(run.temporal.values.allSatisfy { $0 != .violated }, "\(line)")
+        // Every shape settles under the fairness the export promises, except where some model's marks are not written
+        // yet: then its temporal claims stay undecided, and once they are written the shape leaves the list.
+        let unread = shape.name.contains("_O1_") || Self.fairnessUnread.contains(shape.name)
+        #expect(run.verdict == (unread ? "undecided" : "holds"), "\(line)")
+        #expect(run.temporal.values.allSatisfy { unread ? $0 == .unavailable : $0 == .satisfied }, "\(line)")
         #expect(run.findings?.lead == 0 && run.findings?.leadStop == 0, "\(line)")
         #expect(found.states.count == explored.states.count, "\(line)")
         if let tlc { #expect(found.isIsomorphic(to: tlc), "\(line)") }

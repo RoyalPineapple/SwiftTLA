@@ -270,6 +270,7 @@ extension LinkedMember {
                 switch step {
                 case .turn(let turn as Model._Turn): _LinkedFairness.conditions(fairness, of: .turn(turn), member: member)
                 case .input(let message): _LinkedFairness.conditions(fairness, of: .input(input(message)), member: member)
+                case .whole: _LinkedFairness.whole(fairness, member: member)
                 default: preconditionFailure("A member's turn is of its own type.")
                 }
             }

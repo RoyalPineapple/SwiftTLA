@@ -1,0 +1,53 @@
+import struct SwiftTLACheckedModel.Model
+
+extension SwiftBackend {
+    /// The fairness conditions of a model as the composer reads them (`_LinkedComposable._linkedFairness`), from the
+    /// gate's resolved marks, which the TLA+ export also writes: the whole next step (`@Fair` on the model), then each
+    /// process, then each action the model takes from outside, in the model's order. A process is one condition over
+    /// all its steps, as the export's promise is: it owes a turn whenever one of its steps can run. Its steps are the
+    /// model's turns, numbered in `processes` order as `_heldTurns` numbers them. What a holder's members and mailboxes
+    /// promise is not here: each member writes its own, and the composer gives each mailbox one weak condition.
+    ///
+    /// Nothing is written for a model the composer can't read the marks of yet: a `@Fairness` group, an `on:`
+    /// projection, a family of processes, or a process whose steps are marked differently. Its default, nil, keeps its
+    /// temporal claims undecided.
+    ///
+    /// - Parameters:
+    ///   - processes: the model's own processes, whose steps are its turns.
+    ///   - inputs: each action the model takes from outside, by its Swift name, with the pattern of `_Input` that holds
+    ///     it (``.`ring` ``).
+    package static func linkedFairness(of formal: Model, processes: [Model.Process], inputs: [String: String]) -> [String] {
+        let turns = processes.flatMap(\.steps)
+        func marks(_ steps: [Int]) -> Set<Model.Fairness> { Set(steps.map { formal.actions[$0].fairness }) }
+        guard formal.fairnessGroups.isEmpty, !formal.actions.contains(where: { $0.fairnessProjection != nil }),
+              processes.allSatisfy({ $0.family == nil && marks($0.steps).count <= 1 })
+        else { return [] }
+        func label(_ name: String?, _ swift: String) -> String { String(reflecting: name ?? swift) }
+        var conditions: [String] = []
+        if formal.nextFairness != .none {
+            conditions.append(".next(strong: \(formal.nextFairness == .strong))")
+        }
+        for process in processes {
+            guard let mark = marks(process.steps).first, mark != .none else { continue }
+            let numbers = process.steps.map { step in String(turns.firstIndex(of: step)! + 1) }
+            let covers = "if case .turn(let _turn) = $0 { [\(numbers.joined(separator: ", "))].contains(_turn) } else { false }"
+            conditions.append(".init(\(label(process.name.tla, process.name.unescapedSwift)), strong: \(mark == .strong), "
+                + "covers: { \(covers) })")
+        }
+        for action in formal.actions where action.fairness != .none {
+            guard let input = inputs[action.name.unescapedSwift] else { continue }
+            let strong = action.fairness == .strong || action.fairness == .strongEach
+            let covers = "if case .input(\(input)) = $0 { true } else { false }"
+            // `@Fair(.each)`: one condition for each value of the action's arguments, which the input carries.
+            let each = action.fairness == .weakEach || action.fairness == .strongEach
+            let arguments = each ? ", each: { if case .input(let _input) = $0 { \"\\(_input)\" } else { \"\" } }" : ""
+            conditions.append(".init(\(label(action.name.tla, action.name.unescapedSwift)), strong: \(strong), "
+                + "covers: { \(covers) }\(arguments))")
+        }
+        return ["""
+            public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
+                [\(conditions.joined(separator: ",\n"))]
+            }
+            """]
+    }
+}

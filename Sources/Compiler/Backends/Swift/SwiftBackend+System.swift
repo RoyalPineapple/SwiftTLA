@@ -1249,11 +1249,21 @@ extension SwiftBackend {
             public static func _linkedOutput(_ _said: _Said) -> Swift.Never? { nil }
             public static func _linkedOutputFormal(_ _output: Swift.Never) -> SwiftTLA.TLAValue {}
             """
-        let ownStorage = Gate.NativeStorage(own.view, checked: Gate.check(declaration: own.view))
+        let ownChecked = Gate.check(declaration: own.view)
+        let ownStorage = Gate.NativeStorage(own.view, checked: ownChecked)
         // A holder of linked members has no process of its own: its members' values are the composer's, not its key's.
         let answers = authorAnswers(of: host, positions: [], keyFields: ownStorage.state + ownStorage.settings)
+        // Its own marks, read from its struct without its members: its whole next step and its actions. Its members
+        // write their own, and the composer promises each mailbox's delivery. [dent] A holder with a process of its own
+        // writes none yet: its temporal claims stay undecided.
+        let fairness = hasTurns || own.hasProcess ? [] : ownChecked.model.map { model in
+            linkedFairness(of: model, processes: [], inputs: Dictionary(uniqueKeysWithValues: own.actions.map { action in
+                (action, "._action(.\(name(WiredSystemSyntax.inputCaseName(action))))")
+            }))
+        } ?? []
         return """
             \(answers.joined(separator: "\n"))
+            \(fairness.joined(separator: "\n"))
             @_documentation(visibility: internal)
             public enum _Input: Sendable {
                 case _action(Machine.Action)

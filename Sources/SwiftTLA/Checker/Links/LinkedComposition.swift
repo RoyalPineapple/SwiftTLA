@@ -193,10 +193,12 @@ struct LinkedTurn {
     let take: () -> LinkedMember.Taken?
 }
 
-/// A step of a member, with its types erased: a turn, or a stored input.
+/// A step of a member, with its types erased: a turn, or a stored input; or, for its fairness, every step (the whole
+/// next step, `@Fair` on the model).
 enum LinkedStep {
     case turn(Any)
     case input(AnyHashable)
+    case whole
 }
 
 /// A step of a composition: its name as the export writes it, where it leads, and the fairness conditions it falls
@@ -313,11 +315,16 @@ struct LinkedComposition {
         moves(of: state, refused: &refused).map { ($0.step, $0.to) }
     }
 
-    /// `successors(of:refused:)`, each step with the member that takes it and the fairness conditions it falls under.
+    /// `successors(of:refused:)`, each step with the member that takes it and the fairness conditions it falls under,
+    /// as the TLA+ export promises them: the top model's whole next step covers every step; a turn falls under its
+    /// member's marks, an input from outside under the top model's; a delivery under its mailbox's own condition only,
+    /// since the export promises each mailbox's delivery and not the receiver's mark on the action it takes. A
+    /// member's own whole next step promises nothing in its holder's composition.
     func moves(of state: LinkedState, refused: inout [Int]) -> [LinkedMove] {
         var result: [LinkedMove] = []
+        let whole = member(0).fairnessOf?(.whole, 0) ?? []
         func fairness(_ step: LinkedStep, of number: Int) -> [LinkedFairnessCondition] {
-            member(number).fairnessOf?(step, number) ?? []
+            (member(number).fairnessOf?(step, number) ?? []) + whole
         }
         // The members with a turn that can run: one that waits for idle takes no input in this state.
         var busy = Set<Int>()
@@ -352,7 +359,7 @@ struct LinkedComposition {
             let step = box % 2 == 0
                 ? label(path(of: owner), "receive")
                 : label(declarer(of: owner, member(owner).holder ?? 0), member(owner).outputsHandler ?? "receive")
-            result.append(LinkedMove(step: step, to: next, fairness: fairness(.input(front.input), of: front.receiver)))
+            result.append(LinkedMove(step: step, to: next, fairness: [.delivery(box: box, name: step)] + whole))
         }
         return result
     }

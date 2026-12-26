@@ -73,7 +73,9 @@ package struct CompositionSide: ComposedSide {
     /// enables it when such a move can run there.
     package mutating func promises(over graph: StateGraph, states: [LinkedState], moves: [LinkedMove]) -> Fairness {
         let available = states.map { self.moves(from: $0).map(\.move) }
-        conditions = Set(available.joined().flatMap(\.fairness)).sorted { ($0.name, $0.member) < ($1.name, $1.member) }
+        conditions = Set(available.joined().flatMap(\.fairness)).sorted {
+            $0.name != $1.name ? $0.name < $1.name : $0.rank.lexicographicallyPrecedes($1.rank)
+        }
         let position = Dictionary(uniqueKeysWithValues: conditions.enumerated().map { ($0.element, $0.offset) })
         let count = conditions.count
         var takes = Array(repeating: false, count: graph.targets.count * count)
