@@ -1,3 +1,4 @@
+@testable import CheckFixtures
 @_spi(Checking) @testable import SwiftTLA
 import Testing
 

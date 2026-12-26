@@ -43,7 +43,6 @@ extension SwiftTLAGateRecord {
     static var _judged_SwiftTLATests_FlatAlarmEstate: Bool { true }
     static var _judged_SwiftTLATests_FlatAlarmHome: Bool { true }
     static var _judged_SwiftTLATests_FlatHouse: Bool { true }
-    static var _judged_SwiftTLATests_ForgetfulLendingCounter: Bool { true }
     static var _judged_SwiftTLATests_FramedProcedureClient: Bool { true }
     static var _judged_SwiftTLATests_FramedProcedureOwner: Bool { true }
     static var _judged_SwiftTLATests_GatedHost: Bool { true }
@@ -57,7 +56,6 @@ extension SwiftTLAGateRecord {
     static var _judged_SwiftTLATests_Hub: Bool { true }
     static var _judged_SwiftTLATests_InitialProductSystem: Bool { true }
     static var _judged_SwiftTLATests_LampAndCounter: Bool { true }
-    static var _judged_SwiftTLATests_LendingCounter: Bool { true }
     static var _judged_SwiftTLATests_LibraryCounterModel: Bool { true }
     static var _judged_SwiftTLATests_LibraryHoldingModel: Bool { true }
     static var _judged_SwiftTLATests_LightSource: Bool { true }
@@ -121,7 +119,6 @@ extension SwiftTLAGateRecord {
     static var _judged_SwiftTLATests_SimplePanel: Bool { true }
     static var _judged_SwiftTLATests_SingleJob: Bool { true }
     static var _judged_SwiftTLATests_SlowHost: Bool { true }
-    static var _judged_SwiftTLATests_SplitAndEcho: Bool { true }
     static var _judged_SwiftTLATests_Stereo: Bool { true }
     static var _judged_SwiftTLATests_StuckBell: Bool { true }
     static var _judged_SwiftTLATests_StuckRally: Bool { true }
@@ -188,7 +185,6 @@ extension SwiftTLAGateRecord {
             "FlatAlarmEstate",
             "FlatAlarmHome",
             "FlatHouse",
-            "ForgetfulLendingCounter",
             "FramedProcedureClient",
             "FramedProcedureOwner",
             "GatedHost",
@@ -202,7 +198,6 @@ extension SwiftTLAGateRecord {
             "Hub",
             "InitialProductSystem",
             "LampAndCounter",
-            "LendingCounter",
             "LibraryCounterModel",
             "LibraryHoldingModel",
             "LightSource",
@@ -266,7 +261,6 @@ extension SwiftTLAGateRecord {
             "SimplePanel",
             "SingleJob",
             "SlowHost",
-            "SplitAndEcho",
             "Stereo",
             "StuckBell",
             "StuckRally",
