@@ -218,7 +218,9 @@ def shapes():
 def gap(s):
     member = s["p"] + s["i"] + s["k"]
     if s["count"] == "C":
-        if s["mark"] == "O" and (s["i"] != "N" or s["k"] != "N") and member not in ("PNA", "POA"):
+        # Owned copies whose process awaits an answer on a link their holder gives them stay refused too: their holder
+        # would take an input before the copy's call is made (WL_OC_PNA gave 59 states, TLC 58).
+        if s["mark"] == "O" and (s["i"] != "N" or s["k"] != "N"):
             return "copiesThatHoldMembers"            # runtime throws copiesNotBuilt
         if s["mark"] == "L" and s["i"] != "N" and member not in ("NOS", "POS", "POA"):
             return "copiesThatHoldMembers"

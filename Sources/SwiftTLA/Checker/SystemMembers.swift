@@ -1009,8 +1009,12 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         // The system machine does not step copies that hold members of their own; the composer does. The start holds
         // no copy, so only a copy's start is refused.
         // A copy whose only members are the links its holder supplies (`supplied`) is a bound client, which it steps.
+        // Not an owned copy whose process awaits an answer on such a link: its holder takes an input while the copy's
+        // call is still to be made, a state TLC does not reach (WL_OC_PNA: 59 states, TLC 58), so it stays refused.
+        let awaitsOwned = !linked && (Machine.SystemModel.self as? any _LinkedComposable.Type)?._linkedAwaitSites.isEmpty == false
         @Sendable func built(supplied: Set<String>) -> Bool {
             let boundClient = !supplied.isEmpty && Machine._systemCopyRoles.isEmpty && Machine._systemLinkedRunners.isEmpty
+                && !awaitsOwned
             return !(Machine.self is any ScheduledSystem.Type) || boundClient
         }
         @Sendable func starts() throws -> [Machine] {
@@ -1018,7 +1022,11 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
                 throw SystemMachineError.memberMismatch
             }
             let supplied = Set(Spec._bindings.filter { $0.box == index }.map(\.requirement))
-            guard built(supplied: supplied) else { throw SystemMachineError.copiesNotBuilt(role, "copies that hold members of their own") }
+            guard built(supplied: supplied) else {
+                throw SystemMachineError.copiesNotBuilt(role, awaitsOwned
+                    ? "owned copies whose process awaits an answer on a link their holder gives them"
+                    : "copies that hold members of their own")
+            }
             let context = SystemLinkReference.Start(supplied: supplied, pools: SystemLinkReference.enclosing?.pools ?? MemberIDPools.current)
             return try SystemLinkReference.$enclosing.withValue(context) { try Machine.initialMachines() }
         }

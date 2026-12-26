@@ -633,7 +633,7 @@
   "name": "T_OC_PNA",
   "member": "M_PNA",
   "copies": "ms",
-  "gap": null
+  "gap": "copiesThatHoldMembers"
  },
  {
   "name": "T_L1_PNA",
@@ -657,7 +657,7 @@
   "name": "WO_OC_PNA",
   "member": "M_PNA",
   "copies": "p.ms",
-  "gap": null
+  "gap": "copiesThatHoldMembers"
  },
  {
   "name": "WO_L1_PNA",
@@ -681,7 +681,7 @@
   "name": "WL_OC_PNA",
   "member": "M_PNA",
   "copies": "p.ms",
-  "gap": null
+  "gap": "copiesThatHoldMembers"
  },
  {
   "name": "WL_L1_PNA",
@@ -867,7 +867,7 @@
   "name": "T_OC_POA",
   "member": "M_POA",
   "copies": "ms",
-  "gap": null
+  "gap": "copiesThatHoldMembers"
  },
  {
   "name": "T_L1_POA",
@@ -891,7 +891,7 @@
   "name": "WO_OC_POA",
   "member": "M_POA",
   "copies": "p.ms",
-  "gap": null
+  "gap": "copiesThatHoldMembers"
  },
  {
   "name": "WO_L1_POA",
@@ -915,7 +915,7 @@
   "name": "WL_OC_POA",
   "member": "M_POA",
   "copies": "p.ms",
-  "gap": null
+  "gap": "copiesThatHoldMembers"
  },
  {
   "name": "WL_L1_POA",
