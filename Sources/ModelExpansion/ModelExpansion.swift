@@ -216,11 +216,17 @@ extension ModelExpansion {
                 + (links.isEmpty ? ":" : links.sorted { $0.key < $1.key }.map { "\(String(reflecting: $0.key)): \($0.value)" }
                     .joined(separator: ", ")) + "]"
         }.joined(separator: ", ")
+        // A model no read judged has no record outside the test targets' `KnownGateGaps`, which lists it; there it takes
+        // the compiler's stand-in count. Anywhere else it has no count, and its first step stops (`_gateMostSends`).
+        let gapsKey = "_knownGateGaps_" + (file.split(separator: "/").first.map(String.init) ?? "")
+        let standIn = system.map { SwiftBackend.standInMostSends($0, host: model) } ?? "[:]"
         let mostSendsBody = judged
             ? "[" + (table.isEmpty ? ":" : table) + "]"
             : """
             let records: [Swift.String: [Swift.String: [Swift.String: Swift.Int]]] = SwiftTLAGateRecord().\(mostSendsKey)
-            return records[\(String(reflecting: identity.key))] ?? [:]
+            if let counted = records[\(String(reflecting: identity.key))] { return counted }
+            let gaps: [Swift.String] = SwiftTLAGateRecord().\(gapsKey)
+            return gaps.contains(\(String(reflecting: identity.name.replacingOccurrences(of: ".", with: "_")))) ? \(standIn) : [:]
             """
         let mostSends: [DeclSyntax] = sendsOnLinks ? ["""
             @_documentation(visibility: internal)

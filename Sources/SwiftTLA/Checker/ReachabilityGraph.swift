@@ -275,6 +275,15 @@ public struct SwiftTLAGateRecord: Sendable {
     public static subscript(dynamicMember model: String) -> Bool { false }
 }
 
+/// A known gate gap's stand-in count of what an owned member sends on a link its holder gives it: the compiler can't
+/// name it alone, so the model stops rather than reserve too little room. Moving the model to a target the gate
+/// plugin reads gives it a count.
+@_documentation(visibility: internal)
+// swiftlint:disable:next unavailable_function
+public func _noStandInCount(_ action: String) -> Int {
+    preconditionFailure("No gate counted the sends of `\(action)`, and its stand-in count depends on another model's.")
+}
+
 /// What own step `action` sends on each link, as the gate counted it (`_swiftTLAMostSends`), by the link's property name.
 /// The gate writes a count for every own step of a model with links, zero included, so a step it did not count stops
 /// the program: a missing count must never reserve no room.

@@ -1361,6 +1361,44 @@ extension SwiftBackend {
         }
     }
 
+    /// The compiler's own count of what each step of `system` sends on each link, from its send sites
+    /// (`LinkedSendCount`), as a `_swiftTLAMostSends` table: the stand-in for a model no gate read, which only the test
+    /// targets' `KnownGateGaps` lists name. Each such model moves to a target the gate plugin reads, and then this goes.
+    package static func standInMostSends(_ system: WiredSystemSyntax.System, host: StructDeclSyntax) -> String {
+        let links = system.members.filter(\.isLinked) + system.requirements
+        let owned = system.members.filter { !$0.isLinked }
+        let methods = Dictionary(host.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }
+            .map { ($0.name.text, $0) }, uniquingKeysWith: { first, _ in first })
+        let count = LinkedSendCount(links: links.map(\.handle), owned: Dictionary(uniqueKeysWithValues: owned.map { member in
+            (member.handle, (type: member.typeName, handler: system.handlers.first { $0.memberHandle == member.handle }
+                .flatMap { methods[$0.method] }))
+        }), given: Dictionary(uniqueKeysWithValues: owned.map { member in
+            (member.handle, member.bindings.map { (label: $0.label, target: $0.target) })
+        }), in: host)
+        func row(_ step: String, _ function: FunctionDeclSyntax) -> String {
+            let most = count.most(in: function)
+            // What an owned member sends on a link the model gives it is in the member's link table, which only a
+            // holder of links has; it can't be named here, so the model stops at its first step instead.
+            let cells = links.enumerated().map { link in
+                let cell = most[link.offset + 1]
+                let known = !cell.description.contains("._linkMost(") && !cell.description.contains("._linkPort(")
+                return "\(String(reflecting: link.element.handle)): "
+                    + (known ? cell.description : "SwiftTLA._noStandInCount(\(String(reflecting: step)))")
+            }
+            return "\(String(reflecting: step)): [" + (cells.isEmpty ? ":" : cells.joined(separator: ", ")) + "]"
+        }
+        var rows: [String] = []
+        for action in system.own?.actions ?? [] {
+            if let function = LinkedSendCount.action(named: action, in: host) { rows.append(row(action, function)) }
+        }
+        for member in links {
+            if let handler = system.handlers.first(where: { $0.memberHandle == member.handle }) {
+                rows.append(row("$" + member.handle + ".outputs", handler.declaration))
+            }
+        }
+        return "[" + (rows.isEmpty ? ":" : rows.joined(separator: ", ")) + "]"
+    }
+
     static func linkedHolderSource(_ system: WiredSystemSyntax.System, host: StructDeclSyntax, own compiled: MacroCompilation?)
         -> String {
         guard system.holdsOnlyLinked, let own = system.own else { return "" }
