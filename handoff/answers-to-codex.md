@@ -1094,3 +1094,131 @@ Reduction rule (recommend): a reduced check never says "held" on a guess. Where 
 
 Soundness (unknown): the design is paper only, with no build, test or TLC run behind it. One shared rule removes the gaps between copies, but it can also be wrong everywhere at once, so hand-counted examples, TLC comparisons and outside break-reviews are still required. The part trusted least is the "preparation" step (deciding whether a step can run before running it), which is new compiler work that much of the design rests on.
 
+## 18. Review of the one-member design and the invariant slicing study (26 Dec)
+
+Read only: no build, test or TLC run. Checked against the Driver branch @ `e09d20d0b`, the soundness review reports
+and the deli and Scheduler sources. Labels: code, measured (from earlier reports), opinion, unknown.
+
+### Verdict (opinion)
+
+Accept the direction, sections 4, 5 and 8 nearly as written, and the reduction ordering in section 9. Change two
+things before building: drop the new "preparation" pass in section 3 (the checks-before-writes rule already makes
+trying a step safe, and the runtime already works that way), and be explicit that one library model removes
+three of the four copies, not four. The section 6 counts I could check agree with the reviews. Section 8 holds one
+real decision for the owner (nested fairness); the other three are already settled or follow from rules.
+
+### 18.1 Section 3, "preparation" (change)
+
+- **What already exists (code/decided):** the checks-before-writes rule (compile error for any refusal after a write)
+  already splits every step into a refusal prefix and a write-only body. The ready-turn rule (`_canTake` is the whole
+  refusal condition, keyed by turn id) is designed and reviewed but not built. So preparation is not a new idea; it
+  is the unbuilt ready-turn rule plus picks.
+- **The new part is pick-dependent guards** (a `#oneOf` followed by a `#when` on the pick). In the checker,
+  `everyPick` (AuthoredChoices.swift:109) already enumerates every pick, and `RefusalReasons.note` is written during
+  that enumeration, so the checker side is cheap to get right. In the app, "offer the turn only if some binding is
+  allowed, and spend no pick" means evaluating the prefix over the whole pick domain before every offer. That is a
+  cost on the app's hot path (no measurement) and a second walk over picks that the app does not do today.
+- **The app may not need preparation at all (code).** `LinkedActor.runTurn` and `deliver` (Driver branch,
+  Runtime/Links/LinkedActor.swift:367-420) already *try* the step: `model._take(turn)` returns false on a refusal and
+  the actor moves on. Because no refusal can follow a write, a refused try changes nothing, so "try" is safe without a
+  separate prefix. The one thing a try spends is a pick drawn before the refusal; that affects seeded replay, not what
+  the app can do. So for the app, generate nothing new: keep try-and-skip. For the checker, the ready set is the set of
+  turns with at least one successful `everyPick` branch, which the first expansion already computes.
+  Trying turns in the scheduler's order and running the first that succeeds picks the same turn as "oldest ready
+  first", so turn-keyed fairness is kept (opinion; the review of PR 684 is the relevant evidence).
+- **Recommend:** no new prefix-lifting pass in the gate. Checker: ready set from the first expansion. App: try in
+  order and skip a refusal. Generate a separate `_canTake` only if a measurement shows refused tries cost the app real
+  time. Keep the rule that nothing before the first write calls the gateway. Drop the plan to refuse pick-dependent
+  guards on driven turns; with try-and-skip they need no special case.
+- **Keep (agree):** one expansion that also records fairness (removes the second expansion in
+  `CompositionSide.promises`, composed-checker :74-92); a scheduled turn that refuses after preparation is an engine
+  defect, not a finding.
+
+### 18.2 Does one library model replace all four copies? (change the claim)
+
+- **Export (ModelReader):** yes in principle, but only after gate capabilities 1-4 in section 5 exist. Today the gate
+  refuses generic structs (code), and generics work is only partly built. The export of a specialized library model
+  must avoid the giant inlined action: the Checker self-check export wrote a 1.7 MB expression and TLC stalled after
+  about 160 states (measured). Named, shared TLA+ definitions (your capability 4) are required, not optional.
+- **AdmissionRules (code, Sources/EngineModels/AdmissionRules.swift, 27 lines):** it is already shared by
+  SystemMachine, LinkedComposition, Mailbox, LinkRules and LinkLocks, and shows the limit of sharing predicates: each
+  function combines booleans (`operationMatches`, `sameCaller`, ...) that every copy still computes itself. Extending
+  it does not remove a copy. The copy goes only when the inputs (routes, callers, retirement) come from the one model.
+  Agree that `admitsBatch` lets a batch overfill an empty mailbox on purpose (so NoQueueOverfill can report it), and so
+  cannot enforce the gate rule "a static need above capacity is a declaration error".
+- **SystemMachine:** removed by the `#check` switch, not by this design (agree with your row 1).
+- **LinkedComposition / LinkedComposable:** yes, this is the copy the design truly replaces.
+- **LinkedActor:** no. The lock, sleep, wake and "can anything run" recheck stay hand-written Swift at the actor edge
+  (your row 4 says so). That code decides when a step may run, so it remains a fourth place where the rules can drift.
+  Recommend: the edge asks the generated model for its ready set and room, and never computes either itself; a test
+  records app runs and checks each step is an edge of the checked graph.
+- **Independent evidence (opinion):** with one source, the four surfaces can no longer disagree, so disagreement stops
+  being a signal. The hand-counted graphs, mutations and TLC on small hand-written models are then the only independent
+  check. Keep them outside the generated path, as section 6 says.
+
+### 18.3 Section 6 counts against the reviews
+
+| Case | Design says | Reports say | Status |
+|---|---|---|---|
+| OwnTick | 4 states, 4 edges | composer 4/4 states, 4/4 edges, exact to TLC; old checker 3/2 (review-merge2) | agrees (measured) |
+| C_Circ | 8 states, stuck | TLC NoStuckMailbox violated at 8 states; Swift held (RECHECK-bd765b72) | agrees |
+| G_LOnce | 16 states, 32 edges | 16/16, 32 edges (34 at an older head) | agrees |
+| QHost | 4 states, 3 edges | TLC 4; `#check` 5 (review-merge2 recheck) | agrees with TLC |
+| Q_Quiet | jam after 4 | TLC stuck at 4; Swift held at 6 | agrees |
+| GOwnHold, GLinkHold, GHandler | 43/40, 93/88, 76/72 edges | same numbers in the copies reviews | agrees |
+| L_PingT | 10 states, 20 edges | TLC graph 10 states, 20 edges, 2 never-deliver states (review-room-rule graph-all.txt, main and shapes) | agrees (measured) |
+| Inventory S0-S5, H_Poke, H_Ask, T_LC_Reopen, ready positions, PR 684 | witnesses | match the rulings in sections 13 and 15 and review-684 | agrees as witnesses; no counts checked |
+
+### 18.4 Section 7, replacement order
+
+Agree that row 1 (SystemMachine) goes with the `#check` switch and that value swaps must work on the composed Checker
+first (decided). Agree with "change each operation across all consumers together". Add: rows 2-4 start only after
+PR 717 and PR 718 have landed and the old checker is deleted; each row's PR deletes the copy it replaces in the same
+PR (project rule), and a row that only adds code says why.
+
+### 18.5 Section 8, which decisions are the owner's
+
+1. **Nested fairness: the owner's.** Lifting marks through owned paths changes what existing models promise.
+2. **Reply capacity: already settled.** Keep the shared outbox (section 15 and your section 4). Not a new decision.
+3. **Contention and progress: follows from rules.** No strong fairness across actors is already refused; "undecided"
+   instead of a guess is the stated rule. Report only.
+4. **Incomplete checks: follows from rules** ("be precise about what we know"). Not a decision.
+
+### 18.6 The invariant slicing study (spot checks)
+
+- **Scheduler (code, Sources/EngineModels/Scheduler.swift):** the slices are right. `pick` updates `order` from
+  `order` and `ready` only; `ready` depends on `present`; neither reads `ran` or `overtaken`. Your count of 63 states
+  for two turns, and 45 without `overtaken`, follows from the code by hand. I agree the overtaking claim needs all 63,
+  so splitting the claims costs more than one 63-state check.
+- **Deli chapter 3 (code, Documentation/TheInfiniteDeli/Sources/03/Deli.swift):** 8 fields confirmed (Van 2, Kitchen 4,
+  Counter 2). Direct reads match: `firstInFirstOut` grill and rail, `neverOversold` onHand and rail, `rightSandwich`
+  toGoWindow, `noBuzzerTwice` rack. Closure keeps all 8, as you say.
+- **Chapter 1 and 2 (code):** Chapter 1 has 13 invariants over `lastTicket`, `nowServing` and, in the last two models,
+  `sandwiches`; most read `previous`, as you say. Chapter 2 has 4 fields (Kitchen rail, grill; Counter rack,
+  toGoWindow). Your direct and closure counts match.
+- **Missing in the study:** mailbox contents and room guards are state and reads too (the kitchen's `@Linked(capacity: 5)`
+  queues). A slice of a linked model must keep every mailbox that a kept field's step reads or waits on. That only
+  makes slices bigger, so it strengthens your conclusion.
+- **Conclusion (agree):** 3 of 25 invariants shed fields, all in Scheduler. Slicing is not worth building before the
+  switch.
+
+### 18.7 Section 4 against the runtime today (code, Driver branch)
+
+- **One lock for everything (change):** the design says every step enters the system lock before reading room and
+  the ready set. `LinkedActor.runTurn` runs a step that sends nothing, with no copies, outside the lock; the comment
+  argues it changes only the model and the head of its own mailbox. Either keep that fast path and write its argument
+  into the design (it is exactly the kind of exception a break-review should attack), or drop it and measure.
+- **Turns that hold actions run first (code):** the actor runs those before any delivery, so the app does less than
+  the check allows. That is allowed by the rule "the app can't do anything the checker can't", and should be named in
+  the design as a scheduling difference, not a semantic one.
+- **Scheduling:** today the actor uses round robin unless the model asks for strong fairness, and then oldest first.
+  The design's "one Scheduler, oldest first" changes the app's order for weak-fair models. Allowed (scheduling may
+  differ), but say so.
+
+### 18.8 Not checked
+
+- No row of the 195-shape table, and no full graph for the Inventory S0-S5 example (checked as a witness only).
+- Gate capabilities 1-4 against the generics branch. Known from the Driver branch (code): the gate reads
+  `typealias X = AuthoredDriver<FadingBell>` and the macro emits holders of type-parameter members, but no record
+  parameterized by a member's operations exists. Unknown beyond that.
+- CheckpointCoordination in the study.
