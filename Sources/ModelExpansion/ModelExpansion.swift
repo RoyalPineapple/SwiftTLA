@@ -167,13 +167,14 @@ extension ModelExpansion {
             return []
         }
         guard let model = declaration.as(StructDeclSyntax.self), let header = checked?.header else { return members }
-        return members + outputGraph(of: model, header: header, system: system, judged: checked?.model != nil, in: context)
+        return members + outputGraph(of: model, header: header, system: system, judged: checked?.model != nil,
+                                     mostSends: checked?.mostSends ?? [:], in: context)
     }
 
     /// The model's `_swiftTLAOutputGraph`: what its actions and `@Outputs` methods say and call, with the line of each
     /// case of a method, so that a loop of owned members' outputs is refused at the author's line.
     private static func outputGraph(
-        of model: StructDeclSyntax, header: Gate.ModelHeader, system: WiredSystemSyntax.System?, judged: Bool,
+        of model: StructDeclSyntax, header: Gate.ModelHeader, system: WiredSystemSyntax.System?, judged: Bool, mostSends counted: [String: [String: Int]],
         in context: some MacroExpansionContext
     ) -> [DeclSyntax] {
         let line = { (site: Syntax) -> (file: String, line: Int)? in
@@ -209,11 +210,22 @@ extension ModelExpansion {
         // The gate counts what each own step can send on each link from its carried body; the machines read that count.
         let mostSendsKey = "_mostSends_" + (file.split(separator: "/").first.map(String.init) ?? "")
         let sendsOnLinks = system.map { $0.members.contains(where: \.isLinked) || !$0.requirements.isEmpty } ?? false
+        // A model the macro judged alone carries its own counts; any other has the plugin's, which it must have to build.
+        let table = counted.sorted { $0.key < $1.key }.map { action, links in
+            String(reflecting: action) + ": ["
+                + (links.isEmpty ? ":" : links.sorted { $0.key < $1.key }.map { "\(String(reflecting: $0.key)): \($0.value)" }
+                    .joined(separator: ", ")) + "]"
+        }.joined(separator: ", ")
+        let mostSendsBody = judged
+            ? "[" + (table.isEmpty ? ":" : table) + "]"
+            : """
+            let records: [Swift.String: [Swift.String: [Swift.String: Swift.Int]]] = SwiftTLAGateRecord().\(mostSendsKey)
+            return records[\(String(reflecting: identity.key))] ?? [:]
+            """
         let mostSends: [DeclSyntax] = sendsOnLinks ? ["""
             @_documentation(visibility: internal)
             public static var _swiftTLAMostSends: [Swift.String: [Swift.String: Swift.Int]] {
-                let records: [Swift.String: [Swift.String: [Swift.String: Swift.Int]]] = SwiftTLAGateRecord().\(raw: mostSendsKey)
-                return records[\(literal: identity.key)] ?? [:]
+                \(raw: mostSendsBody)
             }
             """] : []
         let witness: DeclSyntax = """

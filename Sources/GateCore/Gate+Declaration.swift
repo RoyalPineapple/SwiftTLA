@@ -16,6 +16,8 @@ extension Gate {
         package var shapeModel: Model?
         /// `shapeModel` is a whole read, with no placeholder: an own part's view (`forOwnPart`). Its writes are exact.
         package var shapeIsWhole = false
+        /// The most each step sends on each link, when the read judged the model (`ModelReader.Read.mostSends`).
+        package var mostSends: [String: [String: Int]] = [:]
 
         /// A method without a resolved body must keep the machine's rollback copy.
         /// If a method is reached in several contexts, all of them must be safe.
@@ -245,6 +247,7 @@ extension Gate {
             linkedCalls: reader.linkedCalls,
             diagnostics: definite, unresolved: unresolved, undeclared: definite)
         checked.serviceSteps = reader.serviceSteps
+        checked.mostSends = result?.mostSends ?? [:]
         // A name only another file declares stops the read here, though the steps' shape is plain. Read that shape.
         if result?.model == nil, !reader.refusals.isEmpty, reader.refusals.allSatisfy({ !$0.definite }) {
             var shape = ModelReader(file: declaration.name.text)
