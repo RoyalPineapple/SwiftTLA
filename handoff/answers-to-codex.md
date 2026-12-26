@@ -11,7 +11,7 @@ Branches read: `main` @ `83bd5c29`, PR 717's `claude/project-thread-o53tkt-merge
 `claude/composed-checker` @ `838c700f`.
 
 The direct answers, one line each:
-1. **Reduction:** linked reduction is deleted because it never paid off and no shipped model reaches it. Nothing replaces it yet. After the switch `#check` would have no reduction at all, which doesn't fit the owner's goal. This needs a decision (see 1d).
+1. **Reduction:** linked reduction is deleted because it never paid off and no shipped model reaches it. Nothing replaces it yet. The owner has decided that value swaps must work on the composed Checker before `#check` switches (see 1d).
 2. **One execution path:** yes for the author's own logic, which already runs the same struct methods in the check and in the app. No for the rules of composition (mailboxes, room, scheduling), which are still written four times.
 3. **Trust:** the gate's reading of Swift feeds both `#check` and the TLA+ export. So where the gate is wrong, the two can agree on a wrong answer. The composer and the outer edges are still hand-written.
 4. **Compiler:** the macro still runs the old compiler pipeline beside the gate. Swift macros force two scopes of one reader, not two readers. The rest is unfinished consolidation.
@@ -75,10 +75,9 @@ every field that can't affect what it sends the member (`split-check/COST.md`).
   - Value swaps (`Sources/Testing/SwappedCheck.swift`, PR 578) are wired only to today's checker.
 - So **when `#check` switches, it loses value swaps too.** On the deli at 2 fillings, swaps halved the count (197,056
   against 393,992 states) [measured, PR 578].
-- Nobody owns porting swaps or rebuilding checking by pieces on the new Checker [not decided]. **The deletion plan and
-  the core-job goal don't fit together yet.** The owner needs to decide whether value swaps must work on the composed
-  Checker before the switch. My recommendation is yes. Swaps are small and the gate already proves them; going without
-  them would double some real checks.
+- **Decided (26 Dec):** value swaps must work on the composed Checker before `#check` switches. This is recorded in
+  `composed-checker.md`. Nobody owns it yet, and nobody owns rebuilding checking by pieces on the new Checker. Until
+  both have owners, the deletion plan and the core-job goal still don't fit together.
 
 **e. How the new checker is meant to handle state explosion.** In order of readiness:
 1. Value swaps (ported; not owned).
@@ -413,3 +412,254 @@ question 10 when it is answered).
 2. Make the app-against-check replay part of `#check`'s own test suite for every shape, not 10.
 3. For gate-derived facts, check the fact against the running Swift where that is cheap. For example, run `==` on
    swapped values during the check, and count actual sends against the gate's count.
+
+---
+
+# Questions 9 to 14 (added 26 Dec, same labels)
+
+The direct answers, one line each:
+9. **SwiftUI for state machines:** for a single model, nearly. For composed engine code, not yet: the engine models
+   bend around what the gate refuses.
+10. **Useless specifications:** partly addressed. Reachability goals, the "no start" outcome and hints about steps
+    that are never taken exist. Action coverage, vacuous implications and "true only at these sizes" are not
+    reported, though the checker already has what it needs for most of them.
+11. **Recursive composition:** no. A holder still has to know what kind of member it holds and how that member is
+    built, and the composer flattens the tree into leaves.
+12. **Progressive disclosure:** it works up to the first member. Adding a member, a process to a holder, or a fairness
+    mark that should survive embedding all force restructuring today.
+13. **Evidence outside the repo:** most counterexamples from the outside reviews exist only as notes. The table in
+    section 13 lists which have tests.
+14. **The ideal SwiftTLA:** see section 14 (opinion).
+
+---
+
+## 9. Have we achieved SwiftUI for state machines?
+
+**Where it felt natural** [opinion, backed by the spec readings of 47 engine models and 25 ports/demos, 24 Dec,
+`cleanup/spec-reading/patterns.md`]:
+- **A struct with stored state, `@Action` methods and computed-Bool claims** (`@Invariant var x: Bool`). New users
+  wrote checked models from the README alone. In the new-user trial of 23 Dec, all 15 of 15 checked a model and
+  caught their planted bug [measured].
+- **A loop written as a `@Process` with `@Step`s** in place of a phase enum. It reads like ordinary sequential Swift
+  (ShortestTraceSearch, StronglyConnectedComponents, the deli kitchen).
+- **Results as `@Outputs` cases with payloads, handled by `@Outputs(of:)` in the holder.** The composed Checker is
+  built this way (`Checker` holds `Explore`, `PathSearch`, `Replay` and `TemporalCheck`) and it reads well.
+- **`TotalMap`, `CaseIterable` enums as ids, and optionals or payload cases** in place of sentinel values.
+
+**Where we wrote awkward code to satisfy the compiler** [code and dent list, `engine-composition/composed-checker-dents.md`]:
+- **The gate refuses ordinary Swift:** `??`, `removeAll`, nested enum patterns in `case`, an early `return` in a
+  handler, `.sorted()`, `ClosedRange.filter`, and Dictionary-typed state in places.
+  - Engine code is rewritten around each one: if/else ladders in place of `guard ... return`, `filter` in place of
+    `removeAll`.
+  - New users hit the same wall ("common Swift (guard / if case / for / optional) refused with a generic message",
+    new-user trial).
+- **Questions and answers forwarded by hand:** about half of `Checker.swift` forwarded `Explore`'s questions out and
+  the answers back in (nine actions). That was before services answered inside a step (gap 8).
+- **Stand-in `@In` domains on actions only the holder calls**, and an identity domain of `0...3` that the run doesn't
+  enforce.
+- **Ordering rules about writes:** a refusal after a write is a compile error, which forced reorderings across member
+  calls (ArrivalReview).
+- **Hand-written `var pc` loops in 11 of 39 engine models** (count of 21 Dec), against the rule "no hand written things
+  when we have a feature for it".
+- **Rules around members:** a gate-checked model can't call another model's statics, and member output types can't be
+  state.
+- **Build time.** Every library change rebuilds the engine models (10 to 15 min), and regeneration takes about
+  20 min. That makes writing SwiftTLA in SwiftTLA the slowest loop in the repo.
+
+**The language improvements that would have helped most, in order** [opinion]:
+1. Accept the common control-flow Swift: `guard`/early `return`, `??`, `if case`, `for` over finite collections, and
+   `removeAll(where:)`. Each has a direct TLA+ reading, so this is reader work, not new semantics.
+2. A synchronous service answered inside the step (gap 8). It is now partly built.
+3. Member actions called only by the holder need no `@In` (gap 3, built).
+4. Incremental engine regeneration, one model at a time instead of the whole engine.
+5. Errors that name the refused construct and its accepted spelling, not a generic refusal.
+
+**Verdict** [opinion]: SwiftUI for *single* state machines, yes. For *composed* ones, not yet. The test is whether a
+new engine model reads like idiomatic Swift without knowing the gate's list, and today it doesn't.
+
+---
+
+## 10. Can we tell a correct specification from a useless one?
+
+**What exists** [code, main]:
+- **`@Reachable` claims** report `held` / `notReached` with a witness trace (`CheckReport.witnesses`). This is the
+  main tool against vacuous success, but only when the author writes one.
+  - Bug hunt, item A2: an owned member waiting at `.pending` froze its holder, `#check` said "held", and only the
+    declared reachables came back "not reached" [measured, `bughunt/RANKED-BUGS.md`].
+- **No starts:** when an `@Assumption` excludes every start, the run reports it (`ExplorationControl.noInitialStates`)
+  and doesn't pass vacuously.
+- **Hints in traces:** for a failed liveness claim, the trace lists steps that stay possible (or are possible again
+  and again) on the repeating part but are never taken, and suggests `@Fair` (`UntakenCycleActions`).
+- **What the check assumed:** `claimsLeftOut`, `constraintsApplied`, `fairnessAssumed`, `bounds` (copies at once),
+  `reachedLimit`, `states`, `depth`, and fingerprint odds under a view.
+- **Built-in claims:** deadlock (a stop with a process not finished), `NoUnacceptedMessage`, and the idle/settle
+  claim. `NoStuckMailbox` is ruled but blocked (PR 716).
+- **`#check(failing:)`** for models meant to fail. It names the claim that must break.
+
+**What is missing, though the checker already has the information** [opinion, on what the code holds]:
+1. **Action coverage:** which actions, process steps and output handlers never fired, and which were never even
+   enabled. The checker has every labelled edge, so this costs one pass over the edges. It is the cheapest and
+   strongest signal of "this specification doesn't do what you think".
+2. **Vacuous implications:** an invariant `a ? b : true` or `!a || b` whose `a` is never true. The gate sees the
+   claim's shape, so it could mark the antecedent, and the checker could count states where it holds.
+3. **How much the constraints cut:** how many states and edges each `@Constraint` / `@ActionConstraint` turned away.
+   The fingerprints of turned-away states are already kept (PR 646).
+4. **Sizes as part of the verdict:** "held for 2 fillings and capacity 1" in the headline, taken from `@In` domains
+   and capacities. Today the sizes are scattered or implicit.
+5. **Claims that can't fail:** the spec readers found claims that restate an action's guard. A mutation pass (drop
+   each guard, and see whether any claim notices) would find specifications that pass for the wrong reason. This is
+   the most expensive item; offer it as an opt-in.
+
+Liveness specifications that pass only because fairness was assumed are covered by `fairnessAssumed`. Nothing says
+*which* fairness condition the verdict depended on.
+
+---
+
+## 11. Is composition genuinely recursive?
+
+**No** [code, merge2 and composed-checker; `composed-checker.md`]. A holder still needs to know what it holds:
+- **Fairness depends on the kind of member:** `_ownedMemberFairness` has overloads for a single model (by turn number),
+  a nested holder (by wrapped turn, or by number in `_fixedTurns`), and copies (each copy apart).
+  - Copies that hold members of their own get `nil`, which means undecided.
+  - A member's own `@Fair` and input marks promise nothing inside a holder. That mirrors the export, so it is
+    consistent, but a model's fairness doesn't survive being embedded.
+- **Send counts:** an owned member's count needs that member's link table. A stand-in cell that needs one stops
+  (`_noStandInCount`). Room checks for an owned member's own turn are missing (QHost: 5 states against TLC's 4).
+- **The composer flattens the tree:** `LinkedComposition` builds one product over the leaves. Holders don't compose
+  their members' compositions.
+- **Kind checks:** `holdsOnlyLinked` refuses owned copies today (15 shapes).
+- **Shapes not yet handled:** 10 shapes the composer can't read (await, or both say and send). OS_Desk and OS_Hall
+  find 1 state where TLC finds the graph. T_OC_PLA and WO_OC_PLA lose states (110 against 169).
+- **Holders read only their own part:** they get their marks from `Gate.check(own.view)`, because the macro can't
+  read a holder whole.
+- **Features refused in models with members:** `previous` checks, per-id temporal claims, and a `@Process` on a
+  `@Linked` holder (with the wrong refusal message).
+- **Generic slot holders** (Driver) are formalised as strings and have no judged gate record.
+
+**Where it should end up** [opinion]: a member is described to its holder by a fixed interface: its inputs, its
+outputs, what it may send on each link, whether it is quiet, and its fairness conditions as opaque labels.
+- Every holder is itself a model with that interface, so the nesting depth never matters.
+- The composer is then the product of Drivers, composed one level at a time.
+- That is the same change as the "one recursive member" in answer 5d. Owned, linked and copies differ only in who
+  delivers and when.
+
+---
+
+## 12. What happened to progressive disclosure?
+
+**It works up to the first member** [opinion, grounded in the deli story and the new-user trial]:
+- A struct with state and an `@Invariant` → actions → `@Reachable` → a `@Process` → `@Eventually` → `@Fair`. Each
+  step only adds code.
+- The deli chapters were written in exactly this order. The one deliberate rewrite in the story is turning `serve`
+  from an `@Action` into a `@Process` step.
+
+**Where it breaks today** [code and notes]:
+1. **Adding the first member restructures the model:**
+   - Field names change in traces and exports (`role.self.x` appears only once a model holds members; `split-check`
+     HANDOVER item 2).
+   - Claims that read members must be named by path (`Holder.lamp.neverLit`).
+   - `previous` checks and per-id temporal claims stop being accepted.
+2. **Adding a `@Process` to a `@Linked` holder** is refused, and the message names the wrong cause.
+3. **Fairness doesn't carry into a holder.** A model that held its `@Eventually` alone needs new marks once it is
+   embedded (see 11).
+4. **Types from another file:** state types must be nested and `CaseIterable`. A holder whose member uses a type from
+   another file needs the gate plugin ("The macro cannot judge this model alone"). That is a build-setup step, not a
+   code step, and nothing tells a new user.
+5. **Ordinary Swift refused** (see 9). A user's existing helper often has to be rewritten the first time it enters a
+   model.
+6. **`#anyOf` in an init** traps when the model runs outside a check (`ModelRun` needs `starts { }`).
+
+The fix that matters most is 1: a model's fields and claim names should not change when it gains a member
+[opinion].
+
+---
+
+## 13. What evidence exists outside the repository?
+
+Most of it is in the project folder, not the repo. The owner is setting up a private support repo for it [decided,
+26 Dec]; the thread doing that will publish the file list. Folder sizes on 26 Dec [measured]:
+- `soundness/`, 165 MB: the argument, attack folders, and more than 60 review reports with cases and TLC output.
+- `engine-composition/`, 15 MB: the dent list, self-check harness, TLC wrapper and speed profiles.
+- `composition-graphs/`, 13 MB: TLC graphs for the shapes.
+- `cleanup/`, 1.4 MB.
+- `new-user-trial-2026-12-23/`, 1.2 MB.
+- `bughunt/`, 312 KB: 96 differential models, tools, triage, and the ranked bug list.
+- `checker-perf/` 148 KB, `fairness/` 96 KB (the random fairness harness), `reduction-study/` 56 KB (Python and C++
+  twins of the deli), and `split-check/` 32 KB.
+
+**Which named counterexamples have a test.** I grepped the repo by case name on 26 Dec. A case renamed inside a test
+would not show up, so treat "notes only" as "not found by name".
+
+| Case | What it shows | In the repo? |
+|---|---|---|
+| T_LC_Reopen, ShelfVisit | copy removed and reinserted in one step; request as pick | main |
+| OwnTick (busy rule, wrong held), H8 (owned call's link sends), OS_Desk/OS_Hall (known issue), H_Poke/H_Ask (copies room), trapping init | | PR 717's branch only. They land with 717 |
+| PlantedViewLabel, PlantedFirstFindingPastLimit, unfair-member twins, random fairness model | composed Checker temporal claims | `claude/composed-checker` only |
+| DrivenBell / FadingBell | Driver = TLC (12 states) | driver branch only, no PR |
+| Extension identity | `extension T: Hashable` gives custom identity | main has gate tests for extension marks (PR 714). The reviewer's exact cases weren't found by name |
+| C_Circ, G_Once, G_PingT, G_LOnce, L_PingT, L_Drain, Q_Quiet | circular full mailboxes: held while the app hangs | **notes only** (`soundness/review-704/cases/`, `review-room-rule/`, `review-716/`) |
+| QHost | room check for an owned member's turn (5 against 4) | **notes only** (`review-merge2/recheck-7b63/`) |
+| U_Self, U_Shadow, K_Own, K_Port0 | send-count undercounts | **notes only** |
+| GOwnHold, GHandler, GLinkHold | per-message receive guard (app leaves TLC's graph) | **notes only** |
+| ViewLabel, ConstrainedRef, ActionConstrainedRef | violated from an unfair loop under a view; 12 wrong held under constraints | **notes only** (`review-681/`, `review-696/`) |
+| PickTalkDesk | `#oneOf` in place leaves the check in 240 of 2,000 runs | **notes only** |
+| WalkHall | a refused send after silent turns recurses | **notes only** |
+| VShadow, the PR 679 and 689 cases | protocol-extension shadowing, `@_implements`, `assert` in an extension | **notes only** |
+| The 96 bug-hunt models and their hand-written TLA+ twins | differential evidence | **notes only** (`bughunt/`) |
+| The 33-case TLC catalog for checking by pieces, and the 296 claim rows | soundness of the split | draft PR 630 branch plus `soundness/round2-cost/` |
+
+**What would be lost without the support repo** [opinion]: every wrong-"held" case found by an outside reviewer that
+isn't in the table as landed. Those are the cheapest regression tests we have. Each of the "notes only" rows should
+become a test in SwiftTLA when its fix lands: case, TLC graph and the expected verdict.
+
+---
+
+## 14. If time were unlimited: the ideal SwiftTLA [opinion throughout]
+
+Grounded in the ten principles and in what the owner has said the product is: the Temporal Logic of Actions in Swift,
+concurrency and actors as the main reason to use it, and SwiftTLA built in SwiftTLA.
+
+**The language.**
+- Ordinary Swift structs. The accepted subset is defined by meaning, not by a list of spellings: every construct
+  with a total, finite TLA+ reading is accepted, and anything else is refused with the accepted alternative named.
+- Actors are the unit of composition. A model is an actor's behaviour: inputs in, outputs out, its own process, and
+  links to other actors.
+- One kind of member, recursive. Whether a member is owned or linked is a delivery choice, not a different feature.
+- Claims are computed Bools with marks. Sizes (`@In`, capacities, copies) are part of the declaration, so every verdict
+  can name them.
+
+**The compiler.**
+- One reader, the gate, in two scopes: the declaration for the macro, the module for the plugin. Named passes: parse,
+  resolve, check types, lower, emit.
+- The emitter writes only what is specific to the model: the protocol conformance, the input list, claims and
+  fairness labels. Everything else is library code.
+- Every fact the checker takes from the reader is either cross-checked against running Swift or covered by a
+  test that compares it with a hand count.
+
+**The runtime.**
+- `Driver<Model>`: model, mailbox and scheduler, plus a thin actor edge.
+- The rules of composition exist once, as a SwiftTLA model that TLC checks. The app runs it, and the checker explores
+  the product of it.
+- "The app cannot do anything the checker can't" is tested on every shape by recording real runs and replaying them
+  in the check.
+
+**The checker.**
+- A composed SwiftTLA model, checked by itself on every small graph and by TLC as a whole.
+- The ladder, by what is known:
+  1. Exhaustive.
+  2. Exhaustive with proved symmetry.
+  3. By pieces, with generated stand-ins and a checked argument.
+  4. Bounded.
+  5. Random, with its odds.
+- The report always says which rung answered, at which sizes.
+- It runs as fast as hand-written Swift, spills to disk, and resumes.
+
+**The developer experience.**
+- `#check` runs in ordinary `swift test`, fast enough to run on every save for small sizes.
+- A failure is a Swift test failure at the authored line, with a trace you can run as an executable counterexample.
+- Every report also says what you didn't test: actions never taken, claims that can't fail, sizes and assumptions.
+- TLA+ export stays available as evidence that we agree with the standard, never as something the user has to read.
+
+**What I'd refuse to ship without:** the single executable model of composition (answer 2), and action coverage in
+every report (answer 10). Together they close the two ways a confident "held" goes wrong: the check and the app
+disagreeing, and a specification that checks nothing.
