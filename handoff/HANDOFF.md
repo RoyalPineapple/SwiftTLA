@@ -9,6 +9,9 @@ This folder has one note for each piece of work. If a note is newer than this pa
 - `main` (`83bd5c290`) works today. It keeps working even if nothing below gets finished.
 - The job that matters now is **landing PR 717, the second merge** (job 1). Its CI was red when this page was written.
 - Everything lives on a pushed branch or in this folder. If it isn't in one of those places, treat it as lost.
+- Evidence (soundness reviews, bug hunt, cleanup, engine-composition, composition graphs, split-check, spikes) is in the
+  private repo RoyalPineapple/SwiftTLA-support, same paths as the project files; start with its README.md. Its copy of
+  `handoff/` is a snapshot from 26 Dec ~10:20 UTC: this branch is the current one.
 - **Each branch has one owner at a time.** Before you push to a branch, check its owner in the job list below. If you
   take a branch over, write your name in its note first.
 
