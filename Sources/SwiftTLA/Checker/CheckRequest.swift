@@ -21,6 +21,7 @@ package struct CheckRequest<Machine: StateMachine>: ModelValidationScenario {
     private let samplesStarts: Bool
     private let parameters: @Sendable () throws -> TLAStateProjection?
     private let interactions: Interactions
+    package var serviceReplies: ServiceReplyEvidence?
     private var configurationValue: (any Sendable)?
 
     /// The public-action expectations a search also checks, and their formal contracts for the TLA+ export.
@@ -76,7 +77,10 @@ package struct CheckRequest<Machine: StateMachine>: ModelValidationScenario {
     package var formalPropertyNames: [Property: String] { Machine.formalPropertyNames }
 
     package var checking: ModelChecks<Property> {
-        .init(properties: Set(expectations.keys), checkDeadlock: deadlockExpectation != nil, globalFreeze: globalFreeze)
+        var checks = ModelChecks(properties: Set(expectations.keys), checkDeadlock: deadlockExpectation != nil, globalFreeze: globalFreeze)
+        checks.serviceReplies = serviceReplies
+        if serviceReplies != nil { checks.capturesIdentityEvidence = true }
+        return checks
     }
 
     package var usesView: Bool { view != nil }
@@ -151,7 +155,7 @@ package struct CheckRequest<Machine: StateMachine>: ModelValidationScenario {
     package func formalIdentityProjection(
         of snapshot: Machine.Snapshot, using machine: Machine,
         atLevel level: Int) throws -> TLAStateProjection {
-        guard let view else { return try machine.formalProjection(of: snapshot) }
+        guard let view else { return try machine.exportedProjection(of: snapshot) }
         return try machine._viewProjection(view, of: snapshot, atLevel: level)
     }
 }
@@ -215,7 +219,7 @@ extension CheckRequest {
         checkingMode: ValidationCheckingMode = .exhaustive, behavior: ModelBehavior = .specification)
     where Machine == SystemMachine<Spec> {
         self.init(name, label: label, checking: checking, expectingViolations: expectingViolations, deadlock: deadlock,
-                  checkingMode: checkingMode, behavior: behavior,
+                  checkingMode: checkingMode, behavior: behavior, parameters: { try configuration.formalParameters() },
                   starts: { _ in .init(states: try Machine.initialMachines(configuration: configuration), failures: []) })
         configurationValue = configuration
     }

@@ -2,7 +2,7 @@ import SwiftTLA
 import SwiftTLADeclarations
 
 // The words the composed Checker's temporal check speaks: the kinds of claim, how a claim is judged, and its result.
-// They match `TemporalPolicy`'s, which today's checker uses until the switch.
+// The explicit-graph API names its corresponding cases in `TemporalPolicy`.
 
 @TLAShared
 package enum TemporalKind: String, CaseIterable, Hashable, Sendable {

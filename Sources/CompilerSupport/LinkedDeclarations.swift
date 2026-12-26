@@ -26,7 +26,8 @@ package struct LinkedDeclarations: Sendable {
 
     /// `@TLAShared` declarations read from source rather than linked as compiled types, by Swift name: the shared types
     /// of the engine models that swifttla-generate is expanding, which the runtime it was built with may not have yet.
-    /// A compiled declaration with the same name wins.
+    /// During engine regeneration the source is authoritative. The generator links the previous
+    /// runtime, whose copy of this declaration may still have the old fields.
     @TaskLocal package static var sourceSharedDeclarations: [String: String] = [:]
 
     /// The identity of a declaration linked from source.
@@ -75,7 +76,7 @@ package struct LinkedDeclarations: Sendable {
             }
             return .ambiguous(candidates.values.map { Self.displayName(of: $0.type) }.sorted())
         }
-        for (name, text) in Self.sourceSharedDeclarations where sharedSources[name] == nil {
+        for (name, text) in Self.sourceSharedDeclarations {
             sharedSources[name] = [ObjectIdentifier(SourceDeclaration.self): SharedSource(type: SourceDeclaration.self, text: text)]
         }
         self.sharedSources = sharedSources

@@ -24,14 +24,18 @@ struct TupleIdentityCostTests {
     @Test("The generated checker and capture use formal keys for both tuple views")
     func tupleViewsUseFormalProbeKeys() throws {
         let members = try generatedMemberSources(of: "TupleViewIdentityModel", in: "TupleIdentityCostFixtures.swift")
-        let scenario = members.values.sorted().joined(separator: "\n")
-        // The validator needs concrete Hashable witnesses for both the field and the computed view.
+        // Checking and capture share the visitor. Each view hands over one concrete formal key.
+        let dispatch = try #require(members["_visitView"])
+        #expect(dispatch.ranges(of: "visitor.visit(identity:").count == 2)
         for index in 0..<2 {
             let key = "__SwiftTLAViewKey\(index)"
-            #expect(scenario.contains("struct \(key): Hashable, Sendable"))
-            #expect(scenario.ranges(of: "\(key)(formal: SwiftTLA._NativeViewKey(").count == 2)
+            let witness = try #require(members[key])
+            #expect(witness.contains("struct \(key): Hashable, Sendable"))
+            #expect(witness.contains("let formal: SwiftTLA._NativeViewKey<"))
+            #expect(dispatch.ranges(of: "return \(key)(formal: SwiftTLA._NativeViewKey(_view))").count == 1)
         }
-        #expect(scenario.contains("value: identity.formal.value"))
+        #expect(dispatch.contains(".tupleFields(Self.__swifttlaViewSlots0)"))
+        #expect(dispatch.contains(".evaluated(__SwiftTLAViewValue1(value: identity.formal.value))"))
     }
 
     @Test("A nested tuple VIEW uses formal identity without checking source issues or converting values")
@@ -73,10 +77,11 @@ struct TupleIdentityCostTests {
 }
 
 extension TupleIdentityCostTests {
-    @Test("Generated tuple VIEW checking and capture merge only states with the same projection")
-    func generatedViewQuotient() throws {
+    @Test("Generated tuple VIEW checking and capture merge only states with the same projection",
+          arguments: ["fields", "evaluated"])
+    func generatedViewQuotient(name: String) throws {
         typealias Machine = TupleViewAdmissionModel.Machine
-        let scenario = CheckRequest<Machine>("admission", checking: [], deadlock: nil, view: "evaluated")
+        let scenario = CheckRequest<Machine>("admission", checking: [], deadlock: nil, view: name)
         let starts = try scenario.initialMachines()
         #expect(starts.count == 4)
         #expect(Set(starts.map(\.snapshot)).count == 4)
@@ -89,9 +94,20 @@ extension TupleIdentityCostTests {
 
         let view = try #require(TLAStateProjection.Token(validating: "View"))
         var seen: Set<TLAValue> = []
+        var representatives = 0
         let captured = try scenario.captureValidation(initialMachines: starts, maximumStates: 4, checking: scenario.checking,
             stopOnViolation: false, stopOnReachability: false, fairness: []) { observation in
                 guard case .state = observation.event else { return }
+                representatives += 1
+                if name == "fields" {
+                    // Stored fields are projected in canonical key, offsets, omitted order.
+                    guard case .tupleFields(let slots) = observation.identity else {
+                        Issue.record("Expected field offsets for the stored tuple VIEW")
+                        return
+                    }
+                    #expect(slots == [1, 0])
+                    return
+                }
                 guard case .evaluated(let value) = observation.identity else {
                     Issue.record("Expected an evaluated tuple VIEW for each representative")
                     return
@@ -103,6 +119,8 @@ extension TupleIdentityCostTests {
         #expect(captured.completion == .exhausted)
         #expect(captured.initialStates == 2)
         #expect(captured.states == 2)
+        #expect(representatives == 2)
+        guard name == "evaluated" else { return }
         let offsets = TLAValue.function([.int(0): .int(7)])
         #expect(seen == [.tuple([offsets, .int(1)]), .tuple([offsets, .int(2)])])
     }

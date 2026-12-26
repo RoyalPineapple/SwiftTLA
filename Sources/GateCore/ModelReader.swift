@@ -198,7 +198,11 @@ struct ModelReader {
                                 throw expressions.refuse(variable, "Configured copies require their settings at each insertion.")
                             }
                             if !found.requirements.isEmpty {
-                                let constructors = Gate.linkedConstructors(in: declaration, copies: name)
+                                let writes = Gate.copyWrites(in: declaration, copies: name, of: held.name.text)
+                                if let indirect = writes.indirect {
+                                    throw expressions.refuse(indirect, Gate.inPlaceCopies(name, of: held.name.text))
+                                }
+                                let constructors = writes.constructors
                                 guard let first = constructors.first else {
                                     throw expressions.refuse(variable, "Insert copies with each of their required @Linked arguments.")
                                 }

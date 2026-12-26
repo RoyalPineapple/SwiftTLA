@@ -37,6 +37,8 @@ struct Scope {
     var picked: [SyntaxIdentifier: Expr] = [:]
     /// Where a send to a linked copy waits for room: a refusal, so the step's rule puts it before the first write.
     var roomWaits: Set<SourceSpan> = []
+    /// Assertions introduced by inlining a member and its handlers while resolving a turn.
+    var carriedAssertions: Set<SourceSpan>?
 
     func functions(_ name: String, membersOnly: Bool = false) -> [(HelperID, Helper)] {
         if !membersOnly, let local = localFunctions.first(where: { $0.function.name == name }) {

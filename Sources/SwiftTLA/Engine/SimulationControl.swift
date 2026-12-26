@@ -1004,7 +1004,8 @@ struct SimulationControl {
         }
         public func visitValidationOutcomes(checking context: inout CheckingContext<CheckingRegisters>,
                                             _ visit: (Action, Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType,
-                                            onEvaluationFailure: (Action, NativeMachineEvaluationError) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                                                onEvaluationFailure: (Action, NativeMachineEvaluationError) throws -> SwiftTLA.TLAValue.BooleanLiteralType)
+            throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             var run: CheckingContext<CheckingRegisters>? = context
             defer {
                 context = run!
@@ -1335,6 +1336,9 @@ struct SimulationControl {
         }
         private static func _visitSuccessors0(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<SimulationControl>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
+                                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
+                throw $0
+            },
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
@@ -1344,7 +1348,7 @@ struct SimulationControl {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
 
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, onEvaluationFailure: onAlternativeFailure, {
                     try SwiftTLA._authoredStep($0.`admitInitial`())
                 }) { _next in
 
@@ -1360,6 +1364,9 @@ struct SimulationControl {
         }
         private static func _visitSuccessors1(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<SimulationControl>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
+                                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
+                throw $0
+            },
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
@@ -1369,7 +1376,7 @@ struct SimulationControl {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
 
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, onEvaluationFailure: onAlternativeFailure, {
                     try SwiftTLA._authoredStep($0.`initialViolation`())
                 }) { _next in
 
@@ -1385,6 +1392,9 @@ struct SimulationControl {
         }
         private static func _visitSuccessors2(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<SimulationControl>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
+                                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
+                throw $0
+            },
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
@@ -1394,7 +1404,7 @@ struct SimulationControl {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
 
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, onEvaluationFailure: onAlternativeFailure, {
                     try SwiftTLA._authoredStep($0.`initialFailure`())
                 }) { _next in
 
@@ -1410,6 +1420,9 @@ struct SimulationControl {
         }
         private static func _visitSuccessors3(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<SimulationControl>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
+                                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
+                throw $0
+            },
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
@@ -1419,7 +1432,7 @@ struct SimulationControl {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
 
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, onEvaluationFailure: onAlternativeFailure, {
                     try SwiftTLA._authoredStep($0.`finishAdmission`())
                 }) { _next in
 
@@ -1435,6 +1448,9 @@ struct SimulationControl {
         }
         private static func _visitSuccessors4(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<SimulationControl>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
+                                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
+                throw $0
+            },
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
@@ -1444,7 +1460,7 @@ struct SimulationControl {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
 
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, onEvaluationFailure: onAlternativeFailure, {
                     try SwiftTLA._authoredStep($0.`noInitialStates`())
                 }) { _next in
 
@@ -1460,6 +1476,9 @@ struct SimulationControl {
         }
         private static func _visitSuccessors5(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<SimulationControl>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
+                                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
+                throw $0
+            },
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
@@ -1469,7 +1488,7 @@ struct SimulationControl {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
 
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, onEvaluationFailure: onAlternativeFailure, {
                     try SwiftTLA._authoredStep($0.`startTrace`())
                 }) { _next in
 
@@ -1485,6 +1504,9 @@ struct SimulationControl {
         }
         private static func _visitSuccessors6(from state: Snapshot, _raw_16: SwiftTLA.TLAValue.BooleanLiteralType, _violation_17: SwiftTLA.TLAValue.BooleanLiteralType, _hasEligible_18: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<SimulationControl>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
+                                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
+                throw $0
+            },
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
@@ -1494,7 +1516,7 @@ struct SimulationControl {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
 
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, onEvaluationFailure: onAlternativeFailure, {
                     try SwiftTLA._authoredStep($0.`inspectAction`(raw: _raw_16, violation: _violation_17, hasEligible: _hasEligible_18))
                 }) { _next in
 
@@ -1510,6 +1532,9 @@ struct SimulationControl {
         }
         private static func _visitSuccessors7(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<SimulationControl>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
+                                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
+                throw $0
+            },
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
@@ -1519,7 +1544,7 @@ struct SimulationControl {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
 
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, onEvaluationFailure: onAlternativeFailure, {
                     try SwiftTLA._authoredStep($0.`step`())
                 }) { _next in
 
@@ -1535,6 +1560,9 @@ struct SimulationControl {
         }
         private static func _visitSuccessors8(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<SimulationControl>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
+                                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
+                throw $0
+            },
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
@@ -1544,7 +1572,7 @@ struct SimulationControl {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
 
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, onEvaluationFailure: onAlternativeFailure, {
                     try SwiftTLA._authoredStep($0.`successorViolation`())
                 }) { _next in
 
@@ -1560,6 +1588,9 @@ struct SimulationControl {
         }
         private static func _visitSuccessors9(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<SimulationControl>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
+                                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
+                throw $0
+            },
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
@@ -1569,7 +1600,7 @@ struct SimulationControl {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
 
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, onEvaluationFailure: onAlternativeFailure, {
                     try SwiftTLA._authoredStep($0.`deadlock`())
                 }) { _next in
 
@@ -1585,6 +1616,9 @@ struct SimulationControl {
         }
         private static func _visitSuccessors10(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<SimulationControl>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
+                                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
+                throw $0
+            },
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
@@ -1594,7 +1628,7 @@ struct SimulationControl {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
 
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, onEvaluationFailure: onAlternativeFailure, {
                     try SwiftTLA._authoredStep($0.`deadEnd`())
                 }) { _next in
 
@@ -1610,6 +1644,9 @@ struct SimulationControl {
         }
         private static func _visitSuccessors11(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<SimulationControl>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
+                                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
+                throw $0
+            },
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
@@ -1619,7 +1656,7 @@ struct SimulationControl {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
 
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, onEvaluationFailure: onAlternativeFailure, {
                     try SwiftTLA._authoredStep($0.`reachMaximumDepth`())
                 }) { _next in
 
@@ -1635,6 +1672,9 @@ struct SimulationControl {
         }
         private static func _visitSuccessors12(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<SimulationControl>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
+                                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
+                throw $0
+            },
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
@@ -1644,7 +1684,7 @@ struct SimulationControl {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
 
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, onEvaluationFailure: onAlternativeFailure, {
                     try SwiftTLA._authoredStep($0.`walkFailure`())
                 }) { _next in
 
@@ -1660,6 +1700,9 @@ struct SimulationControl {
         }
         private static func _visitSuccessors13(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<SimulationControl>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
+                                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
+                throw $0
+            },
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
@@ -1669,7 +1712,7 @@ struct SimulationControl {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
 
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, onEvaluationFailure: onAlternativeFailure, {
                     try SwiftTLA._authoredStep($0.`finishInconclusive`())
                 }) { _next in
 
@@ -1685,6 +1728,9 @@ struct SimulationControl {
         }
         private static func _visitSuccessors14(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<SimulationControl>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
+                                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
+                throw $0
+            },
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
@@ -1694,7 +1740,7 @@ struct SimulationControl {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
 
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, onEvaluationFailure: onAlternativeFailure, {
                     try SwiftTLA._authoredStep($0.`temporalViolation`())
                 }) { _next in
 
@@ -1710,6 +1756,9 @@ struct SimulationControl {
         }
         private static func _visitSuccessors15(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<SimulationControl>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
+                                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
+                throw $0
+            },
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
@@ -1719,7 +1768,7 @@ struct SimulationControl {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
 
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, onEvaluationFailure: onAlternativeFailure, {
                     try SwiftTLA._authoredStep($0.`finishFailure`())
                 }) { _next in
 
@@ -1735,6 +1784,9 @@ struct SimulationControl {
         }
         private static func _visitSuccessors16(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<SimulationControl>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
+                                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
+                throw $0
+            },
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
@@ -1744,7 +1796,7 @@ struct SimulationControl {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
 
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, onEvaluationFailure: onAlternativeFailure, {
                     try SwiftTLA._authoredStep($0.`reportFailure`())
                 }) { _next in
 
@@ -1760,6 +1812,9 @@ struct SimulationControl {
         }
         private static func _visitSuccessors17(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<SimulationControl>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
+                                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
+                throw $0
+            },
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
@@ -1769,7 +1824,7 @@ struct SimulationControl {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
 
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, onEvaluationFailure: onAlternativeFailure, {
                     try SwiftTLA._authoredStep($0.`continueRun`())
                 }) { _next in
 
@@ -1785,6 +1840,9 @@ struct SimulationControl {
         }
         private static func _visitSuccessors18(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<SimulationControl>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
+                                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
+                throw $0
+            },
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
@@ -1794,7 +1852,7 @@ struct SimulationControl {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
 
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, onEvaluationFailure: onAlternativeFailure, {
                     try SwiftTLA._authoredStep($0.`returnResult`())
                 }) { _next in
 
@@ -1942,26 +2000,35 @@ struct SimulationControl {
             }
         }
         private func _visitSuccessors(for action: Action, model _loaded: SwiftTLA._AuthoredLoad<SimulationControl>, checking context: inout CheckingContext<CheckingRegisters>?,
+                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
+                throw $0
+            },
                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
             switch action {
                 case .admitInitial:
 
-            return try Self._visitSuccessors0(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
+            return try Self._visitSuccessors0(from: _execution, configuration: configuration, model: _loaded, checking: &context,
+                onAlternativeFailure: onAlternativeFailure, visit)
             case .initialViolation:
 
-                return try Self._visitSuccessors1(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
+                return try Self._visitSuccessors1(from: _execution, configuration: configuration, model: _loaded, checking: &context,
+                    onAlternativeFailure: onAlternativeFailure, visit)
             case .initialFailure:
 
-                return try Self._visitSuccessors2(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
+                return try Self._visitSuccessors2(from: _execution, configuration: configuration, model: _loaded, checking: &context,
+                    onAlternativeFailure: onAlternativeFailure, visit)
             case .finishAdmission:
 
-                return try Self._visitSuccessors3(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
+                return try Self._visitSuccessors3(from: _execution, configuration: configuration, model: _loaded, checking: &context,
+                    onAlternativeFailure: onAlternativeFailure, visit)
             case .noInitialStates:
 
-                return try Self._visitSuccessors4(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
+                return try Self._visitSuccessors4(from: _execution, configuration: configuration, model: _loaded, checking: &context,
+                    onAlternativeFailure: onAlternativeFailure, visit)
             case .startTrace:
 
-                return try Self._visitSuccessors5(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
+                return try Self._visitSuccessors5(from: _execution, configuration: configuration, model: _loaded, checking: &context,
+                    onAlternativeFailure: onAlternativeFailure, visit)
             case .inspectAction(raw: let _raw_16, violation: let _violation_17, hasEligible: let _hasEligible_18):
                 guard Self._domain_inspectAction_0.contains(_raw_16) else {
                 SwiftTLA._noteRefusal("raw is not one of its @In values")
@@ -1975,43 +2042,56 @@ struct SimulationControl {
                 SwiftTLA._noteRefusal("hasEligible is not one of its @In values")
                 return []
             }
-                return try Self._visitSuccessors6(from: _execution, _raw_16: _raw_16, _violation_17: _violation_17, _hasEligible_18: _hasEligible_18, configuration: configuration, model: _loaded, checking: &context, visit)
+                return try Self._visitSuccessors6(from: _execution, _raw_16: _raw_16, _violation_17: _violation_17, _hasEligible_18: _hasEligible_18, configuration: configuration, model: _loaded, checking: &context,
+                    onAlternativeFailure: onAlternativeFailure, visit)
             case .step:
 
-                return try Self._visitSuccessors7(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
+                return try Self._visitSuccessors7(from: _execution, configuration: configuration, model: _loaded, checking: &context,
+                    onAlternativeFailure: onAlternativeFailure, visit)
             case .successorViolation:
 
-                return try Self._visitSuccessors8(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
+                return try Self._visitSuccessors8(from: _execution, configuration: configuration, model: _loaded, checking: &context,
+                    onAlternativeFailure: onAlternativeFailure, visit)
             case .deadlock:
 
-                return try Self._visitSuccessors9(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
+                return try Self._visitSuccessors9(from: _execution, configuration: configuration, model: _loaded, checking: &context,
+                    onAlternativeFailure: onAlternativeFailure, visit)
             case .deadEnd:
 
-                return try Self._visitSuccessors10(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
+                return try Self._visitSuccessors10(from: _execution, configuration: configuration, model: _loaded, checking: &context,
+                    onAlternativeFailure: onAlternativeFailure, visit)
             case .reachMaximumDepth:
 
-                return try Self._visitSuccessors11(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
+                return try Self._visitSuccessors11(from: _execution, configuration: configuration, model: _loaded, checking: &context,
+                    onAlternativeFailure: onAlternativeFailure, visit)
             case .walkFailure:
 
-                return try Self._visitSuccessors12(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
+                return try Self._visitSuccessors12(from: _execution, configuration: configuration, model: _loaded, checking: &context,
+                    onAlternativeFailure: onAlternativeFailure, visit)
             case .finishInconclusive:
 
-                return try Self._visitSuccessors13(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
+                return try Self._visitSuccessors13(from: _execution, configuration: configuration, model: _loaded, checking: &context,
+                    onAlternativeFailure: onAlternativeFailure, visit)
             case .temporalViolation:
 
-                return try Self._visitSuccessors14(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
+                return try Self._visitSuccessors14(from: _execution, configuration: configuration, model: _loaded, checking: &context,
+                    onAlternativeFailure: onAlternativeFailure, visit)
             case .finishFailure:
 
-                return try Self._visitSuccessors15(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
+                return try Self._visitSuccessors15(from: _execution, configuration: configuration, model: _loaded, checking: &context,
+                    onAlternativeFailure: onAlternativeFailure, visit)
             case .reportFailure:
 
-                return try Self._visitSuccessors16(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
+                return try Self._visitSuccessors16(from: _execution, configuration: configuration, model: _loaded, checking: &context,
+                    onAlternativeFailure: onAlternativeFailure, visit)
             case .continueRun:
 
-                return try Self._visitSuccessors17(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
+                return try Self._visitSuccessors17(from: _execution, configuration: configuration, model: _loaded, checking: &context,
+                    onAlternativeFailure: onAlternativeFailure, visit)
             case .returnResult:
 
-                return try Self._visitSuccessors18(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
+                return try Self._visitSuccessors18(from: _execution, configuration: configuration, model: _loaded, checking: &context,
+                    onAlternativeFailure: onAlternativeFailure, visit)
             }
         }
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -2151,22 +2231,38 @@ struct SimulationControl {
         }
         private func _visitSuccessors(checking context: inout CheckingContext<CheckingRegisters>?,
                                       _ visit: (Action, Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try _visitSuccessors(checking: &context, visit, onEvaluationFailure: { action, reason in
+            try _visitSuccessors(checking: &context, visit, streamFailures: false, onEvaluationFailure: { action, reason in
                 throw MachineActionEvaluationFailure(action: action, reason: reason)
             })
         }
         private func _visitSuccessors(checking context: inout CheckingContext<CheckingRegisters>?,
                                       _ visit: (Action, Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType,
-                                      onEvaluationFailure: (Action, NativeMachineEvaluationError) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                                      streamFailures: SwiftTLA.TLAValue.BooleanLiteralType = true,
+                                      onEvaluationFailure: (Action, NativeMachineEvaluationError) throws -> SwiftTLA.TLAValue.BooleanLiteralType)
+            throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             var found = false
             let _loaded = _loadedModel()
             do {
                 func _visitAction(_ action: Action) throws {
                     context?._prepareArrivalEvaluationAction()
                     var callbackFailed = false
+                    func _alternativeFailed(_ reason: NativeMachineEvaluationError) throws {
+                        // Arrival probes need the action's recorded history before they throw.
+                        guard streamFailures else {
+                            throw reason
+                        }
+                        do {
+                            if try !onEvaluationFailure(action, reason) {
+                                throw _StopSuccessorTraversal()
+                            }
+                        } catch {
+                            callbackFailed = true
+                            throw error
+                        }
+                    }
                     var failures: [NativeMachineEvaluationError] = []
                     do {
-                        failures = try _visitSuccessors(for: action, model: _loaded, checking: &context) { execution in
+                        failures = try _visitSuccessors(for: action, model: _loaded, checking: &context, onAlternativeFailure: _alternativeFailed) { execution in
                             found = true
                             do {
                                 if try !visit(action, Self(execution: execution, configuration: configuration)) {
@@ -2775,7 +2871,7 @@ struct SimulationControl {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout SimulationControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard _admits(_input, on: _model) || SwiftTLA._BeyondCheckedSizes.admitted else {
+            guard _admits(_input, on: _model) else {
                 return false
             }
             let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
@@ -3678,7 +3774,7 @@ struct SimulationControl {
         #else
         let _build = "release"
         #endif
-        return ("94af48f86d23ca6341ba77f6b38f06930e09d80d4027387e75db4748ddcbb3fd", _build, [])
+        return ("227a2818bd25051488ccefd5359a054203f3073f8611a124ee77e4c542f540c1", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

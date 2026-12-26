@@ -42,9 +42,26 @@ public struct ServiceWithoutGateway: Error, CustomStringConvertible {
 
 /// Notes that a step the checker works out read a service's answer.
 enum ServiceReads {
-    @TaskLocal static var current: Locked<Bool>?
+    /// One candidate can try several choices. A refused attempt has no callback, so its read must
+    /// expire both when the script advances and when the next action starts a fresh script.
+    struct Attempt: Sendable {
+        private let candidate: ChoiceScript
+        private let choices: [Int]
 
-    static func note() { current?.withLock { $0 = true } }
+        init?() {
+            guard let script = ChoiceScript.current else { return nil }
+            candidate = script
+            choices = script.run.withLock { $0.script }
+        }
+
+        var isCurrent: Bool {
+            candidate === ChoiceScript.current && candidate.run.withLock { $0.script == choices }
+        }
+    }
+
+    @TaskLocal static var current: Locked<Attempt?>?
+
+    static func note() { current?.withLock { $0 = Attempt() } }
 }
 
 /// A gateway's reply that the check never tried stops the actor: the model would go where no check went.

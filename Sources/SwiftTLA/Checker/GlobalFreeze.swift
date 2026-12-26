@@ -56,6 +56,17 @@ package struct FreezeTraversal {
     package mutating func permits<Machine: StateMachine>(
         from source: Machine, to target: Machine, successorLevel: Int
     ) throws -> Bool {
+        let fields = try observedFields(from: source, to: target, successorLevel: successorLevel, hits: hitLevels)
+        guard FreezeRules.permits(firstHits: hitLevels, changed: fields.changed, level: successorLevel) else { return false }
+        hitLevels = FreezeRules.recordedHits(firstHits: hitLevels, containsGoal: fields.containsGoal, level: successorLevel)
+        return true
+    }
+
+    /// The Checker owns hit levels during checking. Replay retains them while waiting for the next row.
+    /// Read only fields whose changes or first hits can still affect admission.
+    func observedFields<Machine: StateMachine>(
+        from source: Machine, to target: Machine, successorLevel: Int, hits hitLevels: [Int]
+    ) throws -> (changed: [Bool], containsGoal: [Bool]) {
         observations?.recordLevelRead()
         let after = try target.formalProjection(of: target.snapshot)
         var before: TLAStateProjection?
@@ -64,15 +75,14 @@ package struct FreezeTraversal {
             if before == nil { before = try source.formalProjection(of: source.snapshot) }
             changed[index] = before?.value(for: tokens[index]) != after.value(for: tokens[index])
         }
-        guard FreezeRules.permits(firstHits: hitLevels, changed: changed, level: successorLevel) else { return false }
         var containsGoal = Array(repeating: false, count: tokens.count)
+        guard !changed.contains(true) else { return (changed, containsGoal) }
         for index in tokens.indices where FreezeRules.needsGoalObservation(hit: hitLevels[index]) {
             guard case .function(let values) = after.value(for: tokens[index]) else {
                 throw ExplorationError.configurationMismatch
             }
             containsGoal[index] = values.values.contains(.int(policy.goal))
         }
-        hitLevels = FreezeRules.recordedHits(firstHits: hitLevels, containsGoal: containsGoal, level: successorLevel)
-        return true
+        return (changed, containsGoal)
     }
 }

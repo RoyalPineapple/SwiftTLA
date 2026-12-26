@@ -196,10 +196,6 @@ let package = Package(
         ], path: "Sources/Generate", swiftSettings: settings),
         // The comparison tools use Foundation and their own graph equality. Keep them outside
         // the model target so the plugin checks every declaration with the same Swift rules.
-        // The composed Checker beside today's, over every validation model with only safety claims.
-        .executableTarget(name: "composed-scratch", dependencies: ["SwiftTLA", "SwiftTLATesting", "SwiftTLAMacros",
-            "SwiftTLAEngineModels", "ParityModels", "GateRecordFixtures"],
-            path: "Scratch/Composed"),
         .target(name: "ParityModels", dependencies: ["SwiftTLA", "SwiftTLAMacros"],
             path: "Sources/UpstreamParity/ValidationModels", swiftSettings: settings, plugins: [.plugin(name: "SwiftTLAGate")]),
         .target(
@@ -225,8 +221,6 @@ let package = Package(
 let hasPorts = Context.environment["SWIFTTLA_UPSTREAM_EXAMPLES"] == "1"
     && FileManager.default.fileExists(atPath: Context.packageDirectory + "/Examples/Sources/UpstreamPorts")
 if hasPorts {
-    // The side-by-side run times ports too (Scratch/Composed/Spread.swift).
-    package.targets.first { $0.name == "composed-scratch" }?.dependencies += ["PortRegistry", "UpstreamParity"]
     package.targets += [
         // The German protocol's shared types (@TLAShared), linked by UpstreamModelPlugin.
         .target(name: "GermanProtocolTypes", dependencies: ["SwiftTLA", "SwiftTLADeclarations"],
@@ -289,12 +283,13 @@ if FileManager.default.fileExists(atPath: Context.packageDirectory + "/Tests/Swi
             "SwiftTLAMacros", "ModelRunSupport",
             "SwiftTLADeclarationExpansion", "SwiftTLAModelExpansion", "SwiftTLAEngineModels", "SortedMergeExampleModel", "SortAlgorithmsExampleModel",
             "SharedTypeFixtures", "LibraryFixturePlugin", "AccessoryPolicy", "AccessoryModelPlugin",
+            // Holders of owned members, checked with the gate plugin's record.
+            "CheckFixtures",
             "SwiftTLACompiler",
             "SwiftTLACompilerSupport",
             "UpstreamParity", "ParityModels",
-            // The composed graph comparison reads fixtures through the gate and the export; some live in CheckFixtures,
-            // whose gate plugin also reads them at build time.
-            "CheckFixtures", "SwiftTLAGateCore", "SwiftTLAExport", "SwiftTLAFormalStrings", "SwiftTLAIntegerEncoding",
+            // The composed graph comparison reads fixtures through the gate and the export.
+            "SwiftTLAGateCore", "SwiftTLAExport", "SwiftTLAFormalStrings", "SwiftTLAIntegerEncoding",
             .product(name: "TLAPlusSyntax", package: "TLAPlusSyntax"),
             .product(name: "TLAPlusParser", package: "TLAPlusSyntax"),
             .product(name: "SwiftDiagnostics", package: "swift-syntax"),

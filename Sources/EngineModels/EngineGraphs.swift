@@ -78,17 +78,26 @@ package struct GoalReport: Hashable, Sendable {
 package struct Trace: Hashable, Sendable {
     package let path: [Int]
     package let loop: [Int]
+    /// One move per adjacent pair in path + loop. Each is a one-based position in the original graph's
+    /// targets, or zero for an implicit stutter. A nonempty loop ends back at the last state of the path.
+    package let edges: [Int]
 }
 
 /// The fairness the author asked for: one condition for each fairness mark, in declaration order.
 /// Condition `c` (from one) is strong when `strong[c - 1]`. With `k` conditions, the edge at position `e` of
 /// `targets` (from zero) takes it when `takes[e * k + c - 1]`, and it is enabled at state `n` when
-/// `enabled[(n - 1) * k + c - 1]`: the layout FairGroupSearch and GroupJudge use today.
+/// `enabled[(n - 1) * k + c - 1]`: the layout FairLoopSearch and GroupJudge use today.
 @TLAShared
 package struct Fairness: Hashable, Sendable {
     package let strong: [Bool]
     package let takes: [Bool]
     package let enabled: [Bool]
+}
+
+/// The end of exploration, passed from the frontier to the caller through Explore and Checker.
+@TLAShared
+package enum ExplorationOutcome: String, CaseIterable, Hashable, Sendable {
+    case running, exhausted, violation, reachability, evaluationFailure, stateLimit, noInitialStates
 }
 
 /// Why a check could not decide a claim.

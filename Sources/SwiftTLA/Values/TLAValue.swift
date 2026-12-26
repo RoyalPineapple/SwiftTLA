@@ -159,7 +159,7 @@ public enum TLAValue: Hashable, Sendable, CustomStringConvertible {
 
     private static func _recordSpelling(_ record: TLARecord, depth: Int) -> String? {
         let names = record.fields.map(\.name)
-        if !names.isEmpty, names.allSatisfy(DeclarationNames.isTLARecordFieldName) {
+        if DeclarationNames.canSpellRecord(names, literal: true) {
             var parts: [String] = []
             for field in record.fields {
                 guard let value = field.value._spelling(depth) else { return nil }

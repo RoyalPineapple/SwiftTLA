@@ -11,7 +11,7 @@ struct ExplorationControlTLCTests {
         let scenario = CheckRequest<Machine>("Budget\(budget)", configuration: .init(budget: budget),
             checking: Set(Machine.Property.allCases), deadlock: nil)
         let report = try compareEngineWithTLC(scenario, declaration: "SelfChecks/ExplorationControlSelfCheck",
-                                              id: "exploration-control-\(budget)", importing: ["ExplorationControl"])
+                                              id: "exploration-control-\(budget)", importing: ["EngineGraphs", "ExplorationControl"])
         #expect(report.initialStates == 1)
         #expect(report.edges > report.states - 1, "The model must exercise edges to known targets")
     }

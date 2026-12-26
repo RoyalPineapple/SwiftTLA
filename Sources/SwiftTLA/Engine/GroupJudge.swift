@@ -276,7 +276,8 @@ struct GroupJudge {
         }
         public func visitValidationOutcomes(checking context: inout CheckingContext<CheckingRegisters>,
                                             _ visit: (Action, Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType,
-                                            onEvaluationFailure: (Action, NativeMachineEvaluationError) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                                                onEvaluationFailure: (Action, NativeMachineEvaluationError) throws -> SwiftTLA.TLAValue.BooleanLiteralType)
+            throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             var run: CheckingContext<CheckingRegisters>? = context
             defer {
                 context = run!
@@ -431,6 +432,9 @@ struct GroupJudge {
         }
         private static func _visitSuccessors0(from state: Snapshot, ___binder_4_1_3_0_4_0_1_0_s0_0: StateGraph, ___binder_4_1_3_0_4_0_1_1_s0_1: Fairness, model _loaded: SwiftTLA._AuthoredLoad<GroupJudge>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
+                                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
+                throw $0
+            },
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
@@ -440,7 +444,7 @@ struct GroupJudge {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
 
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, onEvaluationFailure: onAlternativeFailure, {
                     try SwiftTLA._authoredStep($0.`load`(graph: ___binder_4_1_3_0_4_0_1_0_s0_0, fairness: ___binder_4_1_3_0_4_0_1_1_s0_1))
                 }, said: {
                     SwiftTLA._takeSaid(&$0)
@@ -458,6 +462,9 @@ struct GroupJudge {
         }
         private static func _visitSuccessors1(from state: Snapshot, _group_5: Set<SwiftTLA.TLAValue.IntegerLiteralType>, model _loaded: SwiftTLA._AuthoredLoad<GroupJudge>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
+                                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
+                throw $0
+            },
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
@@ -467,7 +474,7 @@ struct GroupJudge {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
 
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, onEvaluationFailure: onAlternativeFailure, {
                     try SwiftTLA._authoredStep($0.`judge`(_group_5))
                 }, said: {
                     SwiftTLA._takeSaid(&$0)
@@ -561,14 +568,19 @@ struct GroupJudge {
             }
         }
         private func _visitSuccessors(for action: Action, model _loaded: SwiftTLA._AuthoredLoad<GroupJudge>, checking context: inout CheckingContext<CheckingRegisters>?,
+                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
+                throw $0
+            },
                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
             switch action {
                 case .load(graph: let ___binder_4_1_3_0_4_0_1_0_s0_0, fairness: let ___binder_4_1_3_0_4_0_1_1_s0_1):
 
-            return try Self._visitSuccessors0(from: _execution, ___binder_4_1_3_0_4_0_1_0_s0_0: ___binder_4_1_3_0_4_0_1_0_s0_0, ___binder_4_1_3_0_4_0_1_1_s0_1: ___binder_4_1_3_0_4_0_1_1_s0_1, model: _loaded, checking: &context, visit)
+            return try Self._visitSuccessors0(from: _execution, ___binder_4_1_3_0_4_0_1_0_s0_0: ___binder_4_1_3_0_4_0_1_0_s0_0, ___binder_4_1_3_0_4_0_1_1_s0_1: ___binder_4_1_3_0_4_0_1_1_s0_1, model: _loaded, checking: &context,
+                onAlternativeFailure: onAlternativeFailure, visit)
             case .judge(group: let _group_5):
 
-                return try Self._visitSuccessors1(from: _execution, _group_5: _group_5, model: _loaded, checking: &context, visit)
+                return try Self._visitSuccessors1(from: _execution, _group_5: _group_5, model: _loaded, checking: &context,
+                    onAlternativeFailure: onAlternativeFailure, visit)
             }
         }
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -638,22 +650,38 @@ struct GroupJudge {
         }
         private func _visitSuccessors(checking context: inout CheckingContext<CheckingRegisters>?,
                                       _ visit: (Action, Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try _visitSuccessors(checking: &context, visit, onEvaluationFailure: { action, reason in
+            try _visitSuccessors(checking: &context, visit, streamFailures: false, onEvaluationFailure: { action, reason in
                 throw MachineActionEvaluationFailure(action: action, reason: reason)
             })
         }
         private func _visitSuccessors(checking context: inout CheckingContext<CheckingRegisters>?,
                                       _ visit: (Action, Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType,
-                                      onEvaluationFailure: (Action, NativeMachineEvaluationError) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                                      streamFailures: SwiftTLA.TLAValue.BooleanLiteralType = true,
+                                      onEvaluationFailure: (Action, NativeMachineEvaluationError) throws -> SwiftTLA.TLAValue.BooleanLiteralType)
+            throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             var found = false
             let _loaded = _loadedModel()
             do {
                 func _visitAction(_ action: Action) throws {
 
                     var callbackFailed = false
+                    func _alternativeFailed(_ reason: NativeMachineEvaluationError) throws {
+                        // Arrival probes need the action's recorded history before they throw.
+                        guard streamFailures else {
+                            throw reason
+                        }
+                        do {
+                            if try !onEvaluationFailure(action, reason) {
+                                throw _StopSuccessorTraversal()
+                            }
+                        } catch {
+                            callbackFailed = true
+                            throw error
+                        }
+                    }
                     var failures: [NativeMachineEvaluationError] = []
                     do {
-                        failures = try _visitSuccessors(for: action, model: _loaded, checking: &context) { execution in
+                        failures = try _visitSuccessors(for: action, model: _loaded, checking: &context, onAlternativeFailure: _alternativeFailed) { execution in
                             found = true
                             do {
                                 if try !visit(action, Self(execution: execution)) {
@@ -985,7 +1013,7 @@ struct GroupJudge {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout GroupJudge) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard _admits(_input, on: _model) || SwiftTLA._BeyondCheckedSizes.admitted else {
+            guard _admits(_input, on: _model) else {
                 return false
             }
             let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
@@ -1387,7 +1415,7 @@ struct GroupJudge {
         #else
         let _build = "release"
         #endif
-        return ("e5e0db89999ae9835b60bfe763350f71d9fe92ece045207ca0bba11827c61cd7", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("d682b89b1bad0ce85e80d771404c2ac53ad57ecb5b37cc64ab3f3bea87554562", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

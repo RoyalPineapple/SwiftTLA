@@ -620,7 +620,9 @@ domain, as on a parameter: `@In(0...3) let limit: Int`, or an earlier input by
 key path, `@In(\Self.nodes) let leader: Int`. Then the initializer refuses a
 value outside the domain and the export writes `ASSUME limit \in 0..3`. A
 model without configuration has one empty configuration. An assumption-only model can validate its inputs without a
-generated state machine.
+generated state machine. `#check(Model.self, configuration: ...)` runs its `@Assumption` getters themselves, in
+order, until one is false, so a Swift trap in one, such as `(n + 1)...n`, is a crash in that assumption, as it is in
+the app.
 
 ## 6. Checking
 

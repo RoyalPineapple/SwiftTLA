@@ -1,7 +1,7 @@
 import SwiftTLA
 import SwiftTLADeclarations
 
-/// The first-hit freeze rule, shared by `GlobalFreezePolicy`, the composed Checker's `Explore` and today's search.
+/// The first-hit freeze rule shared by `Explore`, replay and the finite `GlobalFreezePolicy` check.
 /// `firstHits[field]` is the level where the field first held the goal, or zero; `level` is the successor's level.
 @TLALibrary
 package enum FreezeRules {

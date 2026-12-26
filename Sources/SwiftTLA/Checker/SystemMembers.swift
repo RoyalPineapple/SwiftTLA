@@ -271,8 +271,8 @@ public protocol SystemSpecification: Sendable {
     /// Source information used only when explaining a counterexample.
     static var _bindings: [SystemLinkReference] { get }
     static var _requirements: [String] { get }
-    /// The process steps, here and in members at any depth, that call or read an owned member (`_StepsCallingMembers`).
-    static var _stepsCallingMembers: [String] { get }
+    /// The action and the existing in-place body for each turn of a process that uses a member.
+    static var _wholeTurns: [(Action, @Sendable (inout Model) throws -> Bool?)] { get }
     static var _links: [SystemLink] { get }
     static var _outputSites: [SystemOutputSite<Self>] { get }
     static func _insideAction(_ action: Action) -> (Int, any Hashable & Sendable)?
@@ -331,6 +331,22 @@ extension SystemSpecification {
     public static func _mostSends(_: Action) -> [String: Int]? { nil }
     /// An own part without an `@Outputs` enum says nothing.
     public static func _said(_ model: inout Model) -> (requester: Int, said: [TransitionEffectObservation]) { (0, []) }
+    public static var _wholeTurns: [(Action, @Sendable (inout Model) throws -> Bool?)] { [] }
+
+    static func takeWholeTurn(_ index: Int, on model: inout Model) throws {
+        let take = _wholeTurns[index].1
+        var result: Bool?
+        if _AuthoredAssertions.live {
+            result = try take(&model)
+        } else {
+            // The own box has an empty body for a step that uses a member, so it has no assertion sites.
+            // Report the first failing assertion at its authored line, including during handler replay.
+            try _checkingAssertions(_AuthoredAssertions(sites: [])) { result = try take(&model) }
+        }
+        guard let moved = result else { throw SystemMachineError.memberMismatch }
+        if !moved { throw Refused(reason: "The process cannot take this turn") }
+    }
+
     public static func _authoredTurn(_: Int, on _: inout Model) -> Bool? { nil }
     public static func _ownedTurns(of _: Model) -> [_OwnedTurn]? { nil }
     public static var _fixedOwnedTurns: [_OwnedTurn]? { nil }
@@ -946,7 +962,7 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
     /// The ids of the member's claims made once for each id, as a report shows them.
     let temporalIds: @Sendable (SystemMemberState, Set<Spec.Property>) throws -> [Spec.Property: [String]]
     let fairness: @Sendable (SystemMemberState, Int) throws -> [MachineFairnessCondition<SystemSnapshot, Spec.Action>]
-    let projection: @Sendable (SystemMemberState) throws -> [TLAStateProjection.Entry]
+    let projection: @Sendable (SystemMemberState, SystemProjection) throws -> [TLAStateProjection.Entry]
     /// What the compiler proved about swapping the member's values, with its claims as the system names them.
     let valueSymmetry: @Sendable (SystemMemberState) throws -> ValueSymmetryModelFacts<Spec.Property>
     /// The member's parts of a report, under `prefix` (the path of the system from the top model, with its dot).
@@ -1121,8 +1137,16 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         }
         // A swap would have to move whole copies with their ids: not proved, so nothing is swapped.
         valueSymmetry = { _ in .unknown }
-        projection = { state in
+        projection = { state, layout in
             let copies = try state.copies(as: Machine.self)
+            if layout == .exported {
+                var values: [TLAValue: TLAValue] = [:]
+                for copy in copies {
+                    let key = MemberID<Machine.SystemModel>(number: copy.number).tlaValue
+                    values[key] = try copy.machine.exportedRecord()
+                }
+                return [try layout.entry(role, value: .function(values))]
+            }
             let template = try copies.first?.machine ?? starts().first
             let fieldOrder = try template.map { try $0.formalProjection(of: $0.snapshot).entries.map(\.token.description) } ?? []
             var fields: [String: [TLAValue: TLAValue]] = [:]
@@ -1336,8 +1360,12 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         valueSymmetry = { state in
             try state.machine(as: Machine.self)._valueSymmetryFacts().mapProperties(property)
         }
-        projection = { state in
+        projection = { state, layout in
             let machine = try state.machine(as: Machine.self)
+            if layout == .exported {
+                if role == "self" { return try machine.exportedProjection(of: machine.snapshot).entries }
+                return [try layout.entry(role, value: machine.exportedRecord())]
+            }
             return try machine.formalProjection(of: machine.snapshot).entries.map { entry in
                 let name = SystemFormalNames.variableName(role: role, field: entry.token.description)
                 guard let token = TLAStateProjection.Token(validating: name) else {

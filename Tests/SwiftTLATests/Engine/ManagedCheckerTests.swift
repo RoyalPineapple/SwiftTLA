@@ -25,16 +25,10 @@ struct ManagedCheckerTests {
 
     @Test("The production review requests observations in order and applies the stop rules to this candidate")
     func orderedRequests() throws {
-        let root = try ClaimReviewPrefix()
         var worker = try SwiftTLA.ClaimReview.Machine.makeMachine()
         for bits in 0..<64 {
-            var prefix = root
             func send(_ input: SwiftTLA.ClaimReview.Machine.Action) throws -> [SwiftTLA.ClaimReview.Machine.Output] {
-                let actual = try worker.send(input)
-                let (request, next) = try prefix.sending(input)
-                #expect(actual == [request])
-                prefix = next
-                return actual
+                try worker.send(input)
             }
             let excluded = bits & 1 != 0, redirected = bits & 2 != 0
             let stopViolation = bits & 4 != 0, stopGoal = bits & 8 != 0

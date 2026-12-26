@@ -16,6 +16,10 @@ struct Checker {
         /// Exploring's questions for the outer edge, passed through.
         case initialStates
         case expand(state: StateID)
+        /// A shorter deadlock could still replace a violation. Only ask whether this source stops.
+        case probeStop(state: StateID)
+        /// A decisive result or the end of event-only validation. No graph is sent.
+        case finished(outcome: ExplorationOutcome)
         case checkConstraint, lookUpIdentity, probeTemporal, reachability, invariants, temporal
         case admitted(state: StateID)
         case retained, skipped
@@ -27,7 +31,7 @@ struct Checker {
         case finding(number: Int, trace: Trace)
         case stopped(at: StateID, trace: Trace)
         /// Replay's question: does the author's model take this move?
-        case confirm(from: StateID, to: StateID)
+        case confirm(from: StateID, to: StateID, edge: Int)
         /// The temporal check's questions for the outer edge, and its answer for each claim.
         case fairness(graph: StateGraph)
         case temporalClaim(number: ClaimID)
@@ -47,6 +51,9 @@ struct Checker {
     let usesView: Bool
     let frozenFields: Int
     let shorterStops: Bool
+    let stopOnViolation: Bool
+    let stopOnReachability: Bool
+    let retainGraph: Bool
     /// How many temporal claims the model has.
     let temporalClaims: Int
 
@@ -62,29 +69,40 @@ struct Checker {
     private(set) var findings = Findings(sources: [], firstBreaks: [], stop: 0, lead: 0, leadStop: 0)
     private(set) var searchedAll = false
     private(set) var tracing: [Int] = []
-    private(set) var leadTrace = Trace(path: [], loop: [])
+    private(set) var leadTrace = Trace(path: [], loop: [], edges: [])
     /// The temporal claims' answers for the verdict: the first broken one's behavior, and whether any was left
     /// undecided, or said nothing because no fair behavior exists.
-    private(set) var temporalTrace = Trace(path: [], loop: [])
+    private(set) var temporalTrace = Trace(path: [], loop: [], edges: [])
     private(set) var temporalBrokeAny = false
     private(set) var temporalOpen = false
     private(set) var temporalVacuous = false
 
     init(budget: Int, goals: Int, invariants: Int, usesView: Bool, frozenFields: Int, shorterStops: Bool,
-         temporalClaims: Int) {
+         stopOnViolation: Bool, stopOnReachability: Bool, retainGraph: Bool, temporalClaims: Int) {
         self.budget = budget
         self.goals = goals
         self.invariants = invariants
         self.usesView = usesView
         self.frozenFields = frozenFields
         self.shorterStops = shorterStops
+        self.stopOnViolation = stopOnViolation
+        self.stopOnReachability = stopOnReachability
+        self.retainGraph = retainGraph
         self.temporalClaims = temporalClaims
         explore = Explore(budget: budget, goals: goals, invariants: invariants, usesView: usesView,
-                          frozenFields: frozenFields, shorterStops: shorterStops)
+                          frozenFields: frozenFields, shorterStops: shorterStops, stopOnViolation: stopOnViolation,
+                          stopOnReachability: stopOnReachability, retainGraph: retainGraph)
         temporal = TemporalCheck(projected: usesView)
     }
 
-    @Action mutating func start() throws { try explore.start() }
+    /// Temporal judgment reads the complete retained graph.
+    var temporalHasGraph: Bool { temporalClaims == 0 || retainGraph }
+    @Assumption var validGraphPolicy: Bool { temporalHasGraph }
+
+    @Action mutating func start() throws {
+        try #when(temporalHasGraph)
+        try explore.start()
+    }
     @Action mutating func arrive(@In([FieldSet(members: []), FieldSet(members: [false]), FieldSet(members: [true])]) changed: FieldSet,
                                  @In([FieldSet(members: []), FieldSet(members: [false]), FieldSet(members: [true])]) containsGoal: FieldSet,
                                  @In([false, true]) permitted: Bool) throws {
@@ -100,6 +118,12 @@ struct Checker {
     }
     @Action mutating func safety(@In([InvariantSet(members: [false]), InvariantSet(members: [true])]) broken: InvariantSet) throws {
         try explore.safety(broken: broken)
+    }
+    @Action mutating func evaluationFailed(@In([false, true]) stopNow: Bool) throws {
+        try explore.evaluationFailed(stopNow: stopNow)
+    }
+    @Action mutating func checkedStop(@In([false, true]) stopped: Bool) throws {
+        try explore.checkedStop(stopped: stopped)
     }
     @Action mutating func initialsDone() throws { try explore.initialsDone() }
     @Action mutating func expanded(@In([false, true]) stoppedWithMoves: Bool, @In([false, true]) stoppedWithout: Bool) throws {
@@ -136,6 +160,8 @@ struct Checker {
         switch output {
         case .initialStates: outputs.initialStates()
         case .expand(let state): outputs.expand(state: state)
+        case .probeStop(let state): outputs.probeStop(state: state)
+        case .finished(let outcome): outputs.finished(outcome: outcome)
         case .checkConstraint: outputs.checkConstraint()
         case .lookUpIdentity: outputs.lookUpIdentity()
         case .probeTemporal: outputs.probeTemporal()
@@ -157,7 +183,7 @@ struct Checker {
         graph = explored
         findings = found
         searchedAll = all
-        leadTrace = Trace(path: [], loop: [])
+        leadTrace = Trace(path: [], loop: [], edges: [])
         tracing = (1..<found.sources.count + 1).filter { number in found.sources[number - 1] != 0 }
             + (found.stop == 0 ? [] : [-found.stop])
             + (found.leadStop == 0 || found.leadStop == found.stop ? [] : [-found.leadStop])
@@ -176,7 +202,7 @@ struct Checker {
             let target = tracing[0] > 0 ? findings.sources[tracing[0] - 1] : -tracing[0]
             paths.find(graph: graph, from: StateSet(members: states.map { graph.initial.contains($0) }),
                        to: StateSet(members: states.map { $0 == target }),
-                       within: StateSet(members: states.map { _ in true }))
+                       within: StateSet(members: states.map { _ in true }), keeping: graph.targets.map { _ in true })
         }
     }
 
@@ -233,7 +259,7 @@ struct Checker {
     @Outputs(of: \Self.replay)
     private mutating func replayed(_ output: Replay.Output) {
         switch output {
-        case .confirm(let from, let to): outputs.confirm(from: from, to: to)
+        case .confirm(let from, let to, let edge): outputs.confirm(from: from, to: to, edge: edge)
         case .diverged: outputs.checkerBug()
         case .confirmed(let trace):
             if temporalBroken > 0 {

@@ -121,18 +121,21 @@ package struct GoalReport: Hashable, Sendable {
 package struct Trace: Hashable, Sendable {
     package let path: [Int]
     package let loop: [Int]
+    /// One move per adjacent pair in path + loop. Each is a one-based position in the original graph's
+    /// targets, or zero for an implicit stutter. A nonempty loop ends back at the last state of the path.
+    package let edges: [Int]
 
-    package static let _tlaSource: Swift.String = "struct Trace: Hashable, Sendable {\n    package let path: [Int]\n    package let loop: [Int]\n}"
+    package static let _tlaSource: Swift.String = "struct Trace: Hashable, Sendable {\n    package let path: [Int]\n    package let loop: [Int]\n    package let edges: [Int]\n}"
 
-    package static func expression(`path` _field0: some SwiftTLA.TypedExpression<[Int]>, `loop` _field1: some SwiftTLA.TypedExpression<[Int]>) -> SwiftTLA.Expr<Self> {
-        SwiftTLA.Expr(.recordLiteral(.init(orderedFields: [.init(name: "path", value: _field0.stateExpr), .init(name: "loop", value: _field1.stateExpr)])))
+    package static func expression(`path` _field0: some SwiftTLA.TypedExpression<[Int]>, `loop` _field1: some SwiftTLA.TypedExpression<[Int]>, `edges` _field2: some SwiftTLA.TypedExpression<[Int]>) -> SwiftTLA.Expr<Self> {
+        SwiftTLA.Expr(.recordLiteral(.init(orderedFields: [.init(name: "path", value: _field0.stateExpr), .init(name: "loop", value: _field1.stateExpr), .init(name: "edges", value: _field2.stateExpr)])))
     }
 }
 
 /// The fairness the author asked for: one condition for each fairness mark, in declaration order.
 /// Condition `c` (from one) is strong when `strong[c - 1]`. With `k` conditions, the edge at position `e` of
 /// `targets` (from zero) takes it when `takes[e * k + c - 1]`, and it is enabled at state `n` when
-/// `enabled[(n - 1) * k + c - 1]`: the layout FairGroupSearch and GroupJudge use today.
+/// `enabled[(n - 1) * k + c - 1]`: the layout FairLoopSearch and GroupJudge use today.
 package struct Fairness: Hashable, Sendable {
     package let strong: [Bool]
     package let takes: [Bool]
@@ -142,6 +145,63 @@ package struct Fairness: Hashable, Sendable {
 
     package static func expression(`strong` _field0: some SwiftTLA.TypedExpression<[Bool]>, `takes` _field1: some SwiftTLA.TypedExpression<[Bool]>, `enabled` _field2: some SwiftTLA.TypedExpression<[Bool]>) -> SwiftTLA.Expr<Self> {
         SwiftTLA.Expr(.recordLiteral(.init(orderedFields: [.init(name: "strong", value: _field0.stateExpr), .init(name: "takes", value: _field1.stateExpr), .init(name: "enabled", value: _field2.stateExpr)])))
+    }
+}
+
+/// The end of exploration, passed from the frontier to the caller through Explore and Checker.
+package enum ExplorationOutcome: String, CaseIterable, Hashable, Sendable {
+    case running, exhausted, violation, reachability, evaluationFailure, stateLimit, noInitialStates
+
+    package static let _tlaSource: Swift.String = "enum ExplorationOutcome: String, CaseIterable, Hashable, Sendable {\n    case running, exhausted, violation, reachability, evaluationFailure, stateLimit, noInitialStates\n}"
+
+    private var _formalSetIndex: SwiftTLA._NativeMachineOperations.CaseIndex {
+        switch self {
+        case .running:
+            return 0
+        case .exhausted:
+            return 1
+        case .violation:
+            return 2
+        case .reachability:
+            return 3
+        case .evaluationFailure:
+            return 4
+        case .stateLimit:
+            return 5
+        case .noInitialStates:
+            return 6
+        }
+    }
+
+    public static func == (lhs: Self, rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
+        lhs._formalSetIndex == rhs._formalSetIndex
+    }
+
+    public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
+        hasher.combine(_formalSetIndex)
+    }
+
+    public static func equal(_ lhs: Self, _ rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
+        lhs._formalSetIndex == rhs._formalSetIndex
+    }
+
+    public static func hash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
+        hasher.combine(value._formalSetIndex)
+    }
+
+    private static let _formalHashInputs: [SwiftTLA._FormalHash.Input] =
+        SwiftTLA._FormalHash.inputs(of: [.running, .exhausted, .violation, .reachability, .evaluationFailure, .stateLimit, .noInitialStates] as [Self])
+
+    public static func _formalHash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
+        SwiftTLA._FormalHash.combine(Self._formalHashInputs[value._formalSetIndex], into: &hasher)
+    }
+
+    public static var defaultValue: Self {
+        .running
+    }
+
+    public static var finiteValues: [Self] {
+        [.running, .exhausted, .violation, .reachability, .evaluationFailure, .stateLimit, .noInitialStates]
     }
 }
 
@@ -896,10 +956,11 @@ extension GoalReport: SwiftTLA.TLALinked {
 
 extension Trace: SwiftTLA._GeneratedRecordValue {
     package static func _formallyEqual(_ lhs: Self, _ rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-    SwiftTLA._formalValuesEqual(lhs.`path`, rhs.`path`) && SwiftTLA._formalValuesEqual(lhs.`loop`, rhs.`loop`)
+    SwiftTLA._formalValuesEqual(lhs.`path`, rhs.`path`) && SwiftTLA._formalValuesEqual(lhs.`loop`, rhs.`loop`) && SwiftTLA._formalValuesEqual(lhs.`edges`, rhs.`edges`)
     }
     package static func _formalHash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
-        SwiftTLA._FormalHash.record(namesWord: 0x779aaa1bb7064054, into: &hasher)
+        SwiftTLA._FormalHash.record(namesWord: 0x53671a41b41bef6c, into: &hasher)
+    SwiftTLA._combineFormalHash(value.`edges`, into: &hasher)
     SwiftTLA._combineFormalHash(value.`loop`, into: &hasher)
     SwiftTLA._combineFormalHash(value.`path`, into: &hasher)
     }
@@ -910,7 +971,7 @@ extension Trace: SwiftTLA._GeneratedRecordValue {
         _formalHash(value, into: &hasher)
     }
     package static var _formalKind: SwiftTLA._FormalKind {
-        .record(namesWord: 0x779aaa1bb7064054)
+        .record(namesWord: 0x53671a41b41bef6c)
     }
     package static func _formalRecordFieldName(_ keyPath: PartialKeyPath<Self>) -> String? {
         if keyPath == \Self.`path` {
@@ -919,34 +980,40 @@ extension Trace: SwiftTLA._GeneratedRecordValue {
     if keyPath == \Self.`loop` {
         return "loop"
     }
+    if keyPath == \Self.`edges` {
+        return "edges"
+    }
         return nil
     }
     package static var defaultValue: Self {
-        Self(path: Self._formalRecordDefault(for: \Self.`path`), loop: Self._formalRecordDefault(for: \Self.`loop`))
+        Self(path: Self._formalRecordDefault(for: \Self.`path`), loop: Self._formalRecordDefault(for: \Self.`loop`), edges: Self._formalRecordDefault(for: \Self.`edges`))
     }
     package static var formalValueShape: SwiftTLA.FormalValueShape {
-        .record([.init(name: "path", shape: Self._formalRecordShape(for: \Self.`path`)), .init(name: "loop", shape: Self._formalRecordShape(for: \Self.`loop`))])
+        .record([.init(name: "path", shape: Self._formalRecordShape(for: \Self.`path`)), .init(name: "loop", shape: Self._formalRecordShape(for: \Self.`loop`)), .init(name: "edges", shape: Self._formalRecordShape(for: \Self.`edges`))])
     }
     package var tlaValue: SwiftTLA.TLAValue {
-        .record(SwiftTLA.TLARecord([.init("path", self.`path`.tlaValue), .init("loop", self.`loop`.tlaValue)]))
+        .record(SwiftTLA.TLARecord([.init("path", self.`path`.tlaValue), .init("loop", self.`loop`.tlaValue), .init("edges", self.`edges`.tlaValue)]))
     }
     package init?(formalValue: SwiftTLA.TLAValue) {
         guard case .record(let record) = formalValue,
-    record.fields.count == 2,
-    record.fields[0].name.utf8.elementsEqual("loop".utf8),
-    record.fields[1].name.utf8.elementsEqual("path".utf8),
+    record.fields.count == 3,
+    record.fields[0].name.utf8.elementsEqual("edges".utf8),
+    record.fields[1].name.utf8.elementsEqual("loop".utf8),
+    record.fields[2].name.utf8.elementsEqual("path".utf8),
     let raw0 = record.value(named: "path"), let value0 = Self._formalRecordValue(raw0, for: \Self.`path`),
-    let raw1 = record.value(named: "loop"), let value1 = Self._formalRecordValue(raw1, for: \Self.`loop`) else {
+    let raw1 = record.value(named: "loop"), let value1 = Self._formalRecordValue(raw1, for: \Self.`loop`),
+    let raw2 = record.value(named: "edges"), let value2 = Self._formalRecordValue(raw2, for: \Self.`edges`) else {
         return nil
     }
-        self.init(path: value0, loop: value1)
+        self.init(path: value0, loop: value1, edges: value2)
     }
     package static func == (lhs: Self, rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
-        lhs.`path` == rhs.`path` && lhs.`loop` == rhs.`loop`
+        lhs.`path` == rhs.`path` && lhs.`loop` == rhs.`loop` && lhs.`edges` == rhs.`edges`
     }
     package func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
         hasher.combine(`path`)
     hasher.combine(`loop`)
+    hasher.combine(`edges`)
     }
 }
 
@@ -1031,6 +1098,21 @@ extension Fairness: SwiftTLA.TLAValueType {
 extension Fairness: SwiftTLA.TLALinked {
     package static var tlaSwiftName: Swift.String {
         "Fairness"
+    }
+    package static var tlaLinkage: SwiftTLA.TLALinkage {
+        .source(_tlaSource)
+    }
+}
+
+extension ExplorationOutcome: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
+}
+
+extension ExplorationOutcome: SwiftTLA.TLAValueType {
+}
+
+extension ExplorationOutcome: SwiftTLA.TLALinked {
+    package static var tlaSwiftName: Swift.String {
+        "ExplorationOutcome"
     }
     package static var tlaLinkage: SwiftTLA.TLALinkage {
         .source(_tlaSource)

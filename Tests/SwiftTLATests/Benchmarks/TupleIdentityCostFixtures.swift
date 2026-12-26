@@ -66,7 +66,7 @@ struct TupleViewIdentityModel {
     @StateView var evaluated: Pair<Int, FormalDictionary<Int, Int>> { Pair(first: step + 1, second: ledger) }
 }
 
-/// The view omits `omitted`, so the four starts merge into two representatives.
+/// Both views omit `omitted`, so the four starts merge into two representatives.
 @TLAModel
 struct TupleViewAdmissionModel {
     private(set) var offsets: ZeroBasedSequence<Int> = [0: 7]
@@ -77,5 +77,6 @@ struct TupleViewAdmissionModel {
         try #when(true)
     }
 
+    @StateView var fields: Pair<ZeroBasedSequence<Int>, Int> { Pair(first: offsets, second: key) }
     @StateView var evaluated: Pair<ZeroBasedSequence<Int>, Int> { Pair(first: offsets, second: key + 1) }
 }

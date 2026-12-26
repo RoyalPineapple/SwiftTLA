@@ -46,7 +46,7 @@ struct TemporalCheck {
     }
 
     /// The graph is the check's view of the states, not the states themselves: a view or symmetry can hide a move
-    /// or a state that breaks a claim, so a claim found to hold says nothing, as in today's checker.
+    /// or a state that breaks a claim. A passing result on this graph is inconclusive.
     let projected: Bool
 
     @Owned private(set) var loops = FairLoopSearch()
@@ -69,10 +69,12 @@ struct TemporalCheck {
 
     /// The behavior that breaks the claim, while it is found: `leg`, the path so far, the loop so far, the group
     /// the loop stays in, the states the loop still has to reach (its own first state last), and for each of them
-    /// the move to take after it, zero for none.
+    /// the one-based graph edge to take after it, zero for none.
     private(set) var leg = Leg.toLoop
     private(set) var path: [Int] = []
     private(set) var loop: [Int] = []
+    /// The one-based graph edges of the path, followed by those of the loop, in run order.
+    private(set) var edges: [Int] = []
     private(set) var group: Set<Int> = []
     private(set) var stops: [Int] = []
     private(set) var moves: [Int] = []
@@ -186,12 +188,12 @@ struct TemporalCheck {
                 outputs.verdict(claim: ClaimID(number: number),
                                 status: reportable(current.settled != .none ? current.settled
                                                        : status(of: 0, rounds: current.parts.count)),
-                                trace: Trace(path: [], loop: []))
+                                trace: Trace(path: [], loop: [], edges: []))
                 nextClaim()
             } else if projected && needsLoop(culprit(0, rounds: current.parts.count)) {
                 // Under a view an edge's action is the first arrival's, so a loop judged fair may not be: only a
                 // path, which Replay confirms move by move, is evidence.
-                outputs.verdict(claim: ClaimID(number: number), status: .unavailable, trace: Trace(path: [], loop: []))
+                outputs.verdict(claim: ClaimID(number: number), status: .unavailable, trace: Trace(path: [], loop: [], edges: []))
                 nextClaim()
             } else {
                 trace(culprit(0, rounds: current.parts.count))
@@ -219,6 +221,7 @@ struct TemporalCheck {
         phase = .tracing
         path = []
         loop = []
+        edges = []
         group = []
         stops = []
         moves = []
@@ -229,13 +232,13 @@ struct TemporalCheck {
                        to: states(Set((1..<graph.count + 1).filter { state in
                            !holds(part, state) || !badMoves(part, from: state).isEmpty
                        })),
-                       within: everywhere())
+                       within: everywhere(), keeping: everyMove())
         } else {
             leg = .toLoop
             paths.find(graph: graph, from: states(setsOut(part)),
                        to: states(Self.lassoShape(current.parts[part].kind) == .none ? fairHomes : homes[part]),
                        within: states(Self.lassoShape(current.parts[part].kind) == .none
-                                          ? Set(1..<graph.count + 1) : approach(part)))
+                                          ? Set(1..<graph.count + 1) : approach(part)), keeping: everyMove())
         }
     }
 
@@ -248,34 +251,56 @@ struct TemporalCheck {
         case .path(let trace):
             if leg == .toLoop {
                 path = trace.path
+                edges = trace.edges
                 leg = .fromStart
                 paths.find(graph: graph, from: states(starts(of: culprit(0, rounds: current.parts.count),
                                                              rounds: current.parts.count)
                                                          .intersection(firstLeg(culprit(0, rounds: current.parts.count)))),
                            to: states(entries(culprit(0, rounds: current.parts.count), into: trace.path[0])),
-                           within: states(firstLeg(culprit(0, rounds: current.parts.count))))
+                           within: states(firstLeg(culprit(0, rounds: current.parts.count))), keeping: everyMove())
             } else if leg == .fromStart && path.isEmpty {
                 // A broken `always` outside any conditional: the path to the bad state, or over the bad move.
-                finishTrace(Trace(path: holds(culprit(0, rounds: current.parts.count), trace.path[trace.path.count - 1])
-                                      ? trace.path + [badMoves(culprit(0, rounds: current.parts.count),
-                                                               from: trace.path[trace.path.count - 1])[0]]
-                                      : trace.path,
-                                  loop: []))
+                let part = culprit(0, rounds: current.parts.count)
+                let last = trace.path[trace.path.count - 1]
+                if holds(part, last) {
+                    let move = badMoves(part, from: last)[0]
+                    finishTrace(Trace(path: trace.path + [graph.targets[move - 1]], loop: [], edges: trace.edges + [move]))
+                } else {
+                    finishTrace(trace)
+                }
             } else if leg == .fromStart {
-                path = (trace.path[trace.path.count - 1] == path[0] ? trace.path : trace.path + [path[0]])
-                    + Array(path.dropFirst())
+                // A conditional always may have to cross a bad move, even one back to the same state.
+                let part = culprit(0, rounds: current.parts.count)
+                let last = trace.path[trace.path.count - 1]
+                if current.parts[part].kind == .always && holds(part, path[0]) {
+                    let move = badMoves(part, from: last).filter { edge in graph.targets[edge - 1] == path[0] }[0]
+                    edges = trace.edges + [move] + edges
+                    path = trace.path + path
+                } else {
+                    edges = trace.edges + edges
+                    path = trace.path + Array(path.dropFirst())
+                }
                 leg = .around
                 planLoop(culprit(0, rounds: current.parts.count), home: path[path.count - 1])
             } else {
-                loop.append(contentsOf: Array(trace.path.dropFirst()) + (moves[0] == 0 ? [] : [moves[0]]))
+                loop.append(contentsOf: Array(trace.path.dropFirst()))
+                edges.append(contentsOf: trace.edges)
+                if moves[0] != 0 {
+                    loop.append(graph.targets[moves[0] - 1])
+                    edges.append(moves[0])
+                }
                 stops = Array(stops.dropFirst())
                 moves = Array(moves.dropFirst())
                 if stops.isEmpty {
-                    finishTrace(Trace(path: path, loop: loop.isEmpty ? [path[path.count - 1]] : loop))
+                    if loop.isEmpty {
+                        loop.append(path[path.count - 1])
+                        edges.append(0)
+                    }
+                    finishTrace(Trace(path: path, loop: loop, edges: edges))
                 } else {
-                    paths.find(graph: trimmed(loopKeep),
+                    paths.find(graph: graph,
                                from: states([loop.isEmpty ? path[path.count - 1] : loop[loop.count - 1]]),
-                               to: states([stops[0]]), within: states(group))
+                               to: states([stops[0]]), within: states(group), keeping: loopKeep)
                 }
             }
         }
@@ -313,8 +338,8 @@ struct TemporalCheck {
         let rests = (0..<promises.strong.count).filter { promise in !needsMove(promise) && needsRest(promise) }
             .map { promise in resting(promise) }
         stops = meet + kept.map { edge in source(of: edge) } + rests + [home]
-        moves = meet.map { _ in 0 } + kept.map { edge in graph.targets[edge] } + rests.map { _ in 0 } + [0]
-        paths.find(graph: trimmed(loopKeep), from: states([home]), to: states([stops[0]]), within: states(group))
+        moves = meet.map { _ in 0 } + kept.map { edge in edge + 1 } + rests.map { _ in 0 } + [0]
+        paths.find(graph: graph, from: states([home]), to: states([stops[0]]), within: states(group), keeping: loopKeep)
     }
 
     /// The judge found a loop the behavior search can't lay out: stops, and says so.
@@ -343,10 +368,10 @@ struct TemporalCheck {
             }[0], rounds: rounds - 1)
     }
 
-    /// The moves from `state` that break the `always` part, as the states they end in.
+    /// One-based graph edges that break the always part at this state.
     func badMoves(_ part: Int, from state: Int) -> [Int] {
         (graph.offsets[state - 1]..<graph.offsets[state]).filter { edge in !current.parts[part].steps[edge] }
-            .map { edge in graph.targets[edge] }
+            .map { edge in edge + 1 }
     }
 
     /// Where the behavior that breaks the part sets out for its loop. For a liveness part: a start, or a state where
@@ -375,7 +400,9 @@ struct TemporalCheck {
     /// for an `always` part whose condition holds there, the sources of the bad moves into it.
     func entries(_ part: Int, into state: Int) -> Set<Int> {
         Self.lassoShape(current.parts[part].kind) != .none || !holds(part, state) ? [state]
-            : Set((1..<graph.count + 1).filter { source in badMoves(part, from: source).contains(state) })
+            : Set((1..<graph.count + 1).filter { source in
+                badMoves(part, from: source).contains { move in graph.targets[move - 1] == state }
+            })
     }
 
     /// The state an edge leaves.
@@ -421,7 +448,7 @@ struct TemporalCheck {
         }
     }
 
-    // MARK: - The rules (they match TemporalPolicy's, which today's checker uses until the switch)
+    // MARK: - Temporal decision rules
 
     static func route(_ kind: TemporalKind, safetyPrefixes: Bool, fairnessAvailable: Bool) -> TemporalPlan {
         kind == TemporalKind.conjunction ? TemporalPlan.conjunction
@@ -485,14 +512,6 @@ struct TemporalCheck {
     func movesLeft(_ part: Int) -> [Bool] {
         current.parts[part].kind == .weakFairness || current.parts[part].kind == .strongFairness
             ? current.parts[part].steps.map { takes in !takes } : everyMove()
-    }
-
-    /// The graph with only the moves in `keep`.
-    func trimmed(_ keep: [Bool]) -> StateGraph {
-        StateGraph(count: graph.count,
-                   offsets: (0..<graph.count + 1).map { state in (0..<graph.offsets[state]).filter { edge in keep[edge] }.count },
-                   targets: (0..<graph.targets.count).filter { edge in keep[edge] }.map { edge in graph.targets[edge] },
-                   initial: graph.initial)
     }
 
     /// The graph with only the moves in `keep`, and a stutter move from every state to itself after them: a behavior

@@ -209,6 +209,17 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         let layout = self.layout
         for (box, member) in Spec.members.enumerated() {
             guard rest > layout.memberCounts[box] else {
+                // A step that touches an owned member has to see the entire holder. Its own box
+                // carries the process position but cannot execute the step on its own.
+                if box == 0, !Spec._wholeTurns.isEmpty {
+                    let index = rest - 1
+                    guard Spec._wholeTurns.indices.contains(index) else { throw SystemMachineError.memberMismatch }
+                    let action = Spec._wholeTurns[index].0
+                    let outcomes = try Spec.ownSteps(snapshot.members, snapshot.configuration) {
+                        try Spec.takeWholeTurn(index, on: &$0)
+                    }
+                    return try outcomes.flatMap { try sending($0, onto: snapshot.queues, as: action, checking: &context) }
+                }
                 return try member.inside(snapshot.members[box], rest).flatMap { inside in
                     try sending(SystemBoxStep(box: box, inside.step), onto: snapshot.queues, as: inside.action, checking: &context)
                 }
@@ -229,6 +240,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         let counts = layout.memberCounts
         for (box, member) in Spec.members.enumerated() {
             guard rest > counts[box] else {
+                if box == 0, !Spec._wholeTurns.isEmpty { return nil }
                 guard !member.isCopies, !(snapshot.members[box].base is any ScheduledSystem) else { return nil }
                 return try member.takeInPlace(&snapshot.members[box], rest)
             }
@@ -432,6 +444,7 @@ struct SystemStepLayout: Sendable {
 }
 
 protocol ScheduledSystem {
+    func projection(of snapshot: SystemSnapshot, layout: SystemProjection) throws -> TLAStateProjection
     var layout: SystemStepLayout { get }
     /// Whether the system's wires and step numbering are the same in every state.
     static var hasFixedShape: Bool { get }

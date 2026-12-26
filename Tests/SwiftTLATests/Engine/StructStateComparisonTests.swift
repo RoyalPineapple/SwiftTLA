@@ -18,7 +18,7 @@ struct StructStateComparisonTests {
         try measure("GroupJudge", judge, inputs: Set<Int>.all(subsetsOf: 1..<4).map { .judge(group: $0) },
                     expect: (1, 8))
         let driver = try ExplorationControlSelfCheck.Machine.makeMachine(configuration: .init(budget: 3))
-        try row("ExplorationControlSelfCheck", driver, expect: (265, 382),
+        try row("ExplorationControlSelfCheck", driver, expect: (264, 381),
                 model: { try $0._systemModel() }, successors: { try $0.successors() }, key: { AnyHashable($0.snapshot) })
     }
 
@@ -48,7 +48,7 @@ struct StructStateComparisonTests {
     ) throws {
         let ordered = inputs.sorted { "\($0)" < "\($1)" }
         let composition = try #require(LinkedComposition(composing: model, inputs: ordered))
-        let explored = composition.explore(maximumStates: expect.states)
+        let explored = try composition.explore(maximumStates: expect.states)
         try #require(explored.states.count <= expect.states, "\(name) composer exceeded \(expect.states) states")
         let exports = explored.states.map { "\(composition.formal($0))" }.sorted().joined(separator: "\n")
         var hash: UInt64 = 0xcbf2_9ce4_8422_2325

@@ -10,14 +10,15 @@ extension ComposedCheck where Side == CompositionSide {
         try self.init(CompositionSide(composition, checkDeadlock: true), budget: budget)
     }
 
-    /// The run's graph, observed as the shape tests observe TLC's (`ShapeGraph`): each stored state's moves, to the
-    /// states the Checker stored.
-    func graph() throws -> ShapeGraph {
-        let edges = try stored.indices.flatMap { from in
-            try side.moves(from: stored[from]).compactMap { move in keys[move.to].map { (from, $0 - 1) } }
+    /// Project the rows the Checker retained, including moves to previously seen states.
+    func graph() -> ShapeGraph {
+        let edges = stored.indices.flatMap { source in
+            (exploredGraph.offsets[source]..<exploredGraph.offsets[source + 1]).map { edge in
+                (source, exploredGraph.targets[edge] - 1)
+            }
         }
         return ShapeGraph(states: stored.map { ShapeGraph.observe(composed: side.composition.formal($0)) },
-                          starts: Set(parents.indices.filter { parents[$0] == 0 }), edges: edges)
+                          starts: Set(exploredGraph.initial.map { $0 - 1 }), edges: edges)
     }
 }
 
@@ -99,20 +100,20 @@ struct AuthorModelCheckTests {
         .init("WL_L1_POS", { WL_L1_POS() }, inputs: [.ring]),
     ]
 
-    @Test("The Checker's graph is the composer's, today's #check's and TLC's", arguments: shapes)
+    @Test("The composer, the system machine and TLC agree on the graph", arguments: shapes)
     func sameGraph(_ shape: AuthorModelShape) throws {
         let composition = try #require(shape.composition(), "\(shape.name): a member the composer can't read")
         let run = try AuthorModelRun(composition, budget: 100_000)
-        let found = try run.graph()
-        let explored = composition.explore()
+        let found = run.graph()
+        let explored = try composition.explore()
         let compiled = try #require(compiledShapes.first { $0.name == shape.name })
-        let today = try compiled.graph(compiled.copies)
+        let generated = try compiled.graph(compiled.copies)
         let tlc = try ShapeGraph(held: #require(try ShapeFiles.golden(shape.name)))
         let line = """
             \(shape.name): verdict \(run.verdict ?? "none"); temporal \(run.temporal); \
             fairness \(run.side.conditions.map(\.name)); Checker \(found.states.count) states \
             \(found.edgeCount) edges; composer \(explored.states.count) states \(Set(explored.edges.map { "\($0.from)>\($0.to)" }).count) edges; \
-            today \(today.states.count) states \(today.edgeCount) edges; \
+            generated \(generated.states.count) states \(generated.edgeCount) edges; \
             TLC \(tlc.states.count) states \(tlc.edgeCount) edges
             """
         // Every shape settles under the fairness the export promises.
@@ -122,7 +123,24 @@ struct AuthorModelCheckTests {
         #expect(run.findings?.lead == 0 && run.findings?.leadStop == 0, "\(line)")
         #expect(found.states.count == explored.states.count, "\(line)")
         #expect(found.isIsomorphic(to: tlc), "\(line)")
-        #expect(found.isIsomorphic(to: today), "\(line)")
+        #expect(found.isIsomorphic(to: generated), "\(line)")
+    }
+
+    @Test("Fairness uses the moves already observed during exploration")
+    func expandOnce() throws {
+        let shape = try #require(Self.shapes.first { $0.name == "T_L1_NLN" })
+        var composition = try #require(shape.composition())
+        let fairness = try #require(composition.members[0].fairnessOf)
+        var expansions = 0
+        composition.members[0].fairnessOf = { step, member in
+            if case .whole = step { expansions += 1 }
+            return fairness(step, member)
+        }
+        let run = try AuthorModelRun(composition, budget: 100)
+        #expect(run.temporal["T_L1_NLN.settles"] == .satisfied)
+        #expect(run.stored.count > 1)
+        #expect(run.graph().states.count == run.stored.count)
+        #expect(expansions == run.stored.count)
     }
 
     @Test("Each claim is named by where its model sits, and every @Reachable is reached", arguments: shapes)
@@ -155,17 +173,17 @@ struct AuthorModelCheckTests {
               claim: "m.neverRung") { T_O1_MemberClaim_Broken() },
     ]
 
-    @Test("A broken invariant breaks in the Checker as it breaks in today's #check", arguments: twins)
+    @Test("The composer and the system machine agree on the invariant trace length", arguments: twins)
     func brokenTwin(_ twin: BrokenTwin) throws {
         let composition = try #require(twin.composition(), "\(twin.name): a member the composer can't read")
         let run = try AuthorModelRun(composition, budget: 100_000)
-        let today = try twin.todaysTrace()
+        let count = try twin.systemTrace()
         let line = "\(twin.name): Checker \(run.verdict ?? "none"), broken \(run.violated), " +
-            "trace \(run.trace.count); today trace \(today)"
+            "trace \(run.trace.count); system trace \(count)"
         guard run.verdict == "broken" else { Issue.record("\(line)"); return }
         #expect(run.violated == ["\(twin.name).\(twin.claim)"], "\(line)")
         // Both traces end at the arrival that broke the claim.
-        #expect(run.trace.count == today, "\(line)")
+        #expect(run.trace.count == count, "\(line)")
     }
 
     /// Owned shapes whose member's process is `@Unfair` (UnfairMemberFixtures): a single member, a member two levels
@@ -179,26 +197,25 @@ struct AuthorModelCheckTests {
               shape: .init(T_OC_PNN_Unfair._SwiftTLASystem.self, "T_OC_PNN_Unfair", copies: ["ms": 2])),
     ]
 
-    @Test("A member's unfair process breaks settles in the Checker as in today's #check and TLC", arguments: unfairTwins)
+    @Test("The composer, the system machine and TLC agree when an unfair process violates settles", arguments: unfairTwins)
     func unfairMember(_ twin: UnfairTwin) throws {
         let composition = try #require(twin.shape.composition(), "\(twin.shape.name): a member the composer can't read")
         let run = try AuthorModelRun(composition, budget: 100_000)
         let line = "\(twin.shape.name): Checker \(run.verdict ?? "none"), temporal \(run.temporal)"
         #expect(run.temporal["\(twin.shape.name).settles"] == .violated, "\(line)")
-        let today = try twin.today()
-        #expect(today.contains("settles violated"), "\(line); today: \(today)")
+        let systemReport = try twin.systemReport()
+        #expect(systemReport.contains("settles violated"), "\(line); system: \(systemReport)")
     }
 }
 
-/// A shape's broken twin (AuthorModelCheckFixtures), checked by the composed Checker and by today's search over the
-/// system machine.
+/// A shape's broken twin (AuthorModelCheckFixtures), checked using the composer and the system machine.
 struct BrokenTwin: Sendable, CustomTestStringConvertible {
     let name: String
     /// The claim that breaks, as the holder names it.
     let claim: String
     let composition: @Sendable () -> LinkedComposition?
-    /// The length of today's counterexample, in states.
-    let todaysTrace: @Sendable () throws -> Int
+    /// The length of the system machine's counterexample, in states.
+    let systemTrace: @Sendable () throws -> Int
     var testDescription: String { name }
 
     init<Top: _LinkedComposable, Spec: SystemSpecification>(
@@ -209,7 +226,7 @@ struct BrokenTwin: Sendable, CustomTestStringConvertible {
         self.name = name
         self.claim = claim
         composition = { LinkedComposition(composing: top(), inputs: inputs.map(Top._linkedInput)) }
-        todaysTrace = {
+        systemTrace = {
             typealias System = SystemMachine<Spec>
             let report = try CheckRequest<System>(name, checking: Set(System.Property.allCases), deadlock: nil,
                 starts: { _ in .init(states: try System.initialMachines(copies: [:]), failures: []) })
@@ -220,18 +237,17 @@ struct BrokenTwin: Sendable, CustomTestStringConvertible {
     }
 }
 
-/// An owned shape whose member's process is unfair, checked by the composed Checker and by today's search over the
-/// system machine.
+/// An owned shape whose member's process is unfair, checked using the composer and the system machine.
 struct UnfairTwin: Sendable, CustomTestStringConvertible {
     let shape: AuthorModelShape
-    /// Today's search's verdict on each claim.
-    let today: @Sendable () throws -> String
+    /// The system machine's verdict on each claim.
+    let systemReport: @Sendable () throws -> String
     var testDescription: String { shape.name }
 
     init<Spec: SystemSpecification>(_: Spec.Type, _ name: String, copies: [String: Int] = [:], shape: AuthorModelShape)
     where Spec.Configuration == EmptyModelConfiguration, Spec.Property: CaseIterable {
         self.shape = shape
-        today = {
+        systemReport = {
             typealias System = SystemMachine<Spec>
             let report = try CheckRequest<System>(name, checking: Set(System.Property.allCases), deadlock: nil,
                 starts: { _ in .init(states: try System.initialMachines(copies: copies), failures: []) })

@@ -26,10 +26,20 @@ struct ExplorationControlModelTests {
         let states = try graph.transitions.keys.map { snapshot in
             try snapshot.members[index].machine(as: Control.Machine.self).state
         }
-        #expect(Set(states.map(\.outcome)) == Set(Control.Outcome.allCases))
+        #expect(Set(states.map(\.outcome)) == Set(SwiftTLAEngineModels.ExplorationOutcome.allCases))
         #expect(states.contains { $0.violationHeld && $0.visiting } == (budget > 1))
         #expect(states.contains { $0.violationHeld && $0.outcome == .violation } == (budget > 1))
         print("ExplorationControl: budget \(budget), \(graph.transitions.count) states")
+    }
+
+    @Test("An initial evaluation failure cannot be discarded by reporting no starts")
+    func rejectsMissingStartsAfterFailure() throws {
+        let configuration = Control.Configuration(budget: 1)
+        var machine = try Control.Machine.makeMachine(configuration: configuration)
+        try machine.step(.recordEvaluationFailure)
+        // The member accepts holder calls unconditionally. Its invariant catches the invalid call.
+        try machine.step(.noInitialStates)
+        #expect(try machine.violatedInvariants(atLevel: 1) == [.initialAbsenceHasNoAdmissions])
     }
 
     @Test("termination rejects a stalled expansion even when deadlock checking is disabled")

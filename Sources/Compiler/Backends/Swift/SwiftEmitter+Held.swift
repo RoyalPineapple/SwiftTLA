@@ -151,7 +151,7 @@ extension SwiftEmitter {
         let slowApply = "_heldStep(&_model) { try $0._systemSteps(for: _input) }"
         let direct = inPlaceInputs()
         // Checked before the step's closure: read there, the captured `_model` is copied whole.
-        let admitsDirect = "guard _admits(_input, on: _model) || SwiftTLA._BeyondCheckedSizes.admitted else { return false }\n"
+        let admitsDirect = "guard _admits(_input, on: _model) else { return false }\n"
         let apply = !model.api.actions.isEmpty ? admits + (direct.isEmpty ? "return " + slowApply : admitsDirect + """
             let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
                 \(direct.joined(separator: "\n"))

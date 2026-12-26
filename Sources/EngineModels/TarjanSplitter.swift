@@ -174,8 +174,9 @@ struct TarjanSplitter {
         (0..<path.count).allSatisfy { at in at == 0 || index[path[at - 1] - 1] < index[path[at] - 1] }
     }
 
-    /// When the splitter is waiting for a request, its last answer covers the last request.
+    /// When the splitter is waiting for a request, its last answer covers the last request, each state once.
     @Invariant var answerCoversTheRequest: Bool {
-        asked || Set((1..<nodeCount + 1).filter { state in groups.contains { group in group.contains(state) } }) == nodes
+        asked || (Set((1..<nodeCount + 1).filter { state in groups.contains { group in group.contains(state) } }) == nodes
+            && groups.reduce(0) { total, group in total + group.count } == nodes.count)
     }
 }

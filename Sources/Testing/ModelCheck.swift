@@ -26,7 +26,8 @@ import Testing
 ///   are left out: they are not evaluated at all, and the report lists them. Without `claims:`, every claim is checked.
 /// - `failing:` names the claims you expect to fail: an invariant or `@Temporal` claim that is violated, a `@Reachable`
 ///   claim that is not reached. They are checked too. The report says what happened as always; `#check` records an
-///   issue only when a claim it was not told about fails, or a claim in `failing:` does not.
+///   issue when a claim it was not told about fails or is left undecided, or a claim in `failing:` does not fail. The
+///   search stops at the first failure, so the other claims of such a check are often undecided: check them on their own.
 /// - `fairness:` names a `@Fairness` group, which the search assumes instead of the model's own fairness.
 /// - `maximumStates:` is the state limit, one million when left out. The report names it.
 ///
@@ -82,6 +83,19 @@ public macro check<Model: SystemMemberModel, Spec: SystemSpecification>(
     claims: (Model) -> Any..., failing: (Model) -> Any..., maximumStates: Int = defaultCheckStateLimit
 ) -> CheckReport = #externalMacro(module: "SwiftTLAModelPluginMacro", type: "CheckMacro")
     where Model.Machine == SystemMachine<Spec>
+
+/// Checks an assumption-only model: one with settings and `@Assumption` properties but no state or steps. The check
+/// runs the author's own getters, in declaration order, with the configuration given, as the app's Swift would run
+/// them. An assumption that is false fails the check; a Swift trap in one, such as a range whose lower bound is above
+/// its upper bound, is a crash in that assumption. Without a configuration the model has none.
+@discardableResult @freestanding(expression)
+public macro check<Model: AssumptionModel>(_ model: Model.Type) -> CheckReport =
+    #externalMacro(module: "SwiftTLAModelPluginMacro", type: "AssumptionCheckMacro")
+
+/// Checks an assumption-only model with one configuration. See `#check(_:)` for an assumption-only model.
+@discardableResult @freestanding(expression)
+public macro check<Model: AssumptionModel>(_ model: Model.Type, configuration: Model.Configuration) -> CheckReport =
+    #externalMacro(module: "SwiftTLAModelPluginMacro", type: "AssumptionCheckMacro")
 
 /// Hands the report on. `#check` wraps its expansion in this call, so a test that only wants the check to pass can
 /// write `try await #check(Model.self)` without using the report.

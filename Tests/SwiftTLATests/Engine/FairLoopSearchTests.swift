@@ -2,8 +2,6 @@
 @testable import SwiftTLAEngineModels
 import Testing
 
-/// The fair-group search composed from a splitter and a judge, against what the checker's hand-written
-/// `fairComponents` loop returns today on the same numbered graph.
 private struct GroupProblem: CustomStringConvertible {
     /// `edges[s - 1]` lists state `s`'s edges: target and, per promise, whether the edge takes it.
     let edges: [[(target: Int, takes: [Bool])]]
@@ -19,8 +17,8 @@ private struct GroupProblem: CustomStringConvertible {
         "edges \(edges.map { $0.map { "\($0.target)/\($0.takes)" } }) strong \(strong) enabled \(enabled)"
     }
 
-    var configuration: SwiftTLAEngineModels.FairGroupSearch.Configuration {
-        .init(nodeCount: nodeCount, offsets: offsets, targets: targets, conditionCount: strong.count, strong: strong,
+    var configuration: FairLoopSearchSelfCheck.Configuration {
+        .init(offsets: offsets, targets: targets, strong: strong,
               takes: takes, enabled: flatEnabled)
     }
 
@@ -37,8 +35,8 @@ private struct GroupProblem: CustomStringConvertible {
     }
 }
 
-/// Today's driver, copied from `LivenessChecker.fairComponents` with states as numbers 1...n in state order.
-private func todayFairComponents(_ problem: GroupProblem) throws -> (fair: [Set<Int>], rejected: [Set<Int>]) {
+/// Use a separate SCC implementation and read each promise directly from the labelled input edges.
+private func referenceGroups(_ problem: GroupProblem) throws -> (fair: [Set<Int>], rejected: [Set<Int>]) {
     func components(in allowed: Set<Int>) throws -> [Set<Int>] {
         let ordered = allowed.sorted()
         var nodes: [Int: NodeID] = [:]
@@ -50,85 +48,74 @@ private func todayFairComponents(_ problem: GroupProblem) throws -> (fair: [Set<
         let partition = try builder.graph().stronglyConnectedComponents()
         return (0..<partition.count).map { number in Set(partition.members(of: number).map { ordered[$0.index] }) }
     }
-    func verdict(on component: Set<Int>) throws -> (SwiftTLA.ComponentPruning.Verdict, Set<Int>) {
-        let ordered = component.sorted()
-        var nodes: [Int: Int] = [:]
-        for (position, state) in ordered.enumerated() { nodes[state] = position + 1 }
-        let lists = ordered.map { state in problem.edges[state - 1].filter { component.contains($0.target) } }
-        let listed = Array(lists.joined())
-        let result = try SwiftTLA.FairComponentVerdict.run(.init(
-            nodeCount: ordered.count, offsets: lists.reduce(into: [0]) { $0.append($0[$0.count - 1] + $1.count) },
-            targets: listed.map { nodes[$0.target] ?? 0 }, conditionCount: problem.strong.count, strong: problem.strong,
-            takes: Array(listed.map(\.takes).joined()), enabled: Array(ordered.map { problem.enabled[$0 - 1] }.joined())))
-        switch result.verdict {
-        case .fair: return (.fair, [])
-        case .unfair: return (.unfair, [])
-        case .reducible: return (.reducible, Set(result.remaining.map { ordered[$0 - 1] }))
-        case .undecided: preconditionFailure("undecided")
-        }
-    }
     var fair: [Set<Int>] = []
     var rejected: [Set<Int>] = []
-    var pending = Set(1...problem.nodeCount)
-    var frames: [[Set<Int>]] = []
-    var engine = try SwiftTLA.ComponentPruning.Machine.makeMachine(configuration: .init(nodeCount: problem.nodeCount))
-    while engine.state.phase != .done {
-        switch engine.state.phase {
-        case .partition:
-            let found = try components(in: pending)
-            let depth = engine.state.pending.count
-            try engine.step(.partitioned(count: found.count))
-            if engine.state.pending.count > depth { frames.append(found) }
-        case .advance:
-            try engine.step(.advance)
-            if frames.count > engine.state.pending.count { frames.removeLast() }
-        case .component:
-            let depth = engine.state.pending.count - 1
-            let component = frames[depth][engine.state.position[depth]]
-            let (decision, remaining) = try verdict(on: component)
-            pending = remaining
-            try engine.step(.classify(size: component.count, verdict: decision, remaining: pending.count))
-            if engine.state.accepted { fair.append(component) } else { rejected.append(component) }
-        case .done: break
+    func inspect(_ nodes: Set<Int>) throws {
+        for group in try components(in: nodes) {
+            var weakFailure = false
+            var retry: Set<Int>?
+            for promise in problem.strong.indices {
+                let taken = group.contains { source in
+                    problem.edges[source - 1].contains { group.contains($0.target) && $0.takes[promise] }
+                }
+                if taken { continue }
+                let disabled = group.filter { !problem.enabled[$0 - 1][promise] }
+                if problem.strong[promise] && disabled.count < group.count {
+                    retry = disabled
+                    break
+                }
+                if disabled.isEmpty { weakFailure = true }
+            }
+            if let retry {
+                rejected.append(group)
+                if !retry.isEmpty { try inspect(retry) }
+            } else if weakFailure {
+                rejected.append(group)
+            } else {
+                fair.append(group)
+            }
         }
     }
+    try inspect(Set(1...problem.nodeCount))
     return (fair, rejected)
 }
 
-/// The composed search, run as an app would: ask once, then keep its promise to call `judgeNext`.
+/// A run judges at most n final groups and fewer than n strict reductions before answering.
 private func composedFairGroups(_ problem: GroupProblem) throws -> (fair: [Set<Int>], rejected: [Set<Int>], steps: Int) {
-    var machine = try SwiftTLAEngineModels.FairGroupSearch.Machine.makeMachine(configuration: problem.configuration)
-    try machine.send(.findFairGroups)
+    var machine = try FairLoopSearchSelfCheck.Machine.makeMachine(configuration: problem.configuration)
+    try machine.send(.begin)
     var steps = 1
-    while try machine._liveState.phase != .done {
-        try machine.send(.judgeNext)
+    while try !machine._liveState.answered {
+        try #require(steps <= 2 * problem.nodeCount + 1, "\(problem)")
+        try machine.send(.advance)
         steps += 1
     }
-    let done = try machine._liveState
+    let done = try machine._liveState.loops
     return (done.fair, done.rejected, steps)
 }
 
-private func configuration<Configuration>(
-    _ problem: GroupProblem,
-    _ make: (Int, [Int], [Int], Int, [Bool], [Bool], [Bool]) -> Configuration
-) -> Configuration {
-    make(problem.nodeCount, problem.offsets, problem.targets, problem.strong.count, problem.strong, problem.takes,
-         problem.flatEnabled)
-}
+struct FairLoopSearchTests {
+    @Test("The strict reduction is judged before the next sibling")
+    func retriesBeforeSiblings() throws {
+        let problem = GroupProblem(edges: [[(2, [false])], [(1, [false])], []],
+            strong: [true], enabled: [[false], [true], [false]])
+        let answer = try composedFairGroups(problem)
+        #expect(answer.rejected == [[1, 2]])
+        #expect(answer.fair == [[1], [3]])
+    }
 
-struct FairGroupSearchTests {
-    @Test("The composed search returns today's fair and rejected groups, in the same order")
-    func matchesTodaysDriver() throws {
+    @Test("The composed search returns the reference fair and rejected groups, in the same order")
+    func matchesIndependentSearch() throws {
         var generator = SeededGenerator(state: 0xFA1_6E0)
         var withRejected = 0
         var longest = 0
         for _ in 0..<1_500 {
             let problem = GroupProblem.random(using: &generator)
-            let today = try todayFairComponents(problem)
+            let expected = try referenceGroups(problem)
             let composed = try composedFairGroups(problem)
-            #expect(composed.fair == today.fair, "\(problem)")
-            #expect(composed.rejected == today.rejected, "\(problem)")
-            if !today.rejected.isEmpty { withRejected += 1 }
+            #expect(composed.fair == expected.fair, "\(problem)")
+            #expect(composed.rejected == expected.rejected, "\(problem)")
+            if !expected.rejected.isEmpty { withRejected += 1 }
             longest = max(longest, composed.steps)
         }
         print("fair groups: 1500 graphs compared; \(withRejected) with rejected groups; longest run \(longest) steps")
@@ -137,12 +124,20 @@ struct FairGroupSearchTests {
 
     @Test("Every member turn taken in place gives the state and requests that the checked step gives")
     func inPlaceTurnsMatchTheirCopies() throws {
+        typealias Search = SwiftTLAEngineModels.FairLoopSearch.Machine
         var generator = SeededGenerator(state: 0x1A_57)
         var inPlace = 0
         for _ in 0..<80 {
             let problem = GroupProblem.random(using: &generator, maximumNodes: 6)
-            var machine = try SwiftTLAEngineModels.FairGroupSearch.Machine.makeMachine(configuration: problem.configuration)
-            var input: SwiftTLAEngineModels.FairGroupSearch.Machine.Action? = .findFairGroups
+            // Run the search as the outer system. In-place scheduling can take a direct member's turn.
+            // Inside FairLoopSearchSelfCheck the splitter is nested and its system turn runs on a copy.
+            var machine = try Search.makeMachine()
+            let all = SwiftTLAEngineModels.StateSet(members: Array(repeating: true, count: problem.nodeCount))
+            var input: Search.Action? = .search(
+                graph: .init(count: problem.nodeCount, offsets: problem.offsets, targets: problem.targets, initial: []),
+                fairness: .init(strong: problem.strong, takes: problem.takes, enabled: problem.flatEnabled),
+                within: all, meeting: all)
+            let before = inPlace
             while let action = input {
                 machine = try #require(machine._liveInputOutcomes(action).first).machine
                 // Every state of the run: each inside step on a copy, and the same step in place on another copy.
@@ -168,16 +163,18 @@ struct FairGroupSearchTests {
                         .compactMap({ try machine._liveInsideOutcomes($0).first }).first else { break }
                     machine = next.machine
                 }
-                input = try machine._liveState.phase == .done ? nil : .judgeNext
+                input = try machine._liveState.searching ? .judgeNext : nil
             }
+            // The first split takes the request, tries every vertex and the end marker, reads every edge,
+            // and completes a walk step for every vertex. Further reductions can only add work.
+            #expect(inPlace - before >= 2 + 2 * problem.nodeCount + problem.targets.count, "\(problem)")
         }
-        // The splitter's walk and the judge's turns run in place; a run that never took one would prove nothing.
         #expect(inPlace > 1_000)
     }
 
     @Test("A send run on the author's struct takes the steps the checked machine takes")
     func directRunMatchesTheCheckedSteps() throws {
-        typealias Machine = SwiftTLAEngineModels.FairGroupSearch.Machine
+        typealias Machine = FairLoopSearchSelfCheck.Machine
         typealias Delivery = (outputs: [Machine.Output], snapshot: SystemSnapshot)
         /// Runs `action` and the inside steps after it, and lists each step's outputs with the machine after it.
         func run(_ machine: inout Machine, _ action: Machine.Action, holding held: Set<Int>) throws -> (Int, [Delivery]) {
@@ -196,7 +193,7 @@ struct FairGroupSearchTests {
             // Holding a step no member has keeps the run on the system machine, which copies or takes in place
             // exactly what the checker explores.
             var checked = authored
-            var input: Machine.Action? = .findFairGroups
+            var input: Machine.Action? = .begin
             while let action = input {
                 var probe = authored
                 var ignored = 0
@@ -209,23 +206,23 @@ struct FairGroupSearchTests {
                 #expect(ran.1.elementsEqual(expected.1) { $0.outputs == $1.outputs && $0.snapshot == $1.snapshot },
                         "\(problem)")
                 #expect(authored.snapshot == checked.snapshot, "\(problem)")
-                input = try authored._liveState.phase == .done ? nil : .judgeNext
+                input = try authored._liveState.answered ? nil : .advance
             }
         }
         // Every input of the search runs on the struct; a run that never did would prove nothing.
         #expect(direct > 600)
     }
 
-    @Test("A search over 60 states finishes and returns today's groups")
+    @Test("A search over 60 states finishes and returns the reference groups")
     func runsOnALargerGraph() throws {
         // Each member call once listed every subset of the states, as candidate inputs and to test a sent group, so
         // 60 states never finished.
         var generator = SeededGenerator(state: 0x60)
         let problem = GroupProblem.random(using: &generator, maximumNodes: 60, minimumNodes: 60)
-        let today = try todayFairComponents(problem)
+        let expected = try referenceGroups(problem)
         let composed = try composedFairGroups(problem)
-        #expect(composed.fair == today.fair)
-        #expect(composed.rejected == today.rejected)
+        #expect(composed.fair == expected.fair)
+        #expect(composed.rejected == expected.rejected)
     }
 
     @Test("Every claim holds on small graphs, and the search always finishes", arguments: [
@@ -239,34 +236,28 @@ struct FairGroupSearchTests {
                      enabled: [[true, false], [false, true], [true, true]]),
     ])
     fileprivate func checksClaims(_ problem: GroupProblem) throws {
-        typealias Search = SwiftTLAEngineModels.FairGroupSearch.Machine
+        typealias Search = FairLoopSearchSelfCheck.Machine
         let report = try Search.makeMachine(configuration: problem.configuration).checkReport(
             properties: Set(Search.Property.allCases), checkDeadlock: false, maximumStates: 50_000)
         guard case .exhausted(let reached) = report.outcome else { Issue.record("\(report)"); return }
-        #expect(reached.temporalResults[.finishes]?.status == .satisfied)
+        #expect(reached.temporalResults[.receivesAnswer]?.status == .satisfied)
         print("fair groups: \(problem) -> \(reached.stateCount) states")
     }
 
-    @Test("A planted bug: a judge that retries with the whole group breaks retriesShrink")
+    @Test("Giving the judge the whole rejected group again violates the production retry claim")
     func catchesRetryWithTheWholeGroup() throws {
-        typealias Search = MutantFairGroupSearch.Machine
-        let problem = GroupProblem(edges: [[(2, [false])], [(1, [false])]], strong: [true], enabled: [[false], [true]])
-        let report = try Search.makeMachine(configuration: configuration(problem, Search.Configuration.init)).checkReport(
-            properties: Set(Search.Property.allCases), checkDeadlock: false, maximumStates: 5_000)
-        guard case .counterexample(let found) = report.outcome else { Issue.record("not caught: \(report)"); return }
-        #expect(found.violations.contains(.invariant(.retriesShrink)))
+        let rejected: Set<Int> = [1, 2]
+        let forged = SwiftTLAEngineModels.FairLoopSearch(_swiftTLALoading: .init(retry: rejected, rejected: [rejected]))
+        #expect(!forged.retriesShrink)
     }
 
-    @Test("A planted bug: without the promise to call judgeNext, finishes fails")
+    @Test("If the caller may stutter forever instead of asking the next question, an answer is no longer guaranteed")
     func finishesNeedsThePromise() throws {
-        typealias Search = UnpromisedFairGroupSearch.Machine
+        typealias Search = FairLoopSearchSelfCheck.Machine
         let problem = GroupProblem(edges: [[(2, [false])], [(1, [false])]], strong: [true], enabled: [[false], [true]])
-        let report = try Search.makeMachine(configuration: configuration(problem, Search.Configuration.init)).checkReport(
-            properties: Set(Search.Property.allCases), checkDeadlock: false, maximumStates: 5_000)
-        switch report.outcome {
-        case .exhausted(let reached): #expect(reached.temporalResults[.finishes]?.status != .satisfied, "\(report)")
-        case .counterexample: Issue.record("an invariant failed, not finishes: \(report)")
-        case .incomplete: Issue.record("incomplete: \(report)")
-        }
+        let report = try CheckRequest<Search>("noPromise", configuration: problem.configuration,
+            checking: [.receivesAnswer], deadlock: nil, behavior: .initialAndNext).checkReport(maximumStates: 5_000)
+        guard case .exhausted(let reached) = report.outcome else { Issue.record("\(report)"); return }
+        #expect(reached.temporalResults[.receivesAnswer]?.status == .violated, "\(report)")
     }
 }

@@ -81,7 +81,7 @@ enum ComposedTop {
         // The composer tries every input in every state it reaches, so `inputs` must be every action of the top with
         // every argument in its domain: the catalog gives each action with each id of the pool. A missing one shows as
         // a label TLC has and the composer lacks.
-        let explored = composition.explore()
+        let explored = try composition.explore()
         return .success(ComposedGraph(records: explored.states.map(composition.formal), starts: Set(explored.starts),
                                       edges: explored.edges.map { ($0.from, $0.step, $0.to) }))
     }

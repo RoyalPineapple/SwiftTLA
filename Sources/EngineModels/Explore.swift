@@ -5,7 +5,8 @@ import SwiftTLAMacros
 ///
 /// Out loud: ask for the initial states and review each one as it arrives. Then take the states in the order they
 /// were found. For each one, ask for its successors and review each of them. A new state is admitted and waits its
-/// turn; every kept move is written into the graph. Exploring goes on past what it finds, so that every claim is
+/// turn. A graph check keeps the moves for replay and temporal judgment. A streaming check keeps only the frontier
+/// counts and findings and can end at the first violation or goal. A full check goes on so that every claim is
 /// decided: the first arrival to break each invariant, and the first state the model stops in. It ends when every
 /// admitted state has been expanded, or at the full budget.
 ///
@@ -22,6 +23,10 @@ struct Explore {
         /// Questions for the outer edge.
         case initialStates
         case expand(state: StateID)
+        /// A shorter deadlock could still replace a violation. Only ask whether this source stops.
+        case probeStop(state: StateID)
+        /// A decisive result or the end of event-only validation. No graph is sent.
+        case finished(outcome: ExplorationOutcome)
         case checkConstraint, lookUpIdentity, probeTemporal, reachability, invariants, temporal
         /// What happened to the arrival. A new state takes the next number.
         case admitted(state: StateID)
@@ -47,6 +52,9 @@ struct Explore {
     let usesView: Bool
     let frozenFields: Int
     let shorterStops: Bool
+    let stopOnViolation: Bool
+    let stopOnReachability: Bool
+    let retainGraph: Bool
 
     @Owned private(set) var exploration: ExplorationControl
     @Owned private(set) var arrival: ArrivalReview
@@ -66,6 +74,8 @@ struct Explore {
     private(set) var unfrozenMove = false
     /// The source being expanded has had an arrival.
     private(set) var moved = false
+    /// A failed evaluation prevents a source with no successful move from proving deadlock.
+    private(set) var sourceFailed = false
     /// What was found so far, as `Findings` says. `window`: the last source of the first finding's level, while a
     /// stop there could lead instead of it; zero otherwise. `stopLeads`: the first stop came before any finding.
     private(set) var sources: [Int] = []
@@ -75,21 +85,25 @@ struct Explore {
     private(set) var shorterStop = 0
     private(set) var window = 0
     /// The budget ran out inside the first finding's level: nothing more is admitted, and the rest of the level is
-    /// still asked whether it stops, as today's checker does.
+    /// still asked whether it stops.
     private(set) var full = false
     /// An arrival past the budget, not yet decided: the step that brought it may still record it as the first finding,
     /// which opens its level's window (`reportLimit` decides once it has).
     private(set) var overBudget = false
 
-    init(budget: Int, goals: Int, invariants: Int, usesView: Bool, frozenFields: Int, shorterStops: Bool) {
+    init(budget: Int, goals: Int, invariants: Int, usesView: Bool, frozenFields: Int, shorterStops: Bool,
+         stopOnViolation: Bool, stopOnReachability: Bool, retainGraph: Bool) {
         self.budget = budget
         self.goals = goals
         self.invariants = invariants
         self.usesView = usesView
         self.frozenFields = frozenFields
         self.shorterStops = shorterStops
+        self.stopOnViolation = stopOnViolation
+        self.stopOnReachability = stopOnReachability
+        self.retainGraph = retainGraph
         exploration = ExplorationControl(budget: budget)
-        arrival = ArrivalReview(usesView: usesView, stopOnViolation: false, stopOnReachability: false)
+        arrival = ArrivalReview(usesView: usesView, stopOnViolation: stopOnViolation, stopOnReachability: stopOnReachability)
     }
 
     @Action mutating func start() throws {
@@ -105,18 +119,18 @@ struct Explore {
     @Action mutating func arrive(@In([FieldSet(members: []), FieldSet(members: [false]), FieldSet(members: [true])]) changed: FieldSet,
                                  @In([FieldSet(members: []), FieldSet(members: [false]), FieldSet(members: [true])]) containsGoal: FieldSet,
                                  @In([false, true]) permitted: Bool) throws {
-        try #when(phase == .admitting || (phase == .expanding && exploration.visiting))
+        try #when(phase == .admitting || (phase == .expanding && exploration.visiting && !exploration.violationHeld))
         try #when(changed.members.count == frozenFields && containsGoal.members.count == frozenFields)
         let successor = phase == .expanding
         let level = exploration.level + 1
         let frozen = successor && !FreezeRules.permits(firstHits: hits, changed: changed.members, level: level)
-        try arrival.arrive(frozen: frozen, permitted: permitted)
+        if successor { try arrival.arrive(frozen: frozen, permitted: permitted) } else { try arrival.beginInitial() }
         moved = successor
         if successor && !frozen {
             firstHits = FreezeRules.recordedHits(firstHits: hits, containsGoal: containsGoal.members, level: level)
             unfrozenMove = true
         }
-        reportLimit()
+        resolveArrival()
     }
 
     /// Each watched field's first-hit level, zero for none.
@@ -124,19 +138,19 @@ struct Explore {
 
     @Action mutating func constraint(@In([false, true]) holds: Bool) throws {
         try arrival.constraint(holds: holds)
-        reportLimit()
+        resolveArrival()
     }
 
     /// `seen`: the state the arrival is, or zero for a new one. Only a state already found can be seen again.
     @Action mutating func identity(@In(0...3) seen: Int, @In([false, true]) moved: Bool) throws {
         try #when(seen <= exploration.discovered)
         try arrival.identity(state: seen, moved: moved)
-        reportLimit()
+        resolveArrival()
     }
 
     @Action mutating func probed() throws {
         try arrival.probed()
-        reportLimit()
+        resolveArrival()
     }
 
     /// The goals the arrival meets. Each one is reached from now on, whatever happens to the arrival.
@@ -144,7 +158,7 @@ struct Explore {
         try #when(found.members.count == goals)
         try arrival.observedGoal(found: found.members.contains(true))
         reached = GoalSet(members: (0..<goals).map { goal in met.members[goal] || found.members[goal] })
-        reportLimit()
+        resolveArrival()
     }
 
     /// Each goal, and whether some arrival has met it.
@@ -168,13 +182,23 @@ struct Explore {
             }
             outputs.found(number: sources.count)
         }
-        reportLimit()
+        resolveArrival()
     }
 
-    /// An arrival that does not fit the budget ends exploring, with what it broke among the findings, as today's
-    /// checker reports a violation it sees at the arrival before it counts the arrival against the budget.
-    private mutating func reportLimit() {
-        if overBudget {
+    /// Safety findings at an arrival take precedence over charging that arrival against the budget.
+    private mutating func resolveArrival() {
+        // The review answers during safety or its temporal probe. Finish after safety has reported the finding.
+        if arrival.decision == .violation {
+            if phase == .admitting {
+                exploration.initialViolation()
+            } else {
+                exploration.arrivalViolation(lookForShorterStop: shorterStops)
+            }
+            stopOrAsk()
+        } else if arrival.decision == .goal {
+            if phase == .admitting { exploration.initialReachability() } else { exploration.successorReachability() }
+            finish()
+        } else if overBudget {
             overBudget = false
             if exploration.head <= window {
                 full = true
@@ -187,7 +211,48 @@ struct Explore {
         }
         if limited {
             limited = false
-            outputs.stateLimit(graph: graph, findings: findings)
+            reportBudget()
+        }
+    }
+
+    private mutating func reportBudget() {
+        if retainGraph { outputs.stateLimit(graph: graph, findings: findings) } else { finish() }
+    }
+
+    private mutating func finish() {
+        phase = .done
+        outputs.finished(outcome: exploration.outcome)
+    }
+
+    private mutating func stopOrAsk() {
+        if exploration.phase == .done {
+            finish()
+        } else {
+            outputs.probeStop(state: StateID(number: exploration.head))
+        }
+    }
+
+    /// A failed evaluation counts as evidence of a move during this probe, so it cannot establish a stop.
+    @Action mutating func checkedStop(@In([false, true]) stopped: Bool) throws {
+        try #when(phase == .expanding && exploration.violationHeld)
+        if stopped {
+            shorterStop = exploration.head
+            exploration.successorViolation()
+        } else {
+            exploration.noStop()
+        }
+        stopOrAsk()
+    }
+
+    /// Record a failed initial alternative or action. If exploration continues, a decisive claim can still win.
+    @Action mutating func evaluationFailed(@In([false, true]) stopNow: Bool) throws {
+        try #when(arrival.phase == .idle && !exploration.violationHeld)
+        try #when(phase == .admitting || (phase == .expanding && exploration.visiting))
+        exploration.recordEvaluationFailure()
+        sourceFailed = phase == .expanding
+        if stopNow {
+            if phase == .admitting { exploration.initialEvaluationFailure() } else { exploration.successorEvaluationFailure() }
+            finish()
         }
     }
 
@@ -209,7 +274,10 @@ struct Explore {
     /// Every initial state has arrived.
     @Action mutating func initialsDone() throws {
         try #when(phase == .admitting && arrival.phase == .idle)
-        if exploration.discovered == 0 {
+        if exploration.discovered == 0 && exploration.failureRecorded {
+            exploration.initialEvaluationFailure()
+            finish()
+        } else if exploration.discovered == 0 {
             exploration.noInitialStates()
             phase = .done
             outputs.noInitialStates()
@@ -226,8 +294,8 @@ struct Explore {
     /// of the finding.
     @Action mutating func expanded(@In([false, true]) stoppedWithMoves: Bool,
                                    @In([false, true]) stoppedWithout: Bool) throws {
-        try #when(phase == .expanding && exploration.visiting && arrival.phase == .idle)
-        let stops = unfrozenMove ? stoppedWithMoves : stoppedWithout
+        try #when(phase == .expanding && exploration.visiting && arrival.phase == .idle && !exploration.violationHeld)
+        let stops = !sourceFailed && (unfrozenMove ? stoppedWithMoves : stoppedWithout)
         if stops && stop == 0 {
             stop = exploration.head
             stopLeads = sources.isEmpty
@@ -235,9 +303,14 @@ struct Explore {
         if stops && !moved && stoppedWithout && shorterStop == 0 && exploration.head <= window {
             shorterStop = exploration.head
         }
-        exploration.finishSource()
-        offsets.append(targets.count)
-        expandNext()
+        if stops && stopOnViolation {
+            exploration.successorViolation()
+            finish()
+        } else {
+            exploration.finishSource()
+            if retainGraph { offsets.append(targets.count) }
+            expandNext()
+        }
     }
 
     /// The graph so far. States not yet expanded have no moves.
@@ -251,7 +324,7 @@ struct Explore {
         if full && exploration.head >= window {
             exploration.successorOverBudget()
             phase = .done
-            outputs.stateLimit(graph: graph, findings: findings)
+            reportBudget()
         } else {
             expandOn()
         }
@@ -265,11 +338,16 @@ struct Explore {
             exploration.takeSource()
             unfrozenMove = false
             moved = false
+            sourceFailed = false
             outputs.expand(state: StateID(number: exploration.head))
         } else {
-            exploration.exhaust()
+            if exploration.failureRecorded { exploration.exhaustAfterFailure() } else { exploration.exhaust() }
             phase = .done
-            outputs.explored(graph: graph, findings: findings)
+            if retainGraph && !exploration.failureRecorded {
+                outputs.explored(graph: graph, findings: findings)
+            } else {
+                finish()
+            }
         }
     }
 
@@ -288,7 +366,7 @@ struct Explore {
         case .temporal: outputs.temporal()
         case .skip: outputs.skipped()
         case .retain(let state):
-            if !initialArrival { targets.append(state) }
+            if retainGraph && !initialArrival { targets.append(state) }
             outputs.retained()
         case .admit:
             if exploration.discovered >= budget && !initialArrival && exploration.head <= window {
@@ -305,13 +383,19 @@ struct Explore {
             } else {
                 if initialArrival { exploration.admitInitial() } else { exploration.discoverSuccessor() }
                 let admitted = exploration.discovered
-                if initialArrival { initial.append(admitted) } else { targets.append(admitted) }
+                if retainGraph {
+                    if initialArrival { initial.append(admitted) } else { targets.append(admitted) }
+                }
                 outputs.admitted(state: StateID(number: admitted))
             }
         case .violation, .goal:
-            // Never: the arrival review is told to keep going, so its answer is always where the arrival goes.
+            // resolveArrival reports the decision after the finding.
             break
         }
+    }
+
+    @Invariant var streamsWithoutEdges: Bool {
+        retainGraph || (targets.isEmpty && initial.isEmpty && offsets.count == 1)
     }
 
     /// Exploring is over exactly when the exploration has an outcome.

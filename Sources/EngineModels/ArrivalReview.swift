@@ -9,8 +9,8 @@ import SwiftTLAMacros
 /// a view that moved it to another representative probes temporal safety first. Anything else has its claims
 /// reviewed, and is admitted only if no constraint excludes it.
 ///
-/// The checker answers each question by running the author's model (the outer edge); this model asks them in order
-/// and decides. It replaces the decisions `MachineValidator` makes by hand around `ClaimReview`.
+/// The driver answers each question by running the authored model. ArrivalReview asks the questions in order
+/// and uses ClaimReview to decide whether to retain the arrival, admit it or stop.
 @TLAModel
 struct ArrivalReview {
     @Outputs enum Output: Hashable, Sendable {
@@ -39,7 +39,9 @@ struct ArrivalReview {
     private(set) var phase: Phase = .idle
     /// A constraint excludes this successor: its claims are checked, and then it is skipped.
     private(set) var excluded = false
-    /// The successor's identity was seen before, and whether a view moved it to another representative.
+    /// An initial state is being reviewed.
+    private(set) var initial = false
+    /// The identity was seen before, and whether this arrival moved to another representative.
     private(set) var known = false
     private(set) var redirected = false
     private(set) var decision: Decision = .none
@@ -50,6 +52,16 @@ struct ArrivalReview {
         self.usesView = usesView
         self.stopOnViolation = stopOnViolation
         self.stopOnReachability = stopOnReachability
+    }
+
+    /// Initial states always answer the constraint first. With no view, even a repeated start
+    /// answers the claims before the seen table is consulted.
+    @Action mutating func beginInitial() throws {
+        try #when(phase == .idle)
+        reset(excluded: false)
+        initial = true
+        phase = .boundary
+        outputs.checkConstraint()
     }
 
     /// A successor arrives. `frozen`: a global freeze forbids the move. `permitted`: the action constraint allows it.
@@ -75,7 +87,7 @@ struct ArrivalReview {
     /// The state constraint's answer: before identity with a view, after it without one.
     @Action mutating func constraint(@In([false, true]) holds: Bool) throws {
         try #when(phase == .boundary || phase == .admission)
-        if phase == .boundary && holds {
+        if phase == .boundary && holds && (!initial || usesView) {
             phase = .identity
             outputs.lookUpIdentity()
         } else {
@@ -93,12 +105,14 @@ struct ArrivalReview {
             seenState = state
             known = true
             decide(.retain)
-        } else if seen && usesView {
+        } else if seen && (usesView || initial) {
             seenState = state
             known = true
             redirected = true
             phase = .probing
             outputs.probeTemporal()
+        } else if initial && !usesView {
+            decide(.admit)
         } else if usesView {
             // The review can say no, so it starts before anything changes.
             try startReview(excluded: false, redirected: false)
@@ -142,6 +156,7 @@ struct ArrivalReview {
 
     /// Forgets the last arrival: what was known about it and what was decided.
     private mutating func reset(excluded: Bool) {
+        initial = false
         decision = .none
         known = false
         redirected = false
@@ -169,7 +184,13 @@ struct ArrivalReview {
         case .temporal: outputs.temporal()
         case .violation: decide(.violation)
         case .goal: decide(.goal)
-        case .keepGoing: decide(excluded ? .skip : (known ? .retain : .admit))
+        case .keepGoing:
+            if initial && !usesView && !excluded {
+                phase = .identity
+                outputs.lookUpIdentity()
+            } else {
+                decide(excluded ? .skip : (known ? .retain : .admit))
+            }
         }
     }
 
@@ -182,6 +203,6 @@ struct ArrivalReview {
     /// The claims are under review exactly while this model waits for their answers.
     @Invariant var reviewsOnlyInClaims: Bool { (phase == .claims) == review.resolution.pending }
 
-    /// A moved identity is probed only with a view.
-    @Invariant var probesOnlyWithAView: Bool { phase != .probing || (usesView && redirected) }
+    /// An initial state or a view may redirect an arrival to another concrete representative.
+    @Invariant var probesOnlyRedirects: Bool { phase != .probing || ((initial || usesView) && redirected) }
 }

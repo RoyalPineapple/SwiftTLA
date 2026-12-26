@@ -3,20 +3,18 @@ import SwiftTLAMacros
 
 /// Does the author's code really take every step of this path?
 ///
-/// Out loud: ask the outer edge, one move at a time, whether the author's model goes from each state of the path to
-/// the next, then around the loop and back to the loop's first state. A move from a state to itself is the behavior
-/// stopping there, which every behavior may do, so it is not asked. The trace is confirmed when every move is; the
-/// first move the model doesn't take is where it diverged.
+/// Ask the outer edge to confirm each selected move, including a move back to the same state. Only the
+/// implicit stutter at the end of a behavior needs no move in the author's model.
 @TLAModel
 struct Replay {
     @Outputs enum Output: Hashable, Sendable {
-        case confirm(from: StateID, to: StateID)
+        case confirm(from: StateID, to: StateID, edge: Int)
         case confirmed(trace: Trace)
         case diverged(at: Int)
     }
 
-    private(set) var trace = Trace(path: [], loop: [])
-    /// The states in run order: the path, then the loop and back to its first state, each stop in place left out.
+    private(set) var trace = Trace(path: [], loop: [], edges: [])
+    /// The path followed by the loop, which already includes its return to the last state of the path.
     private(set) var path: [Int] = []
     /// Moves confirmed so far; the next question is about `path[step]` to `path[step + 1]`.
     private(set) var step: Int = 0
@@ -26,8 +24,7 @@ struct Replay {
     /// Never refuses, for the same reason as `PathSearch.find`. A new trace starts over.
     @Action mutating func replay(trace: Trace) {
         self.trace = trace
-        let run = trace.path + trace.loop + (trace.loop.isEmpty ? [] : [trace.loop[0]])
-        path = (0..<run.count).filter { place in place == 0 || run[place] != run[place - 1] }.map { place in run[place] }
+        path = trace.path + trace.loop
         step = 0
         replaying = true
         next()
@@ -45,16 +42,24 @@ struct Replay {
     }
 
     private mutating func next() {
-        if step + 1 < path.count {
-            outputs.confirm(from: StateID(number: path[step]), to: StateID(number: path[step + 1]))
+        if trace.edges.count + 1 != path.count {
+            replaying = false
+            outputs.diverged(at: step + 1)
+        } else if step < trace.edges.count && trace.edges[step] != 0 {
+            outputs.confirm(from: StateID(number: path[step]), to: StateID(number: path[step + 1]),
+                            edge: trace.edges[step])
+        } else if step < trace.edges.count && (trace.loop.count != 1 || step + 2 != path.count
+                                                   || path[step] != path[step + 1]) {
+            replaying = false
+            outputs.diverged(at: step + 1)
         } else {
             replaying = false
             outputs.confirmed(trace: trace)
         }
     }
 
-    /// No move asked about is a stop in place.
+    /// The edge number distinguishes an explicit self-loop from a stutter.
     @Invariant var asksOnlyMoves: Bool {
-        (1..<path.count + 1).allSatisfy { place in place == 1 || path[place - 1] != path[place - 2] }
+        !replaying || (step < trace.edges.count && trace.edges[step] > 0)
     }
 }

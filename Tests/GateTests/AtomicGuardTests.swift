@@ -93,7 +93,16 @@ struct AtomicGuardTests {
         // Two sends to a new copy that holds one.
         "try #when($lights[id] == nil); $lights.insert(Light(), forKey: id); try $lights[id]?.send(.toggle); try $lights[id]?.send(.toggle)",
         // Removed between the insert and the send.
-        "try #when($lights[id] == nil); $lights.insert(Light(), forKey: id); $lights.removeValue(forKey: id); try $lights[id]?.send(.toggle)"
+        "try #when($lights[id] == nil); $lights.insert(Light(), forKey: id); $lights.removeValue(forKey: id); try $lights[id]?.send(.toggle)",
+        // A proof inside a branch holds only on some paths.
+        "if count > 5 { try #when($lights[id] == nil) }; $lights.insert(Light(), forKey: id); count += 1; try $lights[id]?.send(.toggle)",
+        "if count > 5 { $lights.removeValue(forKey: id) }; $lights.insert(Light(), forKey: id); count += 1; try $lights[id]?.send(.toggle)",
+        // A second insert under the same live id keeps the mailbox the first send filled.
+        "try #when($lights[id] == nil); $lights.insert(Light(), forKey: id); try $lights[id]?.send(.toggle); "
+            + "$lights.insert(Light(), forKey: id); try $lights[id]?.send(.toggle)",
+        // Two names for what may be one copy.
+        "let other = id; try #when($lights[id] == nil); try #when($lights[other] == nil); $lights.insert(Light(), forKey: id); "
+            + "$lights.insert(Light(), forKey: other); try $lights[id]?.send(.toggle); try $lights[other]?.send(.toggle)"
     ])
     func aCopySendAfterAWriteIsRefused(body: String) {
         #expect(Self.hubRefusals(body) == ["9: This send waits for "])
@@ -108,6 +117,38 @@ struct AtomicGuardTests {
     ])
     func aCopySendWithRoomIsAccepted(body: String, capacity: Int) {
         #expect(Self.hubRefusals(body, capacity: capacity).isEmpty)
+    }
+
+    /// The refusals of a checkout whose process catches the processor's typed error and hands it to `failed`.
+    static func caughtRefusals(_ failed: String) -> [String] {
+        let source = """
+            @TLAModel struct Till {
+                protocol Processor: Sendable { func charge() async throws(Failure) -> Bool }
+                enum Failure: Error, Hashable, Sendable, CaseIterable { case busy, down }
+                @Service @Fair var processor: any Processor
+                private(set) var marks = 0
+                @Process private mutating func run() async throws {
+                    let ok: Bool
+                    do {
+                        ok = try await processor.charge()
+                    } catch {
+                        try await failed(error)
+                        return
+                    }
+                    try await done(ok)
+                }
+                @Step private mutating func done(_ ok: Bool) { marks += ok ? 1 : 0 }
+                @Step private mutating func failed(_ error: Failure) throws { \(failed) }
+            }
+            """
+        return Gate.check(source: source, file: "Till.swift").diagnostics.filter { $0.severity == .error }
+            .map { "\($0.line): \($0.message.prefix(20))" }
+    }
+
+    @Test("An error a service threw is its answer too: a turn that reads it cannot say no")
+    func aRefusalAfterACaughtServiceErrorIsRefused() {
+        #expect(Self.caughtRefusals("try #when(error == .busy); marks += 1") == ["17: This turn reads a se"])
+        #expect(Self.caughtRefusals("if error == .busy { marks += 1 }").isEmpty)
     }
 
     /// The refusals of a model whose process asks a service and then runs `after`.

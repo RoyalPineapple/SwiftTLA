@@ -61,7 +61,8 @@ struct CheckerSelfCheck {
         self.deadlock = deadlock
         self.budget = budget
         checker = Checker(budget: budget, goals: 1, invariants: 1, usesView: false, frozenFields: 0,
-                                               shorterStops: false, temporalClaims: 0)
+                                               shorterStops: false, stopOnViolation: false,
+                                               stopOnReachability: false, retainGraph: true, temporalClaims: 0)
     }
 
     @Fair @Action mutating func begin() throws {
@@ -126,6 +127,7 @@ struct CheckerSelfCheck {
     @Outputs(of: \Self.checker)
     private mutating func asked(_ output: Checker.Output) {
         switch output {
+        case .probeStop, .finished: bug = true
         case .initialStates: questions.append(.initialStates)
         case .expand(let state): questions.append(.expand(state: state.number))
         case .checkConstraint: questions.append(.checkConstraint)
@@ -135,7 +137,7 @@ struct CheckerSelfCheck {
         case .invariants: questions.append(.invariants)
         case .admitted: questions.append(.admitted)
         case .retained, .skipped: questions.append(.nextArrival)
-        case .confirm(let from, let to): questions.append(.confirm(from: from.number, to: to.number))
+        case .confirm(let from, let to, _): questions.append(.confirm(from: from.number, to: to.number))
         case .found: findingStates.append(current)
         case .findings(let found):
             findingCount = found.sources.count

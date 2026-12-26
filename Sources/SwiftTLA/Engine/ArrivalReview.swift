@@ -8,8 +8,8 @@
 /// a view that moved it to another representative probes temporal safety first. Anything else has its claims
 /// reviewed, and is admitted only if no constraint excludes it.
 ///
-/// The checker answers each question by running the author's model (the outer edge); this model asks them in order
-/// and decides. It replaces the decisions `MachineValidator` makes by hand around `ClaimReview`.
+/// The driver answers each question by running the authored model. ArrivalReview asks the questions in order
+/// and uses ClaimReview to decide whether to retain the arrival, admit it or stop.
 struct ArrivalReview {
     enum Output: Hashable, Sendable {
         /// Questions for the checker.
@@ -330,7 +330,9 @@ struct ArrivalReview {
     private(set) var phase: Phase = .idle
     /// A constraint excludes this successor: its claims are checked, and then it is skipped.
     private(set) var excluded = false
-    /// The successor's identity was seen before, and whether a view moved it to another representative.
+    /// An initial state is being reviewed.
+    private(set) var initial = false
+    /// The identity was seen before, and whether this arrival moved to another representative.
     private(set) var known = false
     private(set) var redirected = false
     private(set) var decision: Decision = .none
@@ -341,6 +343,16 @@ struct ArrivalReview {
         self.usesView = usesView
         self.stopOnViolation = stopOnViolation
         self.stopOnReachability = stopOnReachability
+    }
+
+    /// Initial states always answer the constraint first. With no view, even a repeated start
+    /// answers the claims before the seen table is consulted.
+    mutating func beginInitial() throws {
+        try SwiftTLA._when(phase == .idle, "phase == .idle does not hold")
+        reset(excluded: false)
+        initial = true
+        phase = .boundary
+        outputs.checkConstraint()
     }
 
     /// A successor arrives. `frozen`: a global freeze forbids the move. `permitted`: the action constraint allows it.
@@ -366,7 +378,7 @@ struct ArrivalReview {
     /// The state constraint's answer: before identity with a view, after it without one.
     mutating func constraint(@In([false, true]) holds: Bool) throws {
         try SwiftTLA._when(phase == .boundary || phase == .admission, "phase == .boundary || phase == .admission does not hold")
-        if phase == .boundary && holds {
+        if phase == .boundary && holds && (!initial || usesView) {
             phase = .identity
             outputs.lookUpIdentity()
         } else {
@@ -384,12 +396,14 @@ struct ArrivalReview {
             seenState = state
             known = true
             decide(.retain)
-        } else if seen && usesView {
+        } else if seen && (usesView || initial) {
             seenState = state
             known = true
             redirected = true
             phase = .probing
             outputs.probeTemporal()
+        } else if initial && !usesView {
+            decide(.admit)
         } else if usesView {
             // The review can say no, so it starts before anything changes.
             try startReview(excluded: false, redirected: false)
@@ -433,6 +447,7 @@ struct ArrivalReview {
 
     /// Forgets the last arrival: what was known about it and what was decided.
     private mutating func reset(excluded: Bool) {
+        initial = false
         decision = .none
         known = false
         redirected = false
@@ -458,7 +473,13 @@ struct ArrivalReview {
         case .temporal: outputs.temporal()
         case .violation: decide(.violation)
         case .goal: decide(.goal)
-        case .keepGoing: decide(excluded ? .skip : (known ? .retain : .admit))
+        case .keepGoing:
+            if initial && !usesView && !excluded {
+                phase = .identity
+                outputs.lookUpIdentity()
+            } else {
+                decide(excluded ? .skip : (known ? .retain : .admit))
+            }
         }
     }
 
@@ -471,20 +492,22 @@ struct ArrivalReview {
     /// The claims are under review exactly while this model waits for their answers.
     var reviewsOnlyInClaims: Bool { (phase == .claims) == review.resolution.pending }
 
-    /// A moved identity is probed only with a view.
-    var probesOnlyWithAView: Bool { phase != .probing || (usesView && redirected) }
+    /// An initial state or a view may redirect an arrival to another concrete representative.
+    var probesOnlyRedirects: Bool { phase != .probing || ((initial || usesView) && redirected) }
 
     struct State {
         var phase: Phase = .idle
         var excluded = false
+        var initial = false
         var known = false
         var redirected = false
         var decision: Decision = .none
         var seenState: Int = 0
 
-        public init(phase: Phase = .idle, excluded: SwiftTLA.TLAValue.BooleanLiteralType = false, known: SwiftTLA.TLAValue.BooleanLiteralType = false, redirected: SwiftTLA.TLAValue.BooleanLiteralType = false, decision: Decision = .none, seenState: Int = 0) {
+        public init(phase: Phase = .idle, excluded: SwiftTLA.TLAValue.BooleanLiteralType = false, initial: SwiftTLA.TLAValue.BooleanLiteralType = false, known: SwiftTLA.TLAValue.BooleanLiteralType = false, redirected: SwiftTLA.TLAValue.BooleanLiteralType = false, decision: Decision = .none, seenState: Int = 0) {
             self.phase = phase
             self.excluded = excluded
+            self.initial = initial
             self.known = known
             self.redirected = redirected
             self.decision = decision
@@ -494,15 +517,16 @@ struct ArrivalReview {
         public typealias Effects = OutputRequests
 
         public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
-            [\State.phase: .init(swiftName: "phase", formalName: "phase"), \State.excluded: .init(swiftName: "excluded", formalName: "excluded"), \State.known: .init(swiftName: "known", formalName: "known"), \State.redirected: .init(swiftName: "redirected", formalName: "redirected"), \State.decision: .init(swiftName: "decision", formalName: "decision"), \State.seenState: .init(swiftName: "seenState", formalName: "seenState")]
+            [\State.phase: .init(swiftName: "phase", formalName: "phase"), \State.excluded: .init(swiftName: "excluded", formalName: "excluded"), \State.initial: .init(swiftName: "initial", formalName: "initial"), \State.known: .init(swiftName: "known", formalName: "known"), \State.redirected: .init(swiftName: "redirected", formalName: "redirected"), \State.decision: .init(swiftName: "decision", formalName: "decision"), \State.seenState: .init(swiftName: "seenState", formalName: "seenState")]
         }
 
         public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
-            [\State.phase: "phase", \State.excluded: "excluded", \State.known: "known", \State.redirected: "redirected", \State.decision: "decision", \State.seenState: "seenState"]
+            [\State.phase: "phase", \State.excluded: "excluded", \State.initial: "initial", \State.known: "known", \State.redirected: "redirected", \State.decision: "decision", \State.seenState: "seenState"]
         }
     }
 
     enum Action: Hashable, Sendable {
+        case beginInitial
         case arrive(frozen: Bool, permitted: Bool)
         case constraint(holds: Bool)
         case identity(state: Int, moved: Bool)
@@ -511,6 +535,7 @@ struct ArrivalReview {
         case safety(violation: Bool)
 
         public enum Label: String, CaseIterable, Sendable {
+            case `beginInitial` = "beginInitial"
             case `arrive` = "arrive"
             case `constraint` = "constraint"
             case `identity` = "identity"
@@ -567,7 +592,7 @@ struct ArrivalReview {
         public typealias Configuration = ArrivalReview.Configuration
         public typealias Effects = ArrivalReview.Effects
         fileprivate static var _configurationIdentity: String {
-            "b50f662e075bba80e0e677bcafd2fc1b63c3e8aa39fbf8c06e493697ae98055b"
+            "925f7c5e7661e145fcb15e8999154abe46536c6317bc95473e01dd37eca8a166"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`usesView`: .init(swiftName: "usesView", formalName: "usesView"),
@@ -606,13 +631,13 @@ struct ArrivalReview {
                         fixed: [],
                         claims: [:],
                         choosesAmong: false, isSymmetric: false,
-                        settings: [])], texts: ["admission", "admit", "arrive", "boundary", "checkConstraint", "claims", "constraint", "goal", "identity", "idle", "invariants", "lookUpIdentity", "none", "observedGoal", "probeTemporal", "probed", "probing", "reachability", "retain", "safety", "skip", "temporal", "violation"])
+                        settings: [])], texts: ["admission", "admit", "arrive", "beginInitial", "boundary", "checkConstraint", "claims", "constraint", "goal", "identity", "idle", "invariants", "lookUpIdentity", "none", "observedGoal", "probeTemporal", "probed", "probing", "reachability", "retain", "safety", "skip", "temporal", "violation"])
         }
         public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
             "ArrivalReview"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "b50f662e075bba80e0e677bcafd2fc1b63c3e8aa39fbf8c06e493697ae98055b"
+            "925f7c5e7661e145fcb15e8999154abe46536c6317bc95473e01dd37eca8a166"
         }
         public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -622,6 +647,7 @@ struct ArrivalReview {
         private static func __swifttlaInteractionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
             try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "phase")!, value: try ArrivalReview.OwnMachine._nativeFormalValue0(state.phase)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "excluded")!, value: SwiftTLA.TLAValue.bool(state.excluded)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "initial")!, value: SwiftTLA.TLAValue.bool(state.initial)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "known")!, value: SwiftTLA.TLAValue.bool(state.known)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "redirected")!, value: SwiftTLA.TLAValue.bool(state.redirected)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "decision")!, value: try ArrivalReview.OwnMachine._nativeFormalValue1(state.decision)),
@@ -651,7 +677,8 @@ struct ArrivalReview {
         }
         public func visitValidationOutcomes(checking context: inout CheckingContext<CheckingRegisters>,
                                             _ visit: (Action, Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType,
-                                            onEvaluationFailure: (Action, NativeMachineEvaluationError) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                                                onEvaluationFailure: (Action, NativeMachineEvaluationError) throws -> SwiftTLA.TLAValue.BooleanLiteralType)
+            throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             var run: CheckingContext<CheckingRegisters>? = context
             defer {
                 context = run!
@@ -661,7 +688,7 @@ struct ArrivalReview {
 
         public struct Snapshot: Hashable, Sendable {
             public let state: State
-            let _value__swiftTLA_effects_6: [SwiftTLA.TransitionEffectObservation]
+            let _value__swiftTLA_effects_7: [SwiftTLA.TransitionEffectObservation]
 
         }
         private var _execution: Snapshot
@@ -684,7 +711,7 @@ struct ArrivalReview {
         public var snapshot: Snapshot {
             _execution
         }
-        private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "phase")!, SwiftTLA._nativeFormalProjectionToken(validating: "excluded")!, SwiftTLA._nativeFormalProjectionToken(validating: "known")!, SwiftTLA._nativeFormalProjectionToken(validating: "redirected")!, SwiftTLA._nativeFormalProjectionToken(validating: "decision")!, SwiftTLA._nativeFormalProjectionToken(validating: "seenState")!, SwiftTLA._nativeFormalProjectionToken(validating: "requestedEffects")!]
+        private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "phase")!, SwiftTLA._nativeFormalProjectionToken(validating: "excluded")!, SwiftTLA._nativeFormalProjectionToken(validating: "initial")!, SwiftTLA._nativeFormalProjectionToken(validating: "known")!, SwiftTLA._nativeFormalProjectionToken(validating: "redirected")!, SwiftTLA._nativeFormalProjectionToken(validating: "decision")!, SwiftTLA._nativeFormalProjectionToken(validating: "seenState")!, SwiftTLA._nativeFormalProjectionToken(validating: "requestedEffects")!]
         public func formalProjection(of snapshot: Snapshot) throws -> SwiftTLA.TLAStateProjection {
             var sink = SwiftTLA._NativeProjectionCollector()
             _ = try _visitFormalProjection(of: snapshot, into: &sink)
@@ -692,44 +719,47 @@ struct ArrivalReview {
         }
         public func _visitFormalProjection<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
             of snapshot: Snapshot, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), snapshot.state.decision, ArrivalReview.OwnMachine._nativeFormalVisit8)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), snapshot.state.decision, ArrivalReview.OwnMachine._nativeFormalVisit8)
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), snapshot.state.excluded, ArrivalReview.OwnMachine._nativeFormalVisit9)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), snapshot.state.known, ArrivalReview.OwnMachine._nativeFormalVisit9)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), snapshot.state.initial, ArrivalReview.OwnMachine._nativeFormalVisit9)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), snapshot.state.known, ArrivalReview.OwnMachine._nativeFormalVisit9)
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), snapshot.state.phase, ArrivalReview.OwnMachine._nativeFormalVisit16)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), snapshot.state.redirected, ArrivalReview.OwnMachine._nativeFormalVisit9)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), snapshot._value__swiftTLA_effects_6) {
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), snapshot.state.redirected, ArrivalReview.OwnMachine._nativeFormalVisit9)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), snapshot._value__swiftTLA_effects_7) {
                 try $1.projected(.tuple(try $0.map {
                             try $0.formalValue
                         }))
             }
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), snapshot.state.seenState, ArrivalReview.OwnMachine._nativeFormalVisit17)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), snapshot.state.seenState, ArrivalReview.OwnMachine._nativeFormalVisit17)
             return true
         }
         @_documentation(visibility: internal)
         public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
             _ left: ArrivalReview, _ right: ArrivalReview, into visitor: inout Visitor) throws {
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), left.decision, right.decision, ArrivalReview.OwnMachine._nativeFormalVisit8)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), left.decision, right.decision, ArrivalReview.OwnMachine._nativeFormalVisit8)
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), left.excluded, right.excluded, ArrivalReview.OwnMachine._nativeFormalVisit9)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), left.known, right.known, ArrivalReview.OwnMachine._nativeFormalVisit9)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), left.initial, right.initial, ArrivalReview.OwnMachine._nativeFormalVisit9)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), left.known, right.known, ArrivalReview.OwnMachine._nativeFormalVisit9)
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.phase, right.phase, ArrivalReview.OwnMachine._nativeFormalVisit16)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), left.redirected, right.redirected, ArrivalReview.OwnMachine._nativeFormalVisit9)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), SwiftTLA._heldOutputs(left._swiftTLAOutputs), SwiftTLA._heldOutputs(right._swiftTLAOutputs), {
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), left.redirected, right.redirected, ArrivalReview.OwnMachine._nativeFormalVisit9)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), SwiftTLA._heldOutputs(left._swiftTLAOutputs), SwiftTLA._heldOutputs(right._swiftTLAOutputs), {
                     try $1.projected(.tuple(try $0.map {
                                 try $0.formalValue
                             }))
                 })
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), left.seenState, right.seenState, ArrivalReview.OwnMachine._nativeFormalVisit17)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), left.seenState, right.seenState, ArrivalReview.OwnMachine._nativeFormalVisit17)
             try visitor.setting(left.`usesView`, right.`usesView`)
             try visitor.setting(left.`stopOnViolation`, right.`stopOnViolation`)
             try visitor.setting(left.`stopOnReachability`, right.`stopOnReachability`)
         }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
-            ["arrive": .init(file: "ArrivalReview.swift", line: 56, column: 5, endLine: 73, endColumn: 6, fileID: "SwiftTLA/ArrivalReview.swift"),
-                "constraint": .init(file: "ArrivalReview.swift", line: 76, column: 5, endLine: 85, endColumn: 6, fileID: "SwiftTLA/ArrivalReview.swift"),
-                "identity": .init(file: "ArrivalReview.swift", line: 89, column: 5, endLine: 113, endColumn: 6, fileID: "SwiftTLA/ArrivalReview.swift"),
-                "observedGoal": .init(file: "ArrivalReview.swift", line: 125, column: 5, endLine: 128, endColumn: 6, fileID: "SwiftTLA/ArrivalReview.swift"),
-                "probed": .init(file: "ArrivalReview.swift", line: 116, column: 5, endLine: 123, endColumn: 6, fileID: "SwiftTLA/ArrivalReview.swift"),
-                "safety": .init(file: "ArrivalReview.swift", line: 130, column: 5, endLine: 133, endColumn: 6, fileID: "SwiftTLA/ArrivalReview.swift")]
+            ["arrive": .init(file: "ArrivalReview.swift", line: 68, column: 5, endLine: 85, endColumn: 6, fileID: "SwiftTLA/ArrivalReview.swift"),
+                "beginInitial": .init(file: "ArrivalReview.swift", line: 59, column: 5, endLine: 65, endColumn: 6, fileID: "SwiftTLA/ArrivalReview.swift"),
+                "constraint": .init(file: "ArrivalReview.swift", line: 88, column: 5, endLine: 97, endColumn: 6, fileID: "SwiftTLA/ArrivalReview.swift"),
+                "identity": .init(file: "ArrivalReview.swift", line: 101, column: 5, endLine: 127, endColumn: 6, fileID: "SwiftTLA/ArrivalReview.swift"),
+                "observedGoal": .init(file: "ArrivalReview.swift", line: 139, column: 5, endLine: 142, endColumn: 6, fileID: "SwiftTLA/ArrivalReview.swift"),
+                "probed": .init(file: "ArrivalReview.swift", line: 130, column: 5, endLine: 137, endColumn: 6, fileID: "SwiftTLA/ArrivalReview.swift"),
+                "safety": .init(file: "ArrivalReview.swift", line: 144, column: 5, endLine: 147, endColumn: 6, fileID: "SwiftTLA/ArrivalReview.swift")]
         }
         private static func _initialStates(_selectedInitial: State? = nil, configuration: Configuration) throws -> SwiftTLA.InitialEvaluationOutcomes<Snapshot> {
             var result: [Snapshot] = []
@@ -764,48 +794,57 @@ struct ArrivalReview {
                         try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try ArrivalReview.OwnMachine._nativeFormalValue0(_value_phase_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: SwiftTLA.TLAValue.bool(_value_excluded_1))])
                     }
                     evaluatingInitializerOrdinal = 2
-                    let _value_known_2: SwiftTLA.TLAValue.BooleanLiteralType = false
+                    let _value_initial_2: SwiftTLA.TLAValue.BooleanLiteralType = false
                     evaluatingInitializerOrdinal = nil
-                    guard _selectedInitial == nil || _selectedInitial!.known == _value_known_2 else {
+                    guard _selectedInitial == nil || _selectedInitial!.initial == _value_initial_2 else {
                         return
                     }
-                    evaluatingInitialBindings = { [_value_phase_0, _value_excluded_1, _value_known_2] in
-                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try ArrivalReview.OwnMachine._nativeFormalValue0(_value_phase_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: SwiftTLA.TLAValue.bool(_value_excluded_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: SwiftTLA.TLAValue.bool(_value_known_2))])
+                    evaluatingInitialBindings = { [_value_phase_0, _value_excluded_1, _value_initial_2] in
+                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try ArrivalReview.OwnMachine._nativeFormalValue0(_value_phase_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: SwiftTLA.TLAValue.bool(_value_excluded_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: SwiftTLA.TLAValue.bool(_value_initial_2))])
                     }
                     evaluatingInitializerOrdinal = 3
-                    let _value_redirected_3: SwiftTLA.TLAValue.BooleanLiteralType = false
+                    let _value_known_3: SwiftTLA.TLAValue.BooleanLiteralType = false
                     evaluatingInitializerOrdinal = nil
-                    guard _selectedInitial == nil || _selectedInitial!.redirected == _value_redirected_3 else {
+                    guard _selectedInitial == nil || _selectedInitial!.known == _value_known_3 else {
                         return
                     }
-                    evaluatingInitialBindings = { [_value_phase_0, _value_excluded_1, _value_known_2, _value_redirected_3] in
-                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try ArrivalReview.OwnMachine._nativeFormalValue0(_value_phase_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: SwiftTLA.TLAValue.bool(_value_excluded_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: SwiftTLA.TLAValue.bool(_value_known_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: SwiftTLA.TLAValue.bool(_value_redirected_3))])
+                    evaluatingInitialBindings = { [_value_phase_0, _value_excluded_1, _value_initial_2, _value_known_3] in
+                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try ArrivalReview.OwnMachine._nativeFormalValue0(_value_phase_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: SwiftTLA.TLAValue.bool(_value_excluded_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: SwiftTLA.TLAValue.bool(_value_initial_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: SwiftTLA.TLAValue.bool(_value_known_3))])
                     }
                     evaluatingInitializerOrdinal = 4
-                    let _value_decision_4: Decision = Decision.`none`
+                    let _value_redirected_4: SwiftTLA.TLAValue.BooleanLiteralType = false
                     evaluatingInitializerOrdinal = nil
-                    let _initialValueOrder4 = { (lhs: Decision, rhs: Decision) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                        return ArrivalReview.OwnMachine._nativeValueRank19(lhs) < ArrivalReview.OwnMachine._nativeValueRank19(rhs)
-                    }
-                    guard _selectedInitial == nil || !(_initialValueOrder4(_selectedInitial!.decision, _value_decision_4) || _initialValueOrder4(_value_decision_4, _selectedInitial!.decision)) else {
+                    guard _selectedInitial == nil || _selectedInitial!.redirected == _value_redirected_4 else {
                         return
                     }
-                    evaluatingInitialBindings = { [_value_phase_0, _value_excluded_1, _value_known_2, _value_redirected_3, _value_decision_4] in
-                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try ArrivalReview.OwnMachine._nativeFormalValue0(_value_phase_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: SwiftTLA.TLAValue.bool(_value_excluded_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: SwiftTLA.TLAValue.bool(_value_known_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: SwiftTLA.TLAValue.bool(_value_redirected_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: try ArrivalReview.OwnMachine._nativeFormalValue1(_value_decision_4))])
+                    evaluatingInitialBindings = { [_value_phase_0, _value_excluded_1, _value_initial_2, _value_known_3, _value_redirected_4] in
+                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try ArrivalReview.OwnMachine._nativeFormalValue0(_value_phase_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: SwiftTLA.TLAValue.bool(_value_excluded_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: SwiftTLA.TLAValue.bool(_value_initial_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: SwiftTLA.TLAValue.bool(_value_known_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: SwiftTLA.TLAValue.bool(_value_redirected_4))])
                     }
                     evaluatingInitializerOrdinal = 5
-                    let _value_seenState_5: SwiftTLA.TLAValue.IntegerLiteralType = 0
+                    let _value_decision_5: Decision = Decision.`none`
                     evaluatingInitializerOrdinal = nil
-                    guard SwiftTLA._nativeIntInitialMatches(_selectedInitial?.seenState, _value_seenState_5) else {
+                    let _initialValueOrder5 = { (lhs: Decision, rhs: Decision) -> SwiftTLA.TLAValue.BooleanLiteralType in
+                        return ArrivalReview.OwnMachine._nativeValueRank19(lhs) < ArrivalReview.OwnMachine._nativeValueRank19(rhs)
+                    }
+                    guard _selectedInitial == nil || !(_initialValueOrder5(_selectedInitial!.decision, _value_decision_5) || _initialValueOrder5(_value_decision_5, _selectedInitial!.decision)) else {
                         return
                     }
-                    evaluatingInitialBindings = { [_value_phase_0, _value_excluded_1, _value_known_2, _value_redirected_3, _value_decision_4, _value_seenState_5] in
-                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try ArrivalReview.OwnMachine._nativeFormalValue0(_value_phase_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: SwiftTLA.TLAValue.bool(_value_excluded_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: SwiftTLA.TLAValue.bool(_value_known_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: SwiftTLA.TLAValue.bool(_value_redirected_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: try ArrivalReview.OwnMachine._nativeFormalValue1(_value_decision_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: SwiftTLA._nativeFormalInt(_value_seenState_5))])
+                    evaluatingInitialBindings = { [_value_phase_0, _value_excluded_1, _value_initial_2, _value_known_3, _value_redirected_4, _value_decision_5] in
+                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try ArrivalReview.OwnMachine._nativeFormalValue0(_value_phase_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: SwiftTLA.TLAValue.bool(_value_excluded_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: SwiftTLA.TLAValue.bool(_value_initial_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: SwiftTLA.TLAValue.bool(_value_known_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: SwiftTLA.TLAValue.bool(_value_redirected_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: try ArrivalReview.OwnMachine._nativeFormalValue1(_value_decision_5))])
                     }
                     evaluatingInitializerOrdinal = 6
-                    let _value__swiftTLA_effects_6: [SwiftTLA.TransitionEffectObservation] = []
+                    let _value_seenState_6: SwiftTLA.TLAValue.IntegerLiteralType = 0
                     evaluatingInitializerOrdinal = nil
-                    SwiftTLA._appendNativeOutcome(&result, Snapshot(state: State(phase: _value_phase_0, excluded: _value_excluded_1, known: _value_known_2, redirected: _value_redirected_3, decision: _value_decision_4, seenState: _value_seenState_5), _value__swiftTLA_effects_6: _value__swiftTLA_effects_6))
+                    guard SwiftTLA._nativeIntInitialMatches(_selectedInitial?.seenState, _value_seenState_6) else {
+                        return
+                    }
+                    evaluatingInitialBindings = { [_value_phase_0, _value_excluded_1, _value_initial_2, _value_known_3, _value_redirected_4, _value_decision_5, _value_seenState_6] in
+                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try ArrivalReview.OwnMachine._nativeFormalValue0(_value_phase_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: SwiftTLA.TLAValue.bool(_value_excluded_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: SwiftTLA.TLAValue.bool(_value_initial_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: SwiftTLA.TLAValue.bool(_value_known_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: SwiftTLA.TLAValue.bool(_value_redirected_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: try ArrivalReview.OwnMachine._nativeFormalValue1(_value_decision_5)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: SwiftTLA._nativeFormalInt(_value_seenState_6))])
+                    }
+                    evaluatingInitializerOrdinal = 7
+                    let _value__swiftTLA_effects_7: [SwiftTLA.TransitionEffectObservation] = []
+                    evaluatingInitializerOrdinal = nil
+                    SwiftTLA._appendNativeOutcome(&result, Snapshot(state: State(phase: _value_phase_0, excluded: _value_excluded_1, initial: _value_initial_2, known: _value_known_3, redirected: _value_redirected_4, decision: _value_decision_5, seenState: _value_seenState_6), _value__swiftTLA_effects_7: _value__swiftTLA_effects_7))
                 }, onEvaluationFailure: { failure in
                 SwiftTLA._appendNativeOutcome(&failures, SwiftTLA._nativeInitialFailure(
                     evaluatingInitializerOrdinal,
@@ -850,8 +889,11 @@ struct ArrivalReview {
                 self.cause = cause
             }
         }
-        private static func _visitSuccessors0(from state: Snapshot, _frozen_4: SwiftTLA.TLAValue.BooleanLiteralType, _permitted_6: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<ArrivalReview>,
+        private static func _visitSuccessors0(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<ArrivalReview>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
+                                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
+                throw $0
+            },
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
@@ -861,13 +903,13 @@ struct ArrivalReview {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
 
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`arrive`(frozen: _frozen_4, permitted: _permitted_6))
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, onEvaluationFailure: onAlternativeFailure, {
+                    try SwiftTLA._authoredStep($0.`beginInitial`())
                 }, said: {
                     SwiftTLA._takeSaid(&$0)
                 }, effects: { _next, _effects in
 
-                let candidate = Snapshot(state: State(phase: _next.phase, excluded: _next.excluded, known: _next.known, redirected: _next.redirected, decision: _next.decision, seenState: _next.seenState), _value__swiftTLA_effects_6: _effects)
+                let candidate = Snapshot(state: State(phase: _next.phase, excluded: _next.excluded, initial: _next.initial, known: _next.known, redirected: _next.redirected, decision: _next.decision, seenState: _next.seenState), _value__swiftTLA_effects_7: _effects)
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
                 if retained {
@@ -877,8 +919,11 @@ struct ArrivalReview {
 
             return []
         }
-        private static func _visitSuccessors1(from state: Snapshot, _holds_9: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<ArrivalReview>,
+        private static func _visitSuccessors1(from state: Snapshot, _frozen_14: SwiftTLA.TLAValue.BooleanLiteralType, _permitted_16: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<ArrivalReview>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
+                                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
+                throw $0
+            },
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
@@ -888,13 +933,13 @@ struct ArrivalReview {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
 
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`constraint`(holds: _holds_9))
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, onEvaluationFailure: onAlternativeFailure, {
+                    try SwiftTLA._authoredStep($0.`arrive`(frozen: _frozen_14, permitted: _permitted_16))
                 }, said: {
                     SwiftTLA._takeSaid(&$0)
                 }, effects: { _next, _effects in
 
-                let candidate = Snapshot(state: State(phase: _next.phase, excluded: _next.excluded, known: _next.known, redirected: _next.redirected, decision: _next.decision, seenState: _next.seenState), _value__swiftTLA_effects_6: _effects)
+                let candidate = Snapshot(state: State(phase: _next.phase, excluded: _next.excluded, initial: _next.initial, known: _next.known, redirected: _next.redirected, decision: _next.decision, seenState: _next.seenState), _value__swiftTLA_effects_7: _effects)
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
                 if retained {
@@ -904,8 +949,11 @@ struct ArrivalReview {
 
             return []
         }
-        private static func _visitSuccessors2(from state: Snapshot, _state_11: SwiftTLA.TLAValue.IntegerLiteralType, _moved_13: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<ArrivalReview>,
+        private static func _visitSuccessors2(from state: Snapshot, _holds_19: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<ArrivalReview>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
+                                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
+                throw $0
+            },
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
@@ -915,13 +963,13 @@ struct ArrivalReview {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
 
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`identity`(state: _state_11, moved: _moved_13))
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, onEvaluationFailure: onAlternativeFailure, {
+                    try SwiftTLA._authoredStep($0.`constraint`(holds: _holds_19))
                 }, said: {
                     SwiftTLA._takeSaid(&$0)
                 }, effects: { _next, _effects in
 
-                let candidate = Snapshot(state: State(phase: _next.phase, excluded: _next.excluded, known: _next.known, redirected: _next.redirected, decision: _next.decision, seenState: _next.seenState), _value__swiftTLA_effects_6: _effects)
+                let candidate = Snapshot(state: State(phase: _next.phase, excluded: _next.excluded, initial: _next.initial, known: _next.known, redirected: _next.redirected, decision: _next.decision, seenState: _next.seenState), _value__swiftTLA_effects_7: _effects)
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
                 if retained {
@@ -931,8 +979,11 @@ struct ArrivalReview {
 
             return []
         }
-        private static func _visitSuccessors3(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<ArrivalReview>,
+        private static func _visitSuccessors3(from state: Snapshot, _state_21: SwiftTLA.TLAValue.IntegerLiteralType, _moved_23: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<ArrivalReview>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
+                                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
+                throw $0
+            },
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
@@ -942,13 +993,43 @@ struct ArrivalReview {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
 
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, onEvaluationFailure: onAlternativeFailure, {
+                    try SwiftTLA._authoredStep($0.`identity`(state: _state_21, moved: _moved_23))
+                }, said: {
+                    SwiftTLA._takeSaid(&$0)
+                }, effects: { _next, _effects in
+
+                let candidate = Snapshot(state: State(phase: _next.phase, excluded: _next.excluded, initial: _next.initial, known: _next.known, redirected: _next.redirected, decision: _next.decision, seenState: _next.seenState), _value__swiftTLA_effects_7: _effects)
+                let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
+                SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
+                if retained {
+                        try visit(candidate)
+                    }
+                })
+
+            return []
+        }
+        private static func _visitSuccessors4(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<ArrivalReview>,
+                                                      checking context: inout CheckingContext<CheckingRegisters>?,
+                                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
+                throw $0
+            },
+                                                      _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
+
+            let _model = try _loaded.get()
+            var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
+            var yields = SwiftTLA._nativeBranchYieldBuffer(context)
+            defer {
+                SwiftTLA._nativePublishBranchYields(&context, yields)
+            }
+
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, onEvaluationFailure: onAlternativeFailure, {
                     try SwiftTLA._authoredStep($0.`probed`())
                 }, said: {
                     SwiftTLA._takeSaid(&$0)
                 }, effects: { _next, _effects in
 
-                let candidate = Snapshot(state: State(phase: _next.phase, excluded: _next.excluded, known: _next.known, redirected: _next.redirected, decision: _next.decision, seenState: _next.seenState), _value__swiftTLA_effects_6: _effects)
+                let candidate = Snapshot(state: State(phase: _next.phase, excluded: _next.excluded, initial: _next.initial, known: _next.known, redirected: _next.redirected, decision: _next.decision, seenState: _next.seenState), _value__swiftTLA_effects_7: _effects)
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
                 if retained {
@@ -958,8 +1039,11 @@ struct ArrivalReview {
 
             return []
         }
-        private static func _visitSuccessors4(from state: Snapshot, _found_17: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<ArrivalReview>,
+        private static func _visitSuccessors5(from state: Snapshot, _found_27: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<ArrivalReview>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
+                                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
+                throw $0
+            },
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
@@ -969,13 +1053,13 @@ struct ArrivalReview {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
 
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`observedGoal`(found: _found_17))
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, onEvaluationFailure: onAlternativeFailure, {
+                    try SwiftTLA._authoredStep($0.`observedGoal`(found: _found_27))
                 }, said: {
                     SwiftTLA._takeSaid(&$0)
                 }, effects: { _next, _effects in
 
-                let candidate = Snapshot(state: State(phase: _next.phase, excluded: _next.excluded, known: _next.known, redirected: _next.redirected, decision: _next.decision, seenState: _next.seenState), _value__swiftTLA_effects_6: _effects)
+                let candidate = Snapshot(state: State(phase: _next.phase, excluded: _next.excluded, initial: _next.initial, known: _next.known, redirected: _next.redirected, decision: _next.decision, seenState: _next.seenState), _value__swiftTLA_effects_7: _effects)
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
                 if retained {
@@ -985,8 +1069,11 @@ struct ArrivalReview {
 
             return []
         }
-        private static func _visitSuccessors5(from state: Snapshot, _violation_20: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<ArrivalReview>,
+        private static func _visitSuccessors6(from state: Snapshot, _violation_30: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<ArrivalReview>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
+                                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
+                throw $0
+            },
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
@@ -996,13 +1083,13 @@ struct ArrivalReview {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
 
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`safety`(violation: _violation_20))
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, onEvaluationFailure: onAlternativeFailure, {
+                    try SwiftTLA._authoredStep($0.`safety`(violation: _violation_30))
                 }, said: {
                     SwiftTLA._takeSaid(&$0)
                 }, effects: { _next, _effects in
 
-                let candidate = Snapshot(state: State(phase: _next.phase, excluded: _next.excluded, known: _next.known, redirected: _next.redirected, decision: _next.decision, seenState: _next.seenState), _value__swiftTLA_effects_6: _effects)
+                let candidate = Snapshot(state: State(phase: _next.phase, excluded: _next.excluded, initial: _next.initial, known: _next.known, redirected: _next.redirected, decision: _next.decision, seenState: _next.seenState), _value__swiftTLA_effects_7: _effects)
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
                 if retained {
@@ -1014,7 +1101,7 @@ struct ArrivalReview {
         }
         private static func _authoredModel(_ state: Snapshot, configuration: Configuration) throws -> ArrivalReview {
             var model = ArrivalReview(_swiftTLALoading: state.state, configuration: configuration)
-            model._swiftTLAArriving = state._value__swiftTLA_effects_6
+            model._swiftTLAArriving = state._value__swiftTLA_effects_7
             return model
         }
         public func visitSuccessors(for action: Action, checking context: inout CheckingContext<CheckingRegisters>,
@@ -1043,18 +1130,20 @@ struct ArrivalReview {
         }
         fileprivate static func _formalCall(for action: Action) throws -> FormalActionCall {
             switch action {
-                case .arrive(frozen: let _frozen_4, permitted: let _permitted_6):
-                return FormalActionCall(name: "arrive", arguments: [SwiftTLA.TLAValue.bool(_frozen_4), SwiftTLA.TLAValue.bool(_permitted_6)])
-            case .constraint(holds: let _holds_9):
-                return FormalActionCall(name: "constraint", arguments: [SwiftTLA.TLAValue.bool(_holds_9)])
-            case .identity(state: let _state_11, moved: let _moved_13):
-                return FormalActionCall(name: "identity", arguments: [SwiftTLA._nativeFormalInt(_state_11), SwiftTLA.TLAValue.bool(_moved_13)])
+                case .beginInitial:
+                return FormalActionCall(name: "beginInitial", arguments: [])
+            case .arrive(frozen: let _frozen_14, permitted: let _permitted_16):
+                return FormalActionCall(name: "arrive", arguments: [SwiftTLA.TLAValue.bool(_frozen_14), SwiftTLA.TLAValue.bool(_permitted_16)])
+            case .constraint(holds: let _holds_19):
+                return FormalActionCall(name: "constraint", arguments: [SwiftTLA.TLAValue.bool(_holds_19)])
+            case .identity(state: let _state_21, moved: let _moved_23):
+                return FormalActionCall(name: "identity", arguments: [SwiftTLA._nativeFormalInt(_state_21), SwiftTLA.TLAValue.bool(_moved_23)])
             case .probed:
                 return FormalActionCall(name: "probed", arguments: [])
-            case .observedGoal(found: let _found_17):
-                return FormalActionCall(name: "observedGoal", arguments: [SwiftTLA.TLAValue.bool(_found_17)])
-            case .safety(violation: let _violation_20):
-                return FormalActionCall(name: "safety", arguments: [SwiftTLA.TLAValue.bool(_violation_20)])
+            case .observedGoal(found: let _found_27):
+                return FormalActionCall(name: "observedGoal", arguments: [SwiftTLA.TLAValue.bool(_found_27)])
+            case .safety(violation: let _violation_30):
+                return FormalActionCall(name: "safety", arguments: [SwiftTLA.TLAValue.bool(_violation_30)])
             }
         }
         /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
@@ -1062,6 +1151,8 @@ struct ArrivalReview {
         @_documentation(visibility: internal)
         public static func _systemFormalLabels(for action: Action) -> [SwiftTLA.TLAValue.StringLiteralType] {
             switch action {
+            case .beginInitial:
+                []
             case .arrive:
                 ["frozen", "permitted"]
             case .constraint:
@@ -1096,54 +1187,67 @@ struct ArrivalReview {
             }
         }
         private func _visitSuccessors(for action: Action, model _loaded: SwiftTLA._AuthoredLoad<ArrivalReview>, checking context: inout CheckingContext<CheckingRegisters>?,
+                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
+                throw $0
+            },
                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
             switch action {
-                case .arrive(frozen: let _frozen_4, permitted: let _permitted_6):
-            let _model = try _loaded.get()
-            guard _model._swiftTLADomain_arrive_0(contains: _frozen_4) else {
+                case .beginInitial:
+
+            return try Self._visitSuccessors0(from: _execution, configuration: configuration, model: _loaded, checking: &context,
+                onAlternativeFailure: onAlternativeFailure, visit)
+            case .arrive(frozen: let _frozen_14, permitted: let _permitted_16):
+                let _model = try _loaded.get()
+            guard _model._swiftTLADomain_arrive_0(contains: _frozen_14) else {
                 SwiftTLA._noteRefusal("frozen is not one of its @In values")
                 return []
             }
-            guard _model._swiftTLADomain_arrive_1(contains: _permitted_6) else {
+            guard _model._swiftTLADomain_arrive_1(contains: _permitted_16) else {
                 SwiftTLA._noteRefusal("permitted is not one of its @In values")
                 return []
             }
-            return try Self._visitSuccessors0(from: _execution, _frozen_4: _frozen_4, _permitted_6: _permitted_6, configuration: configuration, model: _loaded, checking: &context, visit)
-            case .constraint(holds: let _holds_9):
+                return try Self._visitSuccessors1(from: _execution, _frozen_14: _frozen_14, _permitted_16: _permitted_16, configuration: configuration, model: _loaded, checking: &context,
+                    onAlternativeFailure: onAlternativeFailure, visit)
+            case .constraint(holds: let _holds_19):
                 let _model = try _loaded.get()
-            guard _model._swiftTLADomain_constraint_0(contains: _holds_9) else {
+            guard _model._swiftTLADomain_constraint_0(contains: _holds_19) else {
                 SwiftTLA._noteRefusal("holds is not one of its @In values")
                 return []
             }
-                return try Self._visitSuccessors1(from: _execution, _holds_9: _holds_9, configuration: configuration, model: _loaded, checking: &context, visit)
-            case .identity(state: let _state_11, moved: let _moved_13):
+                return try Self._visitSuccessors2(from: _execution, _holds_19: _holds_19, configuration: configuration, model: _loaded, checking: &context,
+                    onAlternativeFailure: onAlternativeFailure, visit)
+            case .identity(state: let _state_21, moved: let _moved_23):
                 let _model = try _loaded.get()
-            guard _model._swiftTLADomain_identity_0(contains: _state_11) else {
+            guard _model._swiftTLADomain_identity_0(contains: _state_21) else {
                 SwiftTLA._noteRefusal("state is not one of its @In values")
                 return []
             }
-            guard _model._swiftTLADomain_identity_1(contains: _moved_13) else {
+            guard _model._swiftTLADomain_identity_1(contains: _moved_23) else {
                 SwiftTLA._noteRefusal("moved is not one of its @In values")
                 return []
             }
-                return try Self._visitSuccessors2(from: _execution, _state_11: _state_11, _moved_13: _moved_13, configuration: configuration, model: _loaded, checking: &context, visit)
+                return try Self._visitSuccessors3(from: _execution, _state_21: _state_21, _moved_23: _moved_23, configuration: configuration, model: _loaded, checking: &context,
+                    onAlternativeFailure: onAlternativeFailure, visit)
             case .probed:
 
-                return try Self._visitSuccessors3(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
-            case .observedGoal(found: let _found_17):
+                return try Self._visitSuccessors4(from: _execution, configuration: configuration, model: _loaded, checking: &context,
+                    onAlternativeFailure: onAlternativeFailure, visit)
+            case .observedGoal(found: let _found_27):
                 let _model = try _loaded.get()
-            guard _model._swiftTLADomain_observedGoal_0(contains: _found_17) else {
+            guard _model._swiftTLADomain_observedGoal_0(contains: _found_27) else {
                 SwiftTLA._noteRefusal("found is not one of its @In values")
                 return []
             }
-                return try Self._visitSuccessors4(from: _execution, _found_17: _found_17, configuration: configuration, model: _loaded, checking: &context, visit)
-            case .safety(violation: let _violation_20):
+                return try Self._visitSuccessors5(from: _execution, _found_27: _found_27, configuration: configuration, model: _loaded, checking: &context,
+                    onAlternativeFailure: onAlternativeFailure, visit)
+            case .safety(violation: let _violation_30):
                 let _model = try _loaded.get()
-            guard _model._swiftTLADomain_safety_0(contains: _violation_20) else {
+            guard _model._swiftTLADomain_safety_0(contains: _violation_30) else {
                 SwiftTLA._noteRefusal("violation is not one of its @In values")
                 return []
             }
-                return try Self._visitSuccessors5(from: _execution, _violation_20: _violation_20, configuration: configuration, model: _loaded, checking: &context, visit)
+                return try Self._visitSuccessors6(from: _execution, _violation_30: _violation_30, configuration: configuration, model: _loaded, checking: &context,
+                    onAlternativeFailure: onAlternativeFailure, visit)
             }
         }
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1152,20 +1256,20 @@ struct ArrivalReview {
         /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
         @_documentation(visibility: internal)
         public static func _admits(_ _input: Action, on _model: ArrivalReview) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            if case .arrive(frozen: let _frozen_4, permitted: let _permitted_6) = _input {
-                return _model._swiftTLADomain_arrive_0(contains: _frozen_4) && _model._swiftTLADomain_arrive_1(contains: _permitted_6)
+            if case .arrive(frozen: let _frozen_14, permitted: let _permitted_16) = _input {
+                return _model._swiftTLADomain_arrive_0(contains: _frozen_14) && _model._swiftTLADomain_arrive_1(contains: _permitted_16)
             }
-            if case .constraint(holds: let _holds_9) = _input {
-                return _model._swiftTLADomain_constraint_0(contains: _holds_9)
+            if case .constraint(holds: let _holds_19) = _input {
+                return _model._swiftTLADomain_constraint_0(contains: _holds_19)
             }
-            if case .identity(state: let _state_11, moved: let _moved_13) = _input {
-                return _model._swiftTLADomain_identity_0(contains: _state_11) && _model._swiftTLADomain_identity_1(contains: _moved_13)
+            if case .identity(state: let _state_21, moved: let _moved_23) = _input {
+                return _model._swiftTLADomain_identity_0(contains: _state_21) && _model._swiftTLADomain_identity_1(contains: _moved_23)
             }
-            if case .observedGoal(found: let _found_17) = _input {
-                return _model._swiftTLADomain_observedGoal_0(contains: _found_17)
+            if case .observedGoal(found: let _found_27) = _input {
+                return _model._swiftTLADomain_observedGoal_0(contains: _found_27)
             }
-            if case .safety(violation: let _violation_20) = _input {
-                return _model._swiftTLADomain_safety_0(contains: _violation_20)
+            if case .safety(violation: let _violation_30) = _input {
+                return _model._swiftTLADomain_safety_0(contains: _violation_30)
             }
             return true
         }
@@ -1195,23 +1299,27 @@ struct ArrivalReview {
         fileprivate static func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<ArrivalReview>, _ visit: (Action) throws -> Void) throws {
             let _model = try _loaded.get()
             do {
-                for _frozen_4 in _model._swiftTLADomain_arrive_0() {
-                    for _permitted_6 in _model._swiftTLADomain_arrive_1() {
-                        try visit(.arrive(frozen: _frozen_4, permitted: _permitted_6))
+                try visit(.beginInitial)
+            }
+
+            do {
+                for _frozen_14 in _model._swiftTLADomain_arrive_0() {
+                    for _permitted_16 in _model._swiftTLADomain_arrive_1() {
+                        try visit(.arrive(frozen: _frozen_14, permitted: _permitted_16))
                     }
                 }
             }
 
             do {
-                for _holds_9 in _model._swiftTLADomain_constraint_0() {
-                    try visit(.constraint(holds: _holds_9))
+                for _holds_19 in _model._swiftTLADomain_constraint_0() {
+                    try visit(.constraint(holds: _holds_19))
                 }
             }
 
             do {
-                for _state_11 in _model._swiftTLADomain_identity_0() {
-                    for _moved_13 in _model._swiftTLADomain_identity_1() {
-                        try visit(.identity(state: _state_11, moved: _moved_13))
+                for _state_21 in _model._swiftTLADomain_identity_0() {
+                    for _moved_23 in _model._swiftTLADomain_identity_1() {
+                        try visit(.identity(state: _state_21, moved: _moved_23))
                     }
                 }
             }
@@ -1221,14 +1329,14 @@ struct ArrivalReview {
             }
 
             do {
-                for _found_17 in _model._swiftTLADomain_observedGoal_0() {
-                    try visit(.observedGoal(found: _found_17))
+                for _found_27 in _model._swiftTLADomain_observedGoal_0() {
+                    try visit(.observedGoal(found: _found_27))
                 }
             }
 
             do {
-                for _violation_20 in _model._swiftTLADomain_safety_0() {
-                    try visit(.safety(violation: _violation_20))
+                for _violation_30 in _model._swiftTLADomain_safety_0() {
+                    try visit(.safety(violation: _violation_30))
                 }
             }
 
@@ -1251,22 +1359,38 @@ struct ArrivalReview {
         }
         private func _visitSuccessors(checking context: inout CheckingContext<CheckingRegisters>?,
                                       _ visit: (Action, Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try _visitSuccessors(checking: &context, visit, onEvaluationFailure: { action, reason in
+            try _visitSuccessors(checking: &context, visit, streamFailures: false, onEvaluationFailure: { action, reason in
                 throw MachineActionEvaluationFailure(action: action, reason: reason)
             })
         }
         private func _visitSuccessors(checking context: inout CheckingContext<CheckingRegisters>?,
                                       _ visit: (Action, Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType,
-                                      onEvaluationFailure: (Action, NativeMachineEvaluationError) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                                      streamFailures: SwiftTLA.TLAValue.BooleanLiteralType = true,
+                                      onEvaluationFailure: (Action, NativeMachineEvaluationError) throws -> SwiftTLA.TLAValue.BooleanLiteralType)
+            throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             var found = false
             let _loaded = _loadedModel()
             do {
                 func _visitAction(_ action: Action) throws {
 
                     var callbackFailed = false
+                    func _alternativeFailed(_ reason: NativeMachineEvaluationError) throws {
+                        // Arrival probes need the action's recorded history before they throw.
+                        guard streamFailures else {
+                            throw reason
+                        }
+                        do {
+                            if try !onEvaluationFailure(action, reason) {
+                                throw _StopSuccessorTraversal()
+                            }
+                        } catch {
+                            callbackFailed = true
+                            throw error
+                        }
+                    }
                     var failures: [NativeMachineEvaluationError] = []
                     do {
-                        failures = try _visitSuccessors(for: action, model: _loaded, checking: &context) { execution in
+                        failures = try _visitSuccessors(for: action, model: _loaded, checking: &context, onAlternativeFailure: _alternativeFailed) { execution in
                             found = true
                             do {
                                 if try !visit(action, Self(execution: execution, configuration: configuration)) {
@@ -1358,10 +1482,10 @@ struct ArrivalReview {
             }
         }
         public func describeEffects(arrivingAt snapshot: Snapshot) throws -> [SwiftTLA.TLAValue.StringLiteralType] {
-            try snapshot._value__swiftTLA_effects_6.map(OutputRequests.describe)
+            try snapshot._value__swiftTLA_effects_7.map(OutputRequests.describe)
         }
         private static func _effectObservations(in snapshot: Snapshot) -> [SwiftTLA.TransitionEffectObservation] {
-            snapshot._value__swiftTLA_effects_6
+            snapshot._value__swiftTLA_effects_7
         }
         public typealias Expect = SwiftTLA.PublicActionExpectation<State, Action>
         public static var checksDeadlock: SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1400,7 +1524,7 @@ struct ArrivalReview {
             }
         }
         public static func _moves(from before: Snapshot, to after: Snapshot) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            before != after && (before.state != after.state || !after._value__swiftTLA_effects_6.isEmpty)
+            before != after && (before.state != after.state || !after._value__swiftTLA_effects_7.isEmpty)
         }
         public func assumptionsHold() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             true
@@ -1420,6 +1544,13 @@ struct ArrivalReview {
             case location3 = 3
             case location4 = 4
             case location5 = 5
+            case location6 = 6
+        }
+        struct Record_checkConstraint: Hashable, Sendable {
+            let `checkConstraint`: Tuple0
+            init(`checkConstraint` _field0: Tuple0) {
+                self.`checkConstraint` = _field0
+            }
         }
         struct Tuple0: Hashable, Sendable {
 
@@ -1430,7 +1561,7 @@ struct ArrivalReview {
         public typealias SystemEffects = OutputRequests
         @_documentation(visibility: internal)
         public static var _inputNames: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.TLAValue.StringLiteralType] {
-            ["arrive": "arrive", "constraint": "constraint", "identity": "identity", "observedGoal": "observedGoal", "probed": "probed", "safety": "safety"]
+            ["arrive": "arrive", "beginInitial": "beginInitial", "constraint": "constraint", "identity": "identity", "observedGoal": "observedGoal", "probed": "probed", "safety": "safety"]
         }
 
 
@@ -1443,8 +1574,11 @@ struct ArrivalReview {
         public struct SystemActions: Sendable {
             public init() {
             }
+            public var beginInitial: SwiftTLA.SystemAction<Action> {
+                .init(Action.beginInitial)
+            }
             public var arrive: _SystemCall_arrive<Action> {
-            .init(_lift: SwiftTLA.SystemLift(matching: {
+                .init(_lift: SwiftTLA.SystemLift(matching: {
                         if case .arrive = $0 {
                             true
                         } else {
@@ -1567,7 +1701,7 @@ struct ArrivalReview {
         }
         @_documentation(visibility: internal)
         public func _systemStep() throws -> (member: Self, requests: [SwiftTLA.TransitionEffectObservation]) {
-            (Self(execution: Snapshot(state: _execution.state, _value__swiftTLA_effects_6: []), configuration: configuration), Self._effectObservations(in: _execution))
+            (Self(execution: Snapshot(state: _execution.state, _value__swiftTLA_effects_7: []), configuration: configuration), Self._effectObservations(in: _execution))
         }
 
 
@@ -1578,7 +1712,7 @@ struct ArrivalReview {
         }
         @_documentation(visibility: internal)
         public func _systemStored(_ _model: ArrivalReview) throws -> Self {
-            Self(execution: Snapshot(state: State(phase: _model.phase, excluded: _model.excluded, known: _model.known, redirected: _model.redirected, decision: _model.decision, seenState: _model.seenState), _value__swiftTLA_effects_6: []), configuration: configuration)
+            Self(execution: Snapshot(state: State(phase: _model.phase, excluded: _model.excluded, initial: _model.initial, known: _model.known, redirected: _model.redirected, decision: _model.decision, seenState: _model.seenState), _value__swiftTLA_effects_7: []), configuration: configuration)
         }
         @_documentation(visibility: internal)
         public mutating func _liveRunOnModel(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
@@ -1595,7 +1729,7 @@ struct ArrivalReview {
                 }, deliver: _deliver)
         }
         private static func _heldUnmoved(_ _model: ArrivalReview) -> Self {
-            Self(execution: Snapshot(state: State(phase: _model.phase, excluded: _model.excluded, known: _model.known, redirected: _model.redirected, decision: _model.decision, seenState: _model.seenState), _value__swiftTLA_effects_6: _model._swiftTLAArriving ?? []), configuration: Configuration(usesView: _model.`usesView`, stopOnViolation: _model.`stopOnViolation`, stopOnReachability: _model.`stopOnReachability`))
+            Self(execution: Snapshot(state: State(phase: _model.phase, excluded: _model.excluded, initial: _model.initial, known: _model.known, redirected: _model.redirected, decision: _model.decision, seenState: _model.seenState), _value__swiftTLA_effects_7: _model._swiftTLAArriving ?? []), configuration: Configuration(usesView: _model.`usesView`, stopOnViolation: _model.`stopOnViolation`, stopOnReachability: _model.`stopOnReachability`))
         }
         @_documentation(visibility: internal)
         public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
@@ -1603,7 +1737,7 @@ struct ArrivalReview {
         }
         @_documentation(visibility: internal)
         public static func _heldMachine(_ _model: ArrivalReview) -> Self {
-            Self(execution: Snapshot(state: State(phase: _model.phase, excluded: _model.excluded, known: _model.known, redirected: _model.redirected, decision: _model.decision, seenState: _model.seenState), _value__swiftTLA_effects_6: SwiftTLA._heldOutputs(_model._swiftTLAOutputs)), configuration: Configuration(usesView: _model.`usesView`, stopOnViolation: _model.`stopOnViolation`, stopOnReachability: _model.`stopOnReachability`))
+            Self(execution: Snapshot(state: State(phase: _model.phase, excluded: _model.excluded, initial: _model.initial, known: _model.known, redirected: _model.redirected, decision: _model.decision, seenState: _model.seenState), _value__swiftTLA_effects_7: SwiftTLA._heldOutputs(_model._swiftTLAOutputs)), configuration: Configuration(usesView: _model.`usesView`, stopOnViolation: _model.`stopOnViolation`, stopOnReachability: _model.`stopOnReachability`))
         }
         @_documentation(visibility: internal)
         public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout ArrivalReview)
@@ -1612,11 +1746,15 @@ struct ArrivalReview {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout ArrivalReview) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard _admits(_input, on: _model) || SwiftTLA._BeyondCheckedSizes.admitted else {
+            guard _admits(_input, on: _model) else {
                 return false
             }
             let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
-                if case .arrive(let _0, let _1) = _input {
+                if case .beginInitial = _input {
+                try SwiftTLA._authoredStep(_model.`beginInitial`())
+                return true
+            }
+            if case .arrive(let _0, let _1) = _input {
                 try SwiftTLA._authoredStep(_model.`arrive`(frozen: _0, permitted: _1))
                 return true
             }
@@ -1907,8 +2045,8 @@ struct ArrivalReview {
         static var `reviewsOnlyInClaims`: Self {
             Self(.`reviewsOnlyInClaims`)
         }
-        static var `probesOnlyWithAView`: Self {
-            Self(.`probesOnlyWithAView`)
+        static var `probesOnlyRedirects`: Self {
+            Self(.`probesOnlyRedirects`)
         }
     }
 
@@ -1923,11 +2061,11 @@ struct ArrivalReview {
             model.`reviewsOnlyInClaims`
         }
         fileprivate static func _readInvariant3(_ model: Model) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            model.`probesOnlyWithAView`
+            model.`probesOnlyRedirects`
         }
         public typealias _OwnedState = ArrivalReview.OwnedState
         public static func _ownedState(_ _model: Model) -> _OwnedState {
-            _OwnedState(own: ArrivalReview.State(phase: _model.phase, excluded: _model.excluded, known: _model.known, redirected: _model.redirected, decision: _model.decision, seenState: _model.seenState), review: ClaimReview.Machine._ownedState(_model._review))
+            _OwnedState(own: ArrivalReview.State(phase: _model.phase, excluded: _model.excluded, initial: _model.initial, known: _model.known, redirected: _model.redirected, decision: _model.decision, seenState: _model.seenState), review: ClaimReview.Machine._ownedState(_model._review))
         }
 
         public typealias _Invariant = ArrivalReview.MachineInvariant
@@ -1951,6 +2089,7 @@ struct ArrivalReview {
                 public typealias _Unnamed = SwiftTLA.SystemUnnamedEffect
                 private init() {
                 }
+                public static let `beginInitial` = SwiftTLA._systemOutput(Effect(), ArrivalReview.OwnMachine.SystemActions().`beginInitial`)
                 public static let `arrive` = SwiftTLA._systemOutput(Effect(), ArrivalReview.OwnMachine.SystemActions().`arrive`)
                 public static let `constraint` = SwiftTLA._systemOutput(Effect(), ArrivalReview.OwnMachine.SystemActions().`constraint`)
                 public static let `identity` = SwiftTLA._systemOutput(Effect(), ArrivalReview.OwnMachine.SystemActions().`identity`)
@@ -1970,78 +2109,82 @@ struct ArrivalReview {
                 public static let `temporal` = SwiftTLA._systemOutput(Effect(), ArrivalReview.OwnMachine.SystemActions().`temporal`)
             }
 
-            public enum _Probe_0_arrive: SwiftTLA._SystemOutputProbe {
+            public enum _Probe_0_beginInitial: SwiftTLA._SystemOutputProbe {
+                public static let value = Effect.`beginInitial`
+            }
+            public enum _Probe_1_arrive: SwiftTLA._SystemOutputProbe {
                 public static let value = Effect.`arrive`
             }
-            public enum _Probe_1_constraint: SwiftTLA._SystemOutputProbe {
+            public enum _Probe_2_constraint: SwiftTLA._SystemOutputProbe {
                 public static let value = Effect.`constraint`
             }
-            public enum _Probe_2_identity: SwiftTLA._SystemOutputProbe {
+            public enum _Probe_3_identity: SwiftTLA._SystemOutputProbe {
                 public static let value = Effect.`identity`
             }
-            public enum _Probe_3_probed: SwiftTLA._SystemOutputProbe {
+            public enum _Probe_4_probed: SwiftTLA._SystemOutputProbe {
                 public static let value = Effect.`probed`
             }
-            public enum _Probe_4_observedGoal: SwiftTLA._SystemOutputProbe {
+            public enum _Probe_5_observedGoal: SwiftTLA._SystemOutputProbe {
                 public static let value = Effect.`observedGoal`
             }
-            public enum _Probe_5_safety: SwiftTLA._SystemOutputProbe {
+            public enum _Probe_6_safety: SwiftTLA._SystemOutputProbe {
                 public static let value = Effect.`safety`
             }
-            public enum _Probe_6_checkConstraint: SwiftTLA._SystemOutputProbe {
+            public enum _Probe_7_checkConstraint: SwiftTLA._SystemOutputProbe {
                 public static let value = Effect.`checkConstraint`
             }
-            public enum _Probe_7_lookUpIdentity: SwiftTLA._SystemOutputProbe {
+            public enum _Probe_8_lookUpIdentity: SwiftTLA._SystemOutputProbe {
                 public static let value = Effect.`lookUpIdentity`
             }
-            public enum _Probe_8_probeTemporal: SwiftTLA._SystemOutputProbe {
+            public enum _Probe_9_probeTemporal: SwiftTLA._SystemOutputProbe {
                 public static let value = Effect.`probeTemporal`
             }
-            public enum _Probe_9_skip: SwiftTLA._SystemOutputProbe {
+            public enum _Probe_10_skip: SwiftTLA._SystemOutputProbe {
                 public static let value = Effect.`skip`
             }
-            public enum _Probe_10_retain: SwiftTLA._SystemOutputProbe {
+            public enum _Probe_11_retain: SwiftTLA._SystemOutputProbe {
                 public static let value = Effect.`retain`
             }
-            public enum _Probe_11_admit: SwiftTLA._SystemOutputProbe {
+            public enum _Probe_12_admit: SwiftTLA._SystemOutputProbe {
                 public static let value = Effect.`admit`
             }
-            public enum _Probe_12_violation: SwiftTLA._SystemOutputProbe {
+            public enum _Probe_13_violation: SwiftTLA._SystemOutputProbe {
                 public static let value = Effect.`violation`
             }
-            public enum _Probe_13_goal: SwiftTLA._SystemOutputProbe {
+            public enum _Probe_14_goal: SwiftTLA._SystemOutputProbe {
                 public static let value = Effect.`goal`
             }
-            public enum _Probe_14_reachability: SwiftTLA._SystemOutputProbe {
+            public enum _Probe_15_reachability: SwiftTLA._SystemOutputProbe {
                 public static let value = Effect.`reachability`
             }
-            public enum _Probe_15_invariants: SwiftTLA._SystemOutputProbe {
+            public enum _Probe_16_invariants: SwiftTLA._SystemOutputProbe {
                 public static let value = Effect.`invariants`
             }
-            public enum _Probe_16_temporal: SwiftTLA._SystemOutputProbe {
+            public enum _Probe_17_temporal: SwiftTLA._SystemOutputProbe {
                 public static let value = Effect.`temporal`
             }
 
             /// Every passthrough of the system, for the check that a model holding it names each effect: a
             /// passed-through action has a default, a passed-through effect none that a model holding it can use.
             public protocol _EveryEffect {
-                associatedtype `arrive`: SwiftTLA.SystemNameMark = _Probe_0_arrive.Kind._Unnamed
-                associatedtype `constraint`: SwiftTLA.SystemNameMark = _Probe_1_constraint.Kind._Unnamed
-                associatedtype `identity`: SwiftTLA.SystemNameMark = _Probe_2_identity.Kind._Unnamed
-                associatedtype `probed`: SwiftTLA.SystemNameMark = _Probe_3_probed.Kind._Unnamed
-                associatedtype `observedGoal`: SwiftTLA.SystemNameMark = _Probe_4_observedGoal.Kind._Unnamed
-                associatedtype `safety`: SwiftTLA.SystemNameMark = _Probe_5_safety.Kind._Unnamed
-                associatedtype `checkConstraint`: SwiftTLA.SystemNameMark = _Probe_6_checkConstraint.Kind._Unnamed
-                associatedtype `lookUpIdentity`: SwiftTLA.SystemNameMark = _Probe_7_lookUpIdentity.Kind._Unnamed
-                associatedtype `probeTemporal`: SwiftTLA.SystemNameMark = _Probe_8_probeTemporal.Kind._Unnamed
-                associatedtype `skip`: SwiftTLA.SystemNameMark = _Probe_9_skip.Kind._Unnamed
-                associatedtype `retain`: SwiftTLA.SystemNameMark = _Probe_10_retain.Kind._Unnamed
-                associatedtype `admit`: SwiftTLA.SystemNameMark = _Probe_11_admit.Kind._Unnamed
-                associatedtype `violation`: SwiftTLA.SystemNameMark = _Probe_12_violation.Kind._Unnamed
-                associatedtype `goal`: SwiftTLA.SystemNameMark = _Probe_13_goal.Kind._Unnamed
-                associatedtype `reachability`: SwiftTLA.SystemNameMark = _Probe_14_reachability.Kind._Unnamed
-                associatedtype `invariants`: SwiftTLA.SystemNameMark = _Probe_15_invariants.Kind._Unnamed
-                associatedtype `temporal`: SwiftTLA.SystemNameMark = _Probe_16_temporal.Kind._Unnamed
+                associatedtype `beginInitial`: SwiftTLA.SystemNameMark = _Probe_0_beginInitial.Kind._Unnamed
+                associatedtype `arrive`: SwiftTLA.SystemNameMark = _Probe_1_arrive.Kind._Unnamed
+                associatedtype `constraint`: SwiftTLA.SystemNameMark = _Probe_2_constraint.Kind._Unnamed
+                associatedtype `identity`: SwiftTLA.SystemNameMark = _Probe_3_identity.Kind._Unnamed
+                associatedtype `probed`: SwiftTLA.SystemNameMark = _Probe_4_probed.Kind._Unnamed
+                associatedtype `observedGoal`: SwiftTLA.SystemNameMark = _Probe_5_observedGoal.Kind._Unnamed
+                associatedtype `safety`: SwiftTLA.SystemNameMark = _Probe_6_safety.Kind._Unnamed
+                associatedtype `checkConstraint`: SwiftTLA.SystemNameMark = _Probe_7_checkConstraint.Kind._Unnamed
+                associatedtype `lookUpIdentity`: SwiftTLA.SystemNameMark = _Probe_8_lookUpIdentity.Kind._Unnamed
+                associatedtype `probeTemporal`: SwiftTLA.SystemNameMark = _Probe_9_probeTemporal.Kind._Unnamed
+                associatedtype `skip`: SwiftTLA.SystemNameMark = _Probe_10_skip.Kind._Unnamed
+                associatedtype `retain`: SwiftTLA.SystemNameMark = _Probe_11_retain.Kind._Unnamed
+                associatedtype `admit`: SwiftTLA.SystemNameMark = _Probe_12_admit.Kind._Unnamed
+                associatedtype `violation`: SwiftTLA.SystemNameMark = _Probe_13_violation.Kind._Unnamed
+                associatedtype `goal`: SwiftTLA.SystemNameMark = _Probe_14_goal.Kind._Unnamed
+                associatedtype `reachability`: SwiftTLA.SystemNameMark = _Probe_15_reachability.Kind._Unnamed
+                associatedtype `invariants`: SwiftTLA.SystemNameMark = _Probe_16_invariants.Kind._Unnamed
+                associatedtype `temporal`: SwiftTLA.SystemNameMark = _Probe_17_temporal.Kind._Unnamed
             }
 
             /// The values each passed-through effect carries, as the member's own family gives them.
@@ -2049,6 +2192,7 @@ struct ArrivalReview {
             nonisolated public struct _Payload {
                 public init() {
                 }
+                public let `beginInitial` = ArrivalReview.OwnMachine.SystemEffects._Payload().`beginInitial`
                 public let `arrive` = ArrivalReview.OwnMachine.SystemEffects._Payload().`arrive`
                 public let `constraint` = ArrivalReview.OwnMachine.SystemEffects._Payload().`constraint`
                 public let `identity` = ArrivalReview.OwnMachine.SystemEffects._Payload().`identity`
@@ -2073,70 +2217,74 @@ struct ArrivalReview {
         }
 
         nonisolated public enum _OutputPayload_0: SwiftTLA._SystemOutputPayloadProbe {
-        public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`arrive`)
+        public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`beginInitial`)
         }
 
         nonisolated public enum _OutputPayload_1: SwiftTLA._SystemOutputPayloadProbe {
-            public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`constraint`)
+            public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`arrive`)
         }
 
         nonisolated public enum _OutputPayload_2: SwiftTLA._SystemOutputPayloadProbe {
-            public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`identity`)
+            public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`constraint`)
         }
 
         nonisolated public enum _OutputPayload_3: SwiftTLA._SystemOutputPayloadProbe {
-            public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`probed`)
+            public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`identity`)
         }
 
         nonisolated public enum _OutputPayload_4: SwiftTLA._SystemOutputPayloadProbe {
-            public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`observedGoal`)
+            public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`probed`)
         }
 
         nonisolated public enum _OutputPayload_5: SwiftTLA._SystemOutputPayloadProbe {
-            public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`safety`)
+            public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`observedGoal`)
         }
 
         nonisolated public enum _OutputPayload_6: SwiftTLA._SystemOutputPayloadProbe {
-            public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`checkConstraint`)
+            public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`safety`)
         }
 
         nonisolated public enum _OutputPayload_7: SwiftTLA._SystemOutputPayloadProbe {
-            public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`lookUpIdentity`)
+            public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`checkConstraint`)
         }
 
         nonisolated public enum _OutputPayload_8: SwiftTLA._SystemOutputPayloadProbe {
-            public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`probeTemporal`)
+            public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`lookUpIdentity`)
         }
 
         nonisolated public enum _OutputPayload_9: SwiftTLA._SystemOutputPayloadProbe {
-            public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`skip`)
+            public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`probeTemporal`)
         }
 
         nonisolated public enum _OutputPayload_10: SwiftTLA._SystemOutputPayloadProbe {
-            public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`retain`)
+            public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`skip`)
         }
 
         nonisolated public enum _OutputPayload_11: SwiftTLA._SystemOutputPayloadProbe {
-            public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`admit`)
+            public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`retain`)
         }
 
         nonisolated public enum _OutputPayload_12: SwiftTLA._SystemOutputPayloadProbe {
-            public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`violation`)
+            public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`admit`)
         }
 
         nonisolated public enum _OutputPayload_13: SwiftTLA._SystemOutputPayloadProbe {
-            public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`goal`)
+            public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`violation`)
         }
 
         nonisolated public enum _OutputPayload_14: SwiftTLA._SystemOutputPayloadProbe {
-            public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`reachability`)
+            public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`goal`)
         }
 
         nonisolated public enum _OutputPayload_15: SwiftTLA._SystemOutputPayloadProbe {
-            public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`invariants`)
+            public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`reachability`)
         }
 
         nonisolated public enum _OutputPayload_16: SwiftTLA._SystemOutputPayloadProbe {
+            public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`invariants`)
+        }
+
+        nonisolated public enum _OutputPayload_17: SwiftTLA._SystemOutputPayloadProbe {
             public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`temporal`)
         }
 
@@ -2155,6 +2303,8 @@ struct ArrivalReview {
         public enum Action: Hashable, Sendable, CustomStringConvertible {
             case `_inside_self`(ArrivalReview.OwnMachine.Action)
             case `_inside_review`(ClaimReview.Machine.Action)
+            case `_input_beginInitial`(ArrivalReview.OwnMachine.Action)
+            public static let `beginInitial` = SystemActions().`beginInitial`._value
             case `_input_arrive`(ArrivalReview.OwnMachine.Action)
             public static let `arrive` = SystemActions().`arrive`._value
             case `_input_constraint`(ArrivalReview.OwnMachine.Action)
@@ -2197,6 +2347,8 @@ struct ArrivalReview {
                     "_inside_self(\(action))"
                 case .`_inside_review`(let action):
                     "_inside_review(\(action))"
+                case .`_input_beginInitial`(let action):
+                    SwiftTLA._systemPassthroughDescription("beginInitial", action)
                 case .`_input_arrive`(let action):
                     SwiftTLA._systemPassthroughDescription("arrive", action)
                 case .`_input_constraint`(let action):
@@ -2240,6 +2392,14 @@ struct ArrivalReview {
         public struct SystemActions: Sendable {
             public init() {
             }
+            public let `beginInitial` = ArrivalReview.OwnMachine.SystemActions().`beginInitial`._lifted(Action.`_input_beginInitial`, {
+                    if case .`_input_beginInitial`(let action) = $0 {
+                        action
+                    } else {
+                        nil
+                    }
+                })
+            public static let `beginInitial` = SwiftTLA._systemActionName(Self(), ArrivalReview.OwnMachine.SystemActions().`beginInitial`)
             public let `arrive` = ArrivalReview.OwnMachine.SystemActions().`arrive`._lifted(Action.`_input_arrive`, {
                     if case .`_input_arrive`(let action) = $0 {
                         action
@@ -2385,12 +2545,12 @@ struct ArrivalReview {
             case `admitsOnlyNewIncludedStates`
             case `retainsOnlyKnownStates`
             case `reviewsOnlyInClaims`
-            case `probesOnlyWithAView`
+            case `probesOnlyRedirects`
             case `self`(ArrivalReview.OwnMachine.Property)
             case `review`(ClaimReview.Machine.Property)
 
             public static var allCases: [Property] {
-                [.`admitsOnlyNewIncludedStates`, .`retainsOnlyKnownStates`, .`reviewsOnlyInClaims`, .`probesOnlyWithAView`] + _SwiftTLASystem.memberProperties
+                [.`admitsOnlyNewIncludedStates`, .`retainsOnlyKnownStates`, .`reviewsOnlyInClaims`, .`probesOnlyRedirects`] + _SwiftTLASystem.memberProperties
             }
         }
 
@@ -2425,9 +2585,7 @@ struct ArrivalReview {
         public static var _requirements: [String] {
             []
         }
-        public static var _stepsCallingMembers: [String] {
-            [] + SwiftTLA._stepsCallingMembers(of: ClaimReview.self)
-        }
+
         public static var _bindings: [SwiftTLA.SystemLinkReference] {
             []
         }
@@ -2437,7 +2595,7 @@ struct ArrivalReview {
         public static var _outputSites: [SwiftTLA.SystemOutputSite<Self>] {
             [
                 SwiftTLA.SystemOutputSite(from: 1, ClaimReview.Machine.self,
-                    method: "reviewed", location: .init(file: "ArrivalReview.swift", line: 164, column: 5, endLine: 174, endColumn: 6, fileID: "SwiftTLA/ArrivalReview.swift"),
+                    method: "reviewed", location: .init(file: "ArrivalReview.swift", line: 179, column: 5, endLine: 195, endColumn: 6, fileID: "SwiftTLA/ArrivalReview.swift"),
                     handler: { _model, _output in
                         try SwiftTLA._authoredStep(_model.`reviewed`(_output))
                     })
@@ -2470,6 +2628,15 @@ struct ArrivalReview {
         }
 
         public static let passthroughs: [SwiftTLA.SystemPassthrough<_SwiftTLASystem>] = [
+            SwiftTLA.SystemPassthrough(member: 0, ArrivalReview.OwnMachine.self, ArrivalReview.OwnMachine.SystemActions().`beginInitial`,
+                written: "beginInitial", name: "beginInitial",
+                action: Action.`_input_beginInitial`, memberAction: {
+                    if case .`_input_beginInitial`(let action) = $0 {
+                        action
+                    } else {
+                        nil
+                    }
+                }),
             SwiftTLA.SystemPassthrough(member: 0, ArrivalReview.OwnMachine.self, ArrivalReview.OwnMachine.SystemActions().`arrive`,
                 written: "arrive", name: "arrive",
                 action: Action.`_input_arrive`, memberAction: {
@@ -2627,6 +2794,7 @@ struct ArrivalReview {
 
         /// Every effect of `self` is taken: by a method that handles its outputs, or as an output of the model's own.
     private enum `_EveryEffectOf_self`: ArrivalReview.OwnMachine.SystemEffects._EveryEffect {
+        typealias `beginInitial` = SwiftTLA.SystemNamed
         typealias `arrive` = SwiftTLA.SystemNamed
         typealias `constraint` = SwiftTLA.SystemNamed
         typealias `identity` = SwiftTLA.SystemNamed
@@ -2656,7 +2824,7 @@ struct ArrivalReview {
             .invariant(.`reviewsOnlyInClaims`, name: "reviewsOnlyInClaims", swiftName: "reviewsOnlyInClaims") {
                 Self._readInvariant2($0)
             },
-            .invariant(.`probesOnlyWithAView`, name: "probesOnlyWithAView", swiftName: "probesOnlyWithAView") {
+            .invariant(.`probesOnlyRedirects`, name: "probesOnlyRedirects", swiftName: "probesOnlyRedirects") {
                 Self._readInvariant3($0)
             }
         ]
@@ -2696,6 +2864,8 @@ struct ArrivalReview {
 
         public static func perform(_ _action: OwnAction, on _model: inout ArrivalReview) throws {
             switch _action {
+            case .`beginInitial`:
+                try SwiftTLA._authoredStep(_model.`beginInitial`())
             case .`arrive`(let _0, let _1):
                 try SwiftTLA._authoredStep(_model.`arrive`(frozen: _0, permitted: _1))
             case .`constraint`(let _0):
@@ -2783,8 +2953,8 @@ struct ArrivalReview {
                 SwiftTLA._LinkedClaim("reviewsOnlyInClaims", .invariant, holds: {
                         $0.`reviewsOnlyInClaims`
                     }),
-                SwiftTLA._LinkedClaim("probesOnlyWithAView", .invariant, holds: {
-                        $0.`probesOnlyWithAView`
+                SwiftTLA._LinkedClaim("probesOnlyRedirects", .invariant, holds: {
+                        $0.`probesOnlyRedirects`
                     })] as [SwiftTLA._LinkedClaim<Self>])
         + SwiftTLA._ownedMemberClaims(\Self.`review`, named: "review")
     }
@@ -2820,6 +2990,9 @@ struct ArrivalReview {
 
     @_documentation(visibility: internal)
     public static func _sends(_ _input: _Input) -> SwiftTLA.LinkSlots {
+        if case .`_input_beginInitial` = _input {
+            return SwiftTLA.LinkSlots([1])
+        }
         if case .`_input_arrive` = _input {
             return SwiftTLA.LinkSlots([SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._ownedSaid(by: ClaimReview.self, action: "begin"), 1))])
         }
@@ -2827,7 +3000,7 @@ struct ArrivalReview {
             return SwiftTLA.LinkSlots([SwiftTLA._saidLargest(1, SwiftTLA._ownedSaid(by: ClaimReview.self, action: "begin"))])
         }
         if case .`_input_identity` = _input {
-            return SwiftTLA.LinkSlots([SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._ownedSaid(by: ClaimReview.self, action: "begin"), 1)))])
+            return SwiftTLA.LinkSlots([SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._ownedSaid(by: ClaimReview.self, action: "begin"), 1))))])
         }
         if case .`_input_probed` = _input {
             return SwiftTLA.LinkSlots([SwiftTLA._saidLargest(1, SwiftTLA._ownedSaid(by: ClaimReview.self, action: "probed"))])
@@ -2844,12 +3017,14 @@ struct ArrivalReview {
     @_documentation(visibility: internal)
     public static func _mostSaid(byAction _name: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.TLAValue.IntegerLiteralType? {
         switch _name {
+        case "beginInitial":
+            1
         case "arrive":
             SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._ownedSaid(by: ClaimReview.self, action: "begin"), 1))
         case "constraint":
             SwiftTLA._saidLargest(1, SwiftTLA._ownedSaid(by: ClaimReview.self, action: "begin"))
         case "identity":
-            SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._ownedSaid(by: ClaimReview.self, action: "begin"), 1)))
+            SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._ownedSaid(by: ClaimReview.self, action: "begin"), 1))))
         case "probed":
             SwiftTLA._saidLargest(1, SwiftTLA._ownedSaid(by: ClaimReview.self, action: "probed"))
         case "observedGoal":
@@ -2956,26 +3131,33 @@ struct ArrivalReview {
 
     @_documentation(visibility: internal)
     public mutating func _apply(_ _input: _Input) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            if case .`_input_arrive`(let _own) = _input, !OwnMachine._admits(_own, on: self), !SwiftTLA._BeyondCheckedSizes.admitted {
+            if case .`_input_beginInitial`(let _own) = _input, !OwnMachine._admits(_own, on: self) {
                 return false
             }
-            if case .`_input_constraint`(let _own) = _input, !OwnMachine._admits(_own, on: self), !SwiftTLA._BeyondCheckedSizes.admitted {
+            if case .`_input_arrive`(let _own) = _input, !OwnMachine._admits(_own, on: self) {
                 return false
             }
-            if case .`_input_identity`(let _own) = _input, !OwnMachine._admits(_own, on: self), !SwiftTLA._BeyondCheckedSizes.admitted {
+            if case .`_input_constraint`(let _own) = _input, !OwnMachine._admits(_own, on: self) {
                 return false
             }
-            if case .`_input_probed`(let _own) = _input, !OwnMachine._admits(_own, on: self), !SwiftTLA._BeyondCheckedSizes.admitted {
+            if case .`_input_identity`(let _own) = _input, !OwnMachine._admits(_own, on: self) {
                 return false
             }
-            if case .`_input_observedGoal`(let _own) = _input, !OwnMachine._admits(_own, on: self), !SwiftTLA._BeyondCheckedSizes.admitted {
+            if case .`_input_probed`(let _own) = _input, !OwnMachine._admits(_own, on: self) {
                 return false
             }
-            if case .`_input_safety`(let _own) = _input, !OwnMachine._admits(_own, on: self), !SwiftTLA._BeyondCheckedSizes.admitted {
+            if case .`_input_observedGoal`(let _own) = _input, !OwnMachine._admits(_own, on: self) {
+                return false
+            }
+            if case .`_input_safety`(let _own) = _input, !OwnMachine._admits(_own, on: self) {
                 return false
             }
         // An `if case` for each input that runs in place, so that one for every input leaves no dead `default`.
         let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
+            if case .`_input_beginInitial`(let _own) = _input {
+                try _SwiftTLASystem.perform(_own, on: &self)
+                return true
+            }
             if case .`_input_arrive`(let _own) = _input {
                 try SwiftTLA._pickInPlace({
                         try _SwiftTLASystem.perform(_own, on: &self)
@@ -3064,6 +3246,9 @@ struct ArrivalReview {
     @_documentation(visibility: internal)
     public func _visitLinkedInputs(_ _visit: (_Input) -> ()) throws {
         try OwnMachine._visitActionCandidates(model: .success(self)) { _own in
+        if case .`beginInitial` = _own {
+            _visit(Self._linkedInput(.`_input_beginInitial`(_own)))
+        }
         if case .`arrive` = _own {
             _visit(Self._linkedInput(.`_input_arrive`(_own)))
         }
@@ -3096,42 +3281,48 @@ struct ArrivalReview {
     }
 
     @_documentation(visibility: internal)
+    public static var _swiftTLAMostOutputs_beginInitial: SwiftTLA.TLAValue.IntegerLiteralType {
+        1
+    }
+
+    @_documentation(visibility: internal)
     public static var _swiftTLAMostOutputs_arrive: SwiftTLA.TLAValue.IntegerLiteralType {
-        Swift.max(1, Swift.max(ClaimReview._swiftTLAMostOutputs_begin, 1))
+        SwiftTLA.LinkSlots.uncountable
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLAMostOutputs_constraint: SwiftTLA.TLAValue.IntegerLiteralType {
-        Swift.max(1, ClaimReview._swiftTLAMostOutputs_begin)
+        SwiftTLA.LinkSlots.uncountable
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLAMostOutputs_identity: SwiftTLA.TLAValue.IntegerLiteralType {
-        Swift.max(1, Swift.max(1, Swift.max(ClaimReview._swiftTLAMostOutputs_begin, 1)))
+        SwiftTLA.LinkSlots.uncountable
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLAMostOutputs_probed: SwiftTLA.TLAValue.IntegerLiteralType {
-        Swift.max(1, ClaimReview._swiftTLAMostOutputs_probed)
+        SwiftTLA.LinkSlots.uncountable
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLAMostOutputs_observedGoal: SwiftTLA.TLAValue.IntegerLiteralType {
-        ClaimReview._swiftTLAMostOutputs_observedGoal
+        SwiftTLA.LinkSlots.uncountable
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLAMostOutputs_safety: SwiftTLA.TLAValue.IntegerLiteralType {
-        ClaimReview._swiftTLAMostOutputs_safety
+        SwiftTLA.LinkSlots.uncountable
     }
 
-    init(usesView: Bool, stopOnViolation: Bool, stopOnReachability: Bool, review: ClaimReview, phase: Phase, excluded: SwiftTLA.TLAValue.BooleanLiteralType, known: SwiftTLA.TLAValue.BooleanLiteralType, redirected: SwiftTLA.TLAValue.BooleanLiteralType, decision: Decision, seenState: Int) {
+    init(usesView: Bool, stopOnViolation: Bool, stopOnReachability: Bool, review: ClaimReview, phase: Phase, excluded: SwiftTLA.TLAValue.BooleanLiteralType, initial: SwiftTLA.TLAValue.BooleanLiteralType, known: SwiftTLA.TLAValue.BooleanLiteralType, redirected: SwiftTLA.TLAValue.BooleanLiteralType, decision: Decision, seenState: Int) {
         self.usesView = usesView
         self.stopOnViolation = stopOnViolation
         self.stopOnReachability = stopOnReachability
         self._review = review
         self.phase = phase
         self.excluded = excluded
+        self.initial = initial
         self.known = known
         self.redirected = redirected
         self.decision = decision
@@ -3202,7 +3393,7 @@ struct ArrivalReview {
         #else
         let _build = "release"
         #endif
-        return ("f07101f60c1380f48f6103709ee34a7f821a158a1c7ec9ace0e9051f08601d16", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
+        return ("ff6c88fbb3bfa1f84cdaff89fbf5a0054738dcbac3d2f8ab553fd34e20a1ae6d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -3211,8 +3402,8 @@ struct ArrivalReview {
         SwiftTLA.OwnedOutputGraph(
             model: "ArrivalReview",
             outputs: ["admit", "checkConstraint", "goal", "invariants", "lookUpIdentity", "probeTemporal", "reachability", "retain", "skip", "temporal", "violation"],
-            actions: ["arrive": .init(emits: ["admit", "checkConstraint", "goal", "lookUpIdentity", "retain", "skip", "violation"], calls: [.init(member: "review", action: "begin")]), "constraint": .init(emits: ["lookUpIdentity"], calls: [.init(member: "review", action: "begin")]), "identity": .init(emits: ["admit", "checkConstraint", "goal", "probeTemporal", "retain", "skip", "violation"], calls: [.init(member: "review", action: "begin")]), "probed": .init(emits: ["admit", "goal", "retain", "skip", "violation"], calls: [.init(member: "review", action: "probed")]), "observedGoal": .init(emits: [], calls: [.init(member: "review", action: "observedGoal")]), "safety": .init(emits: [], calls: [.init(member: "review", action: "safety")])],
-            handlers: [.init(member: "review", method: "reviewed", arms: [.init(cases: ["reachability"], reach: .init(emits: ["reachability"], calls: []), file: "SwiftTLA/ArrivalReview.swift", line: 167), .init(cases: ["invariants"], reach: .init(emits: ["invariants"], calls: []), file: "SwiftTLA/ArrivalReview.swift", line: 168), .init(cases: ["temporal"], reach: .init(emits: ["temporal"], calls: []), file: "SwiftTLA/ArrivalReview.swift", line: 169), .init(cases: ["violation"], reach: .init(emits: ["admit", "goal", "retain", "skip", "violation"], calls: []), file: "SwiftTLA/ArrivalReview.swift", line: 170), .init(cases: ["goal"], reach: .init(emits: ["admit", "goal", "retain", "skip", "violation"], calls: []), file: "SwiftTLA/ArrivalReview.swift", line: 171), .init(cases: ["keepGoing"], reach: .init(emits: ["admit", "goal", "retain", "skip", "violation"], calls: []), file: "SwiftTLA/ArrivalReview.swift", line: 172)])],
+            actions: ["beginInitial": .init(emits: ["checkConstraint"], calls: []), "arrive": .init(emits: ["admit", "checkConstraint", "goal", "lookUpIdentity", "retain", "skip", "violation"], calls: [.init(member: "review", action: "begin")]), "constraint": .init(emits: ["lookUpIdentity"], calls: [.init(member: "review", action: "begin")]), "identity": .init(emits: ["admit", "checkConstraint", "goal", "probeTemporal", "retain", "skip", "violation"], calls: [.init(member: "review", action: "begin")]), "probed": .init(emits: ["admit", "goal", "retain", "skip", "violation"], calls: [.init(member: "review", action: "probed")]), "observedGoal": .init(emits: [], calls: [.init(member: "review", action: "observedGoal")]), "safety": .init(emits: [], calls: [.init(member: "review", action: "safety")])],
+            handlers: [.init(member: "review", method: "reviewed", arms: [.init(cases: ["reachability"], reach: .init(emits: ["reachability"], calls: []), file: "SwiftTLA/ArrivalReview.swift", line: 182), .init(cases: ["invariants"], reach: .init(emits: ["invariants"], calls: []), file: "SwiftTLA/ArrivalReview.swift", line: 183), .init(cases: ["temporal"], reach: .init(emits: ["temporal"], calls: []), file: "SwiftTLA/ArrivalReview.swift", line: 184), .init(cases: ["violation"], reach: .init(emits: ["admit", "goal", "retain", "skip", "violation"], calls: []), file: "SwiftTLA/ArrivalReview.swift", line: 185), .init(cases: ["goal"], reach: .init(emits: ["admit", "goal", "retain", "skip", "violation"], calls: []), file: "SwiftTLA/ArrivalReview.swift", line: 186), .init(cases: ["keepGoing"], reach: .init(emits: ["admit", "goal", "lookUpIdentity", "retain", "skip", "violation"], calls: []), file: "SwiftTLA/ArrivalReview.swift", line: 187)])],
             members: ["review": {
                         ClaimReview._swiftTLAOutputGraph
                     }]
@@ -3221,18 +3412,18 @@ struct ArrivalReview {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("ArrivalReview.swift:ArrivalReview:903dd0b90ef202a0")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("ArrivalReview.swift:ArrivalReview:3611c8efa66e97e9")
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
         let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
-        return records["ArrivalReview.swift:ArrivalReview:903dd0b90ef202a0"]
+        return records["ArrivalReview.swift:ArrivalReview:3611c8efa66e97e9"]
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
-        ("ArrivalReview", "903dd0b90ef202a0")
+        ("ArrivalReview", "3611c8efa66e97e9")
     }
 }
 
@@ -3255,6 +3446,7 @@ extension ArrivalReview {
     fileprivate init(_swiftTLASystemLoading _swiftTLAConfiguration: Configuration, _state _swiftTLAState: State, review _swiftTLAMember0: ClaimReview) {
         self.`phase` = _swiftTLAState.`phase`
         self.`excluded` = _swiftTLAState.`excluded`
+        self.`initial` = _swiftTLAState.`initial`
         self.`known` = _swiftTLAState.`known`
         self.`redirected` = _swiftTLAState.`redirected`
         self.`decision` = _swiftTLAState.`decision`
@@ -3270,6 +3462,7 @@ extension ArrivalReview {
     init(_swiftTLALoading _swiftTLAState: State, configuration _swiftTLAConfiguration: Configuration) {
         self.`phase` = _swiftTLAState.`phase`
         self.`excluded` = _swiftTLAState.`excluded`
+        self.`initial` = _swiftTLAState.`initial`
         self.`known` = _swiftTLAState.`known`
         self.`redirected` = _swiftTLAState.`redirected`
         self.`decision` = _swiftTLAState.`decision`

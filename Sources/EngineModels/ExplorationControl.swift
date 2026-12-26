@@ -40,22 +40,20 @@ import SwiftTLAMacros
 /// ## What the invariants check
 ///
 /// The invariants check the ordering of source and level boundaries and the state budget. They also check that a visiting source belongs to a nonempty active level.
-/// A state-limit outcome requires a full budget. A no-initial-states outcome requires zero admissions. An exhausted result requires that no source remains pending.
+/// A state-limit outcome requires a full budget. No initial states means zero admissions and no recorded failure.
+/// If evaluating an initial state failed, that failure takes precedence over an empty set of starts.
 /// `exhaustedMeansNoRecordedFailure` distinguishes normal exhaustion from an earlier evaluation failure. The terminal state cannot have an active source.
 /// With `@Fair`, `terminates` requires that every run of the bounded control model eventually ends. The driver supplies every external observation.
 @Fair
 @TLAModel
 struct ExplorationControl {
     enum Phase: String, CaseIterable, Sendable { case admitting, expanding, done }
-    enum Outcome: String, CaseIterable, Sendable {
-        case running, exhausted, violation, reachability, evaluationFailure, stateLimit, noInitialStates
-    }
 
     /// The most states a run may insert. A check instance binds a small value; the driver binds its own.
     let budget: Int
 
     private(set) var phase: Phase = .admitting
-    private(set) var outcome: Outcome = .running
+    private(set) var outcome: ExplorationOutcome = .running
     /// States inserted so far. Each has an id below this count.
     private(set) var discovered: Int = 0
     /// The next state to expand.
@@ -232,7 +230,7 @@ struct ExplorationControl {
     }
 
     @Invariant var initialAbsenceHasNoAdmissions: Bool {
-        outcome != .noInitialStates || (discovered == 0 && head == 0 && level == 0)
+        outcome != .noInitialStates || (discovered == 0 && head == 0 && level == 0 && !failureRecorded)
     }
 
     @Invariant var stateLimitRequiresFullBudget: Bool {

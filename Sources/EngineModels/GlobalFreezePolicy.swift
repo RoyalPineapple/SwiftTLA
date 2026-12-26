@@ -14,7 +14,7 @@ import SwiftTLAMacros
 ///
 /// ## Inputs and decisions
 ///
-/// `FreezeTraversal` in `GlobalFreeze.swift` owns the dictionary values, the goal value and the observed first-hit levels.
+/// `FreezeTraversal` reads the selected fields. `Explore` keeps first-hit levels for a check and replay keeps its own.
 /// This model receives numbers and Booleans for the selected fields. All field arrays use the same zero-based indexes.
 ///
 /// - `firstHits[field]` holds the recorded level, and zero means that the goal has not appeared in the field.

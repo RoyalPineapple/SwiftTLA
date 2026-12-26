@@ -80,7 +80,8 @@ extension SwiftEmitter {
         }
         public func visitValidationOutcomes(checking context: inout CheckingContext<CheckingRegisters>,
                                             _ visit: (Action, Self) throws -> \(nativeBoolType),
-                                            onEvaluationFailure: (Action, NativeMachineEvaluationError) throws -> \(nativeBoolType)) throws -> \(nativeBoolType) {
+                                                onEvaluationFailure: (Action, NativeMachineEvaluationError) throws -> \(nativeBoolType))
+            throws -> \(nativeBoolType) {
             var run: CheckingContext<CheckingRegisters>? = context
             defer { context = run! }
             return try _visitSuccessors(checking: &run, visit, onEvaluationFailure: onEvaluationFailure)
@@ -1882,7 +1883,7 @@ extension SwiftEmitter {
         var yields = SwiftTLA._nativeBranchYieldBuffer(context)
         defer { SwiftTLA._nativePublishBranchYields(&context, yields) }
         \(opening.joined(separator: "\n"))
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, \(assertion){ \(call) }\(visitor)
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, \(assertion)onEvaluationFailure: onAlternativeFailure, { \(call) }\(visitor)
             \(destination)
             let candidate = \(successor)\(waits)
             let retained = SwiftTLA._nativeInsertCandidate(&emitted, \(key))
@@ -1907,6 +1908,7 @@ extension SwiftEmitter {
         return DeclSyntax(stringLiteral: """
         private static func _visitSuccessors\(action.id.ordinal)(\(start),
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
+                                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = { throw $0 },
                                                       _ visit: (Snapshot\(reply)) throws -> Void) throws -> [NativeMachineEvaluationError] {
             \(body)
         }
@@ -1927,7 +1929,8 @@ extension SwiftEmitter {
                                           _ visit: (Action, Self) throws -> \(nativeBoolType)) throws -> \(nativeBoolType) { false }
             private func _visitSuccessors(checking context: inout CheckingContext<CheckingRegisters>?,
                                           _ visit: (Action, Self) throws -> \(nativeBoolType),
-                                          onEvaluationFailure: (Action, NativeMachineEvaluationError) throws -> \(nativeBoolType)) throws -> \(nativeBoolType) { false }
+                                              onEvaluationFailure: (Action, NativeMachineEvaluationError) throws -> \(nativeBoolType))
+            throws -> \(nativeBoolType) { false }
             public func formalCall(for action: Action) throws -> FormalActionCall {\(formalBody)}
             """)
         }
@@ -2020,7 +2023,8 @@ extension SwiftEmitter {
             visitorCases.append("""
             case \(label):
                 \(visitorValidations.joined(separator: "\n"))
-                return try Self._visitSuccessors\(action.id.ordinal)(from: \(visitorStart), checking: &context, \(visit))
+                return try Self._visitSuccessors\(action.id.ordinal)(from: \(visitorStart), checking: &context,
+                    onAlternativeFailure: onAlternativeFailure, \(visit))
             """)
             let actionValue = ".\(api.swiftIdentifier)" + (actionArguments.isEmpty ? "" : "(\(actionArguments.joined(separator: ", ")))")
             candidateEnumeration.append("do {\n" + loops + "try visit(\(actionValue))\n" + closing + "}\n")
@@ -2060,9 +2064,11 @@ extension SwiftEmitter {
         // produced its successor. Capture the observer before borrowing context.
         let validationVisit = hasReplies ? """
         let _recordReply = context?._linkedReplyRecorder
-        failures = try _visitOutcomes(for: action, \(walkedModel)checking: &context) { execution, reply in
+        failures = try _visitOutcomes(for: action, \(walkedModel)checking: &context, onAlternativeFailure: _alternativeFailed) { execution, reply in
             _recordReply?(reply)
-        """ : "failures = try _visitSuccessors(for: action, \(walkedModel)checking: &context) { execution in"
+        """ : """
+        failures = try _visitSuccessors(for: action, \(walkedModel)checking: &context, onAlternativeFailure: _alternativeFailed) { execution in
+        """
         let replyTransport = hasReplies && model.isSystemMember ? """
         public static var _hasReplies: Bool { true }
         public static func _hasReply(_ action: Action) -> Bool {
@@ -2082,10 +2088,13 @@ extension SwiftEmitter {
         }
         """ : ""
         let bridge = hasReplies ? """
-            try _visitOutcomes(for: action, \(walkedModel)checking: &context) { snapshot, _ in try visit(snapshot) }
+            try _visitOutcomes(for: action, \(walkedModel)checking: &context, onAlternativeFailure: onAlternativeFailure) { snapshot, _ in
+                try visit(snapshot)
+            }
         }
         \(replyTransport)
         private func _visitOutcomes(for action: Action, \(routedModel)checking context: inout CheckingContext<CheckingRegisters>?,
+                                    onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = { throw $0 },
                                     _ visit: (Snapshot, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws
             -> [NativeMachineEvaluationError] {
         """ : ""
@@ -2137,6 +2146,7 @@ extension SwiftEmitter {
         }
         \(loadedModelFunction)
         private func _visitSuccessors(for action: Action, \(routedModel)checking context: inout CheckingContext<CheckingRegisters>?,
+                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = { throw $0 },
                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
             \(bridge.isEmpty ? "" : bridge + "\n            ")switch action {
                 \(visitorCases.joined(separator: "\n"))
@@ -2192,19 +2202,33 @@ extension SwiftEmitter {
         }
         private func _visitSuccessors(checking context: inout CheckingContext<CheckingRegisters>?,
                                       _ visit: (Action, Self) throws -> \(nativeBoolType)) throws -> \(nativeBoolType) {
-            try _visitSuccessors(checking: &context, visit, onEvaluationFailure: { action, reason in
+            try _visitSuccessors(checking: &context, visit, streamFailures: false, onEvaluationFailure: { action, reason in
                 throw MachineActionEvaluationFailure(action: action, reason: reason)
             })
         }
         private func _visitSuccessors(checking context: inout CheckingContext<CheckingRegisters>?,
                                       _ visit: (Action, Self) throws -> \(nativeBoolType),
-                                      onEvaluationFailure: (Action, NativeMachineEvaluationError) throws -> \(nativeBoolType)) throws -> \(nativeBoolType) {
+                                      streamFailures: \(nativeBoolType) = true,
+                                      onEvaluationFailure: (Action, NativeMachineEvaluationError) throws -> \(nativeBoolType))
+            throws -> \(nativeBoolType) {
             var found = false
             \(routesModel ? "let _loaded = _loadedModel()" : "")
             do {
                 func _visitAction(_ action: Action) throws {
                     \(checksArrivalEvaluation ? "context?._prepareArrivalEvaluationAction()" : "")
                     var callbackFailed = false
+                    func _alternativeFailed(_ reason: NativeMachineEvaluationError) throws {
+                        // Arrival probes need the action's recorded history before they throw.
+                        guard streamFailures else { throw reason }
+                        do {
+                            if try !onEvaluationFailure(action, reason) {
+                                throw _StopSuccessorTraversal()
+                            }
+                        } catch {
+                            callbackFailed = true
+                            throw error
+                        }
+                    }
                     var failures: [NativeMachineEvaluationError] = []
                     do {
                         \(validationVisit)

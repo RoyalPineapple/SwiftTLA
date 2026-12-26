@@ -46,7 +46,7 @@ struct ExplorationControlSelfCheck {
     }
 
     @Action mutating func noInitialStates() throws {
-        try #when(control.phase == .admitting && control.discovered == 0)
+        try #when(control.phase == .admitting && control.discovered == 0 && !control.failureRecorded)
         control.noInitialStates()
     }
 

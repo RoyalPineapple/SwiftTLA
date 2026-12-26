@@ -9,7 +9,7 @@ struct StructStateKeyTests {
     @Test("a model whose == ignores a field still has every state")
     func everyStoredFieldTellsStatesApart() throws {
         let composition = try #require(LinkedComposition(composing: Model(), inputs: [.flipHall, .flipPorch]))
-        let explored = composition.explore()
+        let explored = try composition.explore()
         #expect(explored.states.count == 4)
         #expect(explored.edges.count == 8)
         // The author's `==` would merge states that differ only in `porch`.

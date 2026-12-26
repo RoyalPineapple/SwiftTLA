@@ -50,7 +50,7 @@ extension SwiftBackend {
         let picking = (own?.surface.authoredStruct?.pickingSteps ?? []).union(ownInPlace.intersection(reaching))
             .subtracting(asking)
         let source = try systemSource(system, host: host.name, declaration: host, sites: sites, queries: queries, calls: calls,
-                                      inPlace: inPlace, picking: picking)
+                                      inPlace: inPlace, picking: picking, compiled: own)
             + linkedModelSource(system, host: host, own: own, inPlace: inPlace, picking: picking)
             + linkedHolderSource(system, host: host, own: own)
             + mostOutputsSource(system, host: host)
@@ -113,7 +113,7 @@ extension SwiftBackend {
 
     private static func systemSource(_ system: WiredSystemSyntax.System, host: TokenSyntax, declaration: StructDeclSyntax,
                                      sites: [String: String], queries: SystemQueries, calls: [String: Set<String>],
-                                     inPlace: Set<String>, picking: Set<String>) throws -> String {
+                                     inPlace: Set<String>, picking: Set<String>, compiled: MacroCompilation?) throws -> String {
         let typeName = host.text
         let specification = systemSpecificationName, checked = systemMachineName
         func name(_ identifier: String) -> String { "`" + identifier + "`" }
@@ -248,10 +248,21 @@ extension SwiftBackend {
         // and the export do. A linked member's outputs are taken by the gate's step `$member.outputs`.
         // The same models the macro gives `_swiftTLAMostSends`.
         let sendsOnLinks = system.members.contains(where: \.isLinked) || !system.requirements.isEmpty
+        let turns = compiled?.insideTurnActions ?? []
         var mostSends: [String] = []
         for action in sendsOnLinks ? system.own?.actions ?? [] : [] {
             mostSends.append("if case .\(name(WiredSystemSyntax.inputCaseName(action))) = _action { "
                 + "return SwiftTLA._gateMostSends(Model._swiftTLAMostSends, \(String(reflecting: action))) }")
+        }
+        // An owned member's output handler can send on a link from an own turn. Even a quiet branch waits for room.
+        // The gate counts the author's method on the whole model. The own box sees an empty body.
+        if sendsOnLinks, let own = system.own, !own.memberSteps.isEmpty {
+            let inside = name(WiredSystemSyntax.insideCaseName(ownRole))
+            for turn in turns {
+                guard let step = compiled?.methods[turn.compiledAction]?.name, own.memberSteps.contains(step) else { continue }
+                mostSends.append("if case .\(inside)(.\(turn.swiftIdentifier)) = _action { "
+                    + "return SwiftTLA._gateMostSends(Model._swiftTLAMostSends, \(String(reflecting: step))) }")
+            }
         }
         for wire in wires where wire.output && sendsOnLinks && outputs.contains(where: { $0.memberHandle == wire.handle }) {
             mostSends.append("if case .\(name(wire.delivery)) = _action { "
@@ -706,7 +717,7 @@ extension SwiftBackend {
 
             \(returnSites.joined(separator: "\n"))
             public static var _requirements: [String] { [\(list(requirements))] }
-            \(stepsCallingMembers(system, host: typeName))
+            \(wholeTurns(system, turns: turns))
             public static var _bindings: [SwiftTLA.SystemLinkReference] { [\(list(bindings))] }
             public static var _links: [SwiftTLA.SystemLink] {
                 [\(list(linkedDeclarations(system, wires: wires, layout: layout)))]
@@ -989,20 +1000,23 @@ extension SwiftBackend {
         // Checked before the step's closure: read inside it, the captured `self` is copied whole on every input.
         let admits = direct.map { action in
             "if case .\(name(WiredSystemSyntax.inputCaseName(action)))(let _own) = _input, "
-                + "!OwnMachine._admits(_own, on: self), !SwiftTLA._BeyondCheckedSizes.admitted { return false }"
+                + "!OwnMachine._admits(_own, on: self) { return false }"
         }
         return (take, apply, admits)
     }
 
-    /// The process steps, in this model and in its members at any depth, that call or read an owned member. They run in
-    /// place on the struct, where the system machine does not run them, so `#check` refuses the model until it explores
-    /// through the composer (`SystemMachine._stepsCallingMembers`). Empty, and not written, for a model without any.
-    private static func stepsCallingMembers(_ system: WiredSystemSyntax.System, host: String) -> String {
-        let own = (system.own?.memberSteps ?? []).map { String(reflecting: "\(host).\($0)") }
-        let inner = system.members.map { "SwiftTLA._stepsCallingMembers(of: \($0.typeName).self)" }
-        guard !own.isEmpty || !inner.isEmpty else { return "" }
-        return "public static var _stepsCallingMembers: [String] { [\(own.joined(separator: ", "))]"
-            + inner.map { " + " + $0 }.joined() + " }"
+    /// Pair each turn's generated action with the same body the holder runs in place.
+    private static func wholeTurns(_ system: WiredSystemSyntax.System, turns: [GeneratedMachineAPI.Action]) -> String {
+        guard system.own?.memberSteps.isEmpty == false else { return "" }
+        let inside = WiredSystemSyntax.insideCaseName(WiredSystemSyntax.ownRole)
+        let entries = turns.enumerated().map { index, turn in
+            "(.\(inside)(.\(turn.swiftIdentifier)), { try OwnMachine._authoredTurn(\(index + 1), on: &$0) })"
+        }
+        return """
+            public static let _wholeTurns: [(Action, @Sendable (inout Model) throws -> SwiftTLA.TLAValue.BooleanLiteralType?)] = [
+                \(entries.joined(separator: ",\n"))
+            ]
+            """
     }
 
     /// The state of a model of owned members as the export writes it: its own part's fields, from its own machine at
@@ -1460,6 +1474,9 @@ extension SwiftBackend {
         var rows: [String] = []
         for action in system.own?.actions ?? [] {
             if let function = LinkedSendCount.action(named: action, in: host) { rows.append(row(action, function)) }
+        }
+        for step in system.own?.memberSteps ?? [] {
+            if let method = LinkedSendCount.action(named: step, in: host) { rows.append(row(step, method)) }
         }
         for member in links {
             if let handler = system.handlers.first(where: { $0.memberHandle == member.handle }) {

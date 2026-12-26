@@ -23,8 +23,12 @@ struct PathSearch {
     private(set) var from: [Int] = []
     private(set) var to: [Bool] = []
     private(set) var within: [Bool] = []
+    /// A loop may exclude some moves. Filtering while scanning preserves the original graph's move numbers.
+    private(set) var keeping: [Bool] = []
     /// The state each visited state was found from; zero for a start, minus one for a state not visited.
     private(set) var parent: [Int] = []
+    /// The one-based move that found each state, zero for starts and states still to visit.
+    private(set) var via: [Int] = []
     private(set) var queue: [Int] = []
     private(set) var started: Int = 0
     private(set) var head: Int = 0
@@ -37,11 +41,13 @@ struct PathSearch {
 
     /// Only the holder asks, so the graph is whatever the holder sends; PathSearch is checked inside its holder.
     /// It never refuses: the holder asks from its output methods, which may not refuse. A new question starts over.
-    @Action mutating func find(graph: StateGraph, from: StateSet, to: StateSet, within: StateSet) {
+    @Action mutating func find(graph: StateGraph, from: StateSet, to: StateSet, within: StateSet, keeping: [Bool]) {
         self.graph = graph
         self.from = (1..<graph.count + 1).filter { state in from.members[state - 1] }
         self.to = to.members
         self.within = within.members
+        self.keeping = keeping
+        via = Array(repeating: 0, count: graph.count)
         parent = Array(repeating: -1, count: graph.count)
         queue = []
         started = 0
@@ -102,7 +108,8 @@ struct PathSearch {
         }
         let next = graph.targets[edge]
         edge += 1
-        if within[next - 1] && parent[next - 1] == -1 {
+        if keeping[edge - 1] && within[next - 1] && parent[next - 1] == -1 {
+            via[next - 1] = edge
             parent[next - 1] = current
             queue.append(next)
             if to[next - 1] { found = next }
@@ -121,7 +128,7 @@ struct PathSearch {
         if found == 0 {
             outputs.unreachable()
         } else {
-            outputs.path(trace: Trace(path: path, loop: []))
+            outputs.path(trace: Trace(path: path, loop: [], edges: Array(path.dropFirst()).map { state in via[state - 1] }))
         }
         return false
     }

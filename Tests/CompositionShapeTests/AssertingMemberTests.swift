@@ -75,6 +75,11 @@ struct AssertingMemberTests {
         #expect(text.contains("up"), "\(text)")
     }
 
+    @Test func memberCallingStepReportsItsAssertion() throws {
+        let start = try #require(try AssertInWholeTurn.Machine.initialMachines().first)
+        _ = try reportedAssert { _ = try start.successors() }
+    }
+
     /// An app that sends the action past its false assert stops there, on the machine's own path too.
     @Test func appStopsAtAFalseActionAssert() async {
         await #expect(processExitsWith: .failure) {

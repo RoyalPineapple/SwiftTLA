@@ -98,6 +98,16 @@ struct TLAValueRenderingTests {
         #expect(inner.operands.first?.operands.first?.operatorText == "*")
     }
 
+    @Test("Only the first record field accepts a contextual label", arguments: ["CASE", "DOMAIN", "WF_", "SF_", "_"])
+    func contextualLabels(_ label: String) throws {
+        let first = TLAValue.record([label: .int(1), "z": .int(2)])
+        let later = TLAValue.record(["A": .int(2), label: .int(1)])
+        #expect(first.expressionSyntax?.is(RecordConstructorExprSyntax.self) == true)
+        #expect(later.expressionSyntax?.is(FunctionConstructorExprSyntax.self) == true)
+        #expect(first.description == first.expressionSyntax?.description)
+        #expect(later.description == later.expressionSyntax?.description)
+    }
+
     @Test("Typed strings and fallback values retain exact field, string and operator spelling")
     func preservesUnsupportedValues() {
         let quoted = TLAValue.tuple([.string("e\u{301}"), .string("tab\tquote\"")])

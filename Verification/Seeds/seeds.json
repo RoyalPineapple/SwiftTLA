@@ -885,8 +885,8 @@
     "id": "exploration-omits-edge-to-earlier-state",
     "construct": "seen-target callback accounting in the Swift exploration driver",
     "file": "Sources/SwiftTLA/Checker/MachineValidation.swift",
-    "find": "try emitEvent(.edge(source: source, action: action, target: target))\n                            return true",
-    "replace": "if target >= source { try emitEvent(.edge(source: source, action: action, target: target)) }\n                            return true",
+    "find": "try emitEvent(.edge(source: predecessor, action: action, target: target))",
+    "replace": "if target >= predecessor { try emitEvent(.edge(source: predecessor, action: action, target: target)) }",
     "expect_layer": "tests",
     "expect_test": "ExplorationDriverTests/retainsCallbackEdges",
     "why": "The real back edge disappears from the event stream and retained graph while the summary still reports the same states, findings and edge count. The paired run whose input omits the back edge should still pass."
@@ -895,8 +895,8 @@
     "id": "exploration-discards-repeated-forward-callback",
     "construct": "callback multiplicity at the Swift exploration driver boundary",
     "file": "Sources/SwiftTLA/Checker/MachineValidation.swift",
-    "find": "try emitEvent(.edge(source: source, action: action, target: target))\n                            return true",
-    "replace": "if target <= source { try emitEvent(.edge(source: source, action: action, target: target)) }\n                            return true",
+    "find": "try emitEvent(.edge(source: predecessor, action: action, target: target))",
+    "replace": "if lookup?.id == nil || target <= predecessor { try emitEvent(.edge(source: predecessor, action: action, target: target)) }",
     "expect_layer": "tests",
     "expect_test": "ExplorationDriverTests/retainsCallbackEdges",
     "why": "The second root-to-middle callback is identical and the target is already numbered. Dropping it changes the event and graph multiplicity despite identical states and findings. The test injects callbacks at the driver boundary after any model-side deduplication."
@@ -905,8 +905,8 @@
     "id": "replay-admits-observed-row-before-next-expansion",
     "construct": "On-demand counterexample replay through the exploration driver",
     "file": "Sources/SwiftTLA/Checker/MachineValidation.swift",
-    "find": "            expanded[sourceSnapshot] = successors",
-    "replace": "            for successor in successors { try discover(successor.machine, initial: false) }\n            expanded[sourceSnapshot] = successors",
+    "find": "            expanded[key] = row",
+    "replace": "            for successor in row { try discover(successor.machine) }\n            expanded[key] = row",
     "expect_layer": "tests",
     "expect_test": "CounterexampleReplayTests/defersAdmissionUntilAnotherExpansion",
     "why": "Admitting a complete row eagerly exhausts the state budget before replay can match a witnessed target in that row. The same trace must fail at the limit once a deadlock check asks to expand that target. The test isolates admission timing from the order of callbacks within a row."

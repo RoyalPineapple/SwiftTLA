@@ -110,8 +110,10 @@ package struct VisibleSymbols {
             && (0..<moduleCount).allSatisfy { module in
                 localOffsets[module] <= localOffsets[(module + 1)]
                     && edgeOffsets[module] <= edgeOffsets[(module + 1)]
-                    && (edgeOffsets[module]..<edgeOffsets[(module + 1)])
-                        .allSatisfy { edge in edgeTargets[edge] >= 1 && edgeTargets[edge] < (module + 1) }
+            }
+            && (0..<moduleCount).allSatisfy { module in
+                (edgeOffsets[module]..<edgeOffsets[(module + 1)])
+                    .allSatisfy { edge in edgeTargets[edge] >= 1 && edgeTargets[edge] < (module + 1) }
             }
             && (0..<locals.count).allSatisfy { slot in
                 locals[slot] >= 1 && locals[slot] < chainOffsets.count
@@ -364,13 +366,23 @@ extension VisibleSymbols.Configuration {
     /// last `nextSymbol`, and one more `nextModule` ends the fold. Each symbol takes a `nextSymbol`, a `qualify`
     /// for each atom it is qualified with, which is at most every atom of every chain, a last `qualify` and an
     /// `insert`.
+    /// The sums stop at `Int.max`: modules that relate to the same module more than once can show more
+    /// symbols than an `Int` counts, and a run that large never ends within the bound anyway.
     package var stepBound: Int {
+        func add(_ left: Int, _ right: Int) -> Int {
+            let (sum, overflow) = left.addingReportingOverflow(right)
+            return overflow ? .max : sum
+        }
+        func multiply(_ left: Int, _ right: Int) -> Int {
+            let (product, overflow) = left.multipliedReportingOverflow(by: right)
+            return overflow ? .max : product
+        }
         var sizes = [0]
         for module in 1..<(moduleCount + 1) {
-            sizes.append(localOffsets[module] - localOffsets[module - 1]
-                + (edgeOffsets[module - 1]..<edgeOffsets[module]).reduce(0) { $0 + sizes[edgeTargets[$1]] })
+            sizes.append((edgeOffsets[module - 1]..<edgeOffsets[module])
+                .reduce(localOffsets[module] - localOffsets[module - 1]) { add($0, sizes[edgeTargets[$1]]) })
         }
-        let symbols = sizes.reduce(0, +)
-        return 2 * moduleCount + symbols * (chainAtoms.count + 3) + 2
+        let symbols = sizes.reduce(0, add)
+        return add(add(2 * moduleCount, multiply(symbols, chainAtoms.count + 3)), 2)
     }
 }

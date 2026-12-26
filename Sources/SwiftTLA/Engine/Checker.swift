@@ -14,6 +14,10 @@ struct Checker {
         /// Exploring's questions for the outer edge, passed through.
         case initialStates
         case expand(state: StateID)
+        /// A shorter deadlock could still replace a violation. Only ask whether this source stops.
+        case probeStop(state: StateID)
+        /// A decisive result or the end of event-only validation. No graph is sent.
+        case finished(outcome: ExplorationOutcome)
         case checkConstraint, lookUpIdentity, probeTemporal, reachability, invariants, temporal
         case admitted(state: StateID)
         case retained, skipped
@@ -25,7 +29,7 @@ struct Checker {
         case finding(number: Int, trace: Trace)
         case stopped(at: StateID, trace: Trace)
         /// Replay's question: does the author's model take this move?
-        case confirm(from: StateID, to: StateID)
+        case confirm(from: StateID, to: StateID, edge: Int)
         /// The temporal check's questions for the outer edge, and its answer for each claim.
         case fairness(graph: StateGraph)
         case temporalClaim(number: ClaimID)
@@ -48,6 +52,12 @@ struct Checker {
                 Effect()
             }
             static var `expand`: Effect {
+                Effect()
+            }
+            static var `probeStop`: Effect {
+                Effect()
+            }
+            static var `finished`: Effect {
                 Effect()
             }
             static var `checkConstraint`: Effect {
@@ -117,6 +127,8 @@ struct Checker {
         protocol _EveryEffect {
             associatedtype `initialStates`: SwiftTLA.SystemNameMark
             associatedtype `expand`: SwiftTLA.SystemNameMark
+            associatedtype `probeStop`: SwiftTLA.SystemNameMark
+            associatedtype `finished`: SwiftTLA.SystemNameMark
             associatedtype `checkConstraint`: SwiftTLA.SystemNameMark
             associatedtype `lookUpIdentity`: SwiftTLA.SystemNameMark
             associatedtype `probeTemporal`: SwiftTLA.SystemNameMark
@@ -147,6 +159,10 @@ struct Checker {
             }
             func `expand`(_: StateID) {
             }
+            func `probeStop`(_: StateID) {
+            }
+            func `finished`(_: ExplorationOutcome) {
+            }
             func `checkConstraint`() {
             }
             func `lookUpIdentity`() {
@@ -173,7 +189,7 @@ struct Checker {
             }
             func `stopped`(_: StateID, _: Trace) {
             }
-            func `confirm`(_: StateID, _: StateID) {
+            func `confirm`(_: StateID, _: StateID, _: Int) {
             }
             func `fairness`(_: StateGraph) {
             }
@@ -203,6 +219,12 @@ struct Checker {
             }
             mutating func `expand`(`state` _arg0: StateID) {
                 _said.append(Output.`expand`(state: _arg0))
+            }
+            mutating func `probeStop`(`state` _arg0: StateID) {
+                _said.append(Output.`probeStop`(state: _arg0))
+            }
+            mutating func `finished`(`outcome` _arg0: ExplorationOutcome) {
+                _said.append(Output.`finished`(outcome: _arg0))
             }
             mutating func `checkConstraint`() {
                 _said.append(Output.`checkConstraint`)
@@ -243,8 +265,8 @@ struct Checker {
             mutating func `stopped`(`at` _arg0: StateID, `trace` _arg1: Trace) {
                 _said.append(Output.`stopped`(at: _arg0, trace: _arg1))
             }
-            mutating func `confirm`(`from` _arg0: StateID, `to` _arg1: StateID) {
-                _said.append(Output.`confirm`(from: _arg0, to: _arg1))
+            mutating func `confirm`(`from` _arg0: StateID, `to` _arg1: StateID, `edge` _arg2: Int) {
+                _said.append(Output.`confirm`(from: _arg0, to: _arg1, edge: _arg2))
             }
             mutating func `fairness`(`graph` _arg0: StateGraph) {
                 _said.append(Output.`fairness`(graph: _arg0))
@@ -277,6 +299,12 @@ struct Checker {
             case .`expand`(state: let _arg0):
                 return SwiftTLA.TransitionEffectObservation(Output.`expand`(state: _arg0), named: "expand",
                     fields: [.init("state", _arg0)])
+            case .`probeStop`(state: let _arg0):
+                return SwiftTLA.TransitionEffectObservation(Output.`probeStop`(state: _arg0), named: "probeStop",
+                    fields: [.init("state", _arg0)])
+            case .`finished`(outcome: let _arg0):
+                return SwiftTLA.TransitionEffectObservation(Output.`finished`(outcome: _arg0), named: "finished",
+                    fields: [.init("outcome", _arg0)])
             case .`checkConstraint`:
                 return SwiftTLA.TransitionEffectObservation(Output.`checkConstraint`, named: "checkConstraint",
                     fields: [])
@@ -316,9 +344,9 @@ struct Checker {
             case .`stopped`(at: let _arg0, trace: let _arg1):
                 return SwiftTLA.TransitionEffectObservation(Output.`stopped`(at: _arg0, trace: _arg1), named: "stopped",
                     fields: [.init("at", _arg0), .init("trace", _arg1)])
-            case .`confirm`(from: let _arg0, to: let _arg1):
-                return SwiftTLA.TransitionEffectObservation(Output.`confirm`(from: _arg0, to: _arg1), named: "confirm",
-                    fields: [.init("from", _arg0), .init("to", _arg1)])
+            case .`confirm`(from: let _arg0, to: let _arg1, edge: let _arg2):
+                return SwiftTLA.TransitionEffectObservation(Output.`confirm`(from: _arg0, to: _arg1, edge: _arg2), named: "confirm",
+                    fields: [.init("from", _arg0), .init("to", _arg1), .init("edge", _arg2)])
             case .`fairness`(graph: let _arg0):
                 return SwiftTLA.TransitionEffectObservation(Output.`fairness`(graph: _arg0), named: "fairness",
                     fields: [.init("graph", _arg0)])
@@ -346,7 +374,7 @@ struct Checker {
             SwiftTLA.TLAValue.StringLiteralType(describing: try _output(request))
         }
         static var _swiftTLAOutputDigest: SwiftTLA.TLAValue.StringLiteralType {
-            "cbc937173f64cc7aa13ad617c2352938a64a2dbeb141dbfe2fba61934cf7cadf"
+            "c512ea1df6b51fd99b68ff9354d9954f633f07c33811865feb95bf8cd89857aa"
         }
     }
 
@@ -358,6 +386,9 @@ struct Checker {
     let usesView: Bool
     let frozenFields: Int
     let shorterStops: Bool
+    let stopOnViolation: Bool
+    let stopOnReachability: Bool
+    let retainGraph: Bool
     /// How many temporal claims the model has.
     let temporalClaims: Int
 
@@ -437,29 +468,40 @@ struct Checker {
     private(set) var findings = Findings(sources: [], firstBreaks: [], stop: 0, lead: 0, leadStop: 0)
     private(set) var searchedAll = false
     private(set) var tracing: [Int] = []
-    private(set) var leadTrace = Trace(path: [], loop: [])
+    private(set) var leadTrace = Trace(path: [], loop: [], edges: [])
     /// The temporal claims' answers for the verdict: the first broken one's behavior, and whether any was left
     /// undecided, or said nothing because no fair behavior exists.
-    private(set) var temporalTrace = Trace(path: [], loop: [])
+    private(set) var temporalTrace = Trace(path: [], loop: [], edges: [])
     private(set) var temporalBrokeAny = false
     private(set) var temporalOpen = false
     private(set) var temporalVacuous = false
 
     init(budget: Int, goals: Int, invariants: Int, usesView: Bool, frozenFields: Int, shorterStops: Bool,
-         temporalClaims: Int) {
+         stopOnViolation: Bool, stopOnReachability: Bool, retainGraph: Bool, temporalClaims: Int) {
         self.budget = budget
         self.goals = goals
         self.invariants = invariants
         self.usesView = usesView
         self.frozenFields = frozenFields
         self.shorterStops = shorterStops
+        self.stopOnViolation = stopOnViolation
+        self.stopOnReachability = stopOnReachability
+        self.retainGraph = retainGraph
         self.temporalClaims = temporalClaims
         explore = Explore(budget: budget, goals: goals, invariants: invariants, usesView: usesView,
-                          frozenFields: frozenFields, shorterStops: shorterStops)
+                          frozenFields: frozenFields, shorterStops: shorterStops, stopOnViolation: stopOnViolation,
+                          stopOnReachability: stopOnReachability, retainGraph: retainGraph)
         temporal = TemporalCheck(projected: usesView)
     }
 
-    mutating func start() throws { try explore.start() }
+    /// Temporal judgment reads the complete retained graph.
+    var temporalHasGraph: Bool { temporalClaims == 0 || retainGraph }
+    var validGraphPolicy: Bool { temporalHasGraph }
+
+    mutating func start() throws {
+        try SwiftTLA._when(temporalHasGraph, "temporalHasGraph does not hold")
+        try explore.start()
+    }
     mutating func arrive(@In([FieldSet(members: []), FieldSet(members: [false]), FieldSet(members: [true])]) changed: FieldSet,
                                  @In([FieldSet(members: []), FieldSet(members: [false]), FieldSet(members: [true])]) containsGoal: FieldSet,
                                  @In([false, true]) permitted: Bool) throws {
@@ -475,6 +517,12 @@ struct Checker {
     }
     mutating func safety(@In([InvariantSet(members: [false]), InvariantSet(members: [true])]) broken: InvariantSet) throws {
         try explore.safety(broken: broken)
+    }
+    mutating func evaluationFailed(@In([false, true]) stopNow: Bool) throws {
+        try explore.evaluationFailed(stopNow: stopNow)
+    }
+    mutating func checkedStop(@In([false, true]) stopped: Bool) throws {
+        try explore.checkedStop(stopped: stopped)
     }
     mutating func initialsDone() throws { try explore.initialsDone() }
     mutating func expanded(@In([false, true]) stoppedWithMoves: Bool, @In([false, true]) stoppedWithout: Bool) throws {
@@ -509,6 +557,8 @@ struct Checker {
         switch output {
         case .initialStates: outputs.initialStates()
         case .expand(let state): outputs.expand(state: state)
+        case .probeStop(let state): outputs.probeStop(state: state)
+        case .finished(let outcome): outputs.finished(outcome: outcome)
         case .checkConstraint: outputs.checkConstraint()
         case .lookUpIdentity: outputs.lookUpIdentity()
         case .probeTemporal: outputs.probeTemporal()
@@ -530,7 +580,7 @@ struct Checker {
         graph = explored
         findings = found
         searchedAll = all
-        leadTrace = Trace(path: [], loop: [])
+        leadTrace = Trace(path: [], loop: [], edges: [])
         tracing = (1..<found.sources.count + 1).filter { number in found.sources[number - 1] != 0 }
             + (found.stop == 0 ? [] : [-found.stop])
             + (found.leadStop == 0 || found.leadStop == found.stop ? [] : [-found.leadStop])
@@ -549,7 +599,7 @@ struct Checker {
             let target = tracing[0] > 0 ? findings.sources[tracing[0] - 1] : -tracing[0]
             paths.find(graph: graph, from: StateSet(members: states.map { graph.initial.contains($0) }),
                        to: StateSet(members: states.map { $0 == target }),
-                       within: StateSet(members: states.map { _ in true }))
+                       within: StateSet(members: states.map { _ in true }), keeping: graph.targets.map { _ in true })
         }
     }
 
@@ -602,7 +652,7 @@ struct Checker {
     }
     private mutating func replayed(_ output: Replay.Output) {
         switch output {
-        case .confirm(let from, let to): outputs.confirm(from: from, to: to)
+        case .confirm(let from, let to, let edge): outputs.confirm(from: from, to: to, edge: edge)
         case .diverged: outputs.checkerBug()
         case .confirmed(let trace):
             if temporalBroken > 0 {
@@ -638,13 +688,13 @@ struct Checker {
         var findings = Findings(sources: [], firstBreaks: [], stop: 0, lead: 0, leadStop: 0)
         var searchedAll = false
         var tracing: [Int] = []
-        var leadTrace = Trace(path: [], loop: [])
-        var temporalTrace = Trace(path: [], loop: [])
+        var leadTrace = Trace(path: [], loop: [], edges: [])
+        var temporalTrace = Trace(path: [], loop: [], edges: [])
         var temporalBrokeAny = false
         var temporalOpen = false
         var temporalVacuous = false
 
-        public init(temporalBroken: SwiftTLA.TLAValue.IntegerLiteralType = 0, graph: StateGraph = StateGraph(count: 0, offsets: [0], targets: [], initial: []), findings: Findings = Findings(sources: [], firstBreaks: [], stop: 0, lead: 0, leadStop: 0), searchedAll: SwiftTLA.TLAValue.BooleanLiteralType = false, tracing: [Int] = [], leadTrace: Trace = Trace(path: [], loop: []), temporalTrace: Trace = Trace(path: [], loop: []), temporalBrokeAny: SwiftTLA.TLAValue.BooleanLiteralType = false, temporalOpen: SwiftTLA.TLAValue.BooleanLiteralType = false, temporalVacuous: SwiftTLA.TLAValue.BooleanLiteralType = false) {
+        public init(temporalBroken: SwiftTLA.TLAValue.IntegerLiteralType = 0, graph: StateGraph = StateGraph(count: 0, offsets: [0], targets: [], initial: []), findings: Findings = Findings(sources: [], firstBreaks: [], stop: 0, lead: 0, leadStop: 0), searchedAll: SwiftTLA.TLAValue.BooleanLiteralType = false, tracing: [Int] = [], leadTrace: Trace = Trace(path: [], loop: [], edges: []), temporalTrace: Trace = Trace(path: [], loop: [], edges: []), temporalBrokeAny: SwiftTLA.TLAValue.BooleanLiteralType = false, temporalOpen: SwiftTLA.TLAValue.BooleanLiteralType = false, temporalVacuous: SwiftTLA.TLAValue.BooleanLiteralType = false) {
             self.temporalBroken = temporalBroken
             self.graph = graph
             self.findings = findings
@@ -676,6 +726,8 @@ struct Checker {
         case probed
         case observedGoals(found: GoalSet)
         case safety(broken: InvariantSet)
+        case evaluationFailed(stopNow: Bool)
+        case checkedStop(stopped: Bool)
         case initialsDone
         case expanded(stoppedWithMoves: Bool, stoppedWithout: Bool)
         case stepped(taken: Bool)
@@ -691,6 +743,8 @@ struct Checker {
             case `probed` = "probed"
             case `observedGoals` = "observedGoals"
             case `safety` = "safety"
+            case `evaluationFailed` = "evaluationFailed"
+            case `checkedStop` = "checkedStop"
             case `initialsDone` = "initialsDone"
             case `expanded` = "expanded"
             case `stepped` = "stepped"
@@ -750,7 +804,7 @@ struct Checker {
         public typealias Configuration = Checker.Configuration
         public typealias Effects = Checker.Effects
         fileprivate static var _configurationIdentity: String {
-            "86fd36611374547ee38b071b13016337458eb5b9caebb9b09a2cefca911aea1d"
+            "6828d5d15dfcd9645b82fb713e447a372db18294016a66f70cbfb42f23316b1a"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`budget`: .init(swiftName: "budget", formalName: "budget"),
@@ -759,6 +813,9 @@ struct Checker {
                 \Configuration.`usesView`: .init(swiftName: "usesView", formalName: "usesView"),
                 \Configuration.`frozenFields`: .init(swiftName: "frozenFields", formalName: "frozenFields"),
                 \Configuration.`shorterStops`: .init(swiftName: "shorterStops", formalName: "shorterStops"),
+                \Configuration.`stopOnViolation`: .init(swiftName: "stopOnViolation", formalName: "stopOnViolation"),
+                \Configuration.`stopOnReachability`: .init(swiftName: "stopOnReachability", formalName: "stopOnReachability"),
+                \Configuration.`retainGraph`: .init(swiftName: "retainGraph", formalName: "retainGraph"),
                 \Configuration.`temporalClaims`: .init(swiftName: "temporalClaims", formalName: "temporalClaims")]
         }
         fileprivate static func _projectConfiguration(_ input: Configuration) throws -> SwiftTLA.TLAStateProjection {
@@ -768,6 +825,9 @@ struct Checker {
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "usesView")!, value: SwiftTLA.TLAValue.bool(input.`usesView`)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "frozenFields")!, value: SwiftTLA._nativeFormalInt(input.`frozenFields`)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "shorterStops")!, value: SwiftTLA.TLAValue.bool(input.`shorterStops`)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "stopOnViolation")!, value: SwiftTLA.TLAValue.bool(input.`stopOnViolation`)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "stopOnReachability")!, value: SwiftTLA.TLAValue.bool(input.`stopOnReachability`)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "retainGraph")!, value: SwiftTLA.TLAValue.bool(input.`retainGraph`)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "temporalClaims")!, value: SwiftTLA._nativeFormalInt(input.`temporalClaims`))])
         }
         public let configuration: Configuration
@@ -788,27 +848,32 @@ struct Checker {
         }
         public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
 
-            return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("none"), SwiftTLA.TLAValue.string("satisfied"), SwiftTLA.TLAValue.string("violated"), SwiftTLA.TLAValue.string("unavailable"), SwiftTLA.TLAValue.string("vacuous")],
-            fixed: [0, 2],
+            return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("running"), SwiftTLA.TLAValue.string("exhausted"), SwiftTLA.TLAValue.string("violation"), SwiftTLA.TLAValue.string("reachability"), SwiftTLA.TLAValue.string("evaluationFailure"), SwiftTLA.TLAValue.string("stateLimit"), SwiftTLA.TLAValue.string("noInitialStates")],
+            fixed: [],
             claims: [:],
-            choosesAmong: false, isSymmetric: true,
+            choosesAmong: false, isSymmetric: false,
             settings: []),
+                    SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("none"), SwiftTLA.TLAValue.string("satisfied"), SwiftTLA.TLAValue.string("violated"), SwiftTLA.TLAValue.string("unavailable"), SwiftTLA.TLAValue.string("vacuous")],
+                        fixed: [0, 2],
+                        claims: [:],
+                        choosesAmong: false, isSymmetric: true,
+                        settings: []),
                     SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("stateLimit"), SwiftTLA.TLAValue.string("statesExcluded"), SwiftTLA.TLAValue.string("searchStopped"), SwiftTLA.TLAValue.string("temporalClaimsUnchecked"), SwiftTLA.TLAValue.string("noFairBehavior")],
                         fixed: [],
                         claims: [:],
-                        choosesAmong: false, isSymmetric: true,
+                        choosesAmong: false, isSymmetric: false,
                         settings: []),
                     SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("always"), SwiftTLA.TLAValue.string("eventually"), SwiftTLA.TLAValue.string("alwaysEventually"), SwiftTLA.TLAValue.string("eventuallyAlways"), SwiftTLA.TLAValue.string("leadsTo"), SwiftTLA.TLAValue.string("eventuallyIfEver"), SwiftTLA.TLAValue.string("conjunction"), SwiftTLA.TLAValue.string("conditional"), SwiftTLA.TLAValue.string("weakFairness"), SwiftTLA.TLAValue.string("strongFairness")],
                         fixed: [0, 1, 4, 6],
                         claims: [:],
                         choosesAmong: false, isSymmetric: true,
-                        settings: [])], texts: ["admitted", "always", "alwaysEventually", "answered", "arrive", "broken", "checkConstraint", "checkerBug", "conditional", "confirm", "conjunction", "constraint", "eventually", "eventuallyAlways", "eventuallyIfEver", "expand", "expanded", "fairness", "finding", "findings", "found", "holds", "identity", "initialStates", "initialsDone", "invariants", "leadsTo", "lookUpIdentity", "noFairBehavior", "noInitialStates", "none", "observedGoals", "probeTemporal", "probed", "promised", "reachability", "retained", "safety", "satisfied", "searchLoops", "searchStopped", "skipped", "start", "stateLimit", "statesExcluded", "stepped", "stopped", "strongFairness", "temporal", "temporalClaim", "temporalClaimsUnchecked", "temporalVerdict", "unavailable", "undecided", "vacuous", "verdict", "violated", "weakFairness"])
+                        settings: [])], texts: ["admitted", "always", "alwaysEventually", "answered", "arrive", "broken", "checkConstraint", "checkedStop", "checkerBug", "conditional", "confirm", "conjunction", "constraint", "evaluationFailed", "evaluationFailure", "eventually", "eventuallyAlways", "eventuallyIfEver", "exhausted", "expand", "expanded", "fairness", "finding", "findings", "finished", "found", "holds", "identity", "initialStates", "initialsDone", "invariants", "leadsTo", "lookUpIdentity", "noFairBehavior", "noInitialStates", "none", "observedGoals", "probeStop", "probeTemporal", "probed", "promised", "reachability", "retained", "running", "safety", "satisfied", "searchLoops", "searchStopped", "skipped", "start", "stateLimit", "statesExcluded", "stepped", "stopped", "strongFairness", "temporal", "temporalClaim", "temporalClaimsUnchecked", "temporalVerdict", "unavailable", "undecided", "vacuous", "verdict", "violated", "violation", "weakFairness"])
         }
         public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
             "Checker"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "86fd36611374547ee38b071b13016337458eb5b9caebb9b09a2cefca911aea1d"
+            "6828d5d15dfcd9645b82fb713e447a372db18294016a66f70cbfb42f23316b1a"
         }
         public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -851,7 +916,8 @@ struct Checker {
         }
         public func visitValidationOutcomes(checking context: inout CheckingContext<CheckingRegisters>,
                                             _ visit: (Action, Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType,
-                                            onEvaluationFailure: (Action, NativeMachineEvaluationError) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                                                onEvaluationFailure: (Action, NativeMachineEvaluationError) throws -> SwiftTLA.TLAValue.BooleanLiteralType)
+            throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             var run: CheckingContext<CheckingRegisters>? = context
             defer {
                 context = run!
@@ -933,22 +999,27 @@ struct Checker {
             try visitor.setting(left.`usesView`, right.`usesView`)
             try visitor.setting(left.`frozenFields`, right.`frozenFields`)
             try visitor.setting(left.`shorterStops`, right.`shorterStops`)
+            try visitor.setting(left.`stopOnViolation`, right.`stopOnViolation`)
+            try visitor.setting(left.`stopOnReachability`, right.`stopOnReachability`)
+            try visitor.setting(left.`retainGraph`, right.`retainGraph`)
             try visitor.setting(left.`temporalClaims`, right.`temporalClaims`)
         }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
-            ["answered": .init(file: "Checker.swift", line: 115, column: 5, endLine: 132, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
-                "arrive": .init(file: "Checker.swift", line: 88, column: 5, endLine: 92, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
-                "constraint": .init(file: "Checker.swift", line: 93, column: 5, endLine: 93, endColumn: 117, fileID: "SwiftTLA/Checker.swift"),
-                "expanded": .init(file: "Checker.swift", line: 105, column: 5, endLine: 107, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
-                "identity": .init(file: "Checker.swift", line: 94, column: 5, endLine: 96, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
-                "initialsDone": .init(file: "Checker.swift", line: 104, column: 5, endLine: 104, endColumn: 79, fileID: "SwiftTLA/Checker.swift"),
-                "observedGoals": .init(file: "Checker.swift", line: 98, column: 5, endLine: 100, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
-                "probed": .init(file: "Checker.swift", line: 97, column: 5, endLine: 97, endColumn: 67, fileID: "SwiftTLA/Checker.swift"),
-                "promised": .init(file: "Checker.swift", line: 109, column: 5, endLine: 112, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
-                "safety": .init(file: "Checker.swift", line: 101, column: 5, endLine: 103, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
-                "searchLoops": .init(file: "Checker.swift", line: 114, column: 5, endLine: 114, endColumn: 73, fileID: "SwiftTLA/Checker.swift"),
-                "start": .init(file: "Checker.swift", line: 87, column: 5, endLine: 87, endColumn: 65, fileID: "SwiftTLA/Checker.swift"),
-                "stepped": .init(file: "Checker.swift", line: 108, column: 5, endLine: 108, endColumn: 110, fileID: "SwiftTLA/Checker.swift")]
+            ["answered": .init(file: "Checker.swift", line: 139, column: 5, endLine: 156, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
+                "arrive": .init(file: "Checker.swift", line: 106, column: 5, endLine: 110, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
+                "checkedStop": .init(file: "Checker.swift", line: 125, column: 5, endLine: 127, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
+                "constraint": .init(file: "Checker.swift", line: 111, column: 5, endLine: 111, endColumn: 117, fileID: "SwiftTLA/Checker.swift"),
+                "evaluationFailed": .init(file: "Checker.swift", line: 122, column: 5, endLine: 124, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
+                "expanded": .init(file: "Checker.swift", line: 129, column: 5, endLine: 131, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
+                "identity": .init(file: "Checker.swift", line: 112, column: 5, endLine: 114, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
+                "initialsDone": .init(file: "Checker.swift", line: 128, column: 5, endLine: 128, endColumn: 79, fileID: "SwiftTLA/Checker.swift"),
+                "observedGoals": .init(file: "Checker.swift", line: 116, column: 5, endLine: 118, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
+                "probed": .init(file: "Checker.swift", line: 115, column: 5, endLine: 115, endColumn: 67, fileID: "SwiftTLA/Checker.swift"),
+                "promised": .init(file: "Checker.swift", line: 133, column: 5, endLine: 136, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
+                "safety": .init(file: "Checker.swift", line: 119, column: 5, endLine: 121, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
+                "searchLoops": .init(file: "Checker.swift", line: 138, column: 5, endLine: 138, endColumn: 73, fileID: "SwiftTLA/Checker.swift"),
+                "start": .init(file: "Checker.swift", line: 102, column: 5, endLine: 105, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
+                "stepped": .init(file: "Checker.swift", line: 132, column: 5, endLine: 132, endColumn: 110, fileID: "SwiftTLA/Checker.swift")]
         }
         private static func _initialStates(_selectedInitial: State? = nil, configuration: Configuration) throws -> SwiftTLA.InitialEvaluationOutcomes<Snapshot> {
             var result: [Snapshot] = []
@@ -1009,7 +1080,7 @@ struct Checker {
                         try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: SwiftTLA._nativeFormalInt(_value_temporalBroken_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try Checker.OwnMachine._nativeFormalValue1(_value_graph_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try Checker.OwnMachine._nativeFormalValue2(_value_findings_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: SwiftTLA.TLAValue.bool(_value_searchedAll_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: try Checker.OwnMachine._nativeFormalValue0(_value_tracing_4))])
                     }
                     evaluatingInitializerOrdinal = 5
-                    let _value_leadTrace_5: Trace = Trace(path: [SwiftTLA.TLAValue.IntegerLiteralType](), loop: [SwiftTLA.TLAValue.IntegerLiteralType]())
+                    let _value_leadTrace_5: Trace = Trace(path: [SwiftTLA.TLAValue.IntegerLiteralType](), loop: [SwiftTLA.TLAValue.IntegerLiteralType](), edges: [SwiftTLA.TLAValue.IntegerLiteralType]())
                     evaluatingInitializerOrdinal = nil
                     let _initialValueOrder5 = Checker.OwnMachine._nativePrecedes3
                     guard _selectedInitial == nil || !(_initialValueOrder5(_selectedInitial!.leadTrace, _value_leadTrace_5) || _initialValueOrder5(_value_leadTrace_5, _selectedInitial!.leadTrace)) else {
@@ -1019,7 +1090,7 @@ struct Checker {
                         try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: SwiftTLA._nativeFormalInt(_value_temporalBroken_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try Checker.OwnMachine._nativeFormalValue1(_value_graph_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try Checker.OwnMachine._nativeFormalValue2(_value_findings_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: SwiftTLA.TLAValue.bool(_value_searchedAll_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: try Checker.OwnMachine._nativeFormalValue0(_value_tracing_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: try Checker.OwnMachine._nativeFormalValue3(_value_leadTrace_5))])
                     }
                     evaluatingInitializerOrdinal = 6
-                    let _value_temporalTrace_6: Trace = Trace(path: [SwiftTLA.TLAValue.IntegerLiteralType](), loop: [SwiftTLA.TLAValue.IntegerLiteralType]())
+                    let _value_temporalTrace_6: Trace = Trace(path: [SwiftTLA.TLAValue.IntegerLiteralType](), loop: [SwiftTLA.TLAValue.IntegerLiteralType](), edges: [SwiftTLA.TLAValue.IntegerLiteralType]())
                     evaluatingInitializerOrdinal = nil
                     let _initialValueOrder6 = Checker.OwnMachine._nativePrecedes3
                     guard _selectedInitial == nil || !(_initialValueOrder6(_selectedInitial!.temporalTrace, _value_temporalTrace_6) || _initialValueOrder6(_value_temporalTrace_6, _selectedInitial!.temporalTrace)) else {
@@ -1105,6 +1176,9 @@ struct Checker {
         }
         private static func _visitSuccessors0(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<Checker>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
+                                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
+                throw $0
+            },
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
@@ -1114,7 +1188,7 @@ struct Checker {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
 
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, onEvaluationFailure: onAlternativeFailure, {
                     try SwiftTLA._authoredStep($0.`start`())
                 }, said: {
                     SwiftTLA._takeSaid(&$0)
@@ -1130,8 +1204,11 @@ struct Checker {
 
             return []
         }
-        private static func _visitSuccessors1(from state: Snapshot, _changed_9: FieldSet, _containsGoal_11: FieldSet, _permitted_13: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<Checker>,
+        private static func _visitSuccessors1(from state: Snapshot, _changed_12: FieldSet, _containsGoal_14: FieldSet, _permitted_16: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<Checker>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
+                                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
+                throw $0
+            },
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
@@ -1141,8 +1218,8 @@ struct Checker {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
 
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`arrive`(changed: _changed_9, containsGoal: _containsGoal_11, permitted: _permitted_13))
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, onEvaluationFailure: onAlternativeFailure, {
+                    try SwiftTLA._authoredStep($0.`arrive`(changed: _changed_12, containsGoal: _containsGoal_14, permitted: _permitted_16))
                 }, said: {
                     SwiftTLA._takeSaid(&$0)
                 }, effects: { _next, _effects in
@@ -1157,8 +1234,11 @@ struct Checker {
 
             return []
         }
-        private static func _visitSuccessors2(from state: Snapshot, _holds_16: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<Checker>,
+        private static func _visitSuccessors2(from state: Snapshot, _holds_19: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<Checker>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
+                                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
+                throw $0
+            },
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
@@ -1168,8 +1248,8 @@ struct Checker {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
 
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`constraint`(holds: _holds_16))
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, onEvaluationFailure: onAlternativeFailure, {
+                    try SwiftTLA._authoredStep($0.`constraint`(holds: _holds_19))
                 }, said: {
                     SwiftTLA._takeSaid(&$0)
                 }, effects: { _next, _effects in
@@ -1184,8 +1264,11 @@ struct Checker {
 
             return []
         }
-        private static func _visitSuccessors3(from state: Snapshot, _seen_18: SwiftTLA.TLAValue.IntegerLiteralType, _moved_20: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<Checker>,
+        private static func _visitSuccessors3(from state: Snapshot, _seen_21: SwiftTLA.TLAValue.IntegerLiteralType, _moved_23: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<Checker>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
+                                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
+                throw $0
+            },
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
@@ -1195,8 +1278,8 @@ struct Checker {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
 
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`identity`(seen: _seen_18, moved: _moved_20))
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, onEvaluationFailure: onAlternativeFailure, {
+                    try SwiftTLA._authoredStep($0.`identity`(seen: _seen_21, moved: _moved_23))
                 }, said: {
                     SwiftTLA._takeSaid(&$0)
                 }, effects: { _next, _effects in
@@ -1213,6 +1296,9 @@ struct Checker {
         }
         private static func _visitSuccessors4(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<Checker>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
+                                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
+                throw $0
+            },
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
@@ -1222,7 +1308,7 @@ struct Checker {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
 
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, onEvaluationFailure: onAlternativeFailure, {
                     try SwiftTLA._authoredStep($0.`probed`())
                 }, said: {
                     SwiftTLA._takeSaid(&$0)
@@ -1238,8 +1324,11 @@ struct Checker {
 
             return []
         }
-        private static func _visitSuccessors5(from state: Snapshot, _found_24: GoalSet, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<Checker>,
+        private static func _visitSuccessors5(from state: Snapshot, _found_27: GoalSet, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<Checker>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
+                                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
+                throw $0
+            },
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
@@ -1249,8 +1338,8 @@ struct Checker {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
 
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`observedGoals`(found: _found_24))
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, onEvaluationFailure: onAlternativeFailure, {
+                    try SwiftTLA._authoredStep($0.`observedGoals`(found: _found_27))
                 }, said: {
                     SwiftTLA._takeSaid(&$0)
                 }, effects: { _next, _effects in
@@ -1265,8 +1354,11 @@ struct Checker {
 
             return []
         }
-        private static func _visitSuccessors6(from state: Snapshot, _broken_27: InvariantSet, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<Checker>,
+        private static func _visitSuccessors6(from state: Snapshot, _broken_30: InvariantSet, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<Checker>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
+                                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
+                throw $0
+            },
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
@@ -1276,8 +1368,8 @@ struct Checker {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
 
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`safety`(broken: _broken_27))
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, onEvaluationFailure: onAlternativeFailure, {
+                    try SwiftTLA._authoredStep($0.`safety`(broken: _broken_30))
                 }, said: {
                     SwiftTLA._takeSaid(&$0)
                 }, effects: { _next, _effects in
@@ -1292,8 +1384,11 @@ struct Checker {
 
             return []
         }
-        private static func _visitSuccessors7(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<Checker>,
+        private static func _visitSuccessors7(from state: Snapshot, _stopNow_33: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<Checker>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
+                                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
+                throw $0
+            },
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
@@ -1303,7 +1398,67 @@ struct Checker {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
 
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, onEvaluationFailure: onAlternativeFailure, {
+                    try SwiftTLA._authoredStep($0.`evaluationFailed`(stopNow: _stopNow_33))
+                }, said: {
+                    SwiftTLA._takeSaid(&$0)
+                }, effects: { _next, _effects in
+
+                let candidate = Snapshot(state: State(temporalBroken: _next.temporalBroken, graph: _next.graph, findings: _next.findings, searchedAll: _next.searchedAll, tracing: _next.tracing, leadTrace: _next.leadTrace, temporalTrace: _next.temporalTrace, temporalBrokeAny: _next.temporalBrokeAny, temporalOpen: _next.temporalOpen, temporalVacuous: _next.temporalVacuous), _value__swiftTLA_effects_10: _effects)
+                let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
+                SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
+                if retained {
+                        try visit(candidate)
+                    }
+                })
+
+            return []
+        }
+        private static func _visitSuccessors8(from state: Snapshot, _stopped_36: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<Checker>,
+                                                      checking context: inout CheckingContext<CheckingRegisters>?,
+                                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
+                throw $0
+            },
+                                                      _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
+
+            let _model = try _loaded.get()
+            var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
+            var yields = SwiftTLA._nativeBranchYieldBuffer(context)
+            defer {
+                SwiftTLA._nativePublishBranchYields(&context, yields)
+            }
+
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, onEvaluationFailure: onAlternativeFailure, {
+                    try SwiftTLA._authoredStep($0.`checkedStop`(stopped: _stopped_36))
+                }, said: {
+                    SwiftTLA._takeSaid(&$0)
+                }, effects: { _next, _effects in
+
+                let candidate = Snapshot(state: State(temporalBroken: _next.temporalBroken, graph: _next.graph, findings: _next.findings, searchedAll: _next.searchedAll, tracing: _next.tracing, leadTrace: _next.leadTrace, temporalTrace: _next.temporalTrace, temporalBrokeAny: _next.temporalBrokeAny, temporalOpen: _next.temporalOpen, temporalVacuous: _next.temporalVacuous), _value__swiftTLA_effects_10: _effects)
+                let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
+                SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
+                if retained {
+                        try visit(candidate)
+                    }
+                })
+
+            return []
+        }
+        private static func _visitSuccessors9(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<Checker>,
+                                                      checking context: inout CheckingContext<CheckingRegisters>?,
+                                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
+                throw $0
+            },
+                                                      _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
+
+            let _model = try _loaded.get()
+            var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
+            var yields = SwiftTLA._nativeBranchYieldBuffer(context)
+            defer {
+                SwiftTLA._nativePublishBranchYields(&context, yields)
+            }
+
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, onEvaluationFailure: onAlternativeFailure, {
                     try SwiftTLA._authoredStep($0.`initialsDone`())
                 }, said: {
                     SwiftTLA._takeSaid(&$0)
@@ -1319,8 +1474,11 @@ struct Checker {
 
             return []
         }
-        private static func _visitSuccessors8(from state: Snapshot, _stoppedWithMoves_31: SwiftTLA.TLAValue.BooleanLiteralType, _stoppedWithout_33: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<Checker>,
+        private static func _visitSuccessors10(from state: Snapshot, _stoppedWithMoves_40: SwiftTLA.TLAValue.BooleanLiteralType, _stoppedWithout_42: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<Checker>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
+                                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
+                throw $0
+            },
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
@@ -1330,8 +1488,8 @@ struct Checker {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
 
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`expanded`(stoppedWithMoves: _stoppedWithMoves_31, stoppedWithout: _stoppedWithout_33))
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, onEvaluationFailure: onAlternativeFailure, {
+                    try SwiftTLA._authoredStep($0.`expanded`(stoppedWithMoves: _stoppedWithMoves_40, stoppedWithout: _stoppedWithout_42))
                 }, said: {
                     SwiftTLA._takeSaid(&$0)
                 }, effects: { _next, _effects in
@@ -1346,8 +1504,11 @@ struct Checker {
 
             return []
         }
-        private static func _visitSuccessors9(from state: Snapshot, _taken_36: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<Checker>,
+        private static func _visitSuccessors11(from state: Snapshot, _taken_45: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<Checker>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
+                                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
+                throw $0
+            },
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
@@ -1357,8 +1518,8 @@ struct Checker {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
 
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`stepped`(taken: _taken_36))
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, onEvaluationFailure: onAlternativeFailure, {
+                    try SwiftTLA._authoredStep($0.`stepped`(taken: _taken_45))
                 }, said: {
                     SwiftTLA._takeSaid(&$0)
                 }, effects: { _next, _effects in
@@ -1373,8 +1534,11 @@ struct Checker {
 
             return []
         }
-        private static func _visitSuccessors10(from state: Snapshot, _fairness_39: Fairness, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<Checker>,
+        private static func _visitSuccessors12(from state: Snapshot, _fairness_48: Fairness, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<Checker>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
+                                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
+                throw $0
+            },
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
@@ -1384,8 +1548,8 @@ struct Checker {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
 
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`promised`(fairness: _fairness_39))
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, onEvaluationFailure: onAlternativeFailure, {
+                    try SwiftTLA._authoredStep($0.`promised`(fairness: _fairness_48))
                 }, said: {
                     SwiftTLA._takeSaid(&$0)
                 }, effects: { _next, _effects in
@@ -1400,8 +1564,11 @@ struct Checker {
 
             return []
         }
-        private static func _visitSuccessors11(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<Checker>,
+        private static func _visitSuccessors13(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<Checker>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
+                                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
+                throw $0
+            },
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
@@ -1411,7 +1578,7 @@ struct Checker {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
 
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, onEvaluationFailure: onAlternativeFailure, {
                     try SwiftTLA._authoredStep($0.`searchLoops`())
                 }, said: {
                     SwiftTLA._takeSaid(&$0)
@@ -1427,8 +1594,11 @@ struct Checker {
 
             return []
         }
-        private static func _visitSuccessors12(from state: Snapshot, _claim_43: TemporalClaim, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<Checker>,
+        private static func _visitSuccessors14(from state: Snapshot, _claim_52: TemporalClaim, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<Checker>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
+                                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
+                throw $0
+            },
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
@@ -1438,8 +1608,8 @@ struct Checker {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
 
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`answered`(claim: _claim_43))
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, onEvaluationFailure: onAlternativeFailure, {
+                    try SwiftTLA._authoredStep($0.`answered`(claim: _claim_52))
                 }, said: {
                     SwiftTLA._takeSaid(&$0)
                 }, effects: { _next, _effects in
@@ -1487,30 +1657,34 @@ struct Checker {
             switch action {
                 case .start:
                 return FormalActionCall(name: "start", arguments: [])
-            case .arrive(changed: let _changed_9, containsGoal: let _containsGoal_11, permitted: let _permitted_13):
-                return FormalActionCall(name: "arrive", arguments: [try Checker.OwnMachine._nativeFormalValue18(_changed_9), try Checker.OwnMachine._nativeFormalValue18(_containsGoal_11), SwiftTLA.TLAValue.bool(_permitted_13)])
-            case .constraint(holds: let _holds_16):
-                return FormalActionCall(name: "constraint", arguments: [SwiftTLA.TLAValue.bool(_holds_16)])
-            case .identity(seen: let _seen_18, moved: let _moved_20):
-                return FormalActionCall(name: "identity", arguments: [SwiftTLA._nativeFormalInt(_seen_18), SwiftTLA.TLAValue.bool(_moved_20)])
+            case .arrive(changed: let _changed_12, containsGoal: let _containsGoal_14, permitted: let _permitted_16):
+                return FormalActionCall(name: "arrive", arguments: [try Checker.OwnMachine._nativeFormalValue18(_changed_12), try Checker.OwnMachine._nativeFormalValue18(_containsGoal_14), SwiftTLA.TLAValue.bool(_permitted_16)])
+            case .constraint(holds: let _holds_19):
+                return FormalActionCall(name: "constraint", arguments: [SwiftTLA.TLAValue.bool(_holds_19)])
+            case .identity(seen: let _seen_21, moved: let _moved_23):
+                return FormalActionCall(name: "identity", arguments: [SwiftTLA._nativeFormalInt(_seen_21), SwiftTLA.TLAValue.bool(_moved_23)])
             case .probed:
                 return FormalActionCall(name: "probed", arguments: [])
-            case .observedGoals(found: let _found_24):
-                return FormalActionCall(name: "observedGoals", arguments: [try Checker.OwnMachine._nativeFormalValue19(_found_24)])
-            case .safety(broken: let _broken_27):
-                return FormalActionCall(name: "safety", arguments: [try Checker.OwnMachine._nativeFormalValue20(_broken_27)])
+            case .observedGoals(found: let _found_27):
+                return FormalActionCall(name: "observedGoals", arguments: [try Checker.OwnMachine._nativeFormalValue19(_found_27)])
+            case .safety(broken: let _broken_30):
+                return FormalActionCall(name: "safety", arguments: [try Checker.OwnMachine._nativeFormalValue20(_broken_30)])
+            case .evaluationFailed(stopNow: let _stopNow_33):
+                return FormalActionCall(name: "evaluationFailed", arguments: [SwiftTLA.TLAValue.bool(_stopNow_33)])
+            case .checkedStop(stopped: let _stopped_36):
+                return FormalActionCall(name: "checkedStop", arguments: [SwiftTLA.TLAValue.bool(_stopped_36)])
             case .initialsDone:
                 return FormalActionCall(name: "initialsDone", arguments: [])
-            case .expanded(stoppedWithMoves: let _stoppedWithMoves_31, stoppedWithout: let _stoppedWithout_33):
-                return FormalActionCall(name: "expanded", arguments: [SwiftTLA.TLAValue.bool(_stoppedWithMoves_31), SwiftTLA.TLAValue.bool(_stoppedWithout_33)])
-            case .stepped(taken: let _taken_36):
-                return FormalActionCall(name: "stepped", arguments: [SwiftTLA.TLAValue.bool(_taken_36)])
-            case .promised(fairness: let _fairness_39):
-                return FormalActionCall(name: "promised", arguments: [try Checker.OwnMachine._nativeFormalValue21(_fairness_39)])
+            case .expanded(stoppedWithMoves: let _stoppedWithMoves_40, stoppedWithout: let _stoppedWithout_42):
+                return FormalActionCall(name: "expanded", arguments: [SwiftTLA.TLAValue.bool(_stoppedWithMoves_40), SwiftTLA.TLAValue.bool(_stoppedWithout_42)])
+            case .stepped(taken: let _taken_45):
+                return FormalActionCall(name: "stepped", arguments: [SwiftTLA.TLAValue.bool(_taken_45)])
+            case .promised(fairness: let _fairness_48):
+                return FormalActionCall(name: "promised", arguments: [try Checker.OwnMachine._nativeFormalValue21(_fairness_48)])
             case .searchLoops:
                 return FormalActionCall(name: "searchLoops", arguments: [])
-            case .answered(claim: let _claim_43):
-                return FormalActionCall(name: "answered", arguments: [try Checker.OwnMachine._nativeFormalValue27(_claim_43)])
+            case .answered(claim: let _claim_52):
+                return FormalActionCall(name: "answered", arguments: [try Checker.OwnMachine._nativeFormalValue27(_claim_52)])
             }
         }
         /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
@@ -1532,6 +1706,10 @@ struct Checker {
                 ["found"]
             case .safety:
                 ["broken"]
+            case .evaluationFailed:
+                ["stopNow"]
+            case .checkedStop:
+                ["stopped"]
             case .initialsDone:
                 []
             case .expanded:
@@ -1566,99 +1744,131 @@ struct Checker {
             }
         }
         private func _visitSuccessors(for action: Action, model _loaded: SwiftTLA._AuthoredLoad<Checker>, checking context: inout CheckingContext<CheckingRegisters>?,
+                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
+                throw $0
+            },
                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
             switch action {
                 case .start:
 
-            return try Self._visitSuccessors0(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
-            case .arrive(changed: let _changed_9, containsGoal: let _containsGoal_11, permitted: let _permitted_13):
+            return try Self._visitSuccessors0(from: _execution, configuration: configuration, model: _loaded, checking: &context,
+                onAlternativeFailure: onAlternativeFailure, visit)
+            case .arrive(changed: let _changed_12, containsGoal: let _containsGoal_14, permitted: let _permitted_16):
                 let _model = try _loaded.get()
-            guard _model._swiftTLADomain_arrive_0(contains: _changed_9) else {
+            guard _model._swiftTLADomain_arrive_0(contains: _changed_12) else {
                 SwiftTLA._noteRefusal("changed is not one of its @In values")
                 return []
             }
-            guard _model._swiftTLADomain_arrive_1(contains: _containsGoal_11) else {
+            guard _model._swiftTLADomain_arrive_1(contains: _containsGoal_14) else {
                 SwiftTLA._noteRefusal("containsGoal is not one of its @In values")
                 return []
             }
-            guard _model._swiftTLADomain_arrive_2(contains: _permitted_13) else {
+            guard _model._swiftTLADomain_arrive_2(contains: _permitted_16) else {
                 SwiftTLA._noteRefusal("permitted is not one of its @In values")
                 return []
             }
-                return try Self._visitSuccessors1(from: _execution, _changed_9: _changed_9, _containsGoal_11: _containsGoal_11, _permitted_13: _permitted_13, configuration: configuration, model: _loaded, checking: &context, visit)
-            case .constraint(holds: let _holds_16):
+                return try Self._visitSuccessors1(from: _execution, _changed_12: _changed_12, _containsGoal_14: _containsGoal_14, _permitted_16: _permitted_16, configuration: configuration, model: _loaded, checking: &context,
+                    onAlternativeFailure: onAlternativeFailure, visit)
+            case .constraint(holds: let _holds_19):
                 let _model = try _loaded.get()
-            guard _model._swiftTLADomain_constraint_0(contains: _holds_16) else {
+            guard _model._swiftTLADomain_constraint_0(contains: _holds_19) else {
                 SwiftTLA._noteRefusal("holds is not one of its @In values")
                 return []
             }
-                return try Self._visitSuccessors2(from: _execution, _holds_16: _holds_16, configuration: configuration, model: _loaded, checking: &context, visit)
-            case .identity(seen: let _seen_18, moved: let _moved_20):
+                return try Self._visitSuccessors2(from: _execution, _holds_19: _holds_19, configuration: configuration, model: _loaded, checking: &context,
+                    onAlternativeFailure: onAlternativeFailure, visit)
+            case .identity(seen: let _seen_21, moved: let _moved_23):
                 let _model = try _loaded.get()
-            guard _model._swiftTLADomain_identity_0(contains: _seen_18) else {
+            guard _model._swiftTLADomain_identity_0(contains: _seen_21) else {
                 SwiftTLA._noteRefusal("seen is not one of its @In values")
                 return []
             }
-            guard _model._swiftTLADomain_identity_1(contains: _moved_20) else {
+            guard _model._swiftTLADomain_identity_1(contains: _moved_23) else {
                 SwiftTLA._noteRefusal("moved is not one of its @In values")
                 return []
             }
-                return try Self._visitSuccessors3(from: _execution, _seen_18: _seen_18, _moved_20: _moved_20, configuration: configuration, model: _loaded, checking: &context, visit)
+                return try Self._visitSuccessors3(from: _execution, _seen_21: _seen_21, _moved_23: _moved_23, configuration: configuration, model: _loaded, checking: &context,
+                    onAlternativeFailure: onAlternativeFailure, visit)
             case .probed:
 
-                return try Self._visitSuccessors4(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
-            case .observedGoals(found: let _found_24):
+                return try Self._visitSuccessors4(from: _execution, configuration: configuration, model: _loaded, checking: &context,
+                    onAlternativeFailure: onAlternativeFailure, visit)
+            case .observedGoals(found: let _found_27):
                 let _model = try _loaded.get()
-            guard _model._swiftTLADomain_observedGoals_0(contains: _found_24) else {
+            guard _model._swiftTLADomain_observedGoals_0(contains: _found_27) else {
                 SwiftTLA._noteRefusal("found is not one of its @In values")
                 return []
             }
-                return try Self._visitSuccessors5(from: _execution, _found_24: _found_24, configuration: configuration, model: _loaded, checking: &context, visit)
-            case .safety(broken: let _broken_27):
+                return try Self._visitSuccessors5(from: _execution, _found_27: _found_27, configuration: configuration, model: _loaded, checking: &context,
+                    onAlternativeFailure: onAlternativeFailure, visit)
+            case .safety(broken: let _broken_30):
                 let _model = try _loaded.get()
-            guard _model._swiftTLADomain_safety_0(contains: _broken_27) else {
+            guard _model._swiftTLADomain_safety_0(contains: _broken_30) else {
                 SwiftTLA._noteRefusal("broken is not one of its @In values")
                 return []
             }
-                return try Self._visitSuccessors6(from: _execution, _broken_27: _broken_27, configuration: configuration, model: _loaded, checking: &context, visit)
+                return try Self._visitSuccessors6(from: _execution, _broken_30: _broken_30, configuration: configuration, model: _loaded, checking: &context,
+                    onAlternativeFailure: onAlternativeFailure, visit)
+            case .evaluationFailed(stopNow: let _stopNow_33):
+                let _model = try _loaded.get()
+            guard _model._swiftTLADomain_evaluationFailed_0(contains: _stopNow_33) else {
+                SwiftTLA._noteRefusal("stopNow is not one of its @In values")
+                return []
+            }
+                return try Self._visitSuccessors7(from: _execution, _stopNow_33: _stopNow_33, configuration: configuration, model: _loaded, checking: &context,
+                    onAlternativeFailure: onAlternativeFailure, visit)
+            case .checkedStop(stopped: let _stopped_36):
+                let _model = try _loaded.get()
+            guard _model._swiftTLADomain_checkedStop_0(contains: _stopped_36) else {
+                SwiftTLA._noteRefusal("stopped is not one of its @In values")
+                return []
+            }
+                return try Self._visitSuccessors8(from: _execution, _stopped_36: _stopped_36, configuration: configuration, model: _loaded, checking: &context,
+                    onAlternativeFailure: onAlternativeFailure, visit)
             case .initialsDone:
 
-                return try Self._visitSuccessors7(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
-            case .expanded(stoppedWithMoves: let _stoppedWithMoves_31, stoppedWithout: let _stoppedWithout_33):
+                return try Self._visitSuccessors9(from: _execution, configuration: configuration, model: _loaded, checking: &context,
+                    onAlternativeFailure: onAlternativeFailure, visit)
+            case .expanded(stoppedWithMoves: let _stoppedWithMoves_40, stoppedWithout: let _stoppedWithout_42):
                 let _model = try _loaded.get()
-            guard _model._swiftTLADomain_expanded_0(contains: _stoppedWithMoves_31) else {
+            guard _model._swiftTLADomain_expanded_0(contains: _stoppedWithMoves_40) else {
                 SwiftTLA._noteRefusal("stoppedWithMoves is not one of its @In values")
                 return []
             }
-            guard _model._swiftTLADomain_expanded_1(contains: _stoppedWithout_33) else {
+            guard _model._swiftTLADomain_expanded_1(contains: _stoppedWithout_42) else {
                 SwiftTLA._noteRefusal("stoppedWithout is not one of its @In values")
                 return []
             }
-                return try Self._visitSuccessors8(from: _execution, _stoppedWithMoves_31: _stoppedWithMoves_31, _stoppedWithout_33: _stoppedWithout_33, configuration: configuration, model: _loaded, checking: &context, visit)
-            case .stepped(taken: let _taken_36):
+                return try Self._visitSuccessors10(from: _execution, _stoppedWithMoves_40: _stoppedWithMoves_40, _stoppedWithout_42: _stoppedWithout_42, configuration: configuration, model: _loaded, checking: &context,
+                    onAlternativeFailure: onAlternativeFailure, visit)
+            case .stepped(taken: let _taken_45):
                 let _model = try _loaded.get()
-            guard _model._swiftTLADomain_stepped_0(contains: _taken_36) else {
+            guard _model._swiftTLADomain_stepped_0(contains: _taken_45) else {
                 SwiftTLA._noteRefusal("taken is not one of its @In values")
                 return []
             }
-                return try Self._visitSuccessors9(from: _execution, _taken_36: _taken_36, configuration: configuration, model: _loaded, checking: &context, visit)
-            case .promised(fairness: let _fairness_39):
+                return try Self._visitSuccessors11(from: _execution, _taken_45: _taken_45, configuration: configuration, model: _loaded, checking: &context,
+                    onAlternativeFailure: onAlternativeFailure, visit)
+            case .promised(fairness: let _fairness_48):
                 let _model = try _loaded.get()
-            guard _model._swiftTLADomain_promised_0(contains: _fairness_39) else {
+            guard _model._swiftTLADomain_promised_0(contains: _fairness_48) else {
                 SwiftTLA._noteRefusal("fairness is not one of its @In values")
                 return []
             }
-                return try Self._visitSuccessors10(from: _execution, _fairness_39: _fairness_39, configuration: configuration, model: _loaded, checking: &context, visit)
+                return try Self._visitSuccessors12(from: _execution, _fairness_48: _fairness_48, configuration: configuration, model: _loaded, checking: &context,
+                    onAlternativeFailure: onAlternativeFailure, visit)
             case .searchLoops:
 
-                return try Self._visitSuccessors11(from: _execution, configuration: configuration, model: _loaded, checking: &context, visit)
-            case .answered(claim: let _claim_43):
+                return try Self._visitSuccessors13(from: _execution, configuration: configuration, model: _loaded, checking: &context,
+                    onAlternativeFailure: onAlternativeFailure, visit)
+            case .answered(claim: let _claim_52):
                 let _model = try _loaded.get()
-            guard _model._swiftTLADomain_answered_0(contains: _claim_43) else {
+            guard _model._swiftTLADomain_answered_0(contains: _claim_52) else {
                 SwiftTLA._noteRefusal("claim is not one of its @In values")
                 return []
             }
-                return try Self._visitSuccessors12(from: _execution, _claim_43: _claim_43, configuration: configuration, model: _loaded, checking: &context, visit)
+                return try Self._visitSuccessors14(from: _execution, _claim_52: _claim_52, configuration: configuration, model: _loaded, checking: &context,
+                    onAlternativeFailure: onAlternativeFailure, visit)
             }
         }
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1667,32 +1877,38 @@ struct Checker {
         /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
         @_documentation(visibility: internal)
         public static func _admits(_ _input: Action, on _model: Checker) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            if case .arrive(changed: let _changed_9, containsGoal: let _containsGoal_11, permitted: let _permitted_13) = _input {
-                return _model._swiftTLADomain_arrive_0(contains: _changed_9) && _model._swiftTLADomain_arrive_1(contains: _containsGoal_11) && _model._swiftTLADomain_arrive_2(contains: _permitted_13)
+            if case .arrive(changed: let _changed_12, containsGoal: let _containsGoal_14, permitted: let _permitted_16) = _input {
+                return _model._swiftTLADomain_arrive_0(contains: _changed_12) && _model._swiftTLADomain_arrive_1(contains: _containsGoal_14) && _model._swiftTLADomain_arrive_2(contains: _permitted_16)
             }
-            if case .constraint(holds: let _holds_16) = _input {
-                return _model._swiftTLADomain_constraint_0(contains: _holds_16)
+            if case .constraint(holds: let _holds_19) = _input {
+                return _model._swiftTLADomain_constraint_0(contains: _holds_19)
             }
-            if case .identity(seen: let _seen_18, moved: let _moved_20) = _input {
-                return _model._swiftTLADomain_identity_0(contains: _seen_18) && _model._swiftTLADomain_identity_1(contains: _moved_20)
+            if case .identity(seen: let _seen_21, moved: let _moved_23) = _input {
+                return _model._swiftTLADomain_identity_0(contains: _seen_21) && _model._swiftTLADomain_identity_1(contains: _moved_23)
             }
-            if case .observedGoals(found: let _found_24) = _input {
-                return _model._swiftTLADomain_observedGoals_0(contains: _found_24)
+            if case .observedGoals(found: let _found_27) = _input {
+                return _model._swiftTLADomain_observedGoals_0(contains: _found_27)
             }
-            if case .safety(broken: let _broken_27) = _input {
-                return _model._swiftTLADomain_safety_0(contains: _broken_27)
+            if case .safety(broken: let _broken_30) = _input {
+                return _model._swiftTLADomain_safety_0(contains: _broken_30)
             }
-            if case .expanded(stoppedWithMoves: let _stoppedWithMoves_31, stoppedWithout: let _stoppedWithout_33) = _input {
-                return _model._swiftTLADomain_expanded_0(contains: _stoppedWithMoves_31) && _model._swiftTLADomain_expanded_1(contains: _stoppedWithout_33)
+            if case .evaluationFailed(stopNow: let _stopNow_33) = _input {
+                return _model._swiftTLADomain_evaluationFailed_0(contains: _stopNow_33)
             }
-            if case .stepped(taken: let _taken_36) = _input {
-                return _model._swiftTLADomain_stepped_0(contains: _taken_36)
+            if case .checkedStop(stopped: let _stopped_36) = _input {
+                return _model._swiftTLADomain_checkedStop_0(contains: _stopped_36)
             }
-            if case .promised(fairness: let _fairness_39) = _input {
-                return _model._swiftTLADomain_promised_0(contains: _fairness_39)
+            if case .expanded(stoppedWithMoves: let _stoppedWithMoves_40, stoppedWithout: let _stoppedWithout_42) = _input {
+                return _model._swiftTLADomain_expanded_0(contains: _stoppedWithMoves_40) && _model._swiftTLADomain_expanded_1(contains: _stoppedWithout_42)
             }
-            if case .answered(claim: let _claim_43) = _input {
-                return _model._swiftTLADomain_answered_0(contains: _claim_43)
+            if case .stepped(taken: let _taken_45) = _input {
+                return _model._swiftTLADomain_stepped_0(contains: _taken_45)
+            }
+            if case .promised(fairness: let _fairness_48) = _input {
+                return _model._swiftTLADomain_promised_0(contains: _fairness_48)
+            }
+            if case .answered(claim: let _claim_52) = _input {
+                return _model._swiftTLADomain_answered_0(contains: _claim_52)
             }
             return true
         }
@@ -1726,25 +1942,25 @@ struct Checker {
             }
 
             do {
-                for _changed_9 in _model._swiftTLADomain_arrive_0() {
-                    for _containsGoal_11 in _model._swiftTLADomain_arrive_1() {
-                        for _permitted_13 in _model._swiftTLADomain_arrive_2() {
-                            try visit(.arrive(changed: _changed_9, containsGoal: _containsGoal_11, permitted: _permitted_13))
+                for _changed_12 in _model._swiftTLADomain_arrive_0() {
+                    for _containsGoal_14 in _model._swiftTLADomain_arrive_1() {
+                        for _permitted_16 in _model._swiftTLADomain_arrive_2() {
+                            try visit(.arrive(changed: _changed_12, containsGoal: _containsGoal_14, permitted: _permitted_16))
                         }
                     }
                 }
             }
 
             do {
-                for _holds_16 in _model._swiftTLADomain_constraint_0() {
-                    try visit(.constraint(holds: _holds_16))
+                for _holds_19 in _model._swiftTLADomain_constraint_0() {
+                    try visit(.constraint(holds: _holds_19))
                 }
             }
 
             do {
-                for _seen_18 in _model._swiftTLADomain_identity_0() {
-                    for _moved_20 in _model._swiftTLADomain_identity_1() {
-                        try visit(.identity(seen: _seen_18, moved: _moved_20))
+                for _seen_21 in _model._swiftTLADomain_identity_0() {
+                    for _moved_23 in _model._swiftTLADomain_identity_1() {
+                        try visit(.identity(seen: _seen_21, moved: _moved_23))
                     }
                 }
             }
@@ -1754,14 +1970,26 @@ struct Checker {
             }
 
             do {
-                for _found_24 in _model._swiftTLADomain_observedGoals_0() {
-                    try visit(.observedGoals(found: _found_24))
+                for _found_27 in _model._swiftTLADomain_observedGoals_0() {
+                    try visit(.observedGoals(found: _found_27))
                 }
             }
 
             do {
-                for _broken_27 in _model._swiftTLADomain_safety_0() {
-                    try visit(.safety(broken: _broken_27))
+                for _broken_30 in _model._swiftTLADomain_safety_0() {
+                    try visit(.safety(broken: _broken_30))
+                }
+            }
+
+            do {
+                for _stopNow_33 in _model._swiftTLADomain_evaluationFailed_0() {
+                    try visit(.evaluationFailed(stopNow: _stopNow_33))
+                }
+            }
+
+            do {
+                for _stopped_36 in _model._swiftTLADomain_checkedStop_0() {
+                    try visit(.checkedStop(stopped: _stopped_36))
                 }
             }
 
@@ -1770,22 +1998,22 @@ struct Checker {
             }
 
             do {
-                for _stoppedWithMoves_31 in _model._swiftTLADomain_expanded_0() {
-                    for _stoppedWithout_33 in _model._swiftTLADomain_expanded_1() {
-                        try visit(.expanded(stoppedWithMoves: _stoppedWithMoves_31, stoppedWithout: _stoppedWithout_33))
+                for _stoppedWithMoves_40 in _model._swiftTLADomain_expanded_0() {
+                    for _stoppedWithout_42 in _model._swiftTLADomain_expanded_1() {
+                        try visit(.expanded(stoppedWithMoves: _stoppedWithMoves_40, stoppedWithout: _stoppedWithout_42))
                     }
                 }
             }
 
             do {
-                for _taken_36 in _model._swiftTLADomain_stepped_0() {
-                    try visit(.stepped(taken: _taken_36))
+                for _taken_45 in _model._swiftTLADomain_stepped_0() {
+                    try visit(.stepped(taken: _taken_45))
                 }
             }
 
             do {
-                for _fairness_39 in _model._swiftTLADomain_promised_0() {
-                    try visit(.promised(fairness: _fairness_39))
+                for _fairness_48 in _model._swiftTLADomain_promised_0() {
+                    try visit(.promised(fairness: _fairness_48))
                 }
             }
 
@@ -1794,8 +2022,8 @@ struct Checker {
             }
 
             do {
-                for _claim_43 in _model._swiftTLADomain_answered_0() {
-                    try visit(.answered(claim: _claim_43))
+                for _claim_52 in _model._swiftTLADomain_answered_0() {
+                    try visit(.answered(claim: _claim_52))
                 }
             }
 
@@ -1818,22 +2046,38 @@ struct Checker {
         }
         private func _visitSuccessors(checking context: inout CheckingContext<CheckingRegisters>?,
                                       _ visit: (Action, Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try _visitSuccessors(checking: &context, visit, onEvaluationFailure: { action, reason in
+            try _visitSuccessors(checking: &context, visit, streamFailures: false, onEvaluationFailure: { action, reason in
                 throw MachineActionEvaluationFailure(action: action, reason: reason)
             })
         }
         private func _visitSuccessors(checking context: inout CheckingContext<CheckingRegisters>?,
                                       _ visit: (Action, Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType,
-                                      onEvaluationFailure: (Action, NativeMachineEvaluationError) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                                      streamFailures: SwiftTLA.TLAValue.BooleanLiteralType = true,
+                                      onEvaluationFailure: (Action, NativeMachineEvaluationError) throws -> SwiftTLA.TLAValue.BooleanLiteralType)
+            throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             var found = false
             let _loaded = _loadedModel()
             do {
                 func _visitAction(_ action: Action) throws {
 
                     var callbackFailed = false
+                    func _alternativeFailed(_ reason: NativeMachineEvaluationError) throws {
+                        // Arrival probes need the action's recorded history before they throw.
+                        guard streamFailures else {
+                            throw reason
+                        }
+                        do {
+                            if try !onEvaluationFailure(action, reason) {
+                                throw _StopSuccessorTraversal()
+                            }
+                        } catch {
+                            callbackFailed = true
+                            throw error
+                        }
+                    }
                     var failures: [NativeMachineEvaluationError] = []
                     do {
-                        failures = try _visitSuccessors(for: action, model: _loaded, checking: &context) { execution in
+                        failures = try _visitSuccessors(for: action, model: _loaded, checking: &context, onAlternativeFailure: _alternativeFailed) { execution in
                             found = true
                             do {
                                 if try !visit(action, Self(execution: execution, configuration: configuration)) {
@@ -1969,8 +2213,12 @@ struct Checker {
         public static func _moves(from before: Snapshot, to after: Snapshot) -> SwiftTLA.TLAValue.BooleanLiteralType {
             before != after && (before.state != after.state || !after._value__swiftTLA_effects_10.isEmpty)
         }
+        private static func _assumptionsHold(in state: Snapshot, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _model = try Self._authoredModel(state, configuration: configuration)
+            return _model.`validGraphPolicy`
+        }
         public func assumptionsHold() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            true
+            try Self._assumptionsHold(in: _execution, configuration: configuration)
         }
         public static var refinementProperties: [Property] {
             []
@@ -1994,6 +2242,8 @@ struct Checker {
             case location10 = 10
             case location11 = 11
             case location12 = 12
+            case location13 = 13
+            case location14 = 14
         }
         struct Tuple0: Hashable, Sendable {
 
@@ -2004,7 +2254,7 @@ struct Checker {
         public typealias SystemEffects = OutputRequests
         @_documentation(visibility: internal)
         public static var _inputNames: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.TLAValue.StringLiteralType] {
-            ["answered": "answered", "arrive": "arrive", "constraint": "constraint", "expanded": "expanded", "identity": "identity", "initialsDone": "initialsDone", "observedGoals": "observedGoals", "probed": "probed", "promised": "promised", "safety": "safety", "searchLoops": "searchLoops", "start": "start", "stepped": "stepped"]
+            ["answered": "answered", "arrive": "arrive", "checkedStop": "checkedStop", "constraint": "constraint", "evaluationFailed": "evaluationFailed", "expanded": "expanded", "identity": "identity", "initialsDone": "initialsDone", "observedGoals": "observedGoals", "probed": "probed", "promised": "promised", "safety": "safety", "searchLoops": "searchLoops", "start": "start", "stepped": "stepped"]
         }
 
 
@@ -2062,6 +2312,24 @@ struct Checker {
             public var safety: _SystemCall_safety<Action> {
                 .init(_lift: SwiftTLA.SystemLift(matching: {
                         if case .safety = $0 {
+                            true
+                        } else {
+                            false
+                        }
+                    }))
+            }
+            public var evaluationFailed: _SystemCall_evaluationFailed<Action> {
+                .init(_lift: SwiftTLA.SystemLift(matching: {
+                        if case .evaluationFailed = $0 {
+                            true
+                        } else {
+                            false
+                        }
+                    }))
+            }
+            public var checkedStop: _SystemCall_checkedStop<Action> {
+                .init(_lift: SwiftTLA.SystemLift(matching: {
+                        if case .checkedStop = $0 {
                             true
                         } else {
                             false
@@ -2126,6 +2394,12 @@ struct Checker {
                 Self()
             }
             public static var safety: Self {
+                Self()
+            }
+            public static var evaluationFailed: Self {
+                Self()
+            }
+            public static var checkedStop: Self {
                 Self()
             }
             public static var expanded: Self {
@@ -2193,6 +2467,28 @@ struct Checker {
             }
             public func _lifted<Outer>(_ wrap: @escaping @Sendable (Result) -> Outer,
                                        _ unwrap: @escaping @Sendable (Outer) -> Result?) -> _SystemCall_safety<Outer> {
+                .init(_lift: _lift.lifted(wrap, unwrap))
+            }
+        }
+        /// `evaluationFailed` with its arguments, as the action of a model that holds this one.
+        public struct _SystemCall_evaluationFailed<Result>: SwiftTLA.SystemActionCall {
+            public let _lift: SwiftTLA.SystemLift<Action, Result>
+            public func callAsFunction(stopNow _a0: SwiftTLA.TLAValue.BooleanLiteralType) -> Result {
+                _lift.wrap(Action.evaluationFailed(stopNow: _a0))
+            }
+            public func _lifted<Outer>(_ wrap: @escaping @Sendable (Result) -> Outer,
+                                       _ unwrap: @escaping @Sendable (Outer) -> Result?) -> _SystemCall_evaluationFailed<Outer> {
+                .init(_lift: _lift.lifted(wrap, unwrap))
+            }
+        }
+        /// `checkedStop` with its arguments, as the action of a model that holds this one.
+        public struct _SystemCall_checkedStop<Result>: SwiftTLA.SystemActionCall {
+            public let _lift: SwiftTLA.SystemLift<Action, Result>
+            public func callAsFunction(stopped _a0: SwiftTLA.TLAValue.BooleanLiteralType) -> Result {
+                _lift.wrap(Action.checkedStop(stopped: _a0))
+            }
+            public func _lifted<Outer>(_ wrap: @escaping @Sendable (Result) -> Outer,
+                                       _ unwrap: @escaping @Sendable (Outer) -> Result?) -> _SystemCall_checkedStop<Outer> {
                 .init(_lift: _lift.lifted(wrap, unwrap))
             }
         }
@@ -2273,7 +2569,7 @@ struct Checker {
                 }, deliver: _deliver)
         }
         private static func _heldUnmoved(_ _model: Checker) -> Self {
-            Self(execution: Snapshot(state: State(temporalBroken: _model.temporalBroken, graph: _model.graph, findings: _model.findings, searchedAll: _model.searchedAll, tracing: _model.tracing, leadTrace: _model.leadTrace, temporalTrace: _model.temporalTrace, temporalBrokeAny: _model.temporalBrokeAny, temporalOpen: _model.temporalOpen, temporalVacuous: _model.temporalVacuous), _value__swiftTLA_effects_10: _model._swiftTLAArriving ?? []), configuration: Configuration(budget: _model.`budget`, goals: _model.`goals`, invariants: _model.`invariants`, usesView: _model.`usesView`, frozenFields: _model.`frozenFields`, shorterStops: _model.`shorterStops`, temporalClaims: _model.`temporalClaims`))
+            Self(execution: Snapshot(state: State(temporalBroken: _model.temporalBroken, graph: _model.graph, findings: _model.findings, searchedAll: _model.searchedAll, tracing: _model.tracing, leadTrace: _model.leadTrace, temporalTrace: _model.temporalTrace, temporalBrokeAny: _model.temporalBrokeAny, temporalOpen: _model.temporalOpen, temporalVacuous: _model.temporalVacuous), _value__swiftTLA_effects_10: _model._swiftTLAArriving ?? []), configuration: Configuration(budget: _model.`budget`, goals: _model.`goals`, invariants: _model.`invariants`, usesView: _model.`usesView`, frozenFields: _model.`frozenFields`, shorterStops: _model.`shorterStops`, stopOnViolation: _model.`stopOnViolation`, stopOnReachability: _model.`stopOnReachability`, retainGraph: _model.`retainGraph`, temporalClaims: _model.`temporalClaims`))
         }
         @_documentation(visibility: internal)
         public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
@@ -2281,7 +2577,7 @@ struct Checker {
         }
         @_documentation(visibility: internal)
         public static func _heldMachine(_ _model: Checker) -> Self {
-            Self(execution: Snapshot(state: State(temporalBroken: _model.temporalBroken, graph: _model.graph, findings: _model.findings, searchedAll: _model.searchedAll, tracing: _model.tracing, leadTrace: _model.leadTrace, temporalTrace: _model.temporalTrace, temporalBrokeAny: _model.temporalBrokeAny, temporalOpen: _model.temporalOpen, temporalVacuous: _model.temporalVacuous), _value__swiftTLA_effects_10: SwiftTLA._heldOutputs(_model._swiftTLAOutputs)), configuration: Configuration(budget: _model.`budget`, goals: _model.`goals`, invariants: _model.`invariants`, usesView: _model.`usesView`, frozenFields: _model.`frozenFields`, shorterStops: _model.`shorterStops`, temporalClaims: _model.`temporalClaims`))
+            Self(execution: Snapshot(state: State(temporalBroken: _model.temporalBroken, graph: _model.graph, findings: _model.findings, searchedAll: _model.searchedAll, tracing: _model.tracing, leadTrace: _model.leadTrace, temporalTrace: _model.temporalTrace, temporalBrokeAny: _model.temporalBrokeAny, temporalOpen: _model.temporalOpen, temporalVacuous: _model.temporalVacuous), _value__swiftTLA_effects_10: SwiftTLA._heldOutputs(_model._swiftTLAOutputs)), configuration: Configuration(budget: _model.`budget`, goals: _model.`goals`, invariants: _model.`invariants`, usesView: _model.`usesView`, frozenFields: _model.`frozenFields`, shorterStops: _model.`shorterStops`, stopOnViolation: _model.`stopOnViolation`, stopOnReachability: _model.`stopOnReachability`, retainGraph: _model.`retainGraph`, temporalClaims: _model.`temporalClaims`))
         }
         @_documentation(visibility: internal)
         public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout Checker)
@@ -2290,7 +2586,7 @@ struct Checker {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout Checker) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard _admits(_input, on: _model) || SwiftTLA._BeyondCheckedSizes.admitted else {
+            guard _admits(_input, on: _model) else {
                 return false
             }
             let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
@@ -2320,6 +2616,14 @@ struct Checker {
             }
             if case .safety(let _0) = _input {
                 try SwiftTLA._authoredStep(_model.`safety`(broken: _0))
+                return true
+            }
+            if case .evaluationFailed(let _0) = _input {
+                try SwiftTLA._authoredStep(_model.`evaluationFailed`(stopNow: _0))
+                return true
+            }
+            if case .checkedStop(let _0) = _input {
+                try SwiftTLA._authoredStep(_model.`checkedStop`(stopped: _0))
                 return true
             }
             if case .initialsDone = _input {
@@ -2408,7 +2712,7 @@ struct Checker {
             return SwiftTLA.TLAValue.record(TLARecord([.init("sources", try Checker.OwnMachine._nativeFormalValue0(value.`sources`)), .init("firstBreaks", try Checker.OwnMachine._nativeFormalValue0(value.`firstBreaks`)), .init("stop", SwiftTLA._nativeFormalInt(value.`stop`)), .init("lead", SwiftTLA._nativeFormalInt(value.`lead`)), .init("leadStop", SwiftTLA._nativeFormalInt(value.`leadStop`))]))
         }
         private static func _nativeFormalValue3(_ value: Trace) throws -> SwiftTLA.TLAValue {
-            return SwiftTLA.TLAValue.record(TLARecord([.init("path", try Checker.OwnMachine._nativeFormalValue0(value.`path`)), .init("loop", try Checker.OwnMachine._nativeFormalValue0(value.`loop`))]))
+            return SwiftTLA.TLAValue.record(TLARecord([.init("path", try Checker.OwnMachine._nativeFormalValue0(value.`path`)), .init("loop", try Checker.OwnMachine._nativeFormalValue0(value.`loop`)), .init("edges", try Checker.OwnMachine._nativeFormalValue0(value.`edges`))]))
         }
         private static let _nativeFormalRecord4: SwiftTLA._NativeProjectionRecord = SwiftTLA._NativeProjectionRecord(["sources", "firstBreaks", "stop", "lead", "leadStop"])
         private static func _nativeFormalVisit5<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.IntegerLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
@@ -2452,7 +2756,7 @@ struct Checker {
                 }
             }
         }
-        private static let _nativeFormalRecord10: SwiftTLA._NativeProjectionRecord = SwiftTLA._NativeProjectionRecord(["path", "loop"])
+        private static let _nativeFormalRecord10: SwiftTLA._NativeProjectionRecord = SwiftTLA._NativeProjectionRecord(["path", "loop", "edges"])
         private static func _nativeFormalVisit11<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: Trace, _ out: inout __SwiftTLAProjectionSink) throws {
             try out.record(Checker.OwnMachine._nativeFormalRecord10) { ordinal, child in
                 switch ordinal {
@@ -2460,6 +2764,8 @@ struct Checker {
                     try Checker.OwnMachine._nativeFormalVisit6(value.`path`, &child)
                 case 1:
                     try Checker.OwnMachine._nativeFormalVisit6(value.`loop`, &child)
+                case 2:
+                    try Checker.OwnMachine._nativeFormalVisit6(value.`edges`, &child)
                 default:
                     throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "record field ordinal")
                 }
@@ -2589,6 +2895,15 @@ struct Checker {
             ({ (lhs: Trace, rhs: Trace) -> SwiftTLA.TLAValue.BooleanLiteralType in
                     do {
                         let precedes = Checker.OwnMachine._nativePrecedes0;
+                        if precedes(lhs.`edges`, rhs.`edges`) {
+                            return true
+                        };
+                        if precedes(rhs.`edges`, lhs.`edges`) {
+                            return false
+                        }
+                    }
+                    do {
+                        let precedes = Checker.OwnMachine._nativePrecedes0;
                         if precedes(lhs.`loop`, rhs.`loop`) {
                             return true
                         };
@@ -2702,14 +3017,20 @@ struct Checker {
         public let `usesView`: Bool
         public let `frozenFields`: Int
         public let `shorterStops`: Bool
+        public let `stopOnViolation`: Bool
+        public let `stopOnReachability`: Bool
+        public let `retainGraph`: Bool
         public let `temporalClaims`: Int
-        public init(`budget`: Int, `goals`: Int, `invariants`: Int, `usesView`: Bool, `frozenFields`: Int, `shorterStops`: Bool, `temporalClaims`: Int) {
+        public init(`budget`: Int, `goals`: Int, `invariants`: Int, `usesView`: Bool, `frozenFields`: Int, `shorterStops`: Bool, `stopOnViolation`: Bool, `stopOnReachability`: Bool, `retainGraph`: Bool, `temporalClaims`: Int) {
             self.`budget` = `budget`
             self.`goals` = `goals`
             self.`invariants` = `invariants`
             self.`usesView` = `usesView`
             self.`frozenFields` = `frozenFields`
             self.`shorterStops` = `shorterStops`
+            self.`stopOnViolation` = `stopOnViolation`
+            self.`stopOnReachability` = `stopOnReachability`
+            self.`retainGraph` = `retainGraph`
             self.`temporalClaims` = `temporalClaims`
         }
         public static var modelCompilationIdentity: SwiftTLA.TLAValue.StringLiteralType? {
@@ -2725,6 +3046,9 @@ struct Checker {
                     SwiftTLA._systemParameter("usesView", self.`usesView`),
                     SwiftTLA._systemParameter("frozenFields", self.`frozenFields`),
                     SwiftTLA._systemParameter("shorterStops", self.`shorterStops`),
+                    SwiftTLA._systemParameter("stopOnViolation", self.`stopOnViolation`),
+                    SwiftTLA._systemParameter("stopOnReachability", self.`stopOnReachability`),
+                    SwiftTLA._systemParameter("retainGraph", self.`retainGraph`),
                     SwiftTLA._systemParameter("temporalClaims", self.`temporalClaims`)])
         }
     }
@@ -2895,7 +3219,7 @@ struct Checker {
         public typealias Gateway = any Checker.Services
         public typealias Configuration = Checker.Configuration
         public static func _refinementConfiguration(of model: Model) -> Configuration {
-        Configuration(budget: model.`budget`, goals: model.`goals`, invariants: model.`invariants`, usesView: model.`usesView`, frozenFields: model.`frozenFields`, shorterStops: model.`shorterStops`, temporalClaims: model.`temporalClaims`)
+        Configuration(budget: model.`budget`, goals: model.`goals`, invariants: model.`invariants`, usesView: model.`usesView`, frozenFields: model.`frozenFields`, shorterStops: model.`shorterStops`, stopOnViolation: model.`stopOnViolation`, stopOnReachability: model.`stopOnReachability`, retainGraph: model.`retainGraph`, temporalClaims: model.`temporalClaims`)
         }
         public typealias OwnAction = Checker.OwnMachine.Action
         public typealias OwnEffect = Checker.OwnMachine.SystemEffects.Effect
@@ -2914,6 +3238,8 @@ struct Checker {
                 public static let `probed` = SwiftTLA._systemOutput(Effect(), Checker.OwnMachine.SystemActions().`probed`)
                 public static let `observedGoals` = SwiftTLA._systemOutput(Effect(), Checker.OwnMachine.SystemActions().`observedGoals`)
                 public static let `safety` = SwiftTLA._systemOutput(Effect(), Checker.OwnMachine.SystemActions().`safety`)
+                public static let `evaluationFailed` = SwiftTLA._systemOutput(Effect(), Checker.OwnMachine.SystemActions().`evaluationFailed`)
+                public static let `checkedStop` = SwiftTLA._systemOutput(Effect(), Checker.OwnMachine.SystemActions().`checkedStop`)
                 public static let `initialsDone` = SwiftTLA._systemOutput(Effect(), Checker.OwnMachine.SystemActions().`initialsDone`)
                 public static let `expanded` = SwiftTLA._systemOutput(Effect(), Checker.OwnMachine.SystemActions().`expanded`)
                 public static let `stepped` = SwiftTLA._systemOutput(Effect(), Checker.OwnMachine.SystemActions().`stepped`)
@@ -2926,6 +3252,8 @@ struct Checker {
                 public static let `verdict` = SwiftTLA._systemOutput(Effect(), Checker.OwnMachine.SystemActions().`verdict`)
                 public static let `initialStates` = SwiftTLA._systemOutput(Effect(), Checker.OwnMachine.SystemActions().`initialStates`)
                 public static let `expand` = SwiftTLA._systemOutput(Effect(), Checker.OwnMachine.SystemActions().`expand`)
+                public static let `probeStop` = SwiftTLA._systemOutput(Effect(), Checker.OwnMachine.SystemActions().`probeStop`)
+                public static let `finished` = SwiftTLA._systemOutput(Effect(), Checker.OwnMachine.SystemActions().`finished`)
                 public static let `checkConstraint` = SwiftTLA._systemOutput(Effect(), Checker.OwnMachine.SystemActions().`checkConstraint`)
                 public static let `lookUpIdentity` = SwiftTLA._systemOutput(Effect(), Checker.OwnMachine.SystemActions().`lookUpIdentity`)
                 public static let `probeTemporal` = SwiftTLA._systemOutput(Effect(), Checker.OwnMachine.SystemActions().`probeTemporal`)
@@ -2965,88 +3293,100 @@ struct Checker {
             public enum _Probe_6_safety: SwiftTLA._SystemOutputProbe {
                 public static let value = Effect.`safety`
             }
-            public enum _Probe_7_initialsDone: SwiftTLA._SystemOutputProbe {
+            public enum _Probe_7_evaluationFailed: SwiftTLA._SystemOutputProbe {
+                public static let value = Effect.`evaluationFailed`
+            }
+            public enum _Probe_8_checkedStop: SwiftTLA._SystemOutputProbe {
+                public static let value = Effect.`checkedStop`
+            }
+            public enum _Probe_9_initialsDone: SwiftTLA._SystemOutputProbe {
                 public static let value = Effect.`initialsDone`
             }
-            public enum _Probe_8_expanded: SwiftTLA._SystemOutputProbe {
+            public enum _Probe_10_expanded: SwiftTLA._SystemOutputProbe {
                 public static let value = Effect.`expanded`
             }
-            public enum _Probe_9_stepped: SwiftTLA._SystemOutputProbe {
+            public enum _Probe_11_stepped: SwiftTLA._SystemOutputProbe {
                 public static let value = Effect.`stepped`
             }
-            public enum _Probe_10_promised: SwiftTLA._SystemOutputProbe {
+            public enum _Probe_12_promised: SwiftTLA._SystemOutputProbe {
                 public static let value = Effect.`promised`
             }
-            public enum _Probe_11_searchLoops: SwiftTLA._SystemOutputProbe {
+            public enum _Probe_13_searchLoops: SwiftTLA._SystemOutputProbe {
                 public static let value = Effect.`searchLoops`
             }
-            public enum _Probe_12_answered: SwiftTLA._SystemOutputProbe {
+            public enum _Probe_14_answered: SwiftTLA._SystemOutputProbe {
                 public static let value = Effect.`answered`
             }
-            public enum _Probe_13_findings: SwiftTLA._SystemOutputProbe {
+            public enum _Probe_15_findings: SwiftTLA._SystemOutputProbe {
                 public static let value = Effect.`findings`
             }
-            public enum _Probe_14_finding: SwiftTLA._SystemOutputProbe {
+            public enum _Probe_16_finding: SwiftTLA._SystemOutputProbe {
                 public static let value = Effect.`finding`
             }
-            public enum _Probe_15_stopped: SwiftTLA._SystemOutputProbe {
+            public enum _Probe_17_stopped: SwiftTLA._SystemOutputProbe {
                 public static let value = Effect.`stopped`
             }
-            public enum _Probe_16_verdict: SwiftTLA._SystemOutputProbe {
+            public enum _Probe_18_verdict: SwiftTLA._SystemOutputProbe {
                 public static let value = Effect.`verdict`
             }
-            public enum _Probe_17_initialStates: SwiftTLA._SystemOutputProbe {
+            public enum _Probe_19_initialStates: SwiftTLA._SystemOutputProbe {
                 public static let value = Effect.`initialStates`
             }
-            public enum _Probe_18_expand: SwiftTLA._SystemOutputProbe {
+            public enum _Probe_20_expand: SwiftTLA._SystemOutputProbe {
                 public static let value = Effect.`expand`
             }
-            public enum _Probe_19_checkConstraint: SwiftTLA._SystemOutputProbe {
+            public enum _Probe_21_probeStop: SwiftTLA._SystemOutputProbe {
+                public static let value = Effect.`probeStop`
+            }
+            public enum _Probe_22_finished: SwiftTLA._SystemOutputProbe {
+                public static let value = Effect.`finished`
+            }
+            public enum _Probe_23_checkConstraint: SwiftTLA._SystemOutputProbe {
                 public static let value = Effect.`checkConstraint`
             }
-            public enum _Probe_20_lookUpIdentity: SwiftTLA._SystemOutputProbe {
+            public enum _Probe_24_lookUpIdentity: SwiftTLA._SystemOutputProbe {
                 public static let value = Effect.`lookUpIdentity`
             }
-            public enum _Probe_21_probeTemporal: SwiftTLA._SystemOutputProbe {
+            public enum _Probe_25_probeTemporal: SwiftTLA._SystemOutputProbe {
                 public static let value = Effect.`probeTemporal`
             }
-            public enum _Probe_22_reachability: SwiftTLA._SystemOutputProbe {
+            public enum _Probe_26_reachability: SwiftTLA._SystemOutputProbe {
                 public static let value = Effect.`reachability`
             }
-            public enum _Probe_23_invariants: SwiftTLA._SystemOutputProbe {
+            public enum _Probe_27_invariants: SwiftTLA._SystemOutputProbe {
                 public static let value = Effect.`invariants`
             }
-            public enum _Probe_24_temporal: SwiftTLA._SystemOutputProbe {
+            public enum _Probe_28_temporal: SwiftTLA._SystemOutputProbe {
                 public static let value = Effect.`temporal`
             }
-            public enum _Probe_25_admitted: SwiftTLA._SystemOutputProbe {
+            public enum _Probe_29_admitted: SwiftTLA._SystemOutputProbe {
                 public static let value = Effect.`admitted`
             }
-            public enum _Probe_26_retained: SwiftTLA._SystemOutputProbe {
+            public enum _Probe_30_retained: SwiftTLA._SystemOutputProbe {
                 public static let value = Effect.`retained`
             }
-            public enum _Probe_27_skipped: SwiftTLA._SystemOutputProbe {
+            public enum _Probe_31_skipped: SwiftTLA._SystemOutputProbe {
                 public static let value = Effect.`skipped`
             }
-            public enum _Probe_28_found: SwiftTLA._SystemOutputProbe {
+            public enum _Probe_32_found: SwiftTLA._SystemOutputProbe {
                 public static let value = Effect.`found`
             }
-            public enum _Probe_29_noInitialStates: SwiftTLA._SystemOutputProbe {
+            public enum _Probe_33_noInitialStates: SwiftTLA._SystemOutputProbe {
                 public static let value = Effect.`noInitialStates`
             }
-            public enum _Probe_30_checkerBug: SwiftTLA._SystemOutputProbe {
+            public enum _Probe_34_checkerBug: SwiftTLA._SystemOutputProbe {
                 public static let value = Effect.`checkerBug`
             }
-            public enum _Probe_31_confirm: SwiftTLA._SystemOutputProbe {
+            public enum _Probe_35_confirm: SwiftTLA._SystemOutputProbe {
                 public static let value = Effect.`confirm`
             }
-            public enum _Probe_32_temporalVerdict: SwiftTLA._SystemOutputProbe {
+            public enum _Probe_36_temporalVerdict: SwiftTLA._SystemOutputProbe {
                 public static let value = Effect.`temporalVerdict`
             }
-            public enum _Probe_33_fairness: SwiftTLA._SystemOutputProbe {
+            public enum _Probe_37_fairness: SwiftTLA._SystemOutputProbe {
                 public static let value = Effect.`fairness`
             }
-            public enum _Probe_34_temporalClaim: SwiftTLA._SystemOutputProbe {
+            public enum _Probe_38_temporalClaim: SwiftTLA._SystemOutputProbe {
                 public static let value = Effect.`temporalClaim`
             }
 
@@ -3060,34 +3400,38 @@ struct Checker {
                 associatedtype `probed`: SwiftTLA.SystemNameMark = _Probe_4_probed.Kind._Unnamed
                 associatedtype `observedGoals`: SwiftTLA.SystemNameMark = _Probe_5_observedGoals.Kind._Unnamed
                 associatedtype `safety`: SwiftTLA.SystemNameMark = _Probe_6_safety.Kind._Unnamed
-                associatedtype `initialsDone`: SwiftTLA.SystemNameMark = _Probe_7_initialsDone.Kind._Unnamed
-                associatedtype `expanded`: SwiftTLA.SystemNameMark = _Probe_8_expanded.Kind._Unnamed
-                associatedtype `stepped`: SwiftTLA.SystemNameMark = _Probe_9_stepped.Kind._Unnamed
-                associatedtype `promised`: SwiftTLA.SystemNameMark = _Probe_10_promised.Kind._Unnamed
-                associatedtype `searchLoops`: SwiftTLA.SystemNameMark = _Probe_11_searchLoops.Kind._Unnamed
-                associatedtype `answered`: SwiftTLA.SystemNameMark = _Probe_12_answered.Kind._Unnamed
-                associatedtype `findings`: SwiftTLA.SystemNameMark = _Probe_13_findings.Kind._Unnamed
-                associatedtype `finding`: SwiftTLA.SystemNameMark = _Probe_14_finding.Kind._Unnamed
-                associatedtype `stopped`: SwiftTLA.SystemNameMark = _Probe_15_stopped.Kind._Unnamed
-                associatedtype `verdict`: SwiftTLA.SystemNameMark = _Probe_16_verdict.Kind._Unnamed
-                associatedtype `initialStates`: SwiftTLA.SystemNameMark = _Probe_17_initialStates.Kind._Unnamed
-                associatedtype `expand`: SwiftTLA.SystemNameMark = _Probe_18_expand.Kind._Unnamed
-                associatedtype `checkConstraint`: SwiftTLA.SystemNameMark = _Probe_19_checkConstraint.Kind._Unnamed
-                associatedtype `lookUpIdentity`: SwiftTLA.SystemNameMark = _Probe_20_lookUpIdentity.Kind._Unnamed
-                associatedtype `probeTemporal`: SwiftTLA.SystemNameMark = _Probe_21_probeTemporal.Kind._Unnamed
-                associatedtype `reachability`: SwiftTLA.SystemNameMark = _Probe_22_reachability.Kind._Unnamed
-                associatedtype `invariants`: SwiftTLA.SystemNameMark = _Probe_23_invariants.Kind._Unnamed
-                associatedtype `temporal`: SwiftTLA.SystemNameMark = _Probe_24_temporal.Kind._Unnamed
-                associatedtype `admitted`: SwiftTLA.SystemNameMark = _Probe_25_admitted.Kind._Unnamed
-                associatedtype `retained`: SwiftTLA.SystemNameMark = _Probe_26_retained.Kind._Unnamed
-                associatedtype `skipped`: SwiftTLA.SystemNameMark = _Probe_27_skipped.Kind._Unnamed
-                associatedtype `found`: SwiftTLA.SystemNameMark = _Probe_28_found.Kind._Unnamed
-                associatedtype `noInitialStates`: SwiftTLA.SystemNameMark = _Probe_29_noInitialStates.Kind._Unnamed
-                associatedtype `checkerBug`: SwiftTLA.SystemNameMark = _Probe_30_checkerBug.Kind._Unnamed
-                associatedtype `confirm`: SwiftTLA.SystemNameMark = _Probe_31_confirm.Kind._Unnamed
-                associatedtype `temporalVerdict`: SwiftTLA.SystemNameMark = _Probe_32_temporalVerdict.Kind._Unnamed
-                associatedtype `fairness`: SwiftTLA.SystemNameMark = _Probe_33_fairness.Kind._Unnamed
-                associatedtype `temporalClaim`: SwiftTLA.SystemNameMark = _Probe_34_temporalClaim.Kind._Unnamed
+                associatedtype `evaluationFailed`: SwiftTLA.SystemNameMark = _Probe_7_evaluationFailed.Kind._Unnamed
+                associatedtype `checkedStop`: SwiftTLA.SystemNameMark = _Probe_8_checkedStop.Kind._Unnamed
+                associatedtype `initialsDone`: SwiftTLA.SystemNameMark = _Probe_9_initialsDone.Kind._Unnamed
+                associatedtype `expanded`: SwiftTLA.SystemNameMark = _Probe_10_expanded.Kind._Unnamed
+                associatedtype `stepped`: SwiftTLA.SystemNameMark = _Probe_11_stepped.Kind._Unnamed
+                associatedtype `promised`: SwiftTLA.SystemNameMark = _Probe_12_promised.Kind._Unnamed
+                associatedtype `searchLoops`: SwiftTLA.SystemNameMark = _Probe_13_searchLoops.Kind._Unnamed
+                associatedtype `answered`: SwiftTLA.SystemNameMark = _Probe_14_answered.Kind._Unnamed
+                associatedtype `findings`: SwiftTLA.SystemNameMark = _Probe_15_findings.Kind._Unnamed
+                associatedtype `finding`: SwiftTLA.SystemNameMark = _Probe_16_finding.Kind._Unnamed
+                associatedtype `stopped`: SwiftTLA.SystemNameMark = _Probe_17_stopped.Kind._Unnamed
+                associatedtype `verdict`: SwiftTLA.SystemNameMark = _Probe_18_verdict.Kind._Unnamed
+                associatedtype `initialStates`: SwiftTLA.SystemNameMark = _Probe_19_initialStates.Kind._Unnamed
+                associatedtype `expand`: SwiftTLA.SystemNameMark = _Probe_20_expand.Kind._Unnamed
+                associatedtype `probeStop`: SwiftTLA.SystemNameMark = _Probe_21_probeStop.Kind._Unnamed
+                associatedtype `finished`: SwiftTLA.SystemNameMark = _Probe_22_finished.Kind._Unnamed
+                associatedtype `checkConstraint`: SwiftTLA.SystemNameMark = _Probe_23_checkConstraint.Kind._Unnamed
+                associatedtype `lookUpIdentity`: SwiftTLA.SystemNameMark = _Probe_24_lookUpIdentity.Kind._Unnamed
+                associatedtype `probeTemporal`: SwiftTLA.SystemNameMark = _Probe_25_probeTemporal.Kind._Unnamed
+                associatedtype `reachability`: SwiftTLA.SystemNameMark = _Probe_26_reachability.Kind._Unnamed
+                associatedtype `invariants`: SwiftTLA.SystemNameMark = _Probe_27_invariants.Kind._Unnamed
+                associatedtype `temporal`: SwiftTLA.SystemNameMark = _Probe_28_temporal.Kind._Unnamed
+                associatedtype `admitted`: SwiftTLA.SystemNameMark = _Probe_29_admitted.Kind._Unnamed
+                associatedtype `retained`: SwiftTLA.SystemNameMark = _Probe_30_retained.Kind._Unnamed
+                associatedtype `skipped`: SwiftTLA.SystemNameMark = _Probe_31_skipped.Kind._Unnamed
+                associatedtype `found`: SwiftTLA.SystemNameMark = _Probe_32_found.Kind._Unnamed
+                associatedtype `noInitialStates`: SwiftTLA.SystemNameMark = _Probe_33_noInitialStates.Kind._Unnamed
+                associatedtype `checkerBug`: SwiftTLA.SystemNameMark = _Probe_34_checkerBug.Kind._Unnamed
+                associatedtype `confirm`: SwiftTLA.SystemNameMark = _Probe_35_confirm.Kind._Unnamed
+                associatedtype `temporalVerdict`: SwiftTLA.SystemNameMark = _Probe_36_temporalVerdict.Kind._Unnamed
+                associatedtype `fairness`: SwiftTLA.SystemNameMark = _Probe_37_fairness.Kind._Unnamed
+                associatedtype `temporalClaim`: SwiftTLA.SystemNameMark = _Probe_38_temporalClaim.Kind._Unnamed
             }
 
             /// The values each passed-through effect carries, as the member's own family gives them.
@@ -3102,6 +3446,8 @@ struct Checker {
                 public let `probed` = Checker.OwnMachine.SystemEffects._Payload().`probed`
                 public let `observedGoals` = Checker.OwnMachine.SystemEffects._Payload().`observedGoals`
                 public let `safety` = Checker.OwnMachine.SystemEffects._Payload().`safety`
+                public let `evaluationFailed` = Checker.OwnMachine.SystemEffects._Payload().`evaluationFailed`
+                public let `checkedStop` = Checker.OwnMachine.SystemEffects._Payload().`checkedStop`
                 public let `initialsDone` = Checker.OwnMachine.SystemEffects._Payload().`initialsDone`
                 public let `expanded` = Checker.OwnMachine.SystemEffects._Payload().`expanded`
                 public let `stepped` = Checker.OwnMachine.SystemEffects._Payload().`stepped`
@@ -3114,6 +3460,8 @@ struct Checker {
                 public let `verdict` = Checker.OwnMachine.SystemEffects._Payload().`verdict`
                 public let `initialStates` = Checker.OwnMachine.SystemEffects._Payload().`initialStates`
                 public let `expand` = Checker.OwnMachine.SystemEffects._Payload().`expand`
+                public let `probeStop` = Checker.OwnMachine.SystemEffects._Payload().`probeStop`
+                public let `finished` = Checker.OwnMachine.SystemEffects._Payload().`finished`
                 public let `checkConstraint` = Checker.OwnMachine.SystemEffects._Payload().`checkConstraint`
                 public let `lookUpIdentity` = Checker.OwnMachine.SystemEffects._Payload().`lookUpIdentity`
                 public let `probeTemporal` = Checker.OwnMachine.SystemEffects._Payload().`probeTemporal`
@@ -3165,114 +3513,130 @@ struct Checker {
         }
 
         nonisolated public enum _OutputPayload_7: SwiftTLA._SystemOutputPayloadProbe {
-            public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`initialsDone`)
+            public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`evaluationFailed`)
         }
 
         nonisolated public enum _OutputPayload_8: SwiftTLA._SystemOutputPayloadProbe {
-            public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`expanded`)
+            public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`checkedStop`)
         }
 
         nonisolated public enum _OutputPayload_9: SwiftTLA._SystemOutputPayloadProbe {
-            public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`stepped`)
+            public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`initialsDone`)
         }
 
         nonisolated public enum _OutputPayload_10: SwiftTLA._SystemOutputPayloadProbe {
-            public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`promised`)
+            public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`expanded`)
         }
 
         nonisolated public enum _OutputPayload_11: SwiftTLA._SystemOutputPayloadProbe {
-            public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`searchLoops`)
+            public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`stepped`)
         }
 
         nonisolated public enum _OutputPayload_12: SwiftTLA._SystemOutputPayloadProbe {
-            public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`answered`)
+            public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`promised`)
         }
 
         nonisolated public enum _OutputPayload_13: SwiftTLA._SystemOutputPayloadProbe {
-            public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`findings`)
+            public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`searchLoops`)
         }
 
         nonisolated public enum _OutputPayload_14: SwiftTLA._SystemOutputPayloadProbe {
-            public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`finding`)
+            public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`answered`)
         }
 
         nonisolated public enum _OutputPayload_15: SwiftTLA._SystemOutputPayloadProbe {
-            public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`stopped`)
+            public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`findings`)
         }
 
         nonisolated public enum _OutputPayload_16: SwiftTLA._SystemOutputPayloadProbe {
-            public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`verdict`)
+            public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`finding`)
         }
 
         nonisolated public enum _OutputPayload_17: SwiftTLA._SystemOutputPayloadProbe {
-            public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`initialStates`)
+            public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`stopped`)
         }
 
         nonisolated public enum _OutputPayload_18: SwiftTLA._SystemOutputPayloadProbe {
-            public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`expand`)
+            public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`verdict`)
         }
 
         nonisolated public enum _OutputPayload_19: SwiftTLA._SystemOutputPayloadProbe {
-            public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`checkConstraint`)
+            public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`initialStates`)
         }
 
         nonisolated public enum _OutputPayload_20: SwiftTLA._SystemOutputPayloadProbe {
-            public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`lookUpIdentity`)
+            public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`expand`)
         }
 
         nonisolated public enum _OutputPayload_21: SwiftTLA._SystemOutputPayloadProbe {
-            public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`probeTemporal`)
+            public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`probeStop`)
         }
 
         nonisolated public enum _OutputPayload_22: SwiftTLA._SystemOutputPayloadProbe {
-            public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`reachability`)
+            public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`finished`)
         }
 
         nonisolated public enum _OutputPayload_23: SwiftTLA._SystemOutputPayloadProbe {
-            public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`invariants`)
+            public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`checkConstraint`)
         }
 
         nonisolated public enum _OutputPayload_24: SwiftTLA._SystemOutputPayloadProbe {
-            public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`temporal`)
+            public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`lookUpIdentity`)
         }
 
         nonisolated public enum _OutputPayload_25: SwiftTLA._SystemOutputPayloadProbe {
-            public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`admitted`)
+            public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`probeTemporal`)
         }
 
         nonisolated public enum _OutputPayload_26: SwiftTLA._SystemOutputPayloadProbe {
-            public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`retained`)
+            public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`reachability`)
         }
 
         nonisolated public enum _OutputPayload_27: SwiftTLA._SystemOutputPayloadProbe {
-            public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`skipped`)
+            public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`invariants`)
         }
 
         nonisolated public enum _OutputPayload_28: SwiftTLA._SystemOutputPayloadProbe {
-            public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`found`)
+            public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`temporal`)
         }
 
         nonisolated public enum _OutputPayload_29: SwiftTLA._SystemOutputPayloadProbe {
-            public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`noInitialStates`)
+            public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`admitted`)
         }
 
         nonisolated public enum _OutputPayload_30: SwiftTLA._SystemOutputPayloadProbe {
-            public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`checkerBug`)
+            public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`retained`)
         }
 
         nonisolated public enum _OutputPayload_31: SwiftTLA._SystemOutputPayloadProbe {
-            public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`confirm`)
+            public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`skipped`)
         }
 
         nonisolated public enum _OutputPayload_32: SwiftTLA._SystemOutputPayloadProbe {
-            public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`temporalVerdict`)
+            public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`found`)
         }
 
         nonisolated public enum _OutputPayload_33: SwiftTLA._SystemOutputPayloadProbe {
-            public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`fairness`)
+            public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`noInitialStates`)
         }
 
         nonisolated public enum _OutputPayload_34: SwiftTLA._SystemOutputPayloadProbe {
+            public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`checkerBug`)
+        }
+
+        nonisolated public enum _OutputPayload_35: SwiftTLA._SystemOutputPayloadProbe {
+            public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`confirm`)
+        }
+
+        nonisolated public enum _OutputPayload_36: SwiftTLA._SystemOutputPayloadProbe {
+            public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`temporalVerdict`)
+        }
+
+        nonisolated public enum _OutputPayload_37: SwiftTLA._SystemOutputPayloadProbe {
+            public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`fairness`)
+        }
+
+        nonisolated public enum _OutputPayload_38: SwiftTLA._SystemOutputPayloadProbe {
             public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`temporalClaim`)
         }
 
@@ -3308,6 +3672,10 @@ struct Checker {
             public static let `observedGoals` = SystemActions().`observedGoals`._value
             case `_input_safety`(Checker.OwnMachine.Action)
             public static let `safety` = SystemActions().`safety`._value
+            case `_input_evaluationFailed`(Checker.OwnMachine.Action)
+            public static let `evaluationFailed` = SystemActions().`evaluationFailed`._value
+            case `_input_checkedStop`(Checker.OwnMachine.Action)
+            public static let `checkedStop` = SystemActions().`checkedStop`._value
             case `_input_initialsDone`(Checker.OwnMachine.Action)
             public static let `initialsDone` = SystemActions().`initialsDone`._value
             case `_input_expanded`(Checker.OwnMachine.Action)
@@ -3332,6 +3700,10 @@ struct Checker {
             public static let `initialStates` = SystemActions().`initialStates`._value
             case `_input_expand`(Checker.OwnMachine.Action)
             public static let `expand` = SystemActions().`expand`._value
+            case `_input_probeStop`(Checker.OwnMachine.Action)
+            public static let `probeStop` = SystemActions().`probeStop`._value
+            case `_input_finished`(Checker.OwnMachine.Action)
+            public static let `finished` = SystemActions().`finished`._value
             case `_input_checkConstraint`(Checker.OwnMachine.Action)
             public static let `checkConstraint` = SystemActions().`checkConstraint`._value
             case `_input_lookUpIdentity`(Checker.OwnMachine.Action)
@@ -3392,6 +3764,10 @@ struct Checker {
                     SwiftTLA._systemPassthroughDescription("observedGoals", action)
                 case .`_input_safety`(let action):
                     SwiftTLA._systemPassthroughDescription("safety", action)
+                case .`_input_evaluationFailed`(let action):
+                    SwiftTLA._systemPassthroughDescription("evaluationFailed", action)
+                case .`_input_checkedStop`(let action):
+                    SwiftTLA._systemPassthroughDescription("checkedStop", action)
                 case .`_input_initialsDone`(let action):
                     SwiftTLA._systemPassthroughDescription("initialsDone", action)
                 case .`_input_expanded`(let action):
@@ -3416,6 +3792,10 @@ struct Checker {
                     SwiftTLA._systemPassthroughDescription("initialStates", action)
                 case .`_input_expand`(let action):
                     SwiftTLA._systemPassthroughDescription("expand", action)
+                case .`_input_probeStop`(let action):
+                    SwiftTLA._systemPassthroughDescription("probeStop", action)
+                case .`_input_finished`(let action):
+                    SwiftTLA._systemPassthroughDescription("finished", action)
                 case .`_input_checkConstraint`(let action):
                     SwiftTLA._systemPassthroughDescription("checkConstraint", action)
                 case .`_input_lookUpIdentity`(let action):
@@ -3513,6 +3893,22 @@ struct Checker {
                     }
                 })
             public static let `safety` = SwiftTLA._systemActionName(Self(), Checker.OwnMachine.SystemActions().`safety`)
+            public let `evaluationFailed` = Checker.OwnMachine.SystemActions().`evaluationFailed`._lifted(Action.`_input_evaluationFailed`, {
+                    if case .`_input_evaluationFailed`(let action) = $0 {
+                        action
+                    } else {
+                        nil
+                    }
+                })
+            public static let `evaluationFailed` = SwiftTLA._systemActionName(Self(), Checker.OwnMachine.SystemActions().`evaluationFailed`)
+            public let `checkedStop` = Checker.OwnMachine.SystemActions().`checkedStop`._lifted(Action.`_input_checkedStop`, {
+                    if case .`_input_checkedStop`(let action) = $0 {
+                        action
+                    } else {
+                        nil
+                    }
+                })
+            public static let `checkedStop` = SwiftTLA._systemActionName(Self(), Checker.OwnMachine.SystemActions().`checkedStop`)
             public let `initialsDone` = Checker.OwnMachine.SystemActions().`initialsDone`._lifted(Action.`_input_initialsDone`, {
                     if case .`_input_initialsDone`(let action) = $0 {
                         action
@@ -3609,6 +4005,22 @@ struct Checker {
                     }
                 })
             public static let `expand` = SwiftTLA._systemActionName(Self(), Checker.OwnMachine.SystemActions().`expand`)
+            public let `probeStop` = Checker.OwnMachine.SystemActions().`probeStop`._lifted(Action.`_input_probeStop`, {
+                    if case .`_input_probeStop`(let action) = $0 {
+                        action
+                    } else {
+                        nil
+                    }
+                })
+            public static let `probeStop` = SwiftTLA._systemActionName(Self(), Checker.OwnMachine.SystemActions().`probeStop`)
+            public let `finished` = Checker.OwnMachine.SystemActions().`finished`._lifted(Action.`_input_finished`, {
+                    if case .`_input_finished`(let action) = $0 {
+                        action
+                    } else {
+                        nil
+                    }
+                })
+            public static let `finished` = SwiftTLA._systemActionName(Self(), Checker.OwnMachine.SystemActions().`finished`)
             public let `checkConstraint` = Checker.OwnMachine.SystemActions().`checkConstraint`._lifted(Action.`_input_checkConstraint`, {
                     if case .`_input_checkConstraint`(let action) = $0 {
                         action
@@ -3771,7 +4183,7 @@ struct Checker {
         property: Property.`self`),
             SwiftTLA.SystemMember(Explore.Machine.self, role: "explore",
                 configuration: { _configuration in
-                    Explore.Configuration(budget: _configuration.`budget`, goals: _configuration.`goals`, invariants: _configuration.`invariants`, usesView: _configuration.`usesView`, frozenFields: _configuration.`frozenFields`, shorterStops: _configuration.`shorterStops`)
+                    Explore.Configuration(budget: _configuration.`budget`, goals: _configuration.`goals`, invariants: _configuration.`invariants`, usesView: _configuration.`usesView`, frozenFields: _configuration.`frozenFields`, shorterStops: _configuration.`shorterStops`, stopOnViolation: _configuration.`stopOnViolation`, stopOnReachability: _configuration.`stopOnReachability`, retainGraph: _configuration.`retainGraph`)
                 },
                 action: Action.`_inside_explore`,
                 memberAction: { action in
@@ -3819,9 +4231,7 @@ struct Checker {
         public static var _requirements: [String] {
             []
         }
-        public static var _stepsCallingMembers: [String] {
-            [] + SwiftTLA._stepsCallingMembers(of: Explore.self) + SwiftTLA._stepsCallingMembers(of: PathSearch.self) + SwiftTLA._stepsCallingMembers(of: Replay.self) + SwiftTLA._stepsCallingMembers(of: TemporalCheck.self)
-        }
+
         public static var _bindings: [SwiftTLA.SystemLinkReference] {
             []
         }
@@ -3831,22 +4241,22 @@ struct Checker {
         public static var _outputSites: [SwiftTLA.SystemOutputSite<Self>] {
             [
                 SwiftTLA.SystemOutputSite(from: 1, Explore.Machine.self,
-                    method: "explored", location: .init(file: "Checker.swift", line: 134, column: 5, endLine: 153, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
+                    method: "explored", location: .init(file: "Checker.swift", line: 158, column: 5, endLine: 179, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
                     handler: { _model, _output in
                         try SwiftTLA._authoredStep(_model.`explored`(_output))
                     }),
                 SwiftTLA.SystemOutputSite(from: 2, PathSearch.Machine.self,
-                    method: "found", location: .init(file: "Checker.swift", line: 225, column: 5, endLine: 231, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
+                    method: "found", location: .init(file: "Checker.swift", line: 251, column: 5, endLine: 257, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
                     handler: { _model, _output in
                         try SwiftTLA._authoredStep(_model.`found`(_output))
                     }),
                 SwiftTLA.SystemOutputSite(from: 3, Replay.Machine.self,
-                    method: "replayed", location: .init(file: "Checker.swift", line: 233, column: 5, endLine: 248, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
+                    method: "replayed", location: .init(file: "Checker.swift", line: 259, column: 5, endLine: 274, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
                     handler: { _model, _output in
                         try SwiftTLA._authoredStep(_model.`replayed`(_output))
                     }),
                 SwiftTLA.SystemOutputSite(from: 4, TemporalCheck.Machine.self,
-                    method: "judged", location: .init(file: "Checker.swift", line: 250, column: 5, endLine: 266, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
+                    method: "judged", location: .init(file: "Checker.swift", line: 276, column: 5, endLine: 292, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
                     handler: { _model, _output in
                         try SwiftTLA._authoredStep(_model.`judged`(_output))
                     })
@@ -3966,6 +4376,24 @@ struct Checker {
                         nil
                     }
                 }),
+            SwiftTLA.SystemPassthrough(member: 0, Checker.OwnMachine.self, Checker.OwnMachine.SystemActions().`evaluationFailed`,
+                written: "evaluationFailed", name: "evaluationFailed",
+                action: Action.`_input_evaluationFailed`, memberAction: {
+                    if case .`_input_evaluationFailed`(let action) = $0 {
+                        action
+                    } else {
+                        nil
+                    }
+                }),
+            SwiftTLA.SystemPassthrough(member: 0, Checker.OwnMachine.self, Checker.OwnMachine.SystemActions().`checkedStop`,
+                written: "checkedStop", name: "checkedStop",
+                action: Action.`_input_checkedStop`, memberAction: {
+                    if case .`_input_checkedStop`(let action) = $0 {
+                        action
+                    } else {
+                        nil
+                    }
+                }),
             SwiftTLA.SystemPassthrough(member: 0, Checker.OwnMachine.self, Checker.OwnMachine.SystemActions().`initialsDone`,
                 written: "initialsDone", name: "initialsDone",
                 action: Action.`_input_initialsDone`, memberAction: {
@@ -4069,6 +4497,24 @@ struct Checker {
                 written: "expand", name: "expand",
                 action: Action.`_input_expand`, memberAction: {
                     if case .`_input_expand`(let action) = $0 {
+                        action
+                    } else {
+                        nil
+                    }
+                }),
+            SwiftTLA.SystemPassthrough(member: 0, Checker.OwnMachine.self, Checker.OwnMachine.SystemActions().`probeStop`,
+                written: "probeStop", name: "probeStop",
+                action: Action.`_input_probeStop`, memberAction: {
+                    if case .`_input_probeStop`(let action) = $0 {
+                        action
+                    } else {
+                        nil
+                    }
+                }),
+            SwiftTLA.SystemPassthrough(member: 0, Checker.OwnMachine.self, Checker.OwnMachine.SystemActions().`finished`,
+                written: "finished", name: "finished",
+                action: Action.`_input_finished`, memberAction: {
+                    if case .`_input_finished`(let action) = $0 {
                         action
                     } else {
                         nil
@@ -4229,6 +4675,8 @@ struct Checker {
         typealias `probed` = SwiftTLA.SystemNamed
         typealias `observedGoals` = SwiftTLA.SystemNamed
         typealias `safety` = SwiftTLA.SystemNamed
+        typealias `evaluationFailed` = SwiftTLA.SystemNamed
+        typealias `checkedStop` = SwiftTLA.SystemNamed
         typealias `initialsDone` = SwiftTLA.SystemNamed
         typealias `expanded` = SwiftTLA.SystemNamed
         typealias `stepped` = SwiftTLA.SystemNamed
@@ -4241,6 +4689,8 @@ struct Checker {
         typealias `verdict` = SwiftTLA.SystemNamed
         typealias `initialStates` = SwiftTLA.SystemNamed
         typealias `expand` = SwiftTLA.SystemNamed
+        typealias `probeStop` = SwiftTLA.SystemNamed
+        typealias `finished` = SwiftTLA.SystemNamed
         typealias `checkConstraint` = SwiftTLA.SystemNamed
         typealias `lookUpIdentity` = SwiftTLA.SystemNamed
         typealias `probeTemporal` = SwiftTLA.SystemNamed
@@ -4313,6 +4763,10 @@ struct Checker {
                 try SwiftTLA._authoredStep(_model.`observedGoals`(found: _0))
             case .`safety`(let _0):
                 try SwiftTLA._authoredStep(_model.`safety`(broken: _0))
+            case .`evaluationFailed`(let _0):
+                try SwiftTLA._authoredStep(_model.`evaluationFailed`(stopNow: _0))
+            case .`checkedStop`(let _0):
+                try SwiftTLA._authoredStep(_model.`checkedStop`(stopped: _0))
             case .`initialsDone`:
                 try SwiftTLA._authoredStep(_model.`initialsDone`())
             case .`expanded`(let _0, let _1):
@@ -4397,7 +4851,9 @@ struct Checker {
 
     @_documentation(visibility: internal)
     public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
-        ([] as [SwiftTLA._LinkedClaim<Self>])
+        ([SwiftTLA._LinkedClaim("validGraphPolicy", .assumption, holds: {
+                        $0.`validGraphPolicy`
+                    })] as [SwiftTLA._LinkedClaim<Self>])
         + SwiftTLA._ownedMemberClaims(\Self.`explore`, named: "explore")
         + SwiftTLA._ownedMemberClaims(\Self.`paths`, named: "paths")
         + SwiftTLA._ownedMemberClaims(\Self.`replay`, named: "replay")
@@ -4462,6 +4918,12 @@ struct Checker {
         if case .`_input_safety` = _input {
             return SwiftTLA.LinkSlots([SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Explore.self, action: "safety"), SwiftTLA._saidLargest(1, SwiftTLA._saidSum(1, SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "check"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "check"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._ownedSaid(by: Replay.self, action: "replay")), 1, 1)))), 1)))), 1, 1)), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported")), 1))))), 1, 1))), 1))), 1)))))))))), 1, 1)))), SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "check"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._ownedSaid(by: Replay.self, action: "replay")), 1, 1)))), 1)))), 1, 1)), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported")), 1))))), 1, 1))), 1))), 1)))))))))), 1, 1)), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported")), SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "check"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._ownedSaid(by: Replay.self, action: "replay")), 1, 1)))), 1)))), 1, 1)), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported")), 1))))), 1, 1))), 1))), 1))))))))))), 1, 1))), SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "check"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._ownedSaid(by: Replay.self, action: "replay")), 1, 1)))), 1)))), 1, 1)), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported")), 1))))), 1, 1))), 1))), 1))))))))), 1))))), SwiftTLA._saidSum(1, SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "check"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "check"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._ownedSaid(by: Replay.self, action: "replay")), 1, 1)))), 1)))), 1, 1)), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported")), 1))))), 1, 1))), 1))), 1)))))))))), 1, 1)))), SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "check"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._ownedSaid(by: Replay.self, action: "replay")), 1, 1)))), 1)))), 1, 1)), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported")), 1))))), 1, 1))), 1))), 1)))))))))), 1, 1)), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported")), SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "check"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._ownedSaid(by: Replay.self, action: "replay")), 1, 1)))), 1)))), 1, 1)), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported")), 1))))), 1, 1))), 1))), 1))))))))))), 1, 1))), SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "check"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._ownedSaid(by: Replay.self, action: "replay")), 1, 1)))), 1)))), 1, 1)), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported")), 1))))), 1, 1))), 1))), 1))))))))), 1))))), 1))])
         }
+        if case .`_input_evaluationFailed` = _input {
+            return SwiftTLA.LinkSlots([SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Explore.self, action: "evaluationFailed"), SwiftTLA._saidLargest(1, SwiftTLA._saidSum(1, SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "check"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "check"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._ownedSaid(by: Replay.self, action: "replay")), 1, 1)))), 1)))), 1, 1)), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported")), 1))))), 1, 1))), 1))), 1)))))))))), 1, 1)))), SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "check"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._ownedSaid(by: Replay.self, action: "replay")), 1, 1)))), 1)))), 1, 1)), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported")), 1))))), 1, 1))), 1))), 1)))))))))), 1, 1)), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported")), SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "check"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._ownedSaid(by: Replay.self, action: "replay")), 1, 1)))), 1)))), 1, 1)), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported")), 1))))), 1, 1))), 1))), 1))))))))))), 1, 1))), SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "check"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._ownedSaid(by: Replay.self, action: "replay")), 1, 1)))), 1)))), 1, 1)), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported")), 1))))), 1, 1))), 1))), 1))))))))), 1))))), SwiftTLA._saidSum(1, SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "check"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "check"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._ownedSaid(by: Replay.self, action: "replay")), 1, 1)))), 1)))), 1, 1)), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported")), 1))))), 1, 1))), 1))), 1)))))))))), 1, 1)))), SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "check"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._ownedSaid(by: Replay.self, action: "replay")), 1, 1)))), 1)))), 1, 1)), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported")), 1))))), 1, 1))), 1))), 1)))))))))), 1, 1)), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported")), SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "check"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._ownedSaid(by: Replay.self, action: "replay")), 1, 1)))), 1)))), 1, 1)), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported")), 1))))), 1, 1))), 1))), 1))))))))))), 1, 1))), SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "check"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._ownedSaid(by: Replay.self, action: "replay")), 1, 1)))), 1)))), 1, 1)), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported")), 1))))), 1, 1))), 1))), 1))))))))), 1))))), 1))])
+        }
+        if case .`_input_checkedStop` = _input {
+            return SwiftTLA.LinkSlots([SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Explore.self, action: "checkedStop"), SwiftTLA._saidLargest(1, SwiftTLA._saidSum(1, SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "check"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "check"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._ownedSaid(by: Replay.self, action: "replay")), 1, 1)))), 1)))), 1, 1)), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported")), 1))))), 1, 1))), 1))), 1)))))))))), 1, 1)))), SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "check"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._ownedSaid(by: Replay.self, action: "replay")), 1, 1)))), 1)))), 1, 1)), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported")), 1))))), 1, 1))), 1))), 1)))))))))), 1, 1)), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported")), SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "check"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._ownedSaid(by: Replay.self, action: "replay")), 1, 1)))), 1)))), 1, 1)), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported")), 1))))), 1, 1))), 1))), 1))))))))))), 1, 1))), SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "check"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._ownedSaid(by: Replay.self, action: "replay")), 1, 1)))), 1)))), 1, 1)), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported")), 1))))), 1, 1))), 1))), 1))))))))), 1))))), SwiftTLA._saidSum(1, SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "check"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "check"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._ownedSaid(by: Replay.self, action: "replay")), 1, 1)))), 1)))), 1, 1)), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported")), 1))))), 1, 1))), 1))), 1)))))))))), 1, 1)))), SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "check"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._ownedSaid(by: Replay.self, action: "replay")), 1, 1)))), 1)))), 1, 1)), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported")), 1))))), 1, 1))), 1))), 1)))))))))), 1, 1)), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported")), SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "check"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._ownedSaid(by: Replay.self, action: "replay")), 1, 1)))), 1)))), 1, 1)), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported")), 1))))), 1, 1))), 1))), 1))))))))))), 1, 1))), SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "check"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._ownedSaid(by: Replay.self, action: "replay")), 1, 1)))), 1)))), 1, 1)), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported")), 1))))), 1, 1))), 1))), 1))))))))), 1))))), 1))])
+        }
         if case .`_input_initialsDone` = _input {
             return SwiftTLA.LinkSlots([SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Explore.self, action: "initialsDone"), SwiftTLA._saidLargest(1, SwiftTLA._saidSum(1, SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "check"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "check"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._ownedSaid(by: Replay.self, action: "replay")), 1, 1)))), 1)))), 1, 1)), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported")), 1))))), 1, 1))), 1))), 1)))))))))), 1, 1)))), SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "check"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._ownedSaid(by: Replay.self, action: "replay")), 1, 1)))), 1)))), 1, 1)), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported")), 1))))), 1, 1))), 1))), 1)))))))))), 1, 1)), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported")), SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "check"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._ownedSaid(by: Replay.self, action: "replay")), 1, 1)))), 1)))), 1, 1)), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported")), 1))))), 1, 1))), 1))), 1))))))))))), 1, 1))), SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "check"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._ownedSaid(by: Replay.self, action: "replay")), 1, 1)))), 1)))), 1, 1)), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported")), 1))))), 1, 1))), 1))), 1))))))))), 1))))), SwiftTLA._saidSum(1, SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "check"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "check"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._ownedSaid(by: Replay.self, action: "replay")), 1, 1)))), 1)))), 1, 1)), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported")), 1))))), 1, 1))), 1))), 1)))))))))), 1, 1)))), SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "check"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._ownedSaid(by: Replay.self, action: "replay")), 1, 1)))), 1)))), 1, 1)), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported")), 1))))), 1, 1))), 1))), 1)))))))))), 1, 1)), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported")), SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "check"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._ownedSaid(by: Replay.self, action: "replay")), 1, 1)))), 1)))), 1, 1)), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported")), 1))))), 1, 1))), 1))), 1))))))))))), 1, 1))), SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "check"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._ownedSaid(by: Replay.self, action: "replay")), 1, 1)))), 1)))), 1, 1)), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported")), 1))))), 1, 1))), 1))), 1))))))))), 1))))), 1))])
         }
@@ -4500,6 +4962,10 @@ struct Checker {
             SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Explore.self, action: "observedGoals"), SwiftTLA._saidLargest(1, SwiftTLA._saidSum(1, SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "check"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "check"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._ownedSaid(by: Replay.self, action: "replay")), 1, 1)))), 1)))), 1, 1)), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported")), 1))))), 1, 1))), 1))), 1)))))))))), 1, 1)))), SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "check"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._ownedSaid(by: Replay.self, action: "replay")), 1, 1)))), 1)))), 1, 1)), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported")), 1))))), 1, 1))), 1))), 1)))))))))), 1, 1)), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported")), SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "check"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._ownedSaid(by: Replay.self, action: "replay")), 1, 1)))), 1)))), 1, 1)), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported")), 1))))), 1, 1))), 1))), 1))))))))))), 1, 1))), SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "check"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._ownedSaid(by: Replay.self, action: "replay")), 1, 1)))), 1)))), 1, 1)), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported")), 1))))), 1, 1))), 1))), 1))))))))), 1))))), SwiftTLA._saidSum(1, SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "check"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "check"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._ownedSaid(by: Replay.self, action: "replay")), 1, 1)))), 1)))), 1, 1)), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported")), 1))))), 1, 1))), 1))), 1)))))))))), 1, 1)))), SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "check"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._ownedSaid(by: Replay.self, action: "replay")), 1, 1)))), 1)))), 1, 1)), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported")), 1))))), 1, 1))), 1))), 1)))))))))), 1, 1)), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported")), SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "check"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._ownedSaid(by: Replay.self, action: "replay")), 1, 1)))), 1)))), 1, 1)), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported")), 1))))), 1, 1))), 1))), 1))))))))))), 1, 1))), SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "check"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._ownedSaid(by: Replay.self, action: "replay")), 1, 1)))), 1)))), 1, 1)), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported")), 1))))), 1, 1))), 1))), 1))))))))), 1))))), 1))
         case "safety":
             SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Explore.self, action: "safety"), SwiftTLA._saidLargest(1, SwiftTLA._saidSum(1, SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "check"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "check"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._ownedSaid(by: Replay.self, action: "replay")), 1, 1)))), 1)))), 1, 1)), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported")), 1))))), 1, 1))), 1))), 1)))))))))), 1, 1)))), SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "check"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._ownedSaid(by: Replay.self, action: "replay")), 1, 1)))), 1)))), 1, 1)), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported")), 1))))), 1, 1))), 1))), 1)))))))))), 1, 1)), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported")), SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "check"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._ownedSaid(by: Replay.self, action: "replay")), 1, 1)))), 1)))), 1, 1)), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported")), 1))))), 1, 1))), 1))), 1))))))))))), 1, 1))), SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "check"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._ownedSaid(by: Replay.self, action: "replay")), 1, 1)))), 1)))), 1, 1)), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported")), 1))))), 1, 1))), 1))), 1))))))))), 1))))), SwiftTLA._saidSum(1, SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "check"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "check"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._ownedSaid(by: Replay.self, action: "replay")), 1, 1)))), 1)))), 1, 1)), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported")), 1))))), 1, 1))), 1))), 1)))))))))), 1, 1)))), SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "check"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._ownedSaid(by: Replay.self, action: "replay")), 1, 1)))), 1)))), 1, 1)), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported")), 1))))), 1, 1))), 1))), 1)))))))))), 1, 1)), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported")), SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "check"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._ownedSaid(by: Replay.self, action: "replay")), 1, 1)))), 1)))), 1, 1)), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported")), 1))))), 1, 1))), 1))), 1))))))))))), 1, 1))), SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "check"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._ownedSaid(by: Replay.self, action: "replay")), 1, 1)))), 1)))), 1, 1)), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported")), 1))))), 1, 1))), 1))), 1))))))))), 1))))), 1))
+        case "evaluationFailed":
+            SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Explore.self, action: "evaluationFailed"), SwiftTLA._saidLargest(1, SwiftTLA._saidSum(1, SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "check"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "check"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._ownedSaid(by: Replay.self, action: "replay")), 1, 1)))), 1)))), 1, 1)), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported")), 1))))), 1, 1))), 1))), 1)))))))))), 1, 1)))), SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "check"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._ownedSaid(by: Replay.self, action: "replay")), 1, 1)))), 1)))), 1, 1)), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported")), 1))))), 1, 1))), 1))), 1)))))))))), 1, 1)), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported")), SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "check"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._ownedSaid(by: Replay.self, action: "replay")), 1, 1)))), 1)))), 1, 1)), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported")), 1))))), 1, 1))), 1))), 1))))))))))), 1, 1))), SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "check"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._ownedSaid(by: Replay.self, action: "replay")), 1, 1)))), 1)))), 1, 1)), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported")), 1))))), 1, 1))), 1))), 1))))))))), 1))))), SwiftTLA._saidSum(1, SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "check"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "check"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._ownedSaid(by: Replay.self, action: "replay")), 1, 1)))), 1)))), 1, 1)), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported")), 1))))), 1, 1))), 1))), 1)))))))))), 1, 1)))), SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "check"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._ownedSaid(by: Replay.self, action: "replay")), 1, 1)))), 1)))), 1, 1)), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported")), 1))))), 1, 1))), 1))), 1)))))))))), 1, 1)), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported")), SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "check"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._ownedSaid(by: Replay.self, action: "replay")), 1, 1)))), 1)))), 1, 1)), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported")), 1))))), 1, 1))), 1))), 1))))))))))), 1, 1))), SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "check"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._ownedSaid(by: Replay.self, action: "replay")), 1, 1)))), 1)))), 1, 1)), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported")), 1))))), 1, 1))), 1))), 1))))))))), 1))))), 1))
+        case "checkedStop":
+            SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Explore.self, action: "checkedStop"), SwiftTLA._saidLargest(1, SwiftTLA._saidSum(1, SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "check"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "check"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._ownedSaid(by: Replay.self, action: "replay")), 1, 1)))), 1)))), 1, 1)), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported")), 1))))), 1, 1))), 1))), 1)))))))))), 1, 1)))), SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "check"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._ownedSaid(by: Replay.self, action: "replay")), 1, 1)))), 1)))), 1, 1)), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported")), 1))))), 1, 1))), 1))), 1)))))))))), 1, 1)), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported")), SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "check"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._ownedSaid(by: Replay.self, action: "replay")), 1, 1)))), 1)))), 1, 1)), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported")), 1))))), 1, 1))), 1))), 1))))))))))), 1, 1))), SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "check"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._ownedSaid(by: Replay.self, action: "replay")), 1, 1)))), 1)))), 1, 1)), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported")), 1))))), 1, 1))), 1))), 1))))))))), 1))))), SwiftTLA._saidSum(1, SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "check"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "check"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._ownedSaid(by: Replay.self, action: "replay")), 1, 1)))), 1)))), 1, 1)), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported")), 1))))), 1, 1))), 1))), 1)))))))))), 1, 1)))), SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "check"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._ownedSaid(by: Replay.self, action: "replay")), 1, 1)))), 1)))), 1, 1)), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported")), 1))))), 1, 1))), 1))), 1)))))))))), 1, 1)), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported")), SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "check"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._ownedSaid(by: Replay.self, action: "replay")), 1, 1)))), 1)))), 1, 1)), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported")), 1))))), 1, 1))), 1))), 1))))))))))), 1, 1))), SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "check"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._ownedSaid(by: Replay.self, action: "replay")), 1, 1)))), 1)))), 1, 1)), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported")), 1))))), 1, 1))), 1))), 1))))))))), 1))))), 1))
         case "initialsDone":
             SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Explore.self, action: "initialsDone"), SwiftTLA._saidLargest(1, SwiftTLA._saidSum(1, SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "check"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "check"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._ownedSaid(by: Replay.self, action: "replay")), 1, 1)))), 1)))), 1, 1)), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported")), 1))))), 1, 1))), 1))), 1)))))))))), 1, 1)))), SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "check"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._ownedSaid(by: Replay.self, action: "replay")), 1, 1)))), 1)))), 1, 1)), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported")), 1))))), 1, 1))), 1))), 1)))))))))), 1, 1)), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported")), SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "check"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._ownedSaid(by: Replay.self, action: "replay")), 1, 1)))), 1)))), 1, 1)), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported")), 1))))), 1, 1))), 1))), 1))))))))))), 1, 1))), SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "check"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._ownedSaid(by: Replay.self, action: "replay")), 1, 1)))), 1)))), 1, 1)), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported")), 1))))), 1, 1))), 1))), 1))))))))), 1))))), SwiftTLA._saidSum(1, SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "check"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "check"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._ownedSaid(by: Replay.self, action: "replay")), 1, 1)))), 1)))), 1, 1)), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported")), 1))))), 1, 1))), 1))), 1)))))))))), 1, 1)))), SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "check"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._ownedSaid(by: Replay.self, action: "replay")), 1, 1)))), 1)))), 1, 1)), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported")), 1))))), 1, 1))), 1))), 1)))))))))), 1, 1)), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported")), SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "check"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._ownedSaid(by: Replay.self, action: "replay")), 1, 1)))), 1)))), 1, 1)), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported")), 1))))), 1, 1))), 1))), 1))))))))))), 1, 1))), SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "check"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._ownedSaid(by: Replay.self, action: "replay")), 1, 1)))), 1)))), 1, 1)), SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: PathSearch.self, action: "find"), SwiftTLA._saidLargest(SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported"), SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(1, SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: Replay.self, action: "replay"), SwiftTLA._saidTimes(SwiftTLA._unboundedSaid, SwiftTLA._saidLargest(1, SwiftTLA._saidLargest(SwiftTLA._saidSum(1, SwiftTLA._ownedSaid(by: TemporalCheck.self, action: "reported")), 1))))), 1, 1))), 1))), 1))))))))), 1))))), 1))
         case "expanded":
@@ -4627,43 +5093,49 @@ struct Checker {
 
     @_documentation(visibility: internal)
     public mutating func _apply(_ _input: _Input) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            if case .`_input_start`(let _own) = _input, !OwnMachine._admits(_own, on: self), !SwiftTLA._BeyondCheckedSizes.admitted {
+            if case .`_input_start`(let _own) = _input, !OwnMachine._admits(_own, on: self) {
                 return false
             }
-            if case .`_input_arrive`(let _own) = _input, !OwnMachine._admits(_own, on: self), !SwiftTLA._BeyondCheckedSizes.admitted {
+            if case .`_input_arrive`(let _own) = _input, !OwnMachine._admits(_own, on: self) {
                 return false
             }
-            if case .`_input_constraint`(let _own) = _input, !OwnMachine._admits(_own, on: self), !SwiftTLA._BeyondCheckedSizes.admitted {
+            if case .`_input_constraint`(let _own) = _input, !OwnMachine._admits(_own, on: self) {
                 return false
             }
-            if case .`_input_identity`(let _own) = _input, !OwnMachine._admits(_own, on: self), !SwiftTLA._BeyondCheckedSizes.admitted {
+            if case .`_input_identity`(let _own) = _input, !OwnMachine._admits(_own, on: self) {
                 return false
             }
-            if case .`_input_probed`(let _own) = _input, !OwnMachine._admits(_own, on: self), !SwiftTLA._BeyondCheckedSizes.admitted {
+            if case .`_input_probed`(let _own) = _input, !OwnMachine._admits(_own, on: self) {
                 return false
             }
-            if case .`_input_observedGoals`(let _own) = _input, !OwnMachine._admits(_own, on: self), !SwiftTLA._BeyondCheckedSizes.admitted {
+            if case .`_input_observedGoals`(let _own) = _input, !OwnMachine._admits(_own, on: self) {
                 return false
             }
-            if case .`_input_safety`(let _own) = _input, !OwnMachine._admits(_own, on: self), !SwiftTLA._BeyondCheckedSizes.admitted {
+            if case .`_input_safety`(let _own) = _input, !OwnMachine._admits(_own, on: self) {
                 return false
             }
-            if case .`_input_initialsDone`(let _own) = _input, !OwnMachine._admits(_own, on: self), !SwiftTLA._BeyondCheckedSizes.admitted {
+            if case .`_input_evaluationFailed`(let _own) = _input, !OwnMachine._admits(_own, on: self) {
                 return false
             }
-            if case .`_input_expanded`(let _own) = _input, !OwnMachine._admits(_own, on: self), !SwiftTLA._BeyondCheckedSizes.admitted {
+            if case .`_input_checkedStop`(let _own) = _input, !OwnMachine._admits(_own, on: self) {
                 return false
             }
-            if case .`_input_stepped`(let _own) = _input, !OwnMachine._admits(_own, on: self), !SwiftTLA._BeyondCheckedSizes.admitted {
+            if case .`_input_initialsDone`(let _own) = _input, !OwnMachine._admits(_own, on: self) {
                 return false
             }
-            if case .`_input_promised`(let _own) = _input, !OwnMachine._admits(_own, on: self), !SwiftTLA._BeyondCheckedSizes.admitted {
+            if case .`_input_expanded`(let _own) = _input, !OwnMachine._admits(_own, on: self) {
                 return false
             }
-            if case .`_input_searchLoops`(let _own) = _input, !OwnMachine._admits(_own, on: self), !SwiftTLA._BeyondCheckedSizes.admitted {
+            if case .`_input_stepped`(let _own) = _input, !OwnMachine._admits(_own, on: self) {
                 return false
             }
-            if case .`_input_answered`(let _own) = _input, !OwnMachine._admits(_own, on: self), !SwiftTLA._BeyondCheckedSizes.admitted {
+            if case .`_input_promised`(let _own) = _input, !OwnMachine._admits(_own, on: self) {
+                return false
+            }
+            if case .`_input_searchLoops`(let _own) = _input, !OwnMachine._admits(_own, on: self) {
+                return false
+            }
+            if case .`_input_answered`(let _own) = _input, !OwnMachine._admits(_own, on: self) {
                 return false
             }
         // An `if case` for each input that runs in place, so that one for every input leaves no dead `default`.
@@ -4705,6 +5177,18 @@ struct Checker {
                 return true
             }
             if case .`_input_safety`(let _own) = _input {
+                try SwiftTLA._pickInPlace({
+                        try _SwiftTLASystem.perform(_own, on: &self)
+                    })
+                return true
+            }
+            if case .`_input_evaluationFailed`(let _own) = _input {
+                try SwiftTLA._pickInPlace({
+                        try _SwiftTLASystem.perform(_own, on: &self)
+                    })
+                return true
+            }
+            if case .`_input_checkedStop`(let _own) = _input {
                 try SwiftTLA._pickInPlace({
                         try _SwiftTLASystem.perform(_own, on: &self)
                     })
@@ -4837,6 +5321,12 @@ struct Checker {
         if case .`safety` = _own {
             _visit(Self._linkedInput(.`_input_safety`(_own)))
         }
+        if case .`evaluationFailed` = _own {
+            _visit(Self._linkedInput(.`_input_evaluationFailed`(_own)))
+        }
+        if case .`checkedStop` = _own {
+            _visit(Self._linkedInput(.`_input_checkedStop`(_own)))
+        }
         if case .`initialsDone` = _own {
             _visit(Self._linkedInput(.`_input_initialsDone`(_own)))
         }
@@ -4904,6 +5394,16 @@ struct Checker {
     }
 
     @_documentation(visibility: internal)
+    public static var _swiftTLAMostOutputs_evaluationFailed: SwiftTLA.TLAValue.IntegerLiteralType {
+        SwiftTLA.LinkSlots.uncountable
+    }
+
+    @_documentation(visibility: internal)
+    public static var _swiftTLAMostOutputs_checkedStop: SwiftTLA.TLAValue.IntegerLiteralType {
+        SwiftTLA.LinkSlots.uncountable
+    }
+
+    @_documentation(visibility: internal)
     public static var _swiftTLAMostOutputs_initialsDone: SwiftTLA.TLAValue.IntegerLiteralType {
         SwiftTLA.LinkSlots.uncountable
     }
@@ -4933,13 +5433,16 @@ struct Checker {
         SwiftTLA.LinkSlots.uncountable
     }
 
-    init(budget: Int, goals: Int, invariants: Int, usesView: Bool, frozenFields: Int, shorterStops: Bool, temporalClaims: Int, explore: Explore, paths: PathSearch, replay: Replay, temporal: TemporalCheck, temporalBroken: SwiftTLA.TLAValue.IntegerLiteralType, graph: StateGraph, findings: Findings, searchedAll: SwiftTLA.TLAValue.BooleanLiteralType, tracing: [Int], leadTrace: Trace, temporalTrace: Trace, temporalBrokeAny: SwiftTLA.TLAValue.BooleanLiteralType, temporalOpen: SwiftTLA.TLAValue.BooleanLiteralType, temporalVacuous: SwiftTLA.TLAValue.BooleanLiteralType) {
+    init(budget: Int, goals: Int, invariants: Int, usesView: Bool, frozenFields: Int, shorterStops: Bool, stopOnViolation: Bool, stopOnReachability: Bool, retainGraph: Bool, temporalClaims: Int, explore: Explore, paths: PathSearch, replay: Replay, temporal: TemporalCheck, temporalBroken: SwiftTLA.TLAValue.IntegerLiteralType, graph: StateGraph, findings: Findings, searchedAll: SwiftTLA.TLAValue.BooleanLiteralType, tracing: [Int], leadTrace: Trace, temporalTrace: Trace, temporalBrokeAny: SwiftTLA.TLAValue.BooleanLiteralType, temporalOpen: SwiftTLA.TLAValue.BooleanLiteralType, temporalVacuous: SwiftTLA.TLAValue.BooleanLiteralType) {
         self.budget = budget
         self.goals = goals
         self.invariants = invariants
         self.usesView = usesView
         self.frozenFields = frozenFields
         self.shorterStops = shorterStops
+        self.stopOnViolation = stopOnViolation
+        self.stopOnReachability = stopOnReachability
+        self.retainGraph = retainGraph
         self.temporalClaims = temporalClaims
         self._explore = explore
         self._paths = paths
@@ -5019,6 +5522,22 @@ struct Checker {
 
     private func _swiftTLADomain_safety_0(contains _swiftTLAValue: InvariantSet) -> SwiftTLA.TLAValue.BooleanLiteralType {
         ([InvariantSet(members: [false]), InvariantSet(members: [true])]).contains(_swiftTLAValue)
+    }
+
+    private func _swiftTLADomain_evaluationFailed_0() -> [Bool] {
+        SwiftTLA._authoredDomain([false, true])
+    }
+
+    private func _swiftTLADomain_evaluationFailed_0(contains _swiftTLAValue: Bool) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        ([false, true]).contains(_swiftTLAValue)
+    }
+
+    private func _swiftTLADomain_checkedStop_0() -> [Bool] {
+        SwiftTLA._authoredDomain([false, true])
+    }
+
+    private func _swiftTLADomain_checkedStop_0(contains _swiftTLAValue: Bool) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        ([false, true]).contains(_swiftTLAValue)
     }
 
     private func _swiftTLADomain_expanded_0() -> [Bool] {
@@ -5101,7 +5620,7 @@ struct Checker {
         #else
         let _build = "release"
         #endif
-        return ("e50bde869d1dfe661cd23453e0ecdea5d8e20e371a07e1908000770ed499e070", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalCheck.self])
+        return ("a1b8dc49fb514ca51be3d70c34faec54fa55d6359d65ef8605d8821437984148", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self, TemporalCheck.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -5109,9 +5628,9 @@ struct Checker {
     static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
         SwiftTLA.OwnedOutputGraph(
             model: "Checker",
-            outputs: ["admitted", "checkConstraint", "checkerBug", "confirm", "expand", "fairness", "finding", "findings", "found", "initialStates", "invariants", "lookUpIdentity", "noInitialStates", "probeTemporal", "reachability", "retained", "skipped", "stopped", "temporal", "temporalClaim", "temporalVerdict", "verdict"],
-            actions: ["start": .init(emits: [], calls: [.init(member: "explore", action: "start")]), "arrive": .init(emits: [], calls: [.init(member: "explore", action: "arrive")]), "constraint": .init(emits: [], calls: [.init(member: "explore", action: "constraint")]), "identity": .init(emits: [], calls: [.init(member: "explore", action: "identity")]), "probed": .init(emits: [], calls: [.init(member: "explore", action: "probed")]), "observedGoals": .init(emits: [], calls: [.init(member: "explore", action: "observedGoals")]), "safety": .init(emits: [], calls: [.init(member: "explore", action: "safety")]), "initialsDone": .init(emits: [], calls: [.init(member: "explore", action: "initialsDone")]), "expanded": .init(emits: [], calls: [.init(member: "explore", action: "expanded")]), "stepped": .init(emits: [], calls: [.init(member: "replay", action: "stepped")]), "promised": .init(emits: [], calls: [.init(member: "temporal", action: "promised")]), "searchLoops": .init(emits: [], calls: [.init(member: "temporal", action: "search")]), "answered": .init(emits: [], calls: [.init(member: "temporal", action: "answered")])],
-            handlers: [.init(member: "explore", method: "explored", arms: [.init(cases: ["initialStates"], reach: .init(emits: ["initialStates"], calls: []), file: "SwiftTLA/Checker.swift", line: 137), .init(cases: ["expand"], reach: .init(emits: ["expand"], calls: []), file: "SwiftTLA/Checker.swift", line: 138), .init(cases: ["checkConstraint"], reach: .init(emits: ["checkConstraint"], calls: []), file: "SwiftTLA/Checker.swift", line: 139), .init(cases: ["lookUpIdentity"], reach: .init(emits: ["lookUpIdentity"], calls: []), file: "SwiftTLA/Checker.swift", line: 140), .init(cases: ["probeTemporal"], reach: .init(emits: ["probeTemporal"], calls: []), file: "SwiftTLA/Checker.swift", line: 141), .init(cases: ["reachability"], reach: .init(emits: ["reachability"], calls: []), file: "SwiftTLA/Checker.swift", line: 142), .init(cases: ["invariants"], reach: .init(emits: ["invariants"], calls: []), file: "SwiftTLA/Checker.swift", line: 143), .init(cases: ["temporal"], reach: .init(emits: ["temporal"], calls: []), file: "SwiftTLA/Checker.swift", line: 144), .init(cases: ["admitted"], reach: .init(emits: ["admitted"], calls: []), file: "SwiftTLA/Checker.swift", line: 145), .init(cases: ["retained"], reach: .init(emits: ["retained"], calls: []), file: "SwiftTLA/Checker.swift", line: 146), .init(cases: ["skipped"], reach: .init(emits: ["skipped"], calls: []), file: "SwiftTLA/Checker.swift", line: 147), .init(cases: ["found"], reach: .init(emits: ["found"], calls: []), file: "SwiftTLA/Checker.swift", line: 148), .init(cases: ["explored"], reach: .init(emits: ["findings", "verdict"], calls: [.init(member: "paths", action: "find"), .init(member: "temporal", action: "check")]), file: "SwiftTLA/Checker.swift", line: 149), .init(cases: ["stateLimit"], reach: .init(emits: ["findings", "verdict"], calls: [.init(member: "paths", action: "find"), .init(member: "temporal", action: "check")]), file: "SwiftTLA/Checker.swift", line: 150), .init(cases: ["noInitialStates"], reach: .init(emits: ["noInitialStates"], calls: []), file: "SwiftTLA/Checker.swift", line: 151)]), .init(member: "paths", method: "found", arms: [.init(cases: ["path"], reach: .init(emits: [], calls: [.init(member: "replay", action: "replay")]), file: "SwiftTLA/Checker.swift", line: 228), .init(cases: ["unreachable"], reach: .init(emits: ["checkerBug"], calls: []), file: "SwiftTLA/Checker.swift", line: 229)]), .init(member: "replay", method: "replayed", arms: [.init(cases: ["confirm"], reach: .init(emits: ["confirm"], calls: []), file: "SwiftTLA/Checker.swift", line: 236), .init(cases: ["diverged"], reach: .init(emits: ["checkerBug"], calls: []), file: "SwiftTLA/Checker.swift", line: 237), .init(cases: ["confirmed"], reach: .init(emits: ["finding", "stopped", "temporalVerdict", "verdict"], calls: [.init(member: "paths", action: "find"), .init(member: "temporal", action: "check"), .init(member: "temporal", action: "reported")]), file: "SwiftTLA/Checker.swift", line: 238)]), .init(member: "temporal", method: "judged", arms: [.init(cases: ["fairness"], reach: .init(emits: ["fairness"], calls: []), file: "SwiftTLA/Checker.swift", line: 253), .init(cases: ["claim"], reach: .init(emits: ["temporalClaim"], calls: []), file: "SwiftTLA/Checker.swift", line: 254), .init(cases: ["verdict"], reach: .init(emits: ["temporalVerdict"], calls: [.init(member: "replay", action: "replay")]), file: "SwiftTLA/Checker.swift", line: 255), .init(cases: ["contradiction"], reach: .init(emits: ["checkerBug"], calls: []), file: "SwiftTLA/Checker.swift", line: 263), .init(cases: ["done"], reach: .init(emits: ["verdict"], calls: []), file: "SwiftTLA/Checker.swift", line: 264)])],
+            outputs: ["admitted", "checkConstraint", "checkerBug", "confirm", "expand", "fairness", "finding", "findings", "finished", "found", "initialStates", "invariants", "lookUpIdentity", "noInitialStates", "probeStop", "probeTemporal", "reachability", "retained", "skipped", "stopped", "temporal", "temporalClaim", "temporalVerdict", "verdict"],
+            actions: ["start": .init(emits: [], calls: [.init(member: "explore", action: "start")]), "arrive": .init(emits: [], calls: [.init(member: "explore", action: "arrive")]), "constraint": .init(emits: [], calls: [.init(member: "explore", action: "constraint")]), "identity": .init(emits: [], calls: [.init(member: "explore", action: "identity")]), "probed": .init(emits: [], calls: [.init(member: "explore", action: "probed")]), "observedGoals": .init(emits: [], calls: [.init(member: "explore", action: "observedGoals")]), "safety": .init(emits: [], calls: [.init(member: "explore", action: "safety")]), "evaluationFailed": .init(emits: [], calls: [.init(member: "explore", action: "evaluationFailed")]), "checkedStop": .init(emits: [], calls: [.init(member: "explore", action: "checkedStop")]), "initialsDone": .init(emits: [], calls: [.init(member: "explore", action: "initialsDone")]), "expanded": .init(emits: [], calls: [.init(member: "explore", action: "expanded")]), "stepped": .init(emits: [], calls: [.init(member: "replay", action: "stepped")]), "promised": .init(emits: [], calls: [.init(member: "temporal", action: "promised")]), "searchLoops": .init(emits: [], calls: [.init(member: "temporal", action: "search")]), "answered": .init(emits: [], calls: [.init(member: "temporal", action: "answered")])],
+            handlers: [.init(member: "explore", method: "explored", arms: [.init(cases: ["initialStates"], reach: .init(emits: ["initialStates"], calls: []), file: "SwiftTLA/Checker.swift", line: 161), .init(cases: ["expand"], reach: .init(emits: ["expand"], calls: []), file: "SwiftTLA/Checker.swift", line: 162), .init(cases: ["probeStop"], reach: .init(emits: ["probeStop"], calls: []), file: "SwiftTLA/Checker.swift", line: 163), .init(cases: ["finished"], reach: .init(emits: ["finished"], calls: []), file: "SwiftTLA/Checker.swift", line: 164), .init(cases: ["checkConstraint"], reach: .init(emits: ["checkConstraint"], calls: []), file: "SwiftTLA/Checker.swift", line: 165), .init(cases: ["lookUpIdentity"], reach: .init(emits: ["lookUpIdentity"], calls: []), file: "SwiftTLA/Checker.swift", line: 166), .init(cases: ["probeTemporal"], reach: .init(emits: ["probeTemporal"], calls: []), file: "SwiftTLA/Checker.swift", line: 167), .init(cases: ["reachability"], reach: .init(emits: ["reachability"], calls: []), file: "SwiftTLA/Checker.swift", line: 168), .init(cases: ["invariants"], reach: .init(emits: ["invariants"], calls: []), file: "SwiftTLA/Checker.swift", line: 169), .init(cases: ["temporal"], reach: .init(emits: ["temporal"], calls: []), file: "SwiftTLA/Checker.swift", line: 170), .init(cases: ["admitted"], reach: .init(emits: ["admitted"], calls: []), file: "SwiftTLA/Checker.swift", line: 171), .init(cases: ["retained"], reach: .init(emits: ["retained"], calls: []), file: "SwiftTLA/Checker.swift", line: 172), .init(cases: ["skipped"], reach: .init(emits: ["skipped"], calls: []), file: "SwiftTLA/Checker.swift", line: 173), .init(cases: ["found"], reach: .init(emits: ["found"], calls: []), file: "SwiftTLA/Checker.swift", line: 174), .init(cases: ["explored"], reach: .init(emits: ["findings", "verdict"], calls: [.init(member: "paths", action: "find"), .init(member: "temporal", action: "check")]), file: "SwiftTLA/Checker.swift", line: 175), .init(cases: ["stateLimit"], reach: .init(emits: ["findings", "verdict"], calls: [.init(member: "paths", action: "find"), .init(member: "temporal", action: "check")]), file: "SwiftTLA/Checker.swift", line: 176), .init(cases: ["noInitialStates"], reach: .init(emits: ["noInitialStates"], calls: []), file: "SwiftTLA/Checker.swift", line: 177)]), .init(member: "paths", method: "found", arms: [.init(cases: ["path"], reach: .init(emits: [], calls: [.init(member: "replay", action: "replay")]), file: "SwiftTLA/Checker.swift", line: 254), .init(cases: ["unreachable"], reach: .init(emits: ["checkerBug"], calls: []), file: "SwiftTLA/Checker.swift", line: 255)]), .init(member: "replay", method: "replayed", arms: [.init(cases: ["confirm"], reach: .init(emits: ["confirm"], calls: []), file: "SwiftTLA/Checker.swift", line: 262), .init(cases: ["diverged"], reach: .init(emits: ["checkerBug"], calls: []), file: "SwiftTLA/Checker.swift", line: 263), .init(cases: ["confirmed"], reach: .init(emits: ["finding", "stopped", "temporalVerdict", "verdict"], calls: [.init(member: "paths", action: "find"), .init(member: "temporal", action: "check"), .init(member: "temporal", action: "reported")]), file: "SwiftTLA/Checker.swift", line: 264)]), .init(member: "temporal", method: "judged", arms: [.init(cases: ["fairness"], reach: .init(emits: ["fairness"], calls: []), file: "SwiftTLA/Checker.swift", line: 279), .init(cases: ["claim"], reach: .init(emits: ["temporalClaim"], calls: []), file: "SwiftTLA/Checker.swift", line: 280), .init(cases: ["verdict"], reach: .init(emits: ["temporalVerdict"], calls: [.init(member: "replay", action: "replay")]), file: "SwiftTLA/Checker.swift", line: 281), .init(cases: ["contradiction"], reach: .init(emits: ["checkerBug"], calls: []), file: "SwiftTLA/Checker.swift", line: 289), .init(cases: ["done"], reach: .init(emits: ["verdict"], calls: []), file: "SwiftTLA/Checker.swift", line: 290)])],
             members: ["explore": {
                         Explore._swiftTLAOutputGraph
                     }, "paths": {
@@ -5126,18 +5645,18 @@ struct Checker {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("Checker.swift:Checker:9d35f33dd6032d30")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("Checker.swift:Checker:1d655b172e56e04d")
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
         let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
-        return records["Checker.swift:Checker:9d35f33dd6032d30"]
+        return records["Checker.swift:Checker:1d655b172e56e04d"]
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
-        ("Checker", "9d35f33dd6032d30")
+        ("Checker", "1d655b172e56e04d")
     }
 }
 
@@ -5168,6 +5687,9 @@ extension Checker {
         self.`usesView` = _swiftTLAConfiguration.`usesView`
         self.`frozenFields` = _swiftTLAConfiguration.`frozenFields`
         self.`shorterStops` = _swiftTLAConfiguration.`shorterStops`
+        self.`stopOnViolation` = _swiftTLAConfiguration.`stopOnViolation`
+        self.`stopOnReachability` = _swiftTLAConfiguration.`stopOnReachability`
+        self.`retainGraph` = _swiftTLAConfiguration.`retainGraph`
         self.`temporalClaims` = _swiftTLAConfiguration.`temporalClaims`
         self.`_explore` = _swiftTLAMember0
         self.`_paths` = _swiftTLAMember1
@@ -5194,8 +5716,11 @@ extension Checker {
         self.`usesView` = _swiftTLAConfiguration.`usesView`
         self.`frozenFields` = _swiftTLAConfiguration.`frozenFields`
         self.`shorterStops` = _swiftTLAConfiguration.`shorterStops`
+        self.`stopOnViolation` = _swiftTLAConfiguration.`stopOnViolation`
+        self.`stopOnReachability` = _swiftTLAConfiguration.`stopOnReachability`
+        self.`retainGraph` = _swiftTLAConfiguration.`retainGraph`
         self.`temporalClaims` = _swiftTLAConfiguration.`temporalClaims`
-        self.`_explore` = Explore(budget: _swiftTLAConfiguration.`budget`, goals: _swiftTLAConfiguration.`goals`, invariants: _swiftTLAConfiguration.`invariants`, usesView: _swiftTLAConfiguration.`usesView`, frozenFields: _swiftTLAConfiguration.`frozenFields`, shorterStops: _swiftTLAConfiguration.`shorterStops`)
+        self.`_explore` = Explore(budget: _swiftTLAConfiguration.`budget`, goals: _swiftTLAConfiguration.`goals`, invariants: _swiftTLAConfiguration.`invariants`, usesView: _swiftTLAConfiguration.`usesView`, frozenFields: _swiftTLAConfiguration.`frozenFields`, shorterStops: _swiftTLAConfiguration.`shorterStops`, stopOnViolation: _swiftTLAConfiguration.`stopOnViolation`, stopOnReachability: _swiftTLAConfiguration.`stopOnReachability`, retainGraph: _swiftTLAConfiguration.`retainGraph`)
         self.`_temporal` = TemporalCheck(projected: _swiftTLAConfiguration.`usesView`)
     }
 }

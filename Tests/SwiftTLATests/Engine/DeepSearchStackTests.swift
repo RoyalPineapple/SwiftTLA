@@ -24,6 +24,20 @@ struct DeepSearchStackTests {
         #expect(components == 1)
     }
 
+    @Test("The temporal checker splits a long chain into singleton groups on a worker stack")
+    func longChain() async throws {
+        let count = 20_000
+        let fair = try await onWorkerStack {
+            let transitions = Dictionary(uniqueKeysWithValues: (1..<count).map { source in
+                (source, [GraphEdge(source: source, action: 1, target: source + 1)])
+            })
+            let checker = LivenessChecker<Int, Int, Int>(states: Set(1...count), transitions: transitions,
+                fairness: [(1, false)], matches: { $0 == $1 }, actionOrder: { $0 < $1 }, stateOrder: { $0 < $1 })
+            return try checker.hasFairBehavior(initialStates: [1])
+        }
+        #expect(fair)
+    }
+
     /// The root leads into two arms of equal length that meet in one node, whose only edge goes back to the root.
     /// Choosing between the arms compares two walks that differ from their second node on.
     @Test("two equally long walks are compared without a frame for each node")

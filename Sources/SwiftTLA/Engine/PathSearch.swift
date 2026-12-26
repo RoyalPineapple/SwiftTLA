@@ -138,8 +138,12 @@ struct PathSearch {
     private(set) var from: [Int] = []
     private(set) var to: [Bool] = []
     private(set) var within: [Bool] = []
+    /// A loop may exclude some moves. Filtering while scanning preserves the original graph's move numbers.
+    private(set) var keeping: [Bool] = []
     /// The state each visited state was found from; zero for a start, minus one for a state not visited.
     private(set) var parent: [Int] = []
+    /// The one-based move that found each state, zero for starts and states still to visit.
+    private(set) var via: [Int] = []
     private(set) var queue: [Int] = []
     private(set) var started: Int = 0
     private(set) var head: Int = 0
@@ -152,11 +156,13 @@ struct PathSearch {
 
     /// Only the holder asks, so the graph is whatever the holder sends; PathSearch is checked inside its holder.
     /// It never refuses: the holder asks from its output methods, which may not refuse. A new question starts over.
-    mutating func find(graph: StateGraph, from: StateSet, to: StateSet, within: StateSet) {
+    mutating func find(graph: StateGraph, from: StateSet, to: StateSet, within: StateSet, keeping: [Bool]) {
         self.graph = graph
         self.from = (1..<graph.count + 1).filter { state in from.members[state - 1] }
         self.to = to.members
         self.within = within.members
+        self.keeping = keeping
+        via = Array(repeating: 0, count: graph.count)
         parent = Array(repeating: -1, count: graph.count)
         queue = []
         started = 0
@@ -220,7 +226,8 @@ struct PathSearch {
         }
         let next = graph.targets[edge]
         edge += 1
-        if within[next - 1] && parent[next - 1] == -1 {
+        if keeping[edge - 1] && within[next - 1] && parent[next - 1] == -1 {
+            via[next - 1] = edge
             parent[next - 1] = current
             queue.append(next)
             if to[next - 1] { found = next }
@@ -239,7 +246,7 @@ struct PathSearch {
         if found == 0 {
             outputs.unreachable()
         } else {
-            outputs.path(trace: Trace(path: path, loop: []))
+            outputs.path(trace: Trace(path: path, loop: [], edges: Array(path.dropFirst()).map { state in via[state - 1] }))
         }
         return false
     }
@@ -255,7 +262,9 @@ struct PathSearch {
         var from: [Int] = []
         var to: [Bool] = []
         var within: [Bool] = []
+        var keeping: [Bool] = []
         var parent: [Int] = []
+        var via: [Int] = []
         var queue: [Int] = []
         var started: Int = 0
         var head: Int = 0
@@ -277,13 +286,15 @@ struct PathSearch {
             return _all
         }
 
-        public init(phase: Phase = .idle, graph: StateGraph = StateGraph(count: 0, offsets: [0], targets: [], initial: []), from: [Int] = [], to: [Bool] = [], within: [Bool] = [], parent: [Int] = [], queue: [Int] = [], started: Int = 0, head: Int = 0, current: Int = 0, edge: Int = 0, found: Int = 0, walker: Int = 0, path: [Int] = []) {
+        public init(phase: Phase = .idle, graph: StateGraph = StateGraph(count: 0, offsets: [0], targets: [], initial: []), from: [Int] = [], to: [Bool] = [], within: [Bool] = [], keeping: [Bool] = [], parent: [Int] = [], via: [Int] = [], queue: [Int] = [], started: Int = 0, head: Int = 0, current: Int = 0, edge: Int = 0, found: Int = 0, walker: Int = 0, path: [Int] = []) {
             self.phase = phase
             self.graph = graph
             self.from = from
             self.to = to
             self.within = within
+            self.keeping = keeping
             self.parent = parent
+            self.via = via
             self.queue = queue
             self.started = started
             self.head = head
@@ -297,16 +308,16 @@ struct PathSearch {
         public typealias Effects = OutputRequests
 
         public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
-            [\State.phase: .init(swiftName: "phase", formalName: "phase"), \State.graph: .init(swiftName: "graph", formalName: "graph"), \State.from: .init(swiftName: "from", formalName: "from"), \State.to: .init(swiftName: "to", formalName: "to"), \State.within: .init(swiftName: "within", formalName: "within"), \State.parent: .init(swiftName: "parent", formalName: "parent"), \State.queue: .init(swiftName: "queue", formalName: "queue"), \State.started: .init(swiftName: "started", formalName: "started"), \State.head: .init(swiftName: "head", formalName: "head"), \State.current: .init(swiftName: "current", formalName: "current"), \State.edge: .init(swiftName: "edge", formalName: "edge"), \State.found: .init(swiftName: "found", formalName: "found"), \State.walker: .init(swiftName: "walker", formalName: "walker"), \State.path: .init(swiftName: "path", formalName: "path")]
+            [\State.phase: .init(swiftName: "phase", formalName: "phase"), \State.graph: .init(swiftName: "graph", formalName: "graph"), \State.from: .init(swiftName: "from", formalName: "from"), \State.to: .init(swiftName: "to", formalName: "to"), \State.within: .init(swiftName: "within", formalName: "within"), \State.keeping: .init(swiftName: "keeping", formalName: "keeping"), \State.parent: .init(swiftName: "parent", formalName: "parent"), \State.via: .init(swiftName: "via", formalName: "via"), \State.queue: .init(swiftName: "queue", formalName: "queue"), \State.started: .init(swiftName: "started", formalName: "started"), \State.head: .init(swiftName: "head", formalName: "head"), \State.current: .init(swiftName: "current", formalName: "current"), \State.edge: .init(swiftName: "edge", formalName: "edge"), \State.found: .init(swiftName: "found", formalName: "found"), \State.walker: .init(swiftName: "walker", formalName: "walker"), \State.path: .init(swiftName: "path", formalName: "path")]
         }
 
         public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
-            [\State.phase: "phase", \State.graph: "graph", \State.from: "from", \State.to: "to", \State.within: "within", \State.parent: "parent", \State.queue: "queue", \State.started: "started", \State.head: "head", \State.current: "current", \State.edge: "edge", \State.found: "found", \State.walker: "walker", \State.path: "path"]
+            [\State.phase: "phase", \State.graph: "graph", \State.from: "from", \State.to: "to", \State.within: "within", \State.keeping: "keeping", \State.parent: "parent", \State.via: "via", \State.queue: "queue", \State.started: "started", \State.head: "head", \State.current: "current", \State.edge: "edge", \State.found: "found", \State.walker: "walker", \State.path: "path"]
         }
     }
 
     enum Action: Hashable, Sendable {
-        case find(graph: StateGraph, from: StateSet, to: StateSet, within: StateSet)
+        case find(graph: StateGraph, from: StateSet, to: StateSet, within: StateSet, keeping: [Bool])
         case start
         case take
         case scan
@@ -428,13 +439,13 @@ struct PathSearch {
                         settings: [])], texts: ["Done", "find", "idle", "path", "scan", "searching", "start", "starting", "take", "unreachable", "write", "writing"])
         }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
-            [.pathFollowsMoves: .init(file: "PathSearch.swift", line: 130, column: 5, endLine: 132, endColumn: 6, fileID: "SwiftTLA/PathSearch.swift")]
+            [.pathFollowsMoves: .init(file: "PathSearch.swift", line: 137, column: 5, endLine: 139, endColumn: 6, fileID: "SwiftTLA/PathSearch.swift")]
         }
         public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
             "PathSearch"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "e1be9fb6ce1770249f115564265d845a7394370e30b919b5f490c316e614ab78"
+            "a612d21a8603d3582ecbba61146218f3313465024550acec8a036af2cf6fb95a"
         }
         public static func _starts(configuration: SwiftTLA.EmptyModelConfiguration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -447,7 +458,9 @@ struct PathSearch {
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "from")!, value: try PathSearch.Machine._nativeFormalValue1(state.from)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "to")!, value: try PathSearch.Machine._nativeFormalValue3(state.to)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "within")!, value: try PathSearch.Machine._nativeFormalValue3(state.within)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "keeping")!, value: try PathSearch.Machine._nativeFormalValue3(state.keeping)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "parent")!, value: try PathSearch.Machine._nativeFormalValue1(state.parent)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "via")!, value: try PathSearch.Machine._nativeFormalValue1(state.via)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "queue")!, value: try PathSearch.Machine._nativeFormalValue1(state.queue)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "started")!, value: SwiftTLA._nativeFormalInt(state.started)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "head")!, value: SwiftTLA._nativeFormalInt(state.head)),
@@ -481,7 +494,8 @@ struct PathSearch {
         }
         public func visitValidationOutcomes(checking context: inout CheckingContext<CheckingRegisters>,
                                             _ visit: (Action, Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType,
-                                            onEvaluationFailure: (Action, NativeMachineEvaluationError) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                                                onEvaluationFailure: (Action, NativeMachineEvaluationError) throws -> SwiftTLA.TLAValue.BooleanLiteralType)
+            throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             var run: CheckingContext<CheckingRegisters>? = context
             defer {
                 context = run!
@@ -499,8 +513,8 @@ struct PathSearch {
         }
         public struct Snapshot: Hashable, Sendable {
             public let state: State
-            let _value__swiftTLA_effects_14: [SwiftTLA.TransitionEffectObservation]
-            let _value_pc_15: _ControlLocation
+            let _value__swiftTLA_effects_16: [SwiftTLA.TransitionEffectObservation]
+            let _value_pc_17: _ControlLocation
             typealias _Carried = (identity: (), stored__swiftTLA_effects: [SwiftTLA.TransitionEffectObservation], stored_pc: SwiftTLA.TLAValue.StringLiteralType)
             var _swiftTLACarried: _Carried {
                 func label(_ value: _ControlLocation) -> SwiftTLA.TLAValue.StringLiteralType {
@@ -519,7 +533,7 @@ struct PathSearch {
                 return "find"
                 }
             }
-                return (identity: (), stored__swiftTLA_effects: _value__swiftTLA_effects_14, stored_pc: label(_value_pc_15))
+                return (identity: (), stored__swiftTLA_effects: _value__swiftTLA_effects_16, stored_pc: label(_value_pc_17))
             }
             public func satisfies(_ invariant: Invariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _value = try Machine._authoredModel(self)
@@ -560,7 +574,7 @@ struct PathSearch {
                 throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "position")
             }
             }
-            return Self(execution: Snapshot(state: state, _value__swiftTLA_effects_14: carried.stored__swiftTLA_effects, _value_pc_15: try location(carried.stored_pc)))
+            return Self(execution: Snapshot(state: state, _value__swiftTLA_effects_16: carried.stored__swiftTLA_effects, _value_pc_17: try location(carried.stored_pc)))
         }
         public func describeForReport(_ snapshot: Snapshot) -> SwiftTLA.TLAValue.StringLiteralType {
             snapshot.state._nativeReportFields
@@ -577,7 +591,7 @@ struct PathSearch {
         public var snapshot: Snapshot {
             _execution
         }
-        private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "phase")!, SwiftTLA._nativeFormalProjectionToken(validating: "graph")!, SwiftTLA._nativeFormalProjectionToken(validating: "from")!, SwiftTLA._nativeFormalProjectionToken(validating: "to")!, SwiftTLA._nativeFormalProjectionToken(validating: "within")!, SwiftTLA._nativeFormalProjectionToken(validating: "parent")!, SwiftTLA._nativeFormalProjectionToken(validating: "queue")!, SwiftTLA._nativeFormalProjectionToken(validating: "started")!, SwiftTLA._nativeFormalProjectionToken(validating: "head")!, SwiftTLA._nativeFormalProjectionToken(validating: "current")!, SwiftTLA._nativeFormalProjectionToken(validating: "edge")!, SwiftTLA._nativeFormalProjectionToken(validating: "found")!, SwiftTLA._nativeFormalProjectionToken(validating: "walker")!, SwiftTLA._nativeFormalProjectionToken(validating: "path")!, SwiftTLA._nativeFormalProjectionToken(validating: "requestedEffects")!, SwiftTLA._nativeFormalProjectionToken(validating: "pc")!]
+        private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "phase")!, SwiftTLA._nativeFormalProjectionToken(validating: "graph")!, SwiftTLA._nativeFormalProjectionToken(validating: "from")!, SwiftTLA._nativeFormalProjectionToken(validating: "to")!, SwiftTLA._nativeFormalProjectionToken(validating: "within")!, SwiftTLA._nativeFormalProjectionToken(validating: "keeping")!, SwiftTLA._nativeFormalProjectionToken(validating: "parent")!, SwiftTLA._nativeFormalProjectionToken(validating: "via")!, SwiftTLA._nativeFormalProjectionToken(validating: "queue")!, SwiftTLA._nativeFormalProjectionToken(validating: "started")!, SwiftTLA._nativeFormalProjectionToken(validating: "head")!, SwiftTLA._nativeFormalProjectionToken(validating: "current")!, SwiftTLA._nativeFormalProjectionToken(validating: "edge")!, SwiftTLA._nativeFormalProjectionToken(validating: "found")!, SwiftTLA._nativeFormalProjectionToken(validating: "walker")!, SwiftTLA._nativeFormalProjectionToken(validating: "path")!, SwiftTLA._nativeFormalProjectionToken(validating: "requestedEffects")!, SwiftTLA._nativeFormalProjectionToken(validating: "pc")!]
         public func formalProjection(of snapshot: Snapshot) throws -> SwiftTLA.TLAStateProjection {
             var sink = SwiftTLA._NativeProjectionCollector()
             _ = try _visitFormalProjection(of: snapshot, into: &sink)
@@ -585,58 +599,62 @@ struct PathSearch {
         }
         public func _visitFormalProjection<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
             of snapshot: Snapshot, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), snapshot.state.current, PathSearch.Machine._nativeFormalVisit4)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), snapshot.state.edge, PathSearch.Machine._nativeFormalVisit4)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), snapshot.state.found, PathSearch.Machine._nativeFormalVisit4)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), snapshot.state.current, PathSearch.Machine._nativeFormalVisit4)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), snapshot.state.edge, PathSearch.Machine._nativeFormalVisit4)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 13), snapshot.state.found, PathSearch.Machine._nativeFormalVisit4)
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), snapshot.state.from, PathSearch.Machine._nativeFormalVisit5)
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), snapshot.state.graph, PathSearch.Machine._nativeFormalVisit7)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), snapshot.state.head, PathSearch.Machine._nativeFormalVisit4)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), snapshot.state.parent, PathSearch.Machine._nativeFormalVisit5)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 13), snapshot.state.path, PathSearch.Machine._nativeFormalVisit5)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 15), snapshot._value_pc_15, PathSearch.Machine._nativeFormalVisit14)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), snapshot.state.phase, PathSearch.Machine._nativeFormalVisit19)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), snapshot.state.queue, PathSearch.Machine._nativeFormalVisit5)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 14), snapshot._value__swiftTLA_effects_14) {
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), snapshot.state.head, PathSearch.Machine._nativeFormalVisit4)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), snapshot.state.keeping, PathSearch.Machine._nativeFormalVisit9)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), snapshot.state.parent, PathSearch.Machine._nativeFormalVisit5)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 15), snapshot.state.path, PathSearch.Machine._nativeFormalVisit5)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 17), snapshot._value_pc_17, PathSearch.Machine._nativeFormalVisit16)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), snapshot.state.phase, PathSearch.Machine._nativeFormalVisit21)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), snapshot.state.queue, PathSearch.Machine._nativeFormalVisit5)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 16), snapshot._value__swiftTLA_effects_16) {
                 try $1.projected(.tuple(try $0.map {
                             try $0.formalValue
                         }))
             }
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), snapshot.state.started, PathSearch.Machine._nativeFormalVisit4)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), snapshot.state.to, PathSearch.Machine._nativeFormalVisit21)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), snapshot.state.walker, PathSearch.Machine._nativeFormalVisit4)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), snapshot.state.within, PathSearch.Machine._nativeFormalVisit21)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), snapshot.state.started, PathSearch.Machine._nativeFormalVisit4)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), snapshot.state.to, PathSearch.Machine._nativeFormalVisit9)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), snapshot.state.via, PathSearch.Machine._nativeFormalVisit5)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 14), snapshot.state.walker, PathSearch.Machine._nativeFormalVisit4)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), snapshot.state.within, PathSearch.Machine._nativeFormalVisit9)
             return true
         }
         @_documentation(visibility: internal)
         public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
             _ left: PathSearch, _ right: PathSearch, into visitor: inout Visitor) throws {
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), left.current, right.current, PathSearch.Machine._nativeFormalVisit4)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), left.edge, right.edge, PathSearch.Machine._nativeFormalVisit4)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), left.found, right.found, PathSearch.Machine._nativeFormalVisit4)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), left.current, right.current, PathSearch.Machine._nativeFormalVisit4)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), left.edge, right.edge, PathSearch.Machine._nativeFormalVisit4)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 13), left.found, right.found, PathSearch.Machine._nativeFormalVisit4)
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), left.from, right.from, PathSearch.Machine._nativeFormalVisit5)
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), left.graph, right.graph, PathSearch.Machine._nativeFormalVisit7)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), left.head, right.head, PathSearch.Machine._nativeFormalVisit4)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), left.parent, right.parent, PathSearch.Machine._nativeFormalVisit5)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 13), left.path, right.path, PathSearch.Machine._nativeFormalVisit5)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 15), Self._authoredLocation(left._swiftTLAPosition), Self._authoredLocation(right._swiftTLAPosition), PathSearch.Machine._nativeFormalVisit14)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.phase, right.phase, PathSearch.Machine._nativeFormalVisit19)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), left.queue, right.queue, PathSearch.Machine._nativeFormalVisit5)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 14), SwiftTLA._heldOutputs(left._swiftTLAOutputs), SwiftTLA._heldOutputs(right._swiftTLAOutputs), {
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), left.head, right.head, PathSearch.Machine._nativeFormalVisit4)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), left.keeping, right.keeping, PathSearch.Machine._nativeFormalVisit9)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), left.parent, right.parent, PathSearch.Machine._nativeFormalVisit5)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 15), left.path, right.path, PathSearch.Machine._nativeFormalVisit5)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 17), Self._authoredLocation(left._swiftTLAPosition), Self._authoredLocation(right._swiftTLAPosition), PathSearch.Machine._nativeFormalVisit16)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.phase, right.phase, PathSearch.Machine._nativeFormalVisit21)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), left.queue, right.queue, PathSearch.Machine._nativeFormalVisit5)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 16), SwiftTLA._heldOutputs(left._swiftTLAOutputs), SwiftTLA._heldOutputs(right._swiftTLAOutputs), {
                     try $1.projected(.tuple(try $0.map {
                                 try $0.formalValue
                             }))
                 })
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), left.started, right.started, PathSearch.Machine._nativeFormalVisit4)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), left.to, right.to, PathSearch.Machine._nativeFormalVisit21)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), left.walker, right.walker, PathSearch.Machine._nativeFormalVisit4)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), left.within, right.within, PathSearch.Machine._nativeFormalVisit21)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), left.started, right.started, PathSearch.Machine._nativeFormalVisit4)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), left.to, right.to, PathSearch.Machine._nativeFormalVisit9)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), left.via, right.via, PathSearch.Machine._nativeFormalVisit5)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 14), left.walker, right.walker, PathSearch.Machine._nativeFormalVisit4)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), left.within, right.within, PathSearch.Machine._nativeFormalVisit9)
         }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
-            ["find": .init(file: "PathSearch.swift", line: 40, column: 5, endLine: 55, endColumn: 6, fileID: "SwiftTLA/PathSearch.swift"),
-                "scan": .init(file: "PathSearch.swift", line: 99, column: 5, endLine: 111, endColumn: 6, fileID: "SwiftTLA/PathSearch.swift"),
-                "start": .init(file: "PathSearch.swift", line: 68, column: 5, endLine: 82, endColumn: 6, fileID: "SwiftTLA/PathSearch.swift"),
-                "take": .init(file: "PathSearch.swift", line: 85, column: 5, endLine: 95, endColumn: 6, fileID: "SwiftTLA/PathSearch.swift"),
-                "write": .init(file: "PathSearch.swift", line: 114, column: 5, endLine: 127, endColumn: 6, fileID: "SwiftTLA/PathSearch.swift")]
+            ["find": .init(file: "PathSearch.swift", line: 44, column: 5, endLine: 61, endColumn: 6, fileID: "SwiftTLA/PathSearch.swift"),
+                "scan": .init(file: "PathSearch.swift", line: 105, column: 5, endLine: 118, endColumn: 6, fileID: "SwiftTLA/PathSearch.swift"),
+                "start": .init(file: "PathSearch.swift", line: 74, column: 5, endLine: 88, endColumn: 6, fileID: "SwiftTLA/PathSearch.swift"),
+                "take": .init(file: "PathSearch.swift", line: 91, column: 5, endLine: 101, endColumn: 6, fileID: "SwiftTLA/PathSearch.swift"),
+                "write": .init(file: "PathSearch.swift", line: 121, column: 5, endLine: 134, endColumn: 6, fileID: "SwiftTLA/PathSearch.swift")]
         }
         private static func _initialStates(_selectedInitial: State? = nil) throws -> SwiftTLA.InitialEvaluationOutcomes<Snapshot> {
             var result: [Snapshot] = []
@@ -699,98 +717,116 @@ struct PathSearch {
                         try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try PathSearch.Machine._nativeFormalValue0(_value_phase_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try PathSearch.Machine._nativeFormalValue2(_value_graph_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try PathSearch.Machine._nativeFormalValue1(_value_from_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try PathSearch.Machine._nativeFormalValue3(_value_to_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: try PathSearch.Machine._nativeFormalValue3(_value_within_4))])
                     }
                     evaluatingInitializerOrdinal = 5
-                    let _value_parent_5: [SwiftTLA.TLAValue.IntegerLiteralType] = [SwiftTLA.TLAValue.IntegerLiteralType]()
+                    let _value_keeping_5: [SwiftTLA.TLAValue.BooleanLiteralType] = [SwiftTLA.TLAValue.BooleanLiteralType]()
                     evaluatingInitializerOrdinal = nil
-                    guard _selectedInitial == nil || _selectedInitial!.parent == _value_parent_5 else {
+                    guard _selectedInitial == nil || _selectedInitial!.keeping == _value_keeping_5 else {
                         return
                     }
-                    evaluatingInitialBindings = { [_value_phase_0, _value_graph_1, _value_from_2, _value_to_3, _value_within_4, _value_parent_5] in
-                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try PathSearch.Machine._nativeFormalValue0(_value_phase_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try PathSearch.Machine._nativeFormalValue2(_value_graph_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try PathSearch.Machine._nativeFormalValue1(_value_from_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try PathSearch.Machine._nativeFormalValue3(_value_to_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: try PathSearch.Machine._nativeFormalValue3(_value_within_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: try PathSearch.Machine._nativeFormalValue1(_value_parent_5))])
+                    evaluatingInitialBindings = { [_value_phase_0, _value_graph_1, _value_from_2, _value_to_3, _value_within_4, _value_keeping_5] in
+                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try PathSearch.Machine._nativeFormalValue0(_value_phase_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try PathSearch.Machine._nativeFormalValue2(_value_graph_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try PathSearch.Machine._nativeFormalValue1(_value_from_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try PathSearch.Machine._nativeFormalValue3(_value_to_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: try PathSearch.Machine._nativeFormalValue3(_value_within_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: try PathSearch.Machine._nativeFormalValue3(_value_keeping_5))])
                     }
                     evaluatingInitializerOrdinal = 6
-                    let _value_queue_6: [SwiftTLA.TLAValue.IntegerLiteralType] = [SwiftTLA.TLAValue.IntegerLiteralType]()
+                    let _value_parent_6: [SwiftTLA.TLAValue.IntegerLiteralType] = [SwiftTLA.TLAValue.IntegerLiteralType]()
                     evaluatingInitializerOrdinal = nil
-                    guard _selectedInitial == nil || _selectedInitial!.queue == _value_queue_6 else {
+                    guard _selectedInitial == nil || _selectedInitial!.parent == _value_parent_6 else {
                         return
                     }
-                    evaluatingInitialBindings = { [_value_phase_0, _value_graph_1, _value_from_2, _value_to_3, _value_within_4, _value_parent_5, _value_queue_6] in
-                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try PathSearch.Machine._nativeFormalValue0(_value_phase_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try PathSearch.Machine._nativeFormalValue2(_value_graph_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try PathSearch.Machine._nativeFormalValue1(_value_from_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try PathSearch.Machine._nativeFormalValue3(_value_to_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: try PathSearch.Machine._nativeFormalValue3(_value_within_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: try PathSearch.Machine._nativeFormalValue1(_value_parent_5)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: try PathSearch.Machine._nativeFormalValue1(_value_queue_6))])
+                    evaluatingInitialBindings = { [_value_phase_0, _value_graph_1, _value_from_2, _value_to_3, _value_within_4, _value_keeping_5, _value_parent_6] in
+                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try PathSearch.Machine._nativeFormalValue0(_value_phase_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try PathSearch.Machine._nativeFormalValue2(_value_graph_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try PathSearch.Machine._nativeFormalValue1(_value_from_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try PathSearch.Machine._nativeFormalValue3(_value_to_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: try PathSearch.Machine._nativeFormalValue3(_value_within_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: try PathSearch.Machine._nativeFormalValue3(_value_keeping_5)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: try PathSearch.Machine._nativeFormalValue1(_value_parent_6))])
                     }
                     evaluatingInitializerOrdinal = 7
-                    let _value_started_7: SwiftTLA.TLAValue.IntegerLiteralType = 0
+                    let _value_via_7: [SwiftTLA.TLAValue.IntegerLiteralType] = [SwiftTLA.TLAValue.IntegerLiteralType]()
                     evaluatingInitializerOrdinal = nil
-                    guard SwiftTLA._nativeIntInitialMatches(_selectedInitial?.started, _value_started_7) else {
+                    guard _selectedInitial == nil || _selectedInitial!.via == _value_via_7 else {
                         return
                     }
-                    evaluatingInitialBindings = { [_value_phase_0, _value_graph_1, _value_from_2, _value_to_3, _value_within_4, _value_parent_5, _value_queue_6, _value_started_7] in
-                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try PathSearch.Machine._nativeFormalValue0(_value_phase_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try PathSearch.Machine._nativeFormalValue2(_value_graph_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try PathSearch.Machine._nativeFormalValue1(_value_from_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try PathSearch.Machine._nativeFormalValue3(_value_to_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: try PathSearch.Machine._nativeFormalValue3(_value_within_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: try PathSearch.Machine._nativeFormalValue1(_value_parent_5)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: try PathSearch.Machine._nativeFormalValue1(_value_queue_6)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 7, value: SwiftTLA._nativeFormalInt(_value_started_7))])
+                    evaluatingInitialBindings = { [_value_phase_0, _value_graph_1, _value_from_2, _value_to_3, _value_within_4, _value_keeping_5, _value_parent_6, _value_via_7] in
+                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try PathSearch.Machine._nativeFormalValue0(_value_phase_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try PathSearch.Machine._nativeFormalValue2(_value_graph_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try PathSearch.Machine._nativeFormalValue1(_value_from_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try PathSearch.Machine._nativeFormalValue3(_value_to_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: try PathSearch.Machine._nativeFormalValue3(_value_within_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: try PathSearch.Machine._nativeFormalValue3(_value_keeping_5)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: try PathSearch.Machine._nativeFormalValue1(_value_parent_6)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 7, value: try PathSearch.Machine._nativeFormalValue1(_value_via_7))])
                     }
                     evaluatingInitializerOrdinal = 8
-                    let _value_head_8: SwiftTLA.TLAValue.IntegerLiteralType = 0
+                    let _value_queue_8: [SwiftTLA.TLAValue.IntegerLiteralType] = [SwiftTLA.TLAValue.IntegerLiteralType]()
                     evaluatingInitializerOrdinal = nil
-                    guard SwiftTLA._nativeIntInitialMatches(_selectedInitial?.head, _value_head_8) else {
+                    guard _selectedInitial == nil || _selectedInitial!.queue == _value_queue_8 else {
                         return
                     }
-                    evaluatingInitialBindings = { [_value_phase_0, _value_graph_1, _value_from_2, _value_to_3, _value_within_4, _value_parent_5, _value_queue_6, _value_started_7, _value_head_8] in
-                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try PathSearch.Machine._nativeFormalValue0(_value_phase_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try PathSearch.Machine._nativeFormalValue2(_value_graph_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try PathSearch.Machine._nativeFormalValue1(_value_from_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try PathSearch.Machine._nativeFormalValue3(_value_to_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: try PathSearch.Machine._nativeFormalValue3(_value_within_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: try PathSearch.Machine._nativeFormalValue1(_value_parent_5)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: try PathSearch.Machine._nativeFormalValue1(_value_queue_6)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 7, value: SwiftTLA._nativeFormalInt(_value_started_7)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 8, value: SwiftTLA._nativeFormalInt(_value_head_8))])
+                    evaluatingInitialBindings = { [_value_phase_0, _value_graph_1, _value_from_2, _value_to_3, _value_within_4, _value_keeping_5, _value_parent_6, _value_via_7, _value_queue_8] in
+                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try PathSearch.Machine._nativeFormalValue0(_value_phase_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try PathSearch.Machine._nativeFormalValue2(_value_graph_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try PathSearch.Machine._nativeFormalValue1(_value_from_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try PathSearch.Machine._nativeFormalValue3(_value_to_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: try PathSearch.Machine._nativeFormalValue3(_value_within_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: try PathSearch.Machine._nativeFormalValue3(_value_keeping_5)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: try PathSearch.Machine._nativeFormalValue1(_value_parent_6)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 7, value: try PathSearch.Machine._nativeFormalValue1(_value_via_7)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 8, value: try PathSearch.Machine._nativeFormalValue1(_value_queue_8))])
                     }
                     evaluatingInitializerOrdinal = 9
-                    let _value_current_9: SwiftTLA.TLAValue.IntegerLiteralType = 0
+                    let _value_started_9: SwiftTLA.TLAValue.IntegerLiteralType = 0
                     evaluatingInitializerOrdinal = nil
-                    guard SwiftTLA._nativeIntInitialMatches(_selectedInitial?.current, _value_current_9) else {
+                    guard SwiftTLA._nativeIntInitialMatches(_selectedInitial?.started, _value_started_9) else {
                         return
                     }
-                    evaluatingInitialBindings = { [_value_phase_0, _value_graph_1, _value_from_2, _value_to_3, _value_within_4, _value_parent_5, _value_queue_6, _value_started_7, _value_head_8, _value_current_9] in
-                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try PathSearch.Machine._nativeFormalValue0(_value_phase_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try PathSearch.Machine._nativeFormalValue2(_value_graph_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try PathSearch.Machine._nativeFormalValue1(_value_from_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try PathSearch.Machine._nativeFormalValue3(_value_to_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: try PathSearch.Machine._nativeFormalValue3(_value_within_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: try PathSearch.Machine._nativeFormalValue1(_value_parent_5)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: try PathSearch.Machine._nativeFormalValue1(_value_queue_6)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 7, value: SwiftTLA._nativeFormalInt(_value_started_7)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 8, value: SwiftTLA._nativeFormalInt(_value_head_8)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 9, value: SwiftTLA._nativeFormalInt(_value_current_9))])
+                    evaluatingInitialBindings = { [_value_phase_0, _value_graph_1, _value_from_2, _value_to_3, _value_within_4, _value_keeping_5, _value_parent_6, _value_via_7, _value_queue_8, _value_started_9] in
+                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try PathSearch.Machine._nativeFormalValue0(_value_phase_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try PathSearch.Machine._nativeFormalValue2(_value_graph_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try PathSearch.Machine._nativeFormalValue1(_value_from_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try PathSearch.Machine._nativeFormalValue3(_value_to_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: try PathSearch.Machine._nativeFormalValue3(_value_within_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: try PathSearch.Machine._nativeFormalValue3(_value_keeping_5)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: try PathSearch.Machine._nativeFormalValue1(_value_parent_6)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 7, value: try PathSearch.Machine._nativeFormalValue1(_value_via_7)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 8, value: try PathSearch.Machine._nativeFormalValue1(_value_queue_8)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 9, value: SwiftTLA._nativeFormalInt(_value_started_9))])
                     }
                     evaluatingInitializerOrdinal = 10
-                    let _value_edge_10: SwiftTLA.TLAValue.IntegerLiteralType = 0
+                    let _value_head_10: SwiftTLA.TLAValue.IntegerLiteralType = 0
                     evaluatingInitializerOrdinal = nil
-                    guard SwiftTLA._nativeIntInitialMatches(_selectedInitial?.edge, _value_edge_10) else {
+                    guard SwiftTLA._nativeIntInitialMatches(_selectedInitial?.head, _value_head_10) else {
                         return
                     }
-                    evaluatingInitialBindings = { [_value_phase_0, _value_graph_1, _value_from_2, _value_to_3, _value_within_4, _value_parent_5, _value_queue_6, _value_started_7, _value_head_8, _value_current_9, _value_edge_10] in
-                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try PathSearch.Machine._nativeFormalValue0(_value_phase_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try PathSearch.Machine._nativeFormalValue2(_value_graph_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try PathSearch.Machine._nativeFormalValue1(_value_from_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try PathSearch.Machine._nativeFormalValue3(_value_to_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: try PathSearch.Machine._nativeFormalValue3(_value_within_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: try PathSearch.Machine._nativeFormalValue1(_value_parent_5)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: try PathSearch.Machine._nativeFormalValue1(_value_queue_6)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 7, value: SwiftTLA._nativeFormalInt(_value_started_7)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 8, value: SwiftTLA._nativeFormalInt(_value_head_8)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 9, value: SwiftTLA._nativeFormalInt(_value_current_9)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 10, value: SwiftTLA._nativeFormalInt(_value_edge_10))])
+                    evaluatingInitialBindings = { [_value_phase_0, _value_graph_1, _value_from_2, _value_to_3, _value_within_4, _value_keeping_5, _value_parent_6, _value_via_7, _value_queue_8, _value_started_9, _value_head_10] in
+                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try PathSearch.Machine._nativeFormalValue0(_value_phase_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try PathSearch.Machine._nativeFormalValue2(_value_graph_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try PathSearch.Machine._nativeFormalValue1(_value_from_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try PathSearch.Machine._nativeFormalValue3(_value_to_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: try PathSearch.Machine._nativeFormalValue3(_value_within_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: try PathSearch.Machine._nativeFormalValue3(_value_keeping_5)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: try PathSearch.Machine._nativeFormalValue1(_value_parent_6)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 7, value: try PathSearch.Machine._nativeFormalValue1(_value_via_7)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 8, value: try PathSearch.Machine._nativeFormalValue1(_value_queue_8)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 9, value: SwiftTLA._nativeFormalInt(_value_started_9)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 10, value: SwiftTLA._nativeFormalInt(_value_head_10))])
                     }
                     evaluatingInitializerOrdinal = 11
-                    let _value_found_11: SwiftTLA.TLAValue.IntegerLiteralType = 0
+                    let _value_current_11: SwiftTLA.TLAValue.IntegerLiteralType = 0
                     evaluatingInitializerOrdinal = nil
-                    guard SwiftTLA._nativeIntInitialMatches(_selectedInitial?.found, _value_found_11) else {
+                    guard SwiftTLA._nativeIntInitialMatches(_selectedInitial?.current, _value_current_11) else {
                         return
                     }
-                    evaluatingInitialBindings = { [_value_phase_0, _value_graph_1, _value_from_2, _value_to_3, _value_within_4, _value_parent_5, _value_queue_6, _value_started_7, _value_head_8, _value_current_9, _value_edge_10, _value_found_11] in
-                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try PathSearch.Machine._nativeFormalValue0(_value_phase_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try PathSearch.Machine._nativeFormalValue2(_value_graph_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try PathSearch.Machine._nativeFormalValue1(_value_from_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try PathSearch.Machine._nativeFormalValue3(_value_to_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: try PathSearch.Machine._nativeFormalValue3(_value_within_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: try PathSearch.Machine._nativeFormalValue1(_value_parent_5)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: try PathSearch.Machine._nativeFormalValue1(_value_queue_6)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 7, value: SwiftTLA._nativeFormalInt(_value_started_7)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 8, value: SwiftTLA._nativeFormalInt(_value_head_8)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 9, value: SwiftTLA._nativeFormalInt(_value_current_9)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 10, value: SwiftTLA._nativeFormalInt(_value_edge_10)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 11, value: SwiftTLA._nativeFormalInt(_value_found_11))])
+                    evaluatingInitialBindings = { [_value_phase_0, _value_graph_1, _value_from_2, _value_to_3, _value_within_4, _value_keeping_5, _value_parent_6, _value_via_7, _value_queue_8, _value_started_9, _value_head_10, _value_current_11] in
+                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try PathSearch.Machine._nativeFormalValue0(_value_phase_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try PathSearch.Machine._nativeFormalValue2(_value_graph_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try PathSearch.Machine._nativeFormalValue1(_value_from_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try PathSearch.Machine._nativeFormalValue3(_value_to_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: try PathSearch.Machine._nativeFormalValue3(_value_within_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: try PathSearch.Machine._nativeFormalValue3(_value_keeping_5)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: try PathSearch.Machine._nativeFormalValue1(_value_parent_6)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 7, value: try PathSearch.Machine._nativeFormalValue1(_value_via_7)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 8, value: try PathSearch.Machine._nativeFormalValue1(_value_queue_8)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 9, value: SwiftTLA._nativeFormalInt(_value_started_9)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 10, value: SwiftTLA._nativeFormalInt(_value_head_10)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 11, value: SwiftTLA._nativeFormalInt(_value_current_11))])
                     }
                     evaluatingInitializerOrdinal = 12
-                    let _value_walker_12: SwiftTLA.TLAValue.IntegerLiteralType = 0
+                    let _value_edge_12: SwiftTLA.TLAValue.IntegerLiteralType = 0
                     evaluatingInitializerOrdinal = nil
-                    guard SwiftTLA._nativeIntInitialMatches(_selectedInitial?.walker, _value_walker_12) else {
+                    guard SwiftTLA._nativeIntInitialMatches(_selectedInitial?.edge, _value_edge_12) else {
                         return
                     }
-                    evaluatingInitialBindings = { [_value_phase_0, _value_graph_1, _value_from_2, _value_to_3, _value_within_4, _value_parent_5, _value_queue_6, _value_started_7, _value_head_8, _value_current_9, _value_edge_10, _value_found_11, _value_walker_12] in
-                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try PathSearch.Machine._nativeFormalValue0(_value_phase_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try PathSearch.Machine._nativeFormalValue2(_value_graph_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try PathSearch.Machine._nativeFormalValue1(_value_from_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try PathSearch.Machine._nativeFormalValue3(_value_to_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: try PathSearch.Machine._nativeFormalValue3(_value_within_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: try PathSearch.Machine._nativeFormalValue1(_value_parent_5)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: try PathSearch.Machine._nativeFormalValue1(_value_queue_6)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 7, value: SwiftTLA._nativeFormalInt(_value_started_7)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 8, value: SwiftTLA._nativeFormalInt(_value_head_8)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 9, value: SwiftTLA._nativeFormalInt(_value_current_9)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 10, value: SwiftTLA._nativeFormalInt(_value_edge_10)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 11, value: SwiftTLA._nativeFormalInt(_value_found_11)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 12, value: SwiftTLA._nativeFormalInt(_value_walker_12))])
+                    evaluatingInitialBindings = { [_value_phase_0, _value_graph_1, _value_from_2, _value_to_3, _value_within_4, _value_keeping_5, _value_parent_6, _value_via_7, _value_queue_8, _value_started_9, _value_head_10, _value_current_11, _value_edge_12] in
+                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try PathSearch.Machine._nativeFormalValue0(_value_phase_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try PathSearch.Machine._nativeFormalValue2(_value_graph_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try PathSearch.Machine._nativeFormalValue1(_value_from_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try PathSearch.Machine._nativeFormalValue3(_value_to_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: try PathSearch.Machine._nativeFormalValue3(_value_within_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: try PathSearch.Machine._nativeFormalValue3(_value_keeping_5)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: try PathSearch.Machine._nativeFormalValue1(_value_parent_6)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 7, value: try PathSearch.Machine._nativeFormalValue1(_value_via_7)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 8, value: try PathSearch.Machine._nativeFormalValue1(_value_queue_8)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 9, value: SwiftTLA._nativeFormalInt(_value_started_9)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 10, value: SwiftTLA._nativeFormalInt(_value_head_10)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 11, value: SwiftTLA._nativeFormalInt(_value_current_11)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 12, value: SwiftTLA._nativeFormalInt(_value_edge_12))])
                     }
                     evaluatingInitializerOrdinal = 13
-                    let _value_path_13: [SwiftTLA.TLAValue.IntegerLiteralType] = [SwiftTLA.TLAValue.IntegerLiteralType]()
+                    let _value_found_13: SwiftTLA.TLAValue.IntegerLiteralType = 0
                     evaluatingInitializerOrdinal = nil
-                    guard _selectedInitial == nil || _selectedInitial!.path == _value_path_13 else {
+                    guard SwiftTLA._nativeIntInitialMatches(_selectedInitial?.found, _value_found_13) else {
                         return
                     }
-                    evaluatingInitialBindings = { [_value_phase_0, _value_graph_1, _value_from_2, _value_to_3, _value_within_4, _value_parent_5, _value_queue_6, _value_started_7, _value_head_8, _value_current_9, _value_edge_10, _value_found_11, _value_walker_12, _value_path_13] in
-                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try PathSearch.Machine._nativeFormalValue0(_value_phase_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try PathSearch.Machine._nativeFormalValue2(_value_graph_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try PathSearch.Machine._nativeFormalValue1(_value_from_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try PathSearch.Machine._nativeFormalValue3(_value_to_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: try PathSearch.Machine._nativeFormalValue3(_value_within_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: try PathSearch.Machine._nativeFormalValue1(_value_parent_5)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: try PathSearch.Machine._nativeFormalValue1(_value_queue_6)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 7, value: SwiftTLA._nativeFormalInt(_value_started_7)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 8, value: SwiftTLA._nativeFormalInt(_value_head_8)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 9, value: SwiftTLA._nativeFormalInt(_value_current_9)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 10, value: SwiftTLA._nativeFormalInt(_value_edge_10)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 11, value: SwiftTLA._nativeFormalInt(_value_found_11)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 12, value: SwiftTLA._nativeFormalInt(_value_walker_12)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 13, value: try PathSearch.Machine._nativeFormalValue1(_value_path_13))])
+                    evaluatingInitialBindings = { [_value_phase_0, _value_graph_1, _value_from_2, _value_to_3, _value_within_4, _value_keeping_5, _value_parent_6, _value_via_7, _value_queue_8, _value_started_9, _value_head_10, _value_current_11, _value_edge_12, _value_found_13] in
+                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try PathSearch.Machine._nativeFormalValue0(_value_phase_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try PathSearch.Machine._nativeFormalValue2(_value_graph_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try PathSearch.Machine._nativeFormalValue1(_value_from_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try PathSearch.Machine._nativeFormalValue3(_value_to_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: try PathSearch.Machine._nativeFormalValue3(_value_within_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: try PathSearch.Machine._nativeFormalValue3(_value_keeping_5)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: try PathSearch.Machine._nativeFormalValue1(_value_parent_6)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 7, value: try PathSearch.Machine._nativeFormalValue1(_value_via_7)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 8, value: try PathSearch.Machine._nativeFormalValue1(_value_queue_8)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 9, value: SwiftTLA._nativeFormalInt(_value_started_9)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 10, value: SwiftTLA._nativeFormalInt(_value_head_10)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 11, value: SwiftTLA._nativeFormalInt(_value_current_11)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 12, value: SwiftTLA._nativeFormalInt(_value_edge_12)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 13, value: SwiftTLA._nativeFormalInt(_value_found_13))])
                     }
                     evaluatingInitializerOrdinal = 14
-                    let _value__swiftTLA_effects_14: [SwiftTLA.TransitionEffectObservation] = []
+                    let _value_walker_14: SwiftTLA.TLAValue.IntegerLiteralType = 0
                     evaluatingInitializerOrdinal = nil
-                    evaluatingInitialBindings = { [_value_phase_0, _value_graph_1, _value_from_2, _value_to_3, _value_within_4, _value_parent_5, _value_queue_6, _value_started_7, _value_head_8, _value_current_9, _value_edge_10, _value_found_11, _value_walker_12, _value_path_13, _value__swiftTLA_effects_14] in
-                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try PathSearch.Machine._nativeFormalValue0(_value_phase_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try PathSearch.Machine._nativeFormalValue2(_value_graph_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try PathSearch.Machine._nativeFormalValue1(_value_from_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try PathSearch.Machine._nativeFormalValue3(_value_to_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: try PathSearch.Machine._nativeFormalValue3(_value_within_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: try PathSearch.Machine._nativeFormalValue1(_value_parent_5)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: try PathSearch.Machine._nativeFormalValue1(_value_queue_6)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 7, value: SwiftTLA._nativeFormalInt(_value_started_7)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 8, value: SwiftTLA._nativeFormalInt(_value_head_8)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 9, value: SwiftTLA._nativeFormalInt(_value_current_9)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 10, value: SwiftTLA._nativeFormalInt(_value_edge_10)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 11, value: SwiftTLA._nativeFormalInt(_value_found_11)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 12, value: SwiftTLA._nativeFormalInt(_value_walker_12)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 13, value: try PathSearch.Machine._nativeFormalValue1(_value_path_13)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 14, value: SwiftTLA.TLAValue.tuple(try _value__swiftTLA_effects_14.map {
+                    guard SwiftTLA._nativeIntInitialMatches(_selectedInitial?.walker, _value_walker_14) else {
+                        return
+                    }
+                    evaluatingInitialBindings = { [_value_phase_0, _value_graph_1, _value_from_2, _value_to_3, _value_within_4, _value_keeping_5, _value_parent_6, _value_via_7, _value_queue_8, _value_started_9, _value_head_10, _value_current_11, _value_edge_12, _value_found_13, _value_walker_14] in
+                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try PathSearch.Machine._nativeFormalValue0(_value_phase_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try PathSearch.Machine._nativeFormalValue2(_value_graph_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try PathSearch.Machine._nativeFormalValue1(_value_from_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try PathSearch.Machine._nativeFormalValue3(_value_to_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: try PathSearch.Machine._nativeFormalValue3(_value_within_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: try PathSearch.Machine._nativeFormalValue3(_value_keeping_5)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: try PathSearch.Machine._nativeFormalValue1(_value_parent_6)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 7, value: try PathSearch.Machine._nativeFormalValue1(_value_via_7)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 8, value: try PathSearch.Machine._nativeFormalValue1(_value_queue_8)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 9, value: SwiftTLA._nativeFormalInt(_value_started_9)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 10, value: SwiftTLA._nativeFormalInt(_value_head_10)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 11, value: SwiftTLA._nativeFormalInt(_value_current_11)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 12, value: SwiftTLA._nativeFormalInt(_value_edge_12)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 13, value: SwiftTLA._nativeFormalInt(_value_found_13)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 14, value: SwiftTLA._nativeFormalInt(_value_walker_14))])
+                    }
+                    evaluatingInitializerOrdinal = 15
+                    let _value_path_15: [SwiftTLA.TLAValue.IntegerLiteralType] = [SwiftTLA.TLAValue.IntegerLiteralType]()
+                    evaluatingInitializerOrdinal = nil
+                    guard _selectedInitial == nil || _selectedInitial!.path == _value_path_15 else {
+                        return
+                    }
+                    evaluatingInitialBindings = { [_value_phase_0, _value_graph_1, _value_from_2, _value_to_3, _value_within_4, _value_keeping_5, _value_parent_6, _value_via_7, _value_queue_8, _value_started_9, _value_head_10, _value_current_11, _value_edge_12, _value_found_13, _value_walker_14, _value_path_15] in
+                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try PathSearch.Machine._nativeFormalValue0(_value_phase_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try PathSearch.Machine._nativeFormalValue2(_value_graph_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try PathSearch.Machine._nativeFormalValue1(_value_from_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try PathSearch.Machine._nativeFormalValue3(_value_to_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: try PathSearch.Machine._nativeFormalValue3(_value_within_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: try PathSearch.Machine._nativeFormalValue3(_value_keeping_5)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: try PathSearch.Machine._nativeFormalValue1(_value_parent_6)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 7, value: try PathSearch.Machine._nativeFormalValue1(_value_via_7)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 8, value: try PathSearch.Machine._nativeFormalValue1(_value_queue_8)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 9, value: SwiftTLA._nativeFormalInt(_value_started_9)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 10, value: SwiftTLA._nativeFormalInt(_value_head_10)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 11, value: SwiftTLA._nativeFormalInt(_value_current_11)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 12, value: SwiftTLA._nativeFormalInt(_value_edge_12)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 13, value: SwiftTLA._nativeFormalInt(_value_found_13)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 14, value: SwiftTLA._nativeFormalInt(_value_walker_14)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 15, value: try PathSearch.Machine._nativeFormalValue1(_value_path_15))])
+                    }
+                    evaluatingInitializerOrdinal = 16
+                    let _value__swiftTLA_effects_16: [SwiftTLA.TransitionEffectObservation] = []
+                    evaluatingInitializerOrdinal = nil
+                    evaluatingInitialBindings = { [_value_phase_0, _value_graph_1, _value_from_2, _value_to_3, _value_within_4, _value_keeping_5, _value_parent_6, _value_via_7, _value_queue_8, _value_started_9, _value_head_10, _value_current_11, _value_edge_12, _value_found_13, _value_walker_14, _value_path_15, _value__swiftTLA_effects_16] in
+                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try PathSearch.Machine._nativeFormalValue0(_value_phase_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try PathSearch.Machine._nativeFormalValue2(_value_graph_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try PathSearch.Machine._nativeFormalValue1(_value_from_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try PathSearch.Machine._nativeFormalValue3(_value_to_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: try PathSearch.Machine._nativeFormalValue3(_value_within_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: try PathSearch.Machine._nativeFormalValue3(_value_keeping_5)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: try PathSearch.Machine._nativeFormalValue1(_value_parent_6)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 7, value: try PathSearch.Machine._nativeFormalValue1(_value_via_7)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 8, value: try PathSearch.Machine._nativeFormalValue1(_value_queue_8)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 9, value: SwiftTLA._nativeFormalInt(_value_started_9)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 10, value: SwiftTLA._nativeFormalInt(_value_head_10)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 11, value: SwiftTLA._nativeFormalInt(_value_current_11)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 12, value: SwiftTLA._nativeFormalInt(_value_edge_12)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 13, value: SwiftTLA._nativeFormalInt(_value_found_13)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 14, value: SwiftTLA._nativeFormalInt(_value_walker_14)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 15, value: try PathSearch.Machine._nativeFormalValue1(_value_path_15)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 16, value: SwiftTLA.TLAValue.tuple(try _value__swiftTLA_effects_16.map {
                                             try $0.formalValue
                                         }))])
                     }
-                    evaluatingInitializerOrdinal = 15
-                    let _value_pc_15: _ControlLocation = _ControlLocation.location0
+                    evaluatingInitializerOrdinal = 17
+                    let _value_pc_17: _ControlLocation = _ControlLocation.location0
                     evaluatingInitializerOrdinal = nil
-                    SwiftTLA._appendNativeOutcome(&result, Snapshot(state: State(phase: _value_phase_0, graph: _value_graph_1, from: _value_from_2, to: _value_to_3, within: _value_within_4, parent: _value_parent_5, queue: _value_queue_6, started: _value_started_7, head: _value_head_8, current: _value_current_9, edge: _value_edge_10, found: _value_found_11, walker: _value_walker_12, path: _value_path_13), _value__swiftTLA_effects_14: _value__swiftTLA_effects_14, _value_pc_15: _value_pc_15))
+                    SwiftTLA._appendNativeOutcome(&result, Snapshot(state: State(phase: _value_phase_0, graph: _value_graph_1, from: _value_from_2, to: _value_to_3, within: _value_within_4, keeping: _value_keeping_5, parent: _value_parent_6, via: _value_via_7, queue: _value_queue_8, started: _value_started_9, head: _value_head_10, current: _value_current_11, edge: _value_edge_12, found: _value_found_13, walker: _value_walker_14, path: _value_path_15), _value__swiftTLA_effects_16: _value__swiftTLA_effects_16, _value_pc_17: _value_pc_17))
                 }, onEvaluationFailure: { failure in
                 SwiftTLA._appendNativeOutcome(&failures, SwiftTLA._nativeInitialFailure(
                     evaluatingInitializerOrdinal,
@@ -835,8 +871,11 @@ struct PathSearch {
                 self.cause = cause
             }
         }
-        private static func _visitSuccessors0(from state: Snapshot, ___binder_4_1_16_0_4_0_1_0_s0_0: StateGraph, ___binder_4_1_16_0_4_0_1_1_s0_1: StateSet, ___binder_4_1_16_0_4_0_1_2_s0_2: StateSet, ___binder_4_1_16_0_4_0_1_3_s0_3: StateSet, model _loaded: SwiftTLA._AuthoredLoad<PathSearch>,
+        private static func _visitSuccessors0(from state: Snapshot, ___binder_4_1_18_0_4_0_1_0_s0_0: StateGraph, ___binder_4_1_18_0_4_0_1_1_s0_1: StateSet, ___binder_4_1_18_0_4_0_1_2_s0_2: StateSet, ___binder_4_1_18_0_4_0_1_3_s0_3: StateSet, ___binder_4_1_18_0_4_0_1_4_s0_4: [SwiftTLA.TLAValue.BooleanLiteralType], model _loaded: SwiftTLA._AuthoredLoad<PathSearch>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
+                                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
+                throw $0
+            },
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
@@ -846,13 +885,13 @@ struct PathSearch {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
 
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`find`(graph: ___binder_4_1_16_0_4_0_1_0_s0_0, from: ___binder_4_1_16_0_4_0_1_1_s0_1, to: ___binder_4_1_16_0_4_0_1_2_s0_2, within: ___binder_4_1_16_0_4_0_1_3_s0_3))
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, onEvaluationFailure: onAlternativeFailure, {
+                    try SwiftTLA._authoredStep($0.`find`(graph: ___binder_4_1_18_0_4_0_1_0_s0_0, from: ___binder_4_1_18_0_4_0_1_1_s0_1, to: ___binder_4_1_18_0_4_0_1_2_s0_2, within: ___binder_4_1_18_0_4_0_1_3_s0_3, keeping: ___binder_4_1_18_0_4_0_1_4_s0_4))
                 }, said: {
                     SwiftTLA._takeSaid(&$0)
                 }, effects: { _next, _effects in
 
-                let candidate = Snapshot(state: State(phase: _next.phase, graph: _next.graph, from: _next.from, to: _next.to, within: _next.within, parent: _next.parent, queue: _next.queue, started: _next.started, head: _next.head, current: _next.current, edge: _next.edge, found: _next.found, walker: _next.walker, path: _next.path), _value__swiftTLA_effects_14: _effects, _value_pc_15: state._value_pc_15)
+                let candidate = Snapshot(state: State(phase: _next.phase, graph: _next.graph, from: _next.from, to: _next.to, within: _next.within, keeping: _next.keeping, parent: _next.parent, via: _next.via, queue: _next.queue, started: _next.started, head: _next.head, current: _next.current, edge: _next.edge, found: _next.found, walker: _next.walker, path: _next.path), _value__swiftTLA_effects_16: _effects, _value_pc_17: state._value_pc_17)
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
                 if retained {
@@ -864,8 +903,11 @@ struct PathSearch {
         }
         private static func _visitSuccessors1(from state: Snapshot, model _loaded: SwiftTLA._AuthoredLoad<PathSearch>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
+                                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
+                throw $0
+            },
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
-            guard SwiftTLA._nativeEqual(state._value_pc_15, _ControlLocation.location0) else {
+            guard SwiftTLA._nativeEqual(state._value_pc_17, _ControlLocation.location0) else {
             SwiftTLA._noteRefusal("The process is not at this step")
             return []
             }
@@ -877,7 +919,7 @@ struct PathSearch {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
 
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, onEvaluationFailure: onAlternativeFailure, {
                     _turn = .some(try SwiftTLA._authoredResult($0.`start`()))
                 }, said: {
                     SwiftTLA._takeSaid(&$0)
@@ -888,7 +930,7 @@ struct PathSearch {
                     } else {
                         _to = _ControlLocation.location1
                     }
-                let candidate = Snapshot(state: State(phase: _next.phase, graph: _next.graph, from: _next.from, to: _next.to, within: _next.within, parent: _next.parent, queue: _next.queue, started: _next.started, head: _next.head, current: _next.current, edge: _next.edge, found: _next.found, walker: _next.walker, path: _next.path), _value__swiftTLA_effects_14: _effects, _value_pc_15: _to)
+                let candidate = Snapshot(state: State(phase: _next.phase, graph: _next.graph, from: _next.from, to: _next.to, within: _next.within, keeping: _next.keeping, parent: _next.parent, via: _next.via, queue: _next.queue, started: _next.started, head: _next.head, current: _next.current, edge: _next.edge, found: _next.found, walker: _next.walker, path: _next.path), _value__swiftTLA_effects_16: _effects, _value_pc_17: _to)
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
                 if retained {
@@ -900,8 +942,11 @@ struct PathSearch {
         }
         private static func _visitSuccessors2(from state: Snapshot, model _loaded: SwiftTLA._AuthoredLoad<PathSearch>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
+                                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
+                throw $0
+            },
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
-            guard SwiftTLA._nativeEqual(state._value_pc_15, _ControlLocation.location1) else {
+            guard SwiftTLA._nativeEqual(state._value_pc_17, _ControlLocation.location1) else {
             SwiftTLA._noteRefusal("The process is not at this step")
             return []
             }
@@ -913,7 +958,7 @@ struct PathSearch {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
 
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, onEvaluationFailure: onAlternativeFailure, {
                     _turn = .some(try SwiftTLA._authoredResult($0.`take`()))
                 }, said: {
                     SwiftTLA._takeSaid(&$0)
@@ -924,7 +969,7 @@ struct PathSearch {
                     } else {
                         _to = _ControlLocation.location3
                     }
-                let candidate = Snapshot(state: State(phase: _next.phase, graph: _next.graph, from: _next.from, to: _next.to, within: _next.within, parent: _next.parent, queue: _next.queue, started: _next.started, head: _next.head, current: _next.current, edge: _next.edge, found: _next.found, walker: _next.walker, path: _next.path), _value__swiftTLA_effects_14: _effects, _value_pc_15: _to)
+                let candidate = Snapshot(state: State(phase: _next.phase, graph: _next.graph, from: _next.from, to: _next.to, within: _next.within, keeping: _next.keeping, parent: _next.parent, via: _next.via, queue: _next.queue, started: _next.started, head: _next.head, current: _next.current, edge: _next.edge, found: _next.found, walker: _next.walker, path: _next.path), _value__swiftTLA_effects_16: _effects, _value_pc_17: _to)
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
                 if retained {
@@ -936,8 +981,11 @@ struct PathSearch {
         }
         private static func _visitSuccessors3(from state: Snapshot, model _loaded: SwiftTLA._AuthoredLoad<PathSearch>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
+                                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
+                throw $0
+            },
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
-            guard SwiftTLA._nativeEqual(state._value_pc_15, _ControlLocation.location2) else {
+            guard SwiftTLA._nativeEqual(state._value_pc_17, _ControlLocation.location2) else {
             SwiftTLA._noteRefusal("The process is not at this step")
             return []
             }
@@ -949,7 +997,7 @@ struct PathSearch {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
 
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, onEvaluationFailure: onAlternativeFailure, {
                     _turn = .some(try SwiftTLA._authoredResult($0.`scan`()))
                 }, said: {
                     SwiftTLA._takeSaid(&$0)
@@ -960,7 +1008,7 @@ struct PathSearch {
                     } else {
                         _to = _ControlLocation.location1
                     }
-                let candidate = Snapshot(state: State(phase: _next.phase, graph: _next.graph, from: _next.from, to: _next.to, within: _next.within, parent: _next.parent, queue: _next.queue, started: _next.started, head: _next.head, current: _next.current, edge: _next.edge, found: _next.found, walker: _next.walker, path: _next.path), _value__swiftTLA_effects_14: _effects, _value_pc_15: _to)
+                let candidate = Snapshot(state: State(phase: _next.phase, graph: _next.graph, from: _next.from, to: _next.to, within: _next.within, keeping: _next.keeping, parent: _next.parent, via: _next.via, queue: _next.queue, started: _next.started, head: _next.head, current: _next.current, edge: _next.edge, found: _next.found, walker: _next.walker, path: _next.path), _value__swiftTLA_effects_16: _effects, _value_pc_17: _to)
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
                 if retained {
@@ -972,8 +1020,11 @@ struct PathSearch {
         }
         private static func _visitSuccessors4(from state: Snapshot, model _loaded: SwiftTLA._AuthoredLoad<PathSearch>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
+                                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
+                throw $0
+            },
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
-            guard SwiftTLA._nativeEqual(state._value_pc_15, _ControlLocation.location3) else {
+            guard SwiftTLA._nativeEqual(state._value_pc_17, _ControlLocation.location3) else {
             SwiftTLA._noteRefusal("The process is not at this step")
             return []
             }
@@ -985,7 +1036,7 @@ struct PathSearch {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
 
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, onEvaluationFailure: onAlternativeFailure, {
                     _turn = .some(try SwiftTLA._authoredResult($0.`write`()))
                 }, said: {
                     SwiftTLA._takeSaid(&$0)
@@ -996,7 +1047,7 @@ struct PathSearch {
                     } else {
                         _to = _ControlLocation.location0
                     }
-                let candidate = Snapshot(state: State(phase: _next.phase, graph: _next.graph, from: _next.from, to: _next.to, within: _next.within, parent: _next.parent, queue: _next.queue, started: _next.started, head: _next.head, current: _next.current, edge: _next.edge, found: _next.found, walker: _next.walker, path: _next.path), _value__swiftTLA_effects_14: _effects, _value_pc_15: _to)
+                let candidate = Snapshot(state: State(phase: _next.phase, graph: _next.graph, from: _next.from, to: _next.to, within: _next.within, keeping: _next.keeping, parent: _next.parent, via: _next.via, queue: _next.queue, started: _next.started, head: _next.head, current: _next.current, edge: _next.edge, found: _next.found, walker: _next.walker, path: _next.path), _value__swiftTLA_effects_16: _effects, _value_pc_17: _to)
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
                 if retained {
@@ -1008,6 +1059,9 @@ struct PathSearch {
         }
         private static func _visitSuccessors5(from state: Snapshot, model _loaded: SwiftTLA._AuthoredLoad<PathSearch>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
+                                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
+                throw $0
+            },
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
             let _model = try _loaded.get()
@@ -1017,13 +1071,13 @@ struct PathSearch {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
 
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, onEvaluationFailure: onAlternativeFailure, {
                     try SwiftTLA._authoredStep($0.`_swiftTLATerminating`())
                 }, said: {
                     SwiftTLA._takeSaid(&$0)
                 }, effects: { _next, _effects in
 
-                let candidate = Snapshot(state: State(phase: _next.phase, graph: _next.graph, from: _next.from, to: _next.to, within: _next.within, parent: _next.parent, queue: _next.queue, started: _next.started, head: _next.head, current: _next.current, edge: _next.edge, found: _next.found, walker: _next.walker, path: _next.path), _value__swiftTLA_effects_14: state._value__swiftTLA_effects_14, _value_pc_15: state._value_pc_15)
+                let candidate = Snapshot(state: State(phase: _next.phase, graph: _next.graph, from: _next.from, to: _next.to, within: _next.within, keeping: _next.keeping, parent: _next.parent, via: _next.via, queue: _next.queue, started: _next.started, head: _next.head, current: _next.current, edge: _next.edge, found: _next.found, walker: _next.walker, path: _next.path), _value__swiftTLA_effects_16: state._value__swiftTLA_effects_16, _value_pc_17: state._value_pc_17)
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
                 if retained {
@@ -1034,8 +1088,8 @@ struct PathSearch {
             return []
         }
         private static func _authoredModel(_ state: Snapshot) throws -> PathSearch {
-            var model = PathSearch(_swiftTLALoading: state.state, position: Self._authoredPosition(state._value_pc_15))
-            model._swiftTLAArriving = state._value__swiftTLA_effects_14
+            var model = PathSearch(_swiftTLALoading: state.state, position: Self._authoredPosition(state._value_pc_17))
+            model._swiftTLAArriving = state._value__swiftTLA_effects_16
             return model
         }
         private static func _authoredPosition(_ location: _ControlLocation) -> PathSearch.Position {
@@ -1096,8 +1150,8 @@ struct PathSearch {
         }
         fileprivate static func _formalCall(for action: Action) throws -> FormalActionCall {
             switch action {
-                case .find(graph: let ___binder_4_1_16_0_4_0_1_0_s0_0, from: let ___binder_4_1_16_0_4_0_1_1_s0_1, to: let ___binder_4_1_16_0_4_0_1_2_s0_2, within: let ___binder_4_1_16_0_4_0_1_3_s0_3):
-                return FormalActionCall(name: "find", arguments: [try PathSearch.Machine._nativeFormalValue2(___binder_4_1_16_0_4_0_1_0_s0_0), try PathSearch.Machine._nativeFormalValue25(___binder_4_1_16_0_4_0_1_1_s0_1), try PathSearch.Machine._nativeFormalValue25(___binder_4_1_16_0_4_0_1_2_s0_2), try PathSearch.Machine._nativeFormalValue25(___binder_4_1_16_0_4_0_1_3_s0_3)])
+                case .find(graph: let ___binder_4_1_18_0_4_0_1_0_s0_0, from: let ___binder_4_1_18_0_4_0_1_1_s0_1, to: let ___binder_4_1_18_0_4_0_1_2_s0_2, within: let ___binder_4_1_18_0_4_0_1_3_s0_3, keeping: let ___binder_4_1_18_0_4_0_1_4_s0_4):
+                return FormalActionCall(name: "find", arguments: [try PathSearch.Machine._nativeFormalValue2(___binder_4_1_18_0_4_0_1_0_s0_0), try PathSearch.Machine._nativeFormalValue25(___binder_4_1_18_0_4_0_1_1_s0_1), try PathSearch.Machine._nativeFormalValue25(___binder_4_1_18_0_4_0_1_2_s0_2), try PathSearch.Machine._nativeFormalValue25(___binder_4_1_18_0_4_0_1_3_s0_3), try PathSearch.Machine._nativeFormalValue3(___binder_4_1_18_0_4_0_1_4_s0_4)])
             case .start:
                 return FormalActionCall(name: "start", arguments: [])
             case .take:
@@ -1116,7 +1170,7 @@ struct PathSearch {
         public static func _systemFormalLabels(for action: Action) -> [SwiftTLA.TLAValue.StringLiteralType] {
             switch action {
             case .find:
-                ["__binder_4_1_16_0_4_0_1_0_s0", "__binder_4_1_16_0_4_0_1_1_s0", "__binder_4_1_16_0_4_0_1_2_s0", "__binder_4_1_16_0_4_0_1_3_s0"]
+                ["__binder_4_1_18_0_4_0_1_0_s0", "__binder_4_1_18_0_4_0_1_1_s0", "__binder_4_1_18_0_4_0_1_2_s0", "__binder_4_1_18_0_4_0_1_3_s0", "__binder_4_1_18_0_4_0_1_4_s0"]
             case .start:
                 []
             case .take:
@@ -1159,26 +1213,35 @@ struct PathSearch {
             }
         }
         private func _visitSuccessors(for action: Action, model _loaded: SwiftTLA._AuthoredLoad<PathSearch>, checking context: inout CheckingContext<CheckingRegisters>?,
+                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
+                throw $0
+            },
                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
             switch action {
-                case .find(graph: let ___binder_4_1_16_0_4_0_1_0_s0_0, from: let ___binder_4_1_16_0_4_0_1_1_s0_1, to: let ___binder_4_1_16_0_4_0_1_2_s0_2, within: let ___binder_4_1_16_0_4_0_1_3_s0_3):
+                case .find(graph: let ___binder_4_1_18_0_4_0_1_0_s0_0, from: let ___binder_4_1_18_0_4_0_1_1_s0_1, to: let ___binder_4_1_18_0_4_0_1_2_s0_2, within: let ___binder_4_1_18_0_4_0_1_3_s0_3, keeping: let ___binder_4_1_18_0_4_0_1_4_s0_4):
 
-            return try Self._visitSuccessors0(from: _execution, ___binder_4_1_16_0_4_0_1_0_s0_0: ___binder_4_1_16_0_4_0_1_0_s0_0, ___binder_4_1_16_0_4_0_1_1_s0_1: ___binder_4_1_16_0_4_0_1_1_s0_1, ___binder_4_1_16_0_4_0_1_2_s0_2: ___binder_4_1_16_0_4_0_1_2_s0_2, ___binder_4_1_16_0_4_0_1_3_s0_3: ___binder_4_1_16_0_4_0_1_3_s0_3, model: _loaded, checking: &context, visit)
+            return try Self._visitSuccessors0(from: _execution, ___binder_4_1_18_0_4_0_1_0_s0_0: ___binder_4_1_18_0_4_0_1_0_s0_0, ___binder_4_1_18_0_4_0_1_1_s0_1: ___binder_4_1_18_0_4_0_1_1_s0_1, ___binder_4_1_18_0_4_0_1_2_s0_2: ___binder_4_1_18_0_4_0_1_2_s0_2, ___binder_4_1_18_0_4_0_1_3_s0_3: ___binder_4_1_18_0_4_0_1_3_s0_3, ___binder_4_1_18_0_4_0_1_4_s0_4: ___binder_4_1_18_0_4_0_1_4_s0_4, model: _loaded, checking: &context,
+                onAlternativeFailure: onAlternativeFailure, visit)
             case .start:
 
-                return try Self._visitSuccessors1(from: _execution, model: _loaded, checking: &context, visit)
+                return try Self._visitSuccessors1(from: _execution, model: _loaded, checking: &context,
+                    onAlternativeFailure: onAlternativeFailure, visit)
             case .take:
 
-                return try Self._visitSuccessors2(from: _execution, model: _loaded, checking: &context, visit)
+                return try Self._visitSuccessors2(from: _execution, model: _loaded, checking: &context,
+                    onAlternativeFailure: onAlternativeFailure, visit)
             case .scan:
 
-                return try Self._visitSuccessors3(from: _execution, model: _loaded, checking: &context, visit)
+                return try Self._visitSuccessors3(from: _execution, model: _loaded, checking: &context,
+                    onAlternativeFailure: onAlternativeFailure, visit)
             case .write:
 
-                return try Self._visitSuccessors4(from: _execution, model: _loaded, checking: &context, visit)
+                return try Self._visitSuccessors4(from: _execution, model: _loaded, checking: &context,
+                    onAlternativeFailure: onAlternativeFailure, visit)
             case .Terminating:
 
-                return try Self._visitSuccessors5(from: _execution, model: _loaded, checking: &context, visit)
+                return try Self._visitSuccessors5(from: _execution, model: _loaded, checking: &context,
+                    onAlternativeFailure: onAlternativeFailure, visit)
             }
         }
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1216,11 +1279,13 @@ struct PathSearch {
         fileprivate static func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<PathSearch>, _ visit: (Action) throws -> Void) throws {
 
             do {
-                for ___binder_4_1_16_0_4_0_1_0_s0_0 in ([] as [StateGraph]) {
-                    for ___binder_4_1_16_0_4_0_1_1_s0_1 in ([] as [StateSet]) {
-                        for ___binder_4_1_16_0_4_0_1_2_s0_2 in ([] as [StateSet]) {
-                            for ___binder_4_1_16_0_4_0_1_3_s0_3 in ([] as [StateSet]) {
-                                try visit(.find(graph: ___binder_4_1_16_0_4_0_1_0_s0_0, from: ___binder_4_1_16_0_4_0_1_1_s0_1, to: ___binder_4_1_16_0_4_0_1_2_s0_2, within: ___binder_4_1_16_0_4_0_1_3_s0_3))
+                for ___binder_4_1_18_0_4_0_1_0_s0_0 in ([] as [StateGraph]) {
+                    for ___binder_4_1_18_0_4_0_1_1_s0_1 in ([] as [StateSet]) {
+                        for ___binder_4_1_18_0_4_0_1_2_s0_2 in ([] as [StateSet]) {
+                            for ___binder_4_1_18_0_4_0_1_3_s0_3 in ([] as [StateSet]) {
+                                for ___binder_4_1_18_0_4_0_1_4_s0_4 in ([] as [[SwiftTLA.TLAValue.BooleanLiteralType]]) {
+                                    try visit(.find(graph: ___binder_4_1_18_0_4_0_1_0_s0_0, from: ___binder_4_1_18_0_4_0_1_1_s0_1, to: ___binder_4_1_18_0_4_0_1_2_s0_2, within: ___binder_4_1_18_0_4_0_1_3_s0_3, keeping: ___binder_4_1_18_0_4_0_1_4_s0_4))
+                                }
                             }
                         }
                     }
@@ -1266,22 +1331,38 @@ struct PathSearch {
         }
         private func _visitSuccessors(checking context: inout CheckingContext<CheckingRegisters>?,
                                       _ visit: (Action, Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try _visitSuccessors(checking: &context, visit, onEvaluationFailure: { action, reason in
+            try _visitSuccessors(checking: &context, visit, streamFailures: false, onEvaluationFailure: { action, reason in
                 throw MachineActionEvaluationFailure(action: action, reason: reason)
             })
         }
         private func _visitSuccessors(checking context: inout CheckingContext<CheckingRegisters>?,
                                       _ visit: (Action, Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType,
-                                      onEvaluationFailure: (Action, NativeMachineEvaluationError) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                                      streamFailures: SwiftTLA.TLAValue.BooleanLiteralType = true,
+                                      onEvaluationFailure: (Action, NativeMachineEvaluationError) throws -> SwiftTLA.TLAValue.BooleanLiteralType)
+            throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             var found = false
             let _loaded = _loadedModel()
             do {
                 func _visitAction(_ action: Action) throws {
                     context?._prepareArrivalEvaluationAction()
                     var callbackFailed = false
+                    func _alternativeFailed(_ reason: NativeMachineEvaluationError) throws {
+                        // Arrival probes need the action's recorded history before they throw.
+                        guard streamFailures else {
+                            throw reason
+                        }
+                        do {
+                            if try !onEvaluationFailure(action, reason) {
+                                throw _StopSuccessorTraversal()
+                            }
+                        } catch {
+                            callbackFailed = true
+                            throw error
+                        }
+                    }
                     var failures: [NativeMachineEvaluationError] = []
                     do {
-                        failures = try _visitSuccessors(for: action, model: _loaded, checking: &context) { execution in
+                        failures = try _visitSuccessors(for: action, model: _loaded, checking: &context, onAlternativeFailure: _alternativeFailed) { execution in
                             found = true
                             do {
                                 if try !visit(action, Self(execution: execution)) {
@@ -1481,10 +1562,10 @@ struct PathSearch {
             }
         }
         public func describeEffects(arrivingAt snapshot: Snapshot) throws -> [SwiftTLA.TLAValue.StringLiteralType] {
-            try snapshot._value__swiftTLA_effects_14.map(OutputRequests.describe)
+            try snapshot._value__swiftTLA_effects_16.map(OutputRequests.describe)
         }
         private static func _effectObservations(in snapshot: Snapshot) -> [SwiftTLA.TransitionEffectObservation] {
-            snapshot._value__swiftTLA_effects_14
+            snapshot._value__swiftTLA_effects_16
         }
         public typealias Expect = SwiftTLA.PublicActionExpectation<State, Action>
         public static var checksDeadlock: SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1495,7 +1576,7 @@ struct PathSearch {
         }
         @_documentation(visibility: internal)
         public var _hasUnfinishedProcess: SwiftTLA.TLAValue.BooleanLiteralType {
-            _execution._value_pc_15 != _ControlLocation.location4
+            _execution._value_pc_17 != _ControlLocation.location4
         }
         public static var hasActionConstraint: SwiftTLA.TLAValue.BooleanLiteralType {
             false
@@ -1558,7 +1639,7 @@ struct PathSearch {
             }
         }
         public static func _moves(from before: Snapshot, to after: Snapshot) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            before != after && (before.state != after.state || before._value_pc_15 != after._value_pc_15 || !after._value__swiftTLA_effects_14.isEmpty)
+            before != after && (before.state != after.state || before._value_pc_17 != after._value_pc_17 || !after._value__swiftTLA_effects_16.isEmpty)
         }
         public func assumptionsHold() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             true
@@ -1602,7 +1683,7 @@ struct PathSearch {
         public typealias _OwnedState = State
         @_documentation(visibility: internal)
         public static func _ownedState(_ _model: SystemModel) -> State {
-            State(phase: _model.phase, graph: _model.graph, from: _model.from, to: _model.to, within: _model.within, parent: _model.parent, queue: _model.queue, started: _model.started, head: _model.head, current: _model.current, edge: _model.edge, found: _model.found, walker: _model.walker, path: _model.path)
+            State(phase: _model.phase, graph: _model.graph, from: _model.from, to: _model.to, within: _model.within, keeping: _model.keeping, parent: _model.parent, via: _model.via, queue: _model.queue, started: _model.started, head: _model.head, current: _model.current, edge: _model.edge, found: _model.found, walker: _model.walker, path: _model.path)
         }
         fileprivate static func _ownedModel(_ state: State) -> SystemModel {
             SwiftTLA._buildAuthoredModel {
@@ -1641,8 +1722,8 @@ struct PathSearch {
         /// `find` with its arguments, as the action of a model that holds this one.
         public struct _SystemCall_find<Result>: SwiftTLA.SystemActionCall {
             public let _lift: SwiftTLA.SystemLift<Action, Result>
-            public func callAsFunction(graph _a0: StateGraph, from _a1: StateSet, to _a2: StateSet, within _a3: StateSet) -> Result {
-                _lift.wrap(Action.find(graph: _a0, from: _a1, to: _a2, within: _a3))
+            public func callAsFunction(graph _a0: StateGraph, from _a1: StateSet, to _a2: StateSet, within _a3: StateSet, keeping _a4: [SwiftTLA.TLAValue.BooleanLiteralType]) -> Result {
+                _lift.wrap(Action.find(graph: _a0, from: _a1, to: _a2, within: _a3, keeping: _a4))
             }
             public func _lifted<Outer>(_ wrap: @escaping @Sendable (Result) -> Outer,
                                        _ unwrap: @escaping @Sendable (Outer) -> Result?) -> _SystemCall_find<Outer> {
@@ -1651,7 +1732,7 @@ struct PathSearch {
         }
         @_documentation(visibility: internal)
         public func _systemStep() throws -> (member: Self, requests: [SwiftTLA.TransitionEffectObservation]) {
-            (Self(execution: Snapshot(state: _execution.state, _value__swiftTLA_effects_14: [], _value_pc_15: _execution._value_pc_15)), Self._effectObservations(in: _execution))
+            (Self(execution: Snapshot(state: _execution.state, _value__swiftTLA_effects_16: [], _value_pc_17: _execution._value_pc_17)), Self._effectObservations(in: _execution))
         }
         @_documentation(visibility: internal)
         public static var _systemInsideStepCount: SwiftTLA.TLAValue.IntegerLiteralType {
@@ -1675,16 +1756,16 @@ struct PathSearch {
         }
         @_documentation(visibility: internal)
         public mutating func _systemTakeInPlace(_ number: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType? {
-            var _at = _execution._value_pc_15
+            var _at = _execution._value_pc_17
             switch number {
             case 1:
             guard case .location0 = _at else {
                 return false
             }
             var _model = try Self._authoredModel(_execution)
-            _execution = Snapshot(state: State(phase: _model.phase, graph: _model.graph, from: [], to: [], within: [], parent: [], queue: [], started: _model.started, head: _model.head, current: _model.current, edge: _model.edge, found: _model.found, walker: _model.walker, path: []), _value__swiftTLA_effects_14: [], _value_pc_15: _at)
+            _execution = Snapshot(state: State(phase: _model.phase, graph: _model.graph, from: [], to: [], within: [], keeping: [], parent: [], via: [], queue: [], started: _model.started, head: _model.head, current: _model.current, edge: _model.edge, found: _model.found, walker: _model.walker, path: []), _value__swiftTLA_effects_16: [], _value_pc_17: _at)
             defer {
-                _execution = Snapshot(state: State(phase: _model.phase, graph: _model.graph, from: _model.from, to: _model.to, within: _model.within, parent: _model.parent, queue: _model.queue, started: _model.started, head: _model.head, current: _model.current, edge: _model.edge, found: _model.found, walker: _model.walker, path: _model.path), _value__swiftTLA_effects_14: [], _value_pc_15: _at)
+                _execution = Snapshot(state: State(phase: _model.phase, graph: _model.graph, from: _model.from, to: _model.to, within: _model.within, keeping: _model.keeping, parent: _model.parent, via: _model.via, queue: _model.queue, started: _model.started, head: _model.head, current: _model.current, edge: _model.edge, found: _model.found, walker: _model.walker, path: _model.path), _value__swiftTLA_effects_16: [], _value_pc_17: _at)
             }
             var _turn = false
             guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`start`())
@@ -1699,9 +1780,9 @@ struct PathSearch {
                 return false
             }
                 var _model = try Self._authoredModel(_execution)
-                _execution = Snapshot(state: State(phase: _model.phase, graph: _model.graph, from: [], to: [], within: [], parent: [], queue: [], started: _model.started, head: _model.head, current: _model.current, edge: _model.edge, found: _model.found, walker: _model.walker, path: []), _value__swiftTLA_effects_14: [], _value_pc_15: _at)
+                _execution = Snapshot(state: State(phase: _model.phase, graph: _model.graph, from: [], to: [], within: [], keeping: [], parent: [], via: [], queue: [], started: _model.started, head: _model.head, current: _model.current, edge: _model.edge, found: _model.found, walker: _model.walker, path: []), _value__swiftTLA_effects_16: [], _value_pc_17: _at)
                 defer {
-                _execution = Snapshot(state: State(phase: _model.phase, graph: _model.graph, from: _model.from, to: _model.to, within: _model.within, parent: _model.parent, queue: _model.queue, started: _model.started, head: _model.head, current: _model.current, edge: _model.edge, found: _model.found, walker: _model.walker, path: _model.path), _value__swiftTLA_effects_14: [], _value_pc_15: _at)
+                _execution = Snapshot(state: State(phase: _model.phase, graph: _model.graph, from: _model.from, to: _model.to, within: _model.within, keeping: _model.keeping, parent: _model.parent, via: _model.via, queue: _model.queue, started: _model.started, head: _model.head, current: _model.current, edge: _model.edge, found: _model.found, walker: _model.walker, path: _model.path), _value__swiftTLA_effects_16: [], _value_pc_17: _at)
             }
                 var _turn = false
             guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`take`())
@@ -1716,9 +1797,9 @@ struct PathSearch {
                 return false
             }
                 var _model = try Self._authoredModel(_execution)
-                _execution = Snapshot(state: State(phase: _model.phase, graph: _model.graph, from: [], to: [], within: [], parent: [], queue: [], started: _model.started, head: _model.head, current: _model.current, edge: _model.edge, found: _model.found, walker: _model.walker, path: []), _value__swiftTLA_effects_14: [], _value_pc_15: _at)
+                _execution = Snapshot(state: State(phase: _model.phase, graph: _model.graph, from: [], to: [], within: [], keeping: [], parent: [], via: [], queue: [], started: _model.started, head: _model.head, current: _model.current, edge: _model.edge, found: _model.found, walker: _model.walker, path: []), _value__swiftTLA_effects_16: [], _value_pc_17: _at)
                 defer {
-                _execution = Snapshot(state: State(phase: _model.phase, graph: _model.graph, from: _model.from, to: _model.to, within: _model.within, parent: _model.parent, queue: _model.queue, started: _model.started, head: _model.head, current: _model.current, edge: _model.edge, found: _model.found, walker: _model.walker, path: _model.path), _value__swiftTLA_effects_14: [], _value_pc_15: _at)
+                _execution = Snapshot(state: State(phase: _model.phase, graph: _model.graph, from: _model.from, to: _model.to, within: _model.within, keeping: _model.keeping, parent: _model.parent, via: _model.via, queue: _model.queue, started: _model.started, head: _model.head, current: _model.current, edge: _model.edge, found: _model.found, walker: _model.walker, path: _model.path), _value__swiftTLA_effects_16: [], _value_pc_17: _at)
             }
                 var _turn = false
             guard try SwiftTLA._takeMemberTurnInPlace({ _turn = try SwiftTLA._authoredResult(_model.`scan`())
@@ -1798,7 +1879,7 @@ struct PathSearch {
         }
         @_documentation(visibility: internal)
         public func _systemStored(_ _model: PathSearch) throws -> Self {
-            Self(execution: Snapshot(state: State(phase: _model.phase, graph: _model.graph, from: _model.from, to: _model.to, within: _model.within, parent: _model.parent, queue: _model.queue, started: _model.started, head: _model.head, current: _model.current, edge: _model.edge, found: _model.found, walker: _model.walker, path: _model.path), _value__swiftTLA_effects_14: [], _value_pc_15: Self._authoredLocation(_model._swiftTLAPosition)))
+            Self(execution: Snapshot(state: State(phase: _model.phase, graph: _model.graph, from: _model.from, to: _model.to, within: _model.within, keeping: _model.keeping, parent: _model.parent, via: _model.via, queue: _model.queue, started: _model.started, head: _model.head, current: _model.current, edge: _model.edge, found: _model.found, walker: _model.walker, path: _model.path), _value__swiftTLA_effects_16: [], _value_pc_17: Self._authoredLocation(_model._swiftTLAPosition)))
         }
         @_documentation(visibility: internal)
         public mutating func _liveRunOnModel(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
@@ -1810,7 +1891,9 @@ struct PathSearch {
             _released.from = []
             _released.to = []
             _released.within = []
+            _released.keeping = []
             _released.parent = []
+            _released.via = []
             _released.queue = []
             _released.path = []
             self = Self._heldMachine(_released)
@@ -1823,7 +1906,7 @@ struct PathSearch {
                 }, deliver: _deliver)
         }
         private static func _heldUnmoved(_ _model: PathSearch) -> Self {
-            Self(execution: Snapshot(state: State(phase: _model.phase, graph: _model.graph, from: _model.from, to: _model.to, within: _model.within, parent: _model.parent, queue: _model.queue, started: _model.started, head: _model.head, current: _model.current, edge: _model.edge, found: _model.found, walker: _model.walker, path: _model.path), _value__swiftTLA_effects_14: _model._swiftTLAArriving ?? [], _value_pc_15: Self._authoredLocation(_model._swiftTLAPosition)))
+            Self(execution: Snapshot(state: State(phase: _model.phase, graph: _model.graph, from: _model.from, to: _model.to, within: _model.within, keeping: _model.keeping, parent: _model.parent, via: _model.via, queue: _model.queue, started: _model.started, head: _model.head, current: _model.current, edge: _model.edge, found: _model.found, walker: _model.walker, path: _model.path), _value__swiftTLA_effects_16: _model._swiftTLAArriving ?? [], _value_pc_17: Self._authoredLocation(_model._swiftTLAPosition)))
         }
         @_documentation(visibility: internal)
         public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
@@ -1831,7 +1914,7 @@ struct PathSearch {
         }
         @_documentation(visibility: internal)
         public static func _heldMachine(_ _model: PathSearch) -> Self {
-            Self(execution: Snapshot(state: State(phase: _model.phase, graph: _model.graph, from: _model.from, to: _model.to, within: _model.within, parent: _model.parent, queue: _model.queue, started: _model.started, head: _model.head, current: _model.current, edge: _model.edge, found: _model.found, walker: _model.walker, path: _model.path), _value__swiftTLA_effects_14: SwiftTLA._heldOutputs(_model._swiftTLAOutputs), _value_pc_15: Self._authoredLocation(_model._swiftTLAPosition)))
+            Self(execution: Snapshot(state: State(phase: _model.phase, graph: _model.graph, from: _model.from, to: _model.to, within: _model.within, keeping: _model.keeping, parent: _model.parent, via: _model.via, queue: _model.queue, started: _model.started, head: _model.head, current: _model.current, edge: _model.edge, found: _model.found, walker: _model.walker, path: _model.path), _value__swiftTLA_effects_16: SwiftTLA._heldOutputs(_model._swiftTLAOutputs), _value_pc_17: Self._authoredLocation(_model._swiftTLAPosition)))
         }
         @_documentation(visibility: internal)
         public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout PathSearch)
@@ -1854,12 +1937,12 @@ struct PathSearch {
             guard _isInput(_input) else {
                 return false
             }
-            guard _admits(_input, on: _model) || SwiftTLA._BeyondCheckedSizes.admitted else {
+            guard _admits(_input, on: _model) else {
                 return false
             }
             let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
-                if case .find(let _0, let _1, let _2, let _3) = _input {
-                try SwiftTLA._authoredStep(_model.`find`(graph: _0, from: _1, to: _2, within: _3))
+                if case .find(let _0, let _1, let _2, let _3, let _4) = _input {
+                try SwiftTLA._authoredStep(_model.`find`(graph: _0, from: _1, to: _2, within: _3, keeping: _4))
                 return true
             }
                 return nil
@@ -1912,6 +1995,7 @@ struct PathSearch {
         static let _domain_find_1: [StateSet] = SwiftTLA._authoredDomain([] as [StateSet])
         static let _domain_find_2: [StateSet] = SwiftTLA._authoredDomain([] as [StateSet])
         static let _domain_find_3: [StateSet] = SwiftTLA._authoredDomain([] as [StateSet])
+        static let _domain_find_4: [[SwiftTLA.TLAValue.BooleanLiteralType]] = SwiftTLA._authoredDomain([] as [[SwiftTLA.TLAValue.BooleanLiteralType]])
         private static func _nativeFormalValue0(_ value: Phase) throws -> SwiftTLA.TLAValue {
             return try { () throws -> SwiftTLA.TLAValue in
                 switch value {
@@ -1962,49 +2046,49 @@ struct PathSearch {
                 }
             }
         }
-        private static let _nativeFormalLiteral8: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("start"))
-        private static let _nativeFormalLiteral9: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("take"))
-        private static let _nativeFormalLiteral10: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("scan"))
-        private static let _nativeFormalLiteral11: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("write"))
-        private static let _nativeFormalLiteral12: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("Done"))
-        private static let _nativeFormalLiteral13: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("find"))
-        private static func _nativeFormalVisit14<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: _ControlLocation, _ out: inout __SwiftTLAProjectionSink) throws {
-            switch value {
-            case .location0:
-                try out.literal(PathSearch.Machine._nativeFormalLiteral8)
-            case .location1:
-                try out.literal(PathSearch.Machine._nativeFormalLiteral9)
-            case .location2:
-                try out.literal(PathSearch.Machine._nativeFormalLiteral10)
-            case .location3:
-                try out.literal(PathSearch.Machine._nativeFormalLiteral11)
-            case .location4:
-                try out.literal(PathSearch.Machine._nativeFormalLiteral12)
-            case .location5:
-                try out.literal(PathSearch.Machine._nativeFormalLiteral13)
-            }
-        }
-        private static let _nativeFormalLiteral15: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("idle"))
-        private static let _nativeFormalLiteral16: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("searching"))
-        private static let _nativeFormalLiteral17: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("starting"))
-        private static let _nativeFormalLiteral18: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("writing"))
-        private static func _nativeFormalVisit19<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: Phase, _ out: inout __SwiftTLAProjectionSink) throws {
-            switch value {
-            case .`idle`:
-                try out.literal(PathSearch.Machine._nativeFormalLiteral15)
-            case .`searching`:
-                try out.literal(PathSearch.Machine._nativeFormalLiteral16)
-            case .`starting`:
-                try out.literal(PathSearch.Machine._nativeFormalLiteral17)
-            case .`writing`:
-                try out.literal(PathSearch.Machine._nativeFormalLiteral18)
-            }
-        }
-        private static func _nativeFormalVisit20<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.BooleanLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
+        private static func _nativeFormalVisit8<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.BooleanLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
             try out.boolean(value)
         }
-        private static func _nativeFormalVisit21<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: [SwiftTLA.TLAValue.BooleanLiteralType], _ out: inout __SwiftTLAProjectionSink) throws {
-            try out.sequence(value, PathSearch.Machine._nativeFormalVisit20)
+        private static func _nativeFormalVisit9<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: [SwiftTLA.TLAValue.BooleanLiteralType], _ out: inout __SwiftTLAProjectionSink) throws {
+            try out.sequence(value, PathSearch.Machine._nativeFormalVisit8)
+        }
+        private static let _nativeFormalLiteral10: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("start"))
+        private static let _nativeFormalLiteral11: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("take"))
+        private static let _nativeFormalLiteral12: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("scan"))
+        private static let _nativeFormalLiteral13: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("write"))
+        private static let _nativeFormalLiteral14: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("Done"))
+        private static let _nativeFormalLiteral15: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("find"))
+        private static func _nativeFormalVisit16<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: _ControlLocation, _ out: inout __SwiftTLAProjectionSink) throws {
+            switch value {
+            case .location0:
+                try out.literal(PathSearch.Machine._nativeFormalLiteral10)
+            case .location1:
+                try out.literal(PathSearch.Machine._nativeFormalLiteral11)
+            case .location2:
+                try out.literal(PathSearch.Machine._nativeFormalLiteral12)
+            case .location3:
+                try out.literal(PathSearch.Machine._nativeFormalLiteral13)
+            case .location4:
+                try out.literal(PathSearch.Machine._nativeFormalLiteral14)
+            case .location5:
+                try out.literal(PathSearch.Machine._nativeFormalLiteral15)
+            }
+        }
+        private static let _nativeFormalLiteral17: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("idle"))
+        private static let _nativeFormalLiteral18: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("searching"))
+        private static let _nativeFormalLiteral19: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("starting"))
+        private static let _nativeFormalLiteral20: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("writing"))
+        private static func _nativeFormalVisit21<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: Phase, _ out: inout __SwiftTLAProjectionSink) throws {
+            switch value {
+            case .`idle`:
+                try out.literal(PathSearch.Machine._nativeFormalLiteral17)
+            case .`searching`:
+                try out.literal(PathSearch.Machine._nativeFormalLiteral18)
+            case .`starting`:
+                try out.literal(PathSearch.Machine._nativeFormalLiteral19)
+            case .`writing`:
+                try out.literal(PathSearch.Machine._nativeFormalLiteral20)
+            }
         }
         private static func _nativeValueRank22(_ value: Phase) -> SwiftTLA.TLAValue.IntegerLiteralType {
             switch value {
@@ -2267,19 +2351,19 @@ struct PathSearch {
     }
 
     static func _swiftTLAProject<_Source, _Result>(
-        _ _carry: @escaping (_Source) -> Machine.Snapshot._Carried, phase _field0: @escaping (_Source) throws -> Phase, graph _field1: @escaping (_Source) throws -> StateGraph, from _field2: @escaping (_Source) throws -> [Int], to _field3: @escaping (_Source) throws -> [Bool], within _field4: @escaping (_Source) throws -> [Bool], parent _field5: @escaping (_Source) throws -> [Int], queue _field6: @escaping (_Source) throws -> [Int], started _field7: @escaping (_Source) throws -> Int, head _field8: @escaping (_Source) throws -> Int, current _field9: @escaping (_Source) throws -> Int, edge _field10: @escaping (_Source) throws -> Int, found _field11: @escaping (_Source) throws -> Int, walker _field12: @escaping (_Source) throws -> Int, path _field13: @escaping (_Source) throws -> [Int],
+        _ _carry: @escaping (_Source) -> Machine.Snapshot._Carried, phase _field0: @escaping (_Source) throws -> Phase, graph _field1: @escaping (_Source) throws -> StateGraph, from _field2: @escaping (_Source) throws -> [Int], to _field3: @escaping (_Source) throws -> [Bool], within _field4: @escaping (_Source) throws -> [Bool], keeping _field5: @escaping (_Source) throws -> [Bool], parent _field6: @escaping (_Source) throws -> [Int], via _field7: @escaping (_Source) throws -> [Int], queue _field8: @escaping (_Source) throws -> [Int], started _field9: @escaping (_Source) throws -> Int, head _field10: @escaping (_Source) throws -> Int, current _field11: @escaping (_Source) throws -> Int, edge _field12: @escaping (_Source) throws -> Int, found _field13: @escaping (_Source) throws -> Int, walker _field14: @escaping (_Source) throws -> Int, path _field15: @escaping (_Source) throws -> [Int],
         _ check: ([Machine], (_Source) throws -> Machine) throws -> _Result
     ) throws -> _Result {
 
         return try check(Machine.initialMachines()) { _snapshot in
-            let state = try State(phase: _field0(_snapshot), graph: _field1(_snapshot), from: _field2(_snapshot), to: _field3(_snapshot), within: _field4(_snapshot), parent: _field5(_snapshot), queue: _field6(_snapshot), started: _field7(_snapshot), head: _field8(_snapshot), current: _field9(_snapshot), edge: _field10(_snapshot), found: _field11(_snapshot), walker: _field12(_snapshot), path: _field13(_snapshot))
+            let state = try State(phase: _field0(_snapshot), graph: _field1(_snapshot), from: _field2(_snapshot), to: _field3(_snapshot), within: _field4(_snapshot), keeping: _field5(_snapshot), parent: _field6(_snapshot), via: _field7(_snapshot), queue: _field8(_snapshot), started: _field9(_snapshot), head: _field10(_snapshot), current: _field11(_snapshot), edge: _field12(_snapshot), found: _field13(_snapshot), walker: _field14(_snapshot), path: _field15(_snapshot))
             return try Machine._machineForRefinement(state, carrying: _carry(_snapshot))
         }
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLASentByHolder: SwiftTLA.TLAValue.StringLiteralType? {
-        "PathSearch takes values only its holder sends (`find`'s `graph`, `find`'s `from`, `find`'s `to` and `find`'s `within`), so it is checked inside the model that holds it: check that model. To check PathSearch alone, give each such parameter the values to try with `@In(...)`."
+        "PathSearch takes values only its holder sends (`find`'s `graph`, `find`'s `from`, `find`'s `to`, `find`'s `within` and `find`'s `keeping`), so it is checked inside the model that holds it: check that model. To check PathSearch alone, give each such parameter the values to try with `@In(...)`."
     }
 
     @_documentation(visibility: internal)
@@ -2290,7 +2374,7 @@ struct PathSearch {
         #else
         let _build = "release"
         #endif
-        return ("0a5c5b2206dadf9ffe93009a450192f9d8c9e73fdf509fbe8d583109145261af", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("9a0726df60af35750a5059736a5daf3be34ff334db91f832bd9f89a78c74e54f", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -2307,18 +2391,18 @@ struct PathSearch {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("PathSearch.swift:PathSearch:ef0d0e79b0b46810")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("PathSearch.swift:PathSearch:11d6274b2f29cb39")
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
         let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
-        return records["PathSearch.swift:PathSearch:ef0d0e79b0b46810"]
+        return records["PathSearch.swift:PathSearch:11d6274b2f29cb39"]
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
-        ("PathSearch", "ef0d0e79b0b46810")
+        ("PathSearch", "11d6274b2f29cb39")
     }
 }
 
@@ -2338,7 +2422,9 @@ extension PathSearch {
         self.`from` = _swiftTLAState.`from`
         self.`to` = _swiftTLAState.`to`
         self.`within` = _swiftTLAState.`within`
+        self.`keeping` = _swiftTLAState.`keeping`
         self.`parent` = _swiftTLAState.`parent`
+        self.`via` = _swiftTLAState.`via`
         self.`queue` = _swiftTLAState.`queue`
         self.`started` = _swiftTLAState.`started`
         self.`head` = _swiftTLAState.`head`

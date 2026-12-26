@@ -87,3 +87,26 @@ struct H8_Repeat {
         try $svc.send(.ping)
     }
 }
+
+@TLAModel
+struct HandlerTurnReservation {
+    @Linked(capacity: 1) var svc = H8_Svc()
+    @Owned private(set) var worker = H8_Member()
+
+    @Process private static func run() async throws {
+        try await fill()
+        try await quiet()
+    }
+
+    @Step private mutating func fill() { worker.run(f: true) }
+    @Step private mutating func quiet() { worker.run(f: false) }
+
+    @Outputs(of: \Self.worker)
+    private mutating func heard(_ output: H8_Member.Output) throws {
+        switch output {
+        case .b: try $svc.send(.ping)
+        case .a: break
+        case .c: break
+        }
+    }
+}

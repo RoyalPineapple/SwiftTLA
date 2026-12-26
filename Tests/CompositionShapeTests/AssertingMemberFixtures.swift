@@ -89,3 +89,17 @@ struct AssertInAction {
         assert(n < 3)
     }
 }
+
+@TLAModel
+struct AssertInWholeTurn {
+    @Owned private(set) var child = AssertInAction()
+
+    @Process private static func run() async throws {
+        try await advance()
+    }
+
+    @Step private mutating func advance() throws {
+        try child.up()
+        assert(child.n == 0)
+    }
+}

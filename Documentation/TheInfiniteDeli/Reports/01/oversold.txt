@@ -1,8 +1,8 @@
 SoldOutDeli violated enoughSandwiches.
 
 Checked
-  Claims: enoughSandwiches violated, oneTicketAtATime undetermined
-  Left out: none
+  Claims: enoughSandwiches violated
+  Left out: oneTicketAtATime
   Constraints: none
   Fairness: weak order, weak serve
   State limit: 1000000

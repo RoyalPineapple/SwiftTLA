@@ -67,12 +67,12 @@ package struct DependencyOrder {
     @Assumption var validConfiguration: Bool {
         count >= 0 && offsets.count == count + 1
             && offsets[0] == 0 && offsets[count] == targets.count
+            && (0..<count).allSatisfy { number in offsets[number] <= offsets[(number + 1)] }
             && (0..<count).allSatisfy { number in
-                offsets[number] <= offsets[(number + 1)]
-                    && (offsets[number] == offsets[(number + 1)]
-                        || (offsets[number] + 1..<offsets[(number + 1)]).allSatisfy { dependency in
-                            targets[dependency - 1] < targets[dependency]
-                        })
+                offsets[number] == offsets[(number + 1)]
+                    || (offsets[number] + 1..<offsets[(number + 1)]).allSatisfy { dependency in
+                        targets[dependency - 1] < targets[dependency]
+                    }
             }
             && (0..<targets.count).allSatisfy { dependency in
                 targets[dependency] >= 1 && targets[dependency] <= count

@@ -477,15 +477,18 @@ extension StmtReader {
         }
     }
 
-    /// Whether this send goes to a copy that an earlier statement of the same block inserted under the same id, with no
-    /// removal since, and with at most `capacity` sends to it from the insert to here: its mailbox started empty, so it
-    /// has room without waiting.
+    /// Whether this send goes to a copy that an earlier statement of the same block inserted under the same id, which a
+    /// statement of the same block above the insert proved absent (`try #when(door[id] == nil)`, or
+    /// `door.removeValue(forKey: id)`), with no removal since and at most `capacity` sends through the door from the
+    /// proof to here: its mailbox started empty, so it has room without waiting. The id is a name the block does not
+    /// change from the proof on, so it names one copy throughout; a proof inside a branch or loop runs only on some
+    /// paths, so it does not count. A send under any id counts, since two ids may be equal.
     static func roomAfterInsert(_ call: FunctionCallExprSyntax, door: String, key: ExprSyntax, capacity: Int) -> Bool {
         var node = Syntax(call)
         while let parent = node.parent, !parent.is(CodeBlockItemSyntax.self) { node = parent }
         guard let item = node.parent?.as(CodeBlockItemSyntax.self), let list = item.parent?.as(CodeBlockItemListSyntax.self),
-              let here = list.firstIndex(where: { $0.id == item.id }) else { return false }
-        let id = key.trimmedDescription
+              let here = list.firstIndex(where: { $0.id == item.id }),
+              let id = key.as(DeclReferenceExprSyntax.self)?.baseName.text else { return false }
         func calls(_ item: CodeBlockItemSyntax) -> [FunctionCallExprSyntax] {
             final class Calls: SyntaxVisitor {
                 var found: [FunctionCallExprSyntax] = []
@@ -501,41 +504,62 @@ extension StmtReader {
                   access.base?.trimmedDescription == door else { return false }
             return call.arguments.last?.label?.text == "forKey" && call.arguments.last?.expression.trimmedDescription == id
         }
-        func isSend(_ call: FunctionCallExprSyntax) -> Bool {
+        func isDoorSend(_ call: FunctionCallExprSyntax) -> Bool {
             guard let access = call.calledExpression.as(MemberAccessExprSyntax.self), access.declName.baseName.text == "send",
                   let keyed = (access.base?.as(OptionalChainingExprSyntax.self)?.expression ?? access.base)?
                     .as(SubscriptCallExprSyntax.self) else { return false }
-            return keyed.calledExpression.trimmedDescription == door && keyed.arguments.first?.expression.trimmedDescription == id
+            return keyed.calledExpression.trimmedDescription == door
         }
-        func absentTest(_ item: CodeBlockItemSyntax) -> Bool {
-            final class Tests: SyntaxVisitor {
-                var found: [String] = []
-                override func visit(_ node: MacroExpansionExprSyntax) -> SyntaxVisitorContinueKind {
-                    if node.macroName.text == "when", let first = node.arguments.first { found.append(first.expression.trimmedDescription) }
-                    return .skipChildren
+        /// Whether the statement may give the id another value: an assignment to it, or a use as `inout`.
+        func rebinds(_ item: CodeBlockItemSyntax) -> Bool {
+            final class Writes: SyntaxVisitor {
+                let name: String
+                var found = false
+                init(_ name: String) {
+                    self.name = name
+                    super.init(viewMode: .sourceAccurate)
+                }
+                override func visit(_ node: InfixOperatorExprSyntax) -> SyntaxVisitorContinueKind {
+                    let assigns = node.operator.is(AssignmentExprSyntax.self)
+                        || node.operator.as(BinaryOperatorExprSyntax.self).map {
+                            let text = $0.operator.text
+                            return text.hasSuffix("=") && !["==", "!=", "<=", ">=", "==="].contains(text)
+                        } == true
+                    if assigns, node.leftOperand.trimmedDescription == name { found = true }
+                    return .visitChildren
+                }
+                override func visit(_ node: InOutExprSyntax) -> SyntaxVisitorContinueKind {
+                    if node.expression.trimmedDescription == name { found = true }
+                    return .visitChildren
                 }
             }
-            let visitor = Tests(viewMode: .sourceAccurate)
+            let visitor = Writes(id)
             visitor.walk(item)
-            return visitor.found.contains("\(door)[\(id)] == nil")
+            return visitor.found
         }
-        var sends = 0
+        /// Whether the statement itself, not one nested in it, proves the id's copy absent.
+        func proves(_ item: CodeBlockItemSyntax) -> Bool {
+            guard var expression = item.item.as(ExprSyntax.self) else { return false }
+            if let tried = expression.as(TryExprSyntax.self) { expression = tried.expression }
+            if let discarded = expression.as(InfixOperatorExprSyntax.self), discarded.operator.is(AssignmentExprSyntax.self),
+               discarded.leftOperand.is(DiscardAssignmentExprSyntax.self) { expression = discarded.rightOperand }
+            if let test = expression.as(MacroExpansionExprSyntax.self), test.macroName.text == "when" {
+                return test.arguments.first?.expression.trimmedDescription == "\(door)[\(id)] == nil"
+            }
+            return expression.as(FunctionCallExprSyntax.self).map { isChange($0, "removeValue") } ?? false
+        }
+        var sends = calls(item).filter(isDoorSend).count
+        var inserted = false
         for index in list.indices[..<here].reversed() {
-            let found = calls(list[index])
+            let entry = list[index]
+            if rebinds(entry) { return false }
+            // An insert under a live id keeps that copy and its mailbox, so the copy must have been absent above it.
+            if inserted, proves(entry) { return sends <= capacity }
+            let found = calls(entry)
             // A statement that changes the id's copy in any other way, or can, ends the search.
             if found.contains(where: { isChange($0, "removeValue") }) { return false }
-            sends += found.filter(isSend).count
-            if found.contains(where: { isChange($0, "insert") }) {
-                // The caller makes sure the id reads no field, so it names the same copy at the insert as here. An
-                // insert under a live id keeps that copy and its mailbox, so the copy must have been absent: tested
-                // with `#when(door[id] == nil)`, or removed, above the insert.
-                guard sends + calls(item).filter(isSend).count <= capacity else { return false }
-                for earlier in list.indices[..<index].reversed() {
-                    if calls(list[earlier]).contains(where: { isChange($0, "removeValue") }) { return true }
-                    if absentTest(list[earlier]) { return true }
-                }
-                return false
-            }
+            sends += found.filter(isDoorSend).count
+            if found.contains(where: { isChange($0, "insert") }) { inserted = true }
         }
         return false
     }
