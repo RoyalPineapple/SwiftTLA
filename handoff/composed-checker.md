@@ -56,8 +56,18 @@
   composed-scratch`, then `ulimit -s unlimited; BUDGET=5000 STRICT=1 VERBOSE=1 DIRECT=1 PORTS=all SKIPPED=1 stdbuf -oL
   .build/debug/composed-scratch` (`AFTER=<port-id>` resumes). 360 scenarios: 0 show a wrong side; differences were
   refinement (now done in 696) and composed deciding more. `REPORTS=1` prints today's #check report beside the
-  composed one; `STRUCTSIDE=1` runs both sides on every model the composer reads. A fresh REPORTS/STRUCTSIDE run
-  on 838c700f7 was building when this note was written; not yet run.
+  composed one; `STRUCTSIDE=1` runs both sides on every model the composer reads (it returns before REPORTS when
+  both are set, and STRICT takes over both: run each alone).
+- **Reports on 838c700f7** (26 Dec, debug, `ulimit -s unlimited; REPORTS=1 BUDGET=5000 PORTS=all
+  SWIFTTLA_UPSTREAM_EXAMPLES=1 .build/debug/composed-scratch`, ~45 min; log: project folder
+  `handoff/ports-compare-838c700f7/reports.log`): 214 scenarios: 158 the same, 28 composed decides more, 27 differ,
+  1 unavailable (UnselectedPredicateModel/graphOnly: its claim traps). No claim verdict differs. The 27: 22 are
+  value swaps (today searches with swaps, the composed Checker without: item 8), 4 miss today's note "a #choose had
+  more than one value ... follows the order of the values" (bounded-btree, simplifiedfastpaxos symmetricSafety,
+  two more), 1 is the composed Checker printing a lasso trace today leaves out (specification-refinement-bad).
+- **STRUCTSIDE on the ports reads none of them** (395 "not read by the composer"): only `SystemMachine` (models with
+  members) conforms to `_CompositionChecked` (CompositionSide.swift:129). Single models need an opener before the
+  ports can be compared on CompositionSide (item 9).
 
 ## Speed
 - callgrind, release, ComposedGrid (`SPREAD=1 ONLY=ComposedGrid REPS=1 SIDE=composed DIRECT=1 valgrind
@@ -84,7 +94,9 @@
    over the formal projection, `MachineValidator.symmetricSearch`), on CompositionSide too, with only claims every
    swap leaves unchanged. Measured case: 2-filling deli, 197,056 states with swaps against 393,992 without.
    Views and freeze: only validation scenarios use them, through MachineSide.
-9. Ports comparison on CompositionSide (REPORTS=1 + STRUCTSIDE=1, PORTS=all, plus OS_Desk/OS_Hall): 0 wrong sides.
+9. Ports comparison on CompositionSide: give single models a `_CompositionChecked` opener (today only
+   `SystemMachine` has one), then STRUCTSIDE=1 PORTS=all plus OS_Desk/OS_Hall: 0 wrong sides. Report text: carry
+   today's `#choose` order note (4 scenarios).
 10. Speed equal to today's; then point `#check` at `ComposedCheck(CompositionSide(...))`, an outside soundness
     review ("Prove our checks are sound"), delete MachineSide and today's checker. When branch
     `claude/project-thread-2pr0l5-composed-checker-own` (ceee2fca) merges, delete its `LinkedCheck.swift` loop and

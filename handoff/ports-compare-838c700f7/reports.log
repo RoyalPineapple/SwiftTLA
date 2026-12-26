@@ -1,0 +1,569 @@
+REPORT DECIDES MORE ComposedCountToThree
+  today:      Distinct states: 3
+  composed:   Distinct states: 6
+  today:      Transitions: 3
+  composed:   Transitions: 10
+  today:      Depth: 3
+  composed:   Depth: 6
+REPORT DECIDES MORE ComposedManyStarts
+  today:      Distinct states: 5
+  composed:   Distinct states: 7
+  today:      Transitions: 3
+  composed:   Transitions: 5
+  today:      Depth: 2
+  composed:   Depth: 3
+REPORT DECIDES MORE ConfiguredCounter/deadlocksAtFour
+  today:      Claims: __pcal_assert_0 undetermined, atLimit reached, bounded undetermined, orderedCopy undetermined
+  composed:   Claims: __pcal_assert_0 held, atLimit reached, bounded held, orderedCopy held
+REPORT DECIDES MORE ConstantStateClaims/Enabled
+  today:      Claims: absentWitness undetermined, configuredWitness reached, falseInvariant violated, initialWitness reached, trueInvariant undetermined
+  composed:   Claims: absentWitness not reached, configuredWitness reached, falseInvariant violated, initialWitness reached, trueInvariant held
+  today:      Distinct states: 0
+  composed:   Distinct states: 1
+  today:      Transitions: 0
+  composed:   Transitions: 1
+  today:      Depth: 0
+  composed:   Depth: 1
+REPORT DECIDES MORE ConstantStateClaims/Disabled
+  today:      Claims: absentWitness undetermined, configuredWitness undetermined, falseInvariant violated, initialWitness reached, trueInvariant undetermined
+  composed:   Claims: absentWitness not reached, configuredWitness not reached, falseInvariant violated, initialWitness reached, trueInvariant held
+  today:      Distinct states: 0
+  composed:   Distinct states: 1
+  today:      Transitions: 0
+  composed:   Transitions: 1
+  today:      Depth: 0
+  composed:   Depth: 1
+REPORT DECIDES MORE RefinementScenarioCounter/unitSteps
+  today:      Claims: Unit-step behavior undetermined, bounded undetermined
+  composed:   Claims: Unit-step behavior held, bounded held
+REPORT DECIDES MORE RefinementScenarioCounter/skippedStep
+  today:      Claims: Unit-step behavior undetermined, bounded undetermined
+  composed:   Claims: Unit-step behavior violated, bounded held
+REPORT DECIDES MORE SelectedChecksModel/Selected
+  today:      Claims: reached reached, safe undetermined
+  composed:   Claims: reached reached, safe held
+REPORT DECIDES MORE SelectedChecksModel/graphOnly
+  today:      Claims: initiallyZero violated, reached reached, safe undetermined, staysZero undetermined
+  composed:   Claims: initiallyZero violated, reached reached, safe held, staysZero violated
+  today:      Distinct states: 1
+  composed:   Distinct states: 2
+  today:      Transitions: 0
+  composed:   Transitions: 1
+port bounded-btree
+REPORT DIFFERS bounded-btree/Upstream
+  today:    Searched without swaps
+  composed: 
+  today:      a #choose had more than one value to pick from, and its pick follows the order of the values
+  composed: 
+port test-graphs-workers
+port sailfish
+port specification-refinement-abstract
+port specification-refinement-bad
+REPORT DIFFERS specification-refinement-bad/Upstream
+  today:    
+  composed: Trace
+  today:    
+  composed:   0. start: counter: 0, savedCounter: [1: 0, 2: 0]
+  today:    
+  composed:   1. read(process: 1): no field changed
+  today:    
+  composed:   2. read(process: 2): no field changed
+  today:    
+  composed:   3. write(process: 1): counter: 0 → 1
+  today:    
+  composed:   4. write(process: 2): no field changed  ← the cycle starts here
+port specification-refinement-good
+port stale-shrink
+REPORT DECIDES MORE stale-shrink/StaleShrinkV6TooShort
+  today:      Distinct states: 2131
+  composed:   Distinct states: 5000
+  today:      Transitions: 3453
+  composed:   Transitions: 8454
+  today:      Depth: 10
+  composed:   Depth: 12
+port test-mc-reachability
+port yoyo
+port folklore-broadcast
+port checkpoint-coordination
+REPORT DIFFERS checkpoint-coordination/Upstream
+  today:    Reached with swaps
+  composed: Reached
+  today:      Swapping n1, n2, n3, keeping NoNode: 5000 states, one for each family of swapped states · 49771 transitions · depth 8 · reached the state limit · for safetyInvariant, typeInvariant
+  composed:   Distinct states: 5000
+  today:      Every claim above is unchanged by these swaps, so each result covers every state.
+  composed:   Transitions: 41063
+  today:    
+  composed:   Depth: 7
+REPORT DIFFERS checkpoint-coordination/IncorrectLease
+  today:    Reached with swaps
+  composed: Reached
+  today:      Swapping n1, n2, n3, keeping NoNode: 5000 states, one for each family of swapped states · 49624 transitions · depth 8 · reached the state limit · for safetyInvariant, typeInvariant
+  composed:   Distinct states: 5000
+  today:      Every claim above is unchanged by these swaps, so each result covers every state.
+  composed:   Transitions: 41063
+  today:    
+  composed:   Depth: 7
+port raynal-atomic-commit
+port simplifiedfastpaxos-paxos
+REPORT DIFFERS simplifiedfastpaxos-paxos/symmetricSafety
+  today:    Searched without swaps
+  composed: 
+  today:      a #choose had more than one value to pick from, and its pick follows the order of the values
+  composed: 
+port transaction-commit-paxoscommit
+port byzantine-broadcast
+port yoyo-no-pruning
+port yoyo-pruning
+port guerraoui-atomic-commit
+port lamport-distributed-mutex
+port safra-termination
+port ewd998-sequence-channel
+port one-step-byzantine-consensus
+port transactional-key-value-store
+REPORT DIFFERS transactional-key-value-store/Small
+  today:    Reached with swaps
+  composed: Reached
+  today:      Swapping k1, k2, k3, v1, v2, v3, t1, t2, t3, keeping NoVal: 5000 states, one for each family of swapped states · 31397 transitions · depth 12 · reached the state limit · for lifecycle, typeInvariant
+  composed:   Distinct states: 5000
+  today:      Every claim above is unchanged by these swaps, so each result covers every state.
+  composed:   Transitions: 19887
+  today:    
+  composed:   Depth: 8
+REPORT DIFFERS transactional-key-value-store/Medium
+  today:    Reached with swaps
+  composed: Reached
+  today:      Swapping k1, k2, k3, v1, v2, v3, t1, t2, t3, keeping NoVal: 5000 states, one for each family of swapped states · 31006 transitions · depth 11 · reached the state limit · for lifecycle, typeInvariant
+  composed:   Distinct states: 5000
+  today:      Every claim above is unchanged by these swaps, so each result covers every state.
+  composed:   Transitions: 22917
+  today:    
+  composed:   Depth: 7
+REPORT DIFFERS transactional-key-value-store/Large
+  today:    Reached with swaps
+  composed: Reached
+  today:      Swapping k1, k2, k3, v1, v2, v3, t1, t2, t3, keeping NoVal: 5000 states, one for each family of swapped states · 28071 transitions · depth 11 · reached the state limit · for lifecycle, typeInvariant
+  composed:   Distinct states: 5000
+  today:      Every claim above is unchanged by these swaps, so each result covers every state.
+  composed:   Transitions: 19296
+  today:    
+  composed:   Depth: 7
+REPORT DIFFERS transactional-key-value-store/SingleKey
+  today:    Reached with swaps
+  composed: Reached
+  today:      Swapping k1, k2, k3, v1, v2, v3, t1, t2, t3, keeping NoVal: 52 states, one for each family of swapped states · 216 transitions · depth 12 · for lifecycle, typeInvariant
+  composed:   Distinct states: 96
+  today:      Every claim above is unchanged by these swaps, so each result covers every state.
+  composed:   Transitions: 396
+  today:    
+  composed:   Depth: 12
+port fork-ordering
+port dining-philosophers
+port dijkstra-scholten
+port dijkstra-mutex
+REPORT DIFFERS dijkstra-mutex/Safety4Processors
+  today:    Reached with swaps
+  composed: Reached
+  today:      Swapping p1, p2, p3, p4: 5000 states, one for each family of swapped states · 16049 transitions · depth 19 · reached the state limit · for mutualExclusion
+  composed:   Distinct states: 5000
+  today:      Every claim above is unchanged by these swaps, so each result covers every state.
+  composed:   Transitions: 14073
+  today:    
+  composed:   Depth: 11
+REPORT DIFFERS dijkstra-mutex/Safety2Processors
+  today:    Reached with swaps
+  composed: Reached
+  today:      Swapping p1, p2, p3, p4: 330 states, one for each family of swapped states · 660 transitions · depth 29 · for mutualExclusion
+  composed:   Distinct states: 660
+  today:      Every claim above is unchanged by these swaps, so each result covers every state.
+  composed:   Transitions: 1320
+  today:    
+  composed:   Depth: 29
+port ewd840
+port ewd840-anim
+port echo
+port ewd998
+port sync-termination-detection
+port bakery
+port boulanger
+port multicar-elevator
+REPORT DIFFERS multicar-elevator/ElevatorSafetyLarge
+  today:    Reached with swaps
+  composed: Reached
+  today:      Swapping p1, p2, p3, e1, e2, e3, keeping Up, Down, Stationary: 5000 states, one for each family of swapped states · 0 transitions · depth 1 · reached the state limit · for safetyInvariant, typeInvariant
+  composed:   Distinct states: 5000
+  today:      Every claim above is unchanged by these swaps, so each result covers every state.
+  composed:   Transitions: 0
+  today:    
+  composed:   Depth: 1
+REPORT DIFFERS multicar-elevator/ElevatorSafetyMedium
+  today:    Searched without swaps
+  composed: 
+  today:      a #choose had more than one value to pick from, and its pick follows the order of the values
+  composed: 
+REPORT DIFFERS multicar-elevator/ElevatorSafetySmall
+  today:    Searched without swaps
+  composed: 
+  today:      a #choose had more than one value to pick from, and its pick follows the order of the values
+  composed: 
+port kvsnap
+port die-hard
+REPORT DECIDES MORE die-hard/Upstream
+  today:      Claims: notSolved violated, typeOK undetermined
+  composed:   Claims: notSolved violated, typeOK held
+  today:      Distinct states: 13
+  composed:   Distinct states: 16
+  today:      Transitions: 71
+  composed:   Transitions: 96
+  today:      Depth: 7
+  composed:   Depth: 8
+port die-harder
+REPORT DECIDES MORE die-harder/MCDieHarder
+  today:      Claims: notSolved violated, typeOK undetermined
+  composed:   Claims: notSolved violated, typeOK held
+  today:      Distinct states: 13
+  composed:   Distinct states: 16
+  today:      Transitions: 71
+  composed:   Transitions: 96
+  today:      Depth: 7
+  composed:   Depth: 8
+port die-hardest
+port die-hardest-global-freeze
+REPORT DECIDES MORE die-hardest-global-freeze/NextParallelGlobalFreeze
+  today:      Distinct states: 109
+  composed:   Distinct states: 304
+  today:      Transitions: 1711
+  composed:   Transitions: 6256
+  today:      Depth: 7
+  composed:   Depth: 19
+port die-hardest-parallel
+REPORT DECIDES MORE die-hardest-parallel/NextParallel
+  today:      Distinct states: 109
+  composed:   Distinct states: 304
+  today:      Transitions: 1711
+  composed:   Transitions: 6256
+  today:      Depth: 7
+  composed:   Depth: 19
+REPORT DECIDES MORE die-hardest-parallel/NextParallelFreeze
+  today:      Distinct states: 109
+  composed:   Distinct states: 288
+  today:      Transitions: 1319
+  composed:   Transitions: 4316
+  today:      Depth: 7
+  composed:   Depth: 29
+port channel
+port moving-cat
+port asynch-interface
+port majority
+port missionaries-and-cannibals
+REPORT DECIDES MORE missionaries-and-cannibals/MissionariesAndCannibals
+  today:      Claims: solution violated, typeOK undetermined
+  composed:   Claims: solution violated, typeOK held
+  today:      Distinct states: 60
+  composed:   Distinct states: 64
+  today:      Transitions: 208
+  composed:   Transitions: 252
+  today:      Depth: 11
+  composed:   Depth: 13
+REPORT DECIDES MORE missionaries-and-cannibals/APMissionariesAndCannibals
+  today:      Claims: solution violated, typeOK undetermined
+  composed:   Claims: solution violated, typeOK held
+  today:      Distinct states: 60
+  composed:   Distinct states: 64
+  today:      Transitions: 208
+  composed:   Transitions: 252
+  today:      Depth: 11
+  composed:   Depth: 13
+REPORT DECIDES MORE missionaries-and-cannibals/Pair
+  today:      Claims: solution violated, typeOK undetermined
+  composed:   Claims: solution violated, typeOK held
+  today:      Distinct states: 2
+  composed:   Distinct states: 6
+  today:      Transitions: 1
+  composed:   Transitions: 10
+  today:      Depth: 2
+  composed:   Depth: 3
+REPORT DECIDES MORE missionaries-and-cannibals/APPair
+  today:      Claims: solution violated, typeOK undetermined
+  composed:   Claims: solution violated, typeOK held
+  today:      Distinct states: 2
+  composed:   Distinct states: 6
+  today:      Transitions: 1
+  composed:   Transitions: 10
+  today:      Depth: 2
+  composed:   Depth: 3
+port n-queens
+port queens
+REPORT DECIDES MORE queens/FourQueens
+  today:      Claims: correctSolutions undetermined, noSolutions violated, typeInvariant undetermined
+  composed:   Claims: correctSolutions held, noSolutions violated, typeInvariant held
+  today:      Distinct states: 33
+  composed:   Distinct states: 785
+  today:      Transitions: 49
+  composed:   Transitions: 2969
+  today:      Depth: 5
+  composed:   Depth: 16
+REPORT DECIDES MORE queens/OneQueen
+  today:      Claims: correctSolutions undetermined, noSolutions violated, typeInvariant undetermined
+  composed:   Claims: correctSolutions held, noSolutions violated, typeInvariant held
+  today:      Distinct states: 1
+  composed:   Distinct states: 2
+  today:      Transitions: 0
+  composed:   Transitions: 1
+  today:      Depth: 1
+  composed:   Depth: 2
+port acp-nb
+port acp-sb
+port two-phase-btm
+REPORT DIFFERS two-phase-btm/threeManagers
+  today:    Reached with swaps
+  composed: Reached
+  today:      Swapping rm1, rm2, rm3, keeping working, prepared, committed, aborted, failed: 309 states, one for each family of swapped states · 1187 transitions · depth 15 · for consistency
+  composed:   Distinct states: 1245
+  today:      Swapping rm1, rm2, rm3, keeping working, prepared, committed, aborted, failed: 309 states, one for each family of swapped states · 1187 transitions · depth 15 · for typeOK
+  composed:   Transitions: 4850
+  today:      Every claim above is unchanged by these swaps, so each result covers every state.
+  composed:   Depth: 15
+REPORT DIFFERS two-phase-btm/OneManager
+  today:    Reached with swaps
+  composed: Reached
+  today:      Swapping rm1, rm2, rm3, keeping working, prepared, committed, aborted, failed: 47 states, one for each family of swapped states · 72 transitions · depth 9 · for consistency
+  composed:   Distinct states: 47
+  today:      Swapping rm1, rm2, rm3, keeping working, prepared, committed, aborted, failed: 47 states, one for each family of swapped states · 72 transitions · depth 9 · for typeOK
+  composed:   Transitions: 72
+  today:      Every claim above is unchanged by these swaps, so each result covers every state.
+  composed:   Depth: 9
+port transaction-two-phase
+REPORT DIFFERS transaction-two-phase/threeManagers
+  today:    Reached with swaps
+  composed: Reached
+  today:      Swapping r1, r2, r3: 80 states, one for each family of swapped states · 317 transitions · depth 11 · for wellTyped
+  composed:   Distinct states: 288
+  today:      Every claim above is unchanged by these swaps, so each result covers every state.
+  composed:   Transitions: 1145
+  today:    
+  composed:   Depth: 11
+REPORT DIFFERS transaction-two-phase/SingleManager
+  today:    Reached with swaps
+  composed: Reached
+  today:      Swapping r1, r2, r3: 12 states, one for each family of swapped states · 19 transitions · depth 5 · for wellTyped
+  composed:   Distinct states: 12
+  today:      Every claim above is unchanged by these swaps, so each result covers every state.
+  composed:   Transitions: 19
+  today:    
+  composed:   Depth: 5
+port tcommit
+port byzpaxos-consensus
+port byzpaxos-voteproof
+port span-tree
+port span-tree-test
+port sliding-puzzles
+port misra-parallel-reachable
+port misra-reachable
+port bosco
+port ap-par-reach
+port multipaxos-smr
+port buffered-random-access-file
+port tcp
+port nano-blockchain
+port slush
+port tower-of-hanoi
+REPORT DECIDES MORE tower-of-hanoi/FiveDisks
+  today:      Distinct states: 232
+  composed:   Distinct states: 243
+  today:      Transitions: 615
+  composed:   Transitions: 726
+REPORT DECIDES MORE tower-of-hanoi/FourPegs
+  today:      Claims: conservedDisks undetermined, notSolved violated, typeOK undetermined
+  composed:   Claims: conservedDisks held, notSolved violated, typeOK held
+  today:      Distinct states: 55
+  composed:   Distinct states: 64
+  today:      Transitions: 149
+  composed:   Transitions: 336
+port disruptor-spmc
+port disruptor-mpmc
+REPORT DIFFERS disruptor-mpmc/Upstream
+  today:    Reached with swaps
+  composed: Reached
+  today:      Swapping w1, w2, r1, r2, r3: 5000 states, one for each family of swapped states · 18325 transitions · depth 41 · reached the state limit · for noDataRaces, typeOK
+  composed:   Distinct states: 5000
+  today:      Every claim above is unchanged by these swaps, so each result covers every state.
+  composed:   Transitions: 17022
+  today:    
+  composed:   Depth: 16
+REPORT DIFFERS disruptor-mpmc/SmallSafety
+  today:    Reached with swaps
+  composed: Reached
+  today:      Swapping w1, w2, r1, r2, r3: 21 states, one for each family of swapped states · 28 transitions · depth 13 · for noDataRaces, typeOK
+  composed:   Distinct states: 21
+  today:      Every claim above is unchanged by these swaps, so each result covers every state.
+  composed:   Transitions: 28
+  today:    
+  composed:   Depth: 13
+port ap-german-control
+port ap-german-mutex
+port flash-with-mutex
+port ap-german-data
+port ap-span-tree
+port mc-alternating-bit
+port mc-inner-serial
+port mc-internal-memory
+port mc-write-through-cache
+port ab-correctness
+REPORT DIFFERS ab-correctness/Upstream
+  today:    Reached with swaps
+  composed: Reached
+  today:      Swapping d1, d2: 10 states, one for each family of swapped states · 14 transitions · depth 3 · for typeInvariant
+  composed:   Distinct states: 20
+  today:      Every claim above is unchanged by these swaps, so each result covers every state.
+  composed:   Transitions: 28
+  today:    
+  composed:   Depth: 3
+REPORT DIFFERS ab-correctness/SingleValue
+  today:    Reached with swaps
+  composed: Reached
+  today:      Swapping d1, d2: 6 states, one for each family of swapped states · 6 transitions · depth 3 · for typeInvariant
+  composed:   Distinct states: 6
+  today:      Every claim above is unchanged by these swaps, so each result covers every state.
+  composed:   Transitions: 6
+  today:    
+  composed:   Depth: 3
+port mc-inner-fifo
+REPORT DECIDES MORE mc-inner-fifo/APMCInnerFIFO
+  today:      Distinct states: 2244
+  composed:   Distinct states: 5000
+  today:      Transitions: 3360
+  composed:   Transitions: 7790
+  today:      Depth: 8
+  composed:   Depth: 10
+REPORT DECIDES MORE mc-inner-fifo/OneAPMessage
+  today:      Distinct states: 20
+  composed:   Distinct states: 5000
+  today:      Transitions: 16
+  composed:   Transitions: 9976
+  today:      Depth: 4
+  composed:   Depth: 627
+port voucher-issue
+port voucher-cancel
+port voucher-redeem
+port voucher-transfer
+port barriers
+port scheduling-allocator
+port voucher-life-cycle
+REPORT DIFFERS voucher-life-cycle/published
+  today:    Reached with swaps
+  composed: Reached
+  today:      Swapping v1, v2, v3, keeping phantom, valid, redeemed, cancelled, init, working, done: 20 states, one for each family of swapped states · 60 transitions · depth 7 · for consistent
+  composed:   Distinct states: 64
+  today:      Swapping v1, v2, v3, keeping phantom, valid, redeemed, cancelled, init, working, done: 20 states, one for each family of swapped states · 60 transitions · depth 7 · for typeOK
+  composed:   Transitions: 192
+  today:      Every claim above is unchanged by these swaps, so each result covers every state.
+  composed:   Depth: 7
+REPORT DIFFERS voucher-life-cycle/OneVoucher
+  today:    Reached with swaps
+  composed: Reached
+  today:      Swapping v1, v2, v3, keeping phantom, valid, redeemed, cancelled, init, working, done: 4 states, one for each family of swapped states · 4 transitions · depth 3 · for typeOK
+  composed:   Distinct states: 4
+  today:      Swapping v1, v2, v3, keeping phantom, valid, redeemed, cancelled, init, working, done: 4 states, one for each family of swapped states · 4 transitions · depth 3 · for consistent
+  composed:   Transitions: 4
+  today:      Every claim above is unchanged by these swaps, so each result covers every state.
+  composed:   Depth: 3
+port btree-kvstore
+port turing-paxos-consensus
+REPORT DIFFERS turing-paxos-consensus/published
+  today:    Reached with swaps
+  composed: Reached
+  today:      Swapping a, b, c, v1, v2: 2 states, one for each family of swapped states · 3 transitions · depth 2 · for inv
+  composed:   Distinct states: 4
+  today:      Every claim above is unchanged by these swaps, so each result covers every state.
+  composed:   Transitions: 3
+  today:    
+  composed:   Depth: 2
+REPORT DIFFERS turing-paxos-consensus/TwoChoices
+  today:    Reached with swaps
+  composed: Reached
+  today:      Swapping a, b, c, v1, v2: 2 states, one for each family of swapped states · 2 transitions · depth 2 · for inv
+  composed:   Distinct states: 3
+  today:      Every claim above is unchanged by these swaps, so each result covers every state.
+  composed:   Transitions: 2
+  today:    
+  composed:   Depth: 2
+port turing-paxos-voting
+port turing-paxos-tiny
+port paxos-mc-consensus
+port simple-allocator
+port spanning
+REPORT DECIDES MORE spanning/broadcast
+  today:      Claims: sentByConnectedProcesses undetermined, typeOK violated
+  composed:   Claims: sentByConnectedProcesses held, typeOK violated
+  today:      Distinct states: 4
+  composed:   Distinct states: 16
+  today:      Transitions: 5
+  composed:   Transitions: 40
+  today:      Depth: 3
+  composed:   Depth: 7
+port ap-spanning
+REPORT DECIDES MORE ap-spanning/OneWayLinks
+  today:      Distinct states: 4
+  composed:   Distinct states: 16
+  today:      Transitions: 5
+  composed:   Transitions: 40
+  today:      Depth: 3
+  composed:   Depth: 7
+port glowing-clean
+port glowing-stages
+port glowing-product
+port token-ring
+port peterson-safety
+port auxiliary-lockhs
+port auxiliary-lock
+port coffee-can
+port cigarette-smokers
+port chameneos
+port prisoners
+port prisoners-single-switch
+port barrier
+port readers-writers
+port single-lane-bridge
+REPORT DIFFERS single-lane-bridge/GappedPositions
+  today:    Reached with swaps
+  composed: Reached
+  today:      Swapping r1, r2, l1, l2: 1 states, one for each family of swapped states · 0 transitions · depth 1 · for typeOK
+  composed:   Distinct states: 16
+  today:      Every claim above is unchanged by these swaps, so each result covers every state.
+  composed:   Transitions: 32
+  today:    
+  composed:   Depth: 9
+  today:    Trace
+  composed: 
+  today:      0. start: location: [rightOne: 4, leftOne: 1], waiting: [rightOne]
+  composed: Trace
+  today:      1. moveOutsideBridge(car: leftOne): location: [rightOne: 4, leftOne: 1] → [rightOne: 4, leftOne: 2], waiting: [rightOne] → [rightOne, leftOne]
+  composed:   0. start: location: [rightOne: 4, leftOne: 1], waiting: [rightOne]
+  today:    
+  composed:   1. moveOutsideBridge(car: leftOne): location: [rightOne: 4, leftOne: 1] → [rightOne: 4, leftOne: 2], waiting: [rightOne] → [rightOne, leftOne]
+port game-of-life
+port two-phase
+port teaching-simple
+port teaching-simple-regular
+port hour-clock
+port published-hour-clock-2
+port hour-clock-2
+port least-circular-substring
+port find-highest
+port binary-search
+port quicksort
+port chang-roberts
+REPORT DECIDES MORE chang-roberts/APChangRoberts
+  today:      Claims: correctness undetermined, typeOK undetermined
+  composed:   Claims: correctness held, typeOK held
+  today:      Distinct states: 76
+  composed:   Distinct states: 137
+  today:      Transitions: 108
+  composed:   Transitions: 219
+  today:      Depth: 4
+  composed:   Depth: 10
+0 match, 0 differ, 151 skipped (liveness, fairness, views and the like)
+time: today 0.00 s, composed 0.00 s
+UNAVAILABLE UnselectedPredicateModel/graphOnly: its claim traps
+reports: 158 the same, 28 where the composed Checker decides more, 27 differ, 1 unavailable
+EXIT 0
