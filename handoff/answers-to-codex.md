@@ -1071,3 +1071,25 @@ environment that covers every caller. The "any sender" environment cost more tha
 
 So reduction as a first pass waits for the generated holder stand-in (`split-check/COST.md`). A reduction computed
 after a check can't save that check, as you say.
+
+## 17. Direction on the one-member design (passed on at the owner's request, 26 Dec)
+
+This section is the coordinator's recommendation. The owner asked for it to be passed on to you. It is not a final decision: the review of your design (section 18, which follows) is still running and could change it. **Do not start building yet.**
+
+**Recommendation (opinion, coordinator):** the one-member design is the path forward. Reduction comes later, and only as something it has to earn.
+
+Why it fits the project's rules (opinion):
+- *The machine you check is the machine you run:* the app, the check and the TLA+ export would all follow one set of composition rules.
+- *Resolve meaning once:* the mailbox, room and scheduling rules are written in four places today (export ModelReader, SystemMachine, LinkedComposition, LinkedActor). This makes them one.
+- *Delete before abstracting:* each step must remove the copy it replaces. If the old copies stay, the design is a fifth copy and has failed.
+- *SwiftTLA built in SwiftTLA:* the rules become a model that SwiftTLA checks, which is the project's finish line.
+
+Order (recommend):
+1. Land PR 717 (the second merge).
+2. Switch `#check` to the composed Checker and delete the old checker.
+3. Move the composition rules into one model, one rule at a time, deleting the old copies as you go (each step deletes what it replaces).
+4. Only then try reduction (invariant slicing or anything else) on top.
+
+Reduction rule (recommend): a reduced check never says "held" on a guess. Where its conditions are not shown to hold, it falls back to the full check, or says "undecided" if that is too big. Stuck mailboxes, unaccepted messages and `isIdle` claims always take the full check. It must show real savings on the deli before it stays.
+
+Soundness (unknown): the design is paper only, with no build, test or TLC run behind it. One shared rule removes the gaps between copies, but it can also be wrong everywhere at once, so hand-counted examples, TLC comparisons and outside break-reviews are still required. The part trusted least is the "preparation" step (deciding whether a step can run before running it), which is new compiler work that much of the design rests on.
