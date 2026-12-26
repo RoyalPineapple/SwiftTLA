@@ -1,54 +1,58 @@
-# Handoff: the second merge, PR 717 (26 Dec 2026, ~09:55 UTC)
+# Handoff: the second merge, PR 717 (26 Dec 2026, ~11:40 UTC). CODEX OWNS THE BRANCH NOW.
 
 Thread: "Run every model on one machine". Repo: github.com/RoyalPineapple/SwiftTLA. Swift 6.4.3.
 
 ## Where it stands
 - PR 717 (`claude/project-thread-o53tkt-merge2` into main) is open and ready for review. Auto-merge is OFF and must stay
   off until the merge is decided by hand.
-- **Head: `0ea57671d`** ("Count a send to a linked copy in the gate's send count"). Everything is pushed, and the
-  working tree is clean.
-- CI on 0ea57671d:
-  - pull_request runs 51924247733 (tests) and 51924247749 (non-test checks; success).
-  - TLC-backed dispatch 51924241999.
-  - Expect the shape failures listed below in the `swift-test-suites (ordinary-testing)` job
-    (CompositionShapeTests). Read every `recorded an issue` and `outcome` line, not only the first crash.
+- **Head: `32d414326`.** Everything is pushed. Nothing exists only on the Claude container: the only local edit was
+  Package.swift (to build only the shape and gate tests), and it was reverted, not committed.
+- The push of 32d414326 started a new pull_request CI run. No TLC-backed run has been started on it yet (command below).
 - **The merge rule** (the owner said "Land this" at 08:11 UTC; the coordinator set the conditions):
   - Both runs are green.
   - The reviewer ("Prove our checks are sound") has passed every change that alters what a check claims.
   - Merge by hand (squash), then tell the coordinator the merge commit.
 
-## Reviews passed
-- H8 (one count of sends per link, loud stop on a miss): PASS at `7ab5c057d`. H8 10, DTop 22, ZHost 21, ZTick 5, all
-  equal to TLC.
-- Stand-in counts for KnownGateGaps models: PASS at `0bd82fdbf`. No user model can reach them, and a missing count
-  stops.
-- Linked-copy send count: PASS at `0ea57671d`. CPoke, CPick and COuter each give 193 states, TLC 193. The probes are in
-  project files soundness/review-merge2/recheck-0ea5/.
+## The last three commits
+- `0ea57671d`: the gate counts a send to a linked copy (`mostMessages(in:throughCopies: true)`, ModelReader only).
+  Reviewer PASS (CPoke, CPick and COuter each 193 states, TLC 193).
+- `e15ab62b6`: 15 composer shapes listed as `memberNotComposable`: WO_OC_NNS, NOS, NLN, NLS, PLA, PLN, PLS, PNA, PNS,
+  POA and POS, plus T_OC_NLN, T_OC_PLN, WL_OC_NLN and WL_OC_PLN.
+  - Cause: `holdsOnlyLinked` refuses owned copies, so a holder of links and owned copies has no composer view (a probe
+    test confirmed it).
+  - They were never measured as matching. Commit 68c7fa5f6 (WIP) copied the list wrongly.
+  - Recount: 162 of 195 shapes match TLC on the composer, the same number the owner was told.
+  - Every other catalog entry is checked by the test's exact outcome code, so no other entry was copied unmeasured.
+- `32d414326`: #check keeps refusing owned copies whose process awaits an answer on a link their holder gives them
+  (`SystemMembers` `awaitsOwned`, reason "owned copies whose process awaits an answer …").
+  - Main and fdc980e97 refuse ALL such copies (copiesNotBuilt). Measured at fdc980e97: 24 shapes refused this way.
+  - 717 started stepping "bound client" copies. For the await shapes that gives an extra state: the holder takes a
+    second `add` before copy 1's call is made. WL_OC_PNA gives 59 states, TLC 58.
+  - So these stay refused for now. The six PNA/POA owned-copies shapes (T/WO/WL × PNA/POA) are listed as
+    `copiesThatHoldMembers` in ShapeCatalog.swift, scripts/composition-shapes.py and shapes.json.
 
-## What's left before 717 can merge
-1. **List the 15 composer shapes as unreadable.** In Tests/CompositionShapeTests/ShapeCatalog.swift
-   (`composedShapes`), give these `gap: .memberNotComposable`: WO_OC_NNS, WO_OC_NOS, WO_OC_NLN, WO_OC_NLS, WO_OC_PLA,
-   WO_OC_PLN, WO_OC_PLS, WO_OC_PNA, WO_OC_PNS, WO_OC_POA, WO_OC_POS, T_OC_NLN, T_OC_PLN, WL_OC_NLN and WL_OC_PLN.
-   - Each run gives outcome 111 (memberNotComposable), while the catalog says 100 (matches TLC).
-   - Cause: `WiredSystemSyntax.holdsOnlyLinked` refuses owned copies (`!member.isCopies`). So a holder of links and
-     owned copies has no composer view: P_WO_OC_NNS doesn't conform to `_LinkedComposable`, which a probe test
-     confirmed. Its holder then marks it unreadable.
-   - It was never measured as matching on this branch. Commit 68c7fa5f6 (WIP) copied the list wrongly.
-   - The coordinator chose to list the shapes now and to fix them by merging the owned-copies branch after 717.
-   - Then say in 717's description that these 15 can't be read yet.
-2. **WL_OC_PNA and WL_OC_POA on `#check`** give 59 states and 95 edges; TLC gives 58 and 89.
-   - The extra state: both copies rung, nothing in any queue, no replies, `sentIDs={M_PNA1,M_PNA2}`.
-   - Main can't check these two at all (gap copiesThatHoldMembers there), so the only baseline is this branch.
-   - The TLC graphs were re-recorded under the export's idle guard in 8f51af709, so they are fresh.
-   - In progress: building CompositionShapeTests at fdc980e97, the commit before the send-count work, in worktree
-     /home/user/wt-pre, to see whether it already gave 59 there.
-   - If it gave 58 there, the send-count work caused this, and it gets fixed in 717.
-   - If it gave 59 there too, name it in 717's description and fix it next. The coordinator's rule: it is #check's own
-     answer, so it holds the merge until one of the two is settled.
-3. **Recount the composer shapes** that really match TLC at the head. The owner was told 162 of 195. Check whether that
-   count included the 15 above, and check that no other catalog entry was copied rather than measured.
+## What is verified, and how
+- At 0ea57671d, full `swift build --build-tests -Xswiftc -warnings-as-errors`: clean.
+- At 0ea57671d, the shape suite failed only on the 15 composer shapes and on WL_OC_PNA/POA. The SwiftTLATestingTests
+  suite passed 331. RoomForHandlerSendsTests passed 6, plus 1 known issue.
+- With 32d414326's runtime change but before its catalog lines: a narrow build (shape and gate tests only) passed. The
+  shape suite then failed on exactly the six PNA/POA shapes, with copiesNotBuilt, and on nothing else.
+- NOT verified:
+  - the shape suite with 32d414326's catalog lines;
+  - a full build of 32d414326 with -warnings-as-errors;
+  - the reviewer's look at the refusal.
+
+## Next steps, in order
+1. Run the shape suite on 32d414326: build, then run the CompositionShapeTests runner (commands below). Expect only the
+   3 known issues.
+2. Ask "Prove our checks are sound" to look at 32d414326's refusal. It changes what #check accepts, but only back to
+   main's behavior.
+3. Start the TLC-backed run (command below). Read every failure in both runs' logs, not only the first crash.
+4. When both runs are green and the reviewer has passed it, squash-merge 717 and tell the coordinator the commit.
 
 ## Build and test (Linux container)
+- The catalog says "Written by scripts/composition-shapes.py", but it has drifted from the script: the AW `awaitsAMember` gaps and the composer gaps were edited by hand. Don't regenerate it without first porting those into the script.
+- A narrow build: edit Package.swift line 259 to keep `["CompositionShapeTests", "SwiftTLAGateTests"]` and run with `SWIFTTLA_PARITY_TESTS_ONLY=1 swift build --build-tests ...` (about 25 minutes). Never commit that edit.
 - `export PATH=/opt/swift-dl/swift-6.4.3-RELEASE-ubuntu24.04/usr/bin:$PATH`.
 - Full build: `swift build --build-tests -Xswiftc -warnings-as-errors`, about 70-80 minutes on 4 cores. One target:
   `swift build --target CompositionShapeTests --configuration debug -Xswiftc -assert-config -Xswiftc Debug`, about
@@ -111,7 +115,7 @@ Thread: "Run every model on one machine". Repo: github.com/RoyalPineapple/SwiftT
      larger arm.
    - Then delete `throughCopies`.
 4. **Owned copies in the composer:** merge `claude/project-thread-o53tkt-owned-copies-wip` (handoff/owned-copies-and-generics.md).
-   That makes `holdsOnlyLinked` accept owned copies, which clears the 15 shapes above. Still open there: T_OC_PLA and
+   That makes `holdsOnlyLinked` accept owned copies, which clears the 15 composer shapes. Also fix the holder's busy rule for an owned copy whose process awaits a supplied link, then drop `awaitsOwned` and the six PNA/POA gaps. Still open there: T_OC_PLA and
    WO_OC_PLA lose states (110/196 against TLC 169/398).
 5. **Move the KnownGateGaps linked holders** (41 in SwiftTLATests, plus some in TestingTests) into a plugin target such
    as CheckFixtures. Then delete `standInMostSends`, `_noStandInCount` and `_knownGateGaps_`.

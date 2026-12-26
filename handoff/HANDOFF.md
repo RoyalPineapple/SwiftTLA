@@ -1,4 +1,4 @@
-# SwiftTLA handoff, 26 December 2026, 10:15 UTC
+# SwiftTLA handoff, 26 December 2026, 11:45 UTC
 
 This page is for the owner, or for any person or coding agent (Codex, Claude) who carries on with only the repo and this folder.
 Every PR state, branch head and CI result on this page was read from GitHub at 10:00 UTC on 26 Dec.
@@ -7,7 +7,9 @@ This folder has one note for each piece of work. If a note is newer than this pa
 
 ## Read this first
 - `main` (`83bd5c290`) works today. It keeps working even if nothing below gets finished.
-- The job that matters now is **landing PR 717, the second merge** (job 1). Its CI was red when this page was written.
+- **Codex owns the work in flight from 26 Dec ~11:40 UTC.** The Claude threads have pushed and stopped. Order: PR 717
+  first (job 1), then the composed Checker branch, which carries PR 718's fairness work (job 4). The one-member design
+  (`brief-one-member-design.md`, `answers-to-codex.md` sections 17 and 18) waits for its review before anyone builds it.
 - Everything lives on a pushed branch or in this folder. If it isn't in one of those places, treat it as lost.
 - Evidence (soundness reviews, bug hunt, cleanup, engine-composition, composition graphs, split-check, spikes) is in the
   private repo RoyalPineapple/SwiftTLA-support, same paths as the project files; start with its README.md. Its copy of
@@ -30,13 +32,10 @@ Also landed on main on 25 Dec:
   an owned call into its holder's step only once. 710 is closed as included.
 
 ## 2. What's in flight
-- **PR 717**, the second merge. The soundness review passed at its head `0ea57671d` (26 Dec 09:09 UTC). CI at that head:
-  - PR run 51924247733: `swift-test-suites (ordinary-testing)` FAILED. `ComposedShapeTests.composedShape` gives the
-    wrong graph on owned-copy shapes, among them WO_OC_NNS, WO_OC_NOS, WO_OC_NLN, WO_OC_NLS, WO_OC_PNS,
-    WO_OC_PNA, WO_OC_POS, WO_OC_POA, T_OC_NLN, T_OC_PLN and WL_OC_NLN. At 10:00 the ordinary suite was still running.
-    apple-platform-examples and canonical-corpus-export passed.
-  - TLC-backed run 51924241999 is still running. Someone started it by hand, because the PR run doesn't run the TLC suite.
-  - Auto-merge is OFF. The thread that owns 717 merges it by hand when both runs are green.
+- **PR 717**, the second merge, at `32d414326`. The soundness review passed up to `0ea57671d`. The red shape tests at
+  `0ea57671d` are handled: 15 owned-copy shapes the composer can't read are listed as gaps, and six PNA/POA owned-copy
+  shapes stay refused by `#check`. The new refusal needs an outside review, a green PR run and a green TLC run. Auto-merge is
+  OFF; merge by hand. Details: `merge2-fixes.md`.
 - **The composed Checker** (merge 3): draft PR 672 on `claude/composed-checker`, head `838c700f7`. That head includes
   the fairness marks (PR 718, merged into it). Work is moving it off its scaffolding (`MachineSide`) and onto the
   author's structs (`CompositionSide`).
@@ -68,10 +67,10 @@ messages that arrive mid-work, full mailboxes, and any delivery order.
 ## The jobs, in order
 | # | Job | Branch @ head | PR | State (26 Dec 10:00 UTC) | Next step | Note |
 |---|---|---|---|---|---|---|
-| 1 | Land the second merge | `claude/project-thread-o53tkt-merge2` @ `0ea57671d` | 717 (ready, auto-merge OFF) | Review passed at this head. PR run red (owned-copy shapes in ordinary-testing). TLC run 51924241999 still running | Three things are left (`merge2-fixes.md`): list the 15 owned-copy shapes the composer can't read as `gap: .memberNotComposable`; settle WL_OC_PNA and WL_OC_POA (`#check` finds 59 states, TLC 58); recount the composer's matches. Then run the PR CI once, plus one TLC run started by hand (`ci.yml` dispatch), and merge by hand when both are green. If a fix changes what a check claims, the reviewer checks it again | `merge2-fixes.md` |
+| 1 | Land the second merge (owner: Codex) | `claude/project-thread-o53tkt-merge2` @ `32d414326` | 717 (ready, auto-merge OFF) | Review passed up to `0ea57671d`. `e15ab62b6` lists 15 owned-copy shapes the composer can't read; `32d414326` keeps #check refusing owned copies that await a supplied link (WL_OC_PNA was 59 states vs TLC 58). New PR run started by that push; no TLC run yet | 1. Run the shape suite on `32d414326`. 2. Outside review of the `32d414326` refusal. 3. Start the TLC run (`ci.yml` dispatch). 4. Merge by hand when the PR run and the TLC run are both green | `merge2-fixes.md` |
 | 2 | 717's follow-ups | new small PRs off main after 717 lands | none yet | Measured, not built | (a) The composer refuses OS_Desk and OS_Hall by name, or handles them: today it finds 1 state and 0 edges where TLC finds the whole graph. (b) Room check for an owned member's own turn (QHost: `#check` 5 states, TLC 4; main has this bug too). (c) Delete the stand-in send counts by moving the KnownGateGaps holders into a target that runs the gate plugin. (d) When a `@Linked` holder has a `@Process`, the refusal names the wrong cause | `merge2-fixes.md` |
 | 3 | Owned copies that hold members | `claude/project-thread-o53tkt-owned-copies-wip` @ `96b507751` | none | 24 of 27 owned-copy shapes are right: 20 equal TLC, and 4 have TLC graphs recorded before the export's idle guard. T_OC_PLA and WO_OC_PLA lose states (110 of TLC's 169) | First merge in 717's branch (or main, once 717 lands). Then find where T_OC_PLA loses states | `owned-copies-and-generics.md` |
-| 4 | Move `#check` once, straight to the composed Checker | `claude/composed-checker` @ `838c700f7` | 672 (draft) | Compared side by side with today's checker: no case where it is wrong. Speed on ComposedGrid: 2.86e9 instructions against today's 2.35e9 | Work through the items listed in `composed-checker.md`, in order; the first is OS_Desk/OS_Hall after 717. Fairness on the struct side is done (30 shapes decide and hold, as today's `#check` and TLC do). PRs 696, 711 and 718 are merged into this branch, so their branches are spent. Then switch `#check` over and get an outside review. Today's checker is NEVER ported to the new runtime | `composed-checker.md`, `temporal-claims-and-speed.md` |
+| 4 | Move `#check` once, straight to the composed Checker (owner: Codex, after job 1) | `claude/composed-checker` @ `838c700f7` | 672 (draft) | Compared side by side with today's checker: no case where it is wrong. Speed on ComposedGrid: 2.86e9 instructions against today's 2.35e9 | Work through the items listed in `composed-checker.md`, in order; the first is OS_Desk/OS_Hall after 717. Fairness on the struct side is done (30 shapes decide and hold, as today's `#check` and TLC do). PRs 696, 711 and 718 are merged into this branch, so their branches are spent. Then switch `#check` over and get an outside review. Today's checker is NEVER ported to the new runtime | `composed-checker.md`, `temporal-claims-and-speed.md` |
 | 5 | Delete the old runtime and the old checker | after jobs 1 and 4 | none | About 8,450 hand-written and 6,900 generated lines (measured 25 Dec) | Delete them in the same PR that moves their last user | `deletions-and-tests.md` |
 | 6 | Build the stuck-mailbox check again on the new runtime | `claude/project-thread-oqmc3n` @ `b2aaddf80` | 716 (draft, red, review BLOCK) | The design is done. The review blocked it because `#check` reserves room from static counts while the app sends actual counts | After 717 lands, rebuild it on main with "fix A": `#check` and the app both reserve the gate's static count for each step | `stuck-mailbox.md` |
 | 7 | The composed runtime | `claude/project-thread-zkwr8r-driver-reply` @ `e09d20d0b` | none | `Driver<Model>`'s graph equals TLC's (12 states, 15 steps) | Put the scheduler reply into the Driver (`claude/service-reply-from-argument` @ e176a5d2, in review). Then emit every owned holder straight from the struct | `composed-runtime.md`, `services.md` |
