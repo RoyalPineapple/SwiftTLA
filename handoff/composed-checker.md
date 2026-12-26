@@ -78,7 +78,12 @@
 7. **Report text**: trace fields come from the machine's `describeFieldsForReport`; `CompositionSide.fields(of:)`
    gives the export's record. Report dents: no swaps, linked reduction, recovery, linked witness replay,
    `violatedId`, TraceLog.
-8. **Views, freeze, symmetry**: only validation scenarios use them, through MachineSide.
+8. **Value swaps (symmetry) on the composed Checker**, required before the switch (coordinator's decision, 26 Dec
+   10:07 UTC, reported to Alex): #check has them today and reduction is a core job. Owner: nobody yet. Needs: the
+   composed Checker to store and compare states by a canonical swapped form (today: `ValueSymmetryGroup.canonical`
+   over the formal projection, `MachineValidator.symmetricSearch`), on CompositionSide too, with only claims every
+   swap leaves unchanged. Measured case: 2-filling deli, 197,056 states with swaps against 393,992 without.
+   Views and freeze: only validation scenarios use them, through MachineSide.
 9. Ports comparison on CompositionSide (REPORTS=1 + STRUCTSIDE=1, PORTS=all, plus OS_Desk/OS_Hall): 0 wrong sides.
 10. Speed equal to today's; then point `#check` at `ComposedCheck(CompositionSide(...))`, an outside soundness
     review ("Prove our checks are sound"), delete MachineSide and today's checker. When branch
