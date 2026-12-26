@@ -17,8 +17,8 @@ package struct DijkstraMutexModel {
     /// has to check.
     package enum Temporary: Hashable {
         @TLAName("defaultInitValue") case notAssigned
-        case owner(process: Process)
-        case peersToCheck(peers: Set<Process>)
+        case owner(Process)
+        case peersToCheck(Set<Process>)
     }
 
     @TLAName("Proc") package let processes: Set<Process>
@@ -84,7 +84,7 @@ package struct DijkstraMutexModel {
 
     @TLAName("Li3a")
     @Step private mutating func readOwner(_ process: Process) {
-        temporary[process] = Temporary.owner(process: preferredProcess)
+        temporary[process] = Temporary.owner(preferredProcess)
     }
 
     @TLAName("Li3b")
@@ -107,7 +107,7 @@ package struct DijkstraMutexModel {
     @TLAName("Li4a")
     @Step private mutating func beginPeerCheck(_ process: Process) {
         outsideFinalCheck[process] = false
-        temporary[process] = Temporary.peersToCheck(peers: processes.subtracting([process]))
+        temporary[process] = Temporary.peersToCheck(processes.subtracting([process]))
     }
 
     @TLAName("Li4b")
@@ -117,7 +117,7 @@ package struct DijkstraMutexModel {
             return .completed(true)
         } else {
             let peer = try #oneOf(remaining)
-            temporary[process] = Temporary.peersToCheck(peers: remaining.subtracting([peer]))
+            temporary[process] = Temporary.peersToCheck(remaining.subtracting([peer]))
             if outsideFinalCheck[peer] {
                 return .pending
             } else {

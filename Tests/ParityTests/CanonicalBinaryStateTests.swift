@@ -374,6 +374,93 @@ struct CanonicalBinaryStateTests {
         #expect(try mapped != CanonicalBinaryState.encode(transposed))
     }
 
+    @Test(arguments: ["paxos-mcvoting", "turing-paxos-voting", "byzpaxos-voteproof"])
+    func eachAcceptorsVoteTuplesBecomeRecords(caseID: String) throws {
+        let layout = try #require(publishedPorts().referenceTuples[caseID])
+        func vote(_ ballot: Int, _ value: String) -> TLAValue {
+            .record(["ballot": .int(ballot), "value": .constant(value)])
+        }
+        let source = try state([("votes", .function([
+            .constant("a1"): .set([.tuple([.int(0), .constant("v1")]), .tuple([.int(1), .constant("v2")])]),
+            .constant("a2"): .set([])]))])
+        let ported = try state([("votes", .function([.constant("a1"): .set([vote(0, "v1"), vote(1, "v2")]),
+                                                     .constant("a2"): .set([])]))])
+        let mapped = try CanonicalBinaryState.mappingUpstreamTuples(CanonicalBinaryState.encode(source), layouts: layout)
+        #expect(try mapped == CanonicalBinaryState.encode(ported))
+        // The key stays with its own votes: moving them to another acceptor or pairing other ballots differs.
+        let moved = try state([("votes", .function([.constant("a1"): .set([]),
+                                                    .constant("a2"): .set([vote(0, "v1"), vote(1, "v2")])]))])
+        let paired = try state([("votes", .function([.constant("a1"): .set([vote(0, "v2"), vote(1, "v1")]),
+                                                     .constant("a2"): .set([])]))])
+        #expect(try mapped != CanonicalBinaryState.encode(moved))
+        #expect(try mapped != CanonicalBinaryState.encode(paired))
+        let tuples = try state([("votes", .function([.constant("a1"): .set([.tuple([.int(0), .constant("v1")])]),
+                                                     .constant("a2"): .set([.tuple([.int(1), .constant("v2")])])]))])
+        let swapped = try state([("votes", .function([.constant("a1"): .set([.tuple([.int(1), .constant("v2")])]),
+                                                      .constant("a2"): .set([.tuple([.int(0), .constant("v1")])])]))])
+        #expect(try CanonicalBinaryState.mappingUpstreamTuples(CanonicalBinaryState.encode(tuples), layouts: layout)
+            != CanonicalBinaryState.mappingUpstreamTuples(CanonicalBinaryState.encode(swapped), layouts: layout))
+        // A set of votes without acceptors, a vote of three positions, or a bare value is not this shape.
+        for unexpected: TLAValue in [.set([.tuple([.int(0), .constant("v1")])]),
+                                     .function([.constant("a1"): .set([.tuple([.int(0), .constant("v1"), .int(2)])])]),
+                                     .function([.constant("a1"): .tuple([.int(0), .constant("v1")])])] {
+            #expect(throws: CanonicalBinaryState.CodingError.malformed) {
+                try CanonicalBinaryState.mappingUpstreamTuples(CanonicalBinaryState.encode(state([("votes", unexpected)])),
+                                                               layouts: layout)
+            }
+        }
+    }
+
+    @Test(arguments: ["dijkstra-mutex-0", "dijkstra-mutex-1"])
+    func dijkstraTemporaryBecomesThePortsCases(caseID: String) throws {
+        typealias Temporary = DijkstraMutexModel.Temporary
+        let variants = try #require(publishedPorts().referenceVariants[caseID])
+        let (p1, p2, p3) = (TLAValue.constant("p1"), TLAValue.constant("p2"), TLAValue.constant("p3"))
+        func temp(_ values: [TLAValue: TLAValue]) throws -> Data {
+            try CanonicalBinaryState.encode(state([("temp", .function(values))]))
+        }
+        func mapped(_ values: [TLAValue: TLAValue]) throws -> Data {
+            try CanonicalBinaryState.mappingUpstreamValues(temp(values), constants: [], variants: variants)
+        }
+        let upstream = [p1: .constant("defaultInitValue"), p2: p3, p3: .set([p1, p2])]
+        let ported = [p1: Temporary.notAssigned.tlaValue, p2: Temporary.owner(.three).tlaValue,
+                      p3: Temporary.peersToCheck([.one, .two]).tlaValue]
+        #expect(try mapped(upstream) == temp(ported))
+        // An owner and the set holding only that process stay apart, as do the empty set and the default.
+        #expect(try mapped([p1: p2]) != mapped([p1: .set([p2])]))
+        #expect(try mapped([p1: .set([])]) != mapped([p1: .constant("defaultInitValue")]))
+        #expect(try mapped([p1: .set([])]) == temp([p1: Temporary.peersToCheck([]).tlaValue]))
+        for unexpected: TLAValue in [.int(1), .string("p1"), .tuple([p1]), .bool(true)] {
+            #expect(throws: CanonicalBinaryState.CodingError.malformed) { try mapped([p1: unexpected]) }
+        }
+    }
+
+    @Test func everyVariantCaseMustMatchAndHaveItsOwnTag() throws {
+        let variants: [String: PortCatalog.UntaggedVariant] = [
+            "temp": .init(at: [.values], cases: [.named("none"): "none", .modelValue: "owner", .set: "peers"])]
+        var seen: [String: Set<PortCatalog.UntaggedVariant.Kind>] = [:]
+        _ = try CanonicalBinaryState.mappingUpstreamValues(
+            CanonicalBinaryState.encode(state([("temp", .function([.constant("p1"): .set([])]))])),
+            constants: [], variants: variants, values: [:], seen: &seen)
+        #expect(throws: ValidationEvidenceComparisonError.invalidEvidence(
+            "variant cases of temp never matched: [\"none\", \"owner\"]")) {
+            try CanonicalBinaryState.requireEveryVariantCase(variants, seen: seen)
+        }
+        _ = try CanonicalBinaryState.mappingUpstreamValues(
+            CanonicalBinaryState.encode(state([("temp", .function([.constant("p1"): .constant("none"),
+                                                                   .constant("p2"): .constant("p1")]))])),
+            constants: [], variants: variants, values: [:], seen: &seen)
+        try CanonicalBinaryState.requireEveryVariantCase(variants, seen: seen)
+        // Two payload-free cases with one tag would make two upstream values one.
+        let shared: [String: PortCatalog.UntaggedVariant] = [
+            "temp": .init(at: [.values], cases: [.named("none"): "empty", .named("null"): "empty"])]
+        #expect(throws: CanonicalBinaryState.CodingError.malformed) {
+            try CanonicalBinaryState.mappingUpstreamValues(
+                CanonicalBinaryState.encode(state([("temp", .function([.constant("p1"): .constant("none")]))])),
+                constants: [], variants: shared)
+        }
+    }
+
     @Test func untaggedBufferValuesBecomeThePortsCases() throws {
         let ports = publishedPorts()
         let tuples = try #require(ports.referenceTuples["mc-write-through-cache"])
@@ -466,6 +553,41 @@ struct CanonicalBinaryStateTests {
         let unchanged = try CanonicalBinaryState.mappingUpstreamValues(CanonicalBinaryState.encode(acquiring), constants: [],
                                                                        variants: [:], values: values)
         #expect(try unchanged == CanonicalBinaryState.encode(acquiring))
+    }
+
+    @Test("a value the table leaves alone may not equal one of its outputs")
+    func unlistedValueMayNotEqualATableOutput() throws {
+        let values: [String: [TLAValue: TLAValue]] = ["x": [.string("a"): .string("b")]]
+        func mapped(_ value: TLAValue) throws -> Data {
+            try CanonicalBinaryState.mappingUpstreamValues(CanonicalBinaryState.encode(state([("x", value), ("y", .int(0))])),
+                                                           constants: [], variants: [:], values: values)
+        }
+        // Upstream starts at "a"; a port mutated to start at "b" would compare equal if "b" passed untouched.
+        #expect(try mapped(.string("a")) == CanonicalBinaryState.encode(state([("x", .string("b")), ("y", .int(0))])))
+        #expect(throws: CanonicalBinaryState.CodingError.malformed) { try mapped(.string("b")) }
+        #expect(throws: CanonicalBinaryState.CodingError.malformed) { try mapped(.tuple([.string("b")])) }
+        // A legitimate table: its outputs never occur in upstream's values.
+        #expect(try mapped(.string("c")) == CanonicalBinaryState.encode(state([("x", .string("c")), ("y", .int(0))])))
+        #expect(try mapped(.tuple([.string("a"), .string("c")]))
+            == CanonicalBinaryState.encode(state([("x", .tuple([.string("b"), .string("c")])), ("y", .int(0))])))
+        // A composite built from mapped children may not equal an output either.
+        let nested: [String: [TLAValue: TLAValue]] = ["x": [.string("a"): .string("b"), .string("c"): .tuple([.string("b")])]]
+        #expect(throws: CanonicalBinaryState.CodingError.malformed) {
+            try CanonicalBinaryState.mappingUpstreamValues(CanonicalBinaryState.encode(state([("x", .tuple([.string("a")]))])),
+                                                           constants: [], variants: [:], values: nested)
+        }
+    }
+
+    @Test("upstream's own model value of a listed constant name is malformed")
+    func upstreamModelValueOfAConstantNameIsMalformed() throws {
+        func mapped(_ value: TLAValue) throws -> Data {
+            try CanonicalBinaryState.mappingUpstreamValues(CanonicalBinaryState.encode(state([("x", value)])),
+                                                           constants: ["p"], variants: [:])
+        }
+        #expect(try mapped(.string("p")) == CanonicalBinaryState.encode(state([("x", .constant("p"))])))
+        #expect(try mapped(.constant("q")) == CanonicalBinaryState.encode(state([("x", .constant("q"))])))
+        #expect(throws: CanonicalBinaryState.CodingError.malformed) { try mapped(.constant("p")) }
+        #expect(throws: CanonicalBinaryState.CodingError.malformed) { try mapped(.tuple([.string("p"), .constant("p")])) }
     }
 
     @Test("upstream's one pc splits into the backup transaction manager's three positions")

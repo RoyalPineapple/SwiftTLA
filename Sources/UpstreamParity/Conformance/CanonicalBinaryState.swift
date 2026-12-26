@@ -528,9 +528,22 @@ enum CanonicalBinaryState {
     static func mappingUpstreamValues(_ data: Data, constants: Set<String>,
                                       variants: [String: PortCatalog.UntaggedVariant],
                                       values: [String: [TLAValue: TLAValue]] = [:]) throws -> Data {
+        var seen: [String: Set<PortCatalog.UntaggedVariant.Kind>] = [:]
+        return try mappingUpstreamValues(data, constants: constants, variants: variants, values: values, seen: &seen)
+    }
+
+    /// As above, and adds to `seen` each variant case that tagged a value, by variable.
+    static func mappingUpstreamValues(_ data: Data, constants: Set<String>,
+                                      variants: [String: PortCatalog.UntaggedVariant],
+                                      values: [String: [TLAValue: TLAValue]],
+                                      seen: inout [String: Set<PortCatalog.UntaggedVariant.Kind>]) throws -> Data {
         guard !constants.isEmpty || !variants.isEmpty || !values.isEmpty else { return data }
         for replacements in values.values {
             guard Set(replacements.values).count == replacements.count else { throw CodingError.malformed }
+        }
+        // Two cases with one tag would write two payload-free upstream values the same.
+        for variant in variants.values {
+            guard Set(variant.cases.values).count == variant.cases.count else { throw CodingError.malformed }
         }
         var cursor = Cursor(data: data)
         let version = try cursor.take(8)
@@ -543,9 +556,11 @@ enum CanonicalBinaryState {
         for _ in 0..<count {
             let name = String(decoding: try cursor.stringBytes(), as: UTF8.self)
             var value = try naming(constants, in: cursor.formalValue())
-            if let replacements = values[name] { value = try replacing(replacements, in: value) }
+            if let replacements = values[name] {
+                value = try replacing(replacements, images: Set(replacements.values), in: value)
+            }
             if let variant = variants[name] {
-                value = try tagging(value, as: variant, at: variant.path[...])
+                value = try tagging(value, as: variant, at: variant.path[...], seen: &seen[name, default: []])
                 used += 1
             }
             try out.string(name)
@@ -555,24 +570,46 @@ enum CanonicalBinaryState {
         return Data(out.bytes)
     }
 
-    /// Every listed value, wherever it sits in the variable, becomes the port's spelling of it.
-    private static func replacing(_ replacements: [TLAValue: TLAValue], in value: TLAValue) throws -> TLAValue {
+    /// Every case of every variant must have tagged at least one value of the complete reference graph: a case
+    /// that never matched is a declaration nothing checked.
+    static func requireEveryVariantCase(_ variants: [String: PortCatalog.UntaggedVariant],
+                                        seen: [String: Set<PortCatalog.UntaggedVariant.Kind>]) throws {
+        for (name, variant) in variants.sorted(by: { $0.key < $1.key }) {
+            let unused = Set(variant.cases.keys).subtracting(seen[name] ?? [])
+            guard unused.isEmpty else {
+                throw ValidationEvidenceComparisonError.invalidEvidence(
+                    "variant cases of \(name) never matched: \(unused.compactMap { variant.cases[$0] }.sorted())")
+            }
+        }
+    }
+
+    /// Every listed value, wherever it sits in the variable, becomes the port's spelling of it. A value the table
+    /// does not list must not come out equal to one of its outputs: upstream would then have two values the port
+    /// spells one way, so that is malformed. By induction this keeps the replacement one-to-one on every value.
+    private static func replacing(_ replacements: [TLAValue: TLAValue], images: Set<TLAValue>,
+                                  in value: TLAValue) throws -> TLAValue {
         if let replacement = replacements[value] { return replacement }
+        let result: TLAValue
         switch value {
         case .int, .bool, .string, .constant:
-            return value
+            result = value
         case .set(let elements):
-            let replaced = Set(try elements.map { try replacing(replacements, in: $0) })
+            let replaced = Set(try elements.map { try replacing(replacements, images: images, in: $0) })
             guard replaced.count == elements.count else { throw CodingError.malformed }
-            return .set(replaced)
+            result = .set(replaced)
         case .tuple(let elements):
-            return .tuple(try elements.map { try replacing(replacements, in: $0) })
+            result = .tuple(try elements.map { try replacing(replacements, images: images, in: $0) })
         case .record(let record):
-            return .record(TLARecord(try record.fields.map { .init($0.name, try replacing(replacements, in: $0.value)) }))
+            result = .record(TLARecord(try record.fields.map {
+                .init($0.name, try replacing(replacements, images: images, in: $0.value))
+            }))
         case .function(let mapping):
-            return .function(try Dictionary(mapping.map { (try replacing(replacements, in: $0.key), try replacing(replacements, in: $0.value)) },
-                                            uniquingKeysWith: { _, _ in throw CodingError.malformed }))
+            result = .function(try Dictionary(mapping.map {
+                (try replacing(replacements, images: images, in: $0.key), try replacing(replacements, images: images, in: $0.value))
+            }, uniquingKeysWith: { _, _ in throw CodingError.malformed }))
         }
+        guard !images.contains(result) else { throw CodingError.malformed }
+        return result
     }
 
     /// A string-keyed function shares the record encoding, so a listed name as a field would change the value's
@@ -582,7 +619,11 @@ enum CanonicalBinaryState {
         switch value {
         case .string(let string):
             return constants.contains(string) ? .constant(string) : value
-        case .int, .bool, .constant:
+        case .constant(let name):
+            // Upstream's own model value of a listed name would become one with the string of that name.
+            guard !constants.contains(name) else { throw CodingError.malformed }
+            return value
+        case .int, .bool:
             return value
         case .set(let elements):
             let named = Set(try elements.map { try naming(constants, in: $0) })
@@ -600,34 +641,38 @@ enum CanonicalBinaryState {
     }
 
     private static func tagging(_ value: TLAValue, as variant: PortCatalog.UntaggedVariant,
-                                at path: ArraySlice<PortCatalog.UntaggedVariant.Step>) throws -> TLAValue {
+                                at path: ArraySlice<PortCatalog.UntaggedVariant.Step>,
+                                seen: inout Set<PortCatalog.UntaggedVariant.Kind>) throws -> TLAValue {
         guard let step = path.first else {
             let kind: PortCatalog.UntaggedVariant.Kind
             switch value {
             case .record: kind = .record
             case .int: kind = .integer
+            case .set: kind = .set
             case .constant(let name):
                 if let empty = variant.cases[.named(name)] {
+                    seen.insert(.named(name))
                     return .record([CompiledVariantCase.defaultTagField: .string(empty)])
                 }
                 kind = .modelValue
             default: throw CodingError.malformed
             }
             guard let name = variant.cases[kind] else { throw CodingError.malformed }
+            seen.insert(kind)
             return .record([CompiledVariantCase.defaultTagField: .string(name),
                             CompiledVariantCase.valuesField: .tuple([value])])
         }
         let rest = path.dropFirst()
         switch (step, value) {
         case (.values, .function(let mapping)):
-            return .function(try mapping.mapValues { try tagging($0, as: variant, at: rest) })
+            return .function(try mapping.mapValues { try tagging($0, as: variant, at: rest, seen: &seen) })
         case (.values, .tuple(let elements)):
-            return .tuple(try elements.map { try tagging($0, as: variant, at: rest) })
+            return .tuple(try elements.map { try tagging($0, as: variant, at: rest, seen: &seen) })
         case (.values, .record(let record)):
-            return .record(TLARecord(try record.fields.map { .init($0.name, try tagging($0.value, as: variant, at: rest)) }))
+            return .record(TLARecord(try record.fields.map { .init($0.name, try tagging($0.value, as: variant, at: rest, seen: &seen)) }))
         case (.field(let name), .record(let record)):
             guard let field = record.value(named: name) else { throw CodingError.malformed }
-            return .record(record.replacing(try tagging(field, as: variant, at: rest), for: name))
+            return .record(record.replacing(try tagging(field, as: variant, at: rest, seen: &seen), for: name))
         default:
             throw CodingError.malformed
         }
@@ -834,6 +879,13 @@ enum CanonicalBinaryState {
             let container = containers.first
             if container == .domain {
                 try mapDomain(containers: containers.dropFirst(), fields: fields, to: &output)
+                return
+            }
+            if container == .values {
+                // Keys stay as they are, so their order does too.
+                output.append(try mapFunction { cursor, payload in
+                    try cursor.mapTuple(containers: containers.dropFirst(), fields: fields, to: &payload)
+                })
                 return
             }
             let expected: UInt8 = container == .set ? 5 : 6

@@ -1,10 +1,54 @@
 import PortTestScope
 import Foundation
+import SwiftTLA
 import Testing
 @testable import UpstreamParity
 
 @Suite(PublishedPortsScope())
 struct AssumptionValidationEvidenceTests {
+    @Test("printed records become upstream's tuples by each print's declared field order")
+    func printedRecordsBecomeTuples() throws {
+        let layouts = try #require(PortCatalog.current.referencePrintedTuples["print-values-0"])
+        let record: CanonicalValue = .record(["game": .string("baseball"), "homers": .integer(70)])
+        let printed: [AssumptionPrint<CanonicalValue>] = [
+            .returning(.record(["label": .string("cats"), "count": .integer(4)]), .boolean(true)),
+            .returning(.record(["label": .string("record"), "record": record]), .boolean(true))]
+        let upstream: [AssumptionPrint<CanonicalValue>] = [
+            .returning(.tuple([.string("cats"), .integer(4)]), .boolean(true)),
+            .returning(.tuple([.string("record"), record]), .boolean(true))]
+        #expect(try AssumptionValidationEvidence.mappingPrintedRecords(printed, layouts: layouts) == upstream)
+        #expect(try AssumptionValidationEvidence.mappingPrintedRecords(printed, layouts: nil) == printed)
+        let carTalk = try #require(PortCatalog.current.referencePrintedTuples["car-talk-puzzle-1"])
+        let weights: CanonicalValue = .tuple([.integer(242), .integer(121)])
+        #expect(try AssumptionValidationEvidence.mappingPrintedRecords(
+            [.value(.record(["marker": .string("$!"), "weights": weights]))], layouts: carTalk)
+            == [.value(.tuple([.string("$!"), weights]))])
+
+        // The same values under the other print's fields would print the same tuple, so they are refused.
+        let crossed: [AssumptionPrint<CanonicalValue>] = [
+            .returning(.record(["label": .string("cats"), "record": .integer(4)]), .boolean(true)), printed[1]]
+        let unexpected: [[AssumptionPrint<CanonicalValue>]] = [
+            crossed,
+            [.returning(.tuple([.string("cats"), .integer(4)]), .boolean(true)), printed[1]],
+            [.returning(.record(["label": .string("cats"), "count": .integer(4), "extra": .integer(0)]), .boolean(true)),
+             printed[1]],
+            [printed[0]],
+            printed + printed
+        ]
+        for prints in unexpected {
+            #expect(throws: AssumptionValidationError.self) {
+                try AssumptionValidationEvidence.mappingPrintedRecords(prints, layouts: layouts)
+            }
+        }
+        #expect(throws: AssumptionValidationError.self) {
+            try AssumptionValidationEvidence.mappingPrintedRecords([.value(.tuple([]))], layouts: [[]])
+        }
+        #expect(throws: AssumptionValidationError.self) {
+            try AssumptionValidationEvidence.mappingPrintedRecords(
+                [.value(.record(["a": .integer(1), "b": .integer(2)]))], layouts: [["a", "a"]])
+        }
+    }
+
     @Test("a state-free verdict matches only with a matching TLC receipt")
     func comparesCompleteAssumptionVerdicts() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
