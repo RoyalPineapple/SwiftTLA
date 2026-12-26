@@ -25,4 +25,19 @@ struct RoomForHandlerSendsTests {
         let graph = try CompiledShape(D8_Top.Machine.self, "D8_Top").graph(nil)
         #expect(graph.states.count == 22, "#check: \(graph.states.count) states, TLC 22")
     }
+
+    /// The check finds every claim of D8 held, as TLC does: a delivered `go` is taken, whatever its handler sends.
+    @Test func deliveredStepIsNeverRefused() throws {
+        // D8 stops after two kicks, which TLC's configuration does not call a deadlock either.
+        let claims = ModelChecks(properties: Set(D8_Top.Machine.Property.allCases), checkDeadlock: false)
+        let result = try ReachabilityGraph.check(initialMachines: D8_Top.Machine.initialMachines(), maximumStates: 1_000,
+                                                 checking: claims)
+        if case .counterexample(let witness) = result { Issue.record("#check: \(witness.violations), TLC: no error") }
+    }
+
+    /// A step named with backticks finds its count: start, `repeat` with a ping waiting, the ping taken.
+    @Test func backtickedStepFindsItsCount() throws {
+        let graph = try CompiledShape(H8_Repeat.Machine.self, "H8_Repeat").graph(nil)
+        #expect(graph.states.count == 3, "#check: \(graph.states.count) states")
+    }
 }

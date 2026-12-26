@@ -75,3 +75,15 @@ struct D8_Top {
         try $mid.send(.go(f: f))
     }
 }
+
+/// An action whose name needs backticks: the gate's count is found by the name the machine asks with, `repeat`.
+@TLAModel
+struct H8_Repeat {
+    @Linked var svc = H8_Svc()
+    private(set) var n = 0
+    @Action mutating func `repeat`() throws {
+        try #when(n < 1)
+        n += 1
+        try $svc.send(.ping)
+    }
+}

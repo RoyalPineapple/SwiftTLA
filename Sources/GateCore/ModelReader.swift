@@ -1908,7 +1908,7 @@ struct ModelReader {
                 let most = Stmt.mostMessages(in: action.body)
                 var counts = Dictionary(links.map { ($0.1, most[.queue($0.0, path: [])] ?? 0) }, uniquingKeysWith: max)
                 for link in holding.requiredLinks.keys { counts[link] = most[.requirement(link)] ?? 0 }
-                return (action.name.swift, counts)
+                return (action.name.unescapedSwift, counts)
             }
             let mostSends: [String: [String: Int]] = links.isEmpty && holding.requiredLinks.isEmpty ? [:]
                 : Dictionary(actions.map(sends), uniquingKeysWith: { $0.merging($1, uniquingKeysWith: max) })

@@ -297,8 +297,10 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
             }
         }
         let routed = try Spec.route(settled.requests, onto: before, wires: wires)
-        guard SystemScheduling.admits(before: before.map(\.count), after: routed.queues.map(\.count),
-                                      capacities: wires.map(\.capacity)) else {
+        // While room is `ignored` the question is only whether the receiver takes the message: the gate refuses a step
+        // that needs more than a link holds, so what it would send there is no refusal.
+        guard SystemRoom.ignored || SystemScheduling.admits(before: before.map(\.count), after: routed.queues.map(\.count),
+                                                            capacities: wires.map(\.capacity)) else {
             RefusalReasons.note("A wire this step sends on is full")
             return nil
         }
