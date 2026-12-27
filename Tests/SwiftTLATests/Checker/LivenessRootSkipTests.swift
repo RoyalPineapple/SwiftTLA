@@ -36,6 +36,243 @@ struct LivenessRootSkipTests {
         #expect(answer.roots == [shortLoop ? 3 : 2])
     }
 
+    private func search(_ input: TemporalGraph, groups: [Set<Int>], region: LassoRegion) throws -> LassoSearch {
+        var machine = try LassoSearch.Machine.makeMachine()
+        var steps = 0
+        var replies: [LassoSearch.Output] = []
+        let question = LassoSearch.Machine.Action.find(input: input, groups: groups, region: region)
+        try MachineRun.run(&machine, input: question, committed: &steps, guarded: false) { outputs, _ in
+            replies.append(contentsOf: outputs)
+        }
+        let answer = try machine._systemModelForStep()
+        #expect(replies == [.answer(trace: answer.best)])
+        return answer
+    }
+
+    @Test("The eight Ranked.tla witnesses retain physical moves, including duplicates and stutter", arguments: 1...8)
+    func ranked(_ number: Int) throws {
+        // CSR groups the numbered occurrences by source. Keep a separate key back to Ranked.G.
+        let slots = [1, 2, 7, 3, 8, 5, 4, 6]
+        let graph = StateGraph(count: 4, offsets: [0, 3, 5, 6, 8], targets: [2, 3, 2, 4, 4, 3, 2, 4], initial: [1])
+        let all: Set<Int> = [1, 2, 3, 4]
+        let enabled: [Set<Int>] = [all, all, [1], all, [1, 2], [1, 2], all, []]
+        let taken: [Set<Int>] = [[6], [3, 5, 8], [1, 2], [3, 8], [1], [1], [], []]
+        let groups: [[Set<Int>]] = [[[2, 4]], [[2, 4], [3]], [[3], [2]], [[2, 4]], [[4]], [[2, 4]], [], [[1], [2, 4], [3]]]
+        let pinned = [
+            Trace(path: [1, 2], loop: [4, 4, 2], edges: [1, 8, 6, 4]),
+            Trace(path: [1, 3], loop: [3], edges: [2, 5]),
+            Trace(path: [1, 3], loop: [3], edges: [2, 5]),
+            Trace(path: [1, 2], loop: [4, 2], edges: [1, 8, 4]),
+            Trace(path: [1, 2, 4], loop: [4], edges: [1, 3, 6]),
+            Trace(path: [1, 2], loop: [4, 2], edges: [1, 8, 4]),
+            Trace(path: [], loop: [], edges: []),
+            Trace(path: [1], loop: [1], edges: [0]),
+        ]
+        let index = number - 1
+        let fairness = Fairness(strong: [number == 4 || number == 5], takes: slots.map { taken[index].contains($0) },
+                                enabled: (1...4).map { enabled[index].contains($0) })
+        let input = TemporalGraph(graph: graph, fairness: fairness, stateRanks: number == 3 ? [1, 2, 2, 4] : [1, 2, 3, 4],
+                                  actionRanks: [9] + slots.map { $0 == 8 ? 0 : $0 })
+        let states = Array(repeating: true, count: graph.count)
+        let region = LassoRegion(first: states, via: [], second: states, visit: [],
+                                 allowed: Array(repeating: true, count: slots.count), stutter: states)
+        let answer = try search(input, groups: groups[index], region: region)
+        let physical = try answer.best.edges.map { edge -> Int in
+            guard edge != 0 else { return 0 }
+            return try #require(slots.indices.contains(edge - 1) ? slots[edge - 1] : nil)
+        }
+        #expect(Trace(path: answer.best.path, loop: answer.best.loop, edges: physical) == pinned[index])
+    }
+
+    @Test("Finish both parents of a tied layer, keep the diamond's first prefix and the judge's group order")
+    func lateTie() throws {
+        // 2 discovers 5 twice before 3 discovers 4 and 5. Both fair groups need a deeper row.
+        let graph = StateGraph(count: 8, offsets: [0, 2, 4, 6, 7, 8, 9, 11, 12],
+                               targets: [2, 3, 5, 5, 4, 5, 6, 7, 4, 5, 8, 8], initial: [1])
+        let states = Array(repeating: true, count: graph.count)
+        let moves = Array(repeating: true, count: graph.targets.count)
+        let fairness = Fairness(strong: [false], takes: moves, enabled: states)
+        let region = LassoRegion(first: states, via: [], second: states, visit: [], allowed: moves, stutter: states)
+        func question(_ start: Int) -> TemporalGraph {
+            let scoped = StateGraph(count: graph.count, offsets: graph.offsets, targets: graph.targets, initial: [start])
+            return TemporalGraph(graph: scoped, fairness: fairness, stateRanks: [1, 2, 2, 3, 3, 4, 4, 5],
+                                 actionRanks: [9, 3, 4, 2, 2, 6, 1, 1, 2, 1, 2, 1, 1])
+        }
+        let answer = try search(question(1), groups: [[8], [4, 6], [5, 7]], region: region)
+        #expect(answer.paths.ends == [1, 3, 5])
+        #expect(answer.paths.queue == [1, 2, 3, 5, 4])
+        #expect(answer.paths.head == 3)
+        #expect(answer.groups == [[4, 6], [5, 7]])
+        #expect(answer.best == Trace(path: [1, 3, 4], loop: [6, 4], edges: [2, 5, 7, 9]))
+        let flipped = try search(question(1), groups: [[5, 7], [4, 6]], region: region)
+        #expect(flipped.best == Trace(path: [1, 2, 5], loop: [7, 5], edges: [1, 3, 8, 10]))
+        let suffix = try search(question(7), groups: [[4, 6], [5, 7]], region: region)
+        #expect(suffix.best == Trace(path: [7], loop: [5, 7], edges: [10, 8]))
+        let absent = try search(question(8), groups: [[4, 6], [5, 7]], region: region)
+        #expect(absent.best == Trace(path: [], loop: [], edges: []))
+    }
+
+    @Test("All 12,288 Nearest.tla graph, start and eligibility questions retain every physical prefix")
+    func arbitraryEligibility() throws {
+        // With three vertices a shortest simple path uses at most two moves.
+        // List those occurrences directly in slot order, independent of discovery data.
+        let all = [true, true, true]
+        let fairness = Fairness(strong: [], takes: [], enabled: [])
+        var questions = 0
+        for mask in 0..<512 {
+            let rows = Graph(count: 3, edges: mask).rows
+            let targets = rows.flatMap { row in row.map { $0 + 1 } }
+            let offsets = [0, rows[0].count, rows[0].count + rows[1].count, targets.count]
+            let region = LassoRegion(first: all, via: [], second: all, visit: [],
+                                     allowed: Array(repeating: true, count: targets.count), stutter: all)
+            for source in 1...3 {
+                let graph = StateGraph(count: 3, offsets: offsets, targets: targets, initial: [source])
+                let input = TemporalGraph(graph: graph, fairness: fairness, stateRanks: [1, 1, 1],
+                                          actionRanks: [2] + Array(repeating: 1, count: targets.count))
+                var prefixes: [Int: [Int]] = [source: []]
+                let first = offsets[source - 1]..<offsets[source]
+                for i in first where targets[i] != source { prefixes[targets[i]] = [i + 1] }
+                for i in first {
+                    let middle = targets[i]
+                    for j in offsets[middle - 1]..<offsets[middle] where prefixes[targets[j]] == nil {
+                        prefixes[targets[j]] = [i + 1, j + 1]
+                    }
+                }
+                for choices in 0..<8 {
+                    // Every supplied singleton has a fair implicit stutter. Keep input order
+                    // against queue order; equal state ranks must not delegate this tie to actions.
+                    let order = [3, 2, 1].filter { state in choices & (1 << (state - 1)) != 0 }
+                    let groups = order.map { Set([$0]) }
+                    let result = try search(input, groups: groups, region: region)
+                    let length = order.compactMap { prefixes[$0]?.count }.min()
+                    let tied = order.filter { state in length != nil && prefixes[state]?.count == length }
+                    var expected = Trace(path: [], loop: [], edges: [])
+                    if let root = tied.first, let slots = prefixes[root] {
+                        let named = (offsets[root - 1]..<offsets[root]).first { targets[$0] == root }
+                        let closing = named.map { $0 + 1 } ?? 0
+                        expected = Trace(path: [source] + slots.map { targets[$0 - 1] }, loop: [root], edges: slots + [closing])
+                    }
+                    guard result.nearest == Set(tied), result.groups == tied.map({ Set([$0]) }), result.best == expected else {
+                        Issue.record("mask \(mask), start \(source), eligible \(choices), expected \(expected), got \(result.best)")
+                        return
+                    }
+                    questions += 1
+                }
+            }
+        }
+        #expect(questions == 12_288)
+    }
+
+    @Test("A tied pair in one fair group competes in root order, even against queue and action ranks")
+    func intraGroupTie() throws {
+        let graph = StateGraph(count: 3, offsets: [0, 2, 3, 4], targets: [3, 2, 3, 2], initial: [1])
+        let all = [true, true, true]
+        let input = TemporalGraph(graph: graph, fairness: Fairness(strong: [], takes: [], enabled: []),
+                                  stateRanks: [1, 2, 2], actionRanks: [8, 1, 7, 3, 4])
+        let region = LassoRegion(first: all, via: [], second: all, visit: [], allowed: [true, true, true, true], stutter: all)
+        let answer = try search(input, groups: [[2, 3]], region: region)
+        #expect(answer.paths.queue == [1, 3, 2])
+        #expect(answer.roots == [2, 3])
+        #expect(answer.best == Trace(path: [1, 2], loop: [2], edges: [2, 0]))
+    }
+
+    @Test("A new destination mask, state filter or occurrence order never inherits previous slots")
+    func physicalPrefixScope() throws {
+        let all = [true, true, true, true]
+        let original = StateGraph(count: 4, offsets: [0, 3, 4, 5, 5], targets: [2, 2, 3, 4, 4], initial: [1])
+        let reordered = StateGraph(count: 4, offsets: original.offsets, targets: [3, 2, 2, 4, 4], initial: [1])
+        var machine = try PathSearch.Machine.makeMachine()
+        var steps = 0
+        let start = StateSet(members: [true, false, false, false])
+        let full = PathSearch.Machine.Action.reach(graph: original, from: start, within: StateSet(members: all))
+        var reached: [PathSearch.Output] = []
+        try MachineRun.run(&machine, input: full, committed: &steps, guarded: false) { outputs, _ in
+            reached.append(contentsOf: outputs)
+        }
+        #expect(reached == [.reached(states: StateSet(members: all))])
+        func ask(_ graph: StateGraph, within: [Bool] = [true, true, true, true], slots: Set<Int>) throws -> [PathSearch.Output] {
+            let goal = StateSet(members: [false, false, false, true])
+            let query = PathSearch.Machine.Action.find(graph: graph, from: start, to: goal,
+                                                       within: StateSet(members: within), keeping: (1...5).map { slots.contains($0) })
+            var replies: [PathSearch.Output] = []
+            try MachineRun.run(&machine, input: query, committed: &steps, guarded: false) { outputs, _ in
+                replies.append(contentsOf: outputs)
+            }
+            return replies
+        }
+        let every = Set(1...5)
+        #expect(try ask(original, slots: every) == [.path(trace: Trace(path: [1, 2, 4], loop: [], edges: [1, 4]))])
+        #expect(try ask(original, slots: [2, 3, 4, 5]) == [.path(trace: Trace(path: [1, 2, 4], loop: [], edges: [2, 4]))])
+        #expect(try ask(reordered, slots: every) == [.path(trace: Trace(path: [1, 3, 4], loop: [], edges: [1, 5]))])
+        let throughThree = try ask(original, within: [true, false, true, true], slots: every)
+        #expect(throughThree == [.path(trace: Trace(path: [1, 3, 4], loop: [], edges: [3, 5]))])
+        #expect(try ask(original, slots: []) == [.unreachable])
+    }
+
+    @Test("Filtered loop rows retain the second physical occurrence even when endpoints coincide")
+    func narrowedCycleScope() throws {
+        let graph = StateGraph(count: 2, offsets: [0, 1, 3], targets: [2, 2, 2], initial: [1])
+        let all = [true, true]
+        let input = TemporalGraph(graph: graph, fairness: Fairness(strong: [], takes: [], enabled: []),
+                                  stateRanks: [1, 2], actionRanks: [9, 1, 2, 3])
+        let region = LassoRegion(first: all, via: [], second: all, visit: [], allowed: [true, false, true], stutter: all)
+        let result = try search(input, groups: [[2]], region: region)
+        #expect(result.nearest.isEmpty)
+        #expect(result.best == Trace(path: [1, 2], loop: [2], edges: [1, 3]))
+    }
+
+    @Test("Reuse reach for an unrestricted recurrence; start a violating move’s suffix at its actual target")
+    func reachScope() throws {
+        // Reaching 2 through occurrence 1 discovers 3 beyond the nearest layer.
+        // The second, parallel occurrence is the only offending move of the safety leaf.
+        let graph = StateGraph(count: 3, offsets: [0, 2, 3, 3], targets: [2, 2, 3], initial: [1])
+        let input = TemporalGraph(graph: graph, fairness: Fairness(strong: [], takes: [], enabled: []),
+                                  stateRanks: [1, 2, 3], actionRanks: [9, 1, 1, 2])
+        var machine = try TemporalJudge.Machine.makeMachine()
+        func judge(_ kind: TemporalKind, available: Bool = true) throws -> TemporalJudge {
+            var steps = 0
+            let clause = TemporalClause(kind: kind, children: 0)
+            let query = TemporalJudge.Machine.Action.judge(input: input, formula: [clause],
+                                                           safetyPrefixes: false, fairnessAvailable: available)
+            var replies: [TemporalJudge.Output] = []
+            try MachineRun.run(&machine, input: query, committed: &steps, guarded: false) { outputs, _ in
+                replies.append(contentsOf: outputs)
+            }
+            if available {
+                let states = kind == .always ? [true, true, true] : [true, false, true]
+                let node = TemporalNode(kind: kind, children: 0, states: states, moves: [true, false, true], trigger: [])
+                try #require(replies.count == 1)
+                #expect(replies == [.evaluate(index: 1, on: StateSet(members: [true, true, true]), safety: false)])
+                replies.removeAll()
+                let reply = TemporalJudge.Machine.Action.evaluated(node: node)
+                try MachineRun.run(&machine, input: reply, committed: &steps, guarded: false) { outputs, _ in
+                    replies.append(contentsOf: outputs)
+                }
+            }
+            let model = try machine._systemModelForStep()
+            #expect(replies == [.answer(result: model.result)])
+            return model
+        }
+        let exact = try judge(.alwaysEventually)
+        #expect(exact.result.status == .violated)
+        #expect(exact.result.trace == Trace(path: [1, 2], loop: [2], edges: [1, 0]))
+        #expect(exact.lassos.paths.queue == [1, 2, 3])
+        #expect(exact.lassos.paths.ends == [1, 2, 3])
+        #expect(exact.lassos.paths.parent == [0, 1, 2])
+        #expect(exact.lassos.paths.via == [0, 1, 3])
+        let suffix = try judge(.always)
+        #expect(suffix.result.trace == Trace(path: [1, 2], loop: [2], edges: [2, 0]))
+        #expect(suffix.lassos.paths.from == [2])
+        #expect(suffix.lassos.paths.queue == [2])
+        #expect(suffix.lassos.paths.via[1] == 0)
+        let blocked = try judge(.eventually)
+        #expect(blocked.result.status == .satisfied)
+        #expect(blocked.result.trace.path.isEmpty)
+        let missing = try judge(.alwaysEventually, available: false)
+        #expect(missing.result.status == .unavailable)
+        #expect(missing.result.trace.path.isEmpty)
+    }
+
     private struct Graph {
         let count: Int
         let rows: [[Int]]

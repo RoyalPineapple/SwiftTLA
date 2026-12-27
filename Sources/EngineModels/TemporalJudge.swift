@@ -105,8 +105,18 @@ struct TemporalJudge {
                 let from = phase == .suffix ? [edge == 0 || edge > input.graph.offsets[source] ? source : input.graph.targets[edge - 1]] : roots
                 let graph = StateGraph(count: input.graph.count, offsets: input.graph.offsets,
                     targets: input.graph.targets, initial: prefixRoots(from))
-                lassos.find(input: TemporalGraph(graph: graph, fairness: input.fairness,
-                    stateRanks: input.stateRanks, actionRanks: input.actionRanks), groups: fair, region: region())
+                let question = TemporalGraph(graph: graph, fairness: input.fairness,
+                    stateRanks: input.stateRanks, actionRanks: input.actionRanks)
+                // This leaf goes directly from reachable to group judgment. Its prefix
+                // keeps every state and every physical move, in the reach traversal's order.
+                if phase == .searching && node.kind == .alwaysEventually && graph.initial.count == 1
+                    && paths.from == graph.initial && paths.graph == input.graph && paths.collecting
+                    && !paths.within.contains(false) && !paths.keeping.contains(false) {
+                    lassos.reuse(input: question, groups: fair, region: region(),
+                                 queue: paths.queue, ends: paths.ends, parent: paths.parent, via: paths.via)
+                } else {
+                    lassos.find(input: question, groups: fair, region: region())
+                }
             }
         } else if phase == .enter {
             current = cursor
