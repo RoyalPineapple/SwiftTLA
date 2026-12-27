@@ -194,10 +194,25 @@ extension Gate {
     /// steps and escape the checks-before-writes rule.
     @TaskLocal package static var linkedShared: [String] = []
 
+    /// Engine clients share the same target trees instead of parsing each linked text in each role.
+    @TaskLocal package static var targetLinks: [DeclSyntax]?
+
+    package static func foldedLink(_ syntax: DeclSyntax) -> DeclSyntax {
+        OperatorTable.standardOperators.foldAll(syntax) { _ in }.as(DeclSyntax.self) ?? syntax
+    }
+
+    private static func declarations() -> [DeclSyntax] {
+        targetLinks ?? linkedShared.compactMap { text in
+            let file = parse(text)
+            let folded = OperatorTable.standardOperators.foldAll(file) { _ in }.as(SourceFileSyntax.self) ?? file
+            return folded.statements.first?.item.as(DeclSyntax.self)
+        }
+    }
+
     /// Keep the original syntax for Fix-Its. Only the expression reader needs folded operators.
     package static func check(declaration: StructDeclSyntax, nestedInModel: Bool = false) -> DeclarationResult {
         // The compiler stack runs on its own thread, which does not inherit task-local values.
-        let shared = linkedShared
+        let shared = declarations()
         return CompilerStack.run {
             read(declaration: declaration, nestedInModel: nestedInModel, linksGiven: false, sharedSources: shared)
         }
@@ -206,12 +221,12 @@ extension Gate {
     /// `check(declaration:)` of a model's own part that keeps the links its holder gives it and its process awaits:
     /// the linked models' declarations are out of sight, so the gate takes the links as given (its holder checks them).
     package static func check(ownPartAwaitingGivenLinks declaration: StructDeclSyntax) -> DeclarationResult {
-        let shared = linkedShared
+        let shared = declarations()
         return CompilerStack.run { read(declaration: declaration, nestedInModel: false, linksGiven: true, sharedSources: shared) }
     }
 
     private static func read(
-        declaration: StructDeclSyntax, nestedInModel: Bool, linksGiven: Bool, sharedSources: [String]
+        declaration: StructDeclSyntax, nestedInModel: Bool, linksGiven: Bool, sharedSources declarations: [DeclSyntax]
     ) -> DeclarationResult {
         let header: ModelHeader
         do { header = try modelHeader(declaration) } catch {
@@ -230,11 +245,6 @@ extension Gate {
         let folded = OperatorTable.standardOperators.foldAll(source) { _ in }.as(StructDeclSyntax.self) ?? source
         // Use the module reader's helper resolution. A library enum supplies functions,
         // never a value type. A partial read still cannot justify a write set.
-        let declarations = sharedSources.compactMap { source -> DeclSyntax? in
-            let parsed = parse(source)
-            let tree = OperatorTable.standardOperators.foldAll(parsed) { _ in }.as(SourceFileSyntax.self) ?? parsed
-            return tree.statements.first?.item.as(DeclSyntax.self)
-        }
         let libraries = declarations.compactMap { $0.as(EnumDeclSyntax.self) }.filter { $0.attributes.has(Vocabulary.library) }
         let shared = declarations.filter { $0.as(EnumDeclSyntax.self)?.attributes.has(Vocabulary.library) != true }
         var reader = ModelReader(file: declaration.name.text, shared: libraries)

@@ -321,7 +321,7 @@ extension Gate {
 
     /// The type names of a model's `@Owned` and `@Linked` members, as their starting values name
     /// them, and of the models its refinements return.
-    private static func heldTypes(_ declaration: StructDeclSyntax) -> Set<String> {
+    package static func heldTypes(_ declaration: StructDeclSyntax) -> Set<String> {
         var result: Set<String> = []
         for member in declaration.memberBlock.members {
             if let variable = member.decl.as(VariableDeclSyntax.self), variable.attributes.has(Vocabulary.refinement),
