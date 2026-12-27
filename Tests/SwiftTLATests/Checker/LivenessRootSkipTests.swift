@@ -1,4 +1,4 @@
-@testable import SwiftTLA
+@_spi(Checking) @testable import SwiftTLA
 import Testing
 
 /// The counterexample search passes over a cycle root whose prefix would already be longer than the best
@@ -7,6 +7,35 @@ import Testing
 /// shortest prefix independently, with a breadth-first search over the edge rows, and require the counterexample to
 /// have it, on every graph of three states and a fixed sample of graphs of four.
 struct LivenessRootSkipTests {
+    @Test("The first fair layer keeps every tie, its whole cycle and the first equal-ranked move", arguments: [false, true])
+    func transientStart(shortLoop: Bool) throws {
+        // The loop through 2 needs 4. Moves 1 and 2 share their rank and endpoint.
+        // When the promise is off at 3 its implicit stutter beats the longer loop.
+        // The deeper group through 5 is first in discovery order.
+        let graph = StateGraph(count: 5, offsets: [0, 3, 4, 5, 6, 7], targets: [2, 2, 3, 4, 5, 2, 5], initial: [1])
+        let all = Array(repeating: true, count: graph.count)
+        let moves = Array(repeating: true, count: graph.targets.count)
+        let fairness = Fairness(strong: [false], takes: [true, true, true, true, !shortLoop, true, true],
+                                enabled: [true, true, !shortLoop, true, true])
+        let input = TemporalGraph(graph: graph, fairness: fairness, stateRanks: [1, 2, 3, 4, 5],
+                                  actionRanks: [9, 1, 1, 2, 3, 4, 5, 6])
+        let region = LassoRegion(first: all, via: [], second: all, visit: [], allowed: moves, stutter: all)
+        let groups: [Set<Int>] = shortLoop ? [[5], [2, 4], [3]] : [[5], [2, 4]]
+        let question = LassoSearch.Machine.Action.find(input: input, groups: groups, region: region)
+        var machine = try LassoSearch.Machine.makeMachine()
+        var steps = 0
+        var replies: [LassoSearch.Output] = []
+        try MachineRun.run(&machine, input: question, committed: &steps, guarded: false) { outputs, _ in
+            replies.append(contentsOf: outputs)
+        }
+        let answer = try machine._systemModelForStep()
+        let expected = shortLoop ? Trace(path: [1, 3], loop: [3], edges: [3, 0])
+            : Trace(path: [1, 2], loop: [4, 2], edges: [1, 4, 6])
+        #expect(replies == [.answer(trace: expected)])
+        #expect(answer.groups == Array(groups.dropFirst()))
+        #expect(answer.roots == [shortLoop ? 3 : 2])
+    }
+
     private struct Graph {
         let count: Int
         let rows: [[Int]]

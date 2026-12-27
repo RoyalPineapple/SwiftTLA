@@ -28,6 +28,7 @@ struct LassoSearch {
     private(set) var groups: [Set<Int>] = []
     private(set) var group = 0
     private(set) var roots: [Int] = []
+    private(set) var oneMove: Set<Int> = []
     private(set) var required: [Bool] = []
     private(set) var offsets: [Int] = [0]
     private(set) var targets: [Int] = []
@@ -61,8 +62,20 @@ struct LassoSearch {
         // A fair group admits a closed walk through every member. With no restrictions,
         // starting on that walk beats every longer prefix, even with a longer loop.
         let home = unrestrictedStart ? groups.filter { members in members.contains(starts[0]) } : []
+        oneMove = []
         if home.isEmpty {
             self.groups = groups
+            // A fair walk one move away beats every more distant one. Keep every tie
+            // and its whole group. Only the roots are restricted, never the loop rows.
+            if unrestrictedStart && !groups.isEmpty {
+                let source = starts[0]
+                let next = Set((graph.offsets[source - 1]..<graph.offsets[source]).map { edge in graph.targets[edge] })
+                let near = groups.filter { members in members.contains { state in next.contains(state) } }
+                if !near.isEmpty {
+                    self.groups = near
+                    oneMove = next
+                }
+            }
             group = 0
             phase = .group
         } else {
@@ -96,7 +109,9 @@ struct LassoSearch {
             } else {
                 let members = groups[group]
                 group += 1
-                roots = (1..<graph.count + 1).filter { state in members.contains(state) }
+                roots = (1..<graph.count + 1).filter { state in
+                    members.contains(state) && (oneMove.isEmpty || oneMove.contains(state))
+                }
                 required = (1..<graph.count + 1).map { state in
                     !region.visit.isEmpty && members.contains(state) && region.visit[state - 1]
                 }
@@ -163,8 +178,8 @@ struct LassoSearch {
                 trigger = 0
                 phase = .prefix
             } else {
-                // A fair group containing the sole unrestricted start must have a fair walk through it.
-                assert(!unrestrictedStart || roots[root - 1] != starts[0])
+                // Each selected root in the nearest fair layer admits a fair walk.
+                assert(oneMove.isEmpty && (!unrestrictedStart || roots[root - 1] != starts[0]))
                 phase = .root
             }
         }

@@ -1573,7 +1573,9 @@ struct Checker {
             return []
         }
         private static func _authoredModel(_ state: Snapshot, configuration: Configuration) throws -> Checker {
-            var model = Checker(_swiftTLALoading: state.state, configuration: configuration)
+            var model = SwiftTLA._buildAuthoredModel {
+                Checker(_swiftTLALoading: state.state, configuration: configuration)
+            }
             model._swiftTLAArriving = state._value__swiftTLA_effects_11
             return model
         }
@@ -5221,7 +5223,7 @@ struct Checker {
         #else
         let _build = "release"
         #endif
-        return ("0c2d00b10d10c9cdfb960374e9e3fbd8dfcbede6df45f053e8a89d5929dd7e56", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self])
+        return ("6d9556e148305426e0efe691f0f0dad017dd081a9ef368f465c2daaf7ef21dc6", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

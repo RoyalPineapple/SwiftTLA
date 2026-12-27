@@ -1639,7 +1639,9 @@ struct Explore {
             return []
         }
         private static func _authoredModel(_ state: Snapshot, configuration: Configuration) throws -> Explore {
-            var model = Explore(_swiftTLALoading: state.state, configuration: configuration)
+            var model = SwiftTLA._buildAuthoredModel {
+                Explore(_swiftTLALoading: state.state, configuration: configuration)
+            }
             model._swiftTLAArriving = state._value__swiftTLA_effects_18
             return model
         }
@@ -4590,7 +4592,7 @@ struct Explore {
         #else
         let _build = "release"
         #endif
-        return ("af9d6058ff055c0f840fc9216aa90da11585fda24b139fadac7d0ccad29321e8", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
+        return ("63f6c9a3a41f68645c08d4cab94a4f6cb441e937c68163eb6720142d2ab7cd59", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
