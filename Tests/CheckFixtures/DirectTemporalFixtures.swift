@@ -67,6 +67,11 @@ struct DirectTemporalDiamond {
         node = 3
     }
 
+    @Action mutating func later() throws(Refusal) {
+        try #when(node == 2)
+        node = 4
+    }
+
     @Reachable var joined: Bool { node == 3 }
     @Temporal var rejectRightJoin: TemporalProperty {
         .alwaysStep(on: node) { before, after in before != 2 || after != 3 }

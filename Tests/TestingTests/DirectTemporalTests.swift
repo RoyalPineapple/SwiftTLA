@@ -72,6 +72,17 @@ struct DirectTemporalTests {
         #expect(first.steps.last?.state == later.steps.last?.state)
     }
 
+    @Test("A bad second arrival precedes a later fifth vertex")
+    func joinedBeforeLimit() async throws {
+        let report = try await #check(DirectTemporalDiamond.self, claims: \.rejectRightJoin,
+                                      failing: \.rejectRightJoin, maximumStates: 4)
+        #expect(report.outcome == .violated("rejectRightJoin"))
+        let trace = try #require(report.trace)
+        #expect(trace.cycleStart == nil)
+        #expect(trace.steps.map { $0.state["node"] } == ["0", "2", "3"])
+        #expect(trace.steps.map(\.action) == [nil, "right", "joinRight"])
+    }
+
     @Test("Declaration order selects a finite prefix or a fair lasso when both clauses fail")
     func firstFailingClause() async throws {
         let safety = try await #check(DirectTemporalProgress.self, claims: \.safetyFirst, failing: \.safetyFirst)
