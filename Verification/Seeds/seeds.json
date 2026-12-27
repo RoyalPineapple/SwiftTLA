@@ -1615,8 +1615,8 @@
     "id": "late-check-runs-in-place",
     "construct": "a step that says no after it writes: run on a copy",
     "file": "Sources/GateCore/StmtReader.swift",
-    "find": "if !progress.proves(test) { return Refusal(message: whenAfterAssignment, span: at) }",
-    "replace": "if false { return Refusal(message: whenAfterAssignment, span: at) }",
+    "find": "if !progress.proves(test) { return Refusal(message: whenAfterAssignment, span: at, evidence: .writeOrder) }",
+    "replace": "if false { return Refusal(message: whenAfterAssignment, span: at, evidence: .writeOrder) }",
     "expect_layer": "tests",
     "expect_test": "IndependentMemberCheckCountTests/refusedPressRunsNoBody",
     "why": "A step that writes and then says no runs in place, so the app keeps the half of the step before the refusal, a state the check never has."
