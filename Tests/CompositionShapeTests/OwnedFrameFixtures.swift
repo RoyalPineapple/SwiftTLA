@@ -31,3 +31,22 @@ extension OwnedFrameHolder {
     /// A second concrete snapshot for the saved-local comparison, outside the declared initial set.
     mutating func seedForFrameTest(_ value: Int) { reader.value = value }
 }
+
+@TLAModel
+struct OwnedFrameCounter {
+    private(set) var offset = 0
+    private(set) var recorded = 0
+
+    @Process private static func run() async throws {
+        try await begin()
+        try await adjusted(7)
+        try await finish()
+    }
+
+    private mutating func adjusted(_ input: Int) async { await write(input) }
+    @Step private func begin() {}
+    @Step private mutating func write(_ input: Int) { recorded = input + offset }
+    @Step private mutating func finish() { recorded += 1 }
+
+    @Action mutating func setOffset(@In(1...2) offset: Int) { self.offset = offset }
+}

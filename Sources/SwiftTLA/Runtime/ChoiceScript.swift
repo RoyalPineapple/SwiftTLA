@@ -209,6 +209,24 @@ final class ChoicePicker: Sendable {
         return current
     }
 
+    /// One drive tries its turns serially. Reuse its private picker, resetting it
+    /// from the committed stream before each try. A refusal publishes no draw.
+    struct Attempts {
+        private let live: ChoicePicker
+        private let trial = ChoicePicker(state: 0, picks: true)
+
+        init(_ picker: ChoicePicker) { live = picker }
+
+        func take(_ body: () throws -> Bool) rethrows -> Bool {
+            let start = live.generator.withLock { $0 }
+            trial.generator.withLock { $0 = start }
+            guard try _picking(with: trial, body) else { return false }
+            let selected = trial.generator.withLock { $0 }
+            live.generator.withLock { $0 = selected }
+            return true
+        }
+    }
+
     /// The indices `0..<count` in a random order.
     @usableFromInline
     func shuffled(_ count: Int) -> [Int] {

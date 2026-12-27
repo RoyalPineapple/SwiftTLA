@@ -28,6 +28,44 @@ struct EngineSourceLayoutTests {
         #expect(generated.contains("Trace(count: 0)"))
     }
 
+    @Test("An omitted engine helper stays absent even in a tool built with it")
+    func removedLibrary() throws {
+        let client = """
+            @TLAModel
+            struct NeedsGraph {
+                private(set) var graph = NumberedGraph(count: 1, offsets: [0, 1], targets: [1])
+                private(set) var ready = false
+                @Action mutating func test() {
+                    ready = EngineGraphs.firstEdge(of: 1, in: graph) == 1
+                }
+            }
+            """
+        // No census means a standalone client of the installed engine.
+        _ = try Self.expand(client)
+        let model = Parser.parse(source: client)
+        let schema = Parser.parse(source: """
+            @TLAShared
+            struct NumberedGraph: Hashable, Sendable {
+                let count: Int
+                let offsets: [Int]
+                let targets: [Int]
+            }
+            """)
+        let replacement = Parser.parse(source: """
+            @TLALibrary
+            enum EngineGraphs {
+                static func other(_ n: Int) -> Int { n }
+            }
+            """)
+        for target in [[model], [model, schema], [model, schema, replacement]] {
+            let context = BasicMacroExpansionContext()
+            let output = try? MacroExpansionHost.expandEngineSource(model, target: target, in: context)
+            #expect(output == nil || !context.diagnostics.isEmpty)
+        }
+        // Unwinding a failed expansion restores standalone linkage.
+        _ = try Self.expand(client)
+    }
+
     private static func expand(_ source: String) throws -> String {
         let context = BasicMacroExpansionContext()
         let expanded = try MacroExpansionHost.expandEngineSource(Parser.parse(source: source), in: context)

@@ -121,10 +121,47 @@ public func _visitOwnedTurns<Member: _LinkedModel & SystemMemberModel, E: Error>
     _ model: Member, box: Int, copy: MemberID<Member>?, number: inout Int,
     _ visit: (_OwnedTurn) throws(E) -> Void
 ) throws(E) where Member._Turn == _OwnedTurn {
-    try model._turns { (turn: Member._Turn) throws(E) in
-        try visit(_OwnedTurn(number: number, box: box, turn: turn.number, copy: copy?.number, inner: [turn]))
-        number += 1
+    let base = number
+    number += try model._turnSites { (turn: Member._Turn) throws(E) in
+        try visit(_OwnedTurn(number: base + turn.number - 1, box: box, turn: turn.number, copy: copy?.number, inner: [turn]))
     }
+}
+
+/// Several family instances can be ready at one site. Preserve that site for
+/// scheduling and keep the concrete binding in its original action type.
+@_documentation(visibility: internal)
+public struct _BoundTurn<Action: Hashable & Sendable>: Hashable, Sendable {
+    public let site: Int
+    public let action: Action
+
+    public init(site: Int, action: Action) {
+        self.site = site
+        self.action = action
+    }
+
+    public func owned(number: Int, box: Int, copy: Int? = nil) -> _OwnedTurn {
+        _OwnedTurn(number: number + site - 1, box: box, turn: site, copy: copy, member: _MemberTurn(self))
+    }
+}
+
+@_documentation(visibility: internal)
+public func _boundAction<Action: Hashable & Sendable>(_ turn: _OwnedTurn, as _: Action.Type) -> Action {
+    guard let bound = turn.member?.turn as? _BoundTurn<Action> else {
+        preconditionFailure("An owned turn must carry its own process binding.")
+    }
+    return bound.action
+}
+
+@_documentation(visibility: internal)
+public func _visitOwnedTurns<Member: _LinkedModel & SystemMemberModel, E: Error>(
+    _ model: Member, box: Int, copy: MemberID<Member>?, number: inout Int,
+    _ visit: (_OwnedTurn) throws(E) -> Void
+) throws(E) where Member._Turn == _BoundTurn<Member.Machine.Action>, Member.Machine: _HeldMachine {
+    let base = number
+    try model._turns { (turn: Member._Turn) throws(E) in
+        try visit(turn.owned(number: base, box: box, copy: copy?.number))
+    }
+    number += Member.Machine._heldTurns.count
 }
 
 /// Only members that still have links reserve delivery slots for their other actors.
@@ -156,30 +193,51 @@ public func _visitOwnedTurns<Member: SystemMemberModel, E: Error>(
     number += count
 }
 
+/// Only the outer value can tell whether a child output survived its handlers.
+/// Trial bindings stay private until the complete turn has a visible effect.
+@_documentation(visibility: internal)
+public func _takeOwnedMove<Root: _LinkedModel>(
+    on root: inout Root, includeStutters: Bool, _ take: (inout Root) throws -> Bool
+) throws -> Bool {
+    if includeStutters { return try take(&root) }
+    let sent = _LinkedHolding.sentCount
+    let choosing = ChoicePicker.picking != nil && ChoiceScript.current == nil
+    return try _pickInPlace(when: choosing) {
+        var next = root
+        guard try take(&next),
+              next._said.count != root._said.count || _LinkedHolding.sentCount != sent || !root._sameTurnState(as: next) else {
+            if choosing { throw Refusal(reason: "The owned turn cannot move.") }
+            return false
+        }
+        root = next
+        return true
+    }
+}
+
 /// A leaf takes its own numbered turn. Pass through the member's accessor so its
 /// ordered outputs reach the holder before control returns to the caller.
 @_documentation(visibility: internal)
 @inlinable
-public func _takeOwnedTurn<Member: _LinkedModel>(_ turn: _OwnedTurn, on model: inout Member) throws -> Bool
+public func _takeOwnedTurn<Member: _LinkedModel>(_ turn: _OwnedTurn, on model: inout Member, includeStutters: Bool = false) throws -> Bool
 where Member._Turn == Int {
-    model._take(turn.turn)
+    try model._take(turn.turn, includeStutters: includeStutters)
 }
 
 /// An owned holder takes the child turn it listed, including the copy identity.
 @_documentation(visibility: internal)
 @inlinable
-public func _takeOwnedTurn<Member: _LinkedModel>(_ turn: _OwnedTurn, on model: inout Member) throws -> Bool
+public func _takeOwnedTurn<Member: _LinkedModel>(_ turn: _OwnedTurn, on model: inout Member, includeStutters: Bool = false) throws -> Bool
 where Member._Turn == _OwnedTurn {
     guard let inner = turn.inner.first else { return false }
-    return model._take(inner)
+    return try model._take(inner, includeStutters: includeStutters)
 }
 
 /// A member with links lists its own typed turn in the descriptor.
 @_documentation(visibility: internal)
 @inlinable
-public func _takeOwnedTurn<Member: _LinkedModel>(_ turn: _OwnedTurn, on model: inout Member) throws -> Bool {
+public func _takeOwnedTurn<Member: _LinkedModel>(_ turn: _OwnedTurn, on model: inout Member, includeStutters: Bool = false) throws -> Bool {
     guard let member = turn.member else { return false }
-    return _memberTake(member, on: &model)
+    return try _memberTake(member, on: &model, includeStutters: includeStutters)
 }
 
 /// A holder can run on its value only when every child keeps its control state.
@@ -200,15 +258,15 @@ public func _holdsOwnedTurnState<Member: SystemMemberModel>(_: Member.Type) -> B
 /// A held leaf can take a numbered turn even when its authored fast path has no case.
 @_documentation(visibility: internal)
 @_disfavoredOverload
-public func _takeOwnedTurn<Member: SystemMemberModel>(_ turn: _OwnedTurn, on model: inout Member) throws -> Bool
-where Member.Machine: _HeldMachine, Member.Machine.HeldModel == Member {
-    Member.Machine._heldTake(turn.turn, on: &model)
+public func _takeOwnedTurn<Member: SystemMemberModel>(_ turn: _OwnedTurn, on model: inout Member, includeStutters: Bool = false) throws -> Bool
+where Member.Machine: _HeldMachine, Member.Machine.HeldModel == Member, Member.Machine.HeldTurn == Int {
+    try Member.Machine._heldTake(turn.turn, on: &model, includeStutters: includeStutters)
 }
 
 /// The run declines the entire value path before entering a holder with hidden frames.
 @_documentation(visibility: internal)
 @_disfavoredOverload
-public func _takeOwnedTurn<Member: SystemMemberModel>(_: _OwnedTurn, on _: inout Member) throws -> Bool {
+public func _takeOwnedTurn<Member: SystemMemberModel>(_: _OwnedTurn, on _: inout Member, includeStutters _: Bool = false) throws -> Bool {
     throw SystemMachineError.memberMismatch
 }
 
@@ -274,9 +332,13 @@ public func _saidTimes(_ left: Int, _ right: Int) -> Int {
 /// machine of a model with owned members takes its process's turns through it.
 @_documentation(visibility: internal)
 public protocol _HeldMachine: _HeldFields {
+    static func _heldMachine(_ model: HeldModel) -> Self
+    /// A site can be bound to several members of a process family.
+    static var _heldTurns: [Int] { get }
     /// Takes inside step `turn` on `model` in place. False, with `model` unchanged, when the step is not enabled or a
     /// `#when` refuses.
-    static func _heldTake(_ turn: Int, on model: inout HeldModel) -> Bool
+    associatedtype HeldTurn = Int
+    static func _heldTake(_ turn: HeldTurn, on model: inout HeldModel, includeStutters: Bool) throws -> Bool
 }
 
 /// The name the export gives an owned member's turn, without the member's role: the member's own name for it. A

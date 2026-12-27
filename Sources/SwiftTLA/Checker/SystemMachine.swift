@@ -18,7 +18,44 @@
 
 /// One state of a system: each box's state and the messages waiting on each wire, oldest first.
 public struct SystemSnapshot: Hashable, Sendable {
-    var members: [SystemMemberState]
+    private enum Storage: Hashable, Sendable {
+        case network([SystemMemberState])
+        case owned(OwnedRoot)
+    }
+    private var storage: Storage
+
+    var owned: OwnedRoot? {
+        guard case .owned(let root) = storage else { return nil }
+        return root
+    }
+
+    var members: [SystemMemberState] {
+        get {
+            switch storage {
+            case .network(let members): return members
+            case .owned(let root):
+                do { return try root.report(root.value, configuration) } catch {
+                    preconditionFailure("An owned report must project the declared member types: \(error)")
+                }
+            }
+        }
+        set {
+            guard case .network = storage else { preconditionFailure("A report cannot mutate an owned value.") }
+            storage = .network(newValue)
+        }
+    }
+
+    init(members: [SystemMemberState], queues: [[TransitionEffectObservation]], configuration: SystemConfiguration) {
+        storage = .network(members)
+        self.queues = queues
+        self.configuration = configuration
+    }
+
+    init(owned root: OwnedRoot, configuration: SystemConfiguration) {
+        storage = .owned(root)
+        queues = []
+        self.configuration = configuration
+    }
     let queues: [[TransitionEffectObservation]]
     /// The model's own Configuration, which its claims read. It never changes, so it is no part of the state.
     let configuration: SystemConfiguration
@@ -51,8 +88,11 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
     public static var capacities: [Int] { Spec.wires.map(\.capacity) }
 
     public internal(set) var snapshot: SystemSnapshot
-    var wires: [SystemWire<Spec>] { shape.wires }
-    var layout: SystemStepLayout { shape.layout }
+    var wires: [SystemWire<Spec>] { snapshot.owned == nil ? shape.wires : [] }
+    var layout: SystemStepLayout {
+        if let root = snapshot.owned { return SystemStepLayout(count: root.value._turnSites { _ in }) }
+        return shape.layout
+    }
 
     /// The system's wires and step numbering in this state. A system without copies has one shape in every state, so
     /// it is built once and kept, not rebuilt on every step.
@@ -103,6 +143,13 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
     func steps(checking context: inout CheckingContext<CheckingRegisters>,
                inputs: [SystemPassthrough<Spec>.Turn]? = nil, forInput: Bool = false,
                failed: (Action, NativeMachineEvaluationError) throws -> Void = { _, reason in throw reason }) throws -> [Step] {
+        if let root = snapshot.owned {
+            let row = try ownedRow(root.value)
+            for action in row.candidates {
+                if let failure = row.failures[action] { try failed(action, failure) }
+            }
+            return row.steps
+        }
         let (inside, busy) = try insideSteps(checking: &context, forInput: forInput, failed: failed)
         guard !busy else { return inside }
         var steps: [Step] = []
@@ -216,7 +263,15 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
 
     /// The inside step numbered `number`: the delivery on its wire, or the member's own inside step.
     func insideStep(_ number: Int, checking context: inout CheckingContext<CheckingRegisters>,
+                    includeStutters: Bool = true,
                     failed: (Action, NativeMachineEvaluationError) throws -> Void = { _, reason in throw reason }) throws -> [Step] {
+        if let root = snapshot.owned {
+            let row = try ownedRow(root.value, inside: number, inputs: false, includeStutters: includeStutters)
+            for action in row.candidates {
+                if let failure = row.failures[action] { try failed(action, failure) }
+            }
+            return row.steps
+        }
         func evaluate(_ action: Action, _ body: () throws -> [Step]) throws -> [Step] {
             do { return try body() } catch let reason as NativeMachineEvaluationError where reason.isModelEvaluationFailure {
                 try failed(action, reason)
@@ -233,15 +288,16 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
             guard rest > layout.memberCounts[box] else {
                 // A step that touches an owned member has to see the entire holder. Its own box
                 // carries the process position but cannot execute the step on its own.
-                if box == 0, !Spec._wholeTurns.isEmpty {
-                    let index = rest - 1
-                    guard Spec._wholeTurns.indices.contains(index) else { throw SystemMachineError.memberMismatch }
-                    let action = Spec._wholeTurns[index].0
-                    return try evaluate(action) {
-                        let outcomes = try Spec.ownSteps(snapshot.members, snapshot.configuration) {
-                            try Spec.takeWholeTurn(index, on: &$0)
+                if box == 0, let turns = Spec._wholeTurns {
+                    let bindings = turns(try _systemModelForStep())
+                    return try bindings.filter { $0.binding.site == rest }.flatMap { turn in
+                        let action = turn.binding.action
+                        return try evaluate(action) {
+                            let outcomes = try Spec.ownSteps(snapshot.members, snapshot.configuration) {
+                                try Spec.takeWholeTurn(turn, on: &$0)
+                            }
+                            return try outcomes.flatMap { try sending($0, onto: snapshot.queues, as: action, checking: &context) }
                         }
-                        return try outcomes.flatMap { try sending($0, onto: snapshot.queues, as: action, checking: &context) }
                     }
                 }
                 return try member.inside(snapshot.members[box], rest, failed: failed).flatMap { inside in
@@ -261,12 +317,13 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
     /// runs on a copy. Such a turn makes no request, so the system routes nothing after it and its queues stay as they
     /// are.
     mutating func takeInPlace(_ number: Int) throws -> Bool? {
+        guard snapshot.owned == nil else { return nil }
         guard number > snapshot.queues.count else { return nil }
         var rest = number - snapshot.queues.count
         let counts = layout.memberCounts
         for (box, member) in Spec.members.enumerated() {
             guard rest > counts[box] else {
-                if box == 0, !Spec._wholeTurns.isEmpty { return nil }
+                if box == 0, Spec._wholeTurns != nil { return nil }
                 guard !member.isCopies, !(snapshot.members[box].base is any ScheduledSystem) else { return nil }
                 return try member.takeInPlace(&snapshot.members[box], rest)
             }
@@ -359,6 +416,9 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
     public var isIdle: Bool {
         get throws {
             var context = CheckingContext(registers: CheckingRegisters())
+            if let root = snapshot.owned {
+                return try Self.ownedReadiness(root.value, exhaustive: true).isIdle
+            }
             let inside = try (1..<layout.count + 1).map { try insideStep($0, checking: &context) }
             let members = Spec.members
             let membersIdle = try members.indices.allSatisfy { try members[$0].idle(snapshot.members[$0]) }
@@ -422,6 +482,11 @@ extension SystemMachine: LiveMachine {
     private func allTurnOutcomes(_ action: Action, inputOnly: Bool, quiet: Bool) throws
         -> [(machine: Self, requests: [TransitionEffectObservation])] {
         var context = CheckingContext(registers: CheckingRegisters())
+        if let root = snapshot.owned {
+            let row = try ownedRow(root.value, selected: action, quiet: quiet, supplied: true)
+            if let error = row.failures[action] { throw error }
+            return row.steps.filter { !inputOnly || $0.inside == nil }.map { ($0.machine, $0.outputs) }
+        }
         // The app's input, as sent: its arguments need not be in any domain a check lists, such as an id the app made.
         guard let sent = try Spec.sent(action, at: snapshot.members, configuration: snapshot.configuration) else {
             guard !inputOnly else { throw LinkedDoorError.cannotSend(String(describing: Spec.Model.self)) }
@@ -448,7 +513,9 @@ extension SystemMachine: LiveMachine {
     /// Every outcome, as `turnOutcomes` works them out; the run picks among them.
     public func _liveInsideOutcomes(_ number: Int) throws -> [(machine: Self, requests: [TransitionEffectObservation])] {
         var context = CheckingContext(registers: CheckingRegisters())
-        return try withoutPicking { try insideStep(number, checking: &context) }.map { (machine: $0.machine, requests: $0.outputs) }
+        return try withoutPicking {
+            try insideStep(number, checking: &context, includeStutters: false)
+        }.map { (machine: $0.machine, requests: $0.outputs) }
     }
 
     public static func _liveOutput(_ request: TransitionEffectObservation) throws -> Spec.Output {
@@ -456,7 +523,7 @@ extension SystemMachine: LiveMachine {
     }
 
     public var _liveState: Spec.Model {
-        get throws { try _systemModel() }
+        get throws { try Self.model(at: snapshot, exhaustive: false) }
     }
 }
 

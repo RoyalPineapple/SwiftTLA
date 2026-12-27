@@ -2297,7 +2297,8 @@ package struct ValueNumbering {
             }
         }
         @_documentation(visibility: internal)
-        public static func _authoredTurn(_ number: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout ValueNumbering)
+        public static func _authoredTurn(_ number: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout ValueNumbering,
+                                     includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false)
             throws -> SwiftTLA.TLAValue.BooleanLiteralType? {
             switch number {
             case 1:
@@ -2382,6 +2383,7 @@ package struct ValueNumbering {
                 return nil
             }
         }
+
         @_documentation(visibility: internal)
         public func _systemModel() throws -> ValueNumbering {
             try Self._authoredModel(_execution, configuration: configuration)
@@ -2416,64 +2418,27 @@ package struct ValueNumbering {
 
         @_documentation(visibility: internal)
         public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
-            Array(1 ... 6)
+            .init(1 ... 6)
         }
         @_documentation(visibility: internal)
         public static func _heldMachine(_ _model: ValueNumbering) -> Self {
             Self(execution: Snapshot(state: State(visited: _model.visited, value: _model.value, frames: _model.frames, cursors: _model.cursors, admitted: _model.admitted, classes: _model.classes, counts: _model.counts, costs: _model.costs, order: _model.order, node: _model.node, number: _model.number, edge: _model.edge), _value_pc_12: Self._authoredLocation(_model._swiftTLAPosition)), configuration: Configuration(count: _model.`count`, code: _model.`code`, offsets: _model.`offsets`, targets: _model.`targets`, roots: _model.`roots`))
         }
         @_documentation(visibility: internal)
-        public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout ValueNumbering)
-            -> SwiftTLA.TLAValue.BooleanLiteralType {
+        public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout ValueNumbering,
+                               includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false)
+            throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             do {
-            if let _ran = try _authoredTurn(_turn, on: &_model) {
-                return _ran
-            }
-            } catch {
+            return try _authoredTurn(_turn, on: &_model, includeStutters: _includeStutters) == true
+            } catch is SwiftTLA.Refusal {
             return false
-            }
-            return _heldStep(&_model, moving: true) {
-                try $0._systemInsideSteps(_turn).map {
-                    ($0.member, $0.requests)
-                }
             }
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout ValueNumbering, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard _isInput(_input) else {
-                return false
-            }
-            return _heldStep(&_model) {
-                try $0._systemSteps(for: _input)
-            }
+            false
         }
-        private static func _heldStep(
-            _ _model: inout ValueNumbering,
-            moving: SwiftTLA.TLAValue.BooleanLiteralType = false,
-            _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
-        ) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _here = _heldMachine(_model)
-            // A turn that changes nothing and says nothing is no step, so a turn takes only its moves.
-            guard let _found = try? _steps(_here) else {
-                return false
-            }
-            let _outcomes = !moving ? _found : _found.filter {
-                SwiftTLA._isMove(changed: $0.member.snapshot != _here.snapshot, said: !$0.requests.isEmpty)
-            }
-            guard !_outcomes.isEmpty, let _pick = SwiftTLA._heldPick(below: _outcomes.count) else {
-                return false
-            }
-            let _step = _outcomes[_pick]
-            guard let _next = try? _step.member._systemModel()
-            else {
-                return false
-            }
-            for _request in _step.requests {
-                _ = SwiftTLA._recordDoorMessage(_request)
-            }
-            _model = _next
-            return true
-        }
+
         @_documentation(visibility: internal)
         public static func _systemRequesting(_ _model: ValueNumbering, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> ValueNumbering {
             return _model
@@ -2537,6 +2502,15 @@ package struct ValueNumbering {
         private static func _nativeFormalVisit15<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: [SwiftTLA.TLAValue.BooleanLiteralType], _ out: inout __SwiftTLAProjectionSink) throws {
             try out.sequence(value, ValueNumbering.Machine._nativeFormalVisit14)
         }
+    }
+
+    public enum StepInput: Sendable {
+    }
+
+    public enum StepReply: Sendable {
+    }
+
+    public mutating func step(_ input: StepInput) throws(SwiftTLA.Refusal) -> StepReply {
     }
 
     public static var _inputCanChoose: SwiftTLA.TLAValue.BooleanLiteralType {
@@ -2646,6 +2620,220 @@ package struct ValueNumbering {
         }
     }
 
+    public typealias _Input = Machine.Action
+
+    public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
+
+    public typealias _Said = SwiftTLA._NoOutput
+
+    public static var _strong: SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
+    public var _said: [_Said] {
+        get {
+            []
+        }
+        // A model without an `@Outputs` enum says nothing.
+        set {
+        }
+    }
+
+    public static var _fixedTurns: [_Turn]? {
+        Machine._heldTurns
+    }
+
+    public func _turns<_E: Error>(_ _visit: (_Turn) throws(_E) -> Void) throws(_E) {
+        for _turn in Machine._heldTurns {
+            try _visit(_turn)
+        }
+    }
+
+    public static func _sends(_ _turn: _Turn) -> SwiftTLA.LinkSlots {
+        switch _turn {
+        case 1:
+            SwiftTLA.LinkSlots([0])
+        case 2:
+            SwiftTLA.LinkSlots([2])
+        case 3:
+            SwiftTLA.LinkSlots([1])
+        case 4:
+            SwiftTLA.LinkSlots([0])
+        case 5:
+            SwiftTLA.LinkSlots([3])
+        case 6:
+            SwiftTLA.LinkSlots([1])
+        default:
+            SwiftTLA.LinkSlots([0])
+        }
+    }
+
+    public static func _sends(_ _input: _Input) -> SwiftTLA.LinkSlots {
+
+        return SwiftTLA.LinkSlots([0])
+    }
+
+    public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType {
+    }
+
+    public static func _mostSaid(byAction _name: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.TLAValue.IntegerLiteralType? {
+        switch _name {
+        default:
+            nil
+        }
+    }
+
+    public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        SwiftTLA._stepInPlace {
+            try _take(_turn, includeStutters: false)
+        } == true
+    }
+
+    public mutating func _take(_ _turn: _Turn, includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        try Machine._heldTake(_turn, on: &self, includeStutters: _includeStutters)
+    }
+
+    public mutating func _apply(_ _input: _Input) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        _apply(_input, admitted: false)
+    }
+
+    public mutating func _apply(_ _input: _Input, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        Machine._heldApply(_input, on: &self, admitted: _admitted)
+    }
+
+    public static func _heldFields<_Visitor: SwiftTLA._HeldFieldVisitor>(
+        _ _left: Self, _ _right: Self, into _visitor: inout _Visitor
+    ) throws {
+        try Machine._heldFields(_left, _right, into: &_visitor)
+    }
+
+    public var _linkedKey: SwiftTLA._LinkedKey {
+        SwiftTLA._LinkedKey(self.structuralIdentity)
+    }
+
+    public var _linkedFormal: SwiftTLA.TLAValue {
+        SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Machine.self, self), position: "position")
+    }
+
+    public static func _linkedKey(_ _input: _Input) -> SwiftTLA._LinkedKey {
+        SwiftTLA._LinkedKey(_input)
+    }
+
+    public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
+        SwiftTLA._LinkedFormal.message(try? Machine._systemFormalCall(for: _input), labels: Machine._systemFormalLabels(for: _input))
+    }
+
+    public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
+        (try? Machine._systemFormalCall(for: _input).name) ?? "\(_input)"
+    }
+
+    public static func _ownedAction(_ _turn: _Turn) -> Machine.Action? {
+        switch _turn {
+        case 1:
+            .nextRoot
+        case 2:
+            .startWalk
+        case 3:
+            .descend
+        case 4:
+            .leave
+        case 5:
+            .numberNode
+        case 6:
+            .price
+        default:
+            nil
+        }
+    }
+
+    public static func _linkedName(_ _turn: _Turn) -> SwiftTLA.TLAValue.StringLiteralType {
+        switch _turn {
+        case 1:
+            "nextRoot"
+        case 2:
+            "startWalk"
+        case 3:
+            "descend"
+        case 4:
+            "leave"
+        case 5:
+            "number"
+        case 6:
+            "price"
+        default:
+            "\(_turn)"
+        }
+    }
+
+    public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
+    }
+
+    public func _visitLinkedInputs(_ _visit: (_Input) -> ()) throws {
+
+    }
+
+    @_documentation(visibility: internal)
+    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
+        [SwiftTLA._LinkedClaim("validConfiguration", .assumption, holds: {
+                    $0.`validConfiguration`
+                }),
+            SwiftTLA._LinkedClaim("cursorsStayInRange", .invariant, holds: {
+                    $0.`cursorsStayInRange`
+                }),
+            SwiftTLA._LinkedClaim("walkIsAPathOfOpenNodes", .invariant, holds: {
+                    $0.`walkIsAPathOfOpenNodes`
+                }),
+            SwiftTLA._LinkedClaim("classesAreTheKeysOfNumberedNodes", .invariant, holds: {
+                    $0.`classesAreTheKeysOfNumberedNodes`
+                }),
+            SwiftTLA._LinkedClaim("classesHaveDistinctKeys", .invariant, holds: {
+                    $0.`classesHaveDistinctKeys`
+                }),
+            SwiftTLA._LinkedClaim("childrenAreNumberedFirst", .invariant, holds: {
+                    $0.`childrenAreNumberedFirst`
+                }),
+            SwiftTLA._LinkedClaim("costsAreCapped", .invariant, holds: {
+                    $0.`costsAreCapped`
+                }),
+            SwiftTLA._LinkedClaim("finishedRunNumbersEveryEligibleNode", .invariant, holds: {
+                    $0.`finishedRunNumbersEveryEligibleNode`
+                }),
+            SwiftTLA._LinkedClaim("costsAreTheCostsOfTheKeys", .invariant, holds: {
+                    $0.`costsAreTheCostsOfTheKeys`
+                }),
+            SwiftTLA._LinkedClaim("finishedRunCountsEveryUse", .invariant, holds: {
+                    $0.`finishedRunCountsEveryUse`
+                }),
+            SwiftTLA._LinkedClaim("finishedVisitsExactlyTheRootClosure", .invariant, holds: {
+                    $0.`finishedVisitsExactlyTheRootClosure`
+                })]
+    }
+
+    @_documentation(visibility: internal)
+    public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
+        _swiftTLAPosition == .finished
+    }
+
+    public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
+        [.init("run", strong: false, covers: {
+                    if case .turn(let _turn) = $0 {
+                        [1, 2, 3, 4, 5, 6].contains(_turn)
+                    } else {
+                        false
+                    }
+                })]
+    }
+
+    public static func _linkedInput(_ _action: Machine.Action) -> _Input {
+        _action
+    }
+
+    public static func _linkedOutput(_ _said: _Said) -> SwiftTLA._NoOutput? {
+    }
+
+    public static func _linkedOutputFormal(_ _output: SwiftTLA._NoOutput) -> SwiftTLA.TLAValue {
+    }
+
     init(count: Int, code: [Int], offsets: [Int], targets: [Int], roots: [Int], visited: [Bool], value: [Int], frames: [Int], cursors: [Int], admitted: Int, classes: [[Int]: Int], counts: [Int], costs: [Int], order: [Int], node: Int, number: Int, edge: Int) {
         self.count = count
         self.code = code
@@ -2685,7 +2873,7 @@ package struct ValueNumbering {
         #else
         let _build = "release"
         #endif
-        return ("23f599d627caf0c655feda6bfab6bb3b99a044bc4711b27f1f173c3279f1a71a", _build, [])
+        return ("034d0b632eb555ffb7e70d0eb97730e2628bbf42758f7b8cbc507b4981d26082", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -2765,4 +2953,10 @@ extension ValueNumbering {
             self._swiftTLAPosition = _swiftTLALoadedPosition
         }
     }
+}
+
+extension ValueNumbering: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
+}
+
+extension ValueNumbering: SwiftTLA.Model, SwiftTLA._HeldFields {
 }

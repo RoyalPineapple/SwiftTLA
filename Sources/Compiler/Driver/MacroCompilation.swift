@@ -210,7 +210,7 @@ package final class MacroCompilation: Sendable {
     /// The actions of each process's turns, in the order of its turns.
     let processTurnActions: [[GeneratedMachineAPI.Action]]
     /// Each process's turns in reading order, then the processes in reading order: the machine's inside steps.
-    var insideTurnActions: [GeneratedMachineAPI.Action] { processTurnActions.flatMap { $0 } }
+    package var insideTurnActions: [GeneratedMachineAPI.Action] { processTurnActions.flatMap { $0 } }
     /// Where each turn of each process waits.
     let turnLocations: [[ControlLocationID?]]
     /// Where each process stands once it has returned.

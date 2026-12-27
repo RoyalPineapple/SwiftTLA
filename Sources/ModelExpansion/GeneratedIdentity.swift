@@ -1,6 +1,7 @@
 import SwiftSyntax
 import SwiftSyntaxBuilder
 import SwiftTLACompiler
+import SwiftTLACompilerSupport
 import SwiftTLA
 
 extension ModelExpansion {
@@ -17,7 +18,14 @@ extension ModelExpansion {
             // Handlers and member-using actions are absent from the lowered own
             // view. Account for the plugin's Swift helper environment here. A
             // linked machine is never a helper or a shared value declaration.
-            for item in linked {
+            let current = LinkedDeclarations.sourceDeclarations ?? [:]
+            for (name, declaration) in current {
+                switch declaration {
+                case .source(let source), .librarySource(let source): inputs["plugin:" + name] = source
+                case .formalModule: continue
+                }
+            }
+            for item in linked where current[item.tlaSwiftName] == nil {
                 let key = "plugin:" + item.tlaSwiftName
                 switch item.tlaLinkage {
                 case .source(let source), .librarySource(let source):

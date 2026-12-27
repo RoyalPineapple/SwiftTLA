@@ -1707,6 +1707,7 @@ package struct TemporalPolicy {
 
 
 
+
         @_documentation(visibility: internal)
         public func _systemModel() throws -> TemporalPolicy {
             try Self._authoredModel(_execution, configuration: configuration)
@@ -1738,8 +1739,9 @@ package struct TemporalPolicy {
             Self(execution: Snapshot(state: State(plan: _model.plan, failure: _model.failure, selection: _model.selection, shape: _model.shape, nonviolating: _model.nonviolating, result: _model.result, behaviorRequest: _model.behaviorRequest, finished: _model.finished)), configuration: Configuration(kind: _model.`kind`, safetyPrefixes: _model.`safetyPrefixes`, fairnessAvailable: _model.`fairnessAvailable`, complete: _model.`complete`, initialsValid: _model.`initialsValid`, topologyValid: _model.`topologyValid`, actionsValid: _model.`actionsValid`, previous: _model.`previous`, child: _model.`child`, hasBehavior: _model.`hasBehavior`, hasWitness: _model.`hasWitness`, rootsExist: _model.`rootsExist`, fairnessEmpty: _model.`fairnessEmpty`))
         }
         @_documentation(visibility: internal)
-        public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout TemporalPolicy)
-            -> SwiftTLA.TLAValue.BooleanLiteralType {
+        public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout TemporalPolicy,
+                               includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false)
+            throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             false
         }
         @_documentation(visibility: internal)
@@ -1755,33 +1757,7 @@ package struct TemporalPolicy {
                 return true
             } == true
         }
-        private static func _heldStep(
-            _ _model: inout TemporalPolicy,
-            moving: SwiftTLA.TLAValue.BooleanLiteralType = false,
-            _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
-        ) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _here = _heldMachine(_model)
-            // A turn that changes nothing and says nothing is no step, so a turn takes only its moves.
-            guard let _found = try? _steps(_here) else {
-                return false
-            }
-            let _outcomes = !moving ? _found : _found.filter {
-                SwiftTLA._isMove(changed: $0.member.snapshot != _here.snapshot, said: !$0.requests.isEmpty)
-            }
-            guard !_outcomes.isEmpty, let _pick = SwiftTLA._heldPick(below: _outcomes.count) else {
-                return false
-            }
-            let _step = _outcomes[_pick]
-            guard let _next = try? _step.member._systemModel()
-            else {
-                return false
-            }
-            for _request in _step.requests {
-                _ = SwiftTLA._recordDoorMessage(_request)
-            }
-            _model = _next
-            return true
-        }
+
         @_documentation(visibility: internal)
         public static func _systemRequesting(_ _model: TemporalPolicy, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> TemporalPolicy {
             return _model
@@ -2104,14 +2080,19 @@ package struct TemporalPolicy {
     @discardableResult
     public mutating func step(_ input: StepInput) throws(SwiftTLA.Refusal) -> StepReply {
         try SwiftTLA._refusing {
-            switch input {
-            case .decide:
-                try SwiftTLA._authoredStep(self.`decide`())
-                return .decide
-            case .Terminating:
-                try SwiftTLA._authoredStep(self.`Terminating`())
-                return .Terminating
-            }
+            try _performStep(input)
+        }
+    }
+
+    // Internal checking callers must see errors other than a modeled refusal.
+    mutating func _performStep(_ input: StepInput) throws -> StepReply {
+        switch input {
+        case .decide:
+            try SwiftTLA._authoredStep(self.`decide`())
+            return .decide
+        case .Terminating:
+            try SwiftTLA._authoredStep(self.`Terminating`())
+            return .Terminating
         }
     }
 
@@ -2280,7 +2261,13 @@ package struct TemporalPolicy {
     }
 
     public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        Machine._heldTake(_turn, on: &self)
+        SwiftTLA._stepInPlace {
+            try _take(_turn, includeStutters: false)
+        } == true
+    }
+
+    public mutating func _take(_ _turn: _Turn, includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        try Machine._heldTake(_turn, on: &self, includeStutters: _includeStutters)
     }
 
     public mutating func _apply(_ _input: _Input) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -2315,6 +2302,13 @@ package struct TemporalPolicy {
 
     public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
         (try? Machine._systemFormalCall(for: _input).name) ?? "\(_input)"
+    }
+
+    public static func _ownedAction(_ _turn: _Turn) -> Machine.Action? {
+        switch _turn {
+        default:
+            nil
+        }
     }
 
     public static func _linkedName(_ _turn: _Turn) -> SwiftTLA.TLAValue.StringLiteralType {
@@ -2444,7 +2438,7 @@ package struct TemporalPolicy {
         #else
         let _build = "release"
         #endif
-        return ("9a7182d2f56220771ac9b3e3b78de1857a9d562c7eb31d25ca946c859ae545bc", _build, [])
+        return ("2ef7d371e9566725af400998f3b1b22a2698b13982fc9a98091d7f83adc4cdef", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

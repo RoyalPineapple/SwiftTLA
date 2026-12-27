@@ -31,6 +31,11 @@ public protocol _LinkedComposable: _LinkedModel {
     associatedtype _Output
     /// The model's input for an action its holder sends it.
     static func _linkedInput(_ action: _Action) -> _Input
+    /// The public action of a process turn, when it belongs to a pure owned tree.
+    static func _ownedAction(_ turn: _Turn) -> _Action?
+    mutating func _observeOwned(_ enabled: _OwnedReadiness)
+    /// The ordered observation that leaves the root on this turn.
+    static func _ownedObservation(_ output: _Said) -> TransitionEffectObservation?
     /// The top model's outside inputs, in generated order, with each argument domain read at this value.
     func _visitLinkedInputs(_ visit: (_Input) -> Void) throws
     /// The claims the author marks on the model, in declaration order, each read from the model's value.
@@ -44,8 +49,6 @@ public protocol _LinkedComposable: _LinkedModel {
     static func _linkedOutputFormal(_ output: _Output) -> TLAValue
     /// The fairness conditions the author marks on the model, in a fixed order. Nil: the macro can't write them yet.
     static var _linkedFairness: [_LinkedFairness<Self>]? { get }
-    /// The model's turns when it has the same turns in every state, as its holder numbers them; nil otherwise.
-    static var _fixedTurns: [_Turn]? { get }
     /// The input that gives the model's process, waiting at `address`, the answer `reply`. Nil for a model that
     /// awaits nothing.
     static func _linkedAnswered(_ reply: TransitionEffectObservation, to address: LinkedReturnAddress) -> _Input?
@@ -917,4 +920,11 @@ struct LinkedAnswer: Hashable {
 
 private extension TLAValue {
     var tupleElements: [TLAValue]? { if case .tuple(let elements) = self { elements } else { nil } }
+}
+
+extension _LinkedComposable {
+    /// A linked delivery is not an owned process action. Its route supplies the label.
+    public static func _ownedAction(_: _Turn) -> _Action? { nil }
+    public mutating func _observeOwned(_: _OwnedReadiness) {}
+    public static func _ownedObservation(_: _Said) -> TransitionEffectObservation? { nil }
 }

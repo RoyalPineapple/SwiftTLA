@@ -1884,7 +1884,8 @@ package struct PostOrderClosure {
             }
         }
         @_documentation(visibility: internal)
-        public static func _authoredTurn(_ number: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout PostOrderClosure)
+        public static func _authoredTurn(_ number: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout PostOrderClosure,
+                                     includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false)
             throws -> SwiftTLA.TLAValue.BooleanLiteralType? {
             switch number {
             case 1:
@@ -1930,6 +1931,7 @@ package struct PostOrderClosure {
                 return nil
             }
         }
+
         @_documentation(visibility: internal)
         public func _systemModel() throws -> PostOrderClosure {
             try Self._authoredModel(_execution, configuration: configuration)
@@ -1965,64 +1967,27 @@ package struct PostOrderClosure {
 
         @_documentation(visibility: internal)
         public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
-            Array(1 ... 3)
+            .init(1 ... 3)
         }
         @_documentation(visibility: internal)
         public static func _heldMachine(_ _model: PostOrderClosure) -> Self {
             Self(execution: Snapshot(state: State(discovered: _model.discovered, onStack: _model.onStack, cursor: _model.cursor, foundBy: _model.foundBy, stack: _model.stack, depth: _model.depth, preorder: _model.preorder, order: _model.order, edges: _model.edges, rootsRead: _model.rootsRead, candidate: _model.candidate, copied: _model.copied, cycle: _model.cycle), _value_pc_13: Self._authoredLocation(_model._swiftTLAPosition)), configuration: Configuration(count: _model.`count`, offsets: _model.`offsets`, targets: _model.`targets`, roots: _model.`roots`))
         }
         @_documentation(visibility: internal)
-        public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout PostOrderClosure)
-            -> SwiftTLA.TLAValue.BooleanLiteralType {
+        public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout PostOrderClosure,
+                               includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false)
+            throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             do {
-            if let _ran = try _authoredTurn(_turn, on: &_model) {
-                return _ran
-            }
-            } catch {
+            return try _authoredTurn(_turn, on: &_model, includeStutters: _includeStutters) == true
+            } catch is SwiftTLA.Refusal {
             return false
-            }
-            return _heldStep(&_model, moving: true) {
-                try $0._systemInsideSteps(_turn).map {
-                    ($0.member, $0.requests)
-                }
             }
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout PostOrderClosure, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard _isInput(_input) else {
-                return false
-            }
-            return _heldStep(&_model) {
-                try $0._systemSteps(for: _input)
-            }
+            false
         }
-        private static func _heldStep(
-            _ _model: inout PostOrderClosure,
-            moving: SwiftTLA.TLAValue.BooleanLiteralType = false,
-            _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
-        ) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _here = _heldMachine(_model)
-            // A turn that changes nothing and says nothing is no step, so a turn takes only its moves.
-            guard let _found = try? _steps(_here) else {
-                return false
-            }
-            let _outcomes = !moving ? _found : _found.filter {
-                SwiftTLA._isMove(changed: $0.member.snapshot != _here.snapshot, said: !$0.requests.isEmpty)
-            }
-            guard !_outcomes.isEmpty, let _pick = SwiftTLA._heldPick(below: _outcomes.count) else {
-                return false
-            }
-            let _step = _outcomes[_pick]
-            guard let _next = try? _step.member._systemModel()
-            else {
-                return false
-            }
-            for _request in _step.requests {
-                _ = SwiftTLA._recordDoorMessage(_request)
-            }
-            _model = _next
-            return true
-        }
+
         @_documentation(visibility: internal)
         public static func _systemRequesting(_ _model: PostOrderClosure, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> PostOrderClosure {
             return _model
@@ -2220,7 +2185,13 @@ package struct PostOrderClosure {
     }
 
     public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        Machine._heldTake(_turn, on: &self)
+        SwiftTLA._stepInPlace {
+            try _take(_turn, includeStutters: false)
+        } == true
+    }
+
+    public mutating func _take(_ _turn: _Turn, includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        try Machine._heldTake(_turn, on: &self, includeStutters: _includeStutters)
     }
 
     public mutating func _apply(_ _input: _Input) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -2255,6 +2226,19 @@ package struct PostOrderClosure {
 
     public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
         (try? Machine._systemFormalCall(for: _input).name) ?? "\(_input)"
+    }
+
+    public static func _ownedAction(_ _turn: _Turn) -> Machine.Action? {
+        switch _turn {
+        case 1:
+            .walk
+        case 2:
+            .stoppedAtCycle
+        case 3:
+            .copy
+        default:
+            nil
+        }
     }
 
     public static func _linkedName(_ _turn: _Turn) -> SwiftTLA.TLAValue.StringLiteralType {
@@ -2372,7 +2356,7 @@ package struct PostOrderClosure {
         #else
         let _build = "release"
         #endif
-        return ("c82b5f44e21ea83d0a99f04489c807312e378fa1e684f0d3a467a243804bb629", _build, [])
+        return ("0d2ebb90cc1141bb418345efe20f625d396b8b66477dcb7e4033ceaa8145f034", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

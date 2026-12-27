@@ -1912,7 +1912,8 @@ package struct StronglyConnectedComponents {
             }
         }
         @_documentation(visibility: internal)
-        public static func _authoredTurn(_ number: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout StronglyConnectedComponents)
+        public static func _authoredTurn(_ number: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout StronglyConnectedComponents,
+                                     includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false)
             throws -> SwiftTLA.TLAValue.BooleanLiteralType? {
             switch number {
             case 1:
@@ -1945,6 +1946,7 @@ package struct StronglyConnectedComponents {
                 return nil
             }
         }
+
         @_documentation(visibility: internal)
         public func _systemModel() throws -> StronglyConnectedComponents {
             try Self._authoredModel(_execution, configuration: configuration)
@@ -1977,64 +1979,27 @@ package struct StronglyConnectedComponents {
 
         @_documentation(visibility: internal)
         public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
-            Array(1 ... 2)
+            .init(1 ... 2)
         }
         @_documentation(visibility: internal)
         public static func _heldMachine(_ _model: StronglyConnectedComponents) -> Self {
             Self(execution: Snapshot(state: State(index: _model.index, lowlink: _model.lowlink, component: _model.component, parent: _model.parent, cursor: _model.cursor, stack: _model.stack, top: _model.top, discovered: _model.discovered, components: _model.components, root: _model.root, current: _model.current, candidate: _model.candidate), _value_pc_12: Self._authoredLocation(_model._swiftTLAPosition)), configuration: Configuration(count: _model.`count`, offsets: _model.`offsets`, targets: _model.`targets`))
         }
         @_documentation(visibility: internal)
-        public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout StronglyConnectedComponents)
-            -> SwiftTLA.TLAValue.BooleanLiteralType {
+        public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout StronglyConnectedComponents,
+                               includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false)
+            throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             do {
-            if let _ran = try _authoredTurn(_turn, on: &_model) {
-                return _ran
-            }
-            } catch {
+            return try _authoredTurn(_turn, on: &_model, includeStutters: _includeStutters) == true
+            } catch is SwiftTLA.Refusal {
             return false
-            }
-            return _heldStep(&_model, moving: true) {
-                try $0._systemInsideSteps(_turn).map {
-                    ($0.member, $0.requests)
-                }
             }
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout StronglyConnectedComponents, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard _isInput(_input) else {
-                return false
-            }
-            return _heldStep(&_model) {
-                try $0._systemSteps(for: _input)
-            }
+            false
         }
-        private static func _heldStep(
-            _ _model: inout StronglyConnectedComponents,
-            moving: SwiftTLA.TLAValue.BooleanLiteralType = false,
-            _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
-        ) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _here = _heldMachine(_model)
-            // A turn that changes nothing and says nothing is no step, so a turn takes only its moves.
-            guard let _found = try? _steps(_here) else {
-                return false
-            }
-            let _outcomes = !moving ? _found : _found.filter {
-                SwiftTLA._isMove(changed: $0.member.snapshot != _here.snapshot, said: !$0.requests.isEmpty)
-            }
-            guard !_outcomes.isEmpty, let _pick = SwiftTLA._heldPick(below: _outcomes.count) else {
-                return false
-            }
-            let _step = _outcomes[_pick]
-            guard let _next = try? _step.member._systemModel()
-            else {
-                return false
-            }
-            for _request in _step.requests {
-                _ = SwiftTLA._recordDoorMessage(_request)
-            }
-            _model = _next
-            return true
-        }
+
         @_documentation(visibility: internal)
         public static func _systemRequesting(_ _model: StronglyConnectedComponents, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> StronglyConnectedComponents {
             return _model
@@ -2282,7 +2247,13 @@ package struct StronglyConnectedComponents {
     }
 
     public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        Machine._heldTake(_turn, on: &self)
+        SwiftTLA._stepInPlace {
+            try _take(_turn, includeStutters: false)
+        } == true
+    }
+
+    public mutating func _take(_ _turn: _Turn, includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        try Machine._heldTake(_turn, on: &self, includeStutters: _includeStutters)
     }
 
     public mutating func _apply(_ _input: _Input) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -2317,6 +2288,17 @@ package struct StronglyConnectedComponents {
 
     public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
         (try? Machine._systemFormalCall(for: _input).name) ?? "\(_input)"
+    }
+
+    public static func _ownedAction(_ _turn: _Turn) -> Machine.Action? {
+        switch _turn {
+        case 1:
+            .nextRoot
+        case 2:
+            .walk
+        default:
+            nil
+        }
     }
 
     public static func _linkedName(_ _turn: _Turn) -> SwiftTLA.TLAValue.StringLiteralType {
@@ -2445,7 +2427,7 @@ package struct StronglyConnectedComponents {
         #else
         let _build = "release"
         #endif
-        return ("b56abfaadfa362d8220f2778c2424d27e353bfc93eb3c14e7dd4fc7333be2c6c", _build, [])
+        return ("c0e76b9af7e24398d2c5c35db6500cd033b43728c1669318d8175600c6d287fc", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

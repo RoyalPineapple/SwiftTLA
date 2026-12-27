@@ -557,7 +557,9 @@ for edge (`Tests/Fixtures/ComposedGraphs`).
 - Copies with temporal claims and copies that hold members of their own.
 - TLA+ export of copies of a member with helpers.
 - The TLA+ export of a member made with values, a member's temporal claim about
-  steps (`.alwaysStep`), or a member that starts with `#anyOf`.
+  steps (`.alwaysStep`), or `#anyOf` in a linked member or a dictionary of copies.
+  A fixed `@Owned` member can start with `#anyOf`. Each member chooses independently,
+  so two members with two starts each give their holder four starts.
 
 ## Sharing a service
 

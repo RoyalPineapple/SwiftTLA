@@ -35,6 +35,7 @@ struct ModelReader {
     var modelNames = Gate.builtInModels
 
     /// The target’s file-level enum and struct declarations.
+    private(set) var libraryBodies: [String: String] = [:]
     let shared: [EnumDeclSyntax]
     let sharedStructs: [StructDeclSyntax]
     var imports: [SharedTypes] = []
@@ -624,18 +625,11 @@ struct ModelReader {
                     helpers.append(.init(name: Name(label, tla: "\(name)_\(helper.name.tla ?? helper.name.swift)"), parameters: helper.parameters,
                         value: held.carried(helper.value, parameters: helper.parameters, &scope), span: helper.span))
                 }
-                var values: [Expr] = []
-                for (index, part) in member.model.fields.enumerated() where member.positions[index] != nil {
-                    guard case .value(let value) = part.start else {
-                        throw expressions.refuse(node, "A member that starts with `#anyOf` is not exported to TLA+ yet.")
-                    }
-                    values.append(held.carried(value, &scope))
-                }
-                do {
-                    let start = try Expr.record(member.record, values, at: at)
-                    if declared.copies { held.copies?.fresh = start } else { slots[field.index].start = .value(start) }
-                } catch {
-                    throw expressions.refuse(node, error.description)
+                let start = try held.start(in: &scope, at: at, allowChoices: !declared.copies && queues == nil)
+                if declared.copies, case .value(let value) = start {
+                    held.copies?.fresh = value
+                } else {
+                    slots[field.index].start = start
                 }
                 for (id, claim) in member.model.claims.enumerated() {
                     // A member's own steps are not the holder's: `[][P]_vars` over the holder's variables would fail on
@@ -749,7 +743,10 @@ struct ModelReader {
         var signatures: [Int: [(name: String, type: ModelType)]] = [:]
         let libraries = LibraryReader(shared).used(by: declaration)
         var owners: [SyntaxIdentifier: String] = [:]
-        for method in libraries { owners[method.function.id] = method.owner }
+        for method in libraries {
+            owners[method.function.id] = method.owner
+            if declarationOnly { libraryBodies[method.name] = method.function.trimmedDescription }
+        }
         // Each pass has its own stack frame. A nested initializer or helper
         // does not need the temporaries of unrelated declarations on the stack.
         func readSignature(_ function: FunctionDeclSyntax) throws(Refusal) {
@@ -1484,7 +1481,7 @@ struct ModelReader {
         }
         func readProcess(_ shape: ProcessReader.Shape, position: FieldID) {
             do throws(Refusal) {
-                var (read, plan) = try processes.actions(shape, position: position, statements: statements, reset: reset, &scope)
+                var (read, plan) = try processes.actions(shape, position: position, statements: actionReader, reset: reset, &scope)
                 if shape.family != nil, !several, steps.isEmpty, holding.owned.isEmpty, reset.isEmpty, refinements.isEmpty,
                    case .success(let turns) = read {
                     (read, plan) = scope.reuseProcessFields(plan, actions: turns, position: position, in: &fields)

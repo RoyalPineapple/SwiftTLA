@@ -15,8 +15,27 @@ struct OwnedTurnReplayTests {
         #expect(turns[1].events.moves.first?.action == "start")
         #expect(turns[2].events.moves.first?.path == "outer.middle.leaf")
         #expect(turns[2].events.moves.first?.action == "finish")
-        let received = turns[2].events.moves.filter { $0.path == "self" && $0.kind == .handler }
-        #expect(received.compactMap { $0.output?.effect } == ["first", "second"])
+        #expect(turns[0].events.moves.isEmpty)
+        #expect(turns[1].events.moves.map(\.path) == ["self"])
+        #expect(turns[1].events.moves.first?.output == nil)
+        #expect(turns[1].call?.name == "start")
+        #expect(turns[2].call?.name == "outer_middle_leaf_finish")
+
+        // Each accessor drains the two outputs in order after its child returns.
+        // The intermediate writes are visible even though only the final batch is stored.
+        let moves = turns[2].events.moves
+        #expect(moves.map(\.kind) == [.member, .handler, .handler, .handler, .handler, .handler, .handler])
+        #expect(moves.map { $0.path + "." + $0.action } == [
+            "outer.middle.leaf.finish",
+            "outer.middle.leafSaid", "outer.middle.leafSaid",
+            "outer.middleSaid", "outer.middleSaid",
+            "self.receive", "self.receive"
+        ])
+        #expect(moves.first?.output == nil)
+        let received = moves.compactMap(\.output)
+        #expect(received.map(\.sender) == ["outer.middle.leaf", "outer.middle.leaf", "outer.middle", "outer.middle", "outer", "outer"])
+        #expect(received.map(\.receiver) == ["outer.middle", "outer.middle", "outer", "outer", "self", "self"])
+        #expect(received.map(\.effect) == ["first", "second", "first", "second", "first", "second"])
         #expect(turns.allSatisfy { $0.events.queued.isEmpty && $0.events.delivered.isEmpty && $0.events.pending.isEmpty })
 
         // Replay the grounded calls and snapshots from the reported trace. The production replay
@@ -33,6 +52,26 @@ struct OwnedTurnReplayTests {
         #expect(value.batch == [1, 2])
         #expect(!value.atMostOne)
         print("OwnedTurn replay \(report)\nOwnedTurn replayed batch \(value.batch)")
+
+        // A report uses its initial machine even for later edges. The recorded source
+        // selects finish, and reset must not inherit any of the just-consumed outputs.
+        let starts = try replay.start.successors()
+        try #require(starts.count == 1)
+        let ready = starts[0].machine
+        let finishes = try ready.successors()
+        try #require(finishes.count == 1)
+        let finish = finishes[0]
+        let recorded = try replay.start._recordedTurn(finish.action, from: ready.snapshot, to: finish.machine.snapshot)
+        #expect(recorded == turns[2])
+        let resets = try machine.successors()
+        try #require(resets.count == 1)
+        let reset = resets[0]
+        let returned = try #require(try replay.start._recordedTurn(reset.action, from: machine.snapshot, to: reset.machine.snapshot))
+        #expect(returned.call?.name == "reset")
+        #expect(returned.events.moves.map { $0.path + "." + $0.action } == ["self.reset"])
+        #expect(returned.events.moves.first?.output == nil)
+        #expect(returned.events.queued.isEmpty && returned.events.delivered.isEmpty && returned.events.pending.isEmpty)
+        #expect(reset.machine.snapshot == replay.start.snapshot)
 
         // The valid prefix ends after start. The checker's replay must reject it as evidence of the violation.
         let prefix = try Replay(configuration: EmptyModelConfiguration(), turns: Array(turns.dropLast()),

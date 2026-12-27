@@ -1398,7 +1398,8 @@ package struct NumericFold {
             }
         }
         @_documentation(visibility: internal)
-        public static func _authoredTurn(_ number: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout NumericFold)
+        public static func _authoredTurn(_ number: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout NumericFold,
+                                     includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false)
             throws -> SwiftTLA.TLAValue.BooleanLiteralType? {
             switch number {
             case 1:
@@ -1428,7 +1429,7 @@ package struct NumericFold {
                 return false
             }
             _at = _turn ? _ControlLocation.location1 : _ControlLocation.location2
-            if case .location1 = _at, _model.accumulated == _was0, _model.overflow == _was1, _model.total == _was2 {
+            if !_includeStutters, case .location1 = _at, _model.accumulated == _was0, _model.overflow == _was1, _model.total == _was2 {
                 return false
             }
                 _model._swiftTLAPosition = Self._authoredPosition(_at)
@@ -1437,6 +1438,7 @@ package struct NumericFold {
                 return nil
             }
         }
+
         @_documentation(visibility: internal)
         public func _systemModel() throws -> NumericFold {
             try Self._authoredModel(_execution, configuration: configuration)
@@ -1465,64 +1467,27 @@ package struct NumericFold {
 
         @_documentation(visibility: internal)
         public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
-            Array(1 ... 2)
+            .init(1 ... 2)
         }
         @_documentation(visibility: internal)
         public static func _heldMachine(_ _model: NumericFold) -> Self {
             Self(execution: Snapshot(state: State(negative: _model.negative, nonnegative: _model.nonnegative, total: _model.total, accumulated: _model.accumulated, overflow: _model.overflow), _value_pc_5: Self._authoredLocation(_model._swiftTLAPosition)), configuration: Configuration(operands: _model.`operands`, minimum: _model.`minimum`, maximum: _model.`maximum`))
         }
         @_documentation(visibility: internal)
-        public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout NumericFold)
-            -> SwiftTLA.TLAValue.BooleanLiteralType {
+        public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout NumericFold,
+                               includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false)
+            throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             do {
-            if let _ran = try _authoredTurn(_turn, on: &_model) {
-                return _ran
-            }
-            } catch {
+            return try _authoredTurn(_turn, on: &_model, includeStutters: _includeStutters) == true
+            } catch is SwiftTLA.Refusal {
             return false
-            }
-            return _heldStep(&_model, moving: true) {
-                try $0._systemInsideSteps(_turn).map {
-                    ($0.member, $0.requests)
-                }
             }
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout NumericFold, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard _isInput(_input) else {
-                return false
-            }
-            return _heldStep(&_model) {
-                try $0._systemSteps(for: _input)
-            }
+            false
         }
-        private static func _heldStep(
-            _ _model: inout NumericFold,
-            moving: SwiftTLA.TLAValue.BooleanLiteralType = false,
-            _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
-        ) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _here = _heldMachine(_model)
-            // A turn that changes nothing and says nothing is no step, so a turn takes only its moves.
-            guard let _found = try? _steps(_here) else {
-                return false
-            }
-            let _outcomes = !moving ? _found : _found.filter {
-                SwiftTLA._isMove(changed: $0.member.snapshot != _here.snapshot, said: !$0.requests.isEmpty)
-            }
-            guard !_outcomes.isEmpty, let _pick = SwiftTLA._heldPick(below: _outcomes.count) else {
-                return false
-            }
-            let _step = _outcomes[_pick]
-            guard let _next = try? _step.member._systemModel()
-            else {
-                return false
-            }
-            for _request in _step.requests {
-                _ = SwiftTLA._recordDoorMessage(_request)
-            }
-            _model = _next
-            return true
-        }
+
         @_documentation(visibility: internal)
         public static func _systemRequesting(_ _model: NumericFold, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> NumericFold {
             return _model
@@ -1693,7 +1658,13 @@ package struct NumericFold {
     }
 
     public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        Machine._heldTake(_turn, on: &self)
+        SwiftTLA._stepInPlace {
+            try _take(_turn, includeStutters: false)
+        } == true
+    }
+
+    public mutating func _take(_ _turn: _Turn, includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        try Machine._heldTake(_turn, on: &self, includeStutters: _includeStutters)
     }
 
     public mutating func _apply(_ _input: _Input) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1728,6 +1699,17 @@ package struct NumericFold {
 
     public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
         (try? Machine._systemFormalCall(for: _input).name) ?? "\(_input)"
+    }
+
+    public static func _ownedAction(_ _turn: _Turn) -> Machine.Action? {
+        switch _turn {
+        case 1:
+            .cancel
+        case 2:
+            .accumulate
+        default:
+            nil
+        }
     }
 
     public static func _linkedName(_ _turn: _Turn) -> SwiftTLA.TLAValue.StringLiteralType {
@@ -1828,7 +1810,7 @@ package struct NumericFold {
         #else
         let _build = "release"
         #endif
-        return ("89114dac11b9ba0864f370cb0580f4d333455e4a0030cd31588fbd0f46f35d09", _build, [])
+        return ("20f396fc1319b5d76f8f0e042713cfd2df6697a495ad08c44ac406daf9502813", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

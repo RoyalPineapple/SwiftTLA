@@ -55,3 +55,19 @@ struct GlobalFreezePolicyModelTests {
     }
 
 }
+
+extension GlobalFreezePolicyModelTests {
+    @Test("The held freeze decision retains the helper's actual hits and refuses a repeated decision")
+    func heldFreezeDecision() throws {
+        let config = GlobalFreezePolicy.Configuration(firstHits: [0, 1], successorLevel: 2,
+            changed: [true, false], containsGoal: [true, true])
+        let machine = try GlobalFreezePolicy.Machine.makeMachine(configuration: config)
+        var value = try machine._systemModel()
+        let ran = GlobalFreezePolicy.Machine._heldApply(.decide, on: &value)
+        #expect(ran)
+        #expect(value.result == [2, 1])
+        let repeated = GlobalFreezePolicy.Machine._heldApply(.decide, on: &value)
+        #expect(!repeated)
+        #expect(value.result == [2, 1])
+    }
+}

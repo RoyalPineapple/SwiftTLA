@@ -135,12 +135,10 @@ package enum WiredSystemSyntax {
         package let claims: [Claim]
         package let own: Own?
         package var loadsWholeSystem: Bool { !configuration.isEmpty && own?.hasProcess != true }
-        /// Whether the model is one model of the one model protocol (`_LinkedModel`): it holds
-        /// only `@Owned` members (single models or dictionaries of copies), needs no link, and sends on none; its settings stay
-        /// in the struct. The member macro writes
-        /// the protocol's members and the extension macro the conformance from this one answer.
+        /// One decision for direct startup, typed dispatch and generated conformance.
+        /// A wrapper with no state or actions of its own still takes all of its children's turns.
         package var holdsOnlyOwned: Bool {
-            own != nil && requirements.isEmpty && sendSites.isEmpty && !members.isEmpty
+            requirements.isEmpty && sendSites.isEmpty && !members.isEmpty
                 && members.allSatisfy { !$0.isLinked && !$0.requiresLink }
         }
         /// Whether the model is one model of the one model protocol as a holder of linked members: every member is a
@@ -164,7 +162,8 @@ package enum WiredSystemSyntax {
                 && requirements.allSatisfy { $0.isLinked && !$0.isCopies }
                 // Its process's turns run on its own machine loaded from the struct.
                 && (own?.hasProcess != true || own.map {
-                    $0.gateCheck.loadsFromStruct && !WiredSystemSyntax.declaresProcedures($0.view)
+                    $0.gateCheck.processes.count == 1 && $0.gateCheck.processes.first?.family == nil
+                        && $0.gateCheck.loadsFromStruct && !WiredSystemSyntax.declaresProcedures($0.view)
                 } == true)
         }
         /// Each name an owned member sends on, from a link the model gives it, stands for one link of the model: a send
@@ -712,8 +711,8 @@ package enum WiredSystemSyntax {
         let kept = Array(system.memberBlock.members).filter { !removed.contains($0.decl.id) }
         let functions = kept.compactMap { $0.decl.as(FunctionDeclSyntax.self) }
         let actions = functions.filter { StructModelSyntax.attribute(named: "Action", in: $0.attributes) != nil }
-        let process = functions.first { StructModelSyntax.attribute(named: "Process", in: $0.attributes) != nil }
-        let hasProcess = process != nil
+        let processes = functions.filter { StructModelSyntax.attribute(named: "Process", in: $0.attributes) != nil }
+        let hasProcess = !processes.isEmpty
         guard !actions.isEmpty || !handlers.isEmpty || hasProcess else {
             if let field = kept.compactMap({ $0.decl.as(VariableDeclSyntax.self) }).first(where: isStoredInstance) {
                 throw SourceParseDiagnostic(message: "'\(field.bindings.first?.pattern.trimmedDescription ?? "")' is state of "
@@ -796,7 +795,7 @@ package enum WiredSystemSyntax {
         }
         let stepIDs = Set(memberSteps.map(\.id))
         // The process stays whole: it only awaits those steps.
-        let whole = stepIDs.union(process.map { [$0.id] } ?? [])
+        let whole = stepIDs.union(processes.map(\.id))
         let view = try blanked(system, removing: removed.subtracting(settings).union(users.helpers.subtracting(whole)),
                                emptying: users.actions.union(stepIDs))
         // A handler can work entirely on the members. It runs on the whole struct and needs no empty machine.
@@ -1096,17 +1095,20 @@ extension Gate.DeclarationResult {
     /// Whether the model's machine loads from the author's struct alone (`SwiftEmitter.heldStored`), so that the one
     /// runtime can take its steps on the struct: the struct's fields, the position of at most one process, each place
     /// the process stands at one case of its `Position`, the requests of the last step, and the values the process
-    /// keeps between its turns: its locals and whether it waits for an answer (`SwiftEmitter.keptFields`). A
-    /// procedure's frames, a forwarded result or a family of processes have nowhere on the struct to live.
+    /// keeps between its turns: its locals, procedure slots, stack and waiting flag (`SwiftEmitter.keptFields`).
+    /// Forwarded results and process families still require other storage.
     package var loadsFromStruct: Bool {
-        guard diagnostics.isEmpty, let formal = model, processes.count <= 1, processes.allSatisfy({ $0.family == nil }),
+        guard diagnostics.isEmpty, let formal = model,
               formal.fields.allSatisfy({ [.state, .position, .effects, .carried].contains($0.storage) })
         else { return false }
         let carried = Set(formal.fields.indices.filter { formal.fields[$0].storage == .carried })
         if !carried.isEmpty {
-            guard formal.processes.count == 1, let plan = formal.processes.first?.plan, plan.forwarded.isEmpty, !plan.storesFrames,
-                  plan.locals.allSatisfy({ $0.start != nil || $0.storedAsArray || formal.fields[$0.field.index].type.isOptional }),
-                  Set(plan.locals.map(\.field.index) + (plan.waiting.map { [$0.index] } ?? [])) == carried
+            let plans = formal.processes.compactMap(\.plan)
+            guard plans.count == formal.processes.count,
+                  plans.allSatisfy({ plan in plan.locals.allSatisfy {
+                      $0.start != nil || $0.storedAsArray || formal.fields[$0.field.index].type.isOptional
+                  } }),
+                  Set(plans.flatMap { $0.locals.map(\.field.index) + ($0.waiting.map { [$0.index] } ?? []) }) == carried
             else { return false }
         }
         return processes.allSatisfy { process in
@@ -1117,8 +1119,7 @@ extension Gate.DeclarationResult {
 }
 
 extension WiredSystemSyntax {
-    /// Whether the model declares a procedure: an `async` method other than its `@Process`, which a step awaits. Its
-    /// machine keeps where each call returns to beside the struct's fields, so it does not load from the struct alone.
+    /// Linked holders continue to use their existing procedure dispatch until their transport moves.
     package static func declaresProcedures(_ model: some DeclGroupSyntax) -> Bool {
         model.memberBlock.members.contains { item in
             guard let function = item.decl.as(FunctionDeclSyntax.self),

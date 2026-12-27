@@ -3,6 +3,24 @@ import Testing
 
 @Suite("A step that asks isEnabled before it writes runs in place, and asking after a write does not build")
 struct EnabledInPlaceTests {
+    @Test("An enabled input blocks the turn, and a disabled input lets it run exactly once")
+    func processAsksTheStruct() throws {
+        typealias Machine = WaitsForOpening.Machine
+        var model = WaitsForOpening()
+        let turn = try #require(Machine._heldTurns.first)
+        #expect(try Machine._heldMachine(model).isEnabled(.open))
+        #expect(try !Machine._heldTake(turn, on: &model))
+        #expect(!model.ready && model.count == 0)
+        #expect(Machine._heldApply(.open, on: &model))
+        #expect(try !Machine._heldMachine(model).isEnabled(.open))
+        #expect(!Machine._heldApply(.open, on: &model))
+        #expect(try Machine._heldTake(turn, on: &model))
+        #expect(model.ready && model.count == 1)
+        #expect(try Machine._heldTake(turn, on: &model))
+        #expect(try !Machine._heldTake(turn, on: &model))
+        #expect(model.count == 2)
+    }
+
     /// The input runs on the struct: refused while `open` could still run, taken once it cannot.
     @Test func inputAsksTheStruct() {
         var model = AsksAboutOpening()

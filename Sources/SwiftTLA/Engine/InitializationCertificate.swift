@@ -1753,7 +1753,8 @@ package struct InitializationCertificate {
             }
         }
         @_documentation(visibility: internal)
-        public static func _authoredTurn(_ number: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout InitializationCertificate)
+        public static func _authoredTurn(_ number: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout InitializationCertificate,
+                                     includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false)
             throws -> SwiftTLA.TLAValue.BooleanLiteralType? {
             switch number {
             case 1:
@@ -1810,7 +1811,7 @@ package struct InitializationCertificate {
                 return false
             }
             _at = _turn ? _ControlLocation.location3 : _ControlLocation.location4
-            if case .location3 = _at, _model.cursor == _was0, _model.offender == _was1, _model.offendingEntry == _was2, _model.reason == _was3 {
+            if !_includeStutters, case .location3 = _at, _model.cursor == _was0, _model.offender == _was1, _model.offendingEntry == _was2, _model.reason == _was3 {
                 return false
             }
                 _model._swiftTLAPosition = Self._authoredPosition(_at)
@@ -1819,6 +1820,7 @@ package struct InitializationCertificate {
                 return nil
             }
         }
+
         @_documentation(visibility: internal)
         public func _systemModel() throws -> InitializationCertificate {
             try Self._authoredModel(_execution, configuration: configuration)
@@ -1846,64 +1848,27 @@ package struct InitializationCertificate {
 
         @_documentation(visibility: internal)
         public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
-            Array(1 ... 4)
+            .init(1 ... 4)
         }
         @_documentation(visibility: internal)
         public static func _heldMachine(_ _model: InitializationCertificate) -> Self {
             Self(execution: Snapshot(state: State(initializedBy: _model.initializedBy, admitted: _model.admitted, cursor: _model.cursor, reason: _model.reason, offendingEntry: _model.offendingEntry, offender: _model.offender), _value_pc_6: Self._authoredLocation(_model._swiftTLAPosition)), configuration: Configuration(count: _model.`count`, declared: _model.`declared`, entries: _model.`entries`, offsets: _model.`offsets`, reads: _model.`reads`, complete: _model.`complete`, independent: _model.`independent`))
         }
         @_documentation(visibility: internal)
-        public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout InitializationCertificate)
-            -> SwiftTLA.TLAValue.BooleanLiteralType {
+        public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout InitializationCertificate,
+                               includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false)
+            throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             do {
-            if let _ran = try _authoredTurn(_turn, on: &_model) {
-                return _ran
-            }
-            } catch {
+            return try _authoredTurn(_turn, on: &_model, includeStutters: _includeStutters) == true
+            } catch is SwiftTLA.Refusal {
             return false
-            }
-            return _heldStep(&_model, moving: true) {
-                try $0._systemInsideSteps(_turn).map {
-                    ($0.member, $0.requests)
-                }
             }
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout InitializationCertificate, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard _isInput(_input) else {
-                return false
-            }
-            return _heldStep(&_model) {
-                try $0._systemSteps(for: _input)
-            }
+            false
         }
-        private static func _heldStep(
-            _ _model: inout InitializationCertificate,
-            moving: SwiftTLA.TLAValue.BooleanLiteralType = false,
-            _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
-        ) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _here = _heldMachine(_model)
-            // A turn that changes nothing and says nothing is no step, so a turn takes only its moves.
-            guard let _found = try? _steps(_here) else {
-                return false
-            }
-            let _outcomes = !moving ? _found : _found.filter {
-                SwiftTLA._isMove(changed: $0.member.snapshot != _here.snapshot, said: !$0.requests.isEmpty)
-            }
-            guard !_outcomes.isEmpty, let _pick = SwiftTLA._heldPick(below: _outcomes.count) else {
-                return false
-            }
-            let _step = _outcomes[_pick]
-            guard let _next = try? _step.member._systemModel()
-            else {
-                return false
-            }
-            for _request in _step.requests {
-                _ = SwiftTLA._recordDoorMessage(_request)
-            }
-            _model = _next
-            return true
-        }
+
         @_documentation(visibility: internal)
         public static func _systemRequesting(_ _model: InitializationCertificate, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> InitializationCertificate {
             return _model
@@ -2086,7 +2051,13 @@ package struct InitializationCertificate {
     }
 
     public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        Machine._heldTake(_turn, on: &self)
+        SwiftTLA._stepInPlace {
+            try _take(_turn, includeStutters: false)
+        } == true
+    }
+
+    public mutating func _take(_ _turn: _Turn, includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        try Machine._heldTake(_turn, on: &self, includeStutters: _includeStutters)
     }
 
     public mutating func _apply(_ _input: _Input) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -2121,6 +2092,21 @@ package struct InitializationCertificate {
 
     public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
         (try? Machine._systemFormalCall(for: _input).name) ?? "\(_input)"
+    }
+
+    public static func _ownedAction(_ _turn: _Turn) -> Machine.Action? {
+        switch _turn {
+        case 1:
+            .nextToAdmit
+        case 2:
+            .admit
+        case 3:
+            .cover
+        case 4:
+            .certify
+        default:
+            nil
+        }
     }
 
     public static func _linkedName(_ _turn: _Turn) -> SwiftTLA.TLAValue.StringLiteralType {
@@ -2227,7 +2213,7 @@ package struct InitializationCertificate {
         #else
         let _build = "release"
         #endif
-        return ("fae14a5d27f3791ea876e99ea4bf59a75b9f785f42a3c81bef4947f15fd03c8b", _build, [])
+        return ("2a830796e58e0527a469fb0ab2e0b2d206390b52e67e09857cc1954f7be42505", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

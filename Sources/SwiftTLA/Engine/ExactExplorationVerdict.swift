@@ -1053,6 +1053,7 @@ package struct ExactExplorationVerdict {
 
 
 
+
         @_documentation(visibility: internal)
         public func _systemModel() throws -> ExactExplorationVerdict {
             try Self._authoredModel(_execution, configuration: configuration)
@@ -1084,8 +1085,9 @@ package struct ExactExplorationVerdict {
             Self(execution: Snapshot(state: State(limit: _model.limit, applies: _model.applies, finished: _model.finished)), configuration: Configuration(projected: _model.`projected`, fingerprints: _model.`fingerprints`, exhaustiveStarts: _model.`exhaustiveStarts`, configuredStarts: _model.`configuredStarts`, startsMatch: _model.`startsMatch`, exhausted: _model.`exhausted`, excluded: _model.`excluded`, traversalDependent: _model.`traversalDependent`, traversalAvailable: _model.`traversalAvailable`, missingProperties: _model.`missingProperties`, unknownProperties: _model.`unknownProperties`, needsDeadlock: _model.`needsDeadlock`, deadlockSelected: _model.`deadlockSelected`, deadlockDefinite: _model.`deadlockDefinite`))
         }
         @_documentation(visibility: internal)
-        public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout ExactExplorationVerdict)
-            -> SwiftTLA.TLAValue.BooleanLiteralType {
+        public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout ExactExplorationVerdict,
+                               includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false)
+            throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             false
         }
         @_documentation(visibility: internal)
@@ -1101,33 +1103,7 @@ package struct ExactExplorationVerdict {
                 return true
             } == true
         }
-        private static func _heldStep(
-            _ _model: inout ExactExplorationVerdict,
-            moving: SwiftTLA.TLAValue.BooleanLiteralType = false,
-            _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
-        ) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _here = _heldMachine(_model)
-            // A turn that changes nothing and says nothing is no step, so a turn takes only its moves.
-            guard let _found = try? _steps(_here) else {
-                return false
-            }
-            let _outcomes = !moving ? _found : _found.filter {
-                SwiftTLA._isMove(changed: $0.member.snapshot != _here.snapshot, said: !$0.requests.isEmpty)
-            }
-            guard !_outcomes.isEmpty, let _pick = SwiftTLA._heldPick(below: _outcomes.count) else {
-                return false
-            }
-            let _step = _outcomes[_pick]
-            guard let _next = try? _step.member._systemModel()
-            else {
-                return false
-            }
-            for _request in _step.requests {
-                _ = SwiftTLA._recordDoorMessage(_request)
-            }
-            _model = _next
-            return true
-        }
+
         @_documentation(visibility: internal)
         public static func _systemRequesting(_ _model: ExactExplorationVerdict, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> ExactExplorationVerdict {
             return _model
@@ -1243,14 +1219,19 @@ package struct ExactExplorationVerdict {
     @discardableResult
     public mutating func step(_ input: StepInput) throws(SwiftTLA.Refusal) -> StepReply {
         try SwiftTLA._refusing {
-            switch input {
-            case .assess(let _v0):
-                try SwiftTLA._authoredStep(self.`assess`(reason: _v0))
-                return .assess
-            case .Terminating:
-                try SwiftTLA._authoredStep(self.`Terminating`())
-                return .Terminating
-            }
+            try _performStep(input)
+        }
+    }
+
+    // Internal checking callers must see errors other than a modeled refusal.
+    mutating func _performStep(_ input: StepInput) throws -> StepReply {
+        switch input {
+        case .assess(let _v0):
+            try SwiftTLA._authoredStep(self.`assess`(reason: _v0))
+            return .assess
+        case .Terminating:
+            try SwiftTLA._authoredStep(self.`Terminating`())
+            return .Terminating
         }
     }
 
@@ -1355,7 +1336,13 @@ package struct ExactExplorationVerdict {
     }
 
     public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        Machine._heldTake(_turn, on: &self)
+        SwiftTLA._stepInPlace {
+            try _take(_turn, includeStutters: false)
+        } == true
+    }
+
+    public mutating func _take(_ _turn: _Turn, includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        try Machine._heldTake(_turn, on: &self, includeStutters: _includeStutters)
     }
 
     public mutating func _apply(_ _input: _Input) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1390,6 +1377,13 @@ package struct ExactExplorationVerdict {
 
     public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
         (try? Machine._systemFormalCall(for: _input).name) ?? "\(_input)"
+    }
+
+    public static func _ownedAction(_ _turn: _Turn) -> Machine.Action? {
+        switch _turn {
+        default:
+            nil
+        }
     }
 
     public static func _linkedName(_ _turn: _Turn) -> SwiftTLA.TLAValue.StringLiteralType {
@@ -1492,7 +1486,7 @@ package struct ExactExplorationVerdict {
         #else
         let _build = "release"
         #endif
-        return ("6909e613df34c5b6b0b02339082db6369baae6a7ee0e2f4cb530d73020da9a53", _build, [])
+        return ("c8a16bdab8e16150bdf47075c1d03f916d4a0c33e40d94645c00f8f3604a99ad", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

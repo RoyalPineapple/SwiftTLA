@@ -10,12 +10,14 @@ extension Gate {
     package struct DeclarationResult: Sendable {
         package let header: ModelHeader?
         package let model: Model?
+        /// Methods selected by the same library read that checked the model, including transitive calls.
+        package var libraryBodies: [String: String] = [:]
         /// The model read with calls on types from other files as placeholders (`ExprReader.opaqueTypeCalls`), when
         /// `model` could not be read for that reason alone. Only the shape of its steps is used: `inPlaceSteps` and
         /// `stillSteps`. The module gate, which sees every file, checks the real model.
-        package var shapeModel: Model?
+        fileprivate var shapeModel: Model?
         /// `shapeModel` is a whole read, with no placeholder: an own part's view (`forOwnPart`). Its writes are exact.
-        package var shapeIsWhole = false
+        fileprivate var shapeIsWhole = false
         /// The most each step sends on each link, when the read judged the model (`ModelReader.Read.mostSends`).
         package var mostSends: [String: [String: Int]] = [:]
 
@@ -215,7 +217,7 @@ extension Gate {
         }
     }
 
-    /// The source of every linked `@TLAShared` declaration, set by the model macro for its expansion. Without them a
+    /// The source of linked records, enums and authored libraries, set by the model macro for its expansion. Without them a
     /// model whose fields, inputs or outputs carry a shared record could not be read here: it would get no in-place
     /// steps and escape the checks-before-writes rule.
     @TaskLocal package static var linkedShared: [String] = []
@@ -254,10 +256,18 @@ extension Gate {
         }
         let source = declaration.detached
         let folded = OperatorTable.standardOperators.foldAll(source) { _ in }.as(StructDeclSyntax.self) ?? source
-        var reader = ModelReader(file: declaration.name.text)
+        // Use the module reader's helper resolution. A library enum supplies functions,
+        // never a value type. A partial read still cannot justify a write set.
+        let declarations = sharedSources.compactMap { source -> DeclSyntax? in
+            let parsed = parse(source)
+            let tree = OperatorTable.standardOperators.foldAll(parsed) { _ in }.as(SourceFileSyntax.self) ?? parsed
+            return tree.statements.first?.item.as(DeclSyntax.self)
+        }
+        let libraries = declarations.compactMap { $0.as(EnumDeclSyntax.self) }.filter { $0.attributes.has(Vocabulary.library) }
+        let shared = declarations.filter { $0.as(EnumDeclSyntax.self)?.attributes.has(Vocabulary.library) != true }
+        var reader = ModelReader(file: declaration.name.text, shared: libraries)
         reader.declarationOnly = true
         reader.linksGiven = linksGiven
-        let shared = sharedSources.compactMap { parse($0).statements.first?.item.as(DeclSyntax.self) }
         if !shared.isEmpty, let types = SharedTypes(module: "SwiftTLALinked", declarations: shared) { reader.imports = [types] }
         let result = readNested(folded, header: header, into: &reader)
         let unresolved = reader.refusals.map { refusal in diagnostic(refusal, in: declaration) }
@@ -271,11 +281,12 @@ extension Gate {
             stepResults: reader.stepResults, implicitSteps: reader.implicitSteps,
             linkedCalls: reader.linkedCalls,
             diagnostics: definite, unresolved: unresolved, undeclared: definite)
+        checked.libraryBodies = reader.libraryBodies
         checked.serviceSteps = reader.serviceSteps
         checked.mostSends = result?.mostSends ?? [:]
         // A name only another file declares stops the read here, though the steps' shape is plain. Read that shape.
         if result?.model == nil, !reader.refusals.isEmpty, reader.refusals.allSatisfy({ !$0.definite }) {
-            var shape = ModelReader(file: declaration.name.text)
+            var shape = ModelReader(file: declaration.name.text, shared: libraries)
             shape.declarationOnly = true
             shape.linksGiven = reader.linksGiven
             shape.imports = reader.imports
@@ -334,7 +345,7 @@ extension Gate {
         for member in model.memberBlock.members {
             guard let nested = member.decl.as(StructDeclSyntax.self), modelAttribute(in: nested, names: builtInModels) != nil,
                   let header = try? modelHeader(nested) else { continue }
-            var child = ModelReader(file: reader.file)
+            var child = ModelReader(file: reader.file, shared: reader.shared)
             child.declarationOnly = reader.declarationOnly
             child.imports = reader.imports
             child.opaqueTypeCalls = reader.opaqueTypeCalls

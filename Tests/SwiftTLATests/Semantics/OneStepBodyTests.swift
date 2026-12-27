@@ -170,6 +170,146 @@ private struct MachineFunctions {
 /// Each step has one body in the generated machine, the author's own method, which one function runs and which the
 /// checker, `step` and `send` all reach; no other function holds its update.
 struct OneStepBodyTests {
+    @Test("A held guard asks the machine about the input and runs the process method once")
+    func heldEnabledness() async throws {
+        let source = """
+            import SwiftTLA
+            import SwiftTLAMacros
+
+            @TLAModel
+            struct WaitsForOpening {
+                private(set) var ready = false
+                private(set) var count = 0
+
+                @Action mutating func open() throws {
+                    try #when(!ready)
+                    ready = true
+                }
+
+                @Process private static func run() async throws {
+                    while true { try await move() }
+                }
+
+                @Step private mutating func move() throws {
+                    try #when(!isEnabled(.action(.open)) && count < 2)
+                    count += 1
+                }
+            }
+            """
+        let expanded = try await onGeneratorStack {
+            Result {
+                let file = Parser.parse(source: source)
+                let context = BasicMacroExpansionContext(
+                    sourceFiles: [file: .init(moduleName: "GeneratedConsumer", fullFilePath: "WaitsForOpening.swift")])
+                return try MacroExpansionHost.expandEngineModel(file, in: context)
+            }
+        }.get()
+        let machine = try await MachineFunctions(file: expanded)
+        let take = try #require(machine.functions["_heldTake"])
+        let turn = try #require(machine.functions["_authoredTurn"])
+        let apply = try #require(machine.functions["_heldApply"])
+        #expect(MachineFunctions.count(take, "_authoredTurn", on: nil) == 1)
+        #expect(MachineFunctions.count(turn, "_withAuthoredEnablednessInPlace", on: "SwiftTLA") == 1)
+        #expect(MachineFunctions.count(turn, "_heldMachine", on: nil) == 1)
+        #expect(MachineFunctions.count(turn, "`move`", on: "_model") == 1)
+        #expect(MachineFunctions.count(turn, "`open`", on: "_model") == 0)
+        #expect(MachineFunctions.count(apply, "_stepInput", on: "WaitsForOpening") == 1)
+        #expect(machine.functions["_heldStep"] == nil)
+    }
+
+    @Test("A single held process resumes its saved result in place with or without a procedure frame",
+          arguments: [false, true])
+    func heldContinuation(framed: Bool) async throws {
+        let source = """
+            import SwiftTLA
+            import SwiftTLAMacros
+
+            @TLAModel struct Reader {
+                private(set) var picked = 0
+
+                @Process private static func run() async throws {
+                    let saved = try await sample()
+                    \(framed ? "try await replace(9)" : "")
+                    try await record(saved)
+                }
+
+                \(framed ? "private mutating func replace(_ n: Int) async { await write(n) }" : "")
+                \(framed ? "@Step private mutating func write(_ n: Int) { picked = n }" : "")
+                @Step private func sample() -> Progress<Int> { .completed(1) }
+                @Step private mutating func record(_ saved: Int) { picked = saved }
+            }
+            """
+        let expanded = try await onGeneratorStack {
+            Result {
+                let file = Parser.parse(source: source)
+                let context = BasicMacroExpansionContext(
+                    sourceFiles: [file: .init(moduleName: "GeneratedConsumer", fullFilePath: "Reader.swift")])
+                return try MacroExpansionHost.expandEngineModel(file, in: context)
+            }
+        }.get()
+        let machine = try await MachineFunctions(file: expanded)
+        let take = try #require(machine.functions["_heldTake"])
+        let turn = try #require(machine.functions["_authoredTurn"])
+        #expect(MachineFunctions.count(take, "_authoredTurn", on: nil) == 1)
+        #expect(MachineFunctions.count(turn, "`sample`", on: "_model") == 1)
+        #expect(MachineFunctions.count(turn, "`record`", on: "_model") == 1)
+        #expect(MachineFunctions.count(turn, "`write`", on: "_model") == (framed ? 1 : 0))
+        #expect(machine.functions["_heldStep"] == nil)
+    }
+
+    @Test("A claim using a linked helper preserves in-place turns and rejects a refusal after a write")
+    func linkedInvariantChecksTheStep() async throws {
+        // The generator was built with EngineGraphs.firstEdge. The target replaces it with hasLoop.
+        let library = Parser.parse(source: """
+            @TLAShared
+            struct NumberedGraph: Hashable, Sendable {
+                let count: Int
+                let offsets: [Int]
+                let targets: [Int]
+            }
+            @TLALibrary
+            enum EngineGraphs {
+                static func hasLoop(_ graph: NumberedGraph) -> Bool {
+                    graph.count == 1 && graph.targets == [1]
+                }
+            }
+            """)
+        func expand(_ step: String, claim: String, in context: BasicMacroExpansionContext) throws -> String {
+            let model = Parser.parse(source: """
+                @TLAModel
+                struct Walk {
+                    @Outputs enum Output: Hashable, Sendable { case stepped }
+                    private(set) var started: Int = 0
+                    private(set) var graph = NumberedGraph(count: 1, offsets: [0, 1], targets: [1])
+                    @Action mutating func begin(graph: NumberedGraph) { self.graph = graph }
+                    @Process private static func run() async throws {
+                        while true { try await advance() }
+                    }
+                    @Step private mutating func advance() throws { \(step) }
+                    @Invariant var returnsToStart: Bool { \(claim) }
+                }
+                """)
+            return try MacroExpansionHost.expandEngineSource(model, target: [library, model], in: context)
+        }
+
+        let early = "try #when(started == 0); started += 1"
+        let claim = "EngineGraphs.hasLoop(graph)"
+        let context = BasicMacroExpansionContext()
+        let expanded = try expand(early, claim: claim, in: context)
+        try #require(context.diagnostics.isEmpty, "\(context.diagnostics.map(\.message))")
+        let machine = try await MachineFunctions(file: expanded)
+        let turn = try #require(machine.functions["_authoredTurn"])
+        #expect(MachineFunctions.count(turn, "`advance`", on: "_model") == 1)
+
+        let late = BasicMacroExpansionContext()
+        _ = try? expand("started += 1; try #when(started == 0)", claim: claim, in: late)
+        #expect(late.diagnostics.contains { $0.message.contains("`try #when` comes before the first assignment") })
+
+        let stale = BasicMacroExpansionContext()
+        _ = try? expand(early, claim: "EngineGraphs.firstEdge(of: 1, in: graph) == 1", in: stale)
+        #expect(stale.diagnostics.contains { $0.message.contains("unsupported invariant expression") })
+    }
+
     @Test("Adding sequential actions preserves the shared execution path and nesting", arguments: [false, true])
     func sharedBodiesAsActionsGrow(adds: Bool) throws {
         var depths: [Int] = []

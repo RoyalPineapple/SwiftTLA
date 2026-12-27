@@ -13,7 +13,7 @@ extension ModelParser {
         let configurationFields = try AuthoredStateField.read(members: model.configurationFields,
             ownerName: model.typeName, source: Syntax(model.model), configuration: true)
         func session(_ authoredState: ParserSession.AuthoredStateBinding = .init()) -> ParserSession {
-            ParserSession(sourceTypes: input.sourceTypes, importedModules: input.importedModules,
+            ParserSession(sourceTypes: input.sourceTypes, linked: input.linked,
                 linkedLibraries: libraries, modelTypeName: model.typeName, effectBinding: input.effectBinding,
                 configurationFields: configurationFields, authoredState: authoredState,
                 structModel: model,
@@ -39,14 +39,16 @@ extension ModelParser {
             authoredStateFields: authoredState.fields,
             branchLocations: parser.branchLocations, invariantLocations: parser.invariantLocations,
             declarationLocations: parser.declarationLocations,
-            reachedLibrarySources: reachedLibrarySources(of: specification, from: input.linkedLibrarySources))
+            reachedLibrarySources: reachedLibrarySources(of: specification, from: input.linked.librarySources, checked: model.libraryBodies))
     }
 
-    /// The implicit instances contain precisely the Swift libraries reached by the parser, including nested calls.
-    private static func reachedLibrarySources(of specification: TLASpec, from sources: [String: LinkedDeclarations.LibrarySource])
+    /// Swift getters and process turns call the checked methods directly. Other calls can also
+    /// introduce implicit formal instances; both contribute to the generated implementation.
+    private static func reachedLibrarySources(of specification: TLASpec, from sources: [String: LinkedDeclarations.LibrarySource],
+                                              checked: [String: String])
         -> [String: String]? {
         let builtInImports: Set<String> = [FunctionsModule.module.name, ZSequences.module.name]
-        var reached: [String: String] = [:]
+        var reached = checked
         var pending = [specification]
         while let module = pending.popLast() {
             guard module.imports.allSatisfy({ builtInImports.contains($0.name) }) else { return nil }
@@ -247,7 +249,8 @@ extension ParserSession {
         func predicateBody() throws(SourceParseDiagnostic) -> PredicateBody<StateExpr> {
             if property.claimIndex != nil, model.checkedModel != nil {
                 let swift = property.check.name.unescapedSwift
-                let identity = GeneratedSwiftDigest.hash(type: swift, declaration: property.body, members: [], dependencies: [:])
+                let identity = GeneratedSwiftDigest.hash(type: swift, declaration: property.body, members: [],
+                    dependencies: model.libraryBodies)
                 return .getter(swift: swift, formal: name, identity: identity)
             }
             // The declaration may still need a sibling. Its expression then gives only the claim's dependencies, and an

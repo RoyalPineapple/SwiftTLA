@@ -1,0 +1,86 @@
+@_spi(Checking) @testable import SwiftTLA
+import Testing
+
+/// A manual specification with no declaration of network ownership. Before
+/// the cut, this started a second implementation by enumerating the boxes.
+private protocol ManualRoot: SystemSpecification where Configuration == EmptyModelConfiguration,
+    Action == LampShelf.Machine.Action, Property == LampShelf.Machine.Property, Output == Never,
+    SystemEffects == NoWiredEffects, SystemActions == Never, OwnAction == Never {}
+
+private extension ManualRoot {
+    static var name: String { "MissingOwnedStart" }
+    static var members: [SystemMember<Self>] {
+        [SystemMember(LampShelf.Machine.self, role: "shelf", action: { $0 }, memberAction: { $0 }, property: { $0 })]
+    }
+    static var _links: [SystemLink] { [] }
+    static var _outputSites: [SystemOutputSite<Self>] { [] }
+    static func _insideAction(_: Action) -> (Int, any Hashable & Sendable)? { nil }
+    static var wires: [SystemWire<Self>] { [] }
+    static var handlers: [SystemHandler<Self>] { [] }
+    static var ownedOutputGraph: OwnedOutputGraph {
+        .init(model: name, outputs: [], actions: [:], handlers: [], members: [:])
+    }
+    static var _valueSymmetry: ValueSymmetryRecord? { nil }
+    static var passthroughs: [SystemPassthrough<Self>] { [] }
+    static var claims: [SystemClaim<Self>] { [] }
+    static var queueOverfill: Property? { nil }
+    static var unacceptedMessage: Property? { nil }
+    static func output(_: TransitionEffectObservation) throws -> Output { throw SystemMachineError.memberMismatch }
+    static func load(_: SystemModels) throws -> Model { throw SystemMachineError.memberMismatch }
+    static func requesting(_ model: Model, base: Int) -> Model { model }
+    static func perform(_: Never, on _: inout Model) throws {}
+    static func store(_: Model, into _: SystemModels) throws -> [SystemMemberState] { throw SystemMachineError.memberMismatch }
+}
+
+private enum MissingOwnedStart: ManualRoot { typealias Model = LampRoom }
+private enum UnsupportedOwner: ManualRoot { typealias Model = Int }
+private enum NoAlternatives: ManualRoot {
+    typealias Model = LampRoom
+    static func _ownedInitialValues(configuration _: EmptyModelConfiguration) throws -> [Model] { [] }
+}
+private enum DeclaredNetwork: ManualRoot {
+    typealias Model = LampRoom
+    static var _hasLinkedMembers: Bool { true }
+}
+private enum BadInitializer: ManualRoot {
+    typealias Model = LampRoom
+    enum Failure: Error { case refused }
+    static func _ownedInitialValues(configuration _: EmptyModelConfiguration) throws -> [Model] { throw Failure.refused }
+}
+
+struct OwnedStartBoundaryTests {
+    @Test func missingTypedStartRefusesPureTree() {
+        typealias Manual = SystemMachine<MissingOwnedStart>
+        #expect(throws: SystemMachineError.memberMismatch) { try Manual.initialMachines() }
+    }
+
+    @Test func absentAuthorConformanceRefusesPureTree() {
+        typealias Manual = SystemMachine<UnsupportedOwner>
+        #expect(throws: SystemMachineError.memberMismatch) { try Manual.initialMachines() }
+    }
+
+    @Test func typedResultsAreFinal() throws {
+        let empty = try SystemMachine<NoAlternatives>.initialMachines()
+        #expect(empty.isEmpty)
+        #expect(throws: BadInitializer.Failure.self) { try SystemMachine<BadInitializer>.initialMachines() }
+    }
+
+    @Test func declaredNetworkSkipsTypedStart() throws {
+        let start = try #require(try SystemMachine<DeclaredNetwork>.initialMachines().first)
+        #expect(start.snapshot.owned == nil)
+    }
+
+    @Test func generatedLayouts() throws {
+        let nested = try #require(try LampRoom.Machine.initialMachines().first)
+        let copies = try #require(try WO_OC_NNN.Machine.initialMachines(copies: ["p.ms": 0]).first)
+        #expect(nested.snapshot.owned != nil)
+        #expect(copies.snapshot.owned != nil)
+
+        let network = try #require(try T_L1_NNN.Machine.initialMachines().first)
+        let shell = try #require(try WO_L1_NNN.Machine.initialMachines().first)
+        let family = try #require(try WO_LC_NNN.Machine.initialMachines(copies: ["p.ms": 0]).first)
+        #expect(network.snapshot.owned == nil)
+        #expect(shell.snapshot.owned == nil)
+        #expect(family.snapshot.owned == nil)
+    }
+}

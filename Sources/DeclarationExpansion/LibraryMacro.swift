@@ -3,6 +3,14 @@ import SwiftSyntaxBuilder
 import SwiftSyntaxMacros
 import SwiftTLACompilerSupport
 
+/// Keep the same authored helpers and nested types in the plugin and the engine generator.
+/// The linked formal module provides the stored declarations separately.
+package func librarySource(of library: EnumDeclSyntax) -> String {
+    var helpers = library
+    helpers.memberBlock.members = library.memberBlock.members.filter { !$0.decl.is(VariableDeclSyntax.self) }
+    return sharedSource(of: helpers, dropping: "TLALibrary")
+}
+
 /// Supplies a linked library's helper declarations and typed expressions to the model compiler.
 public protocol LibraryExpansion: MemberMacro, ExtensionMacro {}
 
@@ -16,10 +24,7 @@ extension LibraryExpansion {
             throw LibraryDeclarationError()
         }
         let name = library.name.sourceIdentifierName
-        // Retain helper functions and their nested types. LinkedDeclarations receives formal modules separately.
-        var helpers = library
-        helpers.memberBlock.members = library.memberBlock.members.filter { !$0.decl.is(VariableDeclSyntax.self) }
-        let source = StringLiteralExprSyntax(content: sharedSource(of: helpers, dropping: "TLALibrary"))
+        let source = StringLiteralExprSyntax(content: librarySource(of: library))
         let overloads = HelperFunctionSyntax.staticFunctions(in: library.memberBlock.members)
             .filter { function in
                 !function.modifiers.contains { ["private", "fileprivate"].contains($0.name.text) }

@@ -1,0 +1,52 @@
+/// The value is the whole owned tree. Member machines are projected only for
+/// consumers of the older reporting and linked-member interfaces.
+struct OwnedRoot: Hashable, Sendable {
+    let value: any _LinkedComposable
+    let report: @Sendable (any _LinkedComposable, SystemConfiguration) throws -> [SystemMemberState]
+
+    static func == (left: Self, right: Self) -> Bool { left.value._linkedKey == right.value._linkedKey }
+
+    func hash(into hasher: inout Hasher) { hasher.combine(value._linkedKey) }
+}
+
+extension SystemMachine {
+    init(owned value: any _LinkedComposable, configuration: SystemConfiguration) {
+        // Events live until the turn publishes. A restored business value
+        // never carries an earlier publication into its next action.
+        var stored = value
+        stored._drainOwnedOutputs()
+        let root = OwnedRoot(value: stored) { value, configuration in
+            guard let model = value as? Spec.Model else { throw SystemMachineError.memberMismatch }
+            return try Spec.store(model, into: SystemModels(members: [], configuration: configuration))
+        }
+        snapshot = SystemSnapshot(owned: root, configuration: configuration)
+    }
+
+    /// The absence of an owned root is a property of the declaration. An error
+    /// building a supported root must propagate, never retry via network startup.
+    static func ownedStarts(configuration: Spec.Configuration, pools: MemberIDPools) throws -> [Self]? {
+        guard !Spec._hasLinkedMembers else { return nil }
+        guard let author = Spec.Model.self as? any _LinkedComposable.Type, author._holdsTurnState else {
+            throw SystemMachineError.memberMismatch
+        }
+        let starts = try Spec._ownedInitialValues(configuration: configuration)
+        let carried = SystemConfiguration(value: configuration, pools: pools)
+        return try starts.map { start in
+            guard let value = start as? any _LinkedComposable else { throw SystemMachineError.memberMismatch }
+            return Self(owned: value, configuration: carried)
+        }
+    }
+
+    public static func _ownedProjection(_ model: Spec.Model) throws -> Self {
+        guard let value = model as? any _LinkedComposable else { throw SystemMachineError.memberMismatch }
+        return Self(owned: value, configuration: SystemConfiguration(value: Spec._refinementConfiguration(of: model)))
+    }
+}
+
+extension SystemMemberMachine where Self: _HeldMachine, SystemModel == HeldModel {
+    public static func _ownedProjection(_ model: SystemModel) throws -> Self { _heldMachine(model) }
+}
+
+extension _LinkedComposable {
+    mutating func _drainOwnedOutputs() { _said.removeAll(keepingCapacity: true) }
+}

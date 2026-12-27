@@ -4,9 +4,216 @@ import Foundation
 import Testing
 import SwiftTLAExport
 @testable import UpstreamParity
-@testable import SwiftTLA
+@_spi(Checking) @testable import SwiftTLA
 
 struct GuardedStepExecutionTests {
+    /// One concrete binding and one scripted pick, including deliberately refused choices.
+    private func attempt(_ action: GuardedProcesses.Action, pick: Int?, on held: inout GuardedProcesses) throws -> Bool {
+        let turn = try #require(held._turnList.first { GuardedProcesses._ownedAction($0) == action })
+        let script = ChoiceScript()
+        script.start(pick.map { [$0] } ?? [])
+        return ChoiceScript.$current.withValue(script) { held._take(turn) }
+    }
+
+    /// The two nine-step traces in Frames.tla, with the first return in either order.
+    @Test(arguments: GuardedProcesses.Node.allCases)
+    func heldReturnsKeepEachFamilyFrameSeparate(_ node: GuardedProcesses.Node) throws {
+        typealias Worker = GuardedProcesses
+        var native = try #require(try Worker.Machine.initialMachines().first {
+            $0.state.entryReady == 1 && $0.state.bodyReady == 1
+        })
+        var held = try native._systemModelForStep()
+        let sibling: Worker.Node = node == .first ? .second : .first
+        let current = TLAValue.string(node.rawValue)
+        let other = TLAValue.string(sibling.rawValue)
+        let frame = TLAValue.record(["procedure": .string("choose"), "pc": .string("finish"), "parameter0": .int(0)])
+
+        func check(_ pc: String, _ siblingPC: String, _ value: Int) throws {
+            let actual = try _heldFormal(Worker.Machine.self, held)
+            #expect(try actual == native.formalProjection(of: native.snapshot))
+            let fields = Dictionary(uniqueKeysWithValues: actual.entries.map { ($0.token.description, $0.value) })
+            let live = pc == "prepare" || pc == "body"
+            let siblingLive = siblingPC == "prepare" || siblingPC == "body"
+            let positions: TLAValue = .function([current: .string(pc), other: .string(siblingPC)])
+            let stacks: TLAValue = .function([
+                current: .tuple(live ? [frame] : []), other: .tuple(siblingLive ? [frame] : []),
+            ])
+            let arguments: TLAValue = .function([
+                current: .int(live ? 1 : 0), other: .int(siblingLive ? 1 : 0),
+            ])
+            #expect(fields["pc"] == positions)
+            #expect(fields["stack"] == stacks)
+            #expect(fields["parameter0"] == arguments)
+            #expect(held.value == value)
+        }
+
+        func take(_ action: Worker.Action, pick: Int? = nil, to pc: String, _ siblingPC: String, _ value: Int) throws {
+            let moved = try attempt(action, pick: pick, on: &held)
+            #expect(moved)
+            native = try #require(try native.successors(for: action).first { $0.state.value == value })
+            try check(pc, siblingPC, value)
+        }
+
+        try check("enter", "enter", 0)
+        try take(.enter(process: node), pick: 1, to: "prepare", "enter", 1)
+        try take(.enter(process: sibling), pick: 1, to: "prepare", "prepare", 1)
+        try take(.procedure_choose_prepare(process: node), to: "prepare", "prepare", 3)
+        try take(.procedure_choose_prepare(process: node), to: "body", "prepare", 3)
+        let body = Worker.Action.procedure_choose_body(process: node)
+        let rejected = try attempt(body, pick: 0, on: &held)
+        #expect(!rejected)
+        try check("body", "prepare", 3)
+        try take(body, pick: 2, to: "finish", "prepare", 2)
+        // Restoring both callers would give two well-formed but incorrect finish positions.
+        held = try Worker.Machine._heldMachine(held)._systemModelForStep()
+        try check("finish", "prepare", 2)
+        try take(.procedure_choose_prepare(process: sibling), to: "finish", "body", 2)
+        try take(.procedure_choose_body(process: sibling), pick: 1, to: "finish", "finish", 1)
+        try take(.finish(process: node), to: "Done", "finish", 1)
+        try take(.finish(process: sibling), to: "Done", "Done", 1)
+    }
+
+    // Frames.tla, independently cross-checked against frames.json. Only the two
+    // positions and the shared value are needed to enumerate the control graph.
+    // FramesRight determines both stacks and both argument cells at each vertex.
+    static func frameReference() throws -> CanonicalGraph {
+        enum Phase: String {
+            case enter, prepare, body, finish, done = "Done"
+            var active: Bool { self == .prepare || self == .body }
+        }
+        let frame = CanonicalValue.record(["procedure": .string("choose"), "pc": .string("finish"), "parameter0": .integer(0)])
+        var initial: [CanonicalState] = []
+        var states: [CanonicalState] = []
+        var edges: [CanonicalEdge] = []
+        for entry in 0...1 {
+            for ready in 0...1 {
+                func point(_ a: Phase, _ b: Phase, _ value: Int) -> CanonicalState {
+                    CanonicalState(bindings: [
+                        "entryReady": .integer(entry), "bodyReady": .integer(ready), "value": .integer(value),
+                        "pc": .record(["first": .string(a.rawValue), "second": .string(b.rawValue)]),
+                        "stack": .record(["first": .tuple(a.active ? [frame] : []), "second": .tuple(b.active ? [frame] : [])]),
+                        "parameter0": .record(["first": .integer(a.active ? 1 : 0), "second": .integer(b.active ? 1 : 0)])
+                    ])
+                }
+                initial.append(point(.enter, .enter, 0))
+                var pending: [(Phase, Phase, Int)] = [(.enter, .enter, 0)]
+                var seen = Set<CanonicalStateKey>()
+                while let (first, second, value) = pending.popLast() {
+                    let source = point(first, second, value)
+                    guard seen.insert(source.key).inserted else { continue }
+                    states.append(source)
+                    for left in [true, false] {
+                        let site = left ? first : second
+                        func emit(_ to: Phase, _ next: Int) {
+                            let a = left ? to : first
+                            let b = left ? second : to
+                            let call = FormalActionCall(name: site.rawValue, arguments: [.string(left ? "first" : "second")])
+                            edges.append(.init(source: source.key, action: call.description, target: point(a, b, next).key))
+                            pending.append((a, b, next))
+                        }
+                        switch site {
+                        case .enter:
+                            if entry == 1 { emit(.prepare, 1) }
+                        case .prepare:
+                            if ready == 1 && value == 1 { emit(.prepare, 3) }
+                            else { emit(.body, value) }
+                        case .body:
+                            if ready == 1 {
+                                emit(.finish, 1)
+                                emit(.finish, 2)
+                            }
+                        case .finish: emit(.done, value)
+                        case .done: break
+                        }
+                    }
+                    if first == .done && second == .done {
+                        edges.append(.init(source: source.key, action: "Terminating", target: source.key))
+                    }
+                }
+            }
+        }
+        return try CanonicalGraph(initialStates: initial, states: states, edges: edges)
+    }
+
+    @Test("The held family matches every labelled edge and blocked choice of the native graph")
+    func heldFamilyGraph() throws {
+        typealias Worker = GuardedProcesses
+        var queue = try Worker.Machine.initialMachines()
+        #expect(queue.count == 4)
+        var seen = Set<Worker.Machine.Snapshot>()
+        let starts = try queue.map { try CanonicalState($0.formalProjection(of: $0.snapshot)) }
+        var states: [CanonicalState] = []
+        var edges: [CanonicalEdge] = []
+        var terminals = 0
+        while let native = queue.popLast() {
+            guard seen.insert(native.snapshot).inserted else { continue }
+            let start = try native._systemModelForStep()
+            let source = try native.formalProjection(of: native.snapshot)
+            #expect(try _heldFormal(Worker.Machine.self, start) == source)
+            let state = try CanonicalState(source)
+            states.append(state)
+            var remaining = try native.successors()
+            for node in Worker.Node.allCases {
+                func check(_ action: Worker.Action, pick: Int? = nil) throws {
+                    var copy = start
+                    let moved = try attempt(action, pick: pick, on: &copy)
+                    let identity = try _heldFormal(Worker.Machine.self, copy)
+                    guard moved else {
+                        #expect(identity == source)
+                        return
+                    }
+                    let index = try #require(remaining.firstIndex {
+                        $0.action == action && (pick == nil || $0.machine.state.value == pick)
+                    })
+                    let target = remaining.remove(at: index).machine
+                    #expect(try identity == target.formalProjection(of: target.snapshot))
+                    queue.append(target)
+                    let label = try native.formalCall(for: action).description
+                    edges.append(.init(source: state.key, action: label, target: try CanonicalState(identity).key))
+                }
+                try check(.enter(process: node), pick: 0)
+                try check(.enter(process: node), pick: 1)
+                try check(.procedure_choose_prepare(process: node))
+                for pick in 0...2 { try check(.procedure_choose_body(process: node), pick: pick) }
+                try check(.finish(process: node))
+            }
+            // The product totalizes a completed process family. Frames.tla
+            // counts process turns only, so check that extra row separately.
+            let done = TLAValue.function([.string("first"): .string("Done"), .string("second"): .string("Done")])
+            if source.entries.contains(where: { $0.token.description == "pc" && $0.value == done }) {
+                terminals += 1
+                try #require(remaining.count == 1)
+                let terminal = remaining.removeFirst()
+                #expect(terminal.action == .Terminating)
+                let label = try native.formalCall(for: terminal.action).description
+                edges.append(.init(source: state.key, action: label, target: state.key))
+                #expect(terminal.machine.snapshot == native.snapshot)
+                #expect(try terminal.machine._systemStep().requests.isEmpty)
+            }
+            #expect(remaining.isEmpty)
+        }
+        #expect(terminals == 2)
+        #expect(seen.count == 65)
+        #expect(edges.count - terminals == 116)
+        let actual = try CanonicalGraph(initialStates: starts, states: states, edges: edges)
+        let expected = try Self.frameReference()
+        #expect(actual.initialStateKeys == expected.initialStateKeys)
+        #expect(actual.states == expected.states)
+        #expect(actual.edges == expected.edges)
+
+        // Mutate only the binding on a legal body edge. Every concrete state,
+        // unlabelled edge, action name and edge count remains unchanged.
+        let first = FormalActionCall(name: "body", arguments: [.string("first")]).description
+        let second = FormalActionCall(name: "body", arguments: [.string("second")]).description
+        let returning = try #require(edges.first { $0.action == first })
+        var mutant = actual.edges
+        mutant.remove(returning)
+        mutant.insert(.init(source: returning.source, action: second, target: returning.target))
+        #expect(mutant.count == actual.edgeCount)
+        #expect(Set(mutant.map(\.action)) == actual.observedActions)
+        #expect(mutant != expected.edges)
+    }
+
     @Test("The first matching arm wins, unreached predicates stay lazy, and the guard above the arms rejects the step")
     func prioritizedBranches() throws {
         for var machine in try PrioritizedStep.Machine.initialMachines() {

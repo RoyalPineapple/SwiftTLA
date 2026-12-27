@@ -45,6 +45,7 @@ final class ObservedOutputs: Sendable {
 }
 
 private protocol RecordedSystem {
+    func ownedLabel(_ action: any Hashable & Sendable) throws -> RecordedTurn.Events
     func handler(_ request: _AuthoredRequest) throws -> RecordedTurn.Move?
 }
 
@@ -81,6 +82,37 @@ extension SystemMachine: RecordedSystem {
         return .init(moves: [move])
     }
 
+    /// Name the selected leaf without replaying each ancestor. Only the root
+    /// sees the whole handler cascade and can match the recorded arrival.
+    func ownedLabel(_ input: any Hashable & Sendable) throws -> RecordedTurn.Events {
+        guard let action = input as? Action, let (index, selected) = Self.memberAction(action),
+              let member = snapshot.members[index].base else { return .init() }
+        let role = Spec.members[index].role
+        if let nested = member as? any RecordedSystem {
+            return try nested.ownedLabel(selected).under(role)
+        }
+        return try Self.memberEvents(member, role: role, before: nil, action: selected, delivered: nil)
+    }
+
+    func ownedEvents(_ action: Action, after: Snapshot) throws -> RecordedTurn.Events? {
+        var events = try ownedLabel(action)
+        let marked = Spec.requesting(try _systemModelForStep(), base: 0)
+        guard let root = marked as? any _LinkedComposable else { throw SystemMachineError.memberMismatch }
+        let row = try ownedRow(root, selected: action, quiet: false, supplied: true,
+                               includeStutters: true, recording: after)
+        guard let first = row.recorded.first else { throw SystemMachineError.memberMismatch }
+        for other in row.recorded.dropFirst() {
+            guard first.outputs == other.outputs, first.taken.elementsEqual(other.taken, by: {
+                $0.requester == $1.requester && $0.output == $1.output
+            }) else { return nil }
+        }
+        for request in first.taken {
+            guard let move = try handler(request) else { throw SystemMachineError.memberMismatch }
+            events.moves.append(move)
+        }
+        return events
+    }
+
     /// The `@Outputs` method that takes `request`, or nil when no method of this model takes it: the output leaves the
     /// model, and the model holding it takes it as an output of this member.
     func handler(_ request: _AuthoredRequest) throws -> RecordedTurn.Move? {
@@ -110,8 +142,11 @@ extension SystemMachine: RecordedSystem {
             queues[delivery].removeFirst()
             return try [site.move(output)] + inlineHandlers(action, queues, after) { try site.run(&$0, output, wire.copyNumber) }
         }
-        if let position = Spec._wholeTurns.firstIndex(where: { $0.0 == action }) {
-            return try inlineHandlers(action, snapshot.queues, after) { try Spec.takeWholeTurn(position, on: &$0) }
+        if let turns = Spec._wholeTurns, Spec._insideAction(action)?.0 == 0 {
+            guard let turn = turns(try _systemModelForStep()).first(where: { $0.binding.action == action }) else {
+                throw SystemMachineError.memberMismatch
+            }
+            return try inlineHandlers(action, snapshot.queues, after) { try Spec.takeWholeTurn(turn, on: &$0) }
         }
         guard let (index, input) = selected else { return [] }
         if let own = input as? Spec.OwnAction, Spec._insideAction(action) == nil {

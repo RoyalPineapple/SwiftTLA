@@ -90,10 +90,15 @@ extension ParserSession {
         named name: String, syntax: EnumDeclSyntax, base: TLASpec, startingAt names: [String]
     ) throws -> TLASpec {
         let functions = try ModelHelperFunctions.read(in: syntax.memberBlock.members, startingAt: names)
-        let source = try SourceDeclarationTypes.metadata(in: syntax.memberBlock.members)
+        // Resolve record fields in the library’s own scope. The model calling
+        // this library can have a local declaration with the same Swift name.
+        var reached = syntax
+        reached.memberBlock.members = MemberBlockItemListSyntax(functions.helpers.map { MemberBlockItemSyntax(decl: $0.declaration) })
+        let shared = try linked.sharedDeclarations(namedIn: reached, typeParameters: [], actionNamespace: nil)
+        let source = try SourceDeclarationTypes.metadata(in: syntax.memberBlock.members, linked: shared)
         var remaining = linkedLibraries
         remaining.removeValue(forKey: name)
-        let parser = ParserSession(sourceTypes: source, importedModules: importedModules, linkedLibraries: remaining)
+        let parser = ParserSession(sourceTypes: source, linked: linked, linkedLibraries: remaining)
         var module = base
         module.formalOperatorDefinitions += try parser.helperDefinitions(functions)
         module.moduleInstances += try parser.linkedLibraryInstances()

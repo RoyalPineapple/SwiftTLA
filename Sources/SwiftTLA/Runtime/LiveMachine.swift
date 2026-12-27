@@ -118,7 +118,9 @@ struct MachineRun<Machine: LiveMachine> {
 
     init(holding held: Set<Int> = [], picking picker: ChoicePicker? = nil, services: ServiceCalls = ServiceCalls(),
          guarded: Bool = true) {
-        order = SystemScheduling.firstOrder(count: Machine._liveInsideStepCount)
+        // The first take already builds the order from the actual populations.
+        // Asking the type here would also build a layout for the empty system.
+        order = []
         self.held = held
         self.picker = picker
         self.services = services
@@ -183,7 +185,8 @@ struct MachineRun<Machine: LiveMachine> {
 
     private mutating func takeAnswering(_ machine: inout Machine) throws -> (number: Int, taken: Taken)? {
         var (populations, asked) = try populations(of: machine)
-        if order.count != populations.reduce(0, +) { order = SystemScheduling.firstOrder(count: populations.reduce(0, +)) }
+        let count = populations.reduce(0, +)
+        if order.count != count { order = SystemScheduling.firstOrder(count: count) }
         // Each position of `order` is one member of one inside step's population, in the order of
         // `_liveMemberOutcomes`. Every wire is weakly fair: the running model takes the steps round robin.
         for position in SystemScheduling.tryingOrder(order: order, oldestFirst: false) {
@@ -257,10 +260,6 @@ struct MachineRun<Machine: LiveMachine> {
     static func run(_ machine: inout Machine, input: Machine.Action?, committed: inout Int, holding held: Set<Int> = [],
                     picking picker: ChoicePicker? = nil, guarded: Bool = true,
                     deliver: ([Machine.Output], Machine) throws -> Void) throws {
-        // Preserve the service answers supplied to this run.
-        var run = MachineRun<Machine>(holding: held, picking: picker, services: ServiceCalls.current ?? ServiceCalls(),
-                                      guarded: guarded)
-        var step: Taken?
         // An action that is a step inside the model is refused before anything runs, so a refused send changes nothing.
         if let input, !Machine._isInput(input) {
             throw Machine._notAnInput(input)
@@ -272,6 +271,10 @@ struct MachineRun<Machine: LiveMachine> {
            try ChoicePicker.$current.withValue(picker, operation: {
                try machine._liveRunOnModel(input, admitted: false, everyStep: false, guarded: guarded, committed: &committed, deliver: deliver)
            }) { return }
+        // Preserve the service answers supplied to this run.
+        var run = MachineRun<Machine>(holding: held, picking: picker, services: ServiceCalls.current ?? ServiceCalls(),
+                                      guarded: guarded)
+        var step: Taken?
         if let input {
             step = try run.inputWhenQuiet(input, to: &machine, committed: &committed, deliver: deliver)
         } else {

@@ -16,7 +16,10 @@ public var standardLinkedDeclarations: [any TLALinked.Type] { TLAStandardLibrary
 /// What the built-in model plugin and swifttla-generate link: the standard declarations, and the types and
 /// operators the engine models share. An author's plugin does not link the engine's.
 package var engineLinkedDeclarations: [any TLALinked.Type] {
-    standardLinkedDeclarations + engineSharedDeclarations
+    // A generation round owns the entire target, including deletions.
+    // The installed engine supplies declarations only outside such a round.
+    if LinkedDeclarations.sourceDeclarations != nil { return standardLinkedDeclarations }
+    return standardLinkedDeclarations + engineSharedDeclarations
 }
 
 // MARK: - Macros
@@ -112,7 +115,7 @@ extension ModelExpansion {
         of node: AttributeSyntax, providingMembersOf original: some DeclGroupSyntax,
         conformingTo _: [TypeSyntax], in host: some MacroExpansionContext
     ) throws -> [DeclSyntax] {
-        try Gate.$linkedShared.withValue(LinkedDeclarations(linked).sharedSourceTexts) {
+        try Gate.$linkedShared.withValue(LinkedDeclarations(linked).gateSourceTexts) {
             try expandMembers(of: node, declaration: original, includeSurface: true, in: host)
         }
     }
@@ -343,7 +346,9 @@ extension ModelExpansion {
         return try compiledMembers(model: declaration, declaration: declaration, includeSurface: includeSurface, checked: checked,
             in: context) { compiled in
             // The one model protocol's members, when the extension macro gives the conformance for the same answer.
-            let linked = compiled.surface.emitsValueStep ? checked.flatMap { singleLinkedMembers(of: declaration, checked: $0) } : nil
+            let linked = compiled.surface.emitsValueStep ? checked.flatMap {
+                singleLinkedMembers(of: declaration, checked: $0, compiled: compiled)
+            } : nil
             // A holder that owns the model counts its actions' outputs, whether or not the model is a `_LinkedModel`.
             let counts = linked == nil ? (checked.map { mostOutputs(of: declaration, checked: $0) } ?? []) : []
             return try SwiftBackend.members(for: compiled) + (linked ?? counts).map { DeclSyntax(stringLiteral: $0) }
@@ -701,7 +706,7 @@ extension ModelExpansion {
         conformingTo protocols: [TypeSyntax],
         in context: some MacroExpansionContext
     ) throws -> [ExtensionDeclSyntax] {
-        try Gate.$linkedShared.withValue(LinkedDeclarations(linked).sharedSourceTexts) {
+        try Gate.$linkedShared.withValue(LinkedDeclarations(linked).gateSourceTexts) {
             guard let declaration = try? AuthoredSwiftSource.complete(original),
                   (try? ModelSourceCompiler.requireStructAuthoring(declaration)) != nil else { return [] }
             let systemMember = protocols.contains { $0.trimmedDescription.split(separator: ".").last == "SystemMemberModel" }
@@ -822,7 +827,7 @@ extension ModelExpansion {
     /// `@Outputs` enum, all on its one link, to its holder. Each step is the author's method on the struct, as the one
     /// runtime takes it (`_heldTake`, `_heldApply`). The most each step says is the gate's count of its sends
     /// (`Stmt.mostMessages`). An awaiting caller receives an action's result through `_answer`.
-    static func singleLinkedMembers(of model: some DeclGroupSyntax, checked: Gate.DeclarationResult) -> [String]? {
+    static func singleLinkedMembers(of model: some DeclGroupSyntax, checked: Gate.DeclarationResult, compiled: MacroCompilation) -> [String]? {
         guard let formal = checked.model else { return nil }
         func most(_ action: Model.Action) -> Int { Stmt.mostMessages(in: action.body).values.reduce(0, +) }
         // The machine keeps its process's position as `pc`; the export names it as the gate does.
@@ -831,12 +836,18 @@ extension ModelExpansion {
             return ", position: " + String(reflecting: field.tla ?? field.unescapedSwift)
         } ?? ""
         let turns = checked.processes.flatMap(\.steps).map { formal.actions[$0] }
+        let families = checked.processes.contains { $0.family != nil }
+        let site = families ? "_turn.site" : "_turn"
         let stepNames = Set(turns.map(\.name.unescapedSwift))
         let inputs = formal.actions.filter { !stepNames.contains($0.name.unescapedSwift) }
         let inputSends = inputs.map { "if case .`\($0.name.unescapedSwift)` = _input { return SwiftTLA.LinkSlots([\(most($0))]) }" }
         let mostOutputs = Self.mostOutputs(of: model, checked: checked)
         let saidByAction = inputs.map { "case \(String(reflecting: $0.name.unescapedSwift)): \(most($0))" }
         let turnSends = turns.enumerated().map { "case \($0.offset + 1): SwiftTLA.LinkSlots([\(most($0.element))])" }
+        // A procedure's machine case carries its scope, even when its exported label is just the step name.
+        let turnActions = compiled.insideTurnActions.enumerated().map { turn in
+            "case \(turn.offset + 1): .\(turn.element.swiftIdentifier)"
+        }
         let turnNames = turns.enumerated().map { turn in
             "case \(turn.offset + 1): \(String(reflecting: turn.element.name.tla ?? turn.element.name.unescapedSwift))"
         }
@@ -864,19 +875,20 @@ extension ModelExpansion {
         }
         members += [
             "public typealias _Input = Machine.Action",
-            "public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType",
+            families ? "public typealias _Turn = SwiftTLA._BoundTurn<Machine.Action>"
+                : "public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType",
             "public typealias _Said = \(says ? "_Outputs.Output" : "SwiftTLA._NoOutput")",
             "public static var _strong: SwiftTLA.TLAValue.BooleanLiteralType { false }",
             said,
-            "public static var _fixedTurns: [_Turn]? { Machine._heldTurns }",
+            "public static var _fixedTurns: [_Turn]? { \(families ? "nil" : "Machine._heldTurns") }",
             """
             public func _turns<_E: Error>(_ _visit: (_Turn) throws(_E) -> Void) throws(_E) {
-                for _turn in Machine._heldTurns { try _visit(_turn) }
+                for _turn in \(families ? "Machine._boundTurns(on: self)" : "Machine._heldTurns") { try _visit(_turn) }
             }
             """,
             """
             public static func _sends(_ _turn: _Turn) -> SwiftTLA.LinkSlots {
-                switch _turn {
+                switch \(site) {
                 \((turnSends + ["default: SwiftTLA.LinkSlots([0])"]).joined(separator: "\n"))
                 }
             }
@@ -898,7 +910,12 @@ extension ModelExpansion {
             """,
             """
             public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
-                Machine._heldTake(_turn, on: &self)
+                SwiftTLA._stepInPlace { try _take(_turn, includeStutters: false) } == true
+            }
+            """,
+            """
+            public mutating func _take(_ _turn: _Turn, includeStutters _includeStutters: \(flag)) throws -> \(flag) {
+                try Machine._heldTake(_turn, on: &self, includeStutters: _includeStutters)
             }
             """,
             """
@@ -936,9 +953,16 @@ extension ModelExpansion {
                 (try? Machine._systemFormalCall(for: _input).name) ?? "\\(_input)"
             }
             """,
+            families ? "public static func _ownedAction(_ _turn: _Turn) -> Machine.Action? { _turn.action }" : """
+            public static func _ownedAction(_ _turn: _Turn) -> Machine.Action? {
+                switch _turn {
+                \((turnActions + ["default: nil"]).joined(separator: "\n"))
+                }
+            }
+            """,
             """
             public static func _linkedName(_ _turn: _Turn) -> SwiftTLA.TLAValue.StringLiteralType {
-                switch _turn {
+                switch \(site) {
                 \((turnNames + ["default: \"\\(_turn)\""]).joined(separator: "\n"))
                 }
             }

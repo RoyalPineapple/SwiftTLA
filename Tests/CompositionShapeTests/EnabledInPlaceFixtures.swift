@@ -17,3 +17,23 @@ struct AsksAboutOpening {
         count += 1
     }
 }
+
+@TLAModel
+struct WaitsForOpening {
+    private(set) var ready = false
+    private(set) var count = 0
+
+    @Action mutating func open() throws {
+        try #when(!ready)
+        ready = true
+    }
+
+    @Process private static func run() async throws {
+        while true { try await move() }
+    }
+
+    @Step private mutating func move() throws {
+        try #when(!isEnabled(.action(.open)) && count < 2)
+        count += 1
+    }
+}

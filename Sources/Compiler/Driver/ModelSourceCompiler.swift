@@ -30,7 +30,6 @@ package enum ModelSourceCompiler {
     package static func supportsValueStep(_ model: some DeclGroupSyntax, checked: Gate.DeclarationResult) -> Bool {
         checked.loadsFromStruct && checked.model?.actions.isEmpty == false
             && !Gate.hasMembers(model) && !isParameterlessRefinementTarget(model)
-            && !WiredSystemSyntax.declaresProcedures(model)
     }
 
     /// Identify the authoring form before checking its members so malformed clauses get their own diagnostic.
@@ -114,8 +113,7 @@ package enum ModelSourceCompiler {
             typeParameters: typeParameters, linked: shared, structOwner: declaration.name.sourceIdentifierName)
         var input = ModelParser.ParseInput(name: moduleName, structModel: model)
         input.sourceTypes = sourceMetadata
-        input.importedModules = linked.modules
-        input.linkedLibrarySources = linked.librarySources
+        input.linked = linked
         input.invariantLocation = invariantLocation
         input.armLocation = armLocation
         input.effectBinding = model.effectDeclaration != nil || model.processes.contains { $0.plan.waiting != nil } ? "outputs" : nil
@@ -157,7 +155,9 @@ package enum ModelSourceCompiler {
         guard let model = declaration.as(StructDeclSyntax.self) else { throw ModelMacroError.invalidHost }
         // The source driver has no macro callback. Preserve the same checked
         // identities and dependencies before normalizing throwing methods.
-        let checked = checked ?? Gate.check(declaration: model)
+        let checked = checked ?? Gate.$linkedShared.withValue(linked.gateSourceTexts) {
+            Gate.check(declaration: model)
+        }
         // The attached macro stops at the same refusals.
         if let issue = checked.undeclared.first { throw SourceParseDiagnostic(message: issue.message, source: issue.node) }
         // The gate reads a typed `throws(SomeError)`, but the generated machine takes only the library's refusal so far.

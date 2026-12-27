@@ -47,3 +47,21 @@ struct SearchDriver {
         }
     }
 }
+
+@TLAModel
+struct ShelfSignal {
+    @Outputs enum Output: Hashable, Sendable { case lit }
+    @Owned private(set) var shelf = LampShelf()
+    private(set) var listening = false
+
+    @Action mutating func listen() { listening = true }
+
+    @Process private static func run() async throws {
+        while true { try await light() }
+    }
+
+    @Step private mutating func light() {
+        if !shelf.lamp.on { shelf.flip() }
+        if listening { outputs.lit() }
+    }
+}

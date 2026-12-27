@@ -655,8 +655,8 @@
     "id": "shared-type-linkage-picks-the-first-candidate",
     "construct": "@TLAShared declarations with colliding Swift names",
     "file": "Sources/CompilerSupport/LinkedDeclarations.swift",
-    "find": "                sharedSources[entry.tlaSwiftName, default: [:]][ObjectIdentifier(entry)] =\n                    SharedSource(type: entry, text: source)",
-    "replace": "                if sharedSources[entry.tlaSwiftName] == nil {\n                    sharedSources[entry.tlaSwiftName] = [ObjectIdentifier(entry): SharedSource(type: entry, text: source)]\n                }",
+    "find": "                sharedSources[name, default: [:]][identity] = SharedSource(type: entry, text: source)",
+    "replace": "                if sharedSources[name] == nil {\n                    sharedSources[name] = [identity: SharedSource(type: entry, text: source)]\n                }",
     "expect_layer": "tests",
     "expect_test": "SharedDeclarationTests",
     "why": "Keeping only the first entry erases the other declaration's identity. rejectsDistinctSharedTypesEvenWithIdenticalSource then sees a successful compile where it requires a source diagnostic naming both linked candidates."
@@ -815,8 +815,8 @@
     "id": "linked-library-keeps-one-metatype-per-short-name",
     "construct": "Resolution of linked authored Swift library names",
     "file": "Sources/CompilerSupport/LinkedDeclarations.swift",
-    "find": "                libraries[entry.tlaSwiftName, default: [:]][ObjectIdentifier(entry)] =\n                    SharedSource(type: entry, text: source)",
-    "replace": "                libraries[entry.tlaSwiftName] = [ObjectIdentifier(entry): SharedSource(type: entry, text: source)]",
+    "find": "                libraries[name, default: [:]][identity] = SharedSource(type: entry, text: source)",
+    "replace": "                libraries[name] = [identity: SharedSource(type: entry, text: source)]",
     "expect_layer": "tests",
     "expect_test": "LibraryDeclarationTests/rejectsAmbiguousLibraryCalls",
     "why": "Two different metatypes become one registry entry, so the model quietly binds its call to whichever library the plugin lists last. The named test requires a source diagnostic that lists both candidates in both link orders."

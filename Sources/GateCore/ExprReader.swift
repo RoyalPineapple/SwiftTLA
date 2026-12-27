@@ -320,6 +320,13 @@ struct ExprReader {
         switch expecting ?? Self.contextType(of: call) {
         case .bool?: return .bool(false, at: span(call))
         case .int?: return .int(0, at: span(call))
+        case .array(let element)?:
+            // Opaque arguments are not traversed. Require plain reads so a
+            // nested choice or enabledness query cannot be lost.
+            guard call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty,
+                  call.arguments.allSatisfy({ $0.expression.is(DeclReferenceExprSyntax.self) }) else { return nil }
+            // Only the declaration shape uses this type witness. The module resolves the actual helper.
+            return try? Expr.arrayLiteral([], of: element, at: span(call))
         default: return nil
         }
     }

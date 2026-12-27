@@ -20,9 +20,7 @@ extension SystemClaim {
             guard let start = initial.first else { throw ExplorationError.noInitialStates }
             let layout = try SystemRefinementLayout<Spec, Target>(roles: roles)
             try visitor.visit(property, initialMachines: initial, abstractBehavior: behavior) { snapshot in
-                let concrete = SystemMachine<Spec>(members: snapshot.members, queues: snapshot.queues,
-                    configuration: snapshot.configuration)
-                let model = try mapping(concrete._systemModel())
+                let model = try mapping(SystemMachine<Spec>.model(at: snapshot))
                 guard Target._refinementConfiguration(of: model) == configuration else {
                     throw ExplorationError.configurationMismatch
                 }
@@ -64,10 +62,11 @@ private struct SystemRefinementLayout<Source: SystemSpecification, Target: Syste
     }
 
     func project(_ model: Target.Model, from source: SystemSnapshot, into start: SystemMachine<Target>) throws -> SystemMachine<Target> {
+        let sourceBoxes = source.members
         var boxes = start.snapshot.members
         for (index, member) in members.enumerated() {
             if let member {
-                let carried = source.members[member]
+                let carried = sourceBoxes[member]
                 // A dictionary contains only unconfigured machines. Match its model type
                 // in the layout, where that information is available even for an empty dictionary.
                 if let machine = carried.base, let target = boxes[index].base {
@@ -78,11 +77,14 @@ private struct SystemRefinementLayout<Source: SystemSpecification, Target: Syste
                 boxes[index] = carried
             }
         }
+        // A mapped owned child already carries its continuation in the authored
+        // value. Use the same storage and ID pools as the abstract initial states.
+        if start.snapshot.owned != nil { return try start._systemStored(model) }
         let target = SystemModels(members: boxes, configuration: start.snapshot.configuration)
         let stored = try Target.store(model, into: target)
         // Each declared queue can have zero or more live copies. A copy's id survives
         // changes to the order in which the source and target list their members.
-        let actual = SystemMachine<Source>.wires(for: source.members)
+        let actual = SystemMachine<Source>.wires(for: sourceBoxes)
         let queues = try SystemMachine<Target>.wires(for: stored).map { wire in
             guard let slot = actual.firstIndex(where: {
                 $0.declaration == wires[wire.declaration] && $0.copyNumber == wire.copyNumber

@@ -1040,6 +1040,7 @@ struct FairLoopSearch {
 
 
 
+
         @_documentation(visibility: internal)
         public func _systemModel() throws -> FairLoopSearch {
             try Self._authoredModel(_execution)
@@ -1082,8 +1083,9 @@ struct FairLoopSearch {
             Self(execution: Snapshot(state: State(searching: _model.searching, graph: _model.graph, fairness: _model.fairness, meeting: _model.meeting, waiting: _model.waiting, retry: _model.retry, fair: _model.fair, rejected: _model.rejected), _value__swiftTLA_effects_8: SwiftTLA._heldOutputs(_model._swiftTLAOutputs)))
         }
         @_documentation(visibility: internal)
-        public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout FairLoopSearch)
-            -> SwiftTLA.TLAValue.BooleanLiteralType {
+        public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout FairLoopSearch,
+                               includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false)
+            throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             false
         }
         @_documentation(visibility: internal)
@@ -1099,39 +1101,7 @@ struct FairLoopSearch {
                 return true
             } == true
         }
-        private static func _heldStep(
-            _ _model: inout FairLoopSearch,
-            moving: SwiftTLA.TLAValue.BooleanLiteralType = false,
-            _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
-        ) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _here = _heldMachine(_model)
-            // A turn that changes nothing and says nothing is no step, so a turn takes only its moves.
-            guard let _found = try? _steps(_here) else {
-                return false
-            }
-            let _outcomes = !moving ? _found : _found.filter {
-                SwiftTLA._isMove(changed: $0.member.snapshot != _here.snapshot, said: !$0.requests.isEmpty)
-            }
-            guard !_outcomes.isEmpty, let _pick = SwiftTLA._heldPick(below: _outcomes.count) else {
-                return false
-            }
-            let _step = _outcomes[_pick]
-            guard var _next = try? _step.member._systemModel()
-            else {
-                return false
-            }
-            _next._swiftTLAOutputs = _model._swiftTLAOutputs
-            _next.`splitter` = _model.`splitter`
-            _next.`judge` = _model.`judge`
-            for _request in _step.requests where !SwiftTLA._recordDoorMessage(_request) {
-                guard let _output = try? OutputRequests._output(_request) else {
-                return false
-            }
-                _next._swiftTLAOutputs._said.append(_output)
-            }
-            _model = _next
-            return true
-        }
+
         @_documentation(visibility: internal)
         public static func _systemRequesting(_ _model: FairLoopSearch, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> FairLoopSearch {
             var _model = _model
@@ -1348,18 +1318,23 @@ struct FairLoopSearch {
     @discardableResult
     public mutating func step(_ input: StepInput) throws(SwiftTLA.Refusal) -> StepReply {
         try SwiftTLA._refusing {
-            switch input {
-            case .search(let _v0, let _v1, let _v2, let _v3):
-                try SwiftTLA._pickInPlace(when: Self._inputCanChoose) {
-                    try SwiftTLA._authoredStep(self.`search`(graph: _v0, fairness: _v1, within: _v2, meeting: _v3))
-                }
-                return .search
-            case .judgeNext:
-                try SwiftTLA._pickInPlace(when: Self._inputCanChoose) {
-                    try SwiftTLA._authoredStep(self.`judgeNext`())
-                }
-                return .judgeNext
+            try _performStep(input)
+        }
+    }
+
+    // Internal checking callers must see errors other than a modeled refusal.
+    mutating func _performStep(_ input: StepInput) throws -> StepReply {
+        switch input {
+        case .search(let _v0, let _v1, let _v2, let _v3):
+            try SwiftTLA._pickInPlace(when: Self._inputCanChoose) {
+                try SwiftTLA._authoredStep(self.`search`(graph: _v0, fairness: _v1, within: _v2, meeting: _v3))
             }
+            return .search
+        case .judgeNext:
+            try SwiftTLA._pickInPlace(when: Self._inputCanChoose) {
+                try SwiftTLA._authoredStep(self.`judgeNext`())
+            }
+            return .judgeNext
         }
     }
 
@@ -1474,6 +1449,26 @@ struct FairLoopSearch {
         }
     }
 
+    @_documentation(visibility: internal)
+    public static var _hasLinkedMembers: SwiftTLA.TLAValue.BooleanLiteralType {
+        TarjanSplitter._hasLinkedMembers || GroupJudge._hasLinkedMembers
+    }
+
+    @_documentation(visibility: internal)
+    public static func _initialValues(configuration _configuration: SwiftTLA.EmptyModelConfiguration) throws -> [Self] {
+        let _own = try OwnMachine.initialMachines().map {
+            try $0._systemStep().member._systemModel()
+        }
+        let _part0 = try TarjanSplitter._initialValues(configuration: .init())
+        let _part1 = try GroupJudge._initialValues(configuration: .init())
+        return SwiftTLA._initialProduct([_own.count, _part0.count, _part1.count]) { _indices in
+            var _root = _own[_indices[0]]
+            _root.`_splitter` = _part0[_indices[1]]
+            _root.`_judge` = _part1[_indices[2]]
+            return _root
+        }
+    }
+
     public enum _SwiftTLASystem: SwiftTLA.SystemSpecification, SwiftTLA._OwnedSystemProjection, SwiftTLA._SystemInvariantQueries {
         fileprivate static func _readInvariant0(_ model: Model) -> SwiftTLA.TLAValue.BooleanLiteralType {
         model.`fairGroupsAreFair`
@@ -1491,10 +1486,16 @@ struct FairLoopSearch {
             invariant._property
         }
         public typealias Model = FairLoopSearch
+        public static var _hasLinkedMembers: SwiftTLA.TLAValue.BooleanLiteralType {
+            Model._hasLinkedMembers
+        }
 
         public typealias Gateway = any FairLoopSearch.Services
 
 
+        public static func _ownedInitialValues(configuration: SwiftTLA.EmptyModelConfiguration) throws -> [Model] {
+        try Model._initialValues(configuration: configuration)
+        }
         public typealias OwnAction = FairLoopSearch.OwnMachine.Action
         public typealias OwnEffect = FairLoopSearch.OwnMachine.SystemEffects.Effect
 
@@ -1887,6 +1888,22 @@ struct FairLoopSearch {
     public typealias _Turn = SwiftTLA._OwnedTurn
 
     @_documentation(visibility: internal)
+    public static func _ownedAction(_ _turn: _Turn) -> Machine.Action? {
+        switch _turn.box {
+        case 1:
+            return SwiftTLA._ownedMemberAction(TarjanSplitter.self, _turn).map {
+                .`_inside_splitter`($0)
+            }
+        case 2:
+            return SwiftTLA._ownedMemberAction(GroupJudge.self, _turn).map {
+                .`_inside_judge`($0)
+            }
+        default:
+            return nil
+        }
+    }
+
+    @_documentation(visibility: internal)
     public typealias _Said = _SwiftTLASystem.Output
 
     @_documentation(visibility: internal)
@@ -1945,6 +1962,13 @@ struct FairLoopSearch {
     }
 
     @_documentation(visibility: internal)
+    public mutating func _observeOwned(_ _enabled: SwiftTLA._OwnedReadiness) {
+        _swiftTLAIsIdle = _enabled.isIdle
+        _enabled.observe(&self.`_splitter`, box: 1)
+        _enabled.observe(&self.`_judge`, box: 2)
+    }
+
+    @_documentation(visibility: internal)
     public static let _fixedTurns: [_Turn]? = {
         var _list: [_Turn] = []
         guard SwiftTLA._appendOwnedTurns(TarjanSplitter.self, box: 1, to: &_list) else {
@@ -1958,15 +1982,21 @@ struct FairLoopSearch {
 
     @_documentation(visibility: internal)
     public func _turns<_E: Error>(_ _visit: (_Turn) throws(_E) -> Void) throws(_E) {
+        _ = try _turnSites(_visit)
+    }
+
+    @_documentation(visibility: internal)
+    public func _turnSites<_E: Error>(_ _visit: (_Turn) throws(_E) -> Void) throws(_E) -> SwiftTLA.TLAValue.IntegerLiteralType {
         if let _turns = Self._fixedTurns {
         for _turn in _turns {
             try _visit(_turn)
         }
-        return
+        return _turns.count
         }
         var _number = 1
         try SwiftTLA._visitOwnedTurns(self.`_splitter`, box: 1, copy: nil, number: &_number, _visit)
         try SwiftTLA._visitOwnedTurns(self.`_judge`, box: 2, copy: nil, number: &_number, _visit)
+        return _number - 1
     }
 
     @_documentation(visibility: internal)
@@ -1977,15 +2007,27 @@ struct FairLoopSearch {
     @_documentation(visibility: internal)
     public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
         SwiftTLA._stepInPlace {
+            try _take(_turn, includeStutters: false)
+        } == true
+    }
+
+    public mutating func _take(_ _turn: _Turn, includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        do {
         switch _turn.box {
         case 1:
-            return try SwiftTLA._takeOwnedTurn(_turn, on: &self.`splitter`)
+        return try SwiftTLA._takeOwnedMove(on: &self, includeStutters: _includeStutters) { _root in
+            try SwiftTLA._takeOwnedTurn(_turn, on: &_root.`splitter`, includeStutters: true)
+        }
         case 2:
-            return try SwiftTLA._takeOwnedTurn(_turn, on: &self.`judge`)
+            return try SwiftTLA._takeOwnedMove(on: &self, includeStutters: _includeStutters) { _root in
+                try SwiftTLA._takeOwnedTurn(_turn, on: &_root.`judge`, includeStutters: true)
+            }
         default:
             return false
         }
-        } == true
+        } catch is SwiftTLA.Refusal {
+        return false
+        }
     }
 
     @_documentation(visibility: internal)
@@ -2065,6 +2107,11 @@ struct FairLoopSearch {
     }
 
     @_documentation(visibility: internal)
+    public static func _ownedObservation(_ _output: _Said) -> SwiftTLA.TransitionEffectObservation? {
+        _Outputs._observation(_output)
+    }
+
+    @_documentation(visibility: internal)
     public static func _linkedOutput(_ _said: _Said) -> _Said? {
         _said
     }
@@ -2122,7 +2169,7 @@ struct FairLoopSearch {
         #else
         let _build = "release"
         #endif
-        return ("930b19366139d685f391320da5260b3cd63b407144ce121abdbb505ce11eb04c", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("5b43e73d2a0df26a53394d8c7e423b4bc51f4deddc3f3c358fe0decf5b3a551a", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

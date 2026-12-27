@@ -84,6 +84,8 @@ public protocol SystemMemberMachine: StateMachine {
     /// member back this way.
     @_documentation(visibility: internal)
     func _systemStored(_ model: SystemModel) throws -> Self
+    /// Reconstructs a report view from a complete value, with no machine template.
+    static func _ownedProjection(_ model: SystemModel) throws -> Self
     /// `model` with its requests marked as made by `requester`, for a step of an own action of a model holding this
     /// one. A model with members marks each of its own boxes below `requester` (`SystemRequestMarks`), so that a request
     /// made inside it finds its box when the holder hands it back (`_systemAbsorbing`).
@@ -117,9 +119,26 @@ public protocol SystemMemberMachine: StateMachine {
 
 /// A model of `@Action` steps: no inside step, each step through its own generated step, one part in a report.
 extension SystemMemberMachine {
+    /// A pure owned dictionary has no supplied services. Check its declared element type even before the first insertion.
+    @_documentation(visibility: internal)
+    public static func _requireOwnedCopyStart(role: String) throws {
+        try requireCopyStart(role: role, boundClient: false, awaitsOwned: false)
+    }
+
+    fileprivate static func requireCopyStart(role: String, boundClient: @autoclosure () -> Bool, awaitsOwned: Bool) throws {
+        // An owned copy awaiting a supplied link lets its holder take an input before the call
+        // (WL_OC_PNA reaches 59 states, TLC 58). Refuse that case even for a bound client.
+        guard !(Self.self is any ScheduledSystem.Type) || (boundClient() && !awaitsOwned) else {
+            throw SystemMachineError.copiesNotBuilt(role, awaitsOwned
+                ? "owned copies whose process awaits an answer on a link their holder gives them"
+                : "copies that hold members of their own")
+        }
+    }
+
     public static var _systemInsideStepCount: Int { 0 }
 
     public func _systemModelForStep() throws -> SystemModel { try _systemModel() }
+    public static func _ownedProjection(_: SystemModel) throws -> Self { throw SystemMachineError.memberMismatch }
 
     /// The action `action` as a wire's delivery names it. A model whose actions a holding model cannot name has none.
     @_documentation(visibility: internal)
@@ -234,6 +253,12 @@ public protocol UnconfiguredSystemMemberMachine: SystemMemberMachine {
     static func initialMachines() throws -> [Self]
 }
 
+/// A process binding that must execute on the holder to reach its members.
+@_documentation(visibility: internal)
+public typealias SystemWholeTurn<Spec: SystemSpecification> = (
+    binding: _BoundTurn<Spec.Action>, take: @Sendable (inout Spec.Model) throws -> Bool?
+)
+
 /// What `@TLAModel` writes for a system: its members, its wires, its passthroughs and its claims, in the order written.
 public protocol SystemSpecification: Sendable {
     /// The author's system struct.
@@ -264,8 +289,8 @@ public protocol SystemSpecification: Sendable {
     /// Source information used only when explaining a counterexample.
     static var _bindings: [SystemLinkReference] { get }
     static var _requirements: [String] { get }
-    /// The action and the existing in-place body for each turn of a process that uses a member.
-    static var _wholeTurns: [(Action, @Sendable (inout Model) throws -> Bool?)] { get }
+    /// Nil for a standalone own box. An empty family has a site but no binding.
+    static var _wholeTurns: (@Sendable (Model) -> [SystemWholeTurn<Self>])? { get }
     static var _links: [SystemLink] { get }
     static var _outputSites: [SystemOutputSite<Self>] { get }
     static func _insideAction(_ action: Action) -> (Int, any Hashable & Sendable)?
@@ -291,6 +316,10 @@ public protocol SystemSpecification: Sendable {
     static var unacceptedMessage: Property? { get }
     /// The author's struct with its own part and each member at its state.
     static func load(_ members: SystemModels) throws -> Model
+    /// Whether this declaration or any of its children needs network startup, even when a family is empty.
+    static var _hasLinkedMembers: Bool { get }
+    /// The complete owned start set. An empty set means that no start is possible.
+    static func _ownedInitialValues(configuration: Configuration) throws -> [Model]
     /// The fixed settings of a target constructed by a refinement.
     static func _refinementConfiguration(of model: Model) -> Configuration
     /// `model` with the requests of each box marked below `base` (`SystemRequestMarks.mark(_:box:)`): the own part,
@@ -307,13 +336,17 @@ public protocol SystemSpecification: Sendable {
 }
 
 extension SystemSpecification {
+    public static var _hasLinkedMembers: Bool { false }
+    public static func _ownedInitialValues(configuration _: Configuration) throws -> [Model] {
+        throw SystemMachineError.memberMismatch
+    }
     public static func _mostSends(_: Action) -> [String: Int]? { nil }
     /// An own part without an `@Outputs` enum says nothing.
     public static func _said(_ model: inout Model) -> (requester: Int, said: [TransitionEffectObservation]) { (0, []) }
-    public static var _wholeTurns: [(Action, @Sendable (inout Model) throws -> Bool?)] { [] }
+    public static var _wholeTurns: (@Sendable (Model) -> [SystemWholeTurn<Self>])? { nil }
 
-    static func takeWholeTurn(_ index: Int, on model: inout Model) throws {
-        let take = _wholeTurns[index].1
+    static func takeWholeTurn(_ turn: SystemWholeTurn<Self>, on model: inout Model) throws {
+        let take = turn.take
         var result: Bool?
         if _AuthoredAssertions.live {
             result = try take(&model)
@@ -798,6 +831,7 @@ public struct SystemModels: Sendable {
     /// The box at `index`, whose machine is `Machine`, at the state that `model` holds.
     public func stored<Machine: SystemMemberMachine>(_ index: Int, as _: Machine.Type, _ model: Machine.SystemModel) throws
         -> SystemMemberState {
+        if members.isEmpty { return SystemMemberState(try Machine._ownedProjection(model)) }
         guard members.indices.contains(index) else { throw SystemMachineError.memberMismatch }
         return SystemMemberState(try members[index].machine(as: Machine.self)._systemStored(model))
     }
@@ -828,6 +862,11 @@ extension SystemModels {
         _ index: Int, as _: Machine.Type, _ models: [MemberID<Machine.SystemModel>: Machine.SystemModel],
         replacing: Set<MemberID<Machine.SystemModel>> = [], bindings: [SystemLinkReference] = []
     ) throws -> SystemMemberState {
+        if members.isEmpty {
+            return SystemMemberState(copies: try models.map { id, model in
+                SystemMemberCopy(number: id.number, machine: try Machine._ownedProjection(model))
+            })
+        }
         guard members.indices.contains(index) else { throw SystemMachineError.memberMismatch }
         let before = Dictionary(uniqueKeysWithValues: try members[index].copies(as: Machine.self)
             .filter { !replacing.contains(MemberID(number: $0.number)) }.map { ($0.number, $0.machine) })
@@ -970,7 +1009,8 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
     /// The member's fields for a report, each under the member's role: `phone.state`.
     let fields: @Sendable (SystemMemberState) throws -> [(name: String, value: String)]
     /// The number of the member's inside steps: the steps it takes with no outside input.
-    let insideStepCount: Int
+    var insideStepCount: Int { readInsideStepCount() }
+    private let readInsideStepCount: @Sendable () -> Int
     /// The member's steps for its inside step `number`, each with the system's action for it.
     private let takeInside: @Sendable (
         SystemMemberState, Int, (Spec.Action, NativeMachineEvaluationError) throws -> Void
@@ -995,9 +1035,11 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
     /// touch it are in flight.
     let isLinked: Bool
     /// The member's own inside steps that the actors of its `@Linked` members take, one set for each, at any depth.
-    let linkedRunners: [Set<Int>]
+    var linkedRunners: [Set<Int>] { readLinkedRunners() }
+    private let readLinkedRunners: @Sendable () -> [Set<Int>]
     /// The member's own inside steps that deliver its `@Linked` members' outputs to its `@Outputs` methods.
-    let answerSteps: Set<Int>
+    var answerSteps: Set<Int> { readAnswerSteps() }
+    private let readAnswerSteps: @Sendable () -> Set<Int>
     /// The member after requests made inside it by an own action of the model holding it, and what leaves it.
     let absorbing: @Sendable (SystemMemberState, [(mark: Int, request: TransitionEffectObservation)]) throws
         -> [(member: SystemMemberState, outputs: [TransitionEffectObservation])]
@@ -1040,23 +1082,16 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
                 throw SystemMachineError.memberMismatch
             }
             let supplied = Set(Spec._bindings.filter { $0.box == index }.map(\.requirement))
-            // An owned copy awaiting a supplied link lets its holder take an input before the call
-            // (WL_OC_PNA reaches 59 states, TLC 58). Refuse that case even for a bound client.
-            let awaitsOwned = !linked && awaitsSuppliedLink
-            guard !(Machine.self is any ScheduledSystem.Type) || (boundClient(supplied) && !awaitsOwned) else {
-                throw SystemMachineError.copiesNotBuilt(role, awaitsOwned
-                    ? "owned copies whose process awaits an answer on a link their holder gives them"
-                    : "copies that hold members of their own")
-            }
+            try Machine.requireCopyStart(role: role, boundClient: boundClient(supplied), awaitsOwned: !linked && awaitsSuppliedLink)
             let context = SystemLinkReference.Start(supplied: supplied, pools: SystemLinkReference.enclosing?.pools ?? MemberIDPools.current)
             return try SystemLinkReference.$enclosing.withValue(context) { try Machine.initialMachines() }
         }
         copyStarts = { try starts().map { SystemMemberState($0) } }
         copyRoles = [(role: role, model: ObjectIdentifier(Machine.SystemModel.self))]
         isLinked = linked
-        insideStepCount = Machine._systemInsideStepCount
-        linkedRunners = []
-        answerSteps = []
+        readInsideStepCount = { Machine._systemInsideStepCount }
+        readLinkedRunners = { [] }
+        readAnswerSteps = { [] }
         properties = Machine.Property.allCases.map(property)
         invariantProperties = Machine.invariantProperties.map(property)
         reachabilityProperties = Machine.reachabilityProperties.map(property)
@@ -1276,7 +1311,7 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         checksDeadlock = Machine.checksDeadlock
         hasProcess = Machine.hasProcess
         inputNames = Machine._inputNames
-        insideStepCount = Machine._systemInsideStepCount
+        readInsideStepCount = { Machine._systemInsideStepCount }
         isLinked = linked
         isCopies = false
         hasFixedShape = (Machine.self as? any ScheduledSystem.Type)?.hasFixedShape ?? true
@@ -1284,8 +1319,8 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         copyStarts = nil
         // Named by their path from this box: `kitchen.cooks` for the copies `cooks` of the member `kitchen`.
         copyRoles = Machine._systemCopyRoles.map { (role: role + "." + $0.role, model: $0.model) }
-        linkedRunners = Machine._systemLinkedRunners
-        answerSteps = Machine._systemAnswerSteps
+        readLinkedRunners = { Machine._systemLinkedRunners }
+        readAnswerSteps = { Machine._systemAnswerSteps }
         absorbing = { state, made in
             try state.machine(as: Machine.self)._systemAbsorbing(made).map {
                 (member: SystemMemberState($0.member), outputs: $0.outputs)

@@ -102,10 +102,13 @@ extension SwiftEmitter {
 
             @discardableResult
             public mutating func step(_ input: StepInput) throws(SwiftTLA.Refusal) -> StepReply {
-                try SwiftTLA._refusing {
-                    switch input {
-                    \(bodies.joined(separator: "\n"))
-                    }
+                try SwiftTLA._refusing { try _performStep(input) }
+            }
+
+            // Internal checking callers must see errors other than a modeled refusal.
+            mutating func _performStep(_ input: StepInput) throws -> StepReply {
+                switch input {
+                \(bodies.joined(separator: "\n"))
                 }
             }
             """)

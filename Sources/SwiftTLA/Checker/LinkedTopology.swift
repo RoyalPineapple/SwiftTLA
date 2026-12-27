@@ -146,6 +146,7 @@ extension SystemMachine: LinkedProvider {
     /// Resolve every owner and every legal start before any exploration. Mutual sends
     /// stay visible as typed messages. No caller assumes its peer's result.
     func topology(_ starts: [SystemSnapshot], selection: Set<Int>, prefix: String, discovering: Bool = true) throws -> [LinkedNode] {
+        if snapshot.owned != nil { return [] }
         let properties = Array(Property.allCases)
         let selected = Set(selection.map { properties[$0] })
         let routes = Spec._links

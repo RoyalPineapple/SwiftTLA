@@ -2123,6 +2123,7 @@ package struct RefinementSearch {
 
 
 
+
         @_documentation(visibility: internal)
         public func _systemModel() throws -> RefinementSearch {
             try Self._authoredModel(_execution, configuration: configuration)
@@ -2154,8 +2155,9 @@ package struct RefinementSearch {
             Self(execution: Snapshot(state: State(phase: _model.phase, verdict: _model.verdict, initial: _model.initial, source: _model.source, edge: _model.edge, condition: _model.condition, approvedEdges: _model.approvedEdges, approvedConditions: _model.approvedConditions, approvedProbes: _model.approvedProbes, rejectedEdge: _model.rejectedEdge, rejectedCondition: _model.rejectedCondition, behaviorAnswer: _model.behaviorAnswer)), configuration: Configuration(initialAllowed: _model.`initialAllowed`, offsets: _model.`offsets`, targets: _model.`targets`, projections: _model.`projections`, fairnessCount: _model.`fairnessCount`, scope: _model.`scope`, fairnessUnavailable: _model.`fairnessUnavailable`))
         }
         @_documentation(visibility: internal)
-        public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout RefinementSearch)
-            -> SwiftTLA.TLAValue.BooleanLiteralType {
+        public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout RefinementSearch,
+                               includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false)
+            throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             false
         }
         @_documentation(visibility: internal)
@@ -2171,33 +2173,7 @@ package struct RefinementSearch {
                 return true
             } == true
         }
-        private static func _heldStep(
-            _ _model: inout RefinementSearch,
-            moving: SwiftTLA.TLAValue.BooleanLiteralType = false,
-            _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
-        ) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _here = _heldMachine(_model)
-            // A turn that changes nothing and says nothing is no step, so a turn takes only its moves.
-            guard let _found = try? _steps(_here) else {
-                return false
-            }
-            let _outcomes = !moving ? _found : _found.filter {
-                SwiftTLA._isMove(changed: $0.member.snapshot != _here.snapshot, said: !$0.requests.isEmpty)
-            }
-            guard !_outcomes.isEmpty, let _pick = SwiftTLA._heldPick(below: _outcomes.count) else {
-                return false
-            }
-            let _step = _outcomes[_pick]
-            guard let _next = try? _step.member._systemModel()
-            else {
-                return false
-            }
-            for _request in _step.requests {
-                _ = SwiftTLA._recordDoorMessage(_request)
-            }
-            _model = _next
-            return true
-        }
+
         @_documentation(visibility: internal)
         public static func _systemRequesting(_ _model: RefinementSearch, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> RefinementSearch {
             return _model
@@ -2392,26 +2368,31 @@ package struct RefinementSearch {
     @discardableResult
     public mutating func step(_ input: StepInput) throws(SwiftTLA.Refusal) -> StepReply {
         try SwiftTLA._refusing {
-            switch input {
-            case .scanInitial:
-                try SwiftTLA._authoredStep(self.`scanInitial`())
-                return .scanInitial
-            case .scanEdge:
-                try SwiftTLA._authoredStep(self.`scanEdge`())
-                return .scanEdge
-            case .answerTransition(let _v0):
-                try SwiftTLA._authoredStep(self.`answerTransition`(allowed: _v0))
-                return .answerTransition
-            case .answerFairness(let _v0):
-                try SwiftTLA._authoredStep(self.`answerFairness`(holds: _v0))
-                return .answerFairness
-            case .answerFairBehavior(let _v0):
-                try SwiftTLA._authoredStep(self.`answerFairBehavior`(exists: _v0))
-                return .answerFairBehavior
-            case .Terminating:
-                try SwiftTLA._authoredStep(self.`Terminating`())
-                return .Terminating
-            }
+            try _performStep(input)
+        }
+    }
+
+    // Internal checking callers must see errors other than a modeled refusal.
+    mutating func _performStep(_ input: StepInput) throws -> StepReply {
+        switch input {
+        case .scanInitial:
+            try SwiftTLA._authoredStep(self.`scanInitial`())
+            return .scanInitial
+        case .scanEdge:
+            try SwiftTLA._authoredStep(self.`scanEdge`())
+            return .scanEdge
+        case .answerTransition(let _v0):
+            try SwiftTLA._authoredStep(self.`answerTransition`(allowed: _v0))
+            return .answerTransition
+        case .answerFairness(let _v0):
+            try SwiftTLA._authoredStep(self.`answerFairness`(holds: _v0))
+            return .answerFairness
+        case .answerFairBehavior(let _v0):
+            try SwiftTLA._authoredStep(self.`answerFairBehavior`(exists: _v0))
+            return .answerFairBehavior
+        case .Terminating:
+            try SwiftTLA._authoredStep(self.`Terminating`())
+            return .Terminating
         }
     }
 
@@ -2680,7 +2661,13 @@ package struct RefinementSearch {
     }
 
     public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        Machine._heldTake(_turn, on: &self)
+        SwiftTLA._stepInPlace {
+            try _take(_turn, includeStutters: false)
+        } == true
+    }
+
+    public mutating func _take(_ _turn: _Turn, includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        try Machine._heldTake(_turn, on: &self, includeStutters: _includeStutters)
     }
 
     public mutating func _apply(_ _input: _Input) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -2715,6 +2702,13 @@ package struct RefinementSearch {
 
     public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
         (try? Machine._systemFormalCall(for: _input).name) ?? "\(_input)"
+    }
+
+    public static func _ownedAction(_ _turn: _Turn) -> Machine.Action? {
+        switch _turn {
+        default:
+            nil
+        }
     }
 
     public static func _linkedName(_ _turn: _Turn) -> SwiftTLA.TLAValue.StringLiteralType {
@@ -2863,7 +2857,7 @@ package struct RefinementSearch {
         #else
         let _build = "release"
         #endif
-        return ("20a4755e1f91bbd1e297e7497b40e3f24968cac326269b7c79ce71c15aa4a1dd", _build, [])
+        return ("0547675bc88f6f60262227da50b9f5c3aee1c02cd6a34c6035608ba1edaaad42", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -1,0 +1,49 @@
+import SwiftTLA
+import SwiftTLAMacros
+
+@TLAModel
+struct ReadinessWitness {
+    private(set) var armed = false
+    private(set) var failAt = 2
+
+    @Action mutating func arm(@In(0...3) failAt: Int) {
+        self.failAt = failAt
+        armed = true
+    }
+
+    @Process private static func run() async throws {
+        while true { try await poll() }
+    }
+
+    // Same location, no write, no publication. The two raw alternatives
+    // are visited in order by a probe, independently of the live picker.
+    @Step private mutating func poll() throws {
+        try #when(armed)
+        let branch = try #oneOf(0...1)
+        assert(branch != failAt)
+        if failAt == 3 {
+            assert(branch != 0)
+            assert(branch != 1)
+        }
+    }
+}
+
+@TLAModel
+struct ReadinessBranch {
+    @Owned private(set) var witness = ReadinessWitness()
+
+    @Action mutating func arm(@In(0...3) failAt: Int) { witness.arm(failAt: failAt) }
+}
+
+@TLAModel
+struct ReadinessTree {
+    @Owned private(set) var left = ReadinessBranch()
+    @Owned private(set) var right = ReadinessBranch()
+
+    @Action mutating func arm(@In(0...3) failAt: Int) { left.arm(failAt: failAt) }
+
+    @Action mutating func both() {
+        left.arm(failAt: 2)
+        right.arm(failAt: 0)
+    }
+}
