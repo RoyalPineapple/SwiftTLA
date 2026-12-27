@@ -3258,7 +3258,7 @@
         "sources": [
           "Sources/SwiftTLA/Checker/ReachabilityGraph.swift#Search",
           "Sources/SwiftTLA/Checker/CheckReport.swift#NativeSearchIdentity",
-          "Sources/SwiftTLA/Checker/MachineSimulation.swift#func run"
+          "Sources/SwiftTLA/Checker/Sampling.swift#func run"
         ],
         "relatedConstructs": [
           "I5n",

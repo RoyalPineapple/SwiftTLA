@@ -204,6 +204,7 @@ to find the broken result and refused message in the mutated services.
     an edge.
   - `TemporalJudgeSelfCheckTests` compares six composed temporal searches with pinned TLC,
     including a weak exit, a strong exit and an impossible fairness assumption.
+  - `InsideRunTests` compares the settling search on internal moves with pinned TLC.
   - `LiveClaimsSelfCheckTests` sends two real temporal claims through the Checker
     and TemporalJudge. It compares the responsive run with pinned TLC and checks
     that withholding a replay confirmation prevents the answer after exploration ends.
