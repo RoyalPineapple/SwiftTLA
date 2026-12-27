@@ -1313,14 +1313,19 @@ extension CheckerRun {
                 try checkInvariants(candidate, atLevel: level, predecessor: predecessor, action: action,
                                     identity: value, excluded: boundary != nil)
             })
+            // The engine probes exclusions and redirects during review. Bind every
+            // remaining retained occurrence before assigning its state or edge slot.
+            if retaining && !observedSafety && !redirected {
+                switch question {
+                case .admitted, .retained:
+                    try observeSafety(from: parent, to: candidate, predecessor: predecessor, action: action, boundary: false)
+                default: break
+                }
+            }
             switch question {
             case .skipped: return true
             case .retained:
                 guard let target = lookup?.id else { throw ExplorationError.configurationMismatch }
-                // VIEW can retain an equal root before review. Repeated moves also have their own ordinal.
-                if retaining && !observedSafety && !redirected {
-                    try observeSafety(from: parent, to: candidate, predecessor: predecessor, action: action, boundary: false)
-                }
                 try retain(target)
                 return true
             case .admitted(let assigned):
