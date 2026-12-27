@@ -33,7 +33,7 @@
 # again. The committed machines are always a valid starting point as long as the runtime API they call
 # still exists, so change that API in two steps: add the new API, regenerate, then remove the old one.
 #
-# Build swifttla-generate in release for the fixed-point check.
+# Build swifttla-generate in debug for the fixed-point check.
 set -euo pipefail
 
 mode="${1:-write}"
@@ -49,16 +49,7 @@ generate() {
     swift build -c debug --product swifttla-generate >&2
     local tool
     tool="$(swift build -c debug --product swifttla-generate --show-bin-path)/swifttla-generate"
-    mkdir -p "$1"
-    for model in Sources/EngineModels/*.swift; do
-        local name
-        name="$(basename "$model")"
-        "$tool" "$model" "$scratch/expanded.swift"
-        # The runtime is the SwiftTLA module, so the generated file imports neither it nor the macros.
-        grep -v -E '^import SwiftTLA(Macros|Declarations)?$' "$scratch/expanded.swift" > "$1/$name"
-    done
-    # The shared types and libraries the built-in model plugin links: every one the models declare.
-    "$tool" --linked Sources/EngineModels "$1/EngineSharedDeclarations.swift"
+    "$tool" --target Sources/EngineModels "$1"
 }
 
 # Lists the machines in $1 that differ from the committed ones, and committed machines without a model.

@@ -121,6 +121,11 @@ extension SharedTypeExpansion {
 /// The declaration as a model plugin reads it: without its `@TLAShared` attribute, its access modifiers and its
 /// trivia (comments and layout), so the text depends on the declaration's syntax alone.
 package func sharedSource(of declaration: some DeclGroupSyntax, dropping attributeName: String = "TLAShared") -> String {
+    sharedSyntax(of: declaration, dropping: attributeName).trimmedDescription
+}
+
+/// Both the linked text and the compiler's type index use this declaration.
+package func sharedSyntax(of declaration: some DeclGroupSyntax, dropping attributeName: String = "TLAShared") -> DeclSyntax {
     let attributes = declaration.attributes.filter {
         $0.as(AttributeSyntax.self)?.attributeName.trimmedDescription.split(separator: ".").last?.description != attributeName
     }
@@ -129,7 +134,7 @@ package func sharedSource(of declaration: some DeclGroupSyntax, dropping attribu
     }
     let stripped = TriviaRemover(viewMode: .sourceAccurate).rewrite(
         Syntax(declaration.with(\.attributes, attributes).with(\.modifiers, modifiers)))
-    return stripped.formatted().trimmedDescription
+    return stripped.formatted().cast(DeclSyntax.self)
 }
 
 /// The access a shared type's generated members need to satisfy a public protocol for the type's own clients.

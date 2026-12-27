@@ -77,6 +77,160 @@ struct EngineSourceLayoutTests {
         _ = try Self.expand(client)
     }
 
+    @Test("The engine target reads each peer once and lists helpers in deterministic order")
+    func targetGeneration() throws {
+        let sources = [
+            "AAConsumer.swift": """
+                @TLAModel
+                struct Indicator {
+                    private(set) var sample: Sample = Sample(count: 0)
+                    @Action mutating func clear() { sample = Sample(count: 0) }
+                    @Invariant var ready: Bool { Samples.isClear(sample) }
+                }
+                """,
+            "Data.swift": """
+                @TLAShared
+                struct Sample: Hashable, Sendable {
+                    let count: Int
+                }
+                """,
+            "Operations.swift": """
+                @TLALibrary
+                enum Samples {
+                    static func isClear(_ sample: Sample) -> Bool { sample.count == 0 }
+                }
+                """
+        ]
+        let names = sources.keys.sorted()
+        var parsed: [String] = []
+        let round = try MacroExpansionHost.EngineTarget(names: Array(names.reversed())) { name in
+            parsed.append(name)
+            return try MacroExpansionHost.parseEngineSource(try #require(sources[name]))
+        }
+        let outputs = try round.expand()
+        #expect(parsed == names)
+        #expect(outputs.map(\.name) == ["Data.swift", "Operations.swift", "AAConsumer.swift"])
+        #expect(round.registry.contains("[Sample.self, Samples.self]"))
+        let model = try #require(outputs.last)
+        #expect(model.source.contains("struct Machine"))
+        // A single input uses the same census, even for declarations in a later file.
+        let next = try MacroExpansionHost.EngineTarget(names: names) { name in
+            try MacroExpansionHost.parseEngineSource(try #require(sources[name]))
+        }
+        let single = try next.expand(only: model.name)
+        #expect(single.map(\.source) == [model.source])
+        #expect(parsed == names)
+    }
+
+    @Test("An engine child precedes its owner even when the owner is declared first")
+    func ownedDependencyOrder() throws {
+        let parent = """
+            @TLAModel struct Parent {
+                @Owned private(set) var child = Child()
+                @Action mutating func begin() throws { try child.begin() }
+            }
+            """
+        let child = """
+            @TLAModel struct Child {
+                private(set) var entered = false
+                @Action mutating func begin() throws {
+                    try #when(!entered)
+                    entered = true
+                }
+            }
+            """
+        func compile(_ second: String?, only: String? = nil) throws -> [String] {
+            let names = second == nil ? ["A.swift"] : ["A.swift", "B.swift"]
+            let target = try MacroExpansionHost.EngineTarget(names: names) { name in
+                try MacroExpansionHost.parseEngineSource(name == "A.swift" ? parent : #require(second))
+            }
+            return try target.expand(only: only).map(\.name)
+        }
+        #expect(try compile(child) == ["B.swift", "A.swift"])
+        #expect(try compile(child, only: "A.swift") == ["A.swift"])
+        let cycle = """
+            @TLAModel struct Child {
+                @Owned private(set) var parent = Parent()
+                @Action mutating func begin() throws { try parent.begin() }
+            }
+            """
+        let conflict = "@TLAShared struct Parent: Hashable, Sendable { let id: Int }"
+        for selection: String? in [nil, "A.swift"] {
+            for (source, reason) in [(cycle, "Parent → Child → Parent"), (conflict, "Multiple engine declarations named Parent"),
+                                     (nil, "Missing held engine model: Child")] {
+                do {
+                    _ = try compile(source, only: selection)
+                    Issue.record("Expected failure for \(reason)")
+                } catch {
+                    #expect(String(describing: error).contains(reason))
+                }
+            }
+        }
+    }
+
+    @Test("Target conflicts fail before expanding any model")
+    func duplicateEngineInputs() {
+        #expect(throws: (any Error).self) {
+            _ = try MacroExpansionHost.EngineTarget(names: ["B.swift", "A.swift"]) { _ in
+                try MacroExpansionHost.parseEngineSource("@TLAShared struct Duplicate: Hashable, Sendable { let id: Int }")
+            }
+        }
+        #expect(throws: (any Error).self) {
+            _ = try MacroExpansionHost.EngineTarget(names: ["A.swift", "A.swift"]) { _ in
+                try MacroExpansionHost.parseEngineSource("@TLAShared struct Part: Hashable, Sendable { let id: Int }")
+            }
+        }
+    }
+
+    @Test("The engine identity follows reached helper bodies and a reached cycle blocks publication")
+    func cyclicLibraries() throws {
+        let sources = [
+            "Client.swift": """
+                @TLAModel
+                struct Counter {
+                    private(set) var count = 0
+                    @Action mutating func increment() { count += 1 }
+                    @Invariant var legal: Bool { First.accepts(count) }
+                }
+                """,
+            "First.swift": "@TLALibrary enum First { static func accepts(_ value: Int) -> Bool { Last.accepts(value) } }",
+            "Last.swift": "@TLALibrary enum Last { static func accepts(_ value: Int) -> Bool { First.accepts(value) } }"
+        ]
+        func compile(_ last: String) throws -> String {
+            let round = try MacroExpansionHost.EngineTarget(names: Array(sources.keys)) { name in
+                let source = try #require(sources[name])
+                return try MacroExpansionHost.parseEngineSource(name == "Last.swift" ? last : source)
+            }
+            let generated = try round.expand()
+            #expect(generated.map(\.name) == ["First.swift", "Last.swift", "Client.swift"])
+            let client = try #require(generated.first { $0.name == "Client.swift" })
+            let declarations = Parser.parse(source: client.source).statements
+            let counter = try #require(declarations.compactMap { $0.item.as(StructDeclSyntax.self) }
+                .first { $0.name.text == "Counter" })
+            return try generatedSwiftDigest(in: counter.memberBlock.members.map(\.decl))
+        }
+
+        // Counter calls First, which calls Last. Keep both callers byte-identical.
+        // Editing another function in Last must leave Counter's identity alone.
+        func terminal(_ threshold: Int, unused: Int) -> String {
+            """
+            @TLALibrary
+            enum Last {
+                static func accepts(_ value: Int) -> Bool { value >= \(threshold) }
+                static func unused(_ value: Int) -> Bool { value >= \(unused) }
+            }
+            """
+        }
+        let accepted = try compile(terminal(0, unused: 0))
+        let rejected = try compile(terminal(1, unused: 0))
+        let sibling = try compile(terminal(0, unused: 1))
+        #expect(accepted != rejected)
+        #expect(accepted == sibling)
+
+        let cycle = try #require(sources["Last.swift"])
+        #expect(throws: (any Error).self) { _ = try compile(cycle) }
+    }
+
     private static func expand(_ source: String) throws -> String {
         let context = BasicMacroExpansionContext()
         let expanded = try MacroExpansionHost.expandEngineSource(Parser.parse(source: source), in: context)
