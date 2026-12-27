@@ -13,7 +13,7 @@ struct LassoSearch {
     }
 
     enum Phase: String, CaseIterable, Sendable {
-        case idle, group, row, root, cycle, prefix, first, second
+        case idle, distance, layer, group, row, root, cycle, prefix, first, second
     }
 
     @Owned private(set) var cycles = FairCycleSearch()
@@ -28,7 +28,9 @@ struct LassoSearch {
     private(set) var groups: [Set<Int>] = []
     private(set) var group = 0
     private(set) var roots: [Int] = []
-    private(set) var oneMove: Set<Int> = []
+    private(set) var eligible: Set<Int> = []
+    private(set) var layer = 0
+    private(set) var nearest: Set<Int> = []
     private(set) var required: [Bool] = []
     private(set) var offsets: [Int] = [0]
     private(set) var targets: [Int] = []
@@ -51,6 +53,23 @@ struct LassoSearch {
     }
 
     @Action mutating func find(input: TemporalGraph, groups: [Set<Int>], region: LassoRegion) {
+        prepare(input: input, groups: groups, region: region)
+        if phase == .layer {
+            paths.nearest(graph: graph, source: starts[0], eligible: eligible)
+            phase = .distance
+        }
+    }
+
+    /// Only the judge supplies a completed reach, for precisely the same prefix question.
+    @Action mutating func reuse(input: TemporalGraph, groups: [Set<Int>], region: LassoRegion,
+                                queue: [Int], ends: [Int], parent: [Int], via: [Int]) {
+        prepare(input: input, groups: groups, region: region)
+        if phase == .layer {
+            paths.reuse(graph: graph, source: starts[0], queue: queue, ends: ends, parent: parent, via: via)
+        }
+    }
+
+    private mutating func prepare(input: TemporalGraph, groups: [Set<Int>], region: LassoRegion) {
         graph = input.graph
         fairness = input.fairness
         stateRanks = input.stateRanks
@@ -59,31 +78,36 @@ struct LassoSearch {
         starts = input.graph.initial
         triggers = (1..<region.via.count + 1).filter { state in region.via[state - 1] }
         best = Trace(path: [], loop: [], edges: [])
-        // A fair group admits a closed walk through every member. With no restrictions,
-        // starting on that walk beats every longer prefix, even with a longer loop.
-        let home = unrestrictedStart ? groups.filter { members in members.contains(starts[0]) } : []
-        oneMove = []
-        if home.isEmpty {
-            self.groups = groups
-            // A fair walk one move away beats every more distant one. Keep every tie
-            // and its whole group. Only the roots are restricted, never the loop rows.
-            if unrestrictedStart && !groups.isEmpty {
-                let source = starts[0]
-                let next = Set((graph.offsets[source - 1]..<graph.offsets[source]).map { edge in graph.targets[edge] })
-                let near = groups.filter { members in members.contains { state in next.contains(state) } }
-                if !near.isEmpty {
-                    self.groups = near
-                    oneMove = next
-                }
-            }
-            group = 0
+        self.groups = groups
+        group = 0
+        eligible = []
+        nearest = []
+        layer = 0
+        phase = .group
+        if unrestrictedStart && !groups.isEmpty {
+            eligible = Set(Set(groups).flatMap { members in members })
+            phase = .layer
+        }
+    }
+
+    /// Keep discovery order for the physical prefixes, judge order for the tied roots.
+    /// A certified group admits a fair closed walk through each member. Only filter
+    /// starts of loops; a shortest loop may still visit any member of its group.
+    private mutating func selectLayer(queue: [Int], ends: [Int]) {
+        if layer == ends.count {
+            groups = []
             phase = .group
         } else {
-            self.groups = home
-            group = 1
-            roots = starts
-            required = Array(repeating: false, count: graph.count)
-            beginRows()
+            let lower = layer == 0 ? 0 : ends[layer - 1]
+            let upper = ends[layer]
+            let states = Set((lower..<upper).map { index in queue[index] })
+            layer += 1
+            let tied = eligible.intersection(states)
+            if !tied.isEmpty {
+                nearest = tied
+                groups = groups.filter { members in members.contains { state in tied.contains(state) } }
+                phase = .group
+            }
         }
     }
 
@@ -101,20 +125,19 @@ struct LassoSearch {
     }
 
     @Step private mutating func advance() throws {
-        try #when(phase == .group || phase == .row || phase == .root || phase == .prefix)
-        if phase == .group {
+        try #when(phase == .layer || phase == .group || phase == .row || phase == .root || phase == .prefix)
+        if phase == .layer {
+            selectLayer(queue: paths.queue, ends: paths.ends)
+        } else if phase == .group {
             if group == groups.count || starts.isEmpty || (!region.via.isEmpty && triggers.isEmpty) {
                 phase = .idle
                 outputs.answer(trace: best)
             } else {
                 let members = groups[group]
                 group += 1
-                roots = (1..<graph.count + 1).filter { state in
-                    members.contains(state) && (oneMove.isEmpty || oneMove.contains(state))
-                }
-                required = (1..<graph.count + 1).map { state in
-                    !region.visit.isEmpty && members.contains(state) && region.visit[state - 1]
-                }
+                roots = nearest.isEmpty ? members.sorted() : members.intersection(nearest).sorted()
+                required = region.visit.isEmpty ? Array(repeating: false, count: graph.count)
+                    : (1..<graph.count + 1).map { state in members.contains(state) && region.visit[state - 1] }
                 if region.visit.isEmpty || required.contains(true) {
                     beginRows()
                 }
@@ -135,6 +158,9 @@ struct LassoSearch {
         } else {
             if start == starts.count {
                 phase = .root
+            } else if !nearest.isEmpty {
+                paths.prefix(destination: roots[root - 1])
+                phase = .first
             } else {
                 let target = triggers.isEmpty ? roots[root - 1] : triggers[trigger]
                 paths.find(graph: graph, from: only(starts[start]), to: only(target),
@@ -179,7 +205,7 @@ struct LassoSearch {
                 phase = .prefix
             } else {
                 // Each selected root in the nearest fair layer admits a fair walk.
-                assert(oneMove.isEmpty && (!unrestrictedStart || roots[root - 1] != starts[0]))
+                assert(nearest.isEmpty)
                 phase = .root
             }
         }
@@ -201,7 +227,7 @@ struct LassoSearch {
     @Outputs(of: \Self.paths)
     private mutating func received(_ output: PathSearch.Output) {
         switch output {
-        case .reached: break
+        case .reached: phase = .layer
         case .unreachable: nextPrefix()
         case .path(let trace):
             if phase == .first && !triggers.isEmpty {
