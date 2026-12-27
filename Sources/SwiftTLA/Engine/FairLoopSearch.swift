@@ -633,7 +633,9 @@ struct FairLoopSearch {
             return []
         }
         private static func _authoredModel(_ state: Snapshot) throws -> FairLoopSearch {
-            var model = FairLoopSearch(_swiftTLALoading: state.state)
+            var model = SwiftTLA._buildAuthoredModel {
+                FairLoopSearch(_swiftTLALoading: state.state)
+            }
             model._swiftTLAArriving = state._value__swiftTLA_effects_8
             return model
         }
@@ -2169,7 +2171,7 @@ struct FairLoopSearch {
         #else
         let _build = "release"
         #endif
-        return ("3a4fe0d5fb057b805e5d03c03c63b09e31d43273aed772c8518e4afdf61185f5", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("6e70748f3462e2fef91edadb84b48d2ebecf824db41276c438071b3de0b9743e", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

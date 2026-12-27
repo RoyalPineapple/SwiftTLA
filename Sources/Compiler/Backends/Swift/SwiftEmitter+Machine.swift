@@ -1553,7 +1553,10 @@ extension SwiftEmitter {
                 ? "SwiftTLA._authoredPositions(\(slot), Self._authoredPosition\(suffix)\(key))"
                 : "Self._authoredPosition\(suffix)(\(slot))"))
         }
-        let load = authoredLoad(model.surface.typeName, arguments: arguments, defaultsChoose: authored.defaultsChoose)
+        // An own view omits its members, but Swift still runs their stored defaults
+        // while loading the owner. Those defaults can contain nested #anyOf starts.
+        let load = authoredLoad(model.surface.typeName, arguments: arguments,
+                                defaultsChoose: authored.defaultsChoose || model.surface.isOwnPart)
         // The struct keeps the process's kept values beside its position (`keptFields`).
         var setting = (keptFields() ?? []).map { "model.\($0.property) = state.\(variable($0.variable))" }
         if startsOwnedFamilies { setting.append("model._swiftTLAFamiliesStarted = true") }
