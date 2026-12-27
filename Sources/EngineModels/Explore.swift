@@ -143,9 +143,14 @@ struct Explore {
 
     /// `seen`: the state the arrival is, or zero for a new one. Only a state already found can be seen again.
     @Action mutating func identity(@In(0...3) seen: Int, @In([false, true]) moved: Bool) throws {
-        try #when(seen <= exploration.discovered)
+        try #when(seen >= 0 && seen <= exploration.discovered)
         try arrival.identity(state: seen, moved: moved)
         resolveArrival()
+    }
+
+    @Action mutating func reviewMove(@In(1...3) seen: Int) throws {
+        try #when(invariants > 0 && seen > 0 && seen <= exploration.discovered)
+        try arrival.reviewMove(state: seen)
     }
 
     @Action mutating func probed() throws {
@@ -169,6 +174,8 @@ struct Explore {
     /// The invariants the arrival breaks. The first arrival to break an invariant is a finding.
     @Action mutating func safety(@In([InvariantSet(members: [false]), InvariantSet(members: [true])]) broken: InvariantSet) throws {
         try #when(broken.members.count == invariants)
+        try #when(arrival.phase != .move || (invariants > 0
+            && (0..<(invariants - 1)).allSatisfy { claim in !broken.members[claim] }))
         let from = source
         let expanding = phase == .expanding
         try arrival.safety(violation: broken.members.contains(true))

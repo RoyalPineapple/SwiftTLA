@@ -65,6 +65,8 @@ struct Checker {
     /// Direct @Always members at the claim root can break on an observed finite arrival.
     /// A fair-only body and every unclassified claim require a closed behavior.
     private(set) var acceptsFinite: [Bool] = []
+    /// A stopping check can reserve the last safety answer for unconditional finite failures.
+    private(set) var checksMoves = false
     /// A positive visit records the first concrete arrival that broke a boundary predicate, before admission.
     private(set) var boundaryVisit: [Int] = []
     private(set) var boundarySource: [Int] = []
@@ -111,9 +113,12 @@ struct Checker {
     @Assumption var validGraphPolicy: Bool { temporalHasGraph }
 
     /// The author selects the root kind before the first arrival. Missing scope admits only fair evidence.
-    @Action mutating func scopes(@In([GoalSet(members: [false]), GoalSet(members: [true])]) finite: GoalSet) throws {
+    @Action mutating func scopes(@In([GoalSet(members: [false]), GoalSet(members: [true])]) finite: GoalSet,
+                                 @In([false, true]) moves: Bool) throws {
         try #when(explore.phase == .idle && temporalClaims > 0 && acceptsFinite.isEmpty
                   && finite.members.count == temporalClaims)
+        try #when(!moves || (stopOnViolation && invariants > 0 && finite.members.contains(true)))
+        checksMoves = moves
         acceptsFinite = finite.members
         boundaryVisit = (0..<temporalClaims).map { _ in 0 }
         boundarySource = boundaryVisit
@@ -131,7 +136,11 @@ struct Checker {
     }
     @Action mutating func constraint(@In([false, true]) holds: Bool) throws { try explore.constraint(holds: holds) }
     @Action mutating func identity(@In(0...3) seen: Int, @In([false, true]) moved: Bool) throws {
-        try explore.identity(seen: seen, moved: moved)
+        if checksMoves && seen > 0 && !moved && !explore.arrival.initial {
+            try explore.reviewMove(seen: seen)
+        } else {
+            try explore.identity(seen: seen, moved: moved)
+        }
     }
     @Action mutating func probed() throws {
         try #when(acceptsFinite.isEmpty)

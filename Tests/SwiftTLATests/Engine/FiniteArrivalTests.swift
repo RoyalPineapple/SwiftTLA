@@ -4,12 +4,62 @@ import Testing
 struct FiniteArrivalTests {
     private let empty = FieldSet(members: [])
 
+    @Test("An explorer with no safety slots cannot request a move answer")
+    func zeroSlots() throws {
+        var search = Explore(budget: 2, goals: 0, invariants: 0, usesView: false,
+                             frozenFields: 0, shorterStops: false, stopOnViolation: true,
+                             stopOnReachability: false, retainGraph: true)
+        try search.start()
+        try search.arrive(changed: empty, containsGoal: empty, permitted: true)
+        try search.constraint(holds: true)
+        try search.observedGoals(found: .init(members: []))
+        try search.safety(broken: .init(members: []))
+        try search.identity(seen: 0, moved: false)
+        try search.initialsDone()
+        try search.arrive(changed: empty, containsGoal: empty, permitted: true)
+        let before = search._said
+        #expect(throws: Refusal.self) { try search.reviewMove(seen: 1) }
+        #expect(throws: Refusal.self) { try search.identity(seen: -1, moved: false) }
+        #expect(search._said == before)
+        #expect(search.arrival.phase == .identity)
+        #expect(search.targets.isEmpty)
+        try search.identity(seen: 1, moved: false)
+        #expect(search.targets == [1])
+    }
+
+    @Test("An exact repeat asks only for the reserved move bit and commits the occurrence once")
+    func repeatedMove() throws {
+        var run = CheckerRun(configuration: .init(budget: 2, goals: 0, invariants: 2,
+            usesView: false, frozenFields: 0, shorterStops: false, stopOnViolation: true,
+            stopOnReachability: false, retainGraph: true, temporalClaims: 1))
+        let arrival = Checker.StepInput.arrive(changed: empty, containsGoal: empty, permitted: true)
+        let pass = Checker.StepInput.safety(broken: .init(members: [false, false]))
+        let stateFailure = Checker.StepInput.safety(broken: .init(members: [true, false]))
+        #expect(throws: ComposedRefusal.self) {
+            _ = try run.send(.scopes(finite: .init(members: [false]), moves: true))
+        }
+        for reply in [Checker.StepInput.scopes(finite: .init(members: [true]), moves: true), .start, arrival,
+                      .constraint(holds: true), .observedGoals(found: .init(members: [])), pass,
+                      .identity(seen: 0, moved: false), .initialsDone, arrival] {
+            _ = try run.send(reply)
+        }
+        #expect(throws: ComposedRefusal.self) { _ = try run.send(pass) }
+        #expect(throws: ComposedRefusal.self) { _ = try run.send(.identity(seen: 2, moved: false)) }
+        let question = try run.send(.identity(seen: 1, moved: false))
+        #expect(question == [.invariants])
+        #expect(throws: ComposedRefusal.self) { _ = try run.send(stateFailure) }
+        let answer = try run.send(pass)
+        #expect(answer == [.retained])
+        #expect(throws: ComposedRefusal.self) { _ = try run.send(pass) }
+        #expect(run.currentGraph.targets == [1])
+    }
+
     private func settleStarts(failed: Bool) throws -> CheckerRun {
         var run = CheckerRun(configuration: .init(budget: 3, goals: 1, invariants: 1,
             usesView: false, frozenFields: 0, shorterStops: false, stopOnViolation: false,
             stopOnReachability: false, retainGraph: true, temporalClaims: 1))
         let allowed = GoalSet(members: [true])
-        _ = try run.send(.scopes(finite: allowed))
+        _ = try run.send(.scopes(finite: allowed, moves: false))
         _ = try run.send(.start)
         _ = try run.send(.arrive(changed: empty, containsGoal: empty, permitted: true))
         let excluded = try run.send(.constraint(holds: false))
@@ -59,7 +109,7 @@ struct FiniteArrivalTests {
         var run = CheckerRun(configuration: .init(budget: 2, goals: 1, invariants: 1,
             usesView: false, frozenFields: 0, shorterStops: false, stopOnViolation: false,
             stopOnReachability: false, retainGraph: true, temporalClaims: 2))
-        _ = try run.send(.scopes(finite: .init(members: [false, true])))
+        _ = try run.send(.scopes(finite: .init(members: [false, true]), moves: false))
         _ = try run.send(.start)
         for failed in [false, true] {
             _ = try run.send(.arrive(changed: empty, containsGoal: empty, permitted: true))
@@ -97,7 +147,7 @@ struct FiniteArrivalTests {
             usesView: true, frozenFields: 0, shorterStops: false, stopOnViolation: false,
             stopOnReachability: false, retainGraph: true, temporalClaims: 1))
         let arrival = Checker.StepInput.arrive(changed: empty, containsGoal: empty, permitted: true)
-        for reply in [Checker.StepInput.scopes(finite: .init(members: [true])), .start, arrival,
+        for reply in [Checker.StepInput.scopes(finite: .init(members: [true]), moves: false), .start, arrival,
                       .constraint(holds: true), .identity(seen: 0, moved: false),
                       .observedGoals(found: .init(members: [false])), .safety(broken: .init(members: [false])),
                       .initialsDone] {
@@ -137,7 +187,7 @@ struct FiniteArrivalTests {
             usesView: true, frozenFields: 0, shorterStops: false, stopOnViolation: false,
             stopOnReachability: false, retainGraph: true, temporalClaims: 1))
         let arrival = Checker.StepInput.arrive(changed: empty, containsGoal: empty, permitted: true)
-        _ = try run.send(.scopes(finite: .init(members: [true])))
+        _ = try run.send(.scopes(finite: .init(members: [true]), moves: false))
         _ = try run.send(.start)
         _ = try run.send(arrival)
         _ = try run.send(.constraint(holds: false))

@@ -169,7 +169,7 @@ package struct ComposedCheck<Side: ComposedSide> {
         let safety = side.safetyClaims
         var probes: [Side.Claim: (visit: Int, source: Int, move: Side.Move?, state: Side.State)] = [:]
         if !safety.isEmpty {
-            try send(.scopes(finite: .init(members: temporalOrder.map(safety.contains))))
+            try send(.scopes(finite: .init(members: temporalOrder.map(safety.contains)), moves: false))
         }
         var keeper = 0
         func retainMove(redirected: Bool) throws {

@@ -576,7 +576,7 @@ public struct CheckerRun {
                 guard found.members.count == checker.goals else { return false }
             case .safety(let broken):
                 guard broken.members.count == checker.invariants else { return false }
-            case .scopes(let mask):
+            case .scopes(let mask, _):
                 guard mask.members.count == checker.temporalClaims else { return false }
             case .observedBoundary(let failed):
                 guard failed.members.count == checker.temporalClaims else { return false }
@@ -1342,8 +1342,12 @@ extension CheckerRun {
             }, goals: {
                 try checkReachability(candidate, atLevel: level, predecessor: predecessor, action: action, identity: value)
             }, invariants: {
-                var broken = try checkInvariants(candidate, atLevel: level, predecessor: predecessor, action: action,
-                                                  identity: value, excluded: boundary != nil)
+                // An exact repeat already passed its state predicates. Its physical
+                // incoming transition is still a new occurrence.
+                let repeated = !initial && !redirected && lookup?.id != nil
+                var broken = repeated ? Array(repeating: false, count: invariantOrder.count)
+                    : try checkInvariants(candidate, atLevel: level, predecessor: predecessor, action: action,
+                                          identity: value, excluded: boundary != nil)
                 // Admission, budget and the shorter-stop rule stay with Explore. Only a
                 // concrete arrival in scope can break the extra finite safety bit.
                 if !decisive.isEmpty {
@@ -1566,7 +1570,7 @@ extension CheckerRun {
 
         if !claims.isEmpty {
             let finite = claims.map { !(bindings[$0]?.predicates.isEmpty ?? true) }
-            guard try engine.send(.scopes(finite: .init(members: finite))).isEmpty else {
+            guard try engine.send(.scopes(finite: .init(members: finite), moves: !decisive.isEmpty)).isEmpty else {
                 throw ExplorationError.configurationMismatch
             }
         }
