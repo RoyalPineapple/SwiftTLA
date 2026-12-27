@@ -94,7 +94,8 @@ struct CheckedGraphSpecification: GraphSpecification {
         try self.init(source: source, file: file, declaration: declaration)
     }
 
-    init<Scenario: ModelValidationScenario>(result: Gate.Result, identity: CompilationIdentity, scenario: Scenario) throws {
+    init<Scenario: ModelValidationScenario>(result: Gate.Result, identity: CompilationIdentity, scenario: Scenario,
+                                            captureFailures: Bool = true) throws {
         let names = Scenario.Machine.formalPropertyNames
         let selection = Set(scenario.checking.properties.compactMap { names[$0] })
         guard selection.count == scenario.checking.properties.count, scenario.formalPropertyNames == names,
@@ -126,7 +127,7 @@ struct CheckedGraphSpecification: GraphSpecification {
                 return try first.exportedProjection(of: first.snapshot)
             },
             interactions: scenario.formalInteractions(), symmetry: scenario.selectedSymmetry, view: scenario.selectedViewName,
-            profile: scenario.selectedFairnessProfileName, freeze: scenario.checking.globalFreeze)
+            profile: scenario.selectedFairnessProfileName, freeze: scenario.checking.globalFreeze, captureFailures: captureFailures)
         guard scenario.selectedViewOperator == view?.text else {
             throw EvidenceFormatError.invalidField(record: scenario.name, field: "selected state view operator")
         }
@@ -147,7 +148,8 @@ struct CheckedGraphSpecification: GraphSpecification {
          behavior: ModelBehavior = .specification, validation: (name: String, model: CompilationIdentity)? = nil,
          settings: TLAStateProjection? = nil, nativeStart: (() throws -> TLAStateProjection?)? = nil,
          interactions: [FormalPublicActionContract] = [],
-         symmetry: String? = nil, view: String? = nil, profile: String? = nil, freeze: GlobalFreeze? = nil) throws {
+         symmetry: String? = nil, view: String? = nil, profile: String? = nil, freeze: GlobalFreeze? = nil,
+         captureFailures: Bool = true) throws {
         guard result.diagnostics.isEmpty else {
             throw EvidenceFormatError.invalidField(record: declaration, field: result.diagnostics.map(\.description).joined(separator: "\n"))
         }
@@ -162,9 +164,19 @@ struct CheckedGraphSpecification: GraphSpecification {
         guard model.settings.allSatisfy({ $0.value != nil }) else {
             throw EvidenceFormatError.invalidField(record: declaration, field: "unsupported comparison start")
         }
-        let exported = try model.exportedForComparison(freezing: freeze.map { policy in
-            (policy.fields.map { ($0.sourceName, $0.formalName) }, policy.goal)
-        }, temporalBindings: model.temporalBindings(), keyClasses: model.keyClasses(in: settings))
+        let exported: ExportedModule
+        if captureFailures {
+            exported = try model.exportedForComparison(freezing: freeze.map { policy in
+                (policy.fields.map { ($0.sourceName, $0.formalName) }, policy.goal)
+            }, temporalBindings: model.temporalBindings(), keyClasses: model.keyClasses(in: settings))
+        } else {
+            // Compare the shipped module itself. Diagnostic export records every failing branch
+            // separately, which prevents sharing the continuation after a conditional.
+            guard freeze == nil, try model.temporalBindings().isEmpty, model.keyClasses(in: settings).isEmpty else {
+                throw EvidenceFormatError.invalidField(record: declaration, field: "requires a specialized comparison export")
+            }
+            exported = try model.exported()
+        }
         assertions = try model.assertionOperators(in: exported)
         let available = Set(exported.checks.claims.keys.map(\.text)).union(assertions.keys)
         let selected = selection ?? available

@@ -3,7 +3,7 @@ import SwiftTLA
 import SwiftTLAGateCore
 @testable import UpstreamParity
 
-private func checkedFixture(_ file: String, importing files: [String] = []) throws -> Gate.Result {
+func checkedFixture(_ file: String, importing files: [String] = []) throws -> Gate.Result {
     let inputs = try ([file] + files).map { path in
         let source = testSourceFile(path)
         return (source.path, try String(contentsOf: source, encoding: .utf8))
@@ -16,10 +16,11 @@ func checkedAssumptions(_ scenario: any AssumptionValidationScenario, in file: S
 }
 
 func checkedScenario<Scenario: ModelValidationScenario>(
-    _ scenario: Scenario, in file: String, importing files: [String] = []
+    _ scenario: Scenario, in file: String, importing files: [String] = [], captureFailures: Bool = true
 ) throws -> any GraphSpecification {
     try CheckedGraphSpecification(result: checkedFixture(file, importing: files),
-        identity: .init(value: scenario.compilationIdentity), scenario: scenario)
+        identity: .init(value: scenario.compilationIdentity), scenario: scenario,
+                                  captureFailures: captureFailures)
 }
 
 func checkedPublicActions<Machine: StateMachine>(
