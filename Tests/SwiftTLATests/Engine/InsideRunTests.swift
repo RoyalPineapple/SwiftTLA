@@ -1,4 +1,4 @@
-import SwiftTLA
+@testable import SwiftTLA
 @testable import SwiftTLAEngineModels
 import Testing
 import UpstreamParity
