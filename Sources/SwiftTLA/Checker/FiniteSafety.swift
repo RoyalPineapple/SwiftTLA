@@ -3,9 +3,21 @@
 package struct FiniteSafety<Snapshot: Hashable & Sendable>: Sendable {
     package typealias Predicate = @Sendable (Snapshot, Snapshot) throws -> Bool
     package let predicates: [Predicate]
+    let entirelyFinite: Bool
 
     package init(_ condition: TemporalCondition<Predicate>) {
-        predicates = condition.safetyPredicates
+        var leaves: [Predicate] = []
+        var finite = true
+        func collect(_ clause: TemporalCondition<Predicate>) {
+            switch clause {
+            case .always(let predicate): leaves.append(predicate)
+            case .all(let children): children.forEach(collect)
+            default: finite = false
+            }
+        }
+        collect(condition)
+        predicates = leaves
+        entirelyFinite = finite
     }
 
     /// A root supplies one state observation per leaf. A move supplies the arriving state

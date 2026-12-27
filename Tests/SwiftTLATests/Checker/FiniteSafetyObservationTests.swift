@@ -161,6 +161,58 @@ struct FiniteSafetyObservationTests {
         #expect(reads.withLock { $0 } == [0, 11, 1, 11, 1])
     }
 
+    @Test("A nested finite conjunction stops at admission without consulting another sibling")
+    func nestedStop() throws {
+        let start = SafetyOccurrence(snapshot: 0, claim: .all([
+            .always { _, _ in true },
+            .all([.always { _, after in after == 0 }, .always { _, after in
+                if after == 1 { throw ProbeFault.unselected }
+                return true
+            }])
+        ]))
+        let result = try Graph.check(initialMachines: [start], maximumStates: 1,
+                                     checking: .init(properties: [.finite], checkDeadlock: false))
+        guard case .counterexample(let violation) = result else {
+            Issue.record("Lost the first conclusive state leaf")
+            return
+        }
+        #expect(violation.trace.map { $0.state } == [0, 1])
+        #expect(violation.trace.compactMap { $0.action } == [.stay])
+    }
+
+    @Test("A concrete excluded target keeps its finite receipt without ending the graph check")
+    func excludedDoesNotStop() throws {
+        let root = SafetyOccurrence(snapshot: 0, claim: .always { _, after in after != 2 })
+        let result = try Graph.check(initialMachines: [root], maximumStates: 2,
+                                     checking: .init(properties: [.finite], checkDeadlock: false))
+        guard case .exhausted(let graph) = result else {
+            Issue.record("A rejected edge replaced graph completion")
+            return
+        }
+        let prefix = try #require(graph.temporalResults[.finite]?.safetyPrefix)
+        #expect(prefix.isOutsideRetainedGraph)
+        #expect(prefix.states == [0, 2])
+    }
+
+    @Test("A finite leaf cannot replace an earlier fair violation of the same claim")
+    func fairSiblingWins() throws {
+        let root = SafetyOccurrence(snapshot: 0, claim: .all([
+            .eventually { _, _ in false },
+            .always { _, after in after != 0 }
+        ]))
+        let result = try Graph.check(initialMachines: [root], maximumStates: 2,
+                                     checking: .init(properties: [.finite], checkDeadlock: false))
+        guard case .exhausted(let graph) = result else {
+            Issue.record("The finite suffix seized a mixed conjunction")
+            return
+        }
+        let answer = try #require(graph.temporalResults[.finite])
+        #expect(answer.status == .violated)
+        #expect(answer.reason == .violatingFairLasso)
+        #expect(answer.witness != nil)
+        #expect(answer.safetyPrefix == nil)
+    }
+
     @Test("The first false leaf preempts a faulting suffix on the same arrival")
     func stopsAtFinding() throws {
         let start = SafetyOccurrence(snapshot: 0, claim: .all([

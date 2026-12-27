@@ -739,7 +739,7 @@ struct CheckedEvidence<Machine: StateMachine>: ~Copyable {
     /// The arrival whose invariant failures arrive now, and whether it is the first at its state.
     private var currentArrival: (snapshot: Machine.Snapshot, arrival: Arrival, recorded: Bool)?
     /// Claims bind while the candidate is live, before admission or a decisive reply.
-    mutating func record(_ event: MachineValidationEvent<Machine>) {
+    mutating func record(_ event: MachineValidationEvent<Machine>, decisive: Bool = false) {
         switch event {
         case .state, .edge: break
         case .invariantFailure(let property, let snapshot, let predecessor, let action):
@@ -756,10 +756,12 @@ struct CheckedEvidence<Machine: StateMachine>: ~Copyable {
             if currentArrival?.recorded == true { violations[snapshot, default: []].append(.invariant(property)) }
             if arrivals.index(forKey: snapshot) == nil { arrivals[snapshot] = arrival }
         case .temporalSafetyProbeFailure(let property, let snapshot, let predecessor, let action):
+            let arrival = Arrival(source: predecessor, action: action, occurrence: pendingMove)
             if temporalProbeWitnesses[property] == nil {
                 firstBoundary[property] = currentVisit
-                temporalProbeWitnesses[property] = (snapshot, .init(source: predecessor, action: action, occurrence: pendingMove))
+                temporalProbeWitnesses[property] = (snapshot, arrival)
             }
+            if decisive { lastViolation = .arrival(snapshot, arrival, [.invariant(property)]) }
         case .deadlock(let state):
             deadlocked.append(state)
             currentArrival = nil

@@ -1107,8 +1107,22 @@ extension CheckerRun {
         } : []
         evidence?.claims = claims
         evidence?.conditions = temporalProbeConditions
+        // Bind once. An all-only safety leaf has an arrival question. A conditional
+        // belongs to the judge and cannot create an early finite counterexample.
+        let bindings = temporalProbeConditions.mapValues { FiniteSafety<Machine.Snapshot>($0) }
+        evidence?.finiteBindings = bindings
+        let ordered = bindings.keys.filter { !(bindings[$0]?.predicates.isEmpty ?? true) }.sorted {
+            (Machine.formalPropertyNames[$0] ?? String(reflecting: $0)) <
+                (Machine.formalPropertyNames[$1] ?? String(reflecting: $1))
+        }
+        // A mixed formula needs the judge's branch and fairness context. Only an
+        // unconditional, wholly finite claim can decide the current safety reply.
+        let decisive = stopOnViolation && retaining ? Set(ordered.filter { property in
+            bindings[property]?.entirelyFinite == true
+        }) : []
         var engine = CheckerRun(configuration: .init(budget: maximumStates, goals: goalOrder.count,
-            invariants: invariantOrder.count, usesView: usesView, frozenFields: frozenFields, shorterStops: shorterStops,
+            invariants: invariantOrder.count + (decisive.isEmpty ? 0 : 1), usesView: usesView,
+            frozenFields: frozenFields, shorterStops: shorterStops,
             stopOnViolation: stopOnViolation, stopOnReachability: stopOnReachability,
             retainGraph: retaining, temporalClaims: claims.count))
         typealias Request = Checker.Output
@@ -1212,18 +1226,12 @@ extension CheckerRun {
             return invariantOrder.map(failures.contains)
         }
 
-        // Bind once. An all-only safety leaf has an arrival question. A conditional
-        // belongs to the judge and cannot create an early finite counterexample.
-        let bindings = temporalProbeConditions.mapValues { FiniteSafety<Machine.Snapshot>($0) }
-        evidence?.finiteBindings = bindings
-        let ordered = bindings.keys.filter { !(bindings[$0]?.predicates.isEmpty ?? true) }.sorted {
-            (Machine.formalPropertyNames[$0] ?? String(reflecting: $0)) <
-                (Machine.formalPropertyNames[$1] ?? String(reflecting: $1))
-        }
         var reported: Set<Machine.Property> = []
+        @discardableResult
         func observeSafety(from source: Machine?, to target: Machine,
-                           predecessor: Int?, action: Machine.Action?, boundary: Bool) throws {
-            guard !ordered.isEmpty else { return }
+                           predecessor: Int?, action: Machine.Action?, boundary: Bool,
+                           deciding: Bool = false) throws -> Bool {
+            guard !ordered.isEmpty else { return false }
             let occurrence = FiniteOccurrence()
             for property in ordered {
                 guard let binding = bindings[property] else { throw ExplorationError.configurationMismatch }
@@ -1233,12 +1241,15 @@ extension CheckerRun {
                 let last = bits.count - 1
                 evidence?.reject(property, leaf: predecessor == nil ? last : last / 2,
                                  move: predecessor != nil && last % 2 == 1)
-                guard boundary && reported.insert(property).inserted else { continue }
+                let broken = deciding && decisive.contains(property)
+                guard broken || (boundary && reported.insert(property).inserted) else { continue }
                 let finding = MachineValidationEvent<Machine>.temporalSafetyProbeFailure(
                     property: property, snapshot: target.snapshot, predecessor: predecessor, action: action)
-                evidence?.record(finding)
+                evidence?.record(finding, decisive: broken)
                 try reportFailure(finding)
+                if broken { return true }
             }
+            return false
         }
 
         func checkReachability(_ machine: Machine, atLevel level: Int, predecessor: Int?, action: Machine.Action?, identity: Identity? = nil) throws -> [Bool] {
@@ -1331,8 +1342,20 @@ extension CheckerRun {
             }, goals: {
                 try checkReachability(candidate, atLevel: level, predecessor: predecessor, action: action, identity: value)
             }, invariants: {
-                try checkInvariants(candidate, atLevel: level, predecessor: predecessor, action: action,
-                                    identity: value, excluded: boundary != nil)
+                var broken = try checkInvariants(candidate, atLevel: level, predecessor: predecessor, action: action,
+                                                  identity: value, excluded: boundary != nil)
+                // Admission, budget and the shorter-stop rule stay with Explore. Only a
+                // concrete arrival in scope can break the extra finite safety bit.
+                if !decisive.isEmpty {
+                    var failed = false
+                    if boundary == nil && !redirected && !broken.contains(true) {
+                        observedSafety = true
+                        failed = try observeSafety(from: parent, to: candidate, predecessor: predecessor, action: action,
+                                                   boundary: false, deciding: true)
+                    }
+                    broken.append(failed)
+                }
+                return broken
             })
             // The engine probes exclusions and redirects during review. Bind every
             // remaining retained occurrence before assigning its state or edge slot.
