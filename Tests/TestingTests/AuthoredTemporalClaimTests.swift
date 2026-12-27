@@ -18,7 +18,7 @@ struct AuthoredTemporalClaimTests {
 
     @Test("a step claim relates the value before and after each step that changes it")
     func stepClaimHolds() async throws {
-        let report = try await #check(ClimbingCounter.self, claims: \.climbs)
+        let report = try await #check(ClimbingCounter.self, configuration: .init(allowReset: false), claims: \.climbs)
         #expect(report.outcome == .held)
         #expect(report.claims["climbs"] == .held)
     }
@@ -27,7 +27,7 @@ struct AuthoredTemporalClaimTests {
     func stepClaimFails() async throws {
         var report: CheckReport?
         try await withKnownIssue {
-            report = try await #check(ClimbingCounter.self, claims: \.onlyClimbs)
+            report = try await #check(ClimbingCounter.self, configuration: .init(allowReset: false), claims: \.onlyClimbs)
         } matching: { issue in
             issue.comments.contains { $0.rawValue.hasPrefix("ClimbingCounter violated onlyClimbs") }
         }
@@ -39,16 +39,25 @@ struct AuthoredTemporalClaimTests {
         // A method with an `@In` parameter cannot be named in `claims:` yet, so this checks every claim of the model.
         var report: CheckReport?
         try await withKnownIssue {
-            report = try await #check(ClimbingCounter.self)
+            report = try await #check(ClimbingCounter.self, configuration: .init(allowReset: false))
         } matching: { issue in
             issue.comments.contains { $0.rawValue.hasPrefix("ClimbingCounter violated onlyClimbs") }
         }
-        #expect(report?.claims["returnsTo"] == .held)
+        #expect(report?.claims["onlyClimbs"] == .violated)
+        #expect(report?.trace?.steps.compactMap { $0.state["count"] } == ["0", "1", "2", "3", "0"])
+        #expect(report?.claims["returnsTo"] == .undetermined)
+        #expect(report?.transitions == 3)
+
+        // Admit the reset in the safety claim. Only a complete cycle establishes recurrence for all four targets.
+        let complete = try await #check(ClimbingCounter.self, configuration: .init(allowReset: true))
+        #expect(complete.transitions == 4)
+        #expect(complete.distinctStates == 4)
+        #expect(complete.claims["returnsTo"] == .held)
     }
 
     @Test("a conditional formula picks its branch in each starting state")
     func conditionalClaim() async throws {
-        let report = try await #check(ClimbingCounter.self, claims: \.startsLow)
+        let report = try await #check(ClimbingCounter.self, configuration: .init(allowReset: false), claims: \.startsLow)
         #expect(report.outcome == .held)
     }
 

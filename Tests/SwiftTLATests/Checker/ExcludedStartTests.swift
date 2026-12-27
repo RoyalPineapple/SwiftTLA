@@ -87,9 +87,9 @@ struct ExcludedStartTests {
                                              checkDeadlock: false, maximumStates: 2)
         #expect(report.selectionSummary == .failed)
         #expect(report.coverage.stopReason == .counterexample)
-        #expect(report.coverage.traversal?.distinctStates == 0)
-        #expect(report.coverage.traversal?.initialIdentities == 0)
-        #expect(report.coverage.traversal?.retainedTransitions == 0)
+        #expect(report.coverage.context.traversal?.distinctStates == 0)
+        #expect(report.coverage.context.traversal?.initialIdentities == 0)
+        #expect(report.coverage.context.traversal?.retainedTransitions == 0)
         for property in [CandidateStart.Property.safe, .nested] {
             #expect(report.coverage.propertyResults[property]?.observed == .violated)
             #expect(report.coverage.propertyResults[property]?.temporalReason == .violatingSafetyPrefix)
