@@ -40,3 +40,11 @@ struct DividingTemporal {
 
     @Temporal var divides: TemporalProperty { .always(value / divisor == 0) }
 }
+
+/// Packet 6, case 201. Only the initial state is reachable. The temporal graph has no physical moves.
+@TLAModel
+struct StationaryArrival {
+    private(set) var vertex = 1
+
+    @Temporal var arrives: TemporalProperty { .eventually(vertex == 1) }
+}

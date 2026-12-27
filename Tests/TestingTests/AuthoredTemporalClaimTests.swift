@@ -6,6 +6,16 @@ import Testing
 /// value of one leaf of its formula, whose shape the compiler read from the source.
 @Suite("A temporal claim is checked by calling the author's own property")
 struct AuthoredTemporalClaimTests {
+    @Test("a public eventuality over a single state returns its checked report")
+    func singleStateArrival() async throws {
+        let report = try await #check(StationaryArrival.self, claims: \.arrives)
+        #expect(report.outcome == .held)
+        #expect(report.claims == ["arrives": .held])
+        #expect(report.distinctStates == 1)
+        #expect(report.transitions == 0)
+        #expect(report.trace == nil)
+    }
+
     @Test("a step claim relates the value before and after each step that changes it")
     func stepClaimHolds() async throws {
         let report = try await #check(ClimbingCounter.self, claims: \.climbs)
