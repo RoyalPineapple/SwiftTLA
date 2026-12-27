@@ -39,6 +39,8 @@ struct MixedOwnedChoiceTests {
         let enabled = try machine.enabledActions()
         #expect(candidates.contains(.cancel))
         #expect(enabled.contains(.cancel) == allowed)
+        #expect(try machine._liveInputOutcomes(.cancel).isEmpty == !allowed)
+        #expect(try machine._liveInputWaitsForQuiet(.cancel))
         #expect(enabled.allSatisfy { candidates.contains($0) })
         let run = _ModelRun(model: pending)
         let turns = pending._turnList.filter(MixedHolder._holdsActions)

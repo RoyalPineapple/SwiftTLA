@@ -235,7 +235,7 @@ extension SwiftEmitter {
                 return model.effectsType == nil ? nil : "\(root)._swiftTLAOutputs._said.count"
             }
             let reported = effects("_model").map { "let _count = \($0)\n" } ?? ""
-            let said = effects(target).map { " || _count != \($0)" } ?? ""
+            let unchangedOutputs = effects(target).map { ", _count == \($0)" } ?? ""
             return """
             case \(pattern):
                 guard \(slot)\(key) == Self._authoredPosition\(suffix)(\(here)) else { return false }
@@ -246,7 +246,7 @@ extension SwiftEmitter {
                     \(step.destination)
                     \(target)._swiftTLAPosition\(suffix)\(key) = Self._authoredPosition\(suffix)(_to)
                     \(save)
-                    guard _includeStutters || _before != \(identity)(\(target))\(said) else {
+                    if !_includeStutters, _before == \(identity)(\(target))\(unchangedOutputs) {
                         throw SwiftTLA.Refusal(reason: "The turn changes nothing.")
                     }
                     \(commit)return true

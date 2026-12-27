@@ -483,9 +483,10 @@ extension SystemMachine: LiveMachine {
         -> [(machine: Self, requests: [TransitionEffectObservation])] {
         var context = CheckingContext(registers: CheckingRegisters())
         if let root = snapshot.owned {
+            if inputOnly && !Self._isInput(action) { throw Self._notAnInput(action) }
             let row = try ownedRow(root.value, selected: action, quiet: quiet, supplied: true)
             if let error = row.failures[action] { throw error }
-            return row.steps.filter { !inputOnly || $0.inside == nil }.map { ($0.machine, $0.outputs) }
+            return row.steps.map { ($0.machine, $0.outputs) }
         }
         // The app's input, as sent: its arguments need not be in any domain a check lists, such as an id the app made.
         guard let sent = try Spec.sent(action, at: snapshot.members, configuration: snapshot.configuration) else {
