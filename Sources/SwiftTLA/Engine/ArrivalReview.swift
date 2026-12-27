@@ -2050,6 +2050,26 @@ struct ArrivalReview {
         }
     }
 
+    @_documentation(visibility: internal)
+    public static func _perform(_ _action: OwnMachine.Action, on _model: inout ArrivalReview) throws {
+        switch _action {
+        case .`beginInitial`:
+            try SwiftTLA._authoredStep(_model.`beginInitial`())
+        case .`arrive`(let _0, let _1):
+            try SwiftTLA._authoredStep(_model.`arrive`(frozen: _0, permitted: _1))
+        case .`constraint`(let _0):
+            try SwiftTLA._authoredStep(_model.`constraint`(holds: _0))
+        case .`identity`(let _0, let _1):
+            try SwiftTLA._authoredStep(_model.`identity`(state: _0, moved: _1))
+        case .`probed`:
+            try SwiftTLA._authoredStep(_model.`probed`())
+        case .`observedGoal`(let _0):
+            try SwiftTLA._authoredStep(_model.`observedGoal`(found: _0))
+        case .`safety`(let _0):
+            try SwiftTLA._authoredStep(_model.`safety`(violation: _0))
+        }
+    }
+
     public enum _SwiftTLASystem: SwiftTLA.SystemSpecification, SwiftTLA._OwnedSystemProjection, SwiftTLA._SystemInvariantQueries {
         fileprivate static func _readInvariant0(_ model: Model) -> SwiftTLA.TLAValue.BooleanLiteralType {
         model.`admitsOnlyNewIncludedStates`
@@ -2863,22 +2883,7 @@ struct ArrivalReview {
         }
 
         public static func perform(_ _action: OwnAction, on _model: inout ArrivalReview) throws {
-            switch _action {
-            case .`beginInitial`:
-                try SwiftTLA._authoredStep(_model.`beginInitial`())
-            case .`arrive`(let _0, let _1):
-                try SwiftTLA._authoredStep(_model.`arrive`(frozen: _0, permitted: _1))
-            case .`constraint`(let _0):
-                try SwiftTLA._authoredStep(_model.`constraint`(holds: _0))
-            case .`identity`(let _0, let _1):
-                try SwiftTLA._authoredStep(_model.`identity`(state: _0, moved: _1))
-            case .`probed`:
-                try SwiftTLA._authoredStep(_model.`probed`())
-            case .`observedGoal`(let _0):
-                try SwiftTLA._authoredStep(_model.`observedGoal`(found: _0))
-            case .`safety`(let _0):
-                try SwiftTLA._authoredStep(_model.`safety`(violation: _0))
-            }
+            try ArrivalReview._perform(_action, on: &_model)
         }
 
         public static func store(_ _model: ArrivalReview, into _models: SwiftTLA.SystemModels) throws
@@ -2887,52 +2892,9 @@ struct ArrivalReview {
                 try _models.stored(1, as: ClaimReview.Machine.self, _model.`_review`)]
         }
 
-        // Held by another model, it takes its turns in place where it can (`SystemSpecification._authoredTurn`).
-    @_documentation(visibility: internal)
-        public static func _authoredTurn(_ _number: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout Model)
-        -> SwiftTLA.TLAValue.BooleanLiteralType? {
-        _model._swiftTLAAuthoredTurn(_number)
-        }
-        // Held by another model, it lists its own turns, so that its holder names each turn as this model
-        // does (`_ownedTurnSaid` asks it for the turn's count), and takes them in place
-        // (`SystemSpecification._ownedTurns`).
-        @_documentation(visibility: internal)
-        public static func _ownedTurns(of _model: Model) -> [SwiftTLA._OwnedTurn]? {
-            _model._turnList
-        }
-        @_documentation(visibility: internal)
-        public static var _fixedOwnedTurns: [SwiftTLA._OwnedTurn]? {
-            Model._fixedTurns
-        }
-        @_documentation(visibility: internal)
-        public static func _ownedTake(_ _turn: SwiftTLA._OwnedTurn, on _model: inout Model)
-            -> SwiftTLA.TLAValue.BooleanLiteralType? {
-            _model._swiftTLAOwnedTake(_turn)
-        }
-        // When a member takes its turns through the one model protocol, so does this model: its holder takes
-        // each of its turns with its own `_take` (`SystemSpecification._memberTurns`).
         @_documentation(visibility: internal)
         public static var _takesMemberTurns: SwiftTLA.TLAValue.BooleanLiteralType {
-            ClaimReview.Machine._takesMemberTurns || false
-        }
-        @_documentation(visibility: internal)
-        public static func _memberTurns(of _model: Model) -> [SwiftTLA._MemberTurn]? {
-            guard _takesMemberTurns else {
-            return nil
-        }
-            var _turns: [SwiftTLA._MemberTurn] = []
-            SwiftTLA._memberTurns(_model) {
-            _turns.append($0)
-        }
-            return _turns
-        }
-        @_documentation(visibility: internal)
-        public static func _memberTake(_ _turn: SwiftTLA._MemberTurn, on _model: inout Model)
-            -> SwiftTLA.TLAValue.BooleanLiteralType? {
-            guard _takesMemberTurns else {
-            return nil
-        }
-            return SwiftTLA._memberTake(_turn, on: &_model)
+        ClaimReview.Machine._takesMemberTurns || false
         }
 
     }
@@ -2968,6 +2930,10 @@ struct ArrivalReview {
     public typealias _Input = Machine.Action
 
     @_documentation(visibility: internal)
+    public static let _holdsTurnState: SwiftTLA.TLAValue.BooleanLiteralType =
+        SwiftTLA._holdsOwnedTurnState(ClaimReview.self)
+
+    @_documentation(visibility: internal)
     public typealias _Turn = SwiftTLA._OwnedTurn
 
     @_documentation(visibility: internal)
@@ -2984,7 +2950,7 @@ struct ArrivalReview {
         case 1:
             SwiftTLA.LinkSlots([SwiftTLA._ownedTurnSaid(ClaimReview.self, _turn)])
         default:
-            SwiftTLA._OwnedHolding<_SwiftTLASystem>.sends
+            SwiftTLA.LinkSlots([SwiftTLA._unboundedSaid])
         }
     }
 
@@ -3011,7 +2977,7 @@ struct ArrivalReview {
         if case .`_input_safety` = _input {
             return SwiftTLA.LinkSlots([SwiftTLA._ownedSaid(by: ClaimReview.self, action: "safety")])
         }
-        return SwiftTLA._OwnedHolding<_SwiftTLASystem>.sends
+        return SwiftTLA.LinkSlots([SwiftTLA._unboundedSaid])
     }
 
     @_documentation(visibility: internal)
@@ -3051,65 +3017,25 @@ struct ArrivalReview {
         }
     }
 
-    /// The model's turns, each with the member box and member turn that take it: worked out once for a model
-    /// that has the same turns in every state.
-    private static let _swiftTLATurns: [_Turn] = SwiftTLA._OwnedHolding<_SwiftTLASystem>.turns.map { _turn in
-        switch _turn.box {
-        case 1:
-            SwiftTLA._fixedOwnedTurn(ClaimReview.Machine.self, _turn)
-        default:
-            _turn
-        }
-    }
-
-    /// A holder with copies or members that list their own turns computes the list in each state.
     @_documentation(visibility: internal)
-    public static let _fixedTurns: [_Turn]? = SwiftTLA._OwnedHolding<_SwiftTLASystem>.hasFixedShape && !ClaimReview.Machine._takesMemberTurns ? _swiftTLATurns : nil
+    public static let _fixedTurns: [_Turn]? = {
+        var _list: [_Turn] = []
+        guard SwiftTLA._appendOwnedTurns(ClaimReview.self, box: 1, to: &_list) else {
+            return nil
+        }
+        return _list
+    }()
 
     @_documentation(visibility: internal)
     public func _turns<_E: Error>(_ _visit: (_Turn) throws(_E) -> Void) throws(_E) {
         if let _turns = Self._fixedTurns {
-            for _turn in _turns {
-                try _visit(_turn)
-            }
-            return
+        for _turn in _turns {
+            try _visit(_turn)
         }
-        // Each box's turns in this state, numbered as the system machine numbers them.
+        return
+        }
         var _number = 1
-        for _turn in Self._swiftTLATurns where _turn.box == 0 {
-            try _visit(_turn);
-            _number += 1
-        }
-        try SwiftTLA._visitOwnedTurns(ClaimReview.Machine.self, self.`_review`, box: 1, copy: nil, number: &_number, _visit)
-    }
-
-    private mutating func _swiftTLATakeInPlace(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType? {
-        SwiftTLA._stepInPlace {
-            switch _turn.box {
-            case 1:
-                return try SwiftTLA._takeOwnedTurn(ClaimReview.Machine.self, _turn, on: &self.`review`)
-            default:
-                return nil
-            }
-        }
-    }
-
-    @_documentation(visibility: internal)
-    public mutating func _swiftTLAAuthoredTurn(_ _number: SwiftTLA.TLAValue.IntegerLiteralType)
-        -> SwiftTLA.TLAValue.BooleanLiteralType? {
-        if let _turns = Self._fixedTurns {
-            return _swiftTLATakeInPlace(_turns[_number - 1])
-        }
-        guard let _turn = _turnList.first(where: { $0.number == _number
-            }) else {
-            return false
-        }
-        return _swiftTLATakeInPlace(_turn)
-    }
-
-    @_documentation(visibility: internal)
-    public mutating func _swiftTLAOwnedTake(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType? {
-        _swiftTLATakeInPlace(_turn)
+        try SwiftTLA._visitOwnedTurns(self.`_review`, box: 1, copy: nil, number: &_number, _visit)
     }
 
     @_documentation(visibility: internal)
@@ -3119,91 +3045,46 @@ struct ArrivalReview {
 
     @_documentation(visibility: internal)
     public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        if let _ran = _swiftTLATakeInPlace(_turn) {
-            return _ran
-        }
-        guard let _outputs = SwiftTLA._OwnedHolding<_SwiftTLASystem>.take(_turn.number, on: &self) else {
+        SwiftTLA._stepInPlace {
+        switch _turn.box {
+        case 1:
+            return try SwiftTLA._takeOwnedTurn(_turn, on: &self.`review`)
+        default:
             return false
         }
-        _said.append(contentsOf: _outputs)
-        return true
+        } == true
     }
 
     @_documentation(visibility: internal)
     public mutating func _apply(_ _input: _Input) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            if case .`_input_beginInitial`(let _own) = _input, !OwnMachine._admits(_own, on: self) {
+        switch _input {
+        case .`_input_beginInitial`(let _own):
+            guard OwnMachine._admits(_own, on: self) else {
                 return false
             }
-            if case .`_input_arrive`(let _own) = _input, !OwnMachine._admits(_own, on: self) {
+            return SwiftTLA._stepInPlace {
+                try Self._perform(_own, on: &self);
+                return true
+            } == true
+        case .`_input_arrive`(let _own), .`_input_constraint`(let _own), .`_input_identity`(let _own), .`_input_probed`(let _own), .`_input_observedGoal`(let _own), .`_input_safety`(let _own):
+            guard OwnMachine._admits(_own, on: self) else {
                 return false
             }
-            if case .`_input_constraint`(let _own) = _input, !OwnMachine._admits(_own, on: self) {
-                return false
-            }
-            if case .`_input_identity`(let _own) = _input, !OwnMachine._admits(_own, on: self) {
-                return false
-            }
-            if case .`_input_probed`(let _own) = _input, !OwnMachine._admits(_own, on: self) {
-                return false
-            }
-            if case .`_input_observedGoal`(let _own) = _input, !OwnMachine._admits(_own, on: self) {
-                return false
-            }
-            if case .`_input_safety`(let _own) = _input, !OwnMachine._admits(_own, on: self) {
-                return false
-            }
-        // An `if case` for each input that runs in place, so that one for every input leaves no dead `default`.
-        let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
-            if case .`_input_beginInitial`(let _own) = _input {
-                try _SwiftTLASystem.perform(_own, on: &self)
+            return SwiftTLA._stepInPlace {
+                try SwiftTLA._pickInPlace {
+                    try Self._perform(_own, on: &self)
+                }
                 return true
-            }
-            if case .`_input_arrive`(let _own) = _input {
-                try SwiftTLA._pickInPlace({
-                        try _SwiftTLASystem.perform(_own, on: &self)
-                    })
-                return true
-            }
-            if case .`_input_constraint`(let _own) = _input {
-                try SwiftTLA._pickInPlace({
-                        try _SwiftTLASystem.perform(_own, on: &self)
-                    })
-                return true
-            }
-            if case .`_input_identity`(let _own) = _input {
-                try SwiftTLA._pickInPlace({
-                        try _SwiftTLASystem.perform(_own, on: &self)
-                    })
-                return true
-            }
-            if case .`_input_probed`(let _own) = _input {
-                try SwiftTLA._pickInPlace({
-                        try _SwiftTLASystem.perform(_own, on: &self)
-                    })
-                return true
-            }
-            if case .`_input_observedGoal`(let _own) = _input {
-                try SwiftTLA._pickInPlace({
-                        try _SwiftTLASystem.perform(_own, on: &self)
-                    })
-                return true
-            }
-            if case .`_input_safety`(let _own) = _input {
-                try SwiftTLA._pickInPlace({
-                        try _SwiftTLASystem.perform(_own, on: &self)
-                    })
-                return true
-            }
-            return nil
+            } == true
+        default:
+            return false
         }
-        if let _ran {
-                return _ran
-            }
-        guard let _outputs = SwiftTLA._OwnedHolding<_SwiftTLASystem>.apply(_input, on: &self) else {
-                return false
-            }
-        _said.append(contentsOf: _outputs)
-        return true
+    }
+
+    @_documentation(visibility: internal)
+    public func _sameTurnState(as _other: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        SwiftTLA._HeldKey<OwnMachine>(self) == SwiftTLA._HeldKey<OwnMachine>(_other)
+            && SwiftTLA._sameOwnedTurnState(self.`review`, _other.`review`)
     }
 
     @_documentation(visibility: internal)
@@ -3223,7 +3104,7 @@ struct ArrivalReview {
     public static func _linkedName(_ _turn: _Turn) -> SwiftTLA.TLAValue.StringLiteralType {
         switch _turn.box {
         case 1:
-            SwiftTLA._OwnedHolding<_SwiftTLASystem>.name(_turn, SwiftTLA._ownedTurnName(ClaimReview.self, _turn))
+            _turn.name("review", SwiftTLA._ownedTurnName(ClaimReview.self, _turn))
         default:
             "\(_turn)"
         }
@@ -3393,7 +3274,7 @@ struct ArrivalReview {
         #else
         let _build = "release"
         #endif
-        return ("917a45e02a0052f74574bb589e9255aed79df78d02af1c014021297ffca23b98", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
+        return ("08a4d0bc77256a9b6411abbdb01ba0285bd7e2861f16b45d47d203c8b1c29cef", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

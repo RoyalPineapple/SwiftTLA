@@ -84,6 +84,37 @@ public struct _HeldKey<Fields: _HeldFields>: Hashable {
     }
 }
 
+/// Compare a nested member on its struct. Its own comparison includes any members it holds.
+@_documentation(visibility: internal)
+public func _sameOwnedTurnState<Member: _LinkedModel>(_ left: Member, _ right: Member) -> Bool {
+    left._sameTurnState(as: right)
+}
+
+/// A leaf that takes its turns through its held machine has the same typed field walk.
+@_documentation(visibility: internal)
+@_disfavoredOverload
+public func _sameOwnedTurnState<Member: SystemMemberModel>(_ left: Member, _ right: Member) -> Bool
+where Member.Machine: _HeldMachine, Member.Machine.HeldModel == Member {
+    _HeldKey<Member.Machine>(left) == _HeldKey<Member.Machine>(right)
+}
+
+/// The startup guard declines a holder with a member whose process state lives outside its value.
+@_documentation(visibility: internal)
+@_disfavoredOverload
+public func _sameOwnedTurnState<Member: SystemMemberModel>(_: Member, _: Member) -> Bool { false }
+
+/// Compare copies by id, independently of dictionary iteration order.
+@_documentation(visibility: internal)
+public func _sameOwnedCopies<Member>(
+    _ left: [MemberID<Member>: Member], _ right: [MemberID<Member>: Member], by same: (Member, Member) -> Bool
+) -> Bool {
+    guard left.count == right.count else { return false }
+    for (id, value) in left {
+        guard let other = right[id], same(value, other) else { return false }
+    }
+    return true
+}
+
 /// The export of the author's struct `model`, read from the struct itself.
 @_documentation(visibility: internal)
 @inlinable

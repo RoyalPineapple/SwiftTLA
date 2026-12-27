@@ -497,8 +497,7 @@ package struct LivenessChecker<State: Hashable & Sendable, Action: Hashable & Se
             enabled: ordered.flatMap { state in fairness.map { enabled[$0.scope]?[state] == true } })
         // No meeting filter is needed. The sparse groups retain rejected parents and avoid a full state mask for
         // every singleton. The generated turns deliver each split and judgment to their holder in place.
-        let start = try FairLoopSearch.Machine.makeMachine()
-        var run = _ModelRun<FairLoopSearch, FairLoopSearch.Machine>(model: try start._systemModelForStep())
+        var run = _ModelRun(model: FairLoopSearch())
         var committed = 0
         try withoutPicking {
             run.model.search(graph: graph, fairness: promises,
@@ -507,7 +506,7 @@ package struct LivenessChecker<State: Hashable & Sendable, Action: Hashable & Se
             // The caller supplies judgeNext. The ordinary runtime settles the owned splitter and judge first.
             while run.model.searching {
                 _ = try run.drive(input: nil, guarded: false, committed: &committed,
-                                  store: { try start._systemStored($0) }, publish: { _ in },
+                                  publish: { _ in },
                                   settle: { _, _ in }, retry: { _, _ in false })
                 try run.model.judgeNext()
             }

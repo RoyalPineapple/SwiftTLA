@@ -4,11 +4,12 @@ import Testing
 
 @Suite("A holder held by another holder takes its turns in place")
 struct NestedHolderTests {
-    @Test func heldHolderRunsInPlace() {
+    @Test func heldHolderRunsInPlace() throws {
         var middle = NestedMiddle()
-        // The holder's own numbering of its member's turn: in place, so it answers rather than nil.
-        let ran = NestedMiddle._SwiftTLASystem._authoredTurn(1, on: &middle)
-        #expect(ran == true)
+        let turn = try #require(middle._turnList.first)
+        let ran = middle._take(turn)
+        #expect(ran)
+        #expect(middle._said == [.heard])
         #expect(middle.seen == 1 && middle.counter.count == 1)
     }
 

@@ -2116,6 +2116,10 @@ package struct ReplayControl {
         }
     }
 
+    public static var _fixedTurns: [_Turn]? {
+        Machine._heldTurns
+    }
+
     public func _turns<_E: Error>(_ _visit: (_Turn) throws(_E) -> Void) throws(_E) {
         for _turn in Machine._heldTurns {
             try _visit(_turn)
@@ -2308,7 +2312,7 @@ package struct ReplayControl {
         #else
         let _build = "release"
         #endif
-        return ("abfc58f8ab2510486bdff1c664a52682026a09586dd468d08cdb405a7bc084e8", _build, [])
+        return ("9e7ec2edf2bef14fa0a44dccaebe7963966d825f446b4da1670a2b115421d67f", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

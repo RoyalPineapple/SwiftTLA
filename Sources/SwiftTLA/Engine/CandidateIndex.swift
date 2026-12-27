@@ -1810,6 +1810,10 @@ package struct CandidateIndex {
         }
     }
 
+    public static var _fixedTurns: [_Turn]? {
+        Machine._heldTurns
+    }
+
     public func _turns<_E: Error>(_ _visit: (_Turn) throws(_E) -> Void) throws(_E) {
         for _turn in Machine._heldTurns {
             try _visit(_turn)
@@ -1984,7 +1988,7 @@ package struct CandidateIndex {
         #else
         let _build = "release"
         #endif
-        return ("b8e57a86cb6d0afe9b251f83eb343026056c40fe4c2d1efa49a25cafc0f033a8", _build, [])
+        return ("ba7a89ed6b40969864c311197b9630ac244f80cb2453074894c72ba7555a1293", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -2167,6 +2167,10 @@ package struct PostOrderClosure {
         }
     }
 
+    public static var _fixedTurns: [_Turn]? {
+        Machine._heldTurns
+    }
+
     public func _turns<_E: Error>(_ _visit: (_Turn) throws(_E) -> Void) throws(_E) {
         for _turn in Machine._heldTurns {
             try _visit(_turn)
@@ -2344,7 +2348,7 @@ package struct PostOrderClosure {
         #else
         let _build = "release"
         #endif
-        return ("bd824d01bcb4f8b4a11d59df75233088ba53bfc2ec08514314bd4c601d283e48", _build, [])
+        return ("abb1f18aeab9ef2e61a5fdd4d6801f75e61725888278b6d6e291005b596f2f0a", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

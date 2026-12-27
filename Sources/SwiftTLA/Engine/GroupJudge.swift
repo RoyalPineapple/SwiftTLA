@@ -1281,6 +1281,10 @@ struct GroupJudge {
         }
     }
 
+    public static var _fixedTurns: [_Turn]? {
+        Machine._heldTurns
+    }
+
     public func _turns<_E: Error>(_ _visit: (_Turn) throws(_E) -> Void) throws(_E) {
         for _turn in Machine._heldTurns {
             try _visit(_turn)
@@ -1415,7 +1419,7 @@ struct GroupJudge {
         #else
         let _build = "release"
         #endif
-        return ("d682b89b1bad0ce85e80d771404c2ac53ad57ecb5b37cc64ab3f3bea87554562", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("a3238cce39dea7f70ccdc042aab62f38e0c2bc3bff10b6cb0ed54cdcaa75027f", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

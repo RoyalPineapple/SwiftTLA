@@ -1466,6 +1466,10 @@ package struct ChoiceEnumeration {
         }
     }
 
+    public static var _fixedTurns: [_Turn]? {
+        Machine._heldTurns
+    }
+
     public func _turns<_E: Error>(_ _visit: (_Turn) throws(_E) -> Void) throws(_E) {
         for _turn in Machine._heldTurns {
             try _visit(_turn)
@@ -1624,7 +1628,7 @@ package struct ChoiceEnumeration {
         #else
         let _build = "release"
         #endif
-        return ("5502785ad5baf40c218345f1f1f075d21ac7596ffb11ae4dea2d68124383c1e3", _build, [])
+        return ("e65a0c700cccdc28c37e701c31aa59bd862a14c84555ade89714c57df791301e", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

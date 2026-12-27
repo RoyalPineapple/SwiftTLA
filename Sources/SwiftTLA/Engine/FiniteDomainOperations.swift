@@ -1763,6 +1763,10 @@ package struct FiniteDomainOperations {
         }
     }
 
+    public static var _fixedTurns: [_Turn]? {
+        Machine._heldTurns
+    }
+
     public func _turns<_E: Error>(_ _visit: (_Turn) throws(_E) -> Void) throws(_E) {
         for _turn in Machine._heldTurns {
             try _visit(_turn)
@@ -1937,7 +1941,7 @@ package struct FiniteDomainOperations {
         #else
         let _build = "release"
         #endif
-        return ("a1197475918d9e5b64d23ac198f4b288ae05feb39c1206bcb4556fd43adf974a", _build, [])
+        return ("c87534a04ef0680b3e5b3d31c7d52e85411d67e0a56ebc36144491adb9e8624a", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -1452,6 +1452,10 @@ package struct LinkedPartition {
         }
     }
 
+    public static var _fixedTurns: [_Turn]? {
+        Machine._heldTurns
+    }
+
     public func _turns<_E: Error>(_ _visit: (_Turn) throws(_E) -> Void) throws(_E) {
         for _turn in Machine._heldTurns {
             try _visit(_turn)
@@ -1602,7 +1606,7 @@ package struct LinkedPartition {
         #else
         let _build = "release"
         #endif
-        return ("1b8ddd1ee4b2698c8a76e2848fcdb0fb68b76076f4686856d0bf2466be017430", _build, [])
+        return ("db17881fe02c7231bfdfa0559d9aba2fe7184d57cc6778e25eb3e398557b32f7", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

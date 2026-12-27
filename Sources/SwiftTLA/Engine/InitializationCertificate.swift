@@ -2031,6 +2031,10 @@ package struct InitializationCertificate {
         }
     }
 
+    public static var _fixedTurns: [_Turn]? {
+        Machine._heldTurns
+    }
+
     public func _turns<_E: Error>(_ _visit: (_Turn) throws(_E) -> Void) throws(_E) {
         for _turn in Machine._heldTurns {
             try _visit(_turn)
@@ -2199,7 +2203,7 @@ package struct InitializationCertificate {
         #else
         let _build = "release"
         #endif
-        return ("5613e1b3b0b8f560d74f660a668d005b51a1b18a9e5d38dd34253cd4a0641a49", _build, [])
+        return ("7d15851623a6140d4033a82fc09eb82ce9a5c0bb9eaa5af063e68d22a65431b3", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

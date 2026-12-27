@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 
-/// Every engine model is code that runs: the product builds or runs its machine, or holds it as a member of a
+/// Every engine model is code that runs: the product drives its value, builds or runs its machine, or holds it in a
 /// model whose machine runs. A model the product only borrows helpers from, or never touches, is listed below
 /// with the step of the engine map that puts it to work or deletes it. The list may only shrink.
 @Suite("Every engine model runs in the product")
@@ -60,7 +60,11 @@ struct EngineModelsRunTests {
         let models = try Self.models()
         let product = try Self.productSource()
         func runsDirectly(_ name: String) -> Bool {
-            product.range(of: "\\b\(name)\\.(Machine|run\\()", options: .regularExpression) != nil
+            // The held run can take the model directly or through a typed reply adapter.
+            let machine = #"\b\#(name)\.(Machine|run\()"#
+            let value = #"\b_ModelRun\(model:\s*(?:\w+\(\w+:\s*)?\#(name)\("#
+            return product.range(of: machine, options: .regularExpression) != nil
+                || product.range(of: value, options: .regularExpression) != nil
         }
         var running = Set(models.keys.filter(runsDirectly))
         // A member of a running model runs with it.

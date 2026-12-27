@@ -1626,6 +1626,10 @@ package struct LiveExecution {
         }
     }
 
+    public static var _fixedTurns: [_Turn]? {
+        Machine._heldTurns
+    }
+
     public func _turns<_E: Error>(_ _visit: (_Turn) throws(_E) -> Void) throws(_E) {
         for _turn in Machine._heldTurns {
             try _visit(_turn)
@@ -1793,7 +1797,7 @@ package struct LiveExecution {
         #else
         let _build = "release"
         #endif
-        return ("8193efee9162ad86879ecfbca602c9734b8eab3db91bccd3102263e99caa9d15", _build, [])
+        return ("cc35db550c49691f55e02e66e6b2abb8eeccc635f93695dcb03e873ef7dd1f2c", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

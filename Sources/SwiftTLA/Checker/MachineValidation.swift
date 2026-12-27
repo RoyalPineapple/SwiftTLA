@@ -100,7 +100,7 @@ package struct ExplorationPrefix<Machine: StateMachine> {
     private let initial: Machine
     private let maximumStates: Int
     private var engine: CheckerRun
-    private var source: Checker.Machine.Output
+    private var source: Checker.Output
     private var seen: SeenIdentities<Machine.Snapshot>
     private var waiting: [Machine?] = []
     private var context: CheckingContext<Machine.CheckingRegisters>
@@ -119,7 +119,7 @@ package struct ExplorationPrefix<Machine: StateMachine> {
         context = CheckingContext(registers: registers, observations: nil)
         let comparison = NativeStateComparison.effective(generatedIdentity: Machine.self is any GeneratedModelMachine.Type, requested: nil)
         seen = SeenIdentities(compareValues: comparison == .exact)
-        engine = try CheckerRun(configuration: .init(budget: maximumStates, goals: 0, invariants: 0,
+        engine = CheckerRun(configuration: .init(budget: maximumStates, goals: 0, invariants: 0,
             usesView: false, frozenFields: 0, shorterStops: false, stopOnViolation: false,
             stopOnReachability: false, retainGraph: false, temporalClaims: 0))
         source = try engine.ask(.start)
@@ -752,10 +752,10 @@ public enum MachineValidator {
         let shorterStops = stopOnViolation && checking.checkDeadlock && freeze == nil && Machine.self is any LinkedProvider.Type
         // Event consumers keep the selected evidence themselves. The Checker needs only whether this
         // arrival broke a claim or reached a new goal, and never needs a second copy of their graph.
-        var engine = try CheckerRun(configuration: .init(budget: maximumStates, goals: 1, invariants: 1,
+        var engine = CheckerRun(configuration: .init(budget: maximumStates, goals: 1, invariants: 1,
             usesView: usesView, frozenFields: frozenFields, shorterStops: shorterStops,
             stopOnViolation: stopOnViolation, stopOnReachability: stopOnReachability, retainGraph: false, temporalClaims: 0))
-        typealias Request = Checker.Machine.Output
+        typealias Request = Checker.Output
         var next: Request?
         let initialRegisters = try first.initialCheckingRegisters()
         let arrivalRegisters = Machine._recordsArrivalCheckingRegisters ? ArrivalCheckingRegisters(initialRegisters) : nil

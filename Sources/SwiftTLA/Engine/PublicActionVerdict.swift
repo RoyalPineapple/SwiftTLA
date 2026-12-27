@@ -1354,6 +1354,10 @@ package struct PublicActionVerdict {
         }
     }
 
+    public static var _fixedTurns: [_Turn]? {
+        Machine._heldTurns
+    }
+
     public func _turns<_E: Error>(_ _visit: (_Turn) throws(_E) -> Void) throws(_E) {
         for _turn in Machine._heldTurns {
             try _visit(_turn)
@@ -1500,7 +1504,7 @@ package struct PublicActionVerdict {
         #else
         let _build = "release"
         #endif
-        return ("638ce09c61d2cc94795194dbfde8054b3903a09d39e9af4978267f1fd97db4ac", _build, [])
+        return ("400a5cc8da178a5ffa2111edd4471e4bc2808f6f3d3919d51e7f36fb1402d8ef", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

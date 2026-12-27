@@ -23,7 +23,7 @@ struct LiveAdmissionTests {
     }
 
     @Test func aRealAnswerMustFitTheSearchThatAskedForIt() throws {
-        var engine = try CheckerRun(configuration: .init(
+        var engine = CheckerRun(configuration: .init(
             budget: 10, goals: 0, invariants: 0, usesView: false, frozenFields: 2, shorterStops: false,
             stopOnViolation: false, stopOnReachability: false, retainGraph: true, temporalClaims: 0))
         #expect(throws: ComposedRefusal.self) { _ = try engine.send(.identity(seen: 0, moved: false)) }

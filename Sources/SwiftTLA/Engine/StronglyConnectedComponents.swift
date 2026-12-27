@@ -2231,6 +2231,10 @@ package struct StronglyConnectedComponents {
         }
     }
 
+    public static var _fixedTurns: [_Turn]? {
+        Machine._heldTurns
+    }
+
     public func _turns<_E: Error>(_ _visit: (_Turn) throws(_E) -> Void) throws(_E) {
         for _turn in Machine._heldTurns {
             try _visit(_turn)
@@ -2417,7 +2421,7 @@ package struct StronglyConnectedComponents {
         #else
         let _build = "release"
         #endif
-        return ("ce49ddfc6be5b1adab76ce16b734b40e4816016f1d2989f235f7b877c662a1b8", _build, [])
+        return ("2537c3817dc3a7c7ecef67b5f34bf416655015ca0ac5a763a87e84baf2b7e0f4", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

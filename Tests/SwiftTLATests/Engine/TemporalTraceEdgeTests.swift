@@ -55,7 +55,7 @@ struct TemporalTraceEdgeTests {
 
     @Test("A violated temporal claim must supply a behavior for replay")
     func missingBehavior() throws {
-        var engine = try CheckerRun(configuration: .init(
+        var engine = CheckerRun(configuration: .init(
             budget: 3, goals: 1, invariants: 1, usesView: false, frozenFields: 0, shorterStops: false,
             stopOnViolation: false, stopOnReachability: false, retainGraph: true, temporalClaims: 1))
         let empty = FieldSet(members: [])
