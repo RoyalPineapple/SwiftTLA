@@ -1451,7 +1451,9 @@ struct TemporalJudge {
             return []
         }
         private static func _authoredModel(_ state: Snapshot) throws -> TemporalJudge {
-            var model = TemporalJudge(_swiftTLALoading: state.state)
+            var model = SwiftTLA._buildAuthoredModel {
+                TemporalJudge(_swiftTLALoading: state.state)
+            }
             model._swiftTLAArriving = state._value__swiftTLA_effects_29
             return model
         }
@@ -4154,7 +4156,7 @@ struct TemporalJudge {
         #else
         let _build = "release"
         #endif
-        return ("1d9f388749907c269584ef34c2469c1a69be79daa938aef1a71a383e89e93f85", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
+        return ("aa2368e90fbabb3944273e4915631e9e6a5f2224c1b47ea03a89156903c97cb3", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

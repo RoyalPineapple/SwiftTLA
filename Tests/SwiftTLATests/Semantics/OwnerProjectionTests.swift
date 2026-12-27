@@ -70,8 +70,12 @@ struct OwnerProjectionTests {
         #expect(names.filter { $0.hasPrefix("loops_") }.sorted() == caller.sorted())
         let first = try turn.definition("loops_retryOfServer")
         let second = try turn.definition("loops_retryOfServer2")
-        #expect(first.contains("marker |-> 1") && first.contains("site |-> 0"))
-        #expect(second.contains("marker |-> 2") && second.contains("site |-> 1"))
+        // A linked request evaluates each argument once. Check the binding actually used by the message.
+        for (body, marker, site) in [(first, 1, 0), (second, 2, 1)] {
+            let argument = try #require(body.firstMatch(of: #/marker \|-> (\w+),/#))
+            #expect(body.contains("LET \(argument.1) == \(marker) IN"))
+            #expect(body.contains("site |-> \(site)"))
+        }
 
         var current = try Machine.makeMachine()
         // Each await sends one message and receives exactly one answer.

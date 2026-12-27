@@ -149,10 +149,13 @@ private struct MachineFunctions {
                       firstArgument: [String] = []) -> Int {
         guard let body = function.body else { return 0 }
         let tokens = body.tokens(viewMode: .sourceAccurate).map(\.text)
-        let prefix = (receiver.map { [$0, "."] } ?? []) + [callee, "("] + firstArgument
+        let name = (receiver.map { [$0, "."] } ?? []) + [callee]
+        let prefix = name + ["("] + firstArgument
+        let trailingClosure = name + ["{"]
         return tokens.indices.filter { index in
             if receiver == nil, index > 0, tokens[index - 1] == "." { return false }
-            return tokens[index...].starts(with: prefix)
+            let call = tokens[index...]
+            return call.starts(with: prefix) || (firstArgument.isEmpty && call.starts(with: trailingClosure))
         }.count
     }
 
