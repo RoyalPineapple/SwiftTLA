@@ -7,10 +7,6 @@ struct ExplorationControlModelTests {
     private typealias Control = SwiftTLAEngineModels.ExplorationControl
     private typealias Driver = ExplorationControlSelfCheck.Machine
 
-    private func controlIndex(in machine: Driver) throws -> Int {
-        try #require(machine.snapshot.members.firstIndex { $0.base is Control.Machine })
-    }
-
     @Test("Every reachable control state keeps the model's invariants", arguments: [1, 2, 3, 5])
     func everyReachableControlStateKeepsTheInvariants(budget: Int) throws {
         let machine = try Driver.makeMachine(configuration: .init(budget: budget))
@@ -22,9 +18,8 @@ struct ExplorationControlModelTests {
         }
         #expect(graph.temporalResults[.control(.terminates)]?.status == .satisfied)
         // Every way a run ends is reachable: the model is not vacuous.
-        let index = try controlIndex(in: machine)
         let states = try graph.transitions.keys.map { snapshot in
-            try snapshot.members[index].machine(as: Control.Machine.self).state
+            try #require(snapshot.owned?.value as? ExplorationControlSelfCheck).control
         }
         #expect(Set(states.map(\.outcome)) == Set(SwiftTLAEngineModels.ExplorationOutcome.allCases))
         #expect(states.contains { $0.violationHeld && $0.visiting } == (budget > 1))
@@ -53,10 +48,10 @@ struct ExplorationControlModelTests {
         state.head = 2
         state.failureRecorded = true
         // The driver has no legal observation at this corrupt source. The member's termination claim must catch it.
-        var driver = try Driver.makeMachine(configuration: .init(budget: configuration.budget))
-        let index = try controlIndex(in: driver)
         let stalled = Control.Machine._machineForRefinement(state, configuration: configuration)
-        driver.snapshot.members[index] = SystemMemberState(stalled)
+        let holder = try ExplorationControlSelfCheck(budget: configuration.budget, control: stalled._systemModel())
+        let driver = try Driver._ownedProjection(holder)
+        #expect(try driver._systemModelForStep().control.head == 2)
         let graph = try ReachabilityGraph(initialMachines: [driver], maximumStates: 8,
             checking: .init(properties: [.control(.terminates)], checkDeadlock: false))
         #expect(graph.temporalResults[.control(.terminates)]?.status == .violated)
