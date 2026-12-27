@@ -31,7 +31,7 @@ struct DeepSearchStackTests {
             let transitions = Dictionary(uniqueKeysWithValues: (1..<count).map { source in
                 (source, [GraphEdge(source: source, action: 1, target: source + 1)])
             })
-            let checker = LivenessChecker<Int, Int, Int>(states: Set(1...count), transitions: transitions,
+            let checker = TemporalGraphAdapter<Int, Int, Int>(states: Set(1...count), transitions: transitions,
                 fairness: [(1, false)], matches: { $0 == $1 }, actionOrder: { $0 < $1 }, stateOrder: { $0 < $1 })
             return try checker.hasFairBehavior(initialStates: [1])
         }
@@ -53,8 +53,7 @@ struct DeepSearchStackTests {
             let problem = FairCycleProblem(
                 edges: successors.map { $0.map { .init(target: $0, rank: 1, takes: []) } },
                 strong: [], enabled: successors.map { _ in [] }, required: [], root: 1)
-            let configuration = problem.configuration
-            let cycle = try await onWorkerStack { try FairCycleSearch.run(configuration).cycle }
+            let cycle = try await onWorkerStack { try generatedFairCycle(problem)?.nodes }
             #expect(cycle == [1] + (1...arm).map { 2 * $0 } + [meeting, 1])
         }
     }

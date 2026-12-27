@@ -16,7 +16,7 @@ struct LivenessConformanceTests {
             transitions[state] = [.init(source: state, action: 1,
                                         target: state == cycle.last! ? cycle.first! : state + 1)]
         }
-        let checker = LivenessChecker<Int, Int, Int>(
+        let checker = TemporalGraphAdapter<Int, Int, Int>(
             states: Set(0..<1003), transitions: transitions,
             fairness: [(scope: 1, isStrong: false)],
             matches: { action, scope in action == scope },

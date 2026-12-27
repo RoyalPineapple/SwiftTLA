@@ -697,7 +697,7 @@ extension SystemMachine: SystemMemberMachine {
 /// A report names flattened fields. The exported TLA+ instead declares one record per role
 /// and a function from copy IDs to records for a family.
 enum SystemProjection {
-    case flat, exported
+    case flat, exported, embedded
 
     func entry(_ role: String, value: TLAValue) throws -> TLAStateProjection.Entry {
         guard let token = TLAStateProjection.Token(validating: role) else {
@@ -717,12 +717,24 @@ extension StateMachine {
 }
 
 extension SystemMemberMachine {
-    /// An embedded state uses the gate's record names. The generated member knows the spelling of
-    /// its own control fields and locals. Keep a system's queues and their nested role paths intact.
+    /// Keep a system's queues and nested records. Only the embedded own part
+    /// uses the record spelling of a counter. Top-level projections keep the native layout.
     func exportedRecord() throws -> TLAValue {
-        if !(self is any ScheduledSystem), let member = try _systemModel() as? any _LinkedComposable {
-            return member._linkedFormal
+        if let system = self as? any ScheduledSystem, let state = snapshot as? SystemSnapshot {
+            return _LinkedFormal.record(try system.projection(of: state, layout: .embedded))
         }
-        return _LinkedFormal.record(try exportedProjection(of: snapshot))
+        let member = try _systemModel() as? any _LinkedComposable
+        return try embeddedFields(member?._linkedFormal)
+    }
+
+    func embeddedFields(_ linked: TLAValue? = nil) throws -> TLAValue {
+        let position = Self._embeddedPosition
+        let value = try linked ?? _LinkedFormal.record(formalProjection(of: snapshot),
+            position: position?.field, locals: Self._embeddedLocals)
+        guard let position, let label = position.constant else { return value }
+        guard case .record(let record) = value, record.value(named: position.field) == nil else {
+            throw SystemMachineError.memberMismatch
+        }
+        return .record(record.replacing(.string(label), for: position.field))
     }
 }

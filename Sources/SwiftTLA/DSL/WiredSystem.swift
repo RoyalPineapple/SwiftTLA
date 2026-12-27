@@ -54,7 +54,8 @@ package enum SystemFormalNames {
 
     /// A member's step or claim under the member's role: `phone_tapPair`.
     package static func stepName(role: String, label: String) -> String {
-        role + "_" + label
+        // The holder's own storage has no component in a formal operation or claim path.
+        role == "self" ? label : role + "_" + label
     }
 
     /// The step that delivers the front message of a queue: `deliver_chime_outputs`.

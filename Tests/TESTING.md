@@ -202,6 +202,11 @@ to find the broken result and refused message in the mutated services.
   - `OwnedFamilyPortTests` compares both bindings and all interleavings of direct and
     nested process families with pinned TLC. A control changes one label without removing
     an edge.
+  - `TemporalJudgeSelfCheckTests` compares six composed temporal searches with pinned TLC,
+    including a weak exit, a strong exit and an impossible fairness assumption.
+  - `ClaimOrderSelfCheckTests` checks two supplied judgments through the Checker.
+    It withholds a judgment on a terminal graph and an explicit confirmation
+    on parallel self-loops. Replay must preserve each slot and the first verdict's witness.
   - Wide arithmetic and process scheduling: `WideIntegerArithmeticTests` compares its graph with pinned TLC.
     Overflow itself is a Swift trap now and has no probe. `SystemSchedulingModelTests` checks the exported scheduling
     model with pinned TLC.

@@ -1213,6 +1213,8 @@ package struct OutcomeDispatch {
         public static var _inputNames: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.TLAValue.StringLiteralType] {
             ["Terminating": "Terminating", "finish": "finish", "visit": "visit"]
         }
+
+
         @_documentation(visibility: internal)
         public typealias _OwnedState = State
         @_documentation(visibility: internal)

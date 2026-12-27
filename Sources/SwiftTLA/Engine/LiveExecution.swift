@@ -1293,6 +1293,8 @@ package struct LiveExecution {
         public static var _inputNames: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.TLAValue.StringLiteralType] {
             ["begin": "begin", "commit": "commit", "fail": "fail", "finish": "finish"]
         }
+
+
         @_documentation(visibility: internal)
         public typealias _OwnedState = State
         @_documentation(visibility: internal)

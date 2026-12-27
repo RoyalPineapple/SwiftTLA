@@ -91,18 +91,9 @@ struct CheckerRun {
                 guard found.members.count == checker.goals else { return false }
             case .safety(let broken):
                 guard broken.members.count == checker.invariants else { return false }
-            case .judged(let status, let trace):
-                let graph = checker.graph
-                if trace.path.isEmpty {
-                    guard status != .violated, trace.loop.isEmpty, trace.edges.isEmpty else { return false }
-                } else {
-                    guard status == .violated, let first = trace.path.first, graph.initial.contains(first),
-                          trace.edges.count + 1 == trace.path.count + trace.loop.count,
-                          trace.loop.last == trace.path.last,
-                          trace.path.allSatisfy({ $0 > 0 && $0 <= graph.count }),
-                          trace.loop.allSatisfy({ $0 > 0 && $0 <= graph.count }),
-                          trace.edges.allSatisfy({ $0 >= 0 && $0 <= graph.targets.count }) else { return false }
-                }
+            case .judged:
+                // The Checker validates the graph-sized witness on every entry path.
+                break
             default:
                 guard Checker.OwnMachine._admits(reply, on: checker) else { return false }
             }

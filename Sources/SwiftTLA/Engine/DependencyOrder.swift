@@ -1716,6 +1716,11 @@ package struct DependencyOrder {
             [:]
         }
         @_documentation(visibility: internal)
+        public static var _embeddedPosition: (field: SwiftTLA.TLAValue.StringLiteralType, constant: SwiftTLA.TLAValue.StringLiteralType?)? {
+            ("position", nil)
+        }
+
+        @_documentation(visibility: internal)
         public typealias _OwnedState = State
         @_documentation(visibility: internal)
         public static func _ownedState(_ _model: SystemModel) -> State {
@@ -2328,7 +2333,7 @@ package struct DependencyOrder {
         #else
         let _build = "release"
         #endif
-        return ("5b5e20ad69b5d2a8bdb4cc285fe878a41561ab779479a1be68dc25c33f6784e5", _build, [])
+        return ("7986336b9cf7df322652a139099c62fdeaeaefd03a13994c46c0728bfaf7c990", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

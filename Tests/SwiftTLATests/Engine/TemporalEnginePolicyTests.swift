@@ -3,54 +3,22 @@
 import Testing
 
 struct TemporalEnginePolicyTests {
-    private typealias Policy = SwiftTLA.TemporalPolicy
+    private typealias Judge = SwiftTLAEngineModels.TemporalJudge
     private typealias Evidence = SwiftTLA.TemporalEvidence
 
-    @Test("The route and compound-child decisions agree with the temporal checking rules")
-    func routesAndReductions() {
-        for kind in Policy.Kind.allCases {
-            for safety in [false, true] {
-                for available in [false, true] {
-                    let expected: Policy.Plan = switch kind {
-                    case .conjunction: .conjunction
-                    case .always where safety: .safetyPrefix
-                    case _ where !available: .unavailable
-                    case .always: .fairTransition
-                    case .conditional: .conditional
-                    default: .lasso
-                    }
-                    #expect(Policy.route(kind, safetyPrefixes: safety, fairnessAvailable: available) == expected)
-                }
-            }
-        }
-        for conditional in [false, true] {
-            for previous in Policy.Status.allCases {
-                for child in Policy.Status.allCases {
-                    let expected: Policy.Selection
-                    if conditional {
-                        switch child {
-                        case .violated, .unavailable: expected = .stop
-                        case .satisfied: expected = .replace
-                        case .vacuous where previous == .none: expected = .replace
-                        default: expected = .keep
-                        }
-                    } else {
-                        switch child {
-                        case .violated: expected = .stop
-                        case .unavailable: expected = .replace
-                        case .vacuous where previous == .none: expected = .replace
-                        default: expected = .keep
-                        }
-                    }
-                    #expect(Policy.select(previous: previous, child: child, conditional: conditional) == expected)
-                }
-            }
-        }
-        #expect(Policy.lassoShape(.eventually) == .negativeThroughout)
-        #expect(Policy.lassoShape(.alwaysEventually) == .negativeCycle)
-        #expect(Policy.lassoShape(.eventuallyAlways) == .visitsNegative)
-        #expect(Policy.lassoShape(.leadsTo) == .afterTrigger)
-        #expect(Policy.lassoShape(.eventuallyIfEver) == .triggeredThroughout)
+    @Test("A nested safety failure still wins when the preceding liveness claim lacks fairness")
+    func preservesSafetyAfterMissingProof() throws {
+        let adapter = TemporalGraphAdapter<Int, Int, Int>(states: [1, 2],
+            transitions: [1: [.init(source: 1, action: 7, target: 2)]],
+            fairness: [], matches: { $0 == $1 }, actionOrder: { $0 < $1 }, stateOrder: { $0 < $1 })
+        let progress: TemporalCondition<@Sendable (Int, Int) throws -> Bool> = .eventually { _, _ in false }
+        let answer = try adapter.analyze(.all([progress, .all([.always { $0 == $1 }])]),
+            initialStates: [1], checkSafetyPrefixes: true, fairnessAvailable: false, renderScope: { String($0) })
+        #expect(answer.status == .violated)
+        #expect(answer.conjunct == 1)
+        #expect(answer.safetyPrefix?.states == [1, 2])
+        #expect(answer.safetyPrefix?.actions == [7])
+        #expect(answer.witness == nil)
     }
 
     @Test("Graph diagnostics and missing temporal proof preserve evidence precedence")
@@ -59,13 +27,13 @@ struct TemporalEnginePolicyTests {
             for initials in [false, true] {
                 for topology in [false, true] {
                     for actions in [false, true] {
-                        let expected: Policy.GraphFailure
+                        let expected: SwiftTLA.TemporalGraphFailure
                         if !complete { expected = .incomplete }
                         else if !initials { expected = .initials }
                         else if !topology { expected = .topology }
                         else if !actions { expected = .actions }
                         else { expected = .none }
-                        #expect(Policy.graphFailure(complete: complete, initials: initials, topology: topology, actions: actions) == expected)
+                        #expect(SwiftTLA.TemporalOrder.graphFailure(complete: complete, initials: initials, topology: topology, actions: actions) == expected)
                     }
                 }
             }
@@ -100,24 +68,37 @@ struct TemporalEnginePolicyTests {
         }
     }
 
-    @Test("The model checks each kind's decisions against independent claims and rejects a corrupted result")
-    func checksPolicyClaims() throws {
-        for kind in Policy.Kind.allCases {
-            let config = Policy.Configuration(kind: kind, safetyPrefixes: false, fairnessAvailable: false,
-                complete: true, initialsValid: false, topologyValid: false, actionsValid: false,
-                previous: .vacuous, child: .unavailable, hasBehavior: false, hasWitness: true,
-                rootsExist: true, fairnessEmpty: false)
-            let report = try CheckRequest<Policy.Machine>("policy", configuration: config,
-                checking: Set(Policy.Machine.Property.allCases)).checkReport(maximumStates: 10)
-            guard case .exhausted(let reached) = report.outcome else { Issue.record("\(report)"); continue }
-            #expect(reached.temporalResults[.terminates]?.status == .satisfied)
-            var machine = try Policy.Machine.makeMachine(configuration: config)
-            try machine.step(.decide)
-            var broken = machine.state
-            broken.result = .satisfied
-            let corrupted = Policy.Machine._machineForRefinement(broken, configuration: config)
-            #expect(try corrupted.violatedInvariants(checking: [.concreteWitnessIsDecisive], atLevel: 1) == [.concreteWitnessIsDecisive])
+    @Test("The returning judge rejects a false pass, an empty violation and a malformed lasso")
+    func rejectsFalseVerdicts() throws {
+        let walk = SwiftTLAEngineModels.Trace(path: [1], loop: [1], edges: [0])
+        let empty = SwiftTLAEngineModels.Trace(path: [], loop: [], edges: [])
+        let truncated = SwiftTLAEngineModels.Trace(path: [1], loop: [1], edges: [])
+        let initial = try Judge.OwnMachine.makeMachine()._systemModel()
+        func valid(_ status: SwiftTLAEngineModels.TemporalStatus, _ trace: SwiftTLAEngineModels.Trace) -> Bool {
+            let result = SwiftTLAEngineModels.TemporalResult(status: status, trace: trace,
+                conjunct: 0, fair: [], rejected: [], reportsFairness: true)
+            // The evidence invariant is guarded by the returning phase.
+            let judge = Judge(paths: initial.paths, loops: initial.loops, lassos: initial.lassos,
+                phase: .returning, asking: initial.asking, cycleRegion: initial.cycleRegion,
+                input: initial.input, formula: initial.formula, safety: initial.safety, available: initial.available,
+                stack: initial.stack, cursor: initial.cursor, skipping: initial.skipping, returning: initial.returning,
+                current: initial.current, roots: initial.roots, reachable: initial.reachable, node: initial.node,
+                negative: initial.negative, triggers: initial.triggers, inhabited: initial.inhabited,
+                fair: initial.fair, rejected: initial.rejected, offsets: initial.offsets, targets: initial.targets,
+                takes: initial.takes, source: initial.source, edge: initial.edge, start: initial.start,
+                suffix: initial.suffix, best: initial.best, result: result)
+            return judge.verdictHasEvidence
         }
+        #expect(valid(.violated, walk))
+        #expect(valid(.satisfied, empty))
+        #expect(!valid(.satisfied, walk))
+        #expect(!valid(.vacuous, walk))
+        #expect(!valid(.violated, empty))
+        #expect(!valid(.violated, truncated))
+    }
+
+    @Test("The retained-graph model checks its claims and rejects a corrupted result")
+    func checksPolicyClaims() throws {
         let config = Evidence.Configuration(traversal: false, viewOmitted: true, fingerprintOmitted: true,
             hasBoundary: false, boundaryLength: 0, hasRetainedSafety: false, retainedLength: 0,
             satisfiedOrVacuous: true, requiresIdentity: true, identityAvailable: false)
@@ -133,16 +114,13 @@ struct TemporalEnginePolicyTests {
         #expect(try corrupted.violatedInvariants(checking: [.omittedSnapshotsWithholdProof], atLevel: 1) == [.omittedSnapshotsWithholdProof])
     }
 
-    @Test("TLC agrees with the temporal policy and retained-graph evidence machines", .enabled(if: pinnedTLCIsInstalled))
+    @Test("TLC agrees with the temporal judge and retained-graph evidence machine", .enabled(if: pinnedTLCIsInstalled))
     func checksPoliciesWithTLC() throws {
-        typealias FormalPolicy = SwiftTLAEngineModels.TemporalPolicy
         typealias FormalEvidence = SwiftTLAEngineModels.TemporalEvidence
-        let policy = CheckRequest<FormalPolicy.Machine>("temporalPolicy", configuration: .init(
-            kind: .leadsTo, safetyPrefixes: false, fairnessAvailable: true, complete: true,
-            initialsValid: true, topologyValid: true, actionsValid: true, previous: .vacuous, child: .unavailable,
-            hasBehavior: true, hasWitness: false, rootsExist: true, fairnessEmpty: false),
-            checking: Set(FormalPolicy.Machine.Property.allCases), deadlock: nil)
-        try compareEngineWithTLC(policy, declaration: "TemporalPolicy", id: "temporal-policy")
+        // An always-enabled weak promise forces the goal. The terminal state may stutter.
+        try compareTemporalJudgeWithTLC(id: "temporal-policy", configuration: .init(
+            offsets: [0, 1, 1], targets: [2], labels: [1], strong: [false], takes: [true], enabled: [true, false],
+            target: 2, expected: 1, expectedLoop: [], expectedEdges: []))
         let evidence = CheckRequest<FormalEvidence.Machine>("temporalEvidence", configuration: .init(traversal: false,
             viewOmitted: true, fingerprintOmitted: false, hasBoundary: true, boundaryLength: 3, hasRetainedSafety: true,
             retainedLength: 2, satisfiedOrVacuous: false, requiresIdentity: true, identityAvailable: true),

@@ -35,6 +35,14 @@ private struct ComponentProblem: CustomStringConvertible {
     }
 }
 
+/// The two retry controls exercise different parts of the same production invariant.
+extension SwiftTLAEngineModels.FairLoopSearch {
+    func withRetry(_ part: Set<Int>, of group: Set<Int>) -> Self {
+        Self(splitter: splitter, judge: judge, searching: searching, graph: graph, fairness: fairness,
+             meeting: meeting, waiting: waiting, retry: part, fair: fair, rejected: [group])
+    }
+}
+
 private enum Decision: Equatable {
     case fair, unfair
     case reducible(Set<Int>)
@@ -117,15 +125,18 @@ struct GroupJudgeModelTests {
     }
 
     @Test("Fairness rejects a missing weak move and a retry that keeps the whole group")
-    func rejectsCorruptedVerdict() {
+    func rejectsCorruptedVerdict() throws {
         typealias Search = SwiftTLAEngineModels.FairLoopSearch
         let graph = SwiftTLAEngineModels.StateGraph(count: 1, offsets: [0, 1], targets: [1], initial: [])
         let promises = SwiftTLAEngineModels.Fairness(strong: [true, false], takes: [false, false], enabled: [false, true])
-        let forged = Search(_swiftTLALoading: .init(graph: graph, fairness: promises, fair: [[1]]))
+        let initial = try Search.OwnMachine.makeMachine()._systemModel()
+        let forged = Search(splitter: initial.splitter, judge: initial.judge, searching: initial.searching,
+            graph: graph, fairness: promises, meeting: initial.meeting, waiting: initial.waiting,
+            retry: initial.retry, fair: [[1]], rejected: initial.rejected)
         #expect(!forged.fairGroupsAreFair)
         #expect(forged.keeps(1, in: [1]))
         #expect(!forged.keeps(2, in: [1]))
-        let wrongPart = Search(_swiftTLALoading: .init(retry: [3], rejected: [[1, 2]]))
+        let wrongPart = initial.withRetry([3], of: [1, 2])
         #expect(!wrongPart.retriesShrink)
     }
 

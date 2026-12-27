@@ -104,7 +104,7 @@ struct AbstractGraphCorpusCheckingTests {
         let snapshots = replay.machines.map(\.snapshot)
         // This graph contains only the replayed behavior. We use its violating lasso,
         // whose loop has the complete real successor list, without claiming exhaustive exploration.
-        let checker = LivenessChecker<Int, Machine.Action, String>(
+        let checker = TemporalGraphAdapter<Int, Machine.Action, String>(
             states: Set(snapshots.indices), transitions: transitions, fairness: [(next.name, next.isStrong)],
             matches: { action, _ in next.matches(action) },
             actionOrder: { $0.rawValue < $1.rawValue }, stateOrder: { $0 < $1 })

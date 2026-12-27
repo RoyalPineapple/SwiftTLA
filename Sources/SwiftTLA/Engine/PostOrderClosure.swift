@@ -1775,6 +1775,11 @@ package struct PostOrderClosure {
             [:]
         }
         @_documentation(visibility: internal)
+        public static var _embeddedPosition: (field: SwiftTLA.TLAValue.StringLiteralType, constant: SwiftTLA.TLAValue.StringLiteralType?)? {
+            ("position", nil)
+        }
+
+        @_documentation(visibility: internal)
         public typealias _OwnedState = State
         @_documentation(visibility: internal)
         public static func _ownedState(_ _model: SystemModel) -> State {
@@ -2355,7 +2360,7 @@ package struct PostOrderClosure {
         #else
         let _build = "release"
         #endif
-        return ("0d2ebb90cc1141bb418345efe20f625d396b8b66477dcb7e4033ceaa8145f034", _build, [])
+        return ("a12028ae2a7bab8853052890c05afde82333cc5c4c03a8403bbad24cf17c5c58", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

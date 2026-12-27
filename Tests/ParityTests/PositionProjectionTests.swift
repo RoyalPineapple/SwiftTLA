@@ -216,6 +216,14 @@ extension PositionProjectionTests {
         var inverse = native
         try projection.restore(in: &inverse)
         #expect(inverse == checked)
+        // A holder sees the same checked value through its reader's embedded record.
+        let fields = try TLAStateProjection(validating: native.map {
+            .init(token: .init(validating: $0.key)!, value: $0.value)
+        })
+        let declaration = try #require(projection.processes.first)
+        let locals = Dictionary(uniqueKeysWithValues: declaration.slots.values.map { ($0.native, $0.missing != nil) })
+        let embedded = _LinkedFormal.record(fields, position: declaration.exported, locals: locals)
+        #expect(embedded == .record(TLARecord(checked.map { .init($0.key, $0.value) })))
         let trace = try projection.traceBindings(["position": ["write", "sample"], "copy": [1, "None"] as [Any]], at: 1)
         #expect(trace["process_copy"] as? [[Int]] == [[1], []])
 

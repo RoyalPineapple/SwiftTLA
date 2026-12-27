@@ -1069,11 +1069,7 @@ extension SwiftBackend {
             let field = formal.fields[process.position.index].name
             position = ", position: " + String(reflecting: field.tla ?? field.unescapedSwift)
         }
-        // The values its process keeps are the export's variables of the same names; one that may be missing is `None`.
-        let locals = (formal?.processes.first?.plan?.locals ?? []).map { local in
-            "\(String(reflecting: local.storageName)): \(local.storedAsArray || formal?.fields[local.field.index].type.isOptional == true)"
-        }
-        let kept = locals.isEmpty ? "" : ", locals: [\(locals.joined(separator: ", "))]"
+        let kept = formal?.processes.first?.plan?.locals.isEmpty == false ? ", locals: OwnMachine._embeddedLocals" : ""
         let members = system.members.filter { !$0.isLinked }.map { member in
             "SwiftTLA._LinkedFormal.owned(self.`\(member.handle)`, role: \(String(reflecting: member.handle)), in: &_formal)"
         }

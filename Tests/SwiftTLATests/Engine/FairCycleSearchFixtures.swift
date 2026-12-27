@@ -1,4 +1,6 @@
 @testable import SwiftTLA
+@testable import struct SwiftTLAEngineModels.FairCycleSearchSelfCheck
+import Testing
 
 /// One input of the fair cycle search, in the terms the liveness checker has: nodes numbered from one in state order,
 /// each with its edges, and fairness conditions numbered from one.
@@ -23,13 +25,11 @@ struct FairCycleProblem: CustomStringConvertible {
             + "required \(required.sorted()) root \(root)"
     }
 
-    var configuration: FairCycleSearch.Configuration {
-        let conditions = strong.count
+    var configuration: FairCycleSearchSelfCheck.Configuration {
         let flat = edges.joined()
         return .init(
-            nodeCount: edges.count,
             offsets: edges.reduce(into: [0]) { $0.append($0[$0.count - 1] + $1.count) },
-            targets: flat.map(\.target), ranks: flat.map(\.rank), conditionCount: conditions, strong: strong,
+            targets: flat.map(\.target), ranks: flat.map(\.rank), strong: strong,
             takes: Array(flat.map(\.takes).joined()), enabled: Array(enabled.joined()),
             required: (1...edges.count).map { required.contains($0) }, root: root)
     }
@@ -91,10 +91,59 @@ func enumeratedFairCycle(_ problem: FairCycleProblem, limit: Int) -> FoundFairCy
     return nil
 }
 
-/// What a run of the generated machine found.
+/// The finite holder supplies the question and observes the answer from the actual output handler.
 func generatedFairCycle(_ problem: FairCycleProblem) throws -> FoundFairCycle? {
     let configuration = problem.configuration
-    let state = try FairCycleSearch.run(configuration)
-    guard state.found else { return nil }
-    return FoundFairCycle(nodes: state.cycle, ranks: state.cycleEdges.map { configuration.ranks[$0 - 1] })
+    var machine = try FairCycleSearchSelfCheck.Machine.makeMachine(configuration: configuration)
+    _ = try machine.sendTakingOnlyOutcome(.begin)
+    let result = try machine._liveState
+    try #require(result.answers == 1)
+    guard result.found else {
+        try #require(result.cycle.isEmpty && result.cycleEdges.isEmpty)
+        return nil
+    }
+    return FoundFairCycle(nodes: result.cycle, ranks: result.cycleEdges.map { configuration.ranks[$0 - 1] })
+}
+
+extension FairCycleSearchSelfCheck.Configuration {
+    var question: FairCycleSearch.Machine.Action {
+        .find(graph: .init(count: offsets.count - 1, offsets: offsets, targets: targets, initial: []),
+              ranks: ranks, fairness: .init(strong: strong, takes: takes, enabled: enabled),
+              required: .init(members: required), root: root)
+    }
+
+    /// A step limit no run reaches. There are at most `nodeCount * 2 * 3^conditionCount` configurations. Each is taken
+    /// once, each edge of its node takes one step and leaving its node one; writing the cycle takes one step for each
+    /// configuration on it. The count saturates at `Int.max` instead of overflowing.
+    var stepBound: Int {
+        func times(_ lhs: Int, _ rhs: Int) -> Int {
+            let (product, overflow) = lhs.multipliedReportingOverflow(by: rhs)
+            return overflow ? Int.max : product
+        }
+        let configurations = strong.indices.reduce(times(offsets.count - 1, 2)) { count, _ in times(count, 3) }
+        let steps = times(configurations, 2 * targets.count + 4)
+        return steps > Int.max - 8 ? Int.max : steps + 8
+    }
+}
+
+/// The unbounded question is sent by a holder in production. Run the member directly here to corrupt its state
+/// for the invariant audits and to check independent requests against the same waiting instance.
+@discardableResult
+func askForCycle(_ configuration: FairCycleSearchSelfCheck.Configuration,
+                 on machine: inout FairCycleSearch.Machine) throws -> FairCycleSearch.Output {
+    var committed = 0
+    var replies: [FairCycleSearch.Output] = []
+    try MachineRun.run(&machine, input: configuration.question, committed: &committed, guarded: false) { outputs, _ in
+        replies.append(contentsOf: outputs)
+    }
+    try #require(committed <= configuration.stepBound)
+    try #require(!machine.state.searching)
+    try #require(replies.count == 1)
+    return replies[0]
+}
+
+func completedSearch(_ configuration: FairCycleSearchSelfCheck.Configuration) throws -> FairCycleSearch.Machine {
+    var machine = try FairCycleSearch.Machine.makeMachine()
+    try askForCycle(configuration, on: &machine)
+    return machine
 }

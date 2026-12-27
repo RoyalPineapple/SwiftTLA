@@ -21,8 +21,6 @@ struct EngineModelsRunTests {
         "Scheduler": "the composed runtime's turn order; the Driver runs it (runtime design, after generics land)",
         "SystemScheduling": "helpers only; becomes the runtime's scheduler (map step 3)",
         "TemporalEvidence": "helpers only; becomes plain functions in the checker model",
-        "WitnessSelection": "helpers only; becomes plain functions in the checker model",
-        "TemporalPolicy": "helpers only; becomes plain functions in the checker model",
         "CandidateIndex": "helpers only; becomes part of the seen table",
         "PublicActionVerdict": "helpers only; PublicActionExpectation reads its decision",
     ]

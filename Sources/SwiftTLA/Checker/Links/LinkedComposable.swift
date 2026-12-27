@@ -828,7 +828,17 @@ public enum _LinkedFormal {
             if let optional = locals[name] {
                 // The machine keeps a value the process may not have yet as a sequence of at most one; the export
                 // writes it as the value or `None`.
-                let value = !optional ? entry.value : entry.value.tupleElements.flatMap { $0.first } ?? .constant("None")
+                func saved(_ slot: TLAValue) -> TLAValue {
+                    slot.tupleElements?.first ?? .constant("None")
+                }
+                let value: TLAValue
+                if !optional {
+                    value = entry.value
+                } else if case .function(let slots) = entry.value {
+                    value = .function(slots.mapValues(saved))
+                } else {
+                    value = saved(entry.value)
+                }
                 return TLARecord.Field(String(name.dropFirst("process_".count)), value)
             }
             return TLARecord.Field(name == machinePosition ? position ?? name : name, entry.value)

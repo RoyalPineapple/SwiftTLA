@@ -42,6 +42,12 @@ public protocol SystemMemberMachine: StateMachine {
     static var _compiledSwiftDigest: String? { get }
     @_documentation(visibility: internal)
     static var _inputNames: [String: String] { get }
+    /// A single process in an embedded record. Only a proved endless single-site loop has a constant counter.
+    @_documentation(visibility: internal)
+    static var _embeddedPosition: (field: String, constant: String?)? { get }
+    /// The saved fields by storage name. True if the member keeps a sequence of zero or one values.
+    @_documentation(visibility: internal)
+    static var _embeddedLocals: [String: Bool] { get }
     @_documentation(visibility: internal)
     func _reductionConfiguration() throws -> TLAStateProjection?
     @_documentation(visibility: internal)
@@ -146,6 +152,8 @@ extension SystemMemberMachine {
         throw SystemMachineError.memberMismatch
     }
     public static var _inputNames: [String: String] { [:] }
+    public static var _embeddedPosition: (field: String, constant: String?)? { nil }
+    public static var _embeddedLocals: [String: Bool] { [:] }
     public static var _compiledSwiftDigest: String? { ReductionIdentity.digest(SystemModel.self) }
     public func _reductionConfiguration() throws -> TLAStateProjection? { nil }
     public func _restoringReductionState(_ state: TLAStateProjection) throws -> Self? { nil }
@@ -1183,7 +1191,7 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         valueSymmetry = { _ in .unknown }
         projection = { state, layout in
             let copies = try state.copies(as: Machine.self)
-            if layout == .exported {
+            if layout != .flat {
                 var values: [TLAValue: TLAValue] = [:]
                 for copy in copies {
                     let key = MemberID<Machine.SystemModel>(number: copy.number).tlaValue
@@ -1409,8 +1417,12 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         }
         projection = { state, layout in
             let machine = try state.machine(as: Machine.self)
-            if layout == .exported {
-                if role == "self" { return try machine.exportedProjection(of: machine.snapshot).entries }
+            if layout != .flat {
+                if role == "self" {
+                    if layout == .exported { return try machine.exportedProjection(of: machine.snapshot).entries }
+                    guard case .record(let own) = try machine.embeddedFields() else { throw SystemMachineError.memberMismatch }
+                    return try own.fields.map { try layout.entry($0.name, value: $0.value) }
+                }
                 return [try layout.entry(role, value: machine.exportedRecord())]
             }
             return try machine.formalProjection(of: machine.snapshot).entries.map { entry in

@@ -8,14 +8,14 @@ import Synchronization
 import Testing
 
 @Suite(.serialized)
-struct LivenessCheckerTests {
+struct TemporalGraphAdapterTests {
   @Test("projected and supplied fairness enabledness survives conditional properties", arguments: [false, true])
   func projectedEnabledness(_ strong: Bool) throws {
     let transitions: [Int: [GraphEdge<Int, Int>]] = [
       0: [.init(source: 0, action: 1, target: 1)],
       1: [.init(source: 1, action: 1, target: 0)]
     ]
-    let checker = LivenessChecker<Int, Int, Int>(states: [0, 1], transitions: transitions,
+    let checker = TemporalGraphAdapter<Int, Int, Int>(states: [0, 1], transitions: transitions,
       fairness: [(scope: 1, isStrong: strong)], matches: { $0 == $1 },
       changes: { before, after, _ in before / 2 != after / 2 },
       actionOrder: { $0 < $1 }, stateOrder: { $0 < $1 })
@@ -28,11 +28,11 @@ struct LivenessCheckerTests {
       #expect(witness.cycle == [0, 0])
       #expect(witness.cycleActions == [nil])
     }
-    let wholeState = LivenessChecker<Int, Int, Int>(states: [0, 1], transitions: transitions,
+    let wholeState = TemporalGraphAdapter<Int, Int, Int>(states: [0, 1], transitions: transitions,
       fairness: [(scope: 1, isStrong: strong)], matches: { $0 == $1 },
       actionOrder: { $0 < $1 }, stateOrder: { $0 < $1 })
     #expect(try wholeState.analyze(eventually, initialStates: [0], renderScope: { _ in "whole" }).status == .satisfied)
-    let supplied = LivenessChecker<Int, Int, Int>(states: [0], transitions: [0: []],
+    let supplied = TemporalGraphAdapter<Int, Int, Int>(states: [0], transitions: [0: []],
       fairness: [(scope: 1, isStrong: strong)], matches: { $0 == $1 },
       actionOrder: { $0 < $1 }, stateOrder: { $0 < $1 }, enabledness: [1: [0: true]])
     for property in [eventually, .conditional({ _, _ in true }, then: eventually, else: .always { _, _ in true })] {
@@ -44,7 +44,7 @@ struct LivenessCheckerTests {
 
   @Test("projection-stuttering edges cannot discharge an enabled fairness obligation", arguments: [false, true])
   func projectedProgress(_ strong: Bool) throws {
-    let checker = LivenessChecker<Int, Int, Int>(states: [0, 1, 2], transitions: [
+    let checker = TemporalGraphAdapter<Int, Int, Int>(states: [0, 1, 2], transitions: [
       0: [.init(source: 0, action: 1, target: 1), .init(source: 0, action: 1, target: 2)],
       1: [.init(source: 1, action: 1, target: 0), .init(source: 1, action: 1, target: 2)],
       2: []
@@ -66,7 +66,7 @@ struct LivenessCheckerTests {
     let transitions = Dictionary(uniqueKeysWithValues: (0...count).map { state in
       (state, [GraphEdge(source: state, action: 0, target: state == count ? 1 : state + 1)])
     })
-    let checker = LivenessChecker<Int, Int, Int>(states: states, transitions: transitions,
+    let checker = TemporalGraphAdapter<Int, Int, Int>(states: states, transitions: transitions,
       fairness: [], matches: { $0 == $1 }, actionOrder: { $0 < $1 }, stateOrder: { $0 < $1 })
     let result = try checker.analyze(.always { _, _ in true }, initialStates: [0], renderScope: { _ in "step" })
     #expect(result.status == .satisfied)
@@ -76,7 +76,7 @@ struct LivenessCheckerTests {
 
   @Test("impossible counterexamples retain only relevant fairness diagnostics")
   func skipsImpossibleCounterexampleSearch() throws {
-    let checker = LivenessChecker<Int, Int, Int>(states: [0, 1], transitions: [
+    let checker = TemporalGraphAdapter<Int, Int, Int>(states: [0, 1], transitions: [
       0: [.init(source: 0, action: 1, target: 1)],
       1: [.init(source: 1, action: 1, target: 0)]
     ], fairness: [(scope: 1, isStrong: false)], matches: { $0 == $1 },
@@ -107,7 +107,7 @@ struct LivenessCheckerTests {
       #endif
     }
     let counter = Counter()
-    let checker = LivenessChecker<String, Int, Int>(states: [first, second], transitions: [
+    let checker = TemporalGraphAdapter<String, Int, Int>(states: [first, second], transitions: [
       first: [GraphEdge(source: first, action: 1, target: second)],
       second: [GraphEdge(source: second, action: 1, target: first)]
     ], fairness: [(scope: 1, isStrong: false)], matches: { action, scope in
@@ -125,7 +125,7 @@ struct LivenessCheckerTests {
 
   @Test("refinement cycle filtering preserves concrete fairness and unrestricted prefixes", arguments: [false, true])
   func refinementFairnessCycle(_ strongConcreteFairness: Bool) throws {
-    let checker = LivenessChecker<String, String, String>(states: ["start", "on", "off", "exit"], transitions: [
+    let checker = TemporalGraphAdapter<String, String, String>(states: ["start", "on", "off", "exit"], transitions: [
       "start": [.init(source: "start", action: "enter", target: "on")],
       "on": [.init(source: "on", action: "leave", target: "exit"),
              .init(source: "on", action: "toggle", target: "off")],
@@ -153,7 +153,7 @@ struct LivenessCheckerTests {
     let transitions = Dictionary(uniqueKeysWithValues: states.map { state in
       (state, [GraphEdge(source: state, action: 0, target: state == 12 ? 1 : state + 1)])
     })
-    let checker = LivenessChecker<Int, Int, Int>(states: states, transitions: transitions,
+    let checker = TemporalGraphAdapter<Int, Int, Int>(states: states, transitions: transitions,
       fairness: [(scope: 0, isStrong: false)], matches: { $0 == $1 },
       actionOrder: { $0 < $1 }, stateOrder: { $0 < $1 })
     #expect(try checker.analyze(.eventually { state, _ in state == 12 },
@@ -170,7 +170,7 @@ struct LivenessCheckerTests {
       2: []
     ]
     func analyze(strong: Bool) throws -> TemporalAnalysis<Int, String?> {
-      let checker = LivenessChecker<Int, String, String>(states: [0, 1, 2], transitions: transitions,
+      let checker = TemporalGraphAdapter<Int, String, String>(states: [0, 1, 2], transitions: transitions,
         fairness: [(scope: "A", isStrong: strong)], matches: { $0 == $1 },
         actionOrder: { $0 < $1 }, stateOrder: { $0 < $1 })
       return try checker.analyze(.alwaysEventually { state, _ in state == 3 },

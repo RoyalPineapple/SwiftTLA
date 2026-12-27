@@ -1,11 +1,76 @@
 @testable import SwiftTLA
 import Testing
 
+struct FamilyCounterProjectionTests {
+    @Test func anOwnedFamilyUsesTheCheckedLoopFieldAndPreservesBothCounters() throws {
+        func reader(_ machine: FamilyCounterHolder.Machine) throws -> TLARecord {
+            guard case .record(let state) = try machine.exportedRecord(),
+                  case .record(let nested)? = state.value(named: "reader") else {
+                throw SystemMachineError.memberMismatch
+            }
+            #expect(nested.value(named: "pc") == nil)
+            #expect(nested.value(named: "process_round") == nil)
+            #expect(nested.value(named: "position") == .function([.int(0): .string("add"), .int(1): .string("add")]))
+            return nested
+        }
+        let start = try FamilyCounterHolder.Machine.makeMachine()
+        let initial = try reader(start)
+        #expect(initial.value(named: "round") == .function([.int(0): .int(1), .int(1): .int(1)]))
+        let moves = try start.successors()
+        for id in 0...1 {
+            let key = TLAValue.int(id)
+            let other = TLAValue.int(1 - id)
+            let totals = TLAValue.function([key: .int(1), other: .int(0)])
+            let moved = try #require(try moves.first { try reader($0.machine).value(named: "totals") == totals })
+            let actual = try reader(moved.machine)
+            #expect(actual.value(named: "round") == .function([key: .int(2), other: .int(1)]))
+        }
+    }
+}
+
 struct OwnedFrameTests {
     @Test func procedureActionsUseTheCompiledCaseAndKeepTheExportedLabel() {
         let turns = OwnedFrameReader()._turnList
         #expect(turns.compactMap { OwnedFrameReader._ownedAction($0) } == [.sample, .procedure_replace_write, .record])
         #expect(turns.map { OwnedFrameReader._linkedName($0) } == ["sample", "write", "record"])
+    }
+
+    @Test func embeddedOwnFieldsUseTheExportedNamesAndSavedValue() throws {
+        var machine = try EmbeddedFrameHolder.Machine.makeMachine()
+        func check(_ state: EmbeddedFrameHolder.Machine, position: String, saved: TLAValue) throws {
+            guard case .record(let root) = try state.exportedRecord(),
+                  case .record(let reader)? = root.value(named: "reader"),
+                  case .record(let marker)? = reader.value(named: "marker") else {
+                Issue.record("Missing reader or marker")
+                return
+            }
+            #expect(reader.value(named: "pc") == nil)
+            #expect(reader.value(named: "process_saved") == nil)
+            #expect(reader.value(named: "position") == .string(position))
+            #expect(reader.value(named: "saved") == saved)
+            #expect(marker.value(named: "marked") == .bool(false))
+        }
+        try check(machine, position: "sample", saved: .constant("None"))
+        // Acknowledge is a declared input. The reader's two enabled process steps each hold it back.
+        #expect(try machine.actionCandidates().contains(.acknowledge))
+        #expect(try !machine.isEnabled(.acknowledge))
+        let moves = try machine.successors()
+        try #require(moves.count == 1)
+        machine = moves[0].machine
+        try check(machine, position: "record", saved: .int(2))
+
+        #expect(try !machine.isEnabled(.acknowledge))
+        let records = try machine.successors()
+        try #require(records.count == 1)
+        machine = records[0].machine
+        let finished = try machine._systemModel()
+        #expect(finished.reader.observed == 2)
+        #expect(!finished.accepted)
+        let inputs = try machine.successors()
+        try #require(inputs.map(\.action) == [.acknowledge])
+        let acknowledged = try inputs[0].machine._systemModel()
+        #expect(acknowledged.accepted)
+        #expect(acknowledged.reader.observed == 2)
     }
 
     @Test func aProcedureKeepsItsArgumentAcrossAnOwnedTurn() throws {

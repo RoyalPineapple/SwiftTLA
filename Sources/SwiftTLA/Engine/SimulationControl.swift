@@ -2700,6 +2700,8 @@ struct SimulationControl {
         public static var _inputNames: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.TLAValue.StringLiteralType] {
             ["admitInitial": "admitInitial", "continueRun": "continueRun", "deadEnd": "deadEnd", "deadlock": "deadlock", "finishAdmission": "finishAdmission", "finishFailure": "finishFailure", "finishInconclusive": "finishInconclusive", "initialFailure": "initialFailure", "initialViolation": "initialViolation", "inspectAction": "inspectAction", "noInitialStates": "noInitialStates", "reachMaximumDepth": "reachMaximumDepth", "reportFailure": "reportFailure", "returnResult": "returnResult", "startTrace": "startTrace", "step": "step", "successorViolation": "successorViolation", "temporalViolation": "temporalViolation", "walkFailure": "walkFailure"]
         }
+
+
         @_documentation(visibility: internal)
         public typealias _OwnedState = State
         @_documentation(visibility: internal)

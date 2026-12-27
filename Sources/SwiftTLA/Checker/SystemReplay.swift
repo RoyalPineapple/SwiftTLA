@@ -101,7 +101,7 @@ package struct SystemReplay<Spec: SystemSpecification>: Sendable {
             guard let next = index + 1 < count ? index + 1 : cycleStart else { break }
             edges[index] = [.init(source: index, action: index, target: next)]
         }
-        let checker = LivenessChecker<Int, Int, Int>(states: Set(0..<count), transitions: edges,
+        let checker = TemporalGraphAdapter<Int, Int, Int>(states: Set(0..<count), transitions: edges,
             fairness: [(scope: 0, isStrong: false)], matches: { _, _ in true }, changes: { _, _, _ in true },
             actionOrder: { $0 < $1 }, stateOrder: { $0 < $1 })
         let indexed = formula.map { predicate -> @Sendable (Int, Int) throws -> Bool in

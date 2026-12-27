@@ -792,7 +792,7 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
     public private(set) var refinementFailures: [Machine.Property: RefinementFailure<Machine.Snapshot, Machine.Action>] = [:]
     private var refinementUnavailableReasons: [Machine.Property: NativeRefinementUnavailableReason] = [:]
     public private(set) var temporalResults: [Machine.Property: TemporalAnalysis<Machine.Snapshot, Machine.Action?>] = [:]
-    private var checker: LivenessChecker<Int, Machine.Action, Int>?
+    private var checker: TemporalGraphAdapter<Int, Machine.Action, Int>?
     package let selectedFairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>]
     /// Selected fairness scope, then state number.
     private let fairnessEnabledness: [[Bool]]?
@@ -1096,7 +1096,7 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
                 safetyPrefix: .init(states: trace.steps.map(\.state), actions: trace.steps.dropFirst().map(\.action),
                     isOutsideRetainedGraph: true))
         }
-        var temporalChecker: LivenessChecker<Int, Machine.Action, Int>?
+        var temporalChecker: TemporalGraphAdapter<Int, Machine.Action, Int>?
         let traversalDependent = checkingContextAccess?.mayDependOnTraversal == true
         for (property, condition) in properties {
             let boundary = temporalResults[property]?.safetyPrefix
@@ -1110,7 +1110,7 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
             case .safetyOnly: selected = .all(condition.safetyPredicates.map { .always($0) })
             case .evaluate: selected = condition
             }
-            let checker: LivenessChecker<Int, Machine.Action, Int>
+            let checker: TemporalGraphAdapter<Int, Machine.Action, Int>
             if let temporalChecker {
                 checker = temporalChecker
             } else {
@@ -1186,7 +1186,7 @@ extension ReachabilityGraph {
         try machine.formalCall(for: action)
     }
 
-    package mutating func temporalChecker() throws -> LivenessChecker<Int, Machine.Action, Int> {
+    package mutating func temporalChecker() throws -> TemporalGraphAdapter<Int, Machine.Action, Int> {
         if let fairnessFailure { throw fairnessFailure }
         if let checker { return checker }
         let checker = try livenessChecker(fairness: selectedFairness, enabledness: fairnessEnabledness)
@@ -1196,7 +1196,7 @@ extension ReachabilityGraph {
 
     private func livenessChecker(
         fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>],
-        enabledness: [[Bool]]?) throws -> LivenessChecker<Int, Machine.Action, Int> {
+        enabledness: [[Bool]]?) throws -> TemporalGraphAdapter<Int, Machine.Action, Int> {
         let snapshots = snapshots
         let (offsets, targets, actions) = (witnessEdges.offsets, witnessEdges.targets, witnessEdges.actions)
         let names = Dictionary(uniqueKeysWithValues: Set(actions).map { ($0, String(describing: $0)) })
@@ -1215,7 +1215,7 @@ extension ReachabilityGraph {
                 (scope, Dictionary(uniqueKeysWithValues: values.enumerated().map { ($0.offset, $0.element) }))
             })
         }
-        return LivenessChecker<Int, Machine.Action, Int>(
+        return TemporalGraphAdapter<Int, Machine.Action, Int>(
             states: Set(snapshots.indices),
             transitions: Dictionary(uniqueKeysWithValues: snapshots.indices.map { source in
                 (source, (offsets[source]..<offsets[source + 1]).map { position in
@@ -1288,7 +1288,7 @@ extension ReachabilityGraph {
             initialAllowed: initialIDs.map { abstractInitial.contains(projections[$0]) },
             offsets: offsets, targets: targets, projections: numbers, fairnessCount: fairness.count,
             scope: scope, fairnessUnavailable: fairnessFailure != nil))
-        var checker: LivenessChecker<Int, Machine.Action, Int>?
+        var checker: TemporalGraphAdapter<Int, Machine.Action, Int>?
         var fairnessWitness: FairLassoWitness<Int, Machine.Action?>?
         while search.state.phase != .done {
             let state = search.state

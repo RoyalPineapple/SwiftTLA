@@ -1572,6 +1572,8 @@ package struct ReplayControl {
         public static var _inputNames: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.TLAValue.StringLiteralType] {
             ["answerBranch": "answerBranch", "answerConfiguration": "answerConfiguration", "answerDispatch": "answerDispatch", "answerShape": "answerShape", "answerSnapshot": "answerSnapshot"]
         }
+
+
         @_documentation(visibility: internal)
         public typealias _OwnedState = State
         @_documentation(visibility: internal)

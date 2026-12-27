@@ -292,7 +292,7 @@ private struct SettlingGraph<Machine: LiveMachine> {
         // keeps taking some turn, so the one condition is "an inside step can run". An input that changes the number
         // starts a new run, which starts the round robin again.
         let steady = transitions.values.joined().allSatisfy { turnCounts[$0.source] == turnCounts[$0.target] }
-        let liveness = LivenessChecker<Int, Int, Int>(
+        let liveness = TemporalGraphAdapter<Int, Int, Int>(
             states: Set(states), transitions: transitions,
             fairness: steady ? (0..<run.side.turns.count).map { (scope: $0, isStrong: false) } : [(scope: -1, isStrong: false)],
             matches: { turn, scope in scope == -1 || turn == scope }, changes: { _, _, _ in true },

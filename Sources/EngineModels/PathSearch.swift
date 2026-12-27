@@ -11,6 +11,7 @@ struct PathSearch {
     @Outputs enum Output: Hashable, Sendable {
         case path(trace: Trace)
         case unreachable
+        case reached(states: StateSet)
     }
 
     enum Phase: String, CaseIterable, Sendable {
@@ -21,6 +22,7 @@ struct PathSearch {
     private(set) var graph = StateGraph(count: 0, offsets: [0], targets: [], initial: [])
     /// The `from` states, in number order.
     private(set) var from: [Int] = []
+    private(set) var collecting = false
     private(set) var to: [Bool] = []
     private(set) var within: [Bool] = []
     /// A loop may exclude some moves. Filtering while scanning preserves the original graph's move numbers.
@@ -42,6 +44,18 @@ struct PathSearch {
     /// Only the holder asks, so the graph is whatever the holder sends; PathSearch is checked inside its holder.
     /// It never refuses: the holder asks from its output methods, which may not refuse. A new question starts over.
     @Action mutating func find(graph: StateGraph, from: StateSet, to: StateSet, within: StateSet, keeping: [Bool]) {
+        collecting = false
+        begin(graph: graph, from: from, to: to, within: within, keeping: keeping)
+    }
+
+    /// The same breadth-first walk, exhausted instead of stopped on a destination.
+    @Action mutating func reach(graph: StateGraph, from: StateSet, within: StateSet) {
+        collecting = true
+        begin(graph: graph, from: from, to: StateSet(members: Array(repeating: false, count: graph.count)),
+              within: within, keeping: Array(repeating: true, count: graph.targets.count))
+    }
+
+    private mutating func begin(graph: StateGraph, from: StateSet, to: StateSet, within: StateSet, keeping: [Bool]) {
         self.graph = graph
         self.from = (1..<graph.count + 1).filter { state in from.members[state - 1] }
         self.to = to.members
@@ -125,7 +139,9 @@ struct PathSearch {
             return true
         }
         phase = .idle
-        if found == 0 {
+        if collecting {
+            outputs.reached(states: StateSet(members: parent.map { before in before >= 0 }))
+        } else if found == 0 {
             outputs.unreachable()
         } else {
             outputs.path(trace: Trace(path: path, loop: [], edges: Array(path.dropFirst()).map { state in via[state - 1] }))
@@ -133,8 +149,19 @@ struct PathSearch {
         return false
     }
 
-    /// A path starts at a `from` state and each next state is a move of the one before.
+    /// Each saved edge must actually leave its predecessor and reach this state.
+    /// The first state of the complete path is a start. During reconstruction its
+    /// predecessor is the next state we will prepend.
     @Invariant var pathFollowsMoves: Bool {
-        phase != .writing || path.isEmpty || walker != 0 || from.contains(path[0])
+        path.isEmpty || (path[path.count - 1] == found && to[found - 1]
+            && (walker != 0 || from.contains(path[0]))
+            && (0..<path.count).allSatisfy { index in
+                let state = path[index]
+                let before = index == 0 ? walker : path[index - 1]
+                let move = via[state - 1]
+                return parent[state - 1] == before && (before == 0 ? move == 0
+                    : (EngineGraphs.connects(move, from: before, to: state, in: graph)
+                        && keeping[move - 1] && within[state - 1]))
+            })
     }
 }

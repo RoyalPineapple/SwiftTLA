@@ -1109,6 +1109,8 @@ struct Scheduler {
         public static var _inputNames: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.TLAValue.StringLiteralType] {
             ["join": "join", "leave": "leave", "offer": "offer", "pick": "pick", "withdraw": "withdraw"]
         }
+
+
         @_documentation(visibility: internal)
         public typealias _OwnedState = State
         @_documentation(visibility: internal)

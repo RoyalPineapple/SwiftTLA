@@ -12,7 +12,8 @@ struct FairLoopSearchSelfCheck {
     @Owned private(set) var loops = FairLoopSearch()
     private(set) var started = false
     private(set) var answered = false
-    private(set) var answer: [StateSet] = []
+    private(set) var answer: [Set<Int>] = []
+    private(set) var rejected: [Set<Int>] = []
 
     init(offsets: [Int], targets: [Int], strong: [Bool], takes: [Bool], enabled: [Bool]) {
         self.offsets = offsets
@@ -33,27 +34,19 @@ struct FairLoopSearchSelfCheck {
         started = true
     }
 
-    @Fair @Action mutating func advance() throws {
-        try #when(started && !answered)
-        try loops.judgeNext()
-    }
-
     @Outputs(of: \Self.loops)
     private mutating func reported(_ output: FairLoopSearch.Output) {
         switch output {
-        case .found(let groups):
+        case .found(let groups, let rejected):
+            self.rejected = rejected
             answer = groups
             answered = true
         }
     }
 
-    /// The answer lists every fair group once, in search order.
+    /// With every state in the meeting set, the answer preserves both lists in judgment order.
     @Invariant var answerMatchesGroups: Bool {
-        !answered || (answer.count == loops.fair.count && (0..<answer.count).allSatisfy { index in
-            (1..<count + 1).allSatisfy { state in
-                answer[index].members[state - 1] == loops.fair[index].contains(state)
-            }
-        })
+        !answered || (answer == loops.fair && rejected == loops.rejected)
     }
 
     /// A retry can revisit rejected states. A group already accepted is final.

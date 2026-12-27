@@ -291,12 +291,23 @@ package struct ComposedCheck<Side: ComposedSide> {
         return path.reversed()
     }
 
-    /// The incoming move comes from discovery for a goal, or from the precise edge selected by path search.
-    package func steps(_ path: [Int], edges: [Int]? = nil, then arrival: Side.State? = nil,
-                       via last: Side.Move? = nil) throws -> [(move: Side.Move?, state: Side.State)] {
-        if let edges, edges.count != max(0, path.count - 1) {
-            throw ComposedRefusal(action: "missing trace edges")
+    /// Reconstruct the discovery path to a goal.
+    package func steps(_ path: [Int]) throws -> [(move: Side.Move?, state: Side.State)] {
+        try steps(path, edges: nil, loopCount: 0)
+    }
+
+    /// Keep the loop boundary. An unlabelled move in a fair prefix cannot
+    /// be inferred from a flattened path or used as a finite safety step.
+    package func steps(_ trace: Trace) throws -> [(move: Side.Move?, state: Side.State)] {
+        guard let first = trace.path.first, exploredGraph.initial.contains(first),
+              let root = trace.path.last, trace.loop.isEmpty || trace.loop.last == root,
+              trace.edges.count + 1 == trace.path.count + trace.loop.count else {
+            throw ComposedRefusal(action: "invalid trace shape")
         }
+        return try steps(trace.path + trace.loop, edges: trace.edges, loopCount: trace.loop.count)
+    }
+
+    private func steps(_ path: [Int], edges: [Int]?, loopCount: Int) throws -> [(move: Side.Move?, state: Side.State)] {
         var result: [(move: Side.Move?, state: Side.State)] = []
         for (index, id) in path.enumerated() {
             guard id > 0, id <= stored.count else { throw ComposedRefusal(action: "unknown trace state") }
@@ -306,14 +317,14 @@ package struct ComposedCheck<Side: ComposedSide> {
             } else if let edges {
                 let edge = edges[index - 1]
                 if edge == 0 {
-                    guard index == path.count - 1, path[index - 1] == id else {
+                    guard path[index - 1] == id,
+                          EngineGraphs.implicitStep(at: index - 1, pathCount: path.count - loopCount, loopCount: loopCount) else {
                         throw ComposedRefusal(action: "invalid implicit stutter")
                     }
                     move = nil
                 } else {
                     let source = path[index - 1]
-                    guard edge > 0, edge <= moves.count, exploredGraph.offsets[source - 1] <= edge - 1,
-                          edge <= exploredGraph.offsets[source], exploredGraph.targets[edge - 1] == id else {
+                    guard edge <= moves.count, EngineGraphs.connects(edge, from: source, to: id, in: exploredGraph) else {
                         throw ComposedRefusal(action: "unknown trace edge")
                     }
                     move = moves[edge - 1]
@@ -323,7 +334,6 @@ package struct ComposedCheck<Side: ComposedSide> {
             }
             result.append((move, stored[id - 1]))
         }
-        if let arrival { result.append((last, arrival)) }
         return result
     }
 }

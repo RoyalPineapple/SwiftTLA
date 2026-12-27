@@ -12,7 +12,8 @@ struct FairLoopSearch {
     @Outputs enum Output: Hashable, Sendable {
         /// The fair groups that meet `meeting`, in the order they were found. Which one `from` reaches is a path
         /// search the holder makes next.
-        case found(groups: [StateSet])
+        /// Rejected groups include every group sent for reduction, in judgment order, regardless of `meeting`.
+        case found(groups: [Set<Int>], rejected: [Set<Int>])
     }
 
     @Owned private(set) var splitter = TarjanSplitter()
@@ -43,16 +44,22 @@ struct FairLoopSearch {
         searching = true
     }
 
+    @Process private static func run() async throws {
+        while true {
+            try await judgeNext()
+        }
+    }
+
     /// One turn of the search: split the part a retry left, else judge the next group, else answer.
-    @Fair @Action mutating func judgeNext() throws {
+    @Step private mutating func judgeNext() throws {
         try #when(searching && !splitter.asked)
         if !retry.isEmpty {
             splitter.split(graph: graph, retry)
             retry = []
         } else if waiting.isEmpty {
             searching = false
-            outputs.found(groups: fair.filter { group in group.contains { state in meeting[state - 1] } }
-                .map { group in StateSet(members: (1..<graph.count + 1).map { state in group.contains(state) }) })
+            outputs.found(groups: fair.filter { group in group.contains { state in meeting[state - 1] } },
+                          rejected: rejected)
         } else {
             let next = waiting[waiting.count - 1]
             waiting.removeLast()

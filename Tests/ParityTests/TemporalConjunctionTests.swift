@@ -3,8 +3,8 @@ import Testing
 @testable import SwiftTLACompiler
 
 struct TemporalConjunctionTests {
-    private var checker: LivenessChecker<Int, Int, Int> {
-        LivenessChecker(states: [0, 1], transitions: [
+    private var checker: TemporalGraphAdapter<Int, Int, Int> {
+        TemporalGraphAdapter(states: [0, 1], transitions: [
             0: [.init(source: 0, action: 0, target: 1)],
             1: [.init(source: 1, action: 0, target: 0)]
         ], fairness: [(scope: 0, isStrong: false)], matches: { $0 == $1 },

@@ -62,7 +62,7 @@ package struct TLCTraceParser: Sendable {
                 if let first = initialMachines.first {
                     guard candidate.machine.hasSameConfiguration(as: first) else { throw ExplorationError.configurationMismatch }
                 }
-                let state = try CanonicalState(candidate.machine.formalProjection(of: candidate.machine.snapshot))
+                let state = try CanonicalState(candidate.machine.exportedProjection(of: candidate.machine.snapshot))
                 guard matchesBindings(bindings, state: state) else { continue }
                 matches[candidate.machine.snapshot] = (candidate.machine, state)
                 if let action = candidate.action {
@@ -118,7 +118,7 @@ package struct TLCTraceParser: Sendable {
                     throw ExplorationError.configurationMismatch
                 }
                 guard try candidate.machine.satisfiesStateConstraint() else { continue }
-                let state = try CanonicalState(candidate.machine.formalProjection(of: candidate.machine.snapshot))
+                let state = try CanonicalState(candidate.machine.exportedProjection(of: candidate.machine.snapshot))
                 guard matchesBindings(bindings, state: state) else { continue }
                 matches[candidate.machine.snapshot] = (candidate.machine, state)
                 if let action = candidate.action {

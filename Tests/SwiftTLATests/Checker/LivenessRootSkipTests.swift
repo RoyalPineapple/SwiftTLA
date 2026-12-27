@@ -18,11 +18,11 @@ struct LivenessRootSkipTests {
         }
 
         /// Action 1 on an edge to a later state, action 2 on an edge back or to itself.
-        func checker(fairness: [(scope: Int, isStrong: Bool)]) -> LivenessChecker<Int, Int, Int> {
+        func checker(fairness: [(scope: Int, isStrong: Bool)]) -> TemporalGraphAdapter<Int, Int, Int> {
             let transitions = Dictionary(uniqueKeysWithValues: rows.enumerated().map { source, targets in
                 (source, targets.map { GraphEdge(source: source, action: $0 > source ? 1 : 2, target: $0) })
             })
-            return LivenessChecker(states: Set(0..<count), transitions: transitions, fairness: fairness,
+            return TemporalGraphAdapter(states: Set(0..<count), transitions: transitions, fairness: fairness,
                 matches: { $0 == $1 }, actionOrder: { $0 < $1 }, stateOrder: { $0 < $1 })
         }
 

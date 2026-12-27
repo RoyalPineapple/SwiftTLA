@@ -1842,6 +1842,11 @@ package struct VisibleSymbols {
             [:]
         }
         @_documentation(visibility: internal)
+        public static var _embeddedPosition: (field: SwiftTLA.TLAValue.StringLiteralType, constant: SwiftTLA.TLAValue.StringLiteralType?)? {
+            ("position", nil)
+        }
+
+        @_documentation(visibility: internal)
         public typealias _OwnedState = State
         @_documentation(visibility: internal)
         public static func _ownedState(_ _model: SystemModel) -> State {
@@ -2440,7 +2445,7 @@ package struct VisibleSymbols {
         #else
         let _build = "release"
         #endif
-        return ("f3b63a4c08da284434678f44c9f30ef0693814adf4b7487c8943245695c52c46", _build, [])
+        return ("bf50d33c81159df22f3cc8a1d6d071f9b3bd288eb366143cb17a589f6074c57d", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -42,6 +42,19 @@ struct AssertionPathTests {
     }
     #endif
 
+    @Test("The ordinary export reports the failing third bump before the refused transition",
+          .enabled(if: pinnedTLCIsInstalled))
+    func ordinaryActionSafetyChecksAssertions() throws {
+        let request = CheckRequest<EndlessAssertion.Machine>("endless", checking: [], deadlock: nil)
+        let ordinary = try checkedScenario(request, in: fixtures, captureFailures: false)
+        let bundle = try ordinary.tlaBundle(checking: [], checkDeadlock: false)
+        try #require(bundle.cfg.contains("INVARIANT bump_defined\n"), "\(bundle.cfg)")
+        let (outcome, log) = try pinnedTLCRun(bundle: bundle, id: "ordinary-assertion-before-bump")
+        try #require(outcome == .safetyViolation, "\(log)")
+        #expect(log.contains("Invariant bump_defined is violated"), "\(log)")
+        #expect(log.contains("value = 2"), "\(log)")
+    }
+
     @Test("A step that asserts runs in place")
     func assertingStepRunsInPlace() throws {
         let report = try compiledFixture(InPlaceAssertion.self, in: fixtures).executionReport

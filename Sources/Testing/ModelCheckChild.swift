@@ -467,10 +467,9 @@ struct SearchTraces<Machine: StateMachine> {
     private func shortest(_ states: [Machine.Snapshot], in graph: ReachabilityGraph<Machine>) throws -> CheckReport.Trace? {
         let traces = try states.map { try trace(graph.trace(to: $0)) }
         return traces.min { first, second in
-            let needsText = WitnessSelection.needsTextComparison(candidateLength: first.steps.count, incumbentLength: second.steps.count)
+            let needsText = first.steps.count == second.steps.count
             let earlier = needsText && CheckReportText.steps(first, verbose: true).joined() < CheckReportText.steps(second, verbose: true).joined()
-            return WitnessSelection.prefersLengthThenOrder(candidateLength: first.steps.count,
-                incumbentLength: second.steps.count, candidateEarlier: earlier)
+            return TemporalOrder.prefersReport(length: first.steps.count, over: second.steps.count, earlier: earlier)
         }
     }
 

@@ -215,7 +215,7 @@ package struct CompositionSide: ComposedSide {
                 (source + 1, row.contains(scopes[index]))
             }))
         })
-        let checker = LivenessChecker<Int, Int, Int>(
+        let checker = TemporalGraphAdapter<Int, Int, Int>(
             states: Set(1...graph.count), transitions: transitions,
             fairness: scopes.indices.map { (scope: $0, isStrong: scopes[$0].strong) },
             matches: { edge, scope in takes[edge - 1].contains(scope) },

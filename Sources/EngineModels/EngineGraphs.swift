@@ -140,6 +140,20 @@ package struct NumberedGraph: Hashable, Sendable {
 /// they index the arrays from zero.
 @TLALibrary
 package enum EngineGraphs {
+    /// Edge identities are physical, one-based slots. A target that occurs
+    /// elsewhere in the graph does not validate this slot.
+    package static func connects(_ edge: Int, from source: Int, to destination: Int, in graph: StateGraph) -> Bool {
+        source > 0 && source <= graph.count && destination > 0 && destination <= graph.count
+            && graph.offsets[source - 1] < edge && edge <= graph.offsets[source]
+            && graph.targets[edge - 1] == destination
+    }
+
+    /// The prefix of a behavior may observe a stutter before a real move.
+    /// Finite evidence must use actual edges. A silent loop has just one edge.
+    package static func implicitStep(at index: Int, pathCount: Int, loopCount: Int) -> Bool {
+        loopCount > 0 && (index + 1 < pathCount || (index + 1 == pathCount && loopCount == 1))
+    }
+
     /// One run of edges for each node, in node order, and every target is a node.
     package static func isGraph(_ graph: NumberedGraph) -> Bool {
         graph.count >= 0 && graph.offsets.count == graph.count + 1

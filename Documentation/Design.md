@@ -83,10 +83,35 @@ These are the main engine models and their jobs.
 | --- | --- |
 | Explore, sample, and replay states | `ExplorationControl`, `AdmissionPolicy`, `SimulationControl`, `GlobalFreezePolicy`, `ReplayControl` |
 | Enumerate finite values and choose results | `ChoiceEnumeration`, `FiniteDomainOperations`, `OrderedSelection`, `NumericFold`, `CandidateIndex` |
-| Search graphs and select witnesses | `StronglyConnectedComponents`, `ShortestTraceSearch`, `GroupJudge`, `FairLoopSearch`, `FairCycleSearch`, `LassoCandidateControl`, `WitnessSelection`, `BipartiteMatching` |
-| Check temporal and refinement claims | `TemporalPolicy`, `TemporalEvidence`, `RefinementSearch`, `CheckVerdict`, `ExactExplorationVerdict`, `PublicActionVerdict` |
+| Search graphs and select witnesses | `StronglyConnectedComponents`, `ShortestTraceSearch`, `GroupJudge`, `FairLoopSearch`, `FairCycleSearch`, `LassoSearch`, `PathSearch`, `BipartiteMatching` |
+| Check temporal and refinement claims | `TemporalJudge`, `TemporalEvidence`, `RefinementSearch`, `CheckVerdict`, `ExactExplorationVerdict`, `PublicActionVerdict` |
 | Run applications and wired models | `SystemScheduling`, `LiveExecution`, `OutcomeDispatch` |
 | Order and analyze compiler declarations | `DependencyOrder`, `PostOrderClosure`, `InitializationCertificate`, `ValueNumbering`, `VisibleSymbols` |
+
+### Judging a temporal claim
+
+[TemporalJudge](../Sources/EngineModels/TemporalJudge.swift) takes one formula and a
+finished graph. The Swift adapter numbers the states and edges, then evaluates
+predicates when the judge asks. This lets the judge skip a conditional arm with
+no initial states. A direct safety claim can fail on a finite prefix, even when
+no fair behavior starts there. Inside a conditional the judge checks fair behaviors.
+
+The judge owns the searches for paths, fair groups and counterexamples.
+[LassoSearch](../Sources/EngineModels/LassoSearch.swift) compares the candidates
+retained by the searches. Shortest path discovery keeps the first path to
+each state. Among candidates, the length of the path to the loop comes first,
+then loop length, then state ranks. Action ranks apply only to identical
+state paths. Other ties keep the earlier candidate.
+
+If the sole starting state belongs to a fair group and the search has no
+path or loop restrictions, a fair walk through that state has an empty
+prefix. Every other starting point for the loop needs a longer prefix.
+The search still considers every edge in that group.
+
+The Checker
+checks each explicit edge against the original source row and target before
+requesting replay. An implicit stutter has no action to replay and cannot satisfy
+a fairness obligation.
 
 ### Engine models in the compiler
 

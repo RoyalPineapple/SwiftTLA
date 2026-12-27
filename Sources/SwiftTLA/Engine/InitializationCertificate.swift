@@ -1618,6 +1618,11 @@ package struct InitializationCertificate {
             [:]
         }
         @_documentation(visibility: internal)
+        public static var _embeddedPosition: (field: SwiftTLA.TLAValue.StringLiteralType, constant: SwiftTLA.TLAValue.StringLiteralType?)? {
+            ("position", nil)
+        }
+
+        @_documentation(visibility: internal)
         public typealias _OwnedState = State
         @_documentation(visibility: internal)
         public static func _ownedState(_ _model: SystemModel) -> State {
@@ -2212,7 +2217,7 @@ package struct InitializationCertificate {
         #else
         let _build = "release"
         #endif
-        return ("2a830796e58e0527a469fb0ab2e0b2d206390b52e67e09857cc1954f7be42505", _build, [])
+        return ("bf9724531afab6bb6b44e7e9c9cbcacb7cdf228facc16a4c17766740ce8c3a1a", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -65,11 +65,11 @@ struct FairnessTestGraph {
     }
 
     func checker(fairness: [FairnessGraphRule], admittedEnabledness: [FairnessGraphAction: Set<Int>]? = nil)
-        -> LivenessChecker<Int, FairnessGraphAction, FairnessGraphAction> {
+        -> TemporalGraphAdapter<Int, FairnessGraphAction, FairnessGraphAction> {
         let transitions = Dictionary(uniqueKeysWithValues: rows.enumerated().map { source, edges in
             (source, edges.map { GraphEdge(source: source, action: $0.action, target: $0.target) })
         })
-        return LivenessChecker(states: vertices, transitions: transitions, fairness: fairness,
+        return TemporalGraphAdapter(states: vertices, transitions: transitions, fairness: fairness,
             matches: { $0 == $1 }, actionOrder: { $0.rawValue < $1.rawValue }, stateOrder: { $0 < $1 },
             enabledness: admittedEnabledness.map { scopes in
                 scopes.mapValues { enabled in Dictionary(uniqueKeysWithValues: rows.indices.map { ($0, enabled.contains($0)) }) }
