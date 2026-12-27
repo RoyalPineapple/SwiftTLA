@@ -218,11 +218,14 @@ extension LinkedStorageExpansionTests {
         let enums = owner.memberBlock.members.compactMap { $0.decl.as(EnumDeclSyntax.self) }
         let specification = try #require(enums.first { $0.name.text == "_SwiftTLASystem" })
         let functions = specification.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }
-        for name in ["perform"] {
-            let function = try #require(functions.first { $0.name.text == name })
-            let labels = function.body?.tokens(viewMode: .sourceAccurate).filter { $0.tokenKind == .keyword(.default) } ?? []
-            #expect(!labels.isEmpty || function.trimmedDescription.contains("appendOfJournal"),
-                    "Swift rejects this switch:\n\(function)")
-        }
+        let entry = try #require(functions.first { $0.name.text == "perform" })
+        let methods = owner.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }
+        let dispatch = try #require(methods.first { $0.name.text == "_perform" })
+        #expect(entry.trimmedDescription.contains("Owner._perform(_action, on: &_model)"))
+        let body = try #require(dispatch.body)
+        let tokens = body.tokens(viewMode: .sourceAccurate).map(\.text).joined()
+        #expect(tokens.contains("case.`poke`:trySwiftTLA._authoredStep(_model.`poke`())"))
+        #expect(tokens.contains("default:throwSwiftTLA.SystemMachineError.memberMismatch"),
+                "Only inputs may enter the dispatch. The process turn must be rejected.\n\(body)")
     }
 }
