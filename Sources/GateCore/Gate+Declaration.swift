@@ -10,12 +10,14 @@ extension Gate {
     package struct DeclarationResult: Sendable {
         package let header: ModelHeader?
         package let model: Model?
+        /// Methods selected by the same library read that checked the model, including transitive calls.
+        package var libraryBodies: [String: String] = [:]
         /// The model read with calls on types from other files as placeholders (`ExprReader.opaqueTypeCalls`), when
         /// `model` could not be read for that reason alone. Only the shape of its steps is used: `inPlaceSteps` and
         /// `stillSteps`. The module gate, which sees every file, checks the real model.
-        package var shapeModel: Model?
+        fileprivate var shapeModel: Model?
         /// `shapeModel` is a whole read, with no placeholder: an own part's view (`forOwnPart`). Its writes are exact.
-        package var shapeIsWhole = false
+        fileprivate var shapeIsWhole = false
         /// The most each step sends on each link, when the read judged the model (`ModelReader.Read.mostSends`).
         package var mostSends: [String: [String: Int]] = [:]
 
@@ -54,38 +56,11 @@ extension Gate {
                 guard case .assign(let field, _, _)? = body.first, requests.contains(field) else { return body }
                 return Array(body.dropFirst())
             }
-            // A step in place answers `isEnabled` from the struct itself, which holds the state the step started from
-            // only until the step's first write.
-            let queries = Model.helperQueries(model.helpers)
-            func asks(_ expression: Expr) -> Bool {
-                !expression.queriedActions.isEmpty
-                    || expression.calledHelpers.contains { queries.indices.contains($0) && !queries[$0].isEmpty }
-            }
-            func asksBeforeWriting(_ body: [Stmt], _ written: inout Bool) -> Bool {
-                for statement in body {
-                    guard case .branch(let test, let then, let otherwise, _) = statement else {
-                        if written, statement.expressions.contains(where: asks) { return false }
-                        switch statement {
-                        case .assign, .send, .request: written = true
-                        case .when, .assertion, .local, .pick, .branch: break
-                        }
-                        continue
-                    }
-                    if written, asks(test) { return false }
-                    var inThen = written
-                    var inElse = written
-                    guard asksBeforeWriting(then, &inThen), asksBeforeWriting(otherwise, &inElse) else { return false }
-                    written = inThen || inElse
-                }
-                return true
-            }
             return Set(methods.compactMap { name, actions in
                 actions.contains { StmtReader.picks($0.body) } == picking
                     && actions.allSatisfy { action in
-                        var written = false
                         let body = authored(action.body)
                         return StmtReader.canRunInPlace(body, allowingPicks: picking, strict: self.model == nil)
-                            && asksBeforeWriting(body, &written)
                     } ? name : nil
             })
         }
@@ -179,9 +154,8 @@ extension Gate {
         /// Why the body could not be resolved in isolation. The module reader has all the
         /// declarations needed to distinguish a missing name from one in a different file.
         package let unresolved: [SwiftDiagnostics.Diagnostic]
-        /// Names a step body reads that no file can supply. They are among `diagnostics` too; the source driver,
-        /// which leaves the authoring rules to the macro, stops at these.
-        package var undeclared: [SwiftDiagnostics.Diagnostic] = []
+        /// Body errors that stop the source driver too, even when it leaves the authoring rules to the macro.
+        package var bodyErrors: [SwiftDiagnostics.Diagnostic] = []
 
         /// The own view omits member declarations and system claims. Preserve the
         /// process resolved against the complete host, but use the view's own
@@ -191,7 +165,7 @@ extension Gate {
             var own = Self(header: try Gate.modelHeader(view), model: nil, claimIndices: [:], processes: processes, receivers: receivers,
                 procedureNames: procedureNames,
                 stepResults: stepResults, implicitSteps: implicitSteps, linkedCalls: linkedCalls,
-                diagnostics: diagnostics, unresolved: unresolved, undeclared: undeclared)
+                diagnostics: diagnostics, unresolved: unresolved, bodyErrors: bodyErrors)
             own.serviceSteps = serviceSteps
             // The whole model is often not read alone (its members' types are in other files), so the view's reading
             // says which steps run in place. A step that calls a member is empty in the view: it runs in place on the
@@ -215,7 +189,7 @@ extension Gate {
         }
     }
 
-    /// The source of every linked `@TLAShared` declaration, set by the model macro for its expansion. Without them a
+    /// The source of linked records, enums and authored libraries, set by the model macro for its expansion. Without them a
     /// model whose fields, inputs or outputs carry a shared record could not be read here: it would get no in-place
     /// steps and escape the checks-before-writes rule.
     @TaskLocal package static var linkedShared: [String] = []
@@ -254,28 +228,41 @@ extension Gate {
         }
         let source = declaration.detached
         let folded = OperatorTable.standardOperators.foldAll(source) { _ in }.as(StructDeclSyntax.self) ?? source
-        var reader = ModelReader(file: declaration.name.text)
+        // Use the module reader's helper resolution. A library enum supplies functions,
+        // never a value type. A partial read still cannot justify a write set.
+        let declarations = sharedSources.compactMap { source -> DeclSyntax? in
+            let parsed = parse(source)
+            let tree = OperatorTable.standardOperators.foldAll(parsed) { _ in }.as(SourceFileSyntax.self) ?? parsed
+            return tree.statements.first?.item.as(DeclSyntax.self)
+        }
+        let libraries = declarations.compactMap { $0.as(EnumDeclSyntax.self) }.filter { $0.attributes.has(Vocabulary.library) }
+        let shared = declarations.filter { $0.as(EnumDeclSyntax.self)?.attributes.has(Vocabulary.library) != true }
+        var reader = ModelReader(file: declaration.name.text, shared: libraries)
         reader.declarationOnly = true
         reader.linksGiven = linksGiven
-        let shared = sharedSources.compactMap { parse($0).statements.first?.item.as(DeclSyntax.self) }
         if !shared.isEmpty, let types = SharedTypes(module: "SwiftTLALinked", declarations: shared) { reader.imports = [types] }
         let result = readNested(folded, header: header, into: &reader)
         let unresolved = reader.refusals.map { refusal in diagnostic(refusal, in: declaration) }
         // A step body is not lowered, so nothing after the macro reads its names. A field whose type a sibling declares
         // may be out of scope here, so a name the model declares stays unresolved.
         let definite = zip(reader.refusals, unresolved).filter { refusal, issue in
-            refusal.definite && inStep(issue.node) && !declaresMember(issue.node.trimmedDescription, in: declaration)
+            switch refusal.evidence {
+            case .unresolved: false
+            case .missingName: inStep(issue.node) && !declaresMember(issue.node.trimmedDescription, in: declaration)
+            case .writeOrder: true
+            }
         }.map(\.1)
         var checked = DeclarationResult(header: header, model: result?.model, claimIndices: result?.claimIndices ?? [:],
             processes: reader.resolvedProcesses, receivers: receivers, procedureNames: reader.procedureNames,
             stepResults: reader.stepResults, implicitSteps: reader.implicitSteps,
             linkedCalls: reader.linkedCalls,
-            diagnostics: definite, unresolved: unresolved, undeclared: definite)
+            diagnostics: definite, unresolved: unresolved, bodyErrors: definite)
+        checked.libraryBodies = reader.libraryBodies
         checked.serviceSteps = reader.serviceSteps
         checked.mostSends = result?.mostSends ?? [:]
         // A name only another file declares stops the read here, though the steps' shape is plain. Read that shape.
-        if result?.model == nil, !reader.refusals.isEmpty, reader.refusals.allSatisfy({ !$0.definite }) {
-            var shape = ModelReader(file: declaration.name.text)
+        if result?.model == nil, !reader.refusals.isEmpty, reader.refusals.allSatisfy({ $0.evidence == .unresolved }) {
+            var shape = ModelReader(file: declaration.name.text, shared: libraries)
             shape.declarationOnly = true
             shape.linksGiven = reader.linksGiven
             shape.imports = reader.imports
@@ -334,7 +321,7 @@ extension Gate {
         for member in model.memberBlock.members {
             guard let nested = member.decl.as(StructDeclSyntax.self), modelAttribute(in: nested, names: builtInModels) != nil,
                   let header = try? modelHeader(nested) else { continue }
-            var child = ModelReader(file: reader.file)
+            var child = ModelReader(file: reader.file, shared: reader.shared)
             child.declarationOnly = reader.declarationOnly
             child.imports = reader.imports
             child.opaqueTypeCalls = reader.opaqueTypeCalls

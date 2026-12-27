@@ -184,7 +184,6 @@ public actor MachineActor<Machine: ActorMachine> {
 
     /// The run of an input (or of the startup): the input, then this actor's inside steps until none can run.
     private func run(_ input: Machine.Action?) throws {
-        var run = MachineRun<Machine>(picking: shared.picker, services: shared.services)
         var committed = 0
         defer { askServices() }
         // A model without `@Linked` members takes the whole run on its own struct, under the lock (`_runOnModel`).
@@ -199,6 +198,7 @@ public actor MachineActor<Machine: ActorMachine> {
             }
             return
         }
+        var run = MachineRun<Machine>(picking: shared.picker, services: shared.services)
         do {
             while let (outputs, after) = try shared.step(&run, input: committed == 0 ? input : nil, by: self) {
                 committed += 1
@@ -565,6 +565,13 @@ extension SystemMachine: ActorMachine {
 
     public func enabledActions() throws -> [Action] {
         var seen: Set<Action> = []
+        if let root = snapshot.owned {
+            let row = try ownedRow(root.value, inputsOnly: true)
+            for action in row.candidates {
+                if let failure = row.failures[action] { throw failure }
+            }
+            return row.steps.map(\.action).filter { seen.insert($0).inserted }
+        }
         return try Spec.inputs(at: snapshot.members, configuration: snapshot.configuration).map(\.action).filter { seen.insert($0).inserted }
     }
 }

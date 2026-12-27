@@ -1379,6 +1379,7 @@ package struct LiveExecution {
 
 
 
+
         @_documentation(visibility: internal)
         public func _systemModel() throws -> LiveExecution {
             try Self._authoredModel(_execution, configuration: configuration)
@@ -1410,8 +1411,9 @@ package struct LiveExecution {
             Self(execution: Snapshot(state: State(phase: _model.phase, committed: _model.committed, failed: _model.failed, everStopped: _model.everStopped)), configuration: Configuration(stepLimit: _model.`stepLimit`))
         }
         @_documentation(visibility: internal)
-        public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout LiveExecution)
-            -> SwiftTLA.TLAValue.BooleanLiteralType {
+        public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout LiveExecution,
+                               includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false)
+            throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             false
         }
         @_documentation(visibility: internal)
@@ -1423,36 +1425,9 @@ package struct LiveExecution {
                 return false
             }
             return SwiftTLA._stepInPlace {
-                _ = try _model.step(_request)
+                _ = try _model._performStep(_request)
                 return true
             } == true
-        }
-        private static func _heldStep(
-            _ _model: inout LiveExecution,
-            moving: SwiftTLA.TLAValue.BooleanLiteralType = false,
-            _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
-        ) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _here = _heldMachine(_model)
-            // A turn that changes nothing and says nothing is no step, so a turn takes only its moves.
-            guard let _found = try? _steps(_here) else {
-                return false
-            }
-            let _outcomes = !moving ? _found : _found.filter {
-                SwiftTLA._isMove(changed: $0.member.snapshot != _here.snapshot, said: !$0.requests.isEmpty)
-            }
-            guard !_outcomes.isEmpty, let _pick = SwiftTLA._heldPick(below: _outcomes.count) else {
-                return false
-            }
-            let _step = _outcomes[_pick]
-            guard let _next = try? _step.member._systemModel()
-            else {
-                return false
-            }
-            for _request in _step.requests {
-                _ = SwiftTLA._recordDoorMessage(_request)
-            }
-            _model = _next
-            return true
         }
         @_documentation(visibility: internal)
         public static func _systemRequesting(_ _model: LiveExecution, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> LiveExecution {
@@ -1517,20 +1492,25 @@ package struct LiveExecution {
     @discardableResult
     public mutating func step(_ input: StepInput) throws(SwiftTLA.Refusal) -> StepReply {
         try SwiftTLA._refusing {
-            switch input {
-            case .begin(let _v0):
-                try SwiftTLA._authoredStep(self.`begin`(inDomain: _v0))
-                return .begin
-            case .commit:
-                try SwiftTLA._authoredStep(self.`commit`())
-                return .commit
-            case .finish:
-                try SwiftTLA._authoredStep(self.`finish`())
-                return .finish
-            case .fail:
-                try SwiftTLA._authoredStep(self.`fail`())
-                return .fail
-            }
+            try _performStep(input)
+        }
+    }
+
+    // Internal checking callers must see errors other than a modeled refusal.
+    mutating func _performStep(_ input: StepInput) throws -> StepReply {
+        switch input {
+        case .begin(let _v0):
+            try SwiftTLA._authoredStep(self.`begin`(inDomain: _v0))
+            return .begin
+        case .commit:
+            try SwiftTLA._authoredStep(self.`commit`())
+            return .commit
+        case .finish:
+            try SwiftTLA._authoredStep(self.`finish`())
+            return .finish
+        case .fail:
+            try SwiftTLA._authoredStep(self.`fail`())
+            return .fail
         }
     }
 
@@ -1701,7 +1681,13 @@ package struct LiveExecution {
     }
 
     public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        Machine._heldTake(_turn, on: &self)
+        SwiftTLA._stepInPlace {
+            try _take(_turn, includeStutters: false)
+        } == true
+    }
+
+    public mutating func _take(_ _turn: _Turn, includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        try Machine._heldTake(_turn, on: &self, includeStutters: _includeStutters)
     }
 
     public mutating func _apply(_ _input: _Input) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1736,6 +1722,13 @@ package struct LiveExecution {
 
     public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
         (try? Machine._systemFormalCall(for: _input).name) ?? "\(_input)"
+    }
+
+    public static func _ownedAction(_ _turn: _Turn) -> Machine.Action? {
+        switch _turn {
+        default:
+            nil
+        }
     }
 
     public static func _linkedName(_ _turn: _Turn) -> SwiftTLA.TLAValue.StringLiteralType {
@@ -1830,7 +1823,7 @@ package struct LiveExecution {
         #else
         let _build = "release"
         #endif
-        return ("9e9681c7761a1dfa24155e62e1b25968b697a31bd895eea6bc3523e7f0f7bf2a", _build, [])
+        return ("bbc48f21a5b0fb23566d244dcfcf6c608b34bf4d460ebdd239ce3b7256a001bc", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

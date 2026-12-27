@@ -132,6 +132,36 @@ struct SeveralProcessCombinationTests {
         #expect(doors.sorted() == [0, 1])
     }
 
+    @Test func aFamilyBindsEachMemberAtTheSameTurnSite() throws {
+        #expect(CommitHolder._holdsTurnState)
+        let holder = try CommitHolder.Machine.makeMachine()._systemModel()
+        let turns = holder._turnList
+        // Both prepare(id:) offers share one scheduling site, as do the two learns.
+        try #require(turns.map(\.number) == [1, 1, 2, 2, 3])
+        #expect(turns[0] != turns[1])
+        var state = holder
+        let early = state._take(turns[4])
+        #expect(!early)
+        #expect(state.structuralIdentity == holder.structuralIdentity)
+        for id in 0...1 {
+            let committed = state._take(turns[id])
+            try #require(committed)
+            #expect(state.commit.prepared == Set(0...id))
+            #expect(state.commit.position.participant[id] == .learn)
+            let repeated = state._take(turns[id])
+            #expect(!repeated)
+        }
+        let decided = state._take(turns[4])
+        try #require(decided)
+        for id in 0...1 {
+            let learned = state._take(turns[2 + id])
+            try #require(learned)
+        }
+        #expect(state.commit.position.participant == [0: .finished, 1: .finished])
+        #expect(state.commit.position.coordinator == .finished)
+        #expect(holder.commit.prepared.isEmpty)
+    }
+
     @Test("A model can hold a member with several processes")
     func heldMemberWithSeveralProcesses() async throws {
         let report = try await #check(CommitHolder.self)

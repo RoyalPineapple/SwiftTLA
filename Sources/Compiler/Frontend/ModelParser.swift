@@ -415,7 +415,7 @@ package final class ParserSession {
     var sourceScope = TypedFacadeScope.empty
     var boundedZSequencesMaximumLength: StateExpr?
     var allowsUnboundValueNames = true
-    let importedModules: [String: LinkedDeclarations.FormalModule]
+    let linked: LinkedDeclarations
     package enum LinkedLibrary {
         case source(String, formalModule: TLASpec?)
         case declaration(EnumDeclSyntax, formalModule: TLASpec?)
@@ -453,7 +453,7 @@ package final class ParserSession {
     /// Every input of the walk. A whole model is parsed through `ModelParser.parse(_:)`; parser tests decode one
     /// expression in a session with a constant environment, unbound-name rule and outer scope of their choosing.
     package init(
-        sourceTypes: SourceTypeMetadata = .init(), importedModules: [String: LinkedDeclarations.FormalModule] = [:],
+        sourceTypes: SourceTypeMetadata = .init(), linked: LinkedDeclarations = .init([]),
         linkedLibraries: [String: LinkedLibrary] = [:],
         modelTypeName: String? = nil, effectBinding: String? = nil,
         configurationFields: [AuthoredStateField] = [],
@@ -463,7 +463,7 @@ package final class ParserSession {
         invariantLocation: ((Syntax) -> String?)? = nil,
         constants: [ConstantDecl] = [], allowsUnboundValueNames: Bool = true, scope: TypedFacadeScope = .empty
     ) {
-        self.importedModules = importedModules
+        self.linked = linked
         self.linkedLibraries = linkedLibraries
         self.sourceTypes = sourceTypes
         sourceTypeResolver = SourceTypeResolver(metadata: sourceTypes)
@@ -3691,17 +3691,29 @@ package enum ModelParser {
         /// The model, written as one struct.
         package var structModel: StructModelSyntax
         package var sourceTypes = SourceTypeMetadata()
-        package var importedModules: [String: LinkedDeclarations.FormalModule] = [:]
-        package var linkedLibrarySources: [String: LinkedDeclarations.LibrarySource] = [:]
+        package var linked = LinkedDeclarations([])
         package var effectBinding: String?
         /// The source location of a choice arm, written into the generated machine.
         package var armLocation: ((Syntax, Syntax) -> String?)?
         /// The authored declaration range of an invariant, written into the generated machine.
         package var invariantLocation: ((Syntax) -> String?)?
 
-        package init(name: String, structModel: StructModelSyntax) {
+        let configurationFields: [AuthoredStateField]
+        let stateFields: [AuthoredStateField]
+
+        /// A constructor can name a shared field type without an explicit annotation.
+        var fieldTypes: [TokenSyntax] {
+            (configurationFields + stateFields).compactMap { $0.annotatedType?.as(IdentifierTypeSyntax.self)?.name }
+        }
+
+        package init(name: String, structModel: StructModelSyntax) throws {
             self.name = name
             self.structModel = structModel
+            configurationFields = try AuthoredStateField.read(members: structModel.configurationFields,
+                ownerName: structModel.typeName, source: Syntax(structModel.model), configuration: true)
+            stateFields = try AuthoredStateField.read(members: structModel.stateFields + structModel.preferredStart,
+                ownerName: structModel.typeName, source: Syntax(structModel.model),
+                initialType: StructModelSyntax.stateTypeName, model: structModel)
         }
     }
 
@@ -3721,7 +3733,7 @@ package enum ModelParser {
 
     /// Parses one model and throws the first source diagnostic.
     package static func parse(_ input: ParseInput) throws -> ParsedSource {
-        try parseStructModel(input.structModel, input: input, libraries: ParserSession.readLinkedLibraries(input.linkedLibrarySources))
+        try parseStructModel(input.structModel, input: input, libraries: ParserSession.readLinkedLibraries(input.linked.librarySources))
     }
 
     static func decodeTypedFacadeValue(

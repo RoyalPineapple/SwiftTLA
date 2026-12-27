@@ -1,0 +1,46 @@
+@_spi(Checking) @testable import SwiftTLA
+import Testing
+
+struct OwnedRosterTests {
+    /// Adding a copy rings it. Its process must answer in this send even when
+    /// the pre-input roster was empty or all its previous members had finished.
+    @Test func eachNewCopyRunsBeforeSendReturns() throws {
+        for order in [[1, 2], [2, 1]] {
+            let starts = try T_OC_PNN.Machine.initialMachines(copies: ["ms": 2])
+            var machine = try #require(starts.first)
+            try #require(machine.snapshot.owned != nil)
+            var seen = Set<MemberID<M_PNN>>()
+            for number in order {
+                let id = MemberID<M_PNN>(number: number)
+                let events = try machine.send(.add(id: id))
+                #expect(events == [.heard])
+                seen.insert(id)
+                let root = try machine._liveState
+                #expect(root.heard == seen)
+                #expect(root.ms[id]?._finished == true)
+            }
+        }
+    }
+}
+
+extension OwnedRosterTests {
+    @Test func replaceMemberWithoutChangingCount() throws {
+        let starts = try ReplaceRoster.Machine.initialMachines(copies: ["ms": 2, "standby": 2])
+        let first = MemberID<M_PNN>(number: 1)
+        let second = MemberID<M_PNN>(number: 2)
+        var idle = try #require(starts.first)
+        let inserted = try idle.send(.insert(id: first))
+        #expect(inserted.isEmpty)
+        var replaced = idle
+        let replies = try replaced.send(.replace(old: first, new: second))
+        #expect(replies == [.answered])
+        #expect(try replaced._liveState.heard == [second])
+        var removed = idle
+        let silent = try removed.send(.remove(id: first))
+        #expect(silent.isEmpty)
+        #expect(try removed._liveState.ms.isEmpty)
+        let unchanged = try idle.send(.ring(id: first))
+        #expect(unchanged == [.answered])
+        #expect(try idle._liveState.heard == [first])
+    }
+}

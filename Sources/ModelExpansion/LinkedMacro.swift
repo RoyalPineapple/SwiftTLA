@@ -110,12 +110,14 @@ extension OwnedExpansion {
                                  in context: some MacroExpansionContext) throws -> [AccessorDeclSyntax] {
         let (name, _, binding) = try ownedProperty(declaration)
         // A dictionary of copies marks each copy before the access, so a copy the access adds is marked too.
-        let marking = Gate.copyModel(in: binding) != nil ? "_swiftTLAMarkCopies_\(name)()\n" : ""
+        let copy = Gate.copyModel(in: binding)
+        let marking = copy != nil ? "_swiftTLAMarkCopies_\(name)()\n" : ""
+        let start = copy.map { "\n\($0.trimmedDescription)._swiftTLAStartCopies(&_\(name))" } ?? ""
         return [
             "@storageRestrictions(initializes: _\(raw: name)) init(initialValue) { _\(raw: name) = initialValue }",
             "get { _\(raw: name) }",
             // An initializer assigns the member through `init`, which Swift uses only for a property with a setter.
-            "set { _\(raw: name) = newValue }",
+            "set { _\(raw: name) = newValue\(raw: start) }",
             """
             _modify {
                 \(raw: marking)yield &_\(raw: name)

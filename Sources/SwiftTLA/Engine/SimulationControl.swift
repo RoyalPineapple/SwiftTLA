@@ -2846,6 +2846,7 @@ struct SimulationControl {
 
 
 
+
         @_documentation(visibility: internal)
         public func _systemModel() throws -> SimulationControl {
             try Self._authoredModel(_execution, configuration: configuration)
@@ -2877,8 +2878,9 @@ struct SimulationControl {
             Self(execution: Snapshot(state: State(phase: _model.phase, outcome: _model.outcome, result: _model.result, eligible: _model.eligible, tracesDone: _model.tracesDone, depth: _model.depth, inspection: _model.inspection, rawSuccessorSeen: _model.rawSuccessorSeen, observedRawSinceLastStep: _model.observedRawSinceLastStep)), configuration: Configuration(traceCount: _model.`traceCount`, maximumDepth: _model.`maximumDepth`))
         }
         @_documentation(visibility: internal)
-        public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout SimulationControl)
-            -> SwiftTLA.TLAValue.BooleanLiteralType {
+        public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout SimulationControl,
+                               includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false)
+            throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             false
         }
         @_documentation(visibility: internal)
@@ -2890,36 +2892,9 @@ struct SimulationControl {
                 return false
             }
             return SwiftTLA._stepInPlace {
-                _ = try _model.step(_request)
+                _ = try _model._performStep(_request)
                 return true
             } == true
-        }
-        private static func _heldStep(
-            _ _model: inout SimulationControl,
-            moving: SwiftTLA.TLAValue.BooleanLiteralType = false,
-            _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
-        ) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _here = _heldMachine(_model)
-            // A turn that changes nothing and says nothing is no step, so a turn takes only its moves.
-            guard let _found = try? _steps(_here) else {
-                return false
-            }
-            let _outcomes = !moving ? _found : _found.filter {
-                SwiftTLA._isMove(changed: $0.member.snapshot != _here.snapshot, said: !$0.requests.isEmpty)
-            }
-            guard !_outcomes.isEmpty, let _pick = SwiftTLA._heldPick(below: _outcomes.count) else {
-                return false
-            }
-            let _step = _outcomes[_pick]
-            guard let _next = try? _step.member._systemModel()
-            else {
-                return false
-            }
-            for _request in _step.requests {
-                _ = SwiftTLA._recordDoorMessage(_request)
-            }
-            _model = _next
-            return true
         }
         @_documentation(visibility: internal)
         public static func _systemRequesting(_ _model: SimulationControl, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> SimulationControl {
@@ -3155,65 +3130,70 @@ struct SimulationControl {
     @discardableResult
     public mutating func step(_ input: StepInput) throws(SwiftTLA.Refusal) -> StepReply {
         try SwiftTLA._refusing {
-            switch input {
-            case .admitInitial:
-                try SwiftTLA._authoredStep(self.`admitInitial`())
-                return .admitInitial
-            case .initialViolation:
-                try SwiftTLA._authoredStep(self.`initialViolation`())
-                return .initialViolation
-            case .initialFailure:
-                try SwiftTLA._authoredStep(self.`initialFailure`())
-                return .initialFailure
-            case .finishAdmission:
-                try SwiftTLA._authoredStep(self.`finishAdmission`())
-                return .finishAdmission
-            case .noInitialStates:
-                try SwiftTLA._authoredStep(self.`noInitialStates`())
-                return .noInitialStates
-            case .startTrace:
-                try SwiftTLA._authoredStep(self.`startTrace`())
-                return .startTrace
-            case .inspectAction(let _v0, let _v1, let _v2):
-                try SwiftTLA._authoredStep(self.`inspectAction`(raw: _v0, violation: _v1, hasEligible: _v2))
-                return .inspectAction
-            case .step:
-                try SwiftTLA._authoredStep(self.`step`())
-                return .step
-            case .successorViolation:
-                try SwiftTLA._authoredStep(self.`successorViolation`())
-                return .successorViolation
-            case .deadlock:
-                try SwiftTLA._authoredStep(self.`deadlock`())
-                return .deadlock
-            case .deadEnd:
-                try SwiftTLA._authoredStep(self.`deadEnd`())
-                return .deadEnd
-            case .reachMaximumDepth:
-                try SwiftTLA._authoredStep(self.`reachMaximumDepth`())
-                return .reachMaximumDepth
-            case .walkFailure:
-                try SwiftTLA._authoredStep(self.`walkFailure`())
-                return .walkFailure
-            case .finishInconclusive:
-                try SwiftTLA._authoredStep(self.`finishInconclusive`())
-                return .finishInconclusive
-            case .temporalViolation:
-                try SwiftTLA._authoredStep(self.`temporalViolation`())
-                return .temporalViolation
-            case .finishFailure:
-                try SwiftTLA._authoredStep(self.`finishFailure`())
-                return .finishFailure
-            case .reportFailure:
-                try SwiftTLA._authoredStep(self.`reportFailure`())
-                return .reportFailure
-            case .continueRun:
-                try SwiftTLA._authoredStep(self.`continueRun`())
-                return .continueRun
-            case .returnResult:
-                try SwiftTLA._authoredStep(self.`returnResult`())
-                return .returnResult
-            }
+            try _performStep(input)
+        }
+    }
+
+    // Internal checking callers must see errors other than a modeled refusal.
+    mutating func _performStep(_ input: StepInput) throws -> StepReply {
+        switch input {
+        case .admitInitial:
+            try SwiftTLA._authoredStep(self.`admitInitial`())
+            return .admitInitial
+        case .initialViolation:
+            try SwiftTLA._authoredStep(self.`initialViolation`())
+            return .initialViolation
+        case .initialFailure:
+            try SwiftTLA._authoredStep(self.`initialFailure`())
+            return .initialFailure
+        case .finishAdmission:
+            try SwiftTLA._authoredStep(self.`finishAdmission`())
+            return .finishAdmission
+        case .noInitialStates:
+            try SwiftTLA._authoredStep(self.`noInitialStates`())
+            return .noInitialStates
+        case .startTrace:
+            try SwiftTLA._authoredStep(self.`startTrace`())
+            return .startTrace
+        case .inspectAction(let _v0, let _v1, let _v2):
+            try SwiftTLA._authoredStep(self.`inspectAction`(raw: _v0, violation: _v1, hasEligible: _v2))
+            return .inspectAction
+        case .step:
+            try SwiftTLA._authoredStep(self.`step`())
+            return .step
+        case .successorViolation:
+            try SwiftTLA._authoredStep(self.`successorViolation`())
+            return .successorViolation
+        case .deadlock:
+            try SwiftTLA._authoredStep(self.`deadlock`())
+            return .deadlock
+        case .deadEnd:
+            try SwiftTLA._authoredStep(self.`deadEnd`())
+            return .deadEnd
+        case .reachMaximumDepth:
+            try SwiftTLA._authoredStep(self.`reachMaximumDepth`())
+            return .reachMaximumDepth
+        case .walkFailure:
+            try SwiftTLA._authoredStep(self.`walkFailure`())
+            return .walkFailure
+        case .finishInconclusive:
+            try SwiftTLA._authoredStep(self.`finishInconclusive`())
+            return .finishInconclusive
+        case .temporalViolation:
+            try SwiftTLA._authoredStep(self.`temporalViolation`())
+            return .temporalViolation
+        case .finishFailure:
+            try SwiftTLA._authoredStep(self.`finishFailure`())
+            return .finishFailure
+        case .reportFailure:
+            try SwiftTLA._authoredStep(self.`reportFailure`())
+            return .reportFailure
+        case .continueRun:
+            try SwiftTLA._authoredStep(self.`continueRun`())
+            return .continueRun
+        case .returnResult:
+            try SwiftTLA._authoredStep(self.`returnResult`())
+            return .returnResult
         }
     }
 
@@ -3647,7 +3627,13 @@ struct SimulationControl {
     }
 
     public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        Machine._heldTake(_turn, on: &self)
+        SwiftTLA._stepInPlace {
+            try _take(_turn, includeStutters: false)
+        } == true
+    }
+
+    public mutating func _take(_ _turn: _Turn, includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        try Machine._heldTake(_turn, on: &self, includeStutters: _includeStutters)
     }
 
     public mutating func _apply(_ _input: _Input) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -3682,6 +3668,13 @@ struct SimulationControl {
 
     public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
         (try? Machine._systemFormalCall(for: _input).name) ?? "\(_input)"
+    }
+
+    public static func _ownedAction(_ _turn: _Turn) -> Machine.Action? {
+        switch _turn {
+        default:
+            nil
+        }
     }
 
     public static func _linkedName(_ _turn: _Turn) -> SwiftTLA.TLAValue.StringLiteralType {
@@ -3819,7 +3812,7 @@ struct SimulationControl {
         #else
         let _build = "release"
         #endif
-        return ("601c3eca2aaec25a5a991ddf7d7bb0bd81d531036da2d0206214bc9665dac3a0", _build, [])
+        return ("f767d49425395d32d45691bc3e6310d123e0d96a8a5525eeb7e4c45aca4d8b1d", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

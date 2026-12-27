@@ -108,6 +108,18 @@ struct CompositionShapeTests {
         refused(WL_OC_POA.Machine.self, "p.ms")
     }
 
+    @Test func anEmptyOwnedDictionaryChecksTheTypeOfFutureCopies() throws {
+        let refusal = SystemMachineError.copiesNotBuilt("ms", "copies that hold members of their own")
+        #expect(throws: refusal) { _ = try T_OC_NON.Machine.initialMachines(copies: ["ms": 1]) }
+
+        let nested = SystemMachineError.copiesNotBuilt("shelves", "copies that hold members of their own")
+        #expect(throws: nested) { _ = try FamilyShelfCopies.Machine.initialMachines(copies: ["shelves": 1]) }
+
+        let starts = try DynamicFamilyDesk.Machine.initialMachines(copies: ["workers": 1])
+        let empty = try #require(starts.first)
+        #expect(try empty._liveState.workers.isEmpty)
+    }
+
     @Test(arguments: compiledShapes)
     func compiledShape(_ shape: CompiledShape) throws {
         let held = try ShapeFiles.golden(shape.name).map(ShapeGraph.init(held:))

@@ -207,6 +207,24 @@ struct ClaimInspection {
         var reached = false
         var failed = false
         var probeRan = false
+        public func satisfies(_ invariant: Invariant) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _value = ClaimInspection(_swiftTLALoading: self)
+            return invariant._read(_value)
+        }
+        var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
+            let _value = ClaimInspection(_swiftTLALoading: self)
+            var _all = true
+            if !Machine._readInvariant0(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant1(_value) {
+                _all = false
+            }
+            if !Machine._readInvariant2(_value) {
+                _all = false
+            }
+            return _all
+        }
 
         public init(phase: Phase = .idle, probe: SwiftTLA.TLAValue.BooleanLiteralType = false, reached: SwiftTLA.TLAValue.BooleanLiteralType = false, failed: SwiftTLA.TLAValue.BooleanLiteralType = false, probeRan: SwiftTLA.TLAValue.BooleanLiteralType = false) {
             self.phase = phase
@@ -304,10 +322,12 @@ struct ClaimInspection {
                 .noEarlyFailure: "noEarlyFailure"]
         }
         public func _valueSymmetryFacts() throws -> SwiftTLA.ValueSymmetryModelFacts<Property> {
-            guard let record = ClaimInspection._swiftTLAValueSymmetry else {
-                return .unknown
-            }
-            return record.facts(properties: Self.formalPropertyNames, swiftNames: Self.claimSwiftNames, settings: nil)
+
+            return SwiftTLA.ValueSymmetryModelFacts(enums: [SwiftTLA.ValueSymmetryFacts<Property>(cases: [SwiftTLA.TLAValue.string("idle"), SwiftTLA.TLAValue.string("reachability"), SwiftTLA.TLAValue.string("invariant"), SwiftTLA.TLAValue.string("temporal")],
+            fixed: [],
+            claims: [:],
+            choosesAmong: false, isSymmetric: false,
+            settings: [])], texts: ["begin", "complete", "goal", "idle", "invariant", "invariants", "probed", "reachability", "safety", "temporal"])
         }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
             [.probeWasRequested: .init(file: "ClaimInspection.swift", line: 60, column: 5, endLine: 60, endColumn: 75, fileID: "SwiftTLA/ClaimInspection.swift"),
@@ -318,7 +338,7 @@ struct ClaimInspection {
             "ClaimInspection"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "c1b453f7ec3bfffb56f2ff6fd4fbc54ec4d720ebae279ac73934dd8e7ee2d67b"
+            "930ac2c23e93d0cc2fe197c7242dbb85a6d9abc8c496a94425bb6a086c29d6da"
         }
         public static func _starts(configuration: SwiftTLA.EmptyModelConfiguration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -381,7 +401,26 @@ struct ClaimInspection {
 
                 return (identity: (), stored__swiftTLA_effects: _value__swiftTLA_effects_5)
             }
-
+            public func satisfies(_ invariant: Invariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _value = try Machine._authoredModel(self)
+            return invariant._read(_value)
+            }
+            var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
+                get throws {
+                    let _value = try Machine._authoredModel(self)
+                    var _all = true
+                    if !Machine._readInvariant0(_value) {
+                        _all = false
+                    }
+                    if !Machine._readInvariant1(_value) {
+                        _all = false
+                    }
+                    if !Machine._readInvariant2(_value) {
+                        _all = false
+                    }
+                    return _all
+                }
+            }
         }
         private var _execution: Snapshot
         private init(execution: Snapshot) {
@@ -1031,17 +1070,26 @@ struct ClaimInspection {
             checking context: inout CheckingContext<CheckingRegisters>) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             true
         }
+        fileprivate static func _readInvariant0(_ _model: ClaimInspection) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`probeWasRequested`
+        }
         private static func _invariant0(in state: Snapshot, model _model: ClaimInspection,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`probeWasRequested`
+            return Self._readInvariant0(_model)
+        }
+        fileprivate static func _readInvariant1(_ _model: ClaimInspection) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`requiredProbeRan`
         }
         private static func _invariant1(in state: Snapshot, model _model: ClaimInspection,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`requiredProbeRan`
+            return Self._readInvariant1(_model)
+        }
+        fileprivate static func _readInvariant2(_ _model: ClaimInspection) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            return _model.`noEarlyFailure`
         }
         private static func _invariant2(in state: Snapshot, model _model: ClaimInspection,
             atLevel level: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            return _model.`noEarlyFailure`
+            return Self._readInvariant2(_model)
         }
         public static var invariantProperties: [Property] {
             [.probeWasRequested, .requiredProbeRan, .noEarlyFailure]
@@ -1090,7 +1138,7 @@ struct ClaimInspection {
         public func _visitRefinements(checking: Set<Property> = Set(Property.allCases), _ visitor: some SwiftTLA._RefinementVisitor<Self>) throws {
 
         }
-        public func satisfies(_ invariant: MachineInvariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        public func satisfies(_ invariant: Invariant) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try violatedInvariants(checking: [invariant._property], atLevel: 1).isEmpty
         }
         var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1334,6 +1382,7 @@ struct ClaimInspection {
 
 
 
+
         @_documentation(visibility: internal)
         public func _systemModel() throws -> ClaimInspection {
             try Self._authoredModel(_execution)
@@ -1369,8 +1418,9 @@ struct ClaimInspection {
             Self(execution: Snapshot(state: State(phase: _model.phase, probe: _model.probe, reached: _model.reached, failed: _model.failed, probeRan: _model.probeRan), _value__swiftTLA_effects_5: SwiftTLA._heldOutputs(_model._swiftTLAOutputs)))
         }
         @_documentation(visibility: internal)
-        public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout ClaimInspection)
-            -> SwiftTLA.TLAValue.BooleanLiteralType {
+        public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout ClaimInspection,
+                               includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false)
+            throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             false
         }
         @_documentation(visibility: internal)
@@ -1378,62 +1428,13 @@ struct ClaimInspection {
             guard _admitted || _admits(_input, on: _model) else {
                 return false
             }
-            let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
-                if case .begin(let _0, let _1) = _input {
-                try SwiftTLA._authoredStep(_model.`begin`(excluded: _0, redirected: _1))
-                return true
-            }
-            if case .goal(let _0) = _input {
-                try SwiftTLA._authoredStep(_model.`goal`(found: _0))
-                return true
-            }
-            if case .safety(let _0) = _input {
-                try SwiftTLA._authoredStep(_model.`safety`(violation: _0))
-                return true
-            }
-            if case .probed = _input {
-                try SwiftTLA._authoredStep(_model.`probed`())
-                return true
-            }
-                return nil
-            }
-            if let _ran {
-                return _ran
-            }
-            return _heldStep(&_model) {
-                try $0._systemSteps(for: _input)
-            }
-        }
-        private static func _heldStep(
-            _ _model: inout ClaimInspection,
-            moving: SwiftTLA.TLAValue.BooleanLiteralType = false,
-            _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
-        ) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _here = _heldMachine(_model)
-            // A turn that changes nothing and says nothing is no step, so a turn takes only its moves.
-            guard let _found = try? _steps(_here) else {
+            guard let _request = ClaimInspection._stepInput(_input) else {
                 return false
             }
-            let _outcomes = !moving ? _found : _found.filter {
-                SwiftTLA._isMove(changed: $0.member.snapshot != _here.snapshot, said: !$0.requests.isEmpty)
-            }
-            guard !_outcomes.isEmpty, let _pick = SwiftTLA._heldPick(below: _outcomes.count) else {
-                return false
-            }
-            let _step = _outcomes[_pick]
-            guard var _next = try? _step.member._systemModel()
-            else {
-                return false
-            }
-            _next._swiftTLAOutputs = _model._swiftTLAOutputs
-            for _request in _step.requests where !SwiftTLA._recordDoorMessage(_request) {
-                guard let _output = try? OutputRequests._output(_request) else {
-                return false
-            }
-                _next._swiftTLAOutputs._said.append(_output)
-            }
-            _model = _next
-            return true
+            return SwiftTLA._stepInPlace {
+                _ = try _model._performStep(_request)
+                return true
+            } == true
         }
         @_documentation(visibility: internal)
         public static func _systemRequesting(_ _model: ClaimInspection, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> ClaimInspection {
@@ -1488,28 +1489,92 @@ struct ClaimInspection {
         }
     }
 
+    public typealias StepInput = Machine.Action
+
+    fileprivate static func _stepInput(_ _action: Machine.Action) -> StepInput? {
+        _action
+    }
+
+    public enum StepReply: Sendable {
+        case begin
+        case goal
+        case safety
+        case probed
+    }
+
+    @discardableResult
+    public mutating func step(_ input: StepInput) throws(SwiftTLA.Refusal) -> StepReply {
+        try SwiftTLA._refusing {
+            try _performStep(input)
+        }
+    }
+
+    // Internal checking callers must see errors other than a modeled refusal.
+    mutating func _performStep(_ input: StepInput) throws -> StepReply {
+        switch input {
+        case .begin(let _v0, let _v1):
+            try SwiftTLA._authoredStep(self.`begin`(excluded: _v0, redirected: _v1))
+            return .begin
+        case .goal(let _v0):
+            try SwiftTLA._authoredStep(self.`goal`(found: _v0))
+            return .goal
+        case .safety(let _v0):
+            try SwiftTLA._authoredStep(self.`safety`(violation: _v0))
+            return .safety
+        case .probed:
+            try SwiftTLA._authoredStep(self.`probed`())
+            return .probed
+        }
+    }
+
     public static var _inputCanChoose: SwiftTLA.TLAValue.BooleanLiteralType {
         false
     }
 
     public typealias Effects = OutputRequests.Declaration
 
-    public struct MachineInvariant: Sendable {
+    public struct Invariant: Sendable {
         fileprivate let _property: Machine.Property
-
-        private init(_ property: Machine.Property) {
+        fileprivate let _read: @Sendable (ClaimInspection) -> SwiftTLA.TLAValue.BooleanLiteralType
+        private init(_ property: Machine.Property, read: @escaping @Sendable (ClaimInspection) -> SwiftTLA.TLAValue.BooleanLiteralType) {
             self._property = property
-
+            self._read = read
         }
         static var `probeWasRequested`: Self {
-            Self(.probeWasRequested)
+            Self(.probeWasRequested, read: {
+                    Machine._readInvariant0($0)
+                })
         }
         static var `requiredProbeRan`: Self {
-            Self(.requiredProbeRan)
+            Self(.requiredProbeRan, read: {
+                    Machine._readInvariant1($0)
+                })
         }
         static var `noEarlyFailure`: Self {
-            Self(.noEarlyFailure)
+            Self(.noEarlyFailure, read: {
+                    Machine._readInvariant2($0)
+                })
         }
+    }
+
+    public func satisfies(_ invariant: Invariant) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        let _value = self
+        return invariant._read(_value)
+    }
+
+    var satisfiesAll: SwiftTLA.TLAValue.BooleanLiteralType {
+        let _value = self
+        var _all = true
+        if !Machine._readInvariant0(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant1(_value) {
+            _all = false
+        }
+        if !Machine._readInvariant2(_value) {
+            _all = false
+        }
+        return _all
     }
 
     public static var _swiftTLAMostOutputs_begin: SwiftTLA.TLAValue.IntegerLiteralType {
@@ -1526,6 +1591,180 @@ struct ClaimInspection {
 
     public static var _swiftTLAMostOutputs_probed: SwiftTLA.TLAValue.IntegerLiteralType {
         1
+    }
+
+    public typealias _Input = Machine.Action
+
+    public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
+
+    public typealias _Said = _Outputs.Output
+
+    public static var _strong: SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
+    public var _said: [_Said] {
+        get {
+            _swiftTLAOutputs._said
+        }
+        set {
+            _swiftTLAOutputs._said = newValue
+        }
+    }
+
+    public static var _fixedTurns: [_Turn]? {
+        Machine._heldTurns
+    }
+
+    public func _turns<_E: Error>(_ _visit: (_Turn) throws(_E) -> Void) throws(_E) {
+        for _turn in Machine._heldTurns {
+            try _visit(_turn)
+        }
+    }
+
+    public static func _sends(_ _turn: _Turn) -> SwiftTLA.LinkSlots {
+        switch _turn {
+        default:
+            SwiftTLA.LinkSlots([0])
+        }
+    }
+
+    public static func _sends(_ _input: _Input) -> SwiftTLA.LinkSlots {
+        if case .`begin` = _input {
+            return SwiftTLA.LinkSlots([1])
+        }
+        if case .`goal` = _input {
+            return SwiftTLA.LinkSlots([1])
+        }
+        if case .`safety` = _input {
+            return SwiftTLA.LinkSlots([1])
+        }
+        if case .`probed` = _input {
+            return SwiftTLA.LinkSlots([1])
+        }
+        return SwiftTLA.LinkSlots([0])
+    }
+
+    public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    public static func _mostSaid(byAction _name: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.TLAValue.IntegerLiteralType? {
+        switch _name {
+        case "begin":
+            1
+        case "goal":
+            1
+        case "safety":
+            1
+        case "probed":
+            1
+        default:
+            nil
+        }
+    }
+
+    public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        SwiftTLA._stepInPlace {
+            try _take(_turn, includeStutters: false)
+        } == true
+    }
+
+    public mutating func _take(_ _turn: _Turn, includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        try Machine._heldTake(_turn, on: &self, includeStutters: _includeStutters)
+    }
+
+    public mutating func _apply(_ _input: _Input) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        _apply(_input, admitted: false)
+    }
+
+    public mutating func _apply(_ _input: _Input, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        Machine._heldApply(_input, on: &self, admitted: _admitted)
+    }
+
+    public static func _heldFields<_Visitor: SwiftTLA._HeldFieldVisitor>(
+        _ _left: Self, _ _right: Self, into _visitor: inout _Visitor
+    ) throws {
+        try Machine._heldFields(_left, _right, into: &_visitor)
+    }
+
+    public var _linkedKey: SwiftTLA._LinkedKey {
+        SwiftTLA._LinkedKey(self.structuralIdentity)
+    }
+
+    public var _linkedFormal: SwiftTLA.TLAValue {
+        SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Machine.self, self))
+    }
+
+    public static func _linkedKey(_ _input: _Input) -> SwiftTLA._LinkedKey {
+        SwiftTLA._LinkedKey(_input)
+    }
+
+    public static func _linkedFormal(_ _input: _Input) -> SwiftTLA.TLAValue {
+        SwiftTLA._LinkedFormal.message(try? Machine._systemFormalCall(for: _input), labels: Machine._systemFormalLabels(for: _input))
+    }
+
+    public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
+        (try? Machine._systemFormalCall(for: _input).name) ?? "\(_input)"
+    }
+
+    public static func _ownedAction(_ _turn: _Turn) -> Machine.Action? {
+        switch _turn {
+        default:
+            nil
+        }
+    }
+
+    public static func _linkedName(_ _turn: _Turn) -> SwiftTLA.TLAValue.StringLiteralType {
+        switch _turn {
+        default:
+            "\(_turn)"
+        }
+    }
+
+    public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
+    }
+
+    public func _visitLinkedInputs(_ _visit: (_Input) -> ()) throws {
+        try Machine._visitActionCandidates(model: .success(self)) { _candidate in
+        if Machine._isInput(_candidate) {
+            _visit(_candidate)
+        }
+        }
+    }
+
+    @_documentation(visibility: internal)
+    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
+        [SwiftTLA._LinkedClaim("probeWasRequested", .invariant, holds: {
+                    $0.`probeWasRequested`
+                }),
+            SwiftTLA._LinkedClaim("requiredProbeRan", .invariant, holds: {
+                    $0.`requiredProbeRan`
+                }),
+            SwiftTLA._LinkedClaim("noEarlyFailure", .invariant, holds: {
+                    $0.`noEarlyFailure`
+                })]
+    }
+
+    @_documentation(visibility: internal)
+    public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
+        true
+    }
+
+    public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
+        []
+    }
+
+    public static func _linkedInput(_ _action: Machine.Action) -> _Input {
+        _action
+    }
+
+    public static func _linkedOutput(_ _said: _Said) -> _Said? {
+        _said
+    }
+
+    public static func _linkedOutputFormal(_ _output: _Said) -> SwiftTLA.TLAValue {
+        SwiftTLA._LinkedFormal.message(_Outputs._observation(_output))
     }
 
     static func _swiftTLAProject<_Source, _Result>(
@@ -1579,7 +1818,7 @@ struct ClaimInspection {
         #else
         let _build = "release"
         #endif
-        return ("d19c1af2489226abf2d6b84df85a7c9b36404e7674d9b81cfe7c7993c468deb9", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("7c0b73395930a05b2a32db7aad83def74c168a2e0851a8e87c48e57387ab08c0", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1628,6 +1867,12 @@ extension ClaimInspection {
         self.`failed` = _swiftTLAState.`failed`
         self.`probeRan` = _swiftTLAState.`probeRan`
     }
+}
+
+extension ClaimInspection: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
+}
+
+extension ClaimInspection: SwiftTLA.Model, SwiftTLA._HeldFields {
 }
 
 extension ClaimInspection: SwiftTLA._SaysOutputs {

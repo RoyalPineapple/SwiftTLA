@@ -196,6 +196,12 @@ to find the broken result and refused message in the mutated services.
     removes fairness and withholds a replay confirmation in separate runs.
     `CheckerSelfCheckTests` checks all 4,128 configurations natively and
     compares batch totals with TLC when the pinned tools are installed.
+  - `NestedInitialChoicePortTests` compares the nested owned starts, labels and
+    transitions with pinned TLC. A negative control removes one initial tuple and
+    preserves the reachable graph.
+  - `OwnedFamilyPortTests` compares both bindings and all interleavings of direct and
+    nested process families with pinned TLC. A control changes one label without removing
+    an edge.
   - Wide arithmetic and process scheduling: `WideIntegerArithmeticTests` compares its graph with pinned TLC.
     Overflow itself is a Swift trap now and has no probe. `SystemSchedulingModelTests` checks the exported scheduling
     model with pinned TLC.

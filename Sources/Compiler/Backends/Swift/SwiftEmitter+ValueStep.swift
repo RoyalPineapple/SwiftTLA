@@ -42,8 +42,10 @@ extension SwiftEmitter {
             let authored = model.surface.authoredStruct
             let reaches = model.surface.memberActions.contains(method.name)
             let chooses = authored?.choosingInputs.contains(method.name) == true
-            let isolated = (reaches && authored?.inPlaceSteps.contains(method.name) != true)
-                || (chooses && authored?.pickingSteps.contains(method.name) != true)
+            // A declaration can lack the full refusal proof when it references another file.
+            // Keep each attempt private until the method has returned.
+            let isolated = authored?.inPlaceSteps.contains(method.name) != true
+                && (reaches || authored?.pickingSteps.contains(method.name) != true)
             let target = isolated ? "_candidate" : "self"
             let call = "\(target).`\(method.name)`(\(arguments.joined(separator: ", ")))"
             var invoke = returnsValue(method.name) ? "try SwiftTLA._authoredResult(\(call))" : "try SwiftTLA._authoredStep(\(call))"
@@ -52,7 +54,7 @@ extension SwiftEmitter {
             if isolated {
                 let body = returnsValue(method.name) ? "let _reply = \(invoke)" : invoke
                 let result = returnsValue(method.name) ? "\nreturn _reply" : ""
-                let condition = chooses ? "" : "(when: Self._inputCanChoose)"
+                let condition = reaches && !chooses ? "(when: Self._inputCanChoose)" : ""
                 invoke = """
                     try SwiftTLA._pickInPlace\(condition) {
                         var _candidate = self
@@ -102,10 +104,13 @@ extension SwiftEmitter {
 
             @discardableResult
             public mutating func step(_ input: StepInput) throws(SwiftTLA.Refusal) -> StepReply {
-                try SwiftTLA._refusing {
-                    switch input {
-                    \(bodies.joined(separator: "\n"))
-                    }
+                try SwiftTLA._refusing { try _performStep(input) }
+            }
+
+            // Internal checking callers must see errors other than a modeled refusal.
+            mutating func _performStep(_ input: StepInput) throws -> StepReply {
+                switch input {
+                \(bodies.joined(separator: "\n"))
                 }
             }
             """)

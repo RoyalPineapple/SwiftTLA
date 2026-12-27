@@ -286,8 +286,9 @@ public struct Diagnostic: Sendable, Equatable, CustomStringConvertible {
 struct Refusal: Error {
     let message: String
     let span: SourceSpan
-    /// The refusal holds whatever the model's siblings declare, so the attached macro reports it too.
-    var definite = false
+    /// Whether a sibling declaration can affect this refusal.
+    enum Evidence { case unresolved, missingName, writeOrder }
+    var evidence: Evidence = .unresolved
 }
 
 extension Gate {

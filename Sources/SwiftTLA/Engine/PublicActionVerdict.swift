@@ -1104,6 +1104,7 @@ package struct PublicActionVerdict {
 
 
 
+
         @_documentation(visibility: internal)
         public func _systemModel() throws -> PublicActionVerdict {
             try Self._authoredModel(_execution)
@@ -1135,8 +1136,9 @@ package struct PublicActionVerdict {
             Self(execution: Snapshot(state: State(expectedKind: _model.expectedKind, observedKind: _model.observedKind, payloadMatches: _model.payloadMatches, snapshotUnchanged: _model.snapshotUnchanged, evaluated: _model.evaluated, verdict: _model.verdict)))
         }
         @_documentation(visibility: internal)
-        public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout PublicActionVerdict)
-            -> SwiftTLA.TLAValue.BooleanLiteralType {
+        public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout PublicActionVerdict,
+                               includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false)
+            throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             false
         }
         @_documentation(visibility: internal)
@@ -1148,36 +1150,9 @@ package struct PublicActionVerdict {
                 return false
             }
             return SwiftTLA._stepInPlace {
-                _ = try _model.step(_request)
+                _ = try _model._performStep(_request)
                 return true
             } == true
-        }
-        private static func _heldStep(
-            _ _model: inout PublicActionVerdict,
-            moving: SwiftTLA.TLAValue.BooleanLiteralType = false,
-            _ _steps: (Self) throws -> [(member: Self, requests: [SwiftTLA.TransitionEffectObservation])]
-        ) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _here = _heldMachine(_model)
-            // A turn that changes nothing and says nothing is no step, so a turn takes only its moves.
-            guard let _found = try? _steps(_here) else {
-                return false
-            }
-            let _outcomes = !moving ? _found : _found.filter {
-                SwiftTLA._isMove(changed: $0.member.snapshot != _here.snapshot, said: !$0.requests.isEmpty)
-            }
-            guard !_outcomes.isEmpty, let _pick = SwiftTLA._heldPick(below: _outcomes.count) else {
-                return false
-            }
-            let _step = _outcomes[_pick]
-            guard let _next = try? _step.member._systemModel()
-            else {
-                return false
-            }
-            for _request in _step.requests {
-                _ = SwiftTLA._recordDoorMessage(_request)
-            }
-            _model = _next
-            return true
         }
         @_documentation(visibility: internal)
         public static func _systemRequesting(_ _model: PublicActionVerdict, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> PublicActionVerdict {
@@ -1303,14 +1278,19 @@ package struct PublicActionVerdict {
     @discardableResult
     public mutating func step(_ input: StepInput) throws(SwiftTLA.Refusal) -> StepReply {
         try SwiftTLA._refusing {
-            switch input {
-            case .inspect(let _v0, let _v1, let _v2, let _v3):
-                try SwiftTLA._authoredStep(self.`inspect`(expected: _v0, observed: _v1, matches: _v2, unchanged: _v3))
-                return .inspect
-            case .Terminating:
-                try SwiftTLA._authoredStep(self.`Terminating`())
-                return .Terminating
-            }
+            try _performStep(input)
+        }
+    }
+
+    // Internal checking callers must see errors other than a modeled refusal.
+    mutating func _performStep(_ input: StepInput) throws -> StepReply {
+        switch input {
+        case .inspect(let _v0, let _v1, let _v2, let _v3):
+            try SwiftTLA._authoredStep(self.`inspect`(expected: _v0, observed: _v1, matches: _v2, unchanged: _v3))
+            return .inspect
+        case .Terminating:
+            try SwiftTLA._authoredStep(self.`Terminating`())
+            return .Terminating
         }
     }
 
@@ -1431,7 +1411,13 @@ package struct PublicActionVerdict {
     }
 
     public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        Machine._heldTake(_turn, on: &self)
+        SwiftTLA._stepInPlace {
+            try _take(_turn, includeStutters: false)
+        } == true
+    }
+
+    public mutating func _take(_ _turn: _Turn, includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        try Machine._heldTake(_turn, on: &self, includeStutters: _includeStutters)
     }
 
     public mutating func _apply(_ _input: _Input) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1466,6 +1452,13 @@ package struct PublicActionVerdict {
 
     public static func _linkedName(_ _input: _Input) -> SwiftTLA.TLAValue.StringLiteralType {
         (try? Machine._systemFormalCall(for: _input).name) ?? "\(_input)"
+    }
+
+    public static func _ownedAction(_ _turn: _Turn) -> Machine.Action? {
+        switch _turn {
+        default:
+            nil
+        }
     }
 
     public static func _linkedName(_ _turn: _Turn) -> SwiftTLA.TLAValue.StringLiteralType {
@@ -1549,7 +1542,7 @@ package struct PublicActionVerdict {
         #else
         let _build = "release"
         #endif
-        return ("c9d562e5cf63cd98b794d3654cef650061b868a65a6036069616c2135b343b80", _build, [])
+        return ("c345a6d6318210f95c0103c9550d00b41fa93f73b42368852039bf1620c3ad60", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

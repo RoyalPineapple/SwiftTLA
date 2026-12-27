@@ -111,20 +111,28 @@ public func _pickInPlace<Result>(when needed: Bool = true, _ step: () throws -> 
     }
 }
 
-/// Each outcome of `run` over every combination of the choices it makes, in the check's order: `run` takes one step on a
-/// fresh copy and gives nil when the step is refused. A step that picks in place (`_pickInPlace`) takes the values of
-/// the current run of this script, so the checker sees every pick without a machine around the step.
-func everyPick<Outcome>(_ run: () -> Outcome?) -> [Outcome] {
+/// A probe stops at the first successful binding. The order and lifetime of nested
+/// choices are the same as in a full walk, independent of the application's picker.
+func firstBinding(accepting attempt: () throws -> Bool) rethrows -> Bool {
     let script = ChoiceScript()
-    return ChoiceScript.$current.withValue(script) {
-        ChoicePicker.$current.withValue(ChoicePicker.never) {
-            var outcomes: [Outcome] = []
+    return try ChoiceScript.$current.withValue(script) {
+        try ChoicePicker.$current.withValue(ChoicePicker.never) {
             repeat {
-                if let outcome = run() { outcomes.append(outcome) }
+                if try attempt() { return true }
             } while script.advance()
-            return outcomes
+            return false
         }
     }
+}
+
+/// A check observes every occurrence, even equal outcomes of different choices.
+func everyPick<Outcome>(_ run: () throws -> Outcome?) rethrows -> [Outcome] {
+    var outcomes: [Outcome] = []
+    _ = try firstBinding {
+        if let outcome = try run() { outcomes.append(outcome) }
+        return false
+    }
+    return outcomes
 }
 
 extension SystemMemberModel {

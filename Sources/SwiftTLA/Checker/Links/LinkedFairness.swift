@@ -39,9 +39,6 @@ extension _LinkedComposable {
     @_documentation(visibility: internal)
     public static var _linkedFairness: [_LinkedFairness<Self>]? { nil }
 
-    /// A model whose turns are not one fixed list.
-    @_documentation(visibility: internal)
-    public static var _fixedTurns: [_Turn]? { nil }
 }
 
 /// One fairness condition of a composition, as the composer names it: each member's conditions are its own, an

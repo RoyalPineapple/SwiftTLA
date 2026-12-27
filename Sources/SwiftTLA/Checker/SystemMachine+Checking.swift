@@ -57,6 +57,7 @@ extension SystemMachine {
 
     /// Every combination of the boxes' initial states. An application's machine has no pools: it takes any id it is sent.
     static func starts(configuration: Spec.Configuration, pools: MemberIDPools) throws -> [Self] {
+        if let values = try ownedStarts(configuration: configuration, pools: pools) { return values }
         let required = Set(Spec._requirements)
         guard required == SystemLinkReference.supplied else { throw SystemMachineError.unresolvedLink(Spec.name) }
         let targets = required.union(Spec._links.map(\.role))
@@ -159,6 +160,11 @@ extension SystemMachine {
     }
 
     func selectedSteps(for action: Action, checking context: inout CheckingContext<CheckingRegisters>) throws -> [Step] {
+        if let root = snapshot.owned {
+            let row = try ownedRow(root.value, selected: action)
+            if let failure = row.failures[action] { throw failure }
+            return row.steps
+        }
         let inputs = try inputTurns().filter { $0.action == action }
         return try steps(checking: &context, inputs: inputs, forInput: !inputs.isEmpty) { candidate, reason in
             if candidate == action { throw reason }
@@ -173,12 +179,21 @@ extension SystemMachine {
         _ visit: (Action, Self) throws -> Bool,
         onEvaluationFailure: (Action, NativeMachineEvaluationError) throws -> Bool
     ) throws -> Bool {
-        let inputs = try inputTurns()
-        let candidates = try inputs.map(\.action) + insideCandidates()
-        guard !candidates.isEmpty else { return false }
+        let candidates: [Action]
+        let row: [Step]
         var failures: [Action: NativeMachineEvaluationError] = [:]
-        let row = try steps(checking: &context, inputs: inputs) { action, reason in
-            if failures[action] == nil { failures[action] = reason }
+        if let root = snapshot.owned {
+            let result = try ownedRow(root.value, includeStutters: true)
+            candidates = result.candidates
+            failures = result.failures
+            row = result.steps
+        } else {
+            let inputs = try inputTurns()
+            candidates = try inputs.map(\.action) + insideCandidates()
+            guard !candidates.isEmpty else { return false }
+            row = try steps(checking: &context, inputs: inputs) { action, reason in
+                if failures[action] == nil { failures[action] = reason }
+            }
         }
         let groups = Dictionary(grouping: row, by: \.action)
         return try visitValidationCandidates(candidates, visit, onEvaluationFailure: onEvaluationFailure) { action, yield in
@@ -198,13 +213,17 @@ extension SystemMachine {
     }
 
     func inputCandidates() throws -> [Action] {
-        try withIDPools { try Spec.mapInputs(at: snapshot.members) { _, action in action } }
+        if let root = snapshot.owned {
+            return try ownedRow(root.value, candidatesOnly: true, inputsOnly: true).candidates
+        }
+        return try withIDPools { try Spec.mapInputs(at: snapshot.members) { _, action in action } }
     }
 
     /// Each passed-through action, at each of the member's arguments, then each delivery, then the actions
     /// of each member's inside steps.
     public func actionCandidates() throws -> [Action] {
-        try inputCandidates() + insideCandidates()
+        if let root = snapshot.owned { return try ownedRow(root.value, candidatesOnly: true).candidates }
+        return try inputCandidates() + insideCandidates()
     }
 
     private func insideCandidates() throws -> [Action] {
@@ -301,7 +320,10 @@ extension SystemMachine {
     public static var hasProcess: Bool { Spec.members.contains(where: \.hasProcess) }
     @_documentation(visibility: internal)
     public var _hasUnfinishedProcess: Bool {
-        get throws { try snapshot.members.contains { try $0.machines.contains { try $0._hasUnfinishedProcess } } }
+        get throws {
+            if let root = snapshot.owned { return !root.value._finished }
+            return try snapshot.members.contains { try $0.machines.contains { try $0._hasUnfinishedProcess } }
+        }
     }
 
     /// The model's own claims are named by their properties; a member's claim by its role and its Swift name.
@@ -322,7 +344,14 @@ extension SystemMachine {
 
     /// The author's struct at `snapshot`, as a claim reads it: each box at its state, the messages waiting on the
     /// model's own wires (`pendingDeliveries`) and whether the model is idle (`isIdle`).
-    private static func model(at snapshot: SystemSnapshot) throws -> Spec.Model {
+    static func model(at snapshot: SystemSnapshot, exhaustive: Bool = true) throws -> Spec.Model {
+        if let root = snapshot.owned {
+            var value = root.value
+            let readiness = try ownedReadiness(value, exhaustive: exhaustive)
+            value._observeOwned(readiness)
+            guard let model = value as? Spec.Model else { throw SystemMachineError.memberMismatch }
+            return model
+        }
         let idle = try SystemMachine(members: snapshot.members, queues: snapshot.queues,
             configuration: snapshot.configuration).isIdle
         return try Spec.load(SystemModels(members: snapshot.members, configuration: snapshot.configuration,
@@ -620,12 +649,20 @@ extension SystemMachine: SystemMemberMachine {
     /// Only a claim reads `isIdle`. Probing it here would take the member's turns again and
     /// attribute a failed turn to whichever input loaded the holder.
     public func _systemModelForStep() throws -> Spec.Model {
-        try Spec.load(SystemModels(members: snapshot.members, configuration: snapshot.configuration))
+        if let root = snapshot.owned {
+            guard let model = root.value as? Spec.Model else { throw SystemMachineError.memberMismatch }
+            return model
+        }
+        return try Spec.load(SystemModels(members: snapshot.members, configuration: snapshot.configuration))
     }
 
     /// Each box stored back from the struct; the queues stay. An own action of a model holding this one may change
     /// this model's state by calling one of this model's own actions.
     public func _systemStored(_ model: Spec.Model) throws -> Self {
+        if snapshot.owned != nil {
+            guard let value = model as? any _LinkedComposable else { throw SystemMachineError.memberMismatch }
+            return Self(owned: value, configuration: snapshot.configuration)
+        }
         let members = try Spec.store(model, into: SystemModels(members: snapshot.members, configuration: snapshot.configuration))
         return Self(members: members, queues: aligned(snapshot.queues, to: Self.wires(for: members)), configuration: snapshot.configuration)
     }

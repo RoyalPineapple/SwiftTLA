@@ -24,9 +24,13 @@ public protocol _LinkedModel: Sendable {
     /// One thing a step emits: an output, a send on a link, an awaited request, or an answer to one.
     associatedtype _Said: Sendable
 
+    /// The model's turns when it has the same turns in every state, as its holder numbers them; nil otherwise.
+    static var _fixedTurns: [_Turn]? { get }
     /// The value's turns now, in reading order. They can differ from state to state (a holder of copies has the turns
     /// of the copies it holds), so whoever runs the model asks again after each step.
     func _turns<E: Error>(_ visit: (_Turn) throws(E) -> Void) throws(E)
+    /// The width includes an empty family site. All its bindings share its position.
+    func _turnSites<E: Error>(_ visit: (_Turn) throws(E) -> Void) throws(E) -> Int
     /// False when a descendant needs an extra program counter or a procedure
     /// frame that only its machine carries. Decide this before accepting an input.
     static var _holdsTurnState: Bool { get }
@@ -51,6 +55,8 @@ public protocol _LinkedModel: Sendable {
     /// Takes `turn` in place. False: the turn can't run (the process is elsewhere, or `#when` refused before any
     /// write), and nothing was written, `_said` included.
     mutating func _take(_ turn: _Turn) -> Bool
+    /// Checking retains a legal silent self-loop as an outcome of its binding.
+    mutating func _take(_ turn: _Turn, includeStutters: Bool) throws -> Bool
     /// Takes `input` in place. False: `#when` refused it before any write, and nothing was written.
     mutating func _apply(_ input: _Input) -> Bool
     /// The actor has checked the domain on this same state before entering the run.
@@ -72,7 +78,14 @@ public protocol _LinkedModel: Sendable {
 }
 
 extension _LinkedModel {
+    /// A model whose turns are not one fixed list.
+    @_documentation(visibility: internal)
+    public static var _fixedTurns: [_Turn]? { nil }
+
     @inlinable public static var _holdsTurnState: Bool { true }
+
+    /// Linked-only and hand-written conformances have no separate outcome filter.
+    public mutating func _take(_ turn: _Turn, includeStutters _: Bool) -> Bool { _take(turn) }
 
     public mutating func _apply(_ input: _Input, admitted: Bool) -> Bool { _apply(input) }
 
@@ -83,6 +96,17 @@ extension _LinkedModel {
     @inlinable public static func _isRequest(_ input: _Input) -> Bool { true }
 
     // swiftlint:disable unavailable_function
+    /// The standalone roster keeps each member separate. Owned holders supply
+    /// their site width as part of the same walk that binds their turns.
+    @inlinable public func _turnSites<E: Error>(_ visit: (_Turn) throws(E) -> Void) throws(E) -> Int {
+        var count = 0
+        try _turns { (turn: _Turn) throws(E) in
+            try visit(turn)
+            count += 1
+        }
+        return count
+    }
+
     /// A model whose actions return nothing is never awaited: the gate refuses `await` on such an action.
     public mutating func _answer(_: _Input) -> TransitionEffectObservation? {
         preconditionFailure("Only an action that returns a value is awaited.")

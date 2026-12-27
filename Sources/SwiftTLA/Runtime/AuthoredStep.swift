@@ -309,10 +309,16 @@ func _checkingAssertions(_ log: _AuthoredAssertions, _ body: () throws -> Void) 
 
 /// Runs `body`, an author's step taken in place while the checker composes models, under a record that knows no
 /// assert: the first false one, which fails the step at its line.
-func _firstFailedAssert<Result>(_ body: () -> Result) -> (Result, NativeMachineEvaluationError?) {
+func _firstFailedAssert<Result>(_ body: () throws -> Result) rethrows -> (Result, NativeMachineEvaluationError?) {
     let log = _AuthoredAssertions(sites: [])
-    let result = _AuthoredAssertions.$current.withValue(log) { body() }
-    return (result, log.take().first?.failure)
+    do {
+        let result = try _AuthoredAssertions.$current.withValue(log) { try body() }
+        return (result, log.take().first?.failure)
+    } catch {
+        // The failed assertion preceded this error. Keep its original site.
+        if let first = log.take().first { throw first.failure }
+        throw error
+    }
 }
 
 /// Whether the assert at `site`, the opening parenthesis of its call, holds on every way through `step` that reaches

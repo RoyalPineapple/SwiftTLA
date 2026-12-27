@@ -77,8 +77,7 @@ extension SwiftEmitter {
 
     /// Every field of the author's struct, listed once (`_HeldFields`): each field the export writes, at its formal
     /// name, read from the struct, then each setting. The library builds the state's identity, its hash and its export
-    /// from this one list. A machine-only frame is absent from the value and
-    /// remains part of the full snapshot used for execution and checking.
+    /// from this one list, including any suspended procedure.
     private func heldFieldsDeclaration(
         _ fields: [(formalName: String, id: VariableID, type: CompiledValueType)]
     ) throws -> [DeclSyntax] {

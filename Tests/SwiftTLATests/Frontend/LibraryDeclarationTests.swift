@@ -205,6 +205,63 @@ struct LibraryDeclarationTests {
         }
     }
 
+    private enum LinkedRow: TLALinked {
+        static var tlaSwiftName: String { "EdgeRow" }
+        static let body = "struct EdgeRow: Hashable, Sendable { let targets: [Int] }"
+        static var tlaLinkage: TLALinkage { .source(body) }
+    }
+
+    private enum RowLookup: TLALinked {
+        static var tlaSwiftName: String { "RowLookup" }
+        static let body = """
+            enum RowLookup {
+                static func matches(_ row: EdgeRow, at index: Int) -> Bool {
+                    index >= 0 && index < row.targets.count && row.targets[index] == 7
+                }
+            }
+            """
+        static var tlaLinkage: TLALinkage { .librarySource(body) }
+    }
+
+    private static func rowClient(nested: String = "") -> String {
+        """
+        @TLAModel struct RowClient {
+            \(nested)
+            private(set) var row: EdgeRow = EdgeRow(targets: [7])
+            private(set) var found = false
+            @Action mutating func inspect() { found = RowLookup.matches(row, at: 0) }
+        }
+        """
+    }
+
+    @Test func aLinkedLibrarySubscriptsAnArrayInASharedRecord() throws {
+        let source = Self.rowClient()
+        let linked = TLAStandardLibrary.linked + [LinkedRow.self, RowLookup.self]
+        let compiled = try CompiledModel(fixtureSource: source, declarationNamed: "RowClient", linked: linked)
+        _ = try compiled.nativeMembers()
+        let checked = Gate.check(sources: [("RowClient.swift", "import Rows\n" + source)], libraries: [
+            "Rows": [("EdgeRow.swift", "@TLAShared " + LinkedRow.body), ("RowLookup.swift", "@TLALibrary " + RowLookup.body)]
+        ])
+        try #require(checked.diagnostics.isEmpty, "\(checked.diagnostics)")
+        let bundle = try CheckedGraphSpecification(result: checked, declaration: "RowClient",
+            validation: ("RowClient", compiled.program.identity)).tlaBundle
+        try bundle.validateDeclaredClosure()
+        #expect(bundle.tla.contains("RowLookup_matches("))
+        // A formal may be renamed to avoid shadowing the client's row variable.
+        #expect(bundle.tla.contains(".targets[") && bundle.tla.contains("+ 1] = 7"), "\(bundle.tla)")
+    }
+
+    @Test func aCallerRecordCannotSupplyAMissingLibraryDependency() throws {
+        let source = Self.rowClient(nested: LinkedRow.body)
+        let linked = TLAStandardLibrary.linked + [RowLookup.self]
+        // The same declaration inside the caller is sufficient for the field, but invisible to RowLookup.
+        _ = try CompiledModel(fixtureSource: source.replacingOccurrences(of: "RowLookup.matches(row, at: 0)",
+            with: "row.targets[0] == 7"), declarationNamed: "RowClient", linked: linked)
+        #expect(throws: SourceParseDiagnostic.self) {
+            _ = try CompiledModel(fixtureSource: source, declarationNamed: "RowClient", linked: linked)
+        }
+    }
+
     private enum DeepLinkedLibrary: TLALinked {
         static var tlaSwiftName: String { "CounterLibrary" }
         static var tlaLinkage: TLALinkage {
@@ -299,6 +356,20 @@ struct LibraryDeclarationTests {
                 #expect(diagnostic.actual.contains("SecondLibraryNamespace.CounterLibrary"))
             }
         }
+    }
+
+    @Test("Changing a library reached only by a checked getter invalidates that model's identity")
+    func checkedGetterUsesLinkedBody() throws {
+        let source = """
+            @TLAModel struct LibraryCounter {
+                private(set) var count = 0
+                @Action mutating func reset() { count = 0 }
+                @Invariant var correct: Bool { CounterLibrary.advance(count) == 101 }
+            }
+            """
+        let first = try CompiledModel(fixtureSource: source, declarationNamed: "LibraryCounter", linked: [Self.first])
+        let second = try CompiledModel(fixtureSource: source, declarationNamed: "LibraryCounter", linked: [Self.second])
+        #expect(first.program.identity != second.program.identity)
     }
 
     @Test("one linked declaration resolves its own body, including a repeated link")

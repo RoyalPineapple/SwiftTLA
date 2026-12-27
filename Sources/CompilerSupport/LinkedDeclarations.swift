@@ -24,11 +24,11 @@ package struct LinkedDeclarations: Sendable {
     /// Keep every distinct declaration even when the Swift names or sources coincide.
     private let sharedSources: [String: [ObjectIdentifier: SharedSource]]
 
-    /// `@TLAShared` declarations read from source rather than linked as compiled types, by Swift name: the shared types
-    /// of the engine models that swifttla-generate is expanding, which the runtime it was built with may not have yet.
-    /// During engine regeneration the source is authoritative. The generator links the previous
-    /// runtime, whose copy of this declaration may still have the old fields.
-    @TaskLocal package static var sourceSharedDeclarations: [String: String] = [:]
+    /// The generator is built with the previous engine. Its linked types and
+    /// helpers can already be stale on the first regeneration.
+    /// nil means this expansion has no source census. A complete target
+    /// with no remaining declarations is a real, empty environment.
+    @TaskLocal package static var sourceDeclarations: [String: TLALinkage]?
 
     /// The identity of a declaration linked from source.
     private enum SourceDeclaration: TLALinked {
@@ -44,25 +44,36 @@ package struct LinkedDeclarations: Sendable {
         }
     }
 
+    /// The declaration gate sees the same unambiguous authored libraries as the model parser.
+    /// The linked text omits its marker, just like TLAStandardLibrary.authoredLibraries.
+    package var gateSourceTexts: [String] {
+        sharedSourceTexts + librarySources.keys.sorted().compactMap { name in
+            guard case .declaration(let body, nil)? = librarySources[name] else { return nil }
+            return "@TLALibrary " + body
+        }
+    }
+
     package init(_ linked: [any TLALinked.Type]) {
         var modules: [String: [ObjectIdentifier: (type: any TLALinked.Type, module: TLASpec)]] = [:]
         var libraries: [String: [ObjectIdentifier: SharedSource]] = [:]
         var sharedSources: [String: [ObjectIdentifier: SharedSource]] = [:]
-        for entry in linked {
-            switch entry.tlaLinkage {
+        func register(_ entry: any TLALinked.Type, name: String, linkage: TLALinkage) {
+            let identity = ObjectIdentifier(entry)
+            switch linkage {
             case .formalModule(let module):
-                let name = entry.tlaSwiftName
-                let identity = ObjectIdentifier(entry)
-                if modules[name]?[identity] == nil {
-                    modules[name, default: [:]][identity] = (entry, module)
-                }
+                modules[name, default: [:]][identity] = (entry, module)
             case .librarySource(let source):
-                libraries[entry.tlaSwiftName, default: [:]][ObjectIdentifier(entry)] =
-                    SharedSource(type: entry, text: source)
+                libraries[name, default: [:]][identity] = SharedSource(type: entry, text: source)
             case .source(let source):
-                sharedSources[entry.tlaSwiftName, default: [:]][ObjectIdentifier(entry)] =
-                    SharedSource(type: entry, text: source)
+                sharedSources[name, default: [:]][identity] = SharedSource(type: entry, text: source)
             }
+        }
+        let current = Self.sourceDeclarations ?? [:]
+        for entry in linked where current[entry.tlaSwiftName] == nil {
+            register(entry, name: entry.tlaSwiftName, linkage: entry.tlaLinkage)
+        }
+        for (name, linkage) in current {
+            register(SourceDeclaration.self, name: name, linkage: linkage)
         }
         self.modules = modules.mapValues { candidates in
             if candidates.count == 1, let declaration = candidates.values.first {
@@ -76,9 +87,6 @@ package struct LinkedDeclarations: Sendable {
             }
             return .ambiguous(candidates.values.map { Self.displayName(of: $0.type) }.sorted())
         }
-        for (name, text) in Self.sourceSharedDeclarations {
-            sharedSources[name] = [ObjectIdentifier(SourceDeclaration.self): SharedSource(type: SourceDeclaration.self, text: text)]
-        }
         self.sharedSources = sharedSources
     }
 
@@ -87,14 +95,15 @@ package struct LinkedDeclarations: Sendable {
     /// Only a type position links a declaration (`FormalSet<Node>`, `var cache: [Node: CacheState]`): a local value
     /// with the same name, as `let Node = config.nodes`, does not.
     package func sharedDeclarations(
-        namedIn declaration: some DeclGroupSyntax, typeParameters: [String], actionNamespace: String?
+        namedIn declaration: some DeclGroupSyntax, typeParameters: [String], actionNamespace: String?,
+        fieldTypes: [TokenSyntax] = []
     ) throws -> [DeclSyntax] {
         guard !sharedSources.isEmpty else { return [] }
         let localNames = Self.localTypeNames(in: declaration.memberBlock.members).union(typeParameters)
         let action = declaration.memberBlock.members.compactMap { $0.decl.as(EnumDeclSyntax.self) }
             .first { $0.name.sourceIdentifierName == actionNamespace }
         let actionNames = action.map { Self.localTypeNames(in: $0.memberBlock.members) } ?? []
-        let uses = Self.typeNames(in: Syntax(declaration)).filter { use in
+        let uses = (Self.typeNames(in: Syntax(declaration)) + fieldTypes).filter { use in
             let name = use.sourceIdentifierName
             guard !localNames.contains(name), sharedSources[name] != nil else { return false }
             if let action, actionNames.contains(name) {

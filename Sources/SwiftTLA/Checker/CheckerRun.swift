@@ -1,3 +1,15 @@
+/// The engine owns its assertions, including one followed by refusal or another error.
+/// Run inside the same trial the holder already uses to decide whether this turn moves.
+func _checkingMove<Model: _LinkedModel>(_ model: inout Model, _ turn: Model._Turn) throws -> Bool {
+    try _takeOwnedMove(on: &model, includeStutters: false) { trial in
+        var moved = false
+        try _checkingAssertions(_AuthoredAssertions(sites: [])) {
+            moved = try trial._take(turn, includeStutters: true)
+        }
+        return moved
+    }
+}
+
 /// One run of the authored Checker. Keep its struct between replies so its graph and work tables stay in place.
 /// Every reply settles before the next one.
 struct CheckerRun {
@@ -9,7 +21,9 @@ struct CheckerRun {
             usesView: configuration.usesView, frozenFields: configuration.frozenFields,
             shorterStops: configuration.shorterStops, stopOnViolation: configuration.stopOnViolation,
             stopOnReachability: configuration.stopOnReachability, retainGraph: configuration.retainGraph,
-            temporalClaims: configuration.temporalClaims)))
+            temporalClaims: configuration.temporalClaims)),
+            // Only retained runs request a path. Streaming replies publish directly.
+            fixedTurns: configuration.retainGraph ? Checker._fixedTurns : [])
     }
 
     /// Use the same deterministic run as sendTakingOnlyOutcome. The runtime schedules all owned turns and
@@ -19,6 +33,7 @@ struct CheckerRun {
         var outputs: [Checker.Output] = []
         let accepted = try ChoicePicker.$current.withValue(nil) {
             try held.drive(input: reply, guarded: false, committed: &committed,
+                           apply: { try $0.answer($1) }, take: _checkingMove,
                            publish: { model in
                 outputs += model._said
                 model._said.removeAll(keepingCapacity: true)
@@ -63,6 +78,10 @@ struct CheckerRun {
         var checker: Checker
 
         mutating func _apply(_ reply: _Input) -> Bool {
+            _stepInPlace { try answer(reply) } == true
+        }
+
+        mutating func answer(_ reply: _Input) throws -> Bool {
             switch reply {
             case .arrive(let changed, let containsGoal, _):
                 guard changed.members.count == checker.frozenFields, containsGoal.members.count == checker.frozenFields else { return false }
@@ -87,10 +106,15 @@ struct CheckerRun {
             default:
                 guard Checker.OwnMachine._admits(reply, on: checker) else { return false }
             }
-            return _stepInPlace {
-                _ = try checker.step(reply)
-                return true
-            } == true
+            // Input steps have no enclosing member trial. Commit only after the assertion log closes.
+            var next = checker
+            do {
+                try _checkingAssertions(_AuthoredAssertions(sites: [])) { _ = try next._performStep(reply) }
+            } catch is Refusal {
+                return false
+            }
+            checker = next
+            return true
         }
 
         // All turns and outputs belong to the generated holder. Replies never reserve a mailbox.
@@ -105,11 +129,14 @@ struct CheckerRun {
             set { checker._said = newValue }
         }
         func _turns<E: Error>(_ visit: (_Turn) throws(E) -> Void) throws(E) {
-            // PathSearch is the only process in Checker. Explore only requests a path when it
-            // retains the graph. Streaming runs finish by emitting events directly.
-            guard checker.retainGraph else { return }
             try checker._turns(visit)
         }
-        mutating func _take(_ turn: _Turn) -> Bool { checker._take(turn) }
+        mutating func _take(_ turn: _Turn) -> Bool {
+            _stepInPlace { try _take(turn, includeStutters: false) } == true
+        }
+
+        mutating func _take(_ turn: _Turn, includeStutters: Bool) throws -> Bool {
+            try checker._take(turn, includeStutters: includeStutters)
+        }
     }
 }

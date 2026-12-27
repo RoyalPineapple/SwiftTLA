@@ -61,6 +61,25 @@ struct OwnStepShapeTests {
         #expect(run.verdict == (shape.name == "OS_Desk" ? "holds" : "deadlock"))
     }
 
+    @Test func nestedWriteThenSilentTurnThenOutputOnly() throws {
+        var holder = ShelfSignal()
+        let turn = try #require(holder._turnList.first)
+        let changed = holder._take(turn)
+        #expect(changed)
+        #expect(holder.shelf.lamp.on)
+        #expect(holder._said.isEmpty)
+        let still = holder._take(turn)
+        #expect(!still)
+        let listening = holder._apply(.listen)
+        try #require(listening)
+        let before = holder.structuralIdentity
+        let emitted = holder._take(turn)
+        #expect(emitted)
+        #expect(holder._said == [.lit])
+        holder._said = []
+        #expect(holder.structuralIdentity == before)
+    }
+
     @Test("A looping step changes just an owned member once, then stutters")
     func memberOnlyWrite() throws {
         var holder = OS_Once()
@@ -84,6 +103,9 @@ struct OwnStepShapeTests {
         let moved = checked[0].machine
         #expect(try moved._systemModel().lamp.on)
         #expect(moved.snapshot == live[0].machine.snapshot)
+        // Raw readiness includes the enabled silent binding even after the visible write.
+        #expect(try !root.isIdle)
+        #expect(try !moved.isIdle)
         #expect(try moved.successors().isEmpty)
         #expect(try moved._liveInsideOutcomes(1).isEmpty)
     }

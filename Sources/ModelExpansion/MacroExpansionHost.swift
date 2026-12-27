@@ -141,20 +141,27 @@ extension MacroExpansionHost {
     package static func expandEngineSource(
         _ file: SourceFileSyntax, target: [SourceFileSyntax] = [], in context: BasicMacroExpansionContext
     ) throws -> String {
-        let shared = sharedDeclarations(in: target)
-        return try LinkedDeclarations.$sourceSharedDeclarations.withValue(shared) {
-            try Gate.$linkedShared.withValue(shared.keys.sorted().compactMap { shared[$0] }) {
+        let current = target.isEmpty ? nil : try sourceDeclarations(in: target)
+        return try LinkedDeclarations.$sourceDeclarations.withValue(current) {
+            try Gate.$linkedShared.withValue(LinkedDeclarations(engineLinkedDeclarations).gateSourceTexts) {
                 try isLinkedDeclarations(file) ? expandDeclarations(file, in: context).description : expandEngineModel(file, in: context)
             }
         }
     }
 
-    /// The top-level `@TLAShared` types of `files`, by name, in the text a model plugin links.
-    private static func sharedDeclarations(in files: [SourceFileSyntax]) -> [String: String] {
-        var found: [String: String] = [:]
-        for case let declaration? in files.flatMap(\.statements).map({ $0.item.asProtocol(DeclGroupSyntax.self) })
-            where linkedAttribute(of: declaration) == "TLAShared" {
-            if let name = declaration.asProtocol(NamedDeclSyntax.self)?.name.text { found[name] = sharedSource(of: declaration) }
+    /// Read the target's declarations in exactly the form their macros would link.
+    private static func sourceDeclarations(in files: [SourceFileSyntax]) throws -> [String: TLALinkage] {
+        var found: [String: TLALinkage] = [:]
+        for case let declaration? in files.flatMap(\.statements).map({ $0.item.asProtocol(DeclGroupSyntax.self) }) {
+            guard let kind = linkedAttribute(of: declaration),
+                  let name = declaration.asProtocol(NamedDeclSyntax.self)?.name.sourceIdentifierName else { continue }
+            guard found[name] == nil else { throw EngineExpansionError.duplicateDeclaration(name) }
+            if kind == "TLALibrary" {
+                guard let library = declaration.as(EnumDeclSyntax.self) else { throw EngineExpansionError.unsupportedLayout }
+                found[name] = .librarySource(librarySource(of: library))
+            } else {
+                found[name] = .source(sharedSource(of: declaration))
+            }
         }
         return found
     }
@@ -431,9 +438,11 @@ extension MacroExpansionHost {
 
 private enum EngineExpansionError: Error, CustomStringConvertible {
     case unsupportedLayout, unsupportedMembers, memberExpansionFailed
+    case duplicateDeclaration(String)
 
     var description: String {
         switch self {
+        case .duplicateDeclaration(let name): "Multiple engine declarations named \(name)."
         case .unsupportedLayout: "Expected imports, one top-level @TLAModel, and optional extensions."
         case .unsupportedMembers: "The generated model members contain invalid syntax or require another macro expansion."
         case .memberExpansionFailed: "The attached model member expansion failed."

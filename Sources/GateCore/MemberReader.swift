@@ -730,7 +730,7 @@ extension StmtReader {
                 try carry(action, of: held, arguments: nil, returning: invocation?.arguments ?? [], &inner)
             }
             // The member's turn has passed the rule on its own, so a late refusal here comes from an `@Outputs(of:)` method.
-            var progress = StmtReader.Progress()
+            var progress = StmtReader.Progress(helpers: helpers)
             if let late = StmtReader.lateWhen(carried.statements, &progress, choices: false) {
                 throw Refusal(message: StmtReader.refusingOutputs, span: late.span)
             }
@@ -961,7 +961,7 @@ extension StmtReader {
             handlersTrap = handlersTrap || expression.canTrapItself
             for called in expression.calledHelpers {
                 guard helpers.indices.contains(called) else { throw refuse() }
-                if helpers[called].reads.contains(member) || helpers[called].asksEnabledness { whole = true }
+                if helpers[called].reads.contains(member) || helpers[called].mayAskEnabledness { whole = true }
                 handlersTrap = handlersTrap || helpers[called].canTrap
             }
         }

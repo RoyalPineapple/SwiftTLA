@@ -317,7 +317,7 @@ extension SwiftEmitter {
     /// ordinary step use the compiler-resolved destinations: assigning the location cannot fail after the method writes.
     ///
     /// A turn that picks moves `_at` inside `_pickInPlace`, and a pick that stuttered (`stutter`) is refused there.
-    func inPlaceTake(_ step: InPlaceTurn, run: (String) -> String) throws -> String {
+    func inPlaceTake(_ step: InPlaceTurn, authored: Bool = false, run: (String) -> String) throws -> String {
         guard let turn = step.turn, let process = model.surface.authoredStruct?.processes.first, let checked = process.plan,
               checked.turns.indices.contains(turn.index)
         else { throw unsupported("an in-place process turn without a checked plan") }
@@ -336,15 +336,17 @@ extension SwiftEmitter {
             var same = fields.enumerated().map { ", _model.\($0.element) == _was\($0.offset)" }.joined()
             // A turn that said something is a step even where it changed no field.
             if case .holder = check {
-                before += "let _wasHolder = _model._linkedKey\n"
+                let key = "SwiftTLA._HeldKey<\(model.typeName)>(_model)"
+                before += "let _wasHolder = \(key)\n"
                 before += "let _sent = _model._said.count + SwiftTLA._LinkedHolding.sentCount\n"
-                same += ", _model._linkedKey == _wasHolder, _model._said.count + SwiftTLA._LinkedHolding.sentCount == _sent"
+                same += ", \(key) == _wasHolder, _model._said.count + SwiftTLA._LinkedHolding.sentCount == _sent"
             } else if model.effectsType != nil, case .compare = check {
                 before += "let _said = _model._swiftTLAOutputs._said.count\n"
                 same += ", _model._swiftTLAOutputs._said.count == _said"
             }
-            standing = "case .location\(entry) = _at\(same)"
-            stutter = "\nif case .location\(entry) = _at\(same) { return false }"
+            let filter = authored ? "!_includeStutters, " : ""
+            standing = "\(filter)case .location\(entry) = _at\(same)"
+            stutter = "\nif \(filter)case .location\(entry) = _at\(same) { return false }"
         }
         func destination(_ statements: [Stmt]?) throws -> String {
             guard let statements, statements.count == 1, case .assign(let field, let value, _) = statements[0],
@@ -590,22 +592,31 @@ extension SwiftEmitter {
     func turnsNotInPlace() -> [String] {
         let turns = model.insideTurnActions.enumerated()
         let named = turns.map { index, action in authoredMethod(of: action.compiledAction)?.name ?? "turn \(index + 1)" }
-        guard model.surface.authoredStruct?.processes.count == 1, locatesPosition else { return named }
+        if usesCheckedHeldTurns { return [] }
+        guard model.surface.authoredStruct?.processes.count == 1, authoredProcesses.first?.family == nil, locatesPosition else {
+            return named
+        }
         return turns.compactMap { index, action in memberInPlaceTurn(action, index: index, quiet: false) == nil ? named[index] : nil }
     }
 
-    func authoredTurnSource() throws -> String {
+    func authoredTurnSource() throws -> (source: String, complete: Bool) {
         // A turn on the struct moves the struct's `position`, which its machine reads back: only a struct that tells
         // every place apart can say where the process stands (`locatesPosition`).
-        guard let authored = model.surface.authoredStruct, authored.processes.count == 1, locatesPosition else { return "" }
+        guard let authored = model.surface.authoredStruct, locatesPosition,
+              usesCheckedHeldTurns || (authored.processes.count == 1 && authoredProcesses.first?.family == nil)
+        else { return ("", false) }
         let turns = model.insideTurnActions
-        let direct = turns.enumerated().compactMap { index, action in
+        let framed = try checkedHeldTurnCases()
+        let direct: [(number: Int, step: InPlaceTurn)] = framed == nil ? turns.enumerated().compactMap { index, action in
             memberInPlaceTurn(action, index: index, quiet: false).map { (number: index + 1, step: $0) }
+        } : []
+        guard !turns.isEmpty else { return ("", false) }
+        guard framed != nil || direct.count == turns.count else {
+            throw unsupported("a held turn without a complete checked continuation")
         }
-        guard !direct.isEmpty else { return "" }
-        let cases = try direct.map { number, step in
+        let cases = try framed ?? direct.map { number, step in
             let entry = try location(ofTurn: .init(process: 0, index: number - 1))
-            let take = try inPlaceTake(step) { "guard try SwiftTLA._takeMemberTurnInPlace({ \($0) }) else { return false }" }
+            let take = try inPlaceTake(step, authored: true) { "guard try SwiftTLA._takeMemberTurnInPlace({ \($0) }) else { return false }" }
             return """
             case \(number):
                 guard _model._swiftTLAPosition == Self._authoredPosition\(positionSuffix(of: 0))(.location\(entry.ordinal)) else {
@@ -617,9 +628,10 @@ extension SwiftEmitter {
                 return true
             """
         }
-        return """
+        let source = """
         @_documentation(visibility: internal)
-        public static func _authoredTurn(_ number: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout \(model.typeName))
+        public static func _authoredTurn(_ number: \(hasTurnBindings ? "Action" : nativeIntType), on _model: inout \(model.typeName),
+                                     includeStutters _includeStutters: \(nativeBoolType) = false)
             throws -> SwiftTLA.TLAValue.BooleanLiteralType? {
             switch number {
             \(cases.joined(separator: "\n"))
@@ -627,5 +639,6 @@ extension SwiftEmitter {
             }
         }
         """
+        return (source, true)
     }
 }

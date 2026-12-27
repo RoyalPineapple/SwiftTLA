@@ -1014,13 +1014,13 @@ struct ProcessReader {
                 asksEnabledness: body?.contains { statement in
                     statement.expressions.contains { value in
                         !value.queriedActions.isEmpty || value.calledHelpers.contains {
-                            !statements.helpers.indices.contains($0) || statements.helpers[$0].asksEnabledness
+                            !statements.helpers.indices.contains($0) || statements.helpers[$0].mayAskEnabledness
                         }
                     }
                 } ?? true))
             guard let body else { continue }
             // A turn keeps the step rule: every refusal comes before its first write (`StmtReader.lateWhen`).
-            var progress = StmtReader.Progress(waits: waits)
+            var progress = StmtReader.Progress(helpers: statements.helpers, waits: waits)
             // A turn that reads a service's answer holds that answer as it starts: the app keeps the answer until a
             // turn takes it, so a turn that said no would say no to the same answer on every try, where the check
             // would try the other answers. Past the turn's own position test, reading the answer counts as a write.

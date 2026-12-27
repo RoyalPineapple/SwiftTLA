@@ -71,6 +71,7 @@ package struct StructModelSyntax {
     /// The model's one process, when it has exactly one. Its claims read `position` itself.
     var soleProcess: ProcessMethod? { processes.count == 1 ? processes.first : nil }
     let checkedModel: SwiftTLACheckedModel.Model?
+    let libraryBodies: [String: String]
     /// Ties each compiled turn to the declaration whose method it calls.
     let turnIdentity: String?
     /// The methods the author wrote with `throws` or awaited with `try`. Their async twins throw too.
@@ -515,10 +516,10 @@ package struct StructModelSyntax {
             initialDomains[field.name] = try primitives.anyOfArgument(in: initial)
         }
         let identity = processes.isEmpty ? nil
-            : GeneratedSwiftDigest.hash(type: model.name.text, declaration: model, members: [], dependencies: [:])
+            : GeneratedSwiftDigest.hash(type: model.name.text, declaration: model, members: [], dependencies: checked.libraryBodies)
         return Self(model: model, state: state, settings: configuration, constants: constants,
             derived: derived, processes: processes,
-            checkedModel: checked.model, turnIdentity: identity,
+            checkedModel: checked.model, libraryBodies: checked.libraryBodies, turnIdentity: identity,
             procedures: procedures, effectDeclaration: effects?.name, holdsMembers: header.isSystem,
             actions: actions, actionCases: actionCases(for: actions), properties: properties,
             refinements: refinements, nextFairness: nextFairness,

@@ -234,13 +234,11 @@ extension SwiftEmitter {
         // loaded from a machine, and a turn taken on the struct moves it. The holder's machine for the member is only a
         // template, so its own position can be stale.
         let authoredTurn = try authoredTurnSource()
-        let moved = try storesPositionFromStruct() ? counter(of: 0)?.id : nil
-        // So are the process's kept values, which the struct stores beside its position (`keptFields`).
-        let kept = keptFields() ?? []
-        let stored = hidden.map { field in
-            ", \(variable(field.id)): " + (field.id == slot?.id ? "[]"
-                : field.id == moved ? "Self._authoredLocation(_model._swiftTLAPosition)"
-                : kept.first(where: { $0.variable == field.id }).map { "_model.\($0.property)" } ?? "_execution.\(variable(field.id))")
+        // The same applies to locals and any suspended frames (`keptFields`).
+        let stored = hidden.map { field -> String in
+            let unchanged = "_execution." + variable(field.id)
+            let value = field.id == slot?.id ? "[]" : (heldControl(field, on: "_model") ?? unchanged)
+            return ", \(variable(field.id)): \(value)"
         }.joined()
         // A step of an own action of a model holding this one runs on this model's struct and stores it back. A model
         // with effects marks its requests with `_swiftTLARequester`, which its `effects` member passes on.
@@ -258,6 +256,12 @@ extension SwiftEmitter {
                 ? "case \(index + 1): return try _systemTurnSteps(of: .\(action.swiftIdentifier), failed: failed)"
                 : "case \(index + 1): return try _systemTurnSteps(failed: failed) { if case .\(action.swiftIdentifier) = $0 { true } else { false } }"
         }
+        let held = try heldStored().map {
+            guard turns.isEmpty || authoredTurn.complete else {
+                throw unsupported("a process turn without a held call")
+            }
+            return heldSource(fields: fields, stored: $0, turns: turns.count)
+        } ?? ""
         let inside = turns.isEmpty ? "" : """
             @_documentation(visibility: internal)
             public static var _systemInsideStepCount: SwiftTLA.TLAValue.IntegerLiteralType { \(turns.count) }
@@ -303,7 +307,8 @@ extension SwiftEmitter {
         }
         \(inside)
         \(try systemTakeInPlaceSource(hidden: hidden, slot: slot?.id, configured: configured))
-        \(authoredTurn)
+        \(authoredTurn.source)
+        \(try familyTurnSource())
         @_documentation(visibility: internal)
         public func _systemModel() throws -> \(model.typeName) {
             try Self._authoredModel(_execution\(configured))
@@ -312,7 +317,7 @@ extension SwiftEmitter {
         public func _systemStored(_ _model: \(model.typeName)) throws -> Self {
             Self(execution: Snapshot(state: State(\(fields))\(stored))\(configured))
         }
-        \(heldStored().map { heldSource(fields: fields, stored: $0, turns: turns.count, inPlace: !authoredTurn.isEmpty) } ?? "")
+        \(held)
         @_documentation(visibility: internal)
         public static func _systemRequesting(_ _model: \(model.typeName), as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> \(model.typeName) {
             \(marking)return _model
@@ -1548,9 +1553,13 @@ extension SwiftEmitter {
                 ? "SwiftTLA._authoredPositions(\(slot), Self._authoredPosition\(suffix)\(key))"
                 : "Self._authoredPosition\(suffix)(\(slot))"))
         }
-        let load = authoredLoad(model.surface.typeName, arguments: arguments, defaultsChoose: authored.defaultsChoose)
+        // An own view omits its members, but Swift still runs their stored defaults
+        // while loading the owner. Those defaults can contain nested #anyOf starts.
+        let load = authoredLoad(model.surface.typeName, arguments: arguments,
+                                defaultsChoose: authored.defaultsChoose || model.surface.isOwnPart)
         // The struct keeps the process's kept values beside its position (`keptFields`).
         var setting = (keptFields() ?? []).map { "model.\($0.property) = state.\(variable($0.variable))" }
+        if startsOwnedFamilies { setting.append("model._swiftTLAFamiliesStarted = true") }
         if model.effectsType != nil, let slot = program.layout.variables.first(where: { $0.declaration.name == TransitionEffectCall.root }) {
             setting.append("model._swiftTLAArriving = state.\(variable(slot.id))")
         }
@@ -1616,12 +1625,13 @@ extension SwiftEmitter {
             }
             // A member whose turns run on its struct (`_authoredTurn`), and the one runtime (`_heldMachine`), store where
             // the process stands from the struct.
-            // A member stored from its struct reads it too (`_systemStored`, `storesPositionFromStruct`).
-            let onStruct = try storesPositionFromStruct() || heldStored() != nil
-            let back = ordinal == 0 && process.family == nil && Set(positions.map(\.1)).count == positions.count
+            // A member stored from its struct reads it too (`_systemStored`).
+            let onStruct = locatesPosition || heldStored() != nil
+            let suffix = positionSuffix(of: ordinal)
+            let back = Set(positions.map(\.1)).count == positions.count
                 && onStruct ? """
 
-                    private static func _authoredLocation(_ position: \(model.surface.typeName).\(process.positions.name))
+                    private static func _authoredLocation\(suffix)(_ position: \(model.surface.typeName).\(process.positions.name))
                         -> _ControlLocation {
                         switch position {
                         \(positions.map { "case \($0.1): return .location\($0.0.ordinal)" }.joined(separator: "\n"))
@@ -1630,13 +1640,29 @@ extension SwiftEmitter {
                         }
                     }
                     """ : ""
+            var family = ""
+            if !back.isEmpty, process.family != nil, let pc = counter(of: ordinal),
+               let map = program.variableTypes[pc.id], let action = model.processTurnActions[ordinal].first,
+               let binding = action.bindings.first?.binder, let type = nativeBinderTypes[binding] ?? program.bindingTypes[binding],
+               let key = try processKey(binding, for: pc.id) {
+                let storage = try swiftType(map)
+                family = """
+                    private static func _storedPositions\(suffix)(
+                        _ places: [\(try swiftType(type)): \(model.surface.typeName).\(process.positions.name)]
+                    ) -> \(storage) {
+                        SwiftTLA._nativeDictionary(places.map { \(binder(binding)), position in
+                            (\(key), Self._authoredLocation\(suffix)(position))
+                        }, as: \(storage).self)
+                    }
+                    """
+            }
             return """
             private static func _authoredPosition\(positionSuffix(of: ordinal))(_ location: _ControlLocation) -> \
             \(model.surface.typeName).\(process.positions.name) {
                 switch location {
                 \(arms.joined(separator: "\n"))
                 }
-            }\(back)
+            }\(back)\(family.isEmpty ? "" : "\n" + family)
             """
         }.joined(separator: "\n")
     }
@@ -1654,11 +1680,11 @@ extension SwiftEmitter {
         model.methods[action]
     }
 
-    private typealias ProcedureFrame = SwiftTLACheckedModel.Model.Process.Plan.Frame
+    typealias ProcedureFrame = SwiftTLACheckedModel.Model.Process.Plan.Frame
 
     /// A frame saves its caller's arguments. The newest enclosing call with
     /// that parameter owns its value, or the slot still has its initial value.
-    private func procedureSlot(
+    func procedureSlot(
         _ index: Int, in frames: ArraySlice<ProcedureFrame>, type: CompiledValueType, member: String?
     ) throws -> String {
         guard let caller = frames.first(where: { $0.arguments.indices.contains(index) }) else {
@@ -1682,7 +1708,7 @@ extension SwiftEmitter {
     /// the checked frames at the destination of the author's turn.
     func procedureVariables(
         _ slots: [String: Int], process ordinal: Int,
-        destination: String, binding: BinderID?
+        destination: String, binding: BinderID?, storage: [VariableID: String]? = nil
     ) throws -> [VariableID: String] {
         let member = binding.map(binder)
         guard let plan = authoredProcesses[ordinal].plan else { throw unsupported("a procedure without a checked plan") }
@@ -1716,8 +1742,18 @@ extension SwiftEmitter {
                     }
                 }())
                 """
-            let current = "state." + self.variable(variable.id)
-            values[variable.id] = entry.map { "SwiftTLA._nativeFunctionUpdated(\(current), at: \($0), to: \(chosen))" } ?? chosen
+            if let entry {
+                let current: String
+                if let storage {
+                    guard let field = storage[variable.id] else { throw unsupported("a missing family procedure field") }
+                    current = field
+                } else {
+                    current = "state." + self.variable(variable.id)
+                }
+                values[variable.id] = "SwiftTLA._nativeFunctionUpdated(\(current), at: \(entry), to: \(chosen))"
+            } else {
+                values[variable.id] = chosen
+            }
         }
         return values
     }

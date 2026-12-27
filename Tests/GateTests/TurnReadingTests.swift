@@ -7,6 +7,71 @@ import Testing
 /// How the gate reads a process's turns: the helpers a turn runs as statements, where `break` is accepted, the
 /// continuation after a procedure that never returns, and the names of the machine's copies.
 struct TurnReadingTests {
+    @Test("Process steps resolve the same input as actions and must ask before writing")
+    func processEnabledness() throws {
+        func model(_ body: String) throws -> Gate.DeclarationResult {
+            let source = """
+                @TLAModel struct Waiter {
+                    private(set) var ready = false
+                    private(set) var count = 0
+                    @Action mutating func open() throws {
+                        try #when(!ready)
+                        ready = true
+                    }
+                    @Process private static func run() async throws { try await move() }
+                    @Step private mutating func move() throws { \(body) }
+                }
+                """
+            let model = try #require(Parser.parse(source: source).statements.first?.item.as(StructDeclSyntax.self))
+            return Gate.check(declaration: model)
+        }
+        let early = try model("try #when(!isEnabled(.action(.open))); count += 1")
+        #expect(early.model != nil)
+        #expect(early.inPlaceSteps == ["open", "move"])
+        #expect(early.processes.first?.plan?.turns.first?.asksEnabledness == true)
+        let late = try model("count += 1; if isEnabled(.action(.open)) { count += 1 }")
+        #expect(late.diagnostics.contains { $0.message.contains("half-made state") })
+        #expect(!late.inPlaceSteps.contains("move"))
+    }
+
+    @Test(arguments: [
+        "opened = true; return isEnabled(.action(.open))",
+        "opened = true; return available",
+        "if !opened { opened = true }; return canOpen",
+        "opened = true; asked = available; return asked",
+        "opened = true; let value = try #oneOf(buffer); return value == 0"
+    ])
+    func queryOrderIncludesRepliesAndHelpers(_ late: String) throws {
+        func check(_ body: String, expecting message: String?) throws {
+            let source = """
+                @TLAModel struct Window {
+                    private(set) var opened = false
+                    private(set) var asked = false
+                    private(set) var buffer: [Int] = []
+                    var available: Bool { isEnabled(.action(.open)) }
+                    var canOpen: Bool { available }
+                    @Action mutating func open() throws { try #when(!opened); opened = true }
+                    @Action mutating func ask() throws -> Bool { \(body) }
+                }
+                """
+            let model = try #require(Parser.parse(source: source).statements.first?.item.as(StructDeclSyntax.self))
+            let declaration = Gate.check(declaration: model)
+            let target = Gate.check(source: source, file: "Window.swift")
+            if let message {
+                #expect(declaration.diagnostics.contains { $0.message.contains(message) })
+                #expect(target.diagnostics.contains { $0.message.contains(message) })
+                #expect(target.models.isEmpty)
+            } else {
+                #expect(declaration.diagnostics.isEmpty)
+                #expect(target.diagnostics.isEmpty)
+                #expect(target.models.count == 1)
+            }
+        }
+        try check("let allowed = canOpen; opened = true; return allowed", expecting: nil)
+        try check("if !opened { opened = true } else { asked = available }; return asked", expecting: nil)
+        try check(late, expecting: late.contains("#oneOf") ? "nothing to pick" : "half-made state")
+    }
+
     private func check(_ members: String) -> Gate.Result {
         Gate.check(source: """
             @TLAModel struct M {
@@ -196,7 +261,7 @@ struct TurnReadingTests {
         // The one-declaration read can't see `Rules`, so it has no model; the module gate checks the real one.
         #expect(checked.model == nil)
         // A placeholder of the expected type stands for each untried call; a tried one may refuse, so it stays unread.
-        #expect(checked.shapeModel == nil)
+        #expect(checked.choosingInputs == nil)
     }
 
     @Test("A step that calls a type another file declares runs in place when every such call is untried")
@@ -217,8 +282,89 @@ struct TurnReadingTests {
         let model = try #require(Parser.parse(source: source).statements.first?.item.as(StructDeclSyntax.self))
         let checked = Gate.check(declaration: model)
         #expect(checked.model == nil)
-        #expect(checked.shapeModel != nil)
+        #expect(checked.choosingInputs != nil)
         #expect(checked.inPlaceSteps == ["bump", "toggle"])
+    }
+
+    @Test("An untried array helper contributes only the shape of the write")
+    func externalArrayResultPreservesTheTurnBoundary() throws {
+        let source = """
+            @TLAModel struct History {
+                private(set) var done = false
+                private(set) var entries: [Int] = [3]
+                @Action mutating func finish() throws {
+                    try #when(!done)
+                    done = true
+                    entries = done ? Rules.save(entries) : entries
+                }
+            }
+            """
+        let model = try #require(Parser.parse(source: source).statements.first?.item.as(StructDeclSyntax.self))
+        let checked = Gate.check(declaration: model)
+        #expect(checked.model == nil)
+        #expect(checked.choosingInputs != nil)
+        #expect(checked.inPlaceSteps == ["finish"])
+        #expect(checked.writtenFields.isEmpty)
+        #expect(!checked.stillSteps.contains("finish"))
+        #expect(Gate.check(source: source, file: "History.swift").models.isEmpty)
+        let wrong = "@TLALibrary enum Rules { static func save(_ entries: [Int]) -> Bool { true } }"
+        #expect(Gate.check(source: wrong + "\n" + source, file: "History.swift").models.isEmpty)
+        let library = "@TLALibrary enum Rules { static func save(_ entries: [Int]) -> [Int] { entries } }"
+        let linked = Gate.check(source: library + "\n" + source, file: "History.swift")
+        #expect(linked.diagnostics.isEmpty, "\(linked.diagnostics)")
+        let resolved = try #require(linked.models.first)
+        #expect(resolved.helpers.map(\.name.swift) == ["Rules.save"])
+    }
+
+    @Test("A late guard on an array write can refuse even when the external helper is resolved")
+    func externalArrayCallsDoNotProveAcceptance() throws {
+        let source = """
+            @TLAModel struct History {
+                private(set) var entries: [Int] = []
+                @Action mutating func update() throws {
+                    entries = Rules.save(entries)
+                    try #when(entries.count > 0)
+                }
+            }
+            """
+        let model = try #require(Parser.parse(source: source).statements.first?.item.as(StructDeclSyntax.self))
+        let checked = Gate.check(declaration: model)
+        #expect(checked.choosingInputs == nil)
+        #expect(checked.inPlaceSteps.isEmpty)
+        let library = "@TLALibrary enum Rules { static func save(_ entries: [Int]) -> [Int] { entries } }"
+        let linked = Gate.check(source: library + "\n" + source, file: "History.swift")
+        #expect(linked.diagnostics.contains { $0.message.hasPrefix("`try #when` comes before the first assignment") })
+    }
+
+    @Test("A shape cannot prove a repeated guard, or ignore a throwing or nested array argument")
+    func externalArrayShapeRequiresPlainReads() throws {
+        let source = """
+            @TLAModel struct History {
+                private(set) var ready = true
+                private(set) var entries: [Int] = []
+                @Action mutating func update() throws {
+                    try #when(ready)
+                    entries = Rules.save(entries)
+                    try #when(ready)
+                }
+            }
+            """
+        let model = try #require(Parser.parse(source: source).statements.first?.item.as(StructDeclSyntax.self))
+        let checked = Gate.check(declaration: model)
+        #expect(checked.model == nil)
+        #expect(checked.choosingInputs?.isEmpty == true)
+        #expect(checked.inPlaceSteps.isEmpty)
+        let library = "@TLALibrary enum Rules { static func save(_ entries: [Int]) -> [Int] { entries } }"
+        let linked = Gate.check(source: library + "\n" + source, file: "History.swift")
+        #expect(linked.diagnostics.isEmpty, "\(linked.diagnostics)")
+        #expect(linked.models.count == 1)
+
+        let tried = source.replacingOccurrences(of: "Rules.save", with: "try Rules.save")
+        let throwing = try #require(Parser.parse(source: tried).statements.first?.item.as(StructDeclSyntax.self))
+        #expect(Gate.check(declaration: throwing).choosingInputs == nil)
+        let nested = source.replacingOccurrences(of: "Rules.save(entries)", with: "Rules.save(entries.reversed())")
+        let wrapped = try #require(Parser.parse(source: nested).statements.first?.item.as(StructDeclSyntax.self))
+        #expect(Gate.check(declaration: wrapped).choosingInputs == nil)
     }
 
     @Test("Two calls on other files' types read as one placeholder, so neither proves the other: a late test is not in place")
@@ -237,7 +383,7 @@ struct TurnReadingTests {
             """
         let model = try #require(Parser.parse(source: source).statements.first?.item.as(StructDeclSyntax.self))
         let checked = Gate.check(declaration: model)
-        #expect(checked.shapeModel != nil)
+        #expect(checked.choosingInputs != nil)
         #expect(checked.inPlaceSteps.isEmpty)
     }
 

@@ -25,7 +25,7 @@ struct StmtReader {
                   returning type: ModelType?) throws(Refusal) -> (statements: [Stmt], result: Expr?) {
         try scope.block { (inner: inout Scope) throws(Refusal) -> ([Stmt], Expr?) in
             var result: [Stmt] = []
-            var progress = Progress()
+            var progress = Progress(helpers: helpers)
             for item in block.dropFirst(skipping).dropLast(type == nil ? 0 : 1) {
                 let read = try statement(item, &inner)
                 if step, let late = Self.lateWhen(read, &progress, choices: false) {
@@ -44,6 +44,9 @@ struct StmtReader {
             }
             let value = try expressions.read(returned, &inner, expecting: type)
             guard value.type == type else { throw expressions.refuse(returned, "Return a value of type \(type).") }
+            if step, progress.assigned, progress.asks(value) {
+                throw Refusal(message: Self.enabledAfterAssignment, span: expressions.span(returned), evidence: .writeOrder)
+            }
             return (result, value)
         }
     }
@@ -111,6 +114,18 @@ struct StmtReader {
     /// before its first change. A later `#when` that repeats one of those tests, on fields the step has not written
     /// since, cannot fail: that is how a step checks a second member's condition at the top and then calls it.
     struct Progress {
+        let helpers: [HelperFacts]
+        init(helpers: [HelperFacts] = [], waits: Set<SourceSpan> = []) {
+            self.helpers = helpers
+            self.waits = waits
+        }
+
+        func asks(_ value: Expr) -> Bool {
+            !value.queriedActions.isEmpty || value.calledHelpers.contains {
+                helpers.indices.contains($0) && helpers[$0].asksEnabledness
+            }
+        }
+
         var assigned = false
         /// Whether a request to a service came before: its refusals get the message that says so.
         var asked = false
@@ -175,8 +190,8 @@ struct StmtReader {
             // half-changed one, so the question comes before the first write, like a `#when`.
             if progress.assigned {
                 let own: [Expr] = if case .branch(let test, _, _, _) = statement { [test] } else { statement.expressions }
-                if own.contains(where: { !$0.queriedActions.isEmpty }) {
-                    return Refusal(message: enabledAfterAssignment, span: statement.span)
+                if own.contains(where: progress.asks) {
+                    return Refusal(message: enabledAfterAssignment, span: statement.span, evidence: .writeOrder)
                 }
             }
             switch statement {
@@ -185,7 +200,7 @@ struct StmtReader {
                 if inPlace && !allowingPicks { return Refusal(message: "A choice requires separate successors.", span: at) }
                 // An empty choice says no, so one that can be empty comes before the first write like any refusal.
                 if progress.assigned, choices || !Self.neverEmpty(values) {
-                    return Refusal(message: choiceAfterAssignment, span: at)
+                    return Refusal(message: choiceAfterAssignment, span: at, evidence: .writeOrder)
                 }
             case .when(_, let at) where progress.waits.contains(at):
                 continue
@@ -198,7 +213,7 @@ struct StmtReader {
                 }) { continue }
                 if !progress.assigned { progress.tested.append(test); continue }
                 if progress.asked { return refusalAfterRequest(in: [.request(nil, nil, at), statement]) }
-                if !progress.proves(test) { return Refusal(message: whenAfterAssignment, span: at) }
+                if !progress.proves(test) { return Refusal(message: whenAfterAssignment, span: at, evidence: .writeOrder) }
             case .assign, .send:
                 progress.assigned = true
                 progress.write(statement)

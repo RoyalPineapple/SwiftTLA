@@ -102,15 +102,15 @@ public func _memberTurns<Member, E: Error>(_: Member, _: (_MemberTurn) throws(E)
 /// Takes `turn`, one `_memberTurns` listed, on `member` in place.
 @_documentation(visibility: internal)
 @inlinable
-public func _memberTake<Member: _LinkedModel>(_ turn: _MemberTurn, on member: inout Member) -> Bool {
+public func _memberTake<Member: _LinkedModel>(_ turn: _MemberTurn, on member: inout Member, includeStutters: Bool = false) throws -> Bool {
     guard let turn = turn.turn as? Member._Turn else { preconditionFailure("A member takes only its own turns.") }
-    return member._take(turn)
+    return try member._take(turn, includeStutters: includeStutters)
 }
 
 // swiftlint:disable unavailable_function
 /// `_memberTurns` lists no turn of a member that is no `_LinkedModel`, so none is taken.
 @_documentation(visibility: internal)
-public func _memberTake<Member>(_: _MemberTurn, on _: inout Member) -> Bool {
+public func _memberTake<Member>(_: _MemberTurn, on _: inout Member, includeStutters _: Bool = false) throws -> Bool {
     preconditionFailure("A member that is no _LinkedModel has no turns to take.")
 }
 // swiftlint:enable unavailable_function
