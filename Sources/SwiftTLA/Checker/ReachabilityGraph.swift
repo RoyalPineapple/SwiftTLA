@@ -572,18 +572,85 @@ public enum NativeCheckResult<Machine: StateMachine>: Sendable {
     case exhausted(ReachabilityGraph<Machine>)
 }
 
-/// The retained output of this conversation. Explore supplies the numbering and every row.
-/// The concrete final observation can precede admission, including on an interrupted row.
+/// A small, immutable publication. Only a borrow of the finished evidence crosses the
+/// projection boundary. Two projections resume independent values of the same checker.
 package final class CheckedGraph<Machine: StateMachine> {
-    package private(set) var topology = StateGraph(count: 0, offsets: [0], targets: [], initial: [])
-    var columns = CheckedColumns<Machine.Snapshot, Machine.Action>()
-    func seal(_ graph: StateGraph, redirects: Set<Int>) throws {
+    private let evidence: CheckedEvidence<Machine>
+
+    fileprivate init(_ evidence: consuming CheckedEvidence<Machine>) {
+        self.evidence = evidence
+    }
+
+    fileprivate var facts: CheckedEvidence<Machine> {
+        _read { yield evidence }
+    }
+
+    package var topology: StateGraph { evidence.topology }
+    package var confirmedStarts: Set<Machine.Property> { evidence.confirmedStarts }
+
+    func partialFindings() throws -> ReachabilityGraph<Machine>.PartialFindings {
+        try evidence.partialFindings()
+    }
+
+    package func project(
+        machine: Machine, checking: ModelChecks<Machine.Property>, behavior: ModelBehavior,
+        fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>],
+        fairnessFailure: (any Error)? = nil, summary: MachineValidationSummary<Machine.Property>
+    ) throws -> ReachabilityGraph<Machine> {
+        guard summary.completion == .exhausted else { throw ExplorationError.configurationMismatch }
+        return try .init(machine: machine, rows: self, checking: checking, behavior: behavior,
+            fairness: fairness, enabledness: summary.fairnessEnabledness,
+            fairnessFailure: fairnessFailure ?? summary.fairnessFailure, identityEvidence: summary.identityEvidence,
+            checkingContextAccess: summary.checkingContextAccess, stateComparison: summary.stateComparison,
+            searchIdentity: summary.searchIdentity)
+    }
+
+}
+
+/// A retained search has one owner. Before publication the visitor can record concrete
+/// arrivals, including an excluded candidate. After publication only value observations remain.
+struct CheckedEvidence<Machine: StateMachine>: ~Copyable {
+    private(set) var topology = StateGraph(count: 0, offsets: [0], targets: [], initial: [])
+    private var columns = CheckedColumns<Machine.Snapshot, Machine.Action>()
+    fileprivate private(set) var continuation: (checker: CheckerRun, claim: ClaimID)?
+
+    init() {}
+
+    func representative(_ id: Int) -> Machine.Snapshot { columns.states[id] }
+
+    /// The Checker owns the topology and the outstanding question. The borrowed run
+    /// supplies both, including the padded open row for an early stop.
+    consuming func finish(_ engine: borrowing CheckerRun, redirects: Set<Int>, question: ClaimID?) throws -> CheckedGraph<Machine> {
+        let graph = engine.currentGraph
         try columns.verify(graph)
-        guard columns.redirects.count == redirects.count, redirects.allSatisfy({ columns.redirects[$0] != nil }) else {
+        guard columns.redirects.count == redirects.count, redirects.allSatisfy({ columns.redirects[$0] != nil }),
+              discovery.count == graph.count, engine.waitingClaim == (question?.number ?? 0) else {
             throw ExplorationError.configurationMismatch
         }
+        var roots = 0
+        for (target, arrival) in discovery.enumerated() {
+            if let (source, slot) = arrival {
+                guard source >= 0, source < target, !redirects.contains(slot - 1),
+                      EngineGraphs.connects(slot, from: source + 1, to: target + 1, in: graph) else {
+                    throw ExplorationError.configurationMismatch
+                }
+            } else {
+                guard graph.initial.indices.contains(roots), graph.initial[roots] == target + 1 else {
+                    throw ExplorationError.configurationMismatch
+                }
+                roots += 1
+            }
+        }
+        guard roots == graph.initial.count else { throw ExplorationError.configurationMismatch }
+        if let question {
+            guard engine.searchedAll, roots > 0, question.number == 1, claims.count == conditions.count,
+                  !claims.isEmpty else { throw ExplorationError.configurationMismatch }
+            continuation = (copy engine, question)
+        }
         topology = graph
+        return CheckedGraph(self)
     }
+
     fileprivate var snapshots: [Machine.Snapshot] { columns.states }
     fileprivate var actions: [Machine.Action] { columns.moves }
     fileprivate var initialIDs: [Int] { topology.initial.map { $0 - 1 } }
@@ -594,11 +661,11 @@ package final class CheckedGraph<Machine: StateMachine> {
     fileprivate var finiteReceipts: [Machine.Property: FiniteSafetyReceipt] = [:]
     private var rejected: [(property: Machine.Property, leaf: Int, move: Bool)] = []
 
-    func reject(_ property: Machine.Property, leaf: Int, move: Bool) {
+    mutating func reject(_ property: Machine.Property, leaf: Int, move: Bool) {
         rejected.append((property, leaf, move))
     }
 
-    private func bindFinite(state: Int, slot: Int?) {
+    private mutating func bindFinite(state: Int, slot: Int?) {
         for failure in rejected {
             finiteReceipts[failure.property, default: .init()].record(
                 leaf: failure.leaf, state: state, move: failure.move ? slot : nil)
@@ -611,7 +678,7 @@ package final class CheckedGraph<Machine: StateMachine> {
     func boundaryVisit(for property: Machine.Property) -> Int? { firstBoundary[property] }
     var claims: [Machine.Property] = []
     var conditions: [Machine.Property: TemporalCondition<@Sendable (Machine.Snapshot, Machine.Snapshot) throws -> Bool>] = [:]
-    package private(set) var confirmedStarts: Set<Machine.Property> = []
+    private(set) var confirmedStarts: Set<Machine.Property> = []
 
     func excludedStart(for property: Machine.Property) -> Machine.Snapshot? {
         guard let probe = temporalProbeWitnesses[property],
@@ -619,29 +686,12 @@ package final class CheckedGraph<Machine: StateMachine> {
         return probe.snapshot
     }
 
-    func confirmExcludedStart(_ property: Machine.Property) throws {
+    mutating func confirmExcludedStart(_ property: Machine.Property) throws {
         guard let probe = temporalProbeWitnesses[property],
               confirmedStarts.insert(property).inserted else { throw ExplorationError.configurationMismatch }
         if lastViolation == nil {
             lastViolation = .arrival(probe.snapshot, probe.arrival, [.invariant(property)])
         }
-    }
-
-    var pending: CheckerRun?
-    var nextClaim: ClaimID?
-
-    init() {}
-
-    package func project(
-        machine: Machine, checking: ModelChecks<Machine.Property>, behavior: ModelBehavior,
-        fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>],
-        fairnessFailure: (any Error)? = nil, summary: MachineValidationSummary<Machine.Property>
-    ) throws -> ReachabilityGraph<Machine> {
-        try .init(machine: machine, rows: self, checking: checking, behavior: behavior,
-            fairness: fairness, enabledness: summary.fairnessEnabledness,
-            fairnessFailure: fairnessFailure ?? summary.fairnessFailure, identityEvidence: summary.identityEvidence,
-            checkingContextAccess: summary.checkingContextAccess, stateComparison: summary.stateComparison,
-            searchIdentity: summary.searchIdentity)
     }
 
     /// How a checked state was first reached. Both fields are nil for an initial state.
@@ -652,20 +702,20 @@ package final class CheckedGraph<Machine: StateMachine> {
     }
 
     /// The successful callback's concrete ordinal counts even a constraint exclusion.
-    func beginArrival(_ ordinal: Int, host: Int) {
+    mutating func beginArrival(_ ordinal: Int, host: Int) {
         rejected.removeAll(keepingCapacity: true)
         currentVisit = host
         pendingMove = ordinal
         currentArrival = nil
     }
 
-    func admit(_ snapshot: Machine.Snapshot, id: Int, predecessor: Int?) throws {
+    mutating func admit(_ snapshot: Machine.Snapshot, id: Int, predecessor: Int?) throws {
         try columns.admit(snapshot, as: .init(number: id + 1))
         discovery.append(predecessor.map { ($0, columns.moves.count + 1) })
         if predecessor == nil { bindFinite(state: id + 1, slot: nil) }
     }
 
-    func retain(_ action: Machine.Action, snapshot: Machine.Snapshot, redirected: Bool, local: Int, target: Int) throws {
+    mutating func retain(_ action: Machine.Action, snapshot: Machine.Snapshot, redirected: Bool, local: Int, target: Int) throws {
         try columns.append(action, actual: snapshot, redirected: redirected, visit: pendingMove, keptInRow: local)
         if !redirected { bindFinite(state: target + 1, slot: columns.moves.count) }
     }
@@ -689,7 +739,7 @@ package final class CheckedGraph<Machine: StateMachine> {
     /// The arrival whose invariant failures arrive now, and whether it is the first at its state.
     private var currentArrival: (snapshot: Machine.Snapshot, arrival: Arrival, recorded: Bool)?
     /// Claims bind while the candidate is live, before admission or a decisive reply.
-    func record(_ event: MachineValidationEvent<Machine>) {
+    mutating func record(_ event: MachineValidationEvent<Machine>) {
         switch event {
         case .state, .edge: break
         case .invariantFailure(let property, let snapshot, let predecessor, let action):
@@ -818,7 +868,7 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
     private let actions: [Machine.Action]
     private let redirects: Set<Int>
     private var failedRefinementSlot: [Machine.Property: Int] = [:]
-    private let arrivals: [Machine.Snapshot: CheckedGraph<Machine>.Arrival]
+    private let arrivals: [Machine.Snapshot: CheckedEvidence<Machine>.Arrival]
     private let discovery: [(source: Int, slot: Int)?]
     public let safetyViolations: [Machine.Snapshot: [SafetyViolation<Machine.Property>]]
     /// States with no executable successor, before constraint filtering or check selection.
@@ -1043,17 +1093,17 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
                 fairness: scopes, fairnessFailure: fairnessFailure, summary: summary))
         case .evaluationFailure(let reason):
             // A failing step ends the run; the error names the action, as the step itself throws it.
-            if let failure = capture.firstEvaluationFailure { throw failure }
+            if let failure = capture.facts.firstEvaluationFailure { throw failure }
             throw reason
         case .decisiveViolation:
             if !stopOnViolation && summary.initialStates == 0 { throw ExplorationError.noInitialStates }
-            guard let finding = capture.lastViolation else { throw ExplorationError.configurationMismatch }
+            guard let finding = capture.facts.lastViolation else { throw ExplorationError.configurationMismatch }
             let violations: [SafetyViolation<Machine.Property>]
             switch finding {
             case .arrival(_, _, let failures): violations = failures
             case .deadlock: violations = [.deadlock]
             }
-            let path = try capture.trace(to: finding, observing: summary.branchEvidence)
+            let path = try capture.facts.trace(to: finding, observing: summary.branchEvidence)
             var witness = SafetyCounterexample<Machine>(violations: violations, trace: path.steps, checking: checking,
                                                         configurationSource: initialMachine)
             if case .deadlock = finding {
@@ -1070,8 +1120,8 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
             onPartialFindings?(partial)
             return .counterexample(witness)
         case .decisiveReachability:
-            guard let finding = capture.lastGoal else { throw ExplorationError.configurationMismatch }
-            return .goal(try capture.trace(to: finding).steps)
+            guard let finding = capture.facts.lastGoal else { throw ExplorationError.configurationMismatch }
+            return .goal(try capture.facts.trace(to: finding).steps)
         }
     }
 
@@ -1082,17 +1132,17 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
         enabledness: [[Bool]]?, fairnessFailure: (any Error)? = nil,
         identityEvidence: ValidationIdentityEvidence? = nil, checkingContextAccess: NativeCheckingContextAccess? = nil,
         stateComparison: NativeStateComparison, searchIdentity: NativeSearchIdentity) throws {
-        guard !capture.initialIDs.isEmpty else { throw ExplorationError.noInitialStates }
+        guard !capture.facts.initialIDs.isEmpty else { throw ExplorationError.noInitialStates }
         guard TemporalObservations.identityIsValid(required: stateComparison == .fingerprint64 || searchIdentity != .fullSnapshot,
             available: identityEvidence != nil) else { throw ExplorationError.configurationMismatch }
         if let enabledness {
             guard enabledness.count == fairness.count,
-                  enabledness.allSatisfy({ $0.count == capture.snapshots.count }) else {
+                  enabledness.allSatisfy({ $0.count == capture.facts.snapshots.count }) else {
                 throw ExplorationError.configurationMismatch
             }
         }
         self.machine = machine
-        let snapshots = capture.snapshots
+        let snapshots = capture.facts.snapshots
         self.snapshots = snapshots
         var index: [Machine.Snapshot: Int] = [:]
         index.reserveCapacity(snapshots.count)
@@ -1100,8 +1150,8 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
             guard index.updateValue(number, forKey: state) == nil else { throw ExplorationError.configurationMismatch }
         }
         ids = index
-        topology = capture.topology
-        actions = capture.actions
+        topology = capture.facts.topology
+        actions = capture.facts.actions
         redirects = identityEvidence?.redirectedEdges ?? []
         self.searchIdentity = searchIdentity
         self.stateComparison = stateComparison
@@ -1109,16 +1159,16 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
         symmetryOmittedSnapshots = searchIdentity == .symmetry && identityEvidence?.omittedSnapshots == true
         fingerprintOmittedSnapshots = stateComparison == .fingerprint64 && identityEvidence?.fingerprintCollided == true
         self.checkingContextAccess = checkingContextAccess
-        arrivals = capture.arrivals
-        discovery = capture.discovery
-        var violations = capture.violations
+        arrivals = capture.facts.arrivals
+        discovery = capture.facts.discovery
+        var violations = capture.facts.violations
         if checking.checkDeadlock {
-            for state in capture.deadlocked { violations[snapshots[state], default: []].append(.deadlock) }
+            for state in capture.facts.deadlocked { violations[snapshots[state], default: []].append(.deadlock) }
         }
         safetyViolations = violations
-        deadlockedStates = Set(capture.deadlocked.map { snapshots[$0] })
+        deadlockedStates = Set(capture.facts.deadlocked.map { snapshots[$0] })
         let goals = Set(Machine.reachabilityProperties).intersection(checking.properties)
-        reachabilityTargets = Dictionary(uniqueKeysWithValues: goals.map { ($0, capture.goalStates[$0] ?? []) })
+        reachabilityTargets = Dictionary(uniqueKeysWithValues: goals.map { ($0, capture.facts.goalStates[$0] ?? []) })
         let missing: ReachabilityOutcome<Machine.Snapshot> = switch TemporalObservations.missingGoal(
             traversal: checkingContextAccess?.mayDependOnTraversal == true, view: viewOmittedSnapshots, fingerprint: fingerprintOmittedSnapshots) {
         case .unreachable: .unreachable
@@ -1126,16 +1176,16 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
         case .traversal: .notReachedWithinTraversal
         }
         reachabilityResults = Dictionary(uniqueKeysWithValues: goals.map { property in
-            (property, capture.goalWitnesses[property].map { .reached($0.snapshot) } ?? missing)
+            (property, capture.facts.goalWitnesses[property].map { .reached($0.snapshot) } ?? missing)
         })
         self.checking = checking
         self.behavior = behavior
         selectedFairness = fairness
         fairnessEnabledness = enabledness
         self.fairnessFailure = fairnessFailure
-        let properties = capture.conditions
-        for (property, recorded) in capture.temporalProbeWitnesses where properties[property] != nil {
-            let trace = try capture.trace(to: .arrival(recorded.snapshot, recorded.arrival, []))
+        let properties = capture.facts.conditions
+        for (property, recorded) in capture.facts.temporalProbeWitnesses where properties[property] != nil {
+            let trace = try capture.facts.trace(to: .arrival(recorded.snapshot, recorded.arrival, []))
             temporalResults[property] = .init(status: .violated, reason: .violatingSafetyPrefix,
                 safetyPrefix: .init(states: trace.steps.map(\.state), actions: trace.steps.dropFirst().map(\.action),
                     isOutsideRetainedGraph: true))
@@ -1144,32 +1194,32 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
             redirects: redirects, fairness: fairnessFailure == nil ? fairness : [],
             enabledness: fairnessFailure == nil ? enabledness : nil)
         let traversalDependent = checkingContextAccess?.mayDependOnTraversal == true
-        var pending = capture.pending
-        var question = capture.nextClaim.map { Checker.Output.temporalClaim(number: $0) }
-        for property in capture.claims {
+        var pending = capture.facts.continuation?.checker
+        var question = capture.facts.continuation.map { Checker.Output.temporalClaim(number: $0.claim) }
+        for property in capture.facts.claims {
             guard let condition = properties[property] else { throw ExplorationError.configurationMismatch }
             let answer = try rows.evaluateClaim(condition, prior: temporalResults[property],
-                safety: capture.finiteBindings[property], receipt: capture.finiteReceipts[property] ?? .init(),
+                safety: capture.facts.finiteBindings[property], receipt: capture.facts.finiteReceipts[property] ?? .init(),
                 traversalDependent: traversalDependent, viewOmittedSnapshots: viewOmittedSnapshots,
                 fingerprintOmittedSnapshots: fingerprintOmittedSnapshots, fairnessAvailable: fairnessFailure == nil)
             var trace = answer.trace
             guard let analysis = answer.analysis,
                   case .temporalClaim(let number)? = question,
-                  capture.claims.indices.contains(number.number - 1), capture.claims[number.number - 1] == property else {
+                  capture.facts.claims.indices.contains(number.number - 1), capture.facts.claims[number.number - 1] == property else {
                 throw ExplorationError.configurationMismatch
             }
             temporalResults[property] = analysis
             let status = analysis.status.authored
             if status != .violated { trace = .init(path: [], loop: [], edges: []) }
             if let boundary = analysis.safetyPrefix, boundary.isOutsideRetainedGraph {
-                guard let witness = capture.temporalProbeWitnesses[property],
+                guard let witness = capture.facts.temporalProbeWitnesses[property],
                       witness.snapshot == boundary.states.last,
                       witness.arrival.action == boundary.actions.last.flatMap({ $0 }) else {
                     throw ExplorationError.configurationMismatch
                 }
-                trace = try witness.arrival.source.map { try capture.prefix(endingAt: $0) }
+                trace = try witness.arrival.source.map { try capture.facts.prefix(endingAt: $0) }
                     ?? Trace(path: [], loop: [], edges: [])
-                guard let receipt = capture.boundaryVisit(for: property) else {
+                guard let receipt = capture.facts.boundaryVisit(for: property) else {
                     throw ExplorationError.configurationMismatch
                 }
                 question = try pending?.ask(.checkedPrefix(trace: trace, boundary: receipt))
@@ -1205,7 +1255,7 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
             goal = source
             boundary = (action, target)
         }
-        let route = try CheckedGraph<Machine>.prefix(endingAt: goal, discovery: discovery, topology: topology, redirects: redirects)
+        let route = try CheckedEvidence<Machine>.prefix(endingAt: goal, discovery: discovery, topology: topology, redirects: redirects)
         var path: [(action: Machine.Action?, state: Machine.Snapshot)] = [(nil, snapshots[route.path[0] - 1])]
         path += route.edges.map { (actions[$0 - 1], snapshots[topology.targets[$0 - 1] - 1]) }
         if let boundary { path.append(boundary) }

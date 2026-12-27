@@ -461,6 +461,7 @@ public struct CheckerRun {
     /// Original zero-based slots with an observed terminal different from the selected representative.
     var excludedSlots: Set<Int> = []
     var checkedVisit: Int { held.model.checker.visits }
+    var waitingClaim: Int { held.model.checker.pendingClaim }
 
     var level: Int { held.model.checker.explore.exploration.level }
     var freezeHits: [Int] { held.model.checker.explore.hits }
@@ -924,6 +925,31 @@ extension CheckerRun {
         fairnessFailure unresolved: (any Error)? = nil,
         emit: (MachineValidationEvent<Machine>, Int?, Identity?) throws -> Void
     ) throws -> Validation<Machine> {
+        var writer: CheckedEvidence<Machine>? = retaining ? .init() : nil
+        return try search(initial: (initialMachines, initialFailure), request: (checking, maximumStates),
+            stopping: (stopOnViolation, stopOnReachability), scope: (fairness, unresolved),
+            identity: identity, projection: (usesView, generatedView, identityKind),
+            capture: capture, evidence: &writer, emit: emit)
+    }
+
+    /// Synchronous visitors borrow the retained run's writer. No observer receives it.
+    private static func search<Machine: StateMachine, Identity: Hashable & Sendable>(
+        initial: (machines: [Machine], failure: NativeMachineEvaluationError?),
+        request: (checks: ModelChecks<Machine.Property>, maximumStates: Int),
+        stopping: (violation: Bool, reachability: Bool),
+        scope: (fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>], failure: (any Error)?),
+        identity: (Machine, Int) throws -> Identity,
+        projection: (usesView: Bool, generatedView: Bool, kind: NativeSearchIdentity?),
+        capture: LinkedCapture<Machine>?,
+        evidence: inout CheckedEvidence<Machine>?,
+        emit: (MachineValidationEvent<Machine>, Int?, Identity?) throws -> Void
+    ) throws -> Validation<Machine> {
+        let (initialMachines, initialFailure) = initial
+        let (checking, maximumStates) = request
+        let (stopOnViolation, stopOnReachability) = stopping
+        let (fairness, unresolved) = scope
+        let (usesView, generatedView, identityKind) = projection
+        let retaining = evidence != nil
         guard maximumStates > 0 else { throw ExplorationError.invalidStateLimit(maximumStates) }
         let startedAt = DispatchTime.now().uptimeNanoseconds
         let retainsGraph = checking.retainsGraph || retaining
@@ -941,7 +967,6 @@ extension CheckerRun {
                                                               requested: checking.stateComparison)
         let searchIdentity: NativeSearchIdentity = identityKind ?? (usesView ? .view : .fullSnapshot)
         var seen = SeenIdentities<Identity>(compareValues: stateComparison == .exact)
-        let evidence: CheckedGraph<Machine>? = retaining ? .init() : nil
         var waiting: [Machine?] = []
         var released = 0
         var initialCount = 0
@@ -1093,24 +1118,20 @@ extension CheckerRun {
         func errorWithScope(_ error: ExplorationError) throws -> any Error {
             if case .stateLimitExceeded(let limit) = error, let traversal = traversalCoverage() {
                 return try ObservedNativeStateLimit(maximumStates: limit, traversal: traversal,
-                    partialFindings: interrupted()?.partialFindings())
+                    partialFindings: finishEvidence()?.partialFindings())
             }
             return error
         }
 
-        func interrupted() throws -> CheckedGraph<Machine>? {
-            try evidence?.seal(engine.currentGraph, redirects: identityEvidence?.redirectedEdges ?? [])
-            return evidence
+        func finishEvidence() throws -> CheckedGraph<Machine>? {
+            guard let writer = evidence.take() else { return nil }
+            let question: ClaimID? = if case .temporalClaim(let claim)? = next { claim } else { nil }
+            return try writer.finish(engine, redirects: identityEvidence?.redirectedEdges ?? [], question: question)
         }
+
         func settle(_ completion: MachineValidationSummary<Machine.Property>.Completion) throws -> Validation<Machine> {
-            if retaining {
-                try evidence?.seal(engine.currentGraph, redirects: identityEvidence?.redirectedEdges ?? [])
-                if case .temporalClaim(let claim)? = next {
-                    evidence?.pending = engine
-                    evidence?.nextClaim = claim
-                }
-            }
-            return (summary(completion), evidence)
+            let graph = try finishEvidence()
+            return (summary(completion), graph)
         }
         let initialRegisters = try first.initialCheckingRegisters()
         let arrivalRegisters = Machine._recordsArrivalCheckingRegisters ? ArrivalCheckingRegisters(initialRegisters) : nil
@@ -1296,7 +1317,7 @@ extension CheckerRun {
                 lookup = probe
                 value = key
                 if let id = probe.id, comparesRepresentatives,
-                   let representative = evidence?.columns.states[id] ?? identityRepresentatives?[id],
+                   let representative = evidence?.representative(id) ?? identityRepresentatives?[id],
                    representative != snapshot {
                     redirected = true
                     if initial { identityEvidence?.omittedInitial = true }
@@ -1564,13 +1585,13 @@ extension CheckerRun {
                     // No admitted root: the only question is about a concrete rejected start.
                     // Bind the receipt to the exact candidate and property before acknowledging it.
                     if engine.exploredGraph.initial.isEmpty {
-                        guard let rows = evidence, claims.indices.contains(claim.number - 1) else {
+                        guard claims.indices.contains(claim.number - 1) else {
                             throw ExplorationError.configurationMismatch
                         }
                         let property = claims[claim.number - 1]
-                        guard let boundary = rows.boundaryVisit(for: property),
+                        guard let boundary = evidence?.boundaryVisit(for: property),
                               initialMachines.indices.contains(boundary - 1),
-                              rows.excludedStart(for: property) == initialMachines[boundary - 1].snapshot else {
+                              evidence?.excludedStart(for: property) == initialMachines[boundary - 1].snapshot else {
                             throw ExplorationError.configurationMismatch
                         }
                         let prefix = Trace(path: [], loop: [], edges: [])
