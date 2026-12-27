@@ -1235,7 +1235,7 @@
     "id": "native-report-forgets-visited-scope-on-budget-stop",
     "construct": "observed traversal coverage at the configured state limit",
     "file": "Sources/SwiftTLA/Checker/CheckerRun.swift",
-    "find": "if case .stateLimitExceeded(let limit) = error, let traversal = traversalCoverage() {\n                return try ObservedNativeStateLimit(maximumStates: limit, traversal: traversal,\n                    partialFindings: interrupted()?.partialFindings())\n            }",
+    "find": "if case .stateLimitExceeded(let limit) = error, let traversal = traversalCoverage() {\n                return try ObservedNativeStateLimit(maximumStates: limit, traversal: traversal,\n                    partialFindings: finishEvidence()?.partialFindings())\n            }",
     "replace": "if case .stateLimitExceeded = error { return error }",
     "expect_layer": "tests",
     "expect_test": "CheckReportTests/namedViewDuringInitialAdmission",
