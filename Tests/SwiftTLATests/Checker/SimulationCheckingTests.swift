@@ -52,13 +52,13 @@ struct SimulationCheckingTests {
                 (name: "choose", isStrong: false, matches: { _ in true },
                  changes: { _, _ in throw NativeMachineEvaluationError.noMatchingCase })
             ]
-        let partial = try MachineValidator.run(initialMachines: [initial], maximumStates: 4,
+        let partial = try CheckerRun.run(initialMachines: [initial], maximumStates: 4,
             checking: .init(properties: [.NonZero], checkDeadlock: false),
             stopOnViolation: true, fairness: fairness) { _ in }
         #expect(partial.completion == .decisiveViolation)
         #expect(partial.fairnessEnabledness == nil)
         #expect(throws: NativeMachineEvaluationError.noMatchingCase) {
-            _ = try MachineValidator.run(initialMachines: [initial], maximumStates: 4,
+            _ = try CheckerRun.run(initialMachines: [initial], maximumStates: 4,
                 checking: .init(properties: [.NonZero], checkDeadlock: false),
                 stopOnViolation: false, fairness: fairness) { _ in }
         }

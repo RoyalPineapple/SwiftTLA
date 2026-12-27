@@ -188,7 +188,8 @@ package struct CompositionSide: ComposedSide {
 
     /// Label each move by its position in the retained row table. Rank it by the authored step name,
     /// just as a checked machine ranks actions, but keep the original position for fairness and replay.
-    package mutating func judgment(over graph: StateGraph, states: [LinkedState], moves: [LinkedMove]) throws
+    package mutating func judgment(over graph: StateGraph, states: [LinkedState], moves: [LinkedMove],
+                                   redirects: Set<Int>) throws
         -> ComposedJudgment<String> {
         guard graph.count > 0, enabledRows.count == graph.count, states.count == graph.count, moves.count == graph.targets.count else {
             throw ComposedRefusal(action: "fairness on an incomplete graph")
@@ -197,35 +198,31 @@ package struct CompositionSide: ComposedSide {
             $0.name != $1.name ? $0.name < $1.name : $0.rank.lexicographicallyPrecedes($1.rank)
         }
         guard composition.fairnessReadable else {
-            return { _ in .init(status: .unavailable, reason: .fairnessUnavailable) }
+            return { _ in (.unavailable, .init(path: [], loop: [], edges: [])) }
         }
         let scopes = conditions
         let positions = Dictionary(uniqueKeysWithValues: scopes.enumerated().map { ($0.element, $0.offset) })
         let takes = moves.map { move in move.fairness.map { positions[$0]! } }
         let labels = moves.map(\.step)
-        var transitions: [Int: [GraphEdge<Int, Int>]] = [:]
-        for source in 1...graph.count {
-            transitions[source] = (graph.offsets[source - 1]..<graph.offsets[source]).map { edge in
-                GraphEdge(source: source, action: edge + 1, target: graph.targets[edge])
-            }
-        }
         // Enabledness includes raw moves discarded by constraints. Expansion already observed every row.
         let enabled = Dictionary(uniqueKeysWithValues: scopes.indices.map { index in
             (index, Dictionary(uniqueKeysWithValues: enabledRows.enumerated().map { source, row in
-                (source + 1, row.contains(scopes[index]))
+                (source, row.contains(scopes[index]))
             }))
         })
         let checker = TemporalGraphAdapter<Int, Int, Int>(
-            states: Set(1...graph.count), transitions: transitions,
+            graph: graph, actions: moves.indices.map { $0 + 1 }, redirects: redirects,
             fairness: scopes.indices.map { (scope: $0, isStrong: scopes[$0].strong) },
             matches: { edge, scope in takes[edge - 1].contains(scope) },
-            actionOrder: { labels[$0 - 1] < labels[$1 - 1] }, stateOrder: { $0 < $1 }, enabledness: enabled)
+            changes: { source, target, _ in source != target },
+            actionOrder: { labels[$0 - 1] < labels[$1 - 1] }, enabledness: enabled)
         let composition = self.composition
         let claims = self.claims
+        let roots = graph.initial.map { $0 - 1 }
         return { name in
             guard let claim = claims.first(where: { $0.name == name }) else { throw ComposedRefusal(action: name) }
             let values = states.map { composition.holds(claim, in: $0) }
-            let holds: @Sendable (Int, Int) throws -> Bool = { state, _ in values[state - 1] }
+            let holds: @Sendable (Int, Int) throws -> Bool = { state, _ in values[state] }
             let property: TemporalCondition<@Sendable (Int, Int) throws -> Bool>
             switch claim.kind {
             case .eventually: property = .eventually(holds)
@@ -233,10 +230,11 @@ package struct CompositionSide: ComposedSide {
             case .eventuallyAlways: property = .eventuallyAlways(holds)
             case .leadsTo:
                 let triggers = states.map { composition.from(claim, in: $0) ?? false }
-                property = .leadsTo({ state, _ in triggers[state - 1] }, holds)
+                property = .leadsTo({ state, _ in triggers[state] }, holds)
             default: throw ComposedRefusal(action: name)
             }
-            return try checker.analyze(property, initialStates: graph.initial, renderScope: { scopes[$0].name })
+            let result = try checker.evaluate(property, initialStates: roots, renderScope: { scopes[$0].name })
+            return (result.report.status.authored, result.trace)
         }
     }
 

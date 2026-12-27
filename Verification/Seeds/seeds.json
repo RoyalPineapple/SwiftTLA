@@ -604,7 +604,7 @@
   {
     "id": "exploration-mixes-initial-configurations",
     "construct": "Native exploration keeps the chosen configuration fixed",
-    "file": "Sources/SwiftTLA/Checker/MachineValidation.swift",
+    "file": "Sources/SwiftTLA/Checker/CheckerRun.swift",
     "find": "            guard sameConfiguration(machine) else { throw ExplorationError.configurationMismatch }\n",
     "replace": "",
     "expect_layer": "tests",
@@ -884,7 +884,7 @@
   {
     "id": "exploration-omits-edge-to-earlier-state",
     "construct": "seen-target callback accounting in the Swift exploration driver",
-    "file": "Sources/SwiftTLA/Checker/MachineValidation.swift",
+    "file": "Sources/SwiftTLA/Checker/CheckerRun.swift",
     "find": "try emitEvent(.edge(source: predecessor, action: action, target: target))",
     "replace": "if target >= predecessor { try emitEvent(.edge(source: predecessor, action: action, target: target)) }",
     "expect_layer": "tests",
@@ -894,7 +894,7 @@
   {
     "id": "exploration-discards-repeated-forward-callback",
     "construct": "callback multiplicity at the Swift exploration driver boundary",
-    "file": "Sources/SwiftTLA/Checker/MachineValidation.swift",
+    "file": "Sources/SwiftTLA/Checker/CheckerRun.swift",
     "find": "try emitEvent(.edge(source: predecessor, action: action, target: target))",
     "replace": "if lookup?.id == nil || target <= predecessor { try emitEvent(.edge(source: predecessor, action: action, target: target)) }",
     "expect_layer": "tests",
@@ -904,9 +904,9 @@
   {
     "id": "replay-admits-observed-row-before-next-expansion",
     "construct": "On-demand counterexample replay through the exploration driver",
-    "file": "Sources/SwiftTLA/Checker/MachineValidation.swift",
+    "file": "Sources/SwiftTLA/Checker/CheckerRun.swift",
     "find": "            expanded[key] = row",
-    "replace": "            for successor in row { try discover(successor.machine) }\n            expanded[key] = row",
+    "replace": "            for successor in row { try discover(successor.machine, permitted: successor.permitted) }\n            expanded[key] = row",
     "expect_layer": "tests",
     "expect_test": "CounterexampleReplayTests/defersAdmissionUntilAnotherExpansion",
     "why": "Admitting a complete row eagerly exhausts the state budget before replay can match a witnessed target in that row. The same trace must fail at the limit once a deadlock check asks to expand that target. The test isolates admission timing from the order of callbacks within a row."
@@ -1075,8 +1075,8 @@
     "id": "corpus-check-bypasses-selected-view",
     "construct": "Configured VIEW identity in the corpus native scenario runner",
     "file": "Sources/UpstreamParity/Conformance/NativeScenarioRun.swift",
-    "find": "let search = scenario.usesView\n            ? scenario.search(initial, maximumStates: maximumStates)\n            : ReachabilityGraph.search(initial, maximumStates: maximumStates)",
-    "replace": "let search = ReachabilityGraph.search(initial, maximumStates: maximumStates)",
+    "find": "switch try scenario.check(initialMachines: initial, maximumStates: maximumStates,",
+    "replace": "switch try ReachabilityGraph.check(initialMachines: initial, maximumStates: maximumStates,",
     "expect_layer": "tests",
     "expect_test": "NativeScenarioViewRoutingTests/respectsSelectedView",
     "why": "The same configured VIEW that leaves two checked representatives in streaming validation reaches a hidden third state in the captured run, producing a counterexample for an invariant the configured view holds."
@@ -1234,8 +1234,8 @@
   {
     "id": "native-report-forgets-visited-scope-on-budget-stop",
     "construct": "observed traversal coverage at the configured state limit",
-    "file": "Sources/SwiftTLA/Checker/MachineValidation.swift",
-    "find": "if case .stateLimitExceeded(let limit) = error, let traversal = traversalCoverage() {\n                return ObservedNativeStateLimit(maximumStates: limit, traversal: traversal)\n            }",
+    "file": "Sources/SwiftTLA/Checker/CheckerRun.swift",
+    "find": "if case .stateLimitExceeded(let limit) = error, let traversal = traversalCoverage() {\n                return try ObservedNativeStateLimit(maximumStates: limit, traversal: traversal,\n                    partialFindings: interrupted()?.partialFindings())\n            }",
     "replace": "if case .stateLimitExceeded = error { return error }",
     "expect_layer": "tests",
     "expect_test": "CheckReportTests/namedViewDuringInitialAdmission",
@@ -1244,7 +1244,7 @@
   {
     "id": "native-report-confuses-state-and-action-exclusions",
     "construct": "the count of rejected successor states by the actual state constraint",
-    "file": "Sources/SwiftTLA/Checker/MachineValidation.swift",
+    "file": "Sources/SwiftTLA/Checker/CheckerRun.swift",
     "find": "else { exclusions?.successorStateCandidates += 1 }",
     "replace": "else { exclusions?.actionCandidates += 1 }",
     "expect_layer": "tests",
@@ -1274,7 +1274,7 @@
   {
     "id": "native-simulation-report-loses-completed-traces",
     "construct": "completed sample count from the generated simulation driver",
-    "file": "Sources/SwiftTLA/Checker/MachineSimulation.swift",
+    "file": "Sources/SwiftTLA/Checker/Sampling.swift",
     "find": "onCompletion?(control.state.tracesDone, exclusions)",
     "replace": "onCompletion?(0, exclusions)",
     "expect_layer": "tests",
@@ -1344,7 +1344,7 @@
   {
     "id": "view-redirect-admitted-as-concrete-edge",
     "construct": "concrete temporal witnesses with a native VIEW",
-    "file": "Sources/SwiftTLA/Checker/MachineValidation.swift",
+    "file": "Sources/SwiftTLA/Checker/CheckerRun.swift",
     "find": "identityEvidence?.redirectedEdges.insert(edgeCount)",
     "replace": "identityEvidence?.redirectedEdges.remove(edgeCount)",
     "expect_layer": "tests",
@@ -1434,9 +1434,9 @@
   {
     "id": "missing-view-goal-claims-unreachable",
     "construct": "Reachability goals under VIEW",
-    "file": "Sources/SwiftTLA/Engine/TemporalEvidence.swift",
-    "find": "view ? .view : (traversal || fingerprint ? .traversal : .unreachable)",
-    "replace": "view ? .unreachable : (traversal || fingerprint ? .traversal : .unreachable)",
+    "file": "Sources/SwiftTLA/Engine/TemporalObservations.swift",
+    "find": "view ? .view : (traversal || fingerprint ? .traversal : .unreachable)\n    }",
+    "replace": "view ? .unreachable : (traversal || fingerprint ? .traversal : .unreachable)\n    }",
     "expect_layer": "tests",
     "expect_test": "ViewWitnessReplayTests/projectedGoalRemainsScoped",
     "why": "The missing goal is marked unreachable even when the phase VIEW skips concrete history 2. Equal phase values do not eliminate the terminal concrete witness."
@@ -1454,9 +1454,9 @@
   {
     "id": "traversal-register-read-drops-context-qualification",
     "construct": "Temporal analysis with shared checking registers",
-    "file": "Sources/SwiftTLA/Engine/TemporalEvidence.swift",
-    "find": "traversal ? (hasBoundary ? .preserveBoundary : .unavailable) : (hasBoundary ? .safetyOnly : .evaluate)",
-    "replace": "!traversal ? (hasBoundary ? .preserveBoundary : .unavailable) : (hasBoundary ? .safetyOnly : .evaluate)",
+    "file": "Sources/SwiftTLA/Engine/TemporalObservations.swift",
+    "find": "traversal ? (hasBoundary ? .preserveBoundary : .unavailable) : (hasBoundary ? .safetyOnly : .evaluate)\n    }",
+    "replace": "!traversal ? (hasBoundary ? .preserveBoundary : .unavailable) : (hasBoundary ? .safetyOnly : .evaluate)\n    }",
     "expect_layer": "tests",
     "expect_test": "",
     "why": "The graph analyzes progress as if the observed successor relation were independent of the checking registers. Reversing the sibling order changes the actual available transitions."
@@ -1514,7 +1514,7 @@
   {
     "id": "boundary-evaluation-resets-checking-registers",
     "construct": "checking registers at a generated boundary probe",
-    "file": "Sources/SwiftTLA/Checker/MachineValidation.swift",
+    "file": "Sources/SwiftTLA/Checker/CheckerRun.swift",
     "find": "var probe = CheckingContext(registers: arrivalRegisters?.current ?? initialRegisters, observations: nil, level: level)",
     "replace": "var probe = CheckingContext(registers: initialRegisters, observations: nil, level: level)",
     "expect_layer": "tests",

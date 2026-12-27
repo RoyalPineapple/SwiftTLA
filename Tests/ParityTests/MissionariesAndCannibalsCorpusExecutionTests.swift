@@ -78,7 +78,7 @@ struct MissionariesAndCannibalsCorpusExecutionTests {
                 continue
             }
             #expect(run.coverage.coversCompleteScenario)
-            let complete = try MachineValidator.run(initialMachines: scenario.initialMachines(),
+            let complete = try CheckerRun.run(initialMachines: scenario.initialMachines(),
                 maximumStates: 1_000, checking: scenario.checking, stopOnViolation: false) { _ in }
             if case .exhausted = complete.completion {} else {
                 Issue.record("Expected complete exploration after the solution witness")

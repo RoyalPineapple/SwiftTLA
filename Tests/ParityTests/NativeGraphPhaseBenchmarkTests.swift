@@ -22,10 +22,11 @@ struct NativeGraphPhaseBenchmarkTests {
         try #require(scopes.count == 1 && scopes.first?.isStrong == false)
         try #require(scenario.checking.properties.contains(.TDSpec))
         let property = try #require(try source.temporalProperties(checking: [.Liveness])[.Liveness])
+        try #require(!scenario.usesView)
         let (graph, explorationNS) = try measured {
             try ReachabilityGraph(initialMachines: starts, maximumStates: 1_000,
                 checking: .init(properties: [], checkDeadlock: false), behavior: scenario.behavior,
-                fairness: scopes, search: scenario.search(starts, maximumStates: 1_000))
+                fairness: scopes)
         }
         try #require(graph.searchIdentity == .fullSnapshot && graph.stateCount == 302)
         let snapshots = graph.states

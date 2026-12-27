@@ -44,7 +44,7 @@ import UpstreamParity
   @Test("Chameneos native checking exhausts its configured state space")
   func chameneosNativeChecking() throws {
     let scenario = ChameneosChecks.chameneos.request
-    let summary = try MachineValidator.run(
+    let summary = try CheckerRun.run(
       initialMachines: scenario.initialMachines(), maximumStates: 50_000,
       checking: scenario.checking, stopOnViolation: false
     ) { _ in }

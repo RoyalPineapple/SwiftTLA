@@ -79,7 +79,7 @@ package struct CheckRequest<Machine: StateMachine>: ModelValidationScenario {
     package var checking: ModelChecks<Property> {
         var checks = ModelChecks(properties: Set(expectations.keys), checkDeadlock: deadlockExpectation != nil, globalFreeze: globalFreeze)
         checks.serviceReplies = serviceReplies
-        if serviceReplies != nil { checks.capturesIdentityEvidence = true }
+        if serviceReplies?.watchesServices == true { checks.capturesIdentityEvidence = true }
         return checks
     }
 
@@ -105,50 +105,25 @@ package struct CheckRequest<Machine: StateMachine>: ModelValidationScenario {
     }
 
     package func runValidation(
-        initialMachines: [Machine], maximumStates: Int, checking: ModelChecks<Property>,
-        stopOnViolation: Bool, stopOnReachability: Bool,
-        fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>] = [],
-        emit: (MachineValidationEvent<Machine>) throws -> Void) throws -> MachineValidationSummary<Property> {
-        try runValidation(initialOutcomes: .init(states: initialMachines, failures: []), maximumStates: maximumStates,
-            checking: checking, stopOnViolation: stopOnViolation, stopOnReachability: stopOnReachability,
-            fairness: fairness, emit: emit)
-    }
-
-    package func runValidation(
         initialOutcomes: InitialEvaluationOutcomes<Machine>, maximumStates: Int,
         checking: ModelChecks<Property>, stopOnViolation: Bool, stopOnReachability: Bool,
-        fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>] = [],
-        emit: (MachineValidationEvent<Machine>) throws -> Void) throws -> MachineValidationSummary<Property> {
+        fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>], fairnessFailure: (any Error)?,
+        recording: (retainGraph: Bool, projectIdentity: Bool),
+        observe: (MachineValidationObservation<Machine>) throws -> Void
+    ) throws -> (summary: MachineValidationSummary<Property>, graph: CheckedGraph<Machine>?) {
         guard let view else {
-            return try MachineValidator.run(initialOutcomes: initialOutcomes, maximumStates: maximumStates,
+            return try CheckerRun.validate(initialOutcomes: initialOutcomes, maximumStates: maximumStates,
                 checking: checking, stopOnViolation: stopOnViolation, stopOnReachability: stopOnReachability,
-                fairness: fairness, emit: emit)
-        }
-        return try withoutActuallyEscaping(emit) { emit in
-            let search = ViewRun(initialOutcomes: initialOutcomes, maximumStates: maximumStates, checking: checking,
-                stopOnViolation: stopOnViolation, stopOnReachability: stopOnReachability, fairness: fairness, emit: emit)
-            try Machine._visitView(view, search)
-            guard let summary = search.summary else { throw ExplorationError.configurationMismatch }
-            return summary
-        }
-    }
-
-    package func captureValidation(
-        initialMachines: [Machine], maximumStates: Int, checking: ModelChecks<Property>,
-        stopOnViolation: Bool, stopOnReachability: Bool,
-        fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>],
-        observe: (MachineValidationObservation<Machine>) throws -> Void) throws -> MachineValidationSummary<Property> {
-        guard let view else {
-            return try MachineValidator.capture(initialMachines: initialMachines, maximumStates: maximumStates,
-                checking: checking, stopOnViolation: stopOnViolation, stopOnReachability: stopOnReachability,
-                fairness: fairness, observe: observe)
+                fairness: fairness, fairnessFailure: fairnessFailure, retaining: recording.retainGraph, observe: observe)
         }
         return try withoutActuallyEscaping(observe) { observe in
-            let capture = ViewCapture(initialMachines: initialMachines, maximumStates: maximumStates, checking: checking,
-                stopOnViolation: stopOnViolation, stopOnReachability: stopOnReachability, fairness: fairness, observe: observe)
-            try Machine._visitView(view, capture)
-            guard let summary = capture.summary else { throw ExplorationError.configurationMismatch }
-            return summary
+            let search = ViewRun(initialOutcomes: initialOutcomes, maximumStates: maximumStates, checking: checking,
+                stopOnViolation: stopOnViolation, stopOnReachability: stopOnReachability, fairness: fairness,
+                fairnessFailure: fairnessFailure, retaining: recording.retainGraph,
+                projectIdentity: recording.projectIdentity, observe: observe)
+            try Machine._visitView(view, search)
+            guard let result = search.result else { throw ExplorationError.configurationMismatch }
+            return result
         }
     }
 
@@ -250,59 +225,36 @@ private final class ViewRun<Machine: StateMachine>: _ViewVisitor {
     let stopOnViolation: Bool
     let stopOnReachability: Bool
     let fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>]
-    let emit: (MachineValidationEvent<Machine>) throws -> Void
-    var summary: MachineValidationSummary<Machine.Property>?
+    let fairnessFailure: (any Error)?
+    let retaining: Bool
+    let projectIdentity: Bool
+    let observe: (MachineValidationObservation<Machine>) throws -> Void
+    var result: (summary: MachineValidationSummary<Machine.Property>, graph: CheckedGraph<Machine>?)?
 
     init(initialOutcomes: InitialEvaluationOutcomes<Machine>, maximumStates: Int, checking: ModelChecks<Machine.Property>,
          stopOnViolation: Bool, stopOnReachability: Bool,
          fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>],
-         emit: @escaping (MachineValidationEvent<Machine>) throws -> Void) {
+         fairnessFailure: (any Error)?, retaining: Bool, projectIdentity: Bool,
+         observe: @escaping (MachineValidationObservation<Machine>) throws -> Void) {
         self.initialOutcomes = initialOutcomes
         self.maximumStates = maximumStates
         self.checking = checking
         self.stopOnViolation = stopOnViolation
         self.stopOnReachability = stopOnReachability
         self.fairness = fairness
-        self.emit = emit
-    }
-
-    func visit<Identity: Hashable & Sendable>(identity: (Machine, Int) throws -> Identity,
-                                              project: (Identity) throws -> ValidationCaptureIdentity) throws {
-        summary = try MachineValidator.run(initialOutcomes: initialOutcomes, maximumStates: maximumStates,
-            checking: checking, stopOnViolation: stopOnViolation, stopOnReachability: stopOnReachability,
-            fairness: fairness, identity: identity, _generatedView: true, emit: emit)
-    }
-}
-
-/// Captures the search with the `@StateView` a model hands over, keeping each state's view value as TLA+.
-private final class ViewCapture<Machine: StateMachine>: _ViewVisitor {
-    let initialMachines: [Machine]
-    let maximumStates: Int
-    let checking: ModelChecks<Machine.Property>
-    let stopOnViolation: Bool
-    let stopOnReachability: Bool
-    let fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>]
-    let observe: (MachineValidationObservation<Machine>) throws -> Void
-    var summary: MachineValidationSummary<Machine.Property>?
-
-    init(initialMachines: [Machine], maximumStates: Int, checking: ModelChecks<Machine.Property>,
-         stopOnViolation: Bool, stopOnReachability: Bool,
-         fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>],
-         observe: @escaping (MachineValidationObservation<Machine>) throws -> Void) {
-        self.initialMachines = initialMachines
-        self.maximumStates = maximumStates
-        self.checking = checking
-        self.stopOnViolation = stopOnViolation
-        self.stopOnReachability = stopOnReachability
-        self.fairness = fairness
+        self.fairnessFailure = fairnessFailure
+        self.retaining = retaining
+        self.projectIdentity = projectIdentity
         self.observe = observe
     }
 
     func visit<Identity: Hashable & Sendable>(identity: (Machine, Int) throws -> Identity,
                                               project: (Identity) throws -> ValidationCaptureIdentity) throws {
-        summary = try MachineValidator.capture(initialMachines: initialMachines, maximumStates: maximumStates,
-            checking: checking, stopOnViolation: stopOnViolation, stopOnReachability: stopOnReachability,
-            fairness: fairness, identity: identity, _generatedView: true,
-            project: project, observe: observe)
+        result = try withoutActuallyEscaping(project) { projection in
+            try CheckerRun.validate(initialOutcomes: initialOutcomes, maximumStates: maximumStates,
+                checking: checking, stopOnViolation: stopOnViolation, stopOnReachability: stopOnReachability,
+                fairness: fairness, fairnessFailure: fairnessFailure, retaining: retaining,
+                identity: identity, _generatedView: true, project: projectIdentity ? projection : nil, observe: observe)
+        }
     }
 }

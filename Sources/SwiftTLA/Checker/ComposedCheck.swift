@@ -39,8 +39,12 @@ package protocol ComposedSide {
     var usesView: Bool { get }
     /// The temporal claims, in the order the Checker numbers them.
     var temporalClaims: [Claim] { get }
+    /// Only direct and conjunctive root safety members have finite-prefix authority.
+    var safetyClaims: Set<Claim> { get }
+    /// Observe the actual candidate, including a rejected or redirected endpoint. A nil source marks a start.
+    func brokenSafety(from source: State?, to target: State) throws -> Set<Claim>
     /// One analysis of the retained topology, reused for all the Checker's claim questions.
-    mutating func judgment(over graph: StateGraph, states: [State], moves: [Move]) throws -> ComposedJudgment<Claim>
+    mutating func judgment(over graph: StateGraph, states: [State], moves: [Move], redirects: Set<Int>) throws -> ComposedJudgment<Claim>
 }
 
 extension ComposedSide {
@@ -49,28 +53,27 @@ extension ComposedSide {
     }
     package var usesView: Bool { false }
     package var temporalClaims: [Claim] { [] }
-    package mutating func judgment(over graph: StateGraph, states: [State], moves: [Move]) throws -> ComposedJudgment<Claim> {
+    package var safetyClaims: Set<Claim> { [] }
+    package func brokenSafety(from source: State?, to target: State) throws -> Set<Claim> {
+        throw ComposedRefusal(action: "missing finite predicate")
+    }
+    package mutating func judgment(over graph: StateGraph, states: [State], moves: [Move], redirects: Set<Int>) throws -> ComposedJudgment<Claim> {
         throw ComposedRefusal(action: "a temporal claim of a model with none")
     }
 }
 
 /// The graph uses one-based state and edge numbers. An unnamed cycle step is an implicit stutter,
 /// numbered zero for Replay. Preserve the edge selected by the ranked search, even between parallel moves.
-package typealias ComposedJudgment<Claim> = (Claim) throws -> TemporalAnalysis<Int, Int?>
+package typealias ComposedJudgment<Claim> = (Claim) throws -> (TemporalStatus, Trace)
 
-private extension TemporalAnalysis where State == Int, Action == Int? {
-    var reply: (TemporalStatus, Trace) {
-        let status: TemporalStatus = switch self.status {
+extension TemporalAnalysisStatus {
+    var authored: TemporalStatus {
+        switch self {
         case .satisfied: .satisfied
         case .violated: .violated
         case .vacuous: .vacuous
         case .unavailable: .unavailable
         }
-        if let witness {
-            return (status, Trace(path: witness.prefix, loop: Array(witness.cycle.dropFirst()),
-                edges: (witness.prefixActions + witness.cycleActions).map { $0 ?? 0 }))
-        }
-        return (status, Trace(path: [], loop: [], edges: []))
     }
 }
 
@@ -79,7 +82,8 @@ private extension TemporalAnalysis where State == Int, Action == Int? {
 package struct ComposedCheck<Side: ComposedSide> {
     typealias Output = Checker.Output
     package private(set) var side: Side
-    package var stored: [Side.State] = []
+    private var columns = CheckedColumns<Side.State, Side.Move>()
+    package var stored: [Side.State] { columns.states }
     package private(set) var keys: [Side.Key: Int] = [:]
     private var levels: [Int] = []
     package var edges = 0
@@ -94,8 +98,9 @@ package struct ComposedCheck<Side: ComposedSide> {
     package var findingMoves: [Side.Move?] = []
     package var findingEdges: [Int: [Int]] = [:]
     package var stopEdges: [Int: [Int]] = [:]
-    package private(set) var moves: [Side.Move] = []
+    package var moves: [Side.Move] { columns.moves }
     private var incoming: [Side.Move?] = []
+    private var incomingSlots: [Int] = []
     package var findingClaims: [[Side.Claim]] = []
     package var findingPaths: [Int: [Int]] = [:]
     package var stopPaths: [Int: [Int]] = [:]
@@ -111,6 +116,8 @@ package struct ComposedCheck<Side: ComposedSide> {
     package var temporal: [Side.Claim: TemporalStatus] = [:]
     /// Each broken temporal claim carries its replayed path and loop.
     package var temporalTraces: [Side.Claim: Trace] = [:]
+    /// The move after a checked prefix when the final arrival has no concrete retained slot.
+    package private(set) var boundaries: [Side.Claim: (visit: Int, move: Side.Move?, state: Side.State)] = [:]
     /// The graph retained by the Checker in move order, available even without authored temporal claims.
     package var exploredGraph = StateGraph(count: 0, offsets: [0], targets: [], initial: [])
 
@@ -121,7 +128,7 @@ package struct ComposedCheck<Side: ComposedSide> {
         var next = 0
         var currentMove: Side.Move?
         var currentKey: Side.Key?
-        var pending: [Output] = []
+        var nextRequest: Output?
         var lastMove: Side.Move?
         var current: Side.State?
         var level = 1
@@ -135,8 +142,46 @@ package struct ComposedCheck<Side: ComposedSide> {
             usesView: side.usesView, frozenFields: 0, shorterStops: false,
             stopOnViolation: false, stopOnReachability: false, retainGraph: true, temporalClaims: temporalOrder.count))
         func send(_ action: Checker.StepInput) throws {
-            pending += try engine.send(action)
+            guard nextRequest == nil else { throw ComposedRefusal(action: "overlapping composed replies") }
+            let previous = engine.found
+            nextRequest = try engine.question(after: action)
+            try consume(after: previous)
         }
+        func consume(after previous: Int) throws {
+            if engine.answered != nil {
+                let (claim, status, trace) = try engine.takeAnswer()
+                guard temporalOrder.indices.contains(claim.number - 1) else {
+                    throw ComposedRefusal(action: "unrequested composed verdict")
+                }
+                temporal[temporalOrder[claim.number - 1]] = status
+                if status == .violated { temporalTraces[temporalOrder[claim.number - 1]] = trace }
+            }
+            if engine.found != previous {
+                guard let lastArrival, engine.found == previous + 1 else {
+                    throw ComposedRefusal(action: "finding without an arrival")
+                }
+                findingArrivals.append(lastArrival)
+                findingMoves.append(lastMove)
+                findingClaims.append(lastViolation)
+            }
+        }
+        var judge: ComposedJudgment<Side.Claim>?
+        let safety = side.safetyClaims
+        var probes: [Side.Claim: (visit: Int, source: Int, move: Side.Move?, state: Side.State)] = [:]
+        if !safety.isEmpty {
+            try send(.scopes(finite: .init(members: temporalOrder.map(safety.contains))))
+        }
+        var keeper = 0
+        func retainMove(redirected: Bool) throws {
+            guard expanding > 0 else { return }
+            guard let currentMove, let current else { throw ComposedRefusal(action: "missing move") }
+            keeper += 1
+            try columns.append(currentMove, actual: current, redirected: redirected, visit: next, keptInRow: keeper)
+            if redirected { engine.excludedSlots.insert(columns.moves.count - 1) }
+            edges = moves.count
+        }
+        var redirected = false
+        try send(.start)
         func nextArrival() throws {
             if next == row.count {
                 current = nil
@@ -152,15 +197,58 @@ package struct ComposedCheck<Side: ComposedSide> {
                 (currentMove, current) = row[next]
                 next += 1
                 let source = expanding > 0 ? stored[expanding - 1] : nil
-                let permitted = try source.map { try self.side.permitted(from: $0, to: current!) } ?? true
-                try send(.arrive(changed: FieldSet(members: []), containsGoal: FieldSet(members: []), permitted: permitted))
+                guard let current else { throw ComposedRefusal(action: "missing arrival") }
+                let permitted = try source.map { try self.side.permitted(from: $0, to: current) } ?? true
+                let previous = engine.found
+                let resolved = try engine.review(permitted: permitted, constraint: {
+                    try self.side.constraintHolds(at: current)
+                }, identity: {
+                    let key = try self.side.key(of: current, atLevel: level)
+                    currentKey = key
+                    let seen = keys[key]
+                    redirected = seen.map { !self.side.same(stored[$0 - 1], current) } ?? false
+                    return (seen.map { $0 - 1 }, redirected)
+                }, safetyProbe: { visit in
+                    guard !safety.isEmpty else { return [] }
+                    let failed = try self.side.brokenSafety(from: source, to: current)
+                    guard failed.isSubset(of: safety) else { throw ComposedRefusal(action: "unscoped boundary claim") }
+                    for claim in failed where probes[claim] == nil {
+                        probes[claim] = (visit, expanding, currentMove, current)
+                    }
+                    return temporalOrder.map(failed.contains)
+                }, goals: {
+                    let met = try self.side.met(at: current)
+                    for goal in met where goalWitnesses[goal] == nil {
+                        goalWitnesses[goal] = (path(to: expanding), current, currentMove)
+                    }
+                    return goalOrder.map(met.contains)
+                }, invariants: {
+                    lastViolation = try self.side.broken(at: current, atLevel: level)
+                    lastArrival = current
+                    lastMove = currentMove
+                    return invariantOrder.map(lastViolation.contains)
+                })
+                try consume(after: previous)
+                nextRequest = resolved
             }
         }
-        var judge: ComposedJudgment<Side.Claim>?
-        try send(.start)
-        while !pending.isEmpty {
-            let output = pending.removeFirst()
-            if case .verdict(_, let report) = output { goals = report }
+        while let output = nextRequest {
+            nextRequest = nil
+            if case .verdict(_, let report) = output {
+                goals = report
+                findings = engine.findings
+                if let findings {
+                    for (index, source) in findings.sources.enumerated() where source == 0 { findingPaths[index + 1] = [] }
+                }
+                for (key, path) in engine.findingPaths {
+                    findingPaths[key] = path.path
+                    findingEdges[key] = path.edges
+                }
+                for (key, path) in engine.stops {
+                    stopPaths[key] = path.path
+                    stopEdges[key] = path.edges
+                }
+            }
             switch output {
             case .initialStates:
                 row = self.side.starts.map { (nil, $0) }
@@ -173,93 +261,49 @@ package struct ComposedCheck<Side: ComposedSide> {
                 let successors = try self.side.expand(from: stored[state - 1])
                 row = successors.map { ($0.move, $0.to) }
                 next = 0
+                keeper = 0
                 try nextArrival()
             case .probeStop, .finished:
                 throw ComposedRefusal(action: "an event-only question in a retained search")
-            case .checkConstraint: try send(.constraint(holds: try self.side.constraintHolds(at: current!)))
-            case .lookUpIdentity:
-                // A view can make the arrival the same state as one stored with a different value: it moved.
-                let key = try self.side.key(of: current!, atLevel: level)
-                currentKey = key
-                let seen = keys[key] ?? 0
-                try send(.identity(seen: seen, moved: seen > 0 && !self.side.same(stored[seen - 1], current!)))
-            case .probeTemporal, .temporal:
-                // Linked temporal claims are evaluated on the retained graph. Actor runs have no temporal claims.
-                try send(.probed)
-            case .fairness(let graph):
-                exploredGraph = graph
-                judge = try self.side.judgment(over: graph, states: stored, moves: moves)
+            case .checkConstraint, .lookUpIdentity, .probeTemporal, .temporal, .reachability, .invariants:
+                throw ComposedRefusal(action: "unanswered arrival question")
             case .temporalClaim(let number):
+                if judge == nil {
+                    let graph = engine.exploredGraph
+                    try columns.verify(graph)
+                    exploredGraph = graph
+                    judge = try self.side.judgment(over: graph, states: stored, moves: moves, redirects: engine.excludedSlots)
+                }
                 guard let judge, temporalOrder.indices.contains(number.number - 1) else {
                     throw ComposedRefusal(action: "temporal question without its graph or claim")
                 }
-                let (status, trace) = try judge(temporalOrder[number.number - 1]).reply
-                try send(.judged(status: status, trace: trace))
-            case .temporalVerdict(let claim, let status, let trace):
-                temporal[temporalOrder[claim.number - 1]] = status
-                if status == .violated && !trace.path.isEmpty {
-                    temporalTraces[temporalOrder[claim.number - 1]] = trace
+                let claim = temporalOrder[number.number - 1]
+                let (status, trace) = try judge(claim)
+                if let probe = probes[claim],
+                   status != .violated || !trace.loop.isEmpty || path(to: probe.source).count + 1 <= trace.path.count {
+                    boundaries[claim] = (probe.visit, probe.move, probe.state)
+                    try send(.checkedPrefix(trace: discoveryTrace(to: probe.source), boundary: probe.visit))
+                } else if status == .violated && trace.loop.isEmpty {
+                    try send(.checkedPrefix(trace: trace, boundary: 0))
+                } else {
+                    try send(.judged(status: status, trace: trace))
                 }
-            case .reachability:
-                let met = try self.side.met(at: current!)
-                for goal in met where goalWitnesses[goal] == nil {
-                    goalWitnesses[goal] = (path(to: expanding), current!, currentMove)
-                }
-                try send(.observedGoals(found: GoalSet(members: goalOrder.map(met.contains))))
-            case .invariants:
-                lastViolation = try self.side.broken(at: current!, atLevel: level)
-                lastArrival = current!
-                lastMove = currentMove
-                try send(.safety(broken: InvariantSet(members: invariantOrder.map(lastViolation.contains))))
-            case .found:
-                // Said after the arrival's fate, so the arrival is the one whose invariants were asked last.
-                findingArrivals.append(lastArrival!)
-                findingMoves.append(lastMove)
-                findingClaims.append(lastViolation)
-            case .findings(let found):
-                findings = found
-                // A finding at an initial arrival has no path: its trace is the arrival alone.
-                for number in 1..<found.sources.count + 1 where found.sources[number - 1] == 0 {
-                    findingPaths[number] = []
-                }
-            case .finding(let number, let path):
-                findingPaths[number] = path.path
-                findingEdges[number] = path.edges
-            case .stopped(let at, let path):
-                stopPaths[at.number] = path.path
-                stopEdges[at.number] = path.edges
             case .admitted(let id):
-                stored.append(current!)
+                guard let current, let currentKey else { throw ComposedRefusal(action: "admission without identity") }
+                try columns.admit(current, as: id)
                 parents.append(expanding)
                 incoming.append(currentMove)
-                guard let currentKey else { throw ComposedRefusal(action: "admission without an identity") }
+                incomingSlots.append(expanding == 0 ? 0 : columns.moves.count + 1)
                 keys[currentKey] = id.number
                 levels.append(level)
-                if expanding > 0 {
-                    edges += 1
-                    moves.append(currentMove!)
-                }
+                try retainMove(redirected: false)
                 try nextArrival()
             case .retained:
-                if expanding > 0 {
-                    edges += 1
-                    moves.append(currentMove!)
-                }
+                try retainMove(redirected: redirected)
                 try nextArrival()
             case .skipped: try nextArrival()
-            case .confirm(let from, let to, let edge):
-                let graph = engine.exploredGraph
-                guard moves.indices.contains(edge - 1), graph.offsets[from.number - 1] <= edge - 1,
-                      edge <= graph.offsets[from.number], graph.targets[edge - 1] == to.number else {
-                    throw ComposedRefusal(action: "missing replay move")
-                }
-                let selected = moves[edge - 1]
-                let target = stored[to.number - 1]
-                try send(.stepped(taken: try self.side.moves(from: stored[from.number - 1]).contains {
-                    guard $0.move == selected else { return false }
-                    if self.side.same($0.to, target) { return true }
-                    return try keys[self.side.key(of: $0.to, atLevel: levels[from.number - 1] + 1)] == to.number
-                }))
+            case .found, .findings, .finding, .stopped, .temporalVerdict, .fairness, .confirm:
+                throw ComposedRefusal(action: "internal message escaped ordered driver")
             case .verdict(.broken, _) where findings!.lead == 0 && findings!.leadStop == 0:
                 // Nothing the search found: a temporal claim broke, and carries its own behavior.
                 verdict = "temporal broken"
@@ -277,7 +321,8 @@ package struct ComposedCheck<Side: ComposedSide> {
             case .checkerBug: verdict = "checker bug"
             }
         }
-        exploredGraph = engine.exploredGraph
+        exploredGraph = engine.currentGraph
+        try columns.verify(exploredGraph)
     }
 
     /// The states from a start to `state`, by number, along the way each was first reached. Empty for 0.
@@ -291,9 +336,25 @@ package struct ComposedCheck<Side: ComposedSide> {
         return path.reversed()
     }
 
+    /// One-based physical receipts for the discovery chain. An initial arrival has no
+    /// incoming occurrence. Subsequent arrivals keep the slot recorded before append.
+    package func discoveryTrace(to state: Int) -> Trace {
+        let prefix = path(to: state)
+        return Trace(path: prefix, loop: [], edges: prefix.dropFirst().map { incomingSlots[$0 - 1] })
+    }
+
     /// Reconstruct the discovery path to a goal.
     package func steps(_ path: [Int]) throws -> [(move: Side.Move?, state: Side.State)] {
         try steps(path, edges: nil, loopCount: 0)
+    }
+
+    /// A finite boundary move is not a retained slot, even if its key matches a stored representative.
+    package func temporalSteps(for claim: Side.Claim) throws -> [(move: Side.Move?, state: Side.State)] {
+        guard let trace = temporalTraces[claim] else { throw ComposedRefusal(action: "no claim witness") }
+        guard let boundary = boundaries[claim] else { return try steps(trace) }
+        var result = trace.path.isEmpty ? [] : try steps(trace)
+        result.append((boundary.move, boundary.state))
+        return result
     }
 
     /// Keep the loop boundary. An unlabelled move in a fair prefix cannot
@@ -324,10 +385,9 @@ package struct ComposedCheck<Side: ComposedSide> {
                     move = nil
                 } else {
                     let source = path[index - 1]
-                    guard edge <= moves.count, EngineGraphs.connects(edge, from: source, to: id, in: exploredGraph) else {
-                        throw ComposedRefusal(action: "unknown trace edge")
-                    }
-                    move = moves[edge - 1]
+                    let occurrence = try columns.receipt(edge, from: source, to: id, in: exploredGraph)
+                    guard !occurrence.redirected else { throw ComposedRefusal(action: "redirected replay move") }
+                    move = occurrence.move
                 }
             } else {
                 move = incoming[id - 1]

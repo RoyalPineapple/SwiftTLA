@@ -322,7 +322,7 @@ extension TypedSelectionTests {
     func closedMissingSelectionStopsDuringChecking() async {
         await #expect(processExitsWith: .failure) {
             guard let machine = try? ClosedMissingSelection.Machine.makeMachine() else { return }
-            _ = try? MachineValidator.run(initialMachines: [machine], maximumStates: 2,
+            _ = try? CheckerRun.run(initialMachines: [machine], maximumStates: 2,
                 checking: .init(properties: [], checkDeadlock: false), stopOnViolation: false) { _ in }
         }
     }

@@ -82,8 +82,7 @@ package struct NativeCounterexampleRun: Sendable {
                 if rendered.reachabilityNames.contains(name) {
                     guard let property = names.first(where: { $0.value == name })?.key,
                           try replay.final.matchedReachabilityProperties(checking: [property]).contains(property),
-                          let steps = try ReachabilityGraph<Machine>.reachabilityWitness(
-                            initialMachines: initialMachines, property: property, maximumStates: maximumStates),
+                          let steps = result.reachabilityWitness(for: property),
                           steps.count == replay.trace.steps.count else {
                         throw EvidenceFormatError.invalidField(record: name, field: "unconfirmed reachability witness")
                     }

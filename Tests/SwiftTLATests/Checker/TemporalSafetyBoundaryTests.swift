@@ -72,4 +72,21 @@ struct TemporalSafetyBoundaryTests {
         try requireExcludedTerminal(result.output, wireIntegers: bundle.usesConfiguredInt64)
         print("Semantic probe · temporal-safety-boundary · TLC=\(property) violated at x=3")
     }
+
+    @Test("Both exhaustive clients retain a concrete temporal violation with no projected graph")
+    func excludedOnlyStart() throws {
+        typealias Machine = ExcludedInitialClaim.Machine
+        let scenario = CheckRequest<Machine>("excludedInitial", checking: [.AlwaysSafe], deadlock: nil)
+        let rendered = try checkedScenario(scenario, in: "ConstraintBoundaryEvaluationFixtures.swift")
+        let plain = try NativeValidationRunner.check(scenario: scenario, rendered: rendered, maximumStates: 3)
+        #expect(plain.report.properties == ["AlwaysSafe": .violated])
+        #expect(!plain.report.graphComplete)
+        let destination = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: destination) }
+        let persisted = try NativeValidationRunner.run(scenario: scenario, caseID: "excluded-initial", rendered: rendered,
+                                                        maximumStates: 3, to: destination)
+        #expect(persisted.properties == plain.report.properties)
+        #expect(!persisted.graphComplete)
+        #expect(persisted.initialStates == 0 && persisted.states == 0 && persisted.edges == 0)
+    }
 }

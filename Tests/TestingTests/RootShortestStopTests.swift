@@ -67,7 +67,7 @@ struct RootShortestStopTests {
     func supersededInvariant() throws {
         let starts = try Machine.initialMachines()
         let selection = try ClaimSelection<Machine>(model: "ShortestStopOwner", selection: ["neverFinished"])
-        let summary = try MachineValidator.run(initialMachines: starts, maximumStates: 100,
+        let summary = try CheckerRun.run(initialMachines: starts, maximumStates: 100,
             checking: .init(properties: selection.checked, checkDeadlock: true), stopOnViolation: true) { _ in }
         #expect(summary.completion == .decisiveViolation)
         #expect(summary.deadlockFound)
@@ -79,7 +79,7 @@ struct RootShortestStopTests {
         let starts = try Machine.initialMachines()
         let selection = try ClaimSelection<Machine>(model: "ShortestStopOwner", selection: ["neverFinished"])
         var failures = 0, stops = 0
-        _ = try MachineValidator.run(initialMachines: starts, maximumStates: 100,
+        _ = try CheckerRun.run(initialMachines: starts, maximumStates: 100,
             checking: .init(properties: selection.checked, checkDeadlock: true), stopOnViolation: true) { event in
             switch event {
             case .invariantFailure: failures += 1
@@ -119,7 +119,7 @@ struct RootShortestStopTests {
                                                      selection: ["neverFive", "neverFour"])
         func run(deadlock: Bool) throws -> (MachineValidationSummary<Temporal.Property>, events: [String]) {
             var events: [String] = []
-            let summary = try MachineValidator.run(initialMachines: starts, maximumStates: 100,
+            let summary = try CheckerRun.run(initialMachines: starts, maximumStates: 100,
                 checking: ModelChecks(properties: selection.checked, checkDeadlock: deadlock).retainingGraph,
                 stopOnViolation: true) { event in
                 switch event {
@@ -148,7 +148,7 @@ struct RootShortestStopTests {
         let selection = try ClaimSelection<Unstopped>(model: "UnstoppedOwner", selection: ["neverFive"])
         func run(deadlock: Bool) throws -> (MachineValidationSummary<Unstopped.Property>, failures: Int, stops: Int) {
             var failures = 0, stops = 0
-            let summary = try MachineValidator.run(initialMachines: starts, maximumStates: 100,
+            let summary = try CheckerRun.run(initialMachines: starts, maximumStates: 100,
                 checking: .init(properties: selection.checked, checkDeadlock: deadlock), stopOnViolation: true) { event in
                 switch event {
                 case .invariantFailure: failures += 1
@@ -175,7 +175,7 @@ struct RootShortestStopTests {
             var failures = 0
             var cancelledAt: Int?
             do {
-                _ = try MachineValidator.run(initialMachines: starts, maximumStates: 100,
+                _ = try CheckerRun.run(initialMachines: starts, maximumStates: 100,
                     checking: .init(properties: selection.checked, checkDeadlock: true), stopOnViolation: true) { event in
                     switch event {
                     case .invariantFailure: failures += 1

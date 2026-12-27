@@ -46,12 +46,18 @@ extension LiveMachine {
     /// model's: their actors would run for ever too.
     @_documentation(visibility: internal)
     public static func _checkSettling(from starts: [Self], maximumStates: Int) throws -> _SettleVerdict<Self> {
+        try _checkSettling(from: starts, maximumStates: maximumStates, rows: .init())
+    }
+
+    package static func _checkSettling(from starts: [Self], maximumStates: Int,
+                                       rows: RunObservations<Self>) throws -> _SettleVerdict<Self> {
         // A model with an input runs from its start too, when its actor is made, even if no input is ever taken.
         guard try declaresInput(starts) else { return .takesNoInput }
         guard maximumStates > 0 else { return .stateLimitReached }
-        let permitted = try starts.filter { try $0.satisfiesStateConstraint() }
+        let permitted = try starts.filter { try rows.holds($0) }
         guard !permitted.isEmpty else { return .settles(longestRun: 0) }
-        let run = try ComposedCheck(ActorSide(starts: permitted), budget: maximumStates)
+        let run = try ComposedCheck(RunScope(starts: permitted, rows: rows, scope: .actor), budget: maximumStates)
+        guard !run.side.incomplete else { return .noBound }
         guard run.goals?.searchedAll == true else { return .stateLimitReached }
         return try SettlingGraph(run).verdict()
     }
@@ -76,88 +82,18 @@ extension LiveMachine {
     /// The service question covers all concrete moves, including those outside the model's constraints.
     @_documentation(visibility: internal)
     public static func _serviceAnswerMayChangeNothing(from starts: [Self], maximumStates: Int) throws -> Bool? {
+        try _serviceAnswerMayChangeNothing(from: starts, maximumStates: maximumStates, rows: .init())
+    }
+
+    package static func _serviceAnswerMayChangeNothing(
+        from starts: [Self], maximumStates: Int, rows: RunObservations<Self>) throws -> Bool? {
+        if rows.stutters { return true }
         guard !starts.isEmpty else { return false }
         guard maximumStates > 0 else { return nil }
-        let run = try ComposedCheck(ServiceSide(starts: starts), budget: maximumStates)
-        if run.side.replies.stutters { return true }
+        let run = try ComposedCheck(RunScope(starts: starts, rows: rows, scope: .service), budget: maximumStates)
+        if rows.stutters { return true }
+        if run.side.incomplete { return nil }
         return run.goals?.searchedAll == true ? false : nil
-    }
-}
-
-/// A service reads its answer inside the turn's visitor. Test the returned snapshot and outputs at that same
-/// candidate before the graph coalesces equal states, even where an input and a turn have the same endpoints.
-package final class ServiceReplyEvidence: Sendable, Equatable {
-    package init() {}
-    package static func == (one: ServiceReplyEvidence, other: ServiceReplyEvidence) -> Bool { one === other }
-
-    private let covered = Locked(false)
-    package func complete() { covered.withLock { $0 = true } }
-    package var answer: Bool? { covered.withLock { $0 } ? stutters : nil }
-
-    private let found = Locked(false)
-    package var stutters: Bool { found.withLock { $0 } }
-
-    func visit<Machine: StateMachine>(
-        _ machine: Machine, checking context: inout CheckingContext<Machine.CheckingRegisters>,
-        _ emit: (Machine.Action, Machine) throws -> Bool,
-        onEvaluationFailure: (Machine.Action, NativeMachineEvaluationError) throws -> Bool
-    ) throws -> Bool {
-        let read = Locked<ServiceReads.Attempt?>(nil)
-        return try ServiceReads.$current.withValue(read) {
-            try machine.visitValidationOutcomes(checking: &context, { action, next in
-                let answered = read.withLock { attempt in
-                    defer { attempt = nil }
-                    return attempt?.isCurrent == true
-                }
-                if answered, next.snapshot == machine.snapshot, try saysNothing(next) {
-                    found.withLock { $0 = true }
-                }
-                return try emit(action, next)
-            }, onEvaluationFailure: { action, reason in
-                read.withLock { $0 = nil }
-                return try onEvaluationFailure(action, reason)
-            })
-        }
-    }
-}
-
-/// A model of its own keeps its requests on the arrival. Reading the requests does not take the step again.
-private func saysNothing(_ machine: some StateMachine) throws -> Bool {
-    if let member = machine as? any SystemMemberMachine { return try member._systemStep().requests.isEmpty }
-    return try machine.describeEffects(arrivingAt: machine.snapshot).isEmpty
-}
-
-private protocol RunSide: ComposedSide where State: LiveMachine, Key == State.Snapshot, Claim == Int {}
-
-extension RunSide {
-    func key(of state: State, atLevel _: Int) -> State.Snapshot { state.snapshot }
-    func same(_ one: State, _ other: State) -> Bool { one.snapshot == other.snapshot }
-    func constraintHolds(at _: State) -> Bool { true }
-    func permitted(from _: State, to _: State) -> Bool { true }
-    func stopped(_: State, hasMove _: Bool) -> Bool { false }
-    var invariants: [Int] { [] }
-    var goals: [Int] { [] }
-    func broken(at _: State, atLevel _: Int) -> [Int] { [] }
-    func met(at _: State) -> Set<Int> { [] }
-}
-
-/// The same concrete visitor on a service graph the ordinary check could not cover. The Checker owns admission,
-/// order and the budget. A changing reply is not enough to decide until the concrete search finishes.
-private struct ServiceSide<Machine: LiveMachine>: RunSide {
-    typealias State = Machine
-    typealias Claim = Int
-    typealias Key = Machine.Snapshot
-    typealias Move = Machine.Action
-    let starts: [Machine]
-    let replies = ServiceReplyEvidence()
-    func moves(from state: Machine) throws -> [(move: Machine.Action, to: Machine)] {
-        var row: [(move: Machine.Action, to: Machine)] = []
-        var context = CheckingContext(registers: try state.initialCheckingRegisters())
-        _ = try replies.visit(state, checking: &context, { action, next in
-            row.append((action, next))
-            return true
-        }, onEvaluationFailure: { action, error in throw MachineActionEvaluationFailure(action: action, reason: error) })
-        return row
     }
 }
 
@@ -167,17 +103,32 @@ private struct RunMove<Action: Hashable>: Equatable {
     let turn: Int?
 }
 
-/// The running actor's scheduling graph. The Checker owns the queue, identity, admission, levels, budget and
-/// discovery paths. A row is visited once, including idle inputs, effect batches and linked members' exempt turns.
-private struct ActorSide<Machine: LiveMachine>: RunSide {
+/// Actor and service claims have different reachability scopes. The actor can accept an input
+/// only at a quiet boundary. Service evidence also covers arrivals outside the primary constraints.
+/// Both consume the original physical occurrences, before any VIEW or identity projection.
+private struct RunScope<Machine: LiveMachine>: ComposedSide {
+    enum Scope { case actor, service }
     typealias State = Machine
     typealias Claim = Int
     typealias Key = Machine.Snapshot
     typealias Move = RunMove<Machine.Action>
     let starts: [Machine]
+    let rows: RunObservations<Machine>
+    let scope: Scope
     var turns: [Int: Int] = [:]
     var turnCounts: [Int] = []
     var leavesScope = false
+    var incomplete = false
+
+    func key(of state: State, atLevel _: Int) -> State.Snapshot { state.snapshot }
+    func same(_ one: State, _ other: State) -> Bool { one.snapshot == other.snapshot }
+    func constraintHolds(at _: State) -> Bool { true }
+    func permitted(from _: State, to _: State) -> Bool { true }
+    func stopped(_: State, hasMove _: Bool) -> Bool { false }
+    var invariants: [Int] { [] }
+    var goals: [Int] { [] }
+    func broken(at _: State, atLevel _: Int) -> [Int] { [] }
+    func met(at _: State) -> Set<Int> { [] }
 
     func moves(from state: Machine) throws -> [(move: Move, to: Machine)] {
         var copy = self
@@ -185,89 +136,89 @@ private struct ActorSide<Machine: LiveMachine>: RunSide {
     }
 
     mutating func expand(from state: Machine) throws -> [(move: Move, to: Machine)] {
+        if incomplete || (scope == .service && rows.stutters) { return [] }
+        guard let row = try rows.row(from: state, stopAtStutter: scope == .service) else {
+            incomplete = true
+            return []
+        }
+        if scope == .service {
+            return row.moves.map { (Move(action: $0.action, turn: nil), $0.next) }
+        }
         let scheduled = state as? any ScheduledSystem
         let layout = scheduled?.layout
         let elsewhere = layout?.exempt ?? Machine._liveLinkedRunners.reduce(into: Set<Int>()) { $0.formUnion($1) }
-        var context = CheckingContext(registers: try state.initialCheckingRegisters())
-        let turn = Locked<(Int?, Bool)>((nil, false))
-        if scheduled != nil {
-            context.linkedStepRecorder = { step, outputs in
-                let said = !outputs.isEmpty
-                turn.withLock { $0 = (step, said) }
-            }
-        }
         // A plain model numbers each member by its position among the turn candidates, including refused ones.
         // The system scheduler supplies the inside number, including deliveries, live copies and nested runners.
         let candidates = scheduled == nil ? try state.actionCandidates().filter { !Machine._isInput($0) } : []
         let memberSlots = Dictionary(candidates.enumerated().map { ($0.element, $0.offset + 1) },
                                      uniquingKeysWith: { first, _ in first })
         turnCounts.append(layout?.count ?? candidates.count)
-        var inside: [(move: Move, to: Machine)] = []
-        var inputs: [(move: Move, to: Machine)] = []
+        var ordered: [(slot: Int, move: Move, to: Machine)] = []
         var ownBusy = false
-        _ = try state.visitSuccessors(checking: &context) { action, next in
+        for (slot, occurrence) in row.moves.enumerated() {
+            let action = occurrence.action
+            let next = occurrence.next
             let step: Int?
-            let said: Bool
             if scheduled != nil {
-                (step, said) = turn.withLock { $0 }
+                step = occurrence.inside
             } else if Machine._isInput(action) {
-                (step, said) = (nil, false)
+                step = nil
             } else {
-                // Once all processes finish, the checker's closing stutter keeps the last turn's
-                // requests in the snapshot. No live turn runs there to send those requests again.
-                if Machine.hasProcess, try !state._hasUnfinishedProcess { return true }
+                if Machine.hasProcess, try !state._hasUnfinishedProcess { continue }
                 guard let member = memberSlots[action] else { throw SettleCheckError.noWitness }
                 step = member
-                said = try !saysNothing(next)
             }
             let changed = next.snapshot != state.snapshot
             if let step {
-                guard SystemScheduling.isMove(changed: changed, said: said) else { return true }
+                guard SystemScheduling.isMove(changed: changed, said: try occurrence.said) else { continue }
                 let number = turns[step] ?? turns.count
                 turns[step] = number
-                inside.append((Move(action: action, turn: number), next))
+                ordered.append((slot, Move(action: action, turn: number), next))
                 if !elsewhere.contains(step) { ownBusy = true }
             } else if changed {
-                inputs.append((Move(action: action, turn: nil), next))
+                ordered.append((slot, Move(action: action, turn: nil), next))
             }
-            return true
         }
         // The system scheduler emits an input only at a quiet boundary. An authored input may be
         // evaluated while a process runs, but it does not start the actor's next run there.
-        let accepted = ownBusy ? inside : inside + inputs
-        let row = try accepted.filter { edge in
-            guard try state.satisfiesActionConstraint(to: edge.to, checking: &context),
-                  try edge.to.satisfiesStateConstraint() else {
-                if edge.move.turn != nil { leavesScope = true }
-                return false
+        // Keep physical order, including an input before an exempt linked turn. Constraints are
+        // evaluated after busy detection. An excluded own turn must still block the input.
+        var admitted: [(move: Move, to: Machine)] = []
+        var checks: CheckingContext<Machine.CheckingRegisters>?
+        for edge in ordered {
+            if ownBusy && edge.move.turn == nil { continue }
+            let allowed: Bool
+            if !Machine.hasActionConstraint {
+                allowed = true
+            } else if let seen = row.moves[edge.slot].actionPermitted {
+                allowed = seen
+            } else {
+                // A supplemental source has no admission observation in the primary scope.
+                var current = try checks ?? CheckingContext(registers: state.initialCheckingRegisters(), observations: rows.observations)
+                allowed = try state.satisfiesActionConstraint(to: edge.to, checking: &current)
+                checks = current
+                if rows.observations.observed.mayDependOnTraversal {
+                    incomplete = true
+                    return []
+                }
             }
-            return true
+            guard allowed, try rows.holds(edge.to) else {
+                if edge.move.turn != nil { leavesScope = true }
+                continue
+            }
+            admitted.append((edge.move, edge.to))
         }
-        return row
+        return admitted
     }
 }
 
 private struct SettlingGraph<Machine: LiveMachine> {
-    private let run: ComposedCheck<ActorSide<Machine>>
+    private let run: ComposedCheck<RunScope<Machine>>
     var machines: [Machine] { run.stored }
-    private func edges(from state: Int) -> [Edge] {
-        let graph = run.exploredGraph
-        return (graph.offsets[state]..<graph.offsets[state + 1]).map { index in
-            Edge(target: graph.targets[index] - 1, turn: run.moves[index].turn, action: run.moves[index].action)
-        }
-    }
     let enabled: [Set<Int>]
-    let turnCounts: [Int]
 
-    private struct Edge {
-        let target: Int
-        let turn: Int?
-        let action: Machine.Action
-    }
-
-    init(_ run: ComposedCheck<ActorSide<Machine>>) throws {
+    init(_ run: ComposedCheck<RunScope<Machine>>) throws {
         self.run = run
-        turnCounts = run.side.turnCounts
         let graph = run.exploredGraph
         guard graph.count == run.stored.count, graph.targets.count == run.moves.count,
               graph.count == run.side.turnCounts.count else { throw SettleCheckError.noWitness }
@@ -281,71 +232,48 @@ private struct SettlingGraph<Machine: LiveMachine> {
     /// keeps it. The checker's own liveness search decides it and builds the cycle.
     func verdict() throws -> _SettleVerdict<Machine> {
         let states = Array(machines.indices)
-        var transitions: [Int: [GraphEdge<Int, Int>]] = [:]
-        for state in states {
-            transitions[state] = edges(from: state).compactMap { edge in
-                edge.turn.map { GraphEdge(source: state, action: $0, target: edge.target) }
-            }
-        }
+        let graph = run.exploredGraph
+        let counts = run.side.turnCounts
+        let inputs = Set(run.moves.indices.filter { run.moves[$0].turn == nil })
         // A turn that runs counts as progress even when it changes no field: the run takes it again and again. While
         // the turns keep their places, each is weakly fair; once their number changes during a run, the run only
         // keeps taking some turn, so the one condition is "an inside step can run". An input that changes the number
         // starts a new run, which starts the round robin again.
-        let steady = transitions.values.joined().allSatisfy { turnCounts[$0.source] == turnCounts[$0.target] }
+        let steady = states.allSatisfy { source in
+            (graph.offsets[source]..<graph.offsets[source + 1]).allSatisfy { slot in
+                inputs.contains(slot) || counts[source] == counts[graph.targets[slot] - 1]
+            }
+        }
+        // The adapter masks outside inputs from this claim. Trace.edges still addresses
+        // physical slots of the complete row, including parallel equal turns.
         let liveness = TemporalGraphAdapter<Int, Int, Int>(
-            states: Set(states), transitions: transitions,
+            graph: graph, actions: run.moves.map { $0.turn ?? -1 }, redirects: inputs,
             fairness: steady ? (0..<run.side.turns.count).map { (scope: $0, isStrong: false) } : [(scope: -1, isStrong: false)],
             matches: { turn, scope in scope == -1 || turn == scope }, changes: { _, _, _ in true },
-            actionOrder: { $0 < $1 }, stateOrder: { $0 < $1 })
+            actionOrder: { $0 < $1 })
         let enabled = self.enabled
-        let analysis = try liveness.analyze(.alwaysEventually { state, _ in enabled[state].isEmpty },
-                                            initialStates: states, renderScope: { "turn \($0)" })
+        let (analysis, trace) = try liveness.evaluate(.alwaysEventually { state, _ in enabled[state].isEmpty },
+                                                     initialStates: states, renderScope: { "turn \($0)" })
         switch analysis.status {
         case .satisfied:
-            // A cycle the round robin leaves still has no bound the check can give.
-            let graph = NumberedGraph(successors: states.map { state in
-                edges(from: state).compactMap { $0.turn != nil ? NodeID($0.target) : nil }
-            })
-            let parts = try graph.stronglyConnectedComponents()
-            let cyclic = parts.count < machines.count || transitions.values.joined().contains { $0.source == $0.target }
-            guard !cyclic else { return .noBound }
-            let (longest, from) = longestRun(finishing: parts)
             let limit = SystemScheduling.maximumInsideSteps()
-            guard longest <= limit else { return .runsPastGuard(path: try path(to: from), steps: longest, guard: limit) }
-            return run.side.leavesScope ? .noBound : .settles(longestRun: longest)
-        case .violated:
-            guard let lasso = analysis.witness, let first = lasso.prefix.first else { throw SettleCheckError.noWitness }
-            var path = try self.path(to: first)
-            var source = first
-            let targets = lasso.prefix.dropFirst() + lasso.cycle.dropFirst()
-            for (target, turn) in zip(targets, lasso.prefixActions + lasso.cycleActions) {
-                guard let turn, let edge = edges(from: source).first(where: { $0.turn == turn && $0.target == target })
-                else { throw SettleCheckError.noWitness }
-                path.append((action: edge.action, machine: machines[target]))
-                source = target
+            switch try InsideRun.measure(graph: run.exploredGraph, keeping: run.moves.indices.map { !inputs.contains($0) }, limit: limit) {
+            case .cycle: return .noBound
+            case .pastGuard(let steps, let from):
+                return .runsPastGuard(path: try path(to: from - 1), steps: steps, guard: limit)
+            case .longest(let steps, _):
+                return run.side.leavesScope ? .noBound : .settles(longestRun: steps)
             }
-            return .runsForever(path: path, cycleStart: path.count - lasso.cycle.count)
+        case .violated:
+            guard let first = trace.path.first, !trace.loop.isEmpty else { throw SettleCheckError.noWitness }
+            let start = run.discoveryTrace(to: first)
+            let witness = Trace(path: start.path + trace.path.dropFirst(), loop: trace.loop, edges: start.edges + trace.edges)
+            let path = try run.steps(witness).map { (action: $0.move?.action, machine: $0.state) }
+            return .runsForever(path: path, cycleStart: witness.path.count - 1)
         case .unavailable, .vacuous:
             // Every reached state starts a fair behavior (an idle state stutters), so neither can happen here.
             throw SettleCheckError.unavailable(analysis.reason)
         }
-    }
-
-    /// The most inside steps in a row from any state, on a graph of inside steps with no cycle. Tarjan's algorithm
-    /// finishes a component after every component its edges lead to, so one pass in finishing order has every
-    /// successor's length ready.
-    /// The run's length, and the first state it starts from.
-    private func longestRun(finishing parts: Partition) -> (steps: Int, from: Int) {
-        var length = [Int](repeating: 0, count: machines.count)
-        for component in 0..<parts.count {
-            for state in parts.members(of: component).map(\.index) {
-                for edge in edges(from: state) where edge.turn != nil {
-                    length[state] = max(length[state], length[edge.target] + 1)
-                }
-            }
-        }
-        let longest = length.max() ?? 0
-        return (longest, length.firstIndex(of: longest) ?? 0)
     }
 
     /// Reuse the exact input or turn that first reached the arrival, even for two actions with the same target.

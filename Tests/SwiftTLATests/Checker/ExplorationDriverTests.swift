@@ -41,7 +41,7 @@ struct ExplorationDriverTests {
         let initial = [first, second, first]
         var observed: [Event] = []
         func run() throws -> MachineValidationSummary<Probe.Property> {
-            try MachineValidator.run(initialMachines: initial, maximumStates: maximumStates,
+            try CheckerRun.run(initialMachines: initial, maximumStates: maximumStates,
                 checking: .init(properties: [], checkDeadlock: false), stopOnViolation: false) {
                 observed.append(Event($0))
             }
@@ -75,7 +75,7 @@ struct ExplorationDriverTests {
             let first = Probe(snapshot: .root, includesReturn: true)
             var observed: [Event] = []
             do {
-                _ = try MachineValidator.run(initialMachines: [first], maximumStates: 3,
+                _ = try CheckerRun.run(initialMachines: [first], maximumStates: 3,
                     checking: .init(properties: [], checkDeadlock: false), stopOnViolation: false) { event in
                     observed.append(Event(event))
                     if observed.count == 3 { withUnsafeCurrentTask { $0?.cancel() } }
@@ -104,12 +104,12 @@ struct ExplorationDriverTests {
         var observed: [Event] = []
         var summary: MachineValidationSummary<Probe.Property>?
         let graph = try ReachabilityGraph(initialMachines: [initial], maximumStates: maximumStates,
-            checking: checks, behavior: .specification, fairness: nil) { checking, stop, goal, fairness, emit in
-                let result = try liveSearch(checking, stop, goal, fairness) { event in
-                    observed.append(Event(event))
-                    try emit(event)
+            checking: checks, behavior: .specification, fairness: nil) { checking, stop, goal, fairness, retaining, observe in
+                let result = try liveSearch(checking, stop, goal, fairness, retaining) { observation in
+                    observed.append(Event(observation.event))
+                    try observe(observation)
                 }
-                summary = result
+                summary = result.summary
                 return result
             }
 

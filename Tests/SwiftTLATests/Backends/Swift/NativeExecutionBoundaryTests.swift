@@ -219,7 +219,7 @@ import UpstreamParity
         let callbackError = NativeMachineEvaluationError.integerOverflow(.addition, operands: [1, 2])
         var modelFailureEvents = 0
         #expect(throws: callbackError) {
-            _ = try MachineValidator.run(initialMachines: [machine], maximumStates: 3,
+            _ = try CheckerRun.run(initialMachines: [machine], maximumStates: 3,
                 checking: .init(properties: [], checkDeadlock: false), stopOnViolation: false) { event in
                 if case .evaluationFailure = event { modelFailureEvents += 1 }
                 if case .edge = event { throw callbackError }
@@ -313,7 +313,7 @@ extension NativeExecutionBoundaryTests {
     func additionOverflowStopsDuringChecking() async {
         await #expect(processExitsWith: .failure) {
             guard let machine = try? CheckedExecutionOverflow.Machine.makeMachine() else { return }
-            _ = try? MachineValidator.run(initialMachines: [machine], maximumStates: 2,
+            _ = try? CheckerRun.run(initialMachines: [machine], maximumStates: 2,
                 checking: .init(properties: [], checkDeadlock: false), stopOnViolation: false) { _ in }
         }
     }

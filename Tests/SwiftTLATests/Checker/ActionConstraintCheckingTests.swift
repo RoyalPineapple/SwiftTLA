@@ -20,7 +20,7 @@ struct ActionConstraintCheckingTests {
         #expect(graph.transitions.values.flatMap { $0 }.count == 1)
         #expect(graph.deadlockedStates.isEmpty)
 
-        let result = try MachineValidator.run(initialMachines: [initial], maximumStates: 4,
+        let result = try CheckerRun.run(initialMachines: [initial], maximumStates: 4,
             checking: .init(properties: [], checkDeadlock: true), stopOnViolation: false) { _ in }
         #expect(result.states == 2)
         #expect(result.edges == 1)
@@ -63,7 +63,7 @@ struct ActionConstraintCheckingTests {
         #expect(graph.transitions[boundary] == nil)
         #expect(try graph.trace(to: boundary).map { $0.state.state.count } == [0, 1, 2])
 
-        let result = try MachineValidator.run(initialMachines: [initial], maximumStates: 4,
+        let result = try CheckerRun.run(initialMachines: [initial], maximumStates: 4,
             checking: selected, stopOnViolation: false) { _ in }
         #expect(result.states == 2)
         #expect(result.edges == 1)

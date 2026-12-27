@@ -208,4 +208,54 @@ struct SettleCheckTests {
                                                                    maximumStates: 40_000)
         else { Issue.record("CappedHost did not settle"); return }
     }
+
+    @Test("A service prefix can prove a repeated answer, never a negative on the unobserved suffix")
+    func servicePrefix() throws {
+        typealias Machine = ServicePoll.Machine
+        let root = try Machine.makeMachine()
+        let rows = RunObservations<Machine>()
+        let prefix = try rows.row(from: root, stopAtStutter: true)
+        #expect(prefix == nil)
+        let supplied = try #require(rows.captured(from: root))
+        #expect(!supplied.complete)
+        #expect(supplied.moves.last?.answered == true)
+        #expect(supplied.moves.last?.next.snapshot == root.snapshot)
+        let positive = try Machine._serviceAnswerMayChangeNothing(from: [root], maximumStates: 1, rows: rows)
+        #expect(positive == true)
+        rows.observations.recordLevelRead()
+        let contextual = try Machine._serviceAnswerMayChangeNothing(from: [root], maximumStates: 1, rows: rows)
+        #expect(contextual == nil)
+
+        let interrupted = RunObservations<Machine>()
+        let listener = ServiceReplyEvidence(recording: interrupted)
+        var context = CheckingContext(registers: try root.initialCheckingRegisters())
+        _ = try listener.visit(root, checking: &context, { _, _ in false },
+            onEvaluationFailure: { _, reason in throw reason })
+        let before = try #require(interrupted.captured(from: root))
+        let verdict = try Machine._serviceAnswerMayChangeNothing(from: [root], maximumStates: 100, rows: interrupted)
+        #expect(verdict == (interrupted.stutters ? true : nil))
+        #expect(interrupted.captured(from: root)?.moves.count == before.moves.count)
+    }
+
+    @Test("The physical prefix reaches the later cycle start after the outside input")
+    func concreteDiscoveryAndLoop() throws {
+        typealias Machine = RunawayCounter.Machine
+        let start = try Machine.makeMachine()
+        let rows = RunObservations<Machine>()
+        var checking = ModelChecks<Machine.Property>(properties: [], checkDeadlock: false)
+        checking.serviceReplies = ServiceReplyEvidence(recording: rows)
+        _ = try CheckerRun.run(initialMachines: [start], maximumStates: 100, checking: checking,
+                               stopOnViolation: false) { _ in }
+        guard case .runsForever(let path, let anchor) = try Machine._checkSettling(
+            from: [start], maximumStates: 100, rows: rows)
+        else { Issue.record("The physical cycle did not replay"); return }
+        #expect(anchor > 0)
+        #expect(path.last?.machine.snapshot == path[anchor].machine.snapshot)
+        #expect(path.first?.action == nil)
+        #expect(path.count - anchor - 1 == 3)
+        for (one, other) in zip(path, path.dropFirst()) {
+            let row = try #require(rows.captured(from: one.machine))
+            #expect(row.moves.contains { $0.action == other.action && $0.next.snapshot == other.machine.snapshot })
+        }
+    }
 }

@@ -2991,7 +2991,7 @@
         "entryRule": "Invariant checks universal reached state conditions. Reachability establishes existence with a concrete witness; absence requires the reported completion and scope.",
         "sources": [
           "Sources/Compiler/Frontend/ModelParser+StructModel.swift#registerCheckingProperty",
-          "Sources/SwiftTLA/Checker/MachineValidation.swift#stopOnReachability"
+          "Sources/SwiftTLA/Checker/CheckerRun.swift#stopOnReachability"
         ],
         "relatedConstructs": [
           "I5p",
@@ -3014,7 +3014,7 @@
         "entryRule": "Assumptions restrict configuration; state constraints limit graph admission, not public send. A check can probe an excluded invariant failure.",
         "sources": [
           "Sources/Compiler/Frontend/ModelParser+StructModel.swift#registerCheckingProperty",
-          "Sources/SwiftTLA/Checker/MachineValidation.swift#constraintHolds"
+          "Sources/SwiftTLA/Checker/CheckerRun.swift#constraintHolds"
         ],
         "relatedConstructs": [
           "I2",
@@ -3257,7 +3257,7 @@
         "entryRule": "The report carries identity method, starts, scope and completion. Sampling can produce a concrete witness without supplying exhaustion. This is a checking API vocabulary, separate from authored expression syntax.",
         "sources": [
           "Sources/SwiftTLA/Checker/ReachabilityGraph.swift#Search",
-          "Sources/SwiftTLA/Checker/MachineValidation.swift#NativeSearchIdentity",
+          "Sources/SwiftTLA/Checker/CheckReport.swift#NativeSearchIdentity",
           "Sources/SwiftTLA/Checker/MachineSimulation.swift#func run"
         ],
         "relatedConstructs": [

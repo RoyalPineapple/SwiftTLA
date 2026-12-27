@@ -19,7 +19,7 @@ import SwiftTLAMacros
 /// `ReachabilityGraph.swift` owns the snapshots, the concrete graph, the mapping and abstract successor evaluation. It numbers the observations for this model.
 /// `initialAllowed` records whether each concrete initial snapshot maps to an abstract initial snapshot, in discovery order.
 /// `projections` holds one abstract identity per concrete state. Equal identities represent equal abstract snapshots.
-/// The concrete graph uses zero-based state and edge positions. The edges of source `s` occupy `offsets[s]..<offsets[s + 1]` in `targets`.
+/// The settled graph has one-based targets. Source and edge cursors are zero-based. The edges of source `s` occupy `offsets[s]..<offsets[s + 1]` in `targets`.
 /// `fairnessCount` is the number of ordered abstract fairness conditions. `scope` and `fairnessUnavailable` describe the known limitations of the supplied evidence.
 ///
 /// `initial`, `source`, `edge` and `condition` are zero-based cursors into those observations. If a failure occurs, the cursor describes the first failed obligation.
@@ -46,7 +46,7 @@ import SwiftTLAMacros
 /// `terminates` requires the finite sequence of requested observations to end under `@Fair`. The driver supplies the abstract transition and fairness evidence and retains the actual counterexample.
 @Fair
 @TLAModel
-package struct RefinementSearch {
+package struct ProjectionReview {
     package enum Phase: String, CaseIterable, Sendable {
         case initials, edges, probing, fairness, fairBehavior, done
     }
@@ -54,10 +54,6 @@ package struct RefinementSearch {
     package enum Verdict: String, CaseIterable, Sendable {
         case pending, satisfied, initialFailure, transitionFailure, fairnessFailure
         case traversalContext, viewOmitted, fingerprintOmitted, fairnessUnavailable, noFairBehavior
-    }
-
-    package enum Scope: String, CaseIterable, Sendable {
-        case full, traversal, view, fingerprint
     }
 
     package enum EvidenceSelection: String, CaseIterable, Sendable {
@@ -85,10 +81,12 @@ package struct RefinementSearch {
     package let initialAllowed: [Bool]
     package let offsets: [Int]
     package let targets: [Int]
+    /// VIEW and fingerprint redirects are topology only. Keep the original concrete occurrence numbers.
+    package let redirects: Set<Int>
     /// A number for each projected snapshot, equal exactly when the projections are equal.
     package let projections: [Int]
     package let fairnessCount: Int
-    package let scope: Scope
+    package let scope: ProjectionScope
     package let fairnessUnavailable: Bool
 
     private(set) package var phase: Phase = .initials
@@ -100,7 +98,7 @@ package struct RefinementSearch {
     private(set) package var edge: Int = 0
     /// First unconfirmed fairness condition, then first failing condition if there is one.
     private(set) package var condition: Int = 0
-    /// Number of accepted observations, including stuttering edges, forming the confirmed prefix.
+    /// Number of processed slots, including rejected representatives and abstract stutters.
     private(set) package var approvedEdges: Int = 0
     private(set) package var approvedConditions: Int = 0
 
@@ -117,15 +115,16 @@ package struct RefinementSearch {
             && offsets[projections.count] == targets.count
         let ordered = shape && (0..<projections.count).allSatisfy { index in offsets[index] <= offsets[index + 1] }
         return ordered && (0..<targets.count).allSatisfy { index in
-            targets[index] >= 0 && targets[index] < projections.count
-        } && fairnessCount >= 0
+            targets[index] >= 1 && targets[index] <= projections.count
+        } && fairnessCount >= 0 && (scope != .full || redirects.isEmpty)
+            && redirects.allSatisfy { slot in slot >= 0 && slot < targets.count }
     }
 
-    static func scopeLimit(traversal: Bool, view: Bool, fingerprint: Bool) -> Scope {
+    static func scopeLimit(traversal: Bool, view: Bool, fingerprint: Bool) -> ProjectionScope {
         traversal ? .traversal : (view ? .view : (fingerprint ? .fingerprint : .full))
     }
 
-    static func scopeVerdict(_ scope: Scope) -> Verdict {
+    static func scopeVerdict(_ scope: ProjectionScope) -> Verdict {
         scope == .traversal ? .traversalContext
             : (scope == .view ? .viewOmitted : (scope == .fingerprint ? .fingerprintOmitted : .satisfied))
     }
@@ -159,7 +158,7 @@ package struct RefinementSearch {
             }
         } else if edge == offsets[source + 1] {
             source += 1
-        } else if projections[source] == projections[targets[edge]] {
+        } else if redirects.contains(edge) || projections[source] == projections[targets[edge] - 1] {
             approvedEdges += 1
             edge += 1
         } else {
@@ -231,12 +230,12 @@ package struct RefinementSearch {
         approvedEdges == edge
     }
 
-    /// Every confirmed edge that changes the abstract state required a positive answer from the abstract machine.
+    /// Every retained move that changes the abstract state required a positive answer from the abstract machine.
     @Invariant var everyNonstutterWasProbed: Bool {
         approvedProbes == (0..<edge).filter { position in
             (0..<projections.count).contains { node in
                 position >= offsets[node] && position < offsets[node + 1]
-                    && projections[node] != projections[targets[position]]
+                    && !redirects.contains(position) && projections[node] != projections[targets[position] - 1]
             }
         }.count
     }
@@ -254,7 +253,7 @@ package struct RefinementSearch {
     @Invariant var onlyNonstutteringEdgesRequireProbe: Bool {
         (phase != .probing && verdict != .transitionFailure) || (
             source < projections.count && edge >= offsets[source] && edge < offsets[source + 1]
-                && projections[source] != projections[targets[edge]])
+                && !redirects.contains(edge) && projections[source] != projections[targets[edge] - 1])
     }
 
     @Invariant var everyPreviousConditionWasApproved: Bool {
@@ -273,9 +272,13 @@ package struct RefinementSearch {
         verdict != .initialFailure || (initial < initialAllowed.count && !initialAllowed[initial] && edge == 0)
     }
 
+    @Invariant var redirectsNamePhysicalSlots: Bool {
+        redirects == Set((0..<targets.count).filter { slot in redirects.contains(slot) })
+    }
+
     @Invariant var satisfiedExhaustsEveryCheck: Bool {
         verdict != .satisfied || (initial == initialAllowed.count && edge == targets.count
-            && source == projections.count && condition == fairnessCount && scope == .full)
+            && source == projections.count && condition == fairnessCount && scope == .full && redirects.isEmpty)
     }
 
     @Invariant var scopeLimitKeepsFirstOmission: Bool {

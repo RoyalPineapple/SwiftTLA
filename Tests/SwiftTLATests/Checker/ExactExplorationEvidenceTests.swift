@@ -109,13 +109,16 @@ struct ExactExplorationEvidenceTests {
 
         func initialMachines() throws -> [Machine] { try Machine.initialMachines() }
 
-        func runValidation(initialMachines: [Machine], maximumStates: Int, checking: ModelChecks<Property>,
-                           stopOnViolation: Bool, stopOnReachability: Bool,
-                           fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>],
-                           emit: (MachineValidationEvent<Machine>) throws -> Void) throws -> MachineValidationSummary<Property> {
-            try MachineValidator.run(initialMachines: Array(initialMachines.prefix(1)), maximumStates: maximumStates,
+        func runValidation(initialOutcomes: InitialEvaluationOutcomes<Machine>, maximumStates: Int,
+            checking: ModelChecks<Property>, stopOnViolation: Bool, stopOnReachability: Bool,
+            fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>],
+            fairnessFailure: (any Error)?, retaining: Bool, projectIdentity: Bool,
+            observe: (MachineValidationObservation<Machine>) throws -> Void
+        ) throws -> (summary: MachineValidationSummary<Property>, graph: CheckedGraph<Machine>?) {
+            let subset = InitialEvaluationOutcomes(states: Array(initialOutcomes.states.prefix(1)), failures: initialOutcomes.failures)
+            return try CheckerRun.validate(initialOutcomes: subset, maximumStates: maximumStates,
                 checking: checking, stopOnViolation: stopOnViolation, stopOnReachability: stopOnReachability,
-                fairness: fairness, emit: emit)
+                fairness: fairness, fairnessFailure: fairnessFailure, retaining: retaining, observe: observe)
         }
     }
 }

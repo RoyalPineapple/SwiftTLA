@@ -138,7 +138,7 @@ struct SwappedValuesTests {
         let initial = try SwapTill.Machine.initialMachines(configuration: .init(menu: menu))
         let machine = try #require(initial.first)
         var states: [[TLAValue]] = []
-        _ = try MachineValidator.run(initialMachines: initial, maximumStates: 1_000_000,
+        _ = try CheckerRun.run(initialMachines: initial, maximumStates: 1_000_000,
             checking: .init(properties: [], checkDeadlock: false), stopOnViolation: false,
             identity: { $0.snapshot }) { event in
             if case .state(_, let snapshot, _, _, _) = event {

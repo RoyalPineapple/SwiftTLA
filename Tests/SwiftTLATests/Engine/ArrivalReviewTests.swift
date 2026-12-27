@@ -17,7 +17,7 @@ private struct ArrivalCase {
     }
 }
 
-/// The questions `MachineValidator` asks for one successor and what it decides, written from its `inspect` with the
+/// The questions `CheckerRun` asks for one successor and what it decides, written from its `inspect` with the
 /// same `AdmissionPolicy` rules, and independent of `ArrivalReview`.
 private func validator(_ a: ArrivalCase) -> [ArrivalReview.Machine.Output] {
     var asked: [ArrivalReview.Machine.Output] = []

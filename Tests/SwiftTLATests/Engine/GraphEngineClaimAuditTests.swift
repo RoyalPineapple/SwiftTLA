@@ -59,9 +59,9 @@ struct GraphEngineClaimAuditTests {
 
     @Test("A confirmed nonstuttering transition needs a positive probe and a rejection cannot be discarded")
     func refinementRejectsFalseEvidence() throws {
-        let config = RefinementSearch.Configuration(initialAllowed: [true], offsets: [0, 1, 1], targets: [1],
+        let config = ProjectionReview.Configuration(initialAllowed: [true], offsets: [0, 1, 1], targets: [2], redirects: [],
             projections: [0, 1], fairnessCount: 0, scope: .full, fairnessUnavailable: false)
-        var machine = try RefinementSearch.Machine.makeMachine(configuration: config)
+        var machine = try ProjectionReview.Machine.makeMachine(configuration: config)
         try machine.step(.scanInitial)
         try machine.step(.scanInitial)
         try machine.step(.scanEdge)
@@ -69,13 +69,13 @@ struct GraphEngineClaimAuditTests {
         try machine.step(.answerTransition(allowed: true))
         var missing = machine.state
         missing.approvedProbes = 0
-        let skipped = RefinementSearch.Machine._machineForRefinement(missing, configuration: config)
+        let skipped = ProjectionReview.Machine._machineForRefinement(missing, configuration: config)
         #expect(try skipped.violatedInvariants(checking: [.everyNonstutterWasProbed], atLevel: 1)
             == [.everyNonstutterWasProbed])
         try failing.step(.answerTransition(allowed: false))
         var ignored = failing.state
         ignored.verdict = .satisfied
-        let corrupted = RefinementSearch.Machine._machineForRefinement(ignored, configuration: config)
+        let corrupted = ProjectionReview.Machine._machineForRefinement(ignored, configuration: config)
         #expect(try corrupted.violatedInvariants(checking: [.failedObservationsAreDecisive], atLevel: 1)
             == [.failedObservationsAreDecisive])
     }

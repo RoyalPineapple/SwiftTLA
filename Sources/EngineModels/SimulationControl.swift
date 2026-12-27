@@ -7,7 +7,7 @@ import SwiftTLAMacros
 ///
 /// An exhaustive search tries all reachable possibilities. A simulation samples one possible path at a time.
 /// A simulation can expose a counterexample, but an inconclusive walk cannot establish that the other paths satisfy the property.
-/// The driver in `MachineSimulation.swift` supplies the random permutation of candidate actions, random ranks within available choices, and the results of actual model evaluations.
+/// The driver in `Sampling.swift` supplies the random permutation of candidate actions, random ranks within available choices, and the results of actual model evaluations.
 ///
 /// ## Configuration and state
 ///

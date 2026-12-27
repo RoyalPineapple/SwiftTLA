@@ -592,11 +592,12 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
             partialFindings: { partialFindings = $0 })
         do {
             switch try ReachabilityGraph.check(initialMachines: initial, maximumStates: maximumStates,
-                checking: checking, behavior: behavior, fairness: nil, search: { checks, stopOnViolation, stopOnReachability, scopes, emit in
+                checking: checking, behavior: behavior, fairness: nil,
+                search: { checks, stopOnViolation, stopOnReachability, scopes, retaining, observe in
                     traversalFairness = scopes.map(FairnessScope.init)
-                    let result = try search.run(checks.retainingInvocationScope, stopOnViolation, stopOnReachability, scopes, emit)
-                    traversalSummary = result
-                    traversal = result.traversal
+                    let result = try search.run(checks.retainingInvocationScope, stopOnViolation, stopOnReachability, scopes, retaining, observe)
+                    traversalSummary = result.summary
+                    traversal = result.summary.traversal
                     return result
                 }, observation: observation) {
             case .counterexample(let witness): outcome = .counterexample(witness)

@@ -48,15 +48,18 @@ package func checkReport<Machine: StateMachine>(
 ) throws -> CheckReport {
     let claims = try ClaimSelection<Machine>(model: model, selection: selection, failing: failing)
     try PropertySelectionError.check(fairness, of: model, kind: "@Fairness group", among: Machine._fairnessGroupNames)
-    // A stop is a finding only for a model with a process: a state where a process has not finished and no step is
-    // possible. A state where every process has finished steps to itself, so it is never a stop.
+    let observesRuns = Machine.self is any ActorMachine.Type || Machine.self is any ServiceMachine.Type
+    let rows = observesRuns ? RunObservations<Machine>() : nil
+    let occurrences = rows.map { ServiceReplyEvidence(recording: $0) }
+    // A stop is a finding only while at least one process has work left.
     func request(_ claims: ClaimSelection<Machine>, stopping: Bool) -> CheckRequest<Machine> {
-        CheckRequest<Machine>(model, checking: claims.checked, expectingViolations: claims.failing,
+        var request = CheckRequest<Machine>(model, checking: claims.checked, expectingViolations: claims.failing,
             deadlock: stopping && Machine._checksStopping ? .satisfied : nil, fairness: fairness,
             starts: { _ in .init(states: try initialMachines(), failures: []) })
+        request.serviceReplies = occurrences
+        return request
     }
-    var whole = request(claims, stopping: true)
-    if Machine.self is any ServiceMachine.Type { whole.serviceReplies = .init() }
+    let whole = request(claims, stopping: true)
     let initial = try whole.initialMachines()
     var report: CheckReport
     if !recovering,
@@ -69,14 +72,14 @@ package func checkReport<Machine: StateMachine>(
         report = try linkedReport(whole, initial: initial, claims: claims, maximumStates: maximumStates,
                                   recovering: recovering)
     }
-    if report.outcome == .held, let running = Machine.self as? any ActorMachine.Type {
-        report = try settling(report, running, starts: initial, maximumStates: maximumStates)
+    if report.outcome == .held, let rows, let running = Machine.self as? any ActorMachine.Type {
+        report = try settling(report, running, starts: initial, rows: rows, maximumStates: maximumStates)
     }
-    if let replying = Machine.self as? any ServiceMachine.Type {
+    if let rows, let replying = Machine.self as? any ServiceMachine.Type {
         let temporal = try initial.first.map {
             Set(try $0.temporalProperties(checking: Set(Machine.Property.allCases)).keys.map(ClaimSelection<Machine>.name))
         } ?? []
-        report = try serviceReplies(report, replying, starts: initial, temporal: temporal,
+        report = try serviceReplies(report, replying, starts: initial, rows: rows, temporal: temporal,
                                     observed: whole.serviceReplies?.answer, maximumStates: maximumStates)
     }
     return report
@@ -85,14 +88,17 @@ package func checkReport<Machine: StateMachine>(
 /// A temporal claim of a model whose service may answer with a reply that changes nothing is not judged: the
 /// checker's weak fairness counts only a step that changes something, so it assumes the service sooner or later gives
 /// a reply that does, which `@Service @Fair` does not promise (it promises a reply, not a good one).
-private func serviceReplies<Running: ServiceMachine>(_ report: CheckReport, _: Running.Type, starts: [some StateMachine],
-                                                     temporal: Set<String>, observed: Bool?,
-                                                     maximumStates: Int) throws -> CheckReport {
+private func serviceReplies<Running: ServiceMachine, Subject: StateMachine>(
+    _ report: CheckReport, _: Running.Type, starts: [Subject], rows: RunObservations<Subject>,
+    temporal: Set<String>, observed: Bool?,
+    maximumStates: Int) throws -> CheckReport {
     let affected = report.claims.filter { temporal.contains($0.key) && $0.value == .held }.keys.sorted()
     guard !affected.isEmpty else { return report }
     let machines = starts.compactMap { $0 as? Running }
-    guard machines.count == starts.count else { return report }
-    let stutters = try observed ?? Running._serviceAnswerMayChangeNothing(from: machines, maximumStates: maximumStates)
+    guard machines.count == starts.count, let captured = rows as? RunObservations<Running> else {
+        throw ExplorationError.configurationMismatch
+    }
+    let stutters = try observed ?? Running._serviceAnswerMayChangeNothing(from: machines, maximumStates: maximumStates, rows: captured)
     guard stutters != false else { return report }
     var report = report
     for name in affected { report.claims[name] = .undetermined }
@@ -108,16 +114,20 @@ let settleClaimName = "every input leads to idle"
 /// The built-in claim "every input leads to idle", for a model with an input whose claims hold: the running model's
 /// inside steps stop after every input and at the start, and no run takes more steps than a running model allows.
 /// A model that takes no input in any state it reaches has no `send` to hang, so a process of it may run for ever.
-private func settling<Running: ActorMachine>(_ report: CheckReport, _: Running.Type, starts: [some StateMachine],
-                                             maximumStates: Int) throws -> CheckReport {
+private func settling<Running: ActorMachine, Subject: StateMachine>(
+    _ report: CheckReport, _: Running.Type, starts: [Subject], rows: RunObservations<Subject>,
+    maximumStates: Int) throws -> CheckReport {
     let machines = starts.compactMap { $0 as? Running }
-    guard let first = machines.first, machines.count == starts.count else { return report }
+    guard let first = machines.first else { return report }
+    guard machines.count == starts.count, let captured = rows as? RunObservations<Running> else {
+        throw ExplorationError.configurationMismatch
+    }
     func trace(_ path: [(action: Running.Action?, machine: Running)], cycleStart: Int? = nil) throws -> CheckReport.Trace {
         CheckReport.Trace(steps: try path.map { try SearchTraces<Running>.step($0.action, $0.machine.snapshot, describedBy: first) },
                           cycleStart: cycleStart)
     }
     var report = report
-    switch try Running._checkSettling(from: machines, maximumStates: maximumStates) {
+    switch try Running._checkSettling(from: machines, maximumStates: maximumStates, rows: captured) {
     case .settles(let longest):
         report.longestRun = longest
     case .takesNoInput:
@@ -436,8 +446,7 @@ struct SearchTraces<Machine: StateMachine> {
                 }
                 return nil
             }
-            let failing = graph.safetyViolations.filter { $0.value.contains(.invariant(property)) }.keys
-            return try shortest(Array(failing), in: graph)
+            return try finding(.invariant(property), in: graph)
         case .counterexample, .incomplete:
             return nil
         }
@@ -457,20 +466,16 @@ struct SearchTraces<Machine: StateMachine> {
         case .counterexample(let witness) where witness.violations.contains(.deadlock):
             return try trace(witness.trace)
         case .exhausted(let graph):
-            return try shortest(Array(graph.deadlockedStates), in: graph)
+            return try finding(.deadlock, in: graph)
         case .counterexample, .incomplete:
             return nil
         }
     }
 
-    /// The shortest of the graph's paths to `states`; of two as long, the one whose text sorts first.
-    private func shortest(_ states: [Machine.Snapshot], in graph: ReachabilityGraph<Machine>) throws -> CheckReport.Trace? {
-        let traces = try states.map { try trace(graph.trace(to: $0)) }
-        return traces.min { first, second in
-            let needsText = first.steps.count == second.steps.count
-            let earlier = needsText && CheckReportText.steps(first, verbose: true).joined() < CheckReportText.steps(second, verbose: true).joined()
-            return TemporalOrder.prefersReport(length: first.steps.count, over: second.steps.count, earlier: earlier)
-        }
+    private func finding(_ violation: SafetyViolation<Machine.Property>, in graph: ReachabilityGraph<Machine>) throws -> CheckReport.Trace? {
+        try graph.reportedViolation(of: violation, render: { try trace($0) }, precedes: {
+            CheckReportText.steps($0, verbose: true).joined() < CheckReportText.steps($1, verbose: true).joined()
+        })
     }
 
     func trace(_ path: Path, cycleStart: Int? = nil, untaken: UntakenCycleActions? = nil) throws -> CheckReport.Trace {

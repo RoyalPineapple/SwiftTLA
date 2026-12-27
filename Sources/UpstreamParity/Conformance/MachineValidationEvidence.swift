@@ -90,9 +90,8 @@ package enum MachineValidationEvidence {
         stopOnReachability: Bool = false,
         checking: ModelChecks<Scenario.Property>? = nil,
         fairness: [MachineFairnessCondition<Scenario.Machine.Snapshot, Scenario.Machine.Action>] = [],
-        to output: URL,
-        observe: ((MachineValidationEvent<Scenario.Machine>) throws -> Void)? = nil
-    ) throws -> MachineValidationSummary<Scenario.Property> {
+        fairnessFailure: (any Error)? = nil, retaining: Bool = false, to output: URL
+    ) throws -> (summary: MachineValidationSummary<Scenario.Property>, graph: CheckedGraph<Scenario.Machine>?) {
         let startedAt = DispatchTime.now().uptimeNanoseconds
         let propertyNames = scenario.formalPropertyNames
         guard Set(propertyNames.keys) == Set(Scenario.Property.allCases),
@@ -198,10 +197,11 @@ package enum MachineValidationEvidence {
             return representativeEncoder.bytes
         }
 
-        let result = try scenario.captureValidation(initialMachines: initialMachines,
+        let validation = try scenario.runValidation(initialMachines: initialMachines,
             maximumStates: maximumStates,
             checking: checking, stopOnViolation: stopOnViolation,
-            stopOnReachability: stopOnReachability, fairness: fairness
+            stopOnReachability: stopOnReachability, fairness: fairness,
+            fairnessFailure: fairnessFailure, retaining: retaining
         ) { observation in
             let event = observation.event
             switch event {
@@ -248,13 +248,13 @@ package enum MachineValidationEvidence {
                     predecessor: predecessor.map(UInt64.init), action: action,
                     representative: full)
             case .temporalSafetyProbeFailure:
-                // The observer retains this finding. The binary graph contains only admitted topology.
+                // The retained result carries this finding. The binary graph contains only admitted topology.
                 break
             case .evaluationFailure(let source, let action, let reason):
                 try writer.evaluationFailure(source: UInt64(source), action: actionID(action), reason: reason)
             }
-            try observe?(event)
         }
+        let result = validation.summary
         let completion: UInt8 = switch result.completion {
         case .exhausted: 0
         case .decisiveViolation: 1
@@ -303,6 +303,6 @@ package enum MachineValidationEvidence {
             orderedActionFailureHistory: history)
         try JSONEncoder().encode(profile).write(
             to: output.deletingPathExtension().appendingPathExtension("profile.json"), options: .atomic)
-        return result
+        return validation
     }
 }

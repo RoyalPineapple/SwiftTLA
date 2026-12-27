@@ -36,7 +36,7 @@ struct DecisiveCheckingTests {
         let scenario = try #require(DecisiveCounter.scenarios().first { $0.name == "initialViolation" })
         let machine = try #require(scenario.initialMachines().first)
         let reason = NativeMachineEvaluationError.invalidRandomSubsetCount(-1)
-        let result = try MachineValidator.run(
+        let result = try CheckerRun.run(
             initialOutcomes: .init(states: [machine], failures: [
                 .init(site: .initializer(0), failure: reason,
                     projectingBefore: { throw TLAStateProjectionDiagnostic.invalidValue(path: "eager prefix projection") })
@@ -54,7 +54,7 @@ struct DecisiveCheckingTests {
         let machine = try #require(scenario.initialMachines().first)
         let reason = NativeMachineEvaluationError.integerOverflow(.addition,
             operands: [Int.max, 1])
-        let result = try MachineValidator.run(
+        let result = try CheckerRun.run(
             initialOutcomes: .init(states: [machine], failures: [
                 .init(site: .initializer(0), failure: reason,
                     projectingBefore: { try TLAStateProjection(validating: []) })

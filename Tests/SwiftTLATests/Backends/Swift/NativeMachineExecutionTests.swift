@@ -162,7 +162,7 @@ struct NativeMachineExecutionTests {
         } catch GeneratedMachineError.noMatchingSuccessor {}
         #expect(machine.state == before)
         var checked: Set<Int> = []
-        let result = try MachineValidator.run(
+        let result = try CheckerRun.run(
             initialMachines: BoundedExecutionCounter.Machine.initialMachines(), maximumStates: 16,
             checking: .init(properties: [], checkDeadlock: false), stopOnViolation: false
         ) { event in
