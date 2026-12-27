@@ -243,6 +243,10 @@ extension LinkedStorageExpansionTests {
         let method = try #require(model.memberBlock.members.compactMap {
             $0.decl.as(FunctionDeclSyntax.self)
         }.first { $0.name.text == "step" })
-        #expect(method.trimmedDescription.contains("_pickInPlace"))
+        #expect(method.trimmedDescription.contains("_performStep(input)"))
+        let dispatch = try #require(model.memberBlock.members.compactMap {
+            $0.decl.as(FunctionDeclSyntax.self)
+        }.first { $0.name.text == "_performStep" })
+        #expect(dispatch.trimmedDescription.contains("_pickInPlace"))
     }
 }

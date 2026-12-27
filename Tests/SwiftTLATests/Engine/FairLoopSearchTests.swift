@@ -129,39 +129,45 @@ struct FairLoopSearchTests {
         var inPlace = 0
         for _ in 0..<80 {
             let problem = GroupProblem.random(using: &generator, maximumNodes: 6)
-            // Run the search as the outer system. In-place scheduling can take a direct member's turn.
-            // Inside FairLoopSearchSelfCheck the splitter is nested and its system turn runs on a copy.
             var machine = try Search.makeMachine()
             let all = SwiftTLAEngineModels.StateSet(members: Array(repeating: true, count: problem.nodeCount))
             var input: Search.Action? = .search(
                 graph: .init(count: problem.nodeCount, offsets: problem.offsets, targets: problem.targets, initial: []),
                 fairness: .init(strong: problem.strong, takes: problem.takes, enabled: problem.flatEnabled),
                 within: all, meeting: all)
+            var roster: [_OwnedTurn] = []
+            try machine._systemModelForStep()._turns { roster.append($0) }
+            #expect(roster.map(\.number) == [1, 2, 3, 4])
+            #expect(roster.allSatisfy { $0.box == 1 && $0.turn == $0.number })
             let before = inPlace
             while let action = input {
                 machine = try #require(machine._liveInputOutcomes(action).first).machine
                 // Every state of the run: each inside step on a copy, and the same step in place on another copy.
                 while true {
-                    for number in 1..<machine.layout.count + 1 {
-                        let copies = try machine._liveInsideOutcomes(number)
-                        var held = machine
-                        switch try held._liveTakeInPlace(number) {
-                        case true?:
+                    let source = try machine._systemModelForStep()
+                    var next: Search?
+                    try source._turns { turn in
+                        let copies = try machine._liveInsideOutcomes(turn.number)
+                        var held = source
+                        if try held._take(turn, includeStutters: false) {
                             inPlace += 1
                             #expect(copies.count == 1)
-                            #expect(copies.first?.requests.isEmpty == true)
-                            #expect(copies.first?.machine.snapshot == held.snapshot)
-                        case false?:
-                            // Refused, or stuttered: no checked step moves.
-                            #expect(copies.allSatisfy { $0.requests.isEmpty && $0.machine.snapshot == machine.snapshot })
-                            #expect(held.snapshot == machine.snapshot)
-                        case nil:
-                            break
+                            let step = try #require(copies.first)
+                            let outputs = held._said.compactMap(SwiftTLAEngineModels.FairLoopSearch._ownedObservation)
+                            #expect(outputs.count == held._said.count)
+                            #expect(step.requests.isEmpty)
+                            #expect(step.requests == outputs)
+                            let after = Search(owned: held, configuration: machine.snapshot.configuration)
+                            #expect(step.machine.snapshot == after.snapshot)
+                        } else {
+                            #expect(copies.isEmpty)
+                            #expect(held._said.isEmpty)
+                            #expect(held._linkedKey == source._linkedKey)
                         }
+                        if next == nil { next = copies.first?.machine }
                     }
-                    guard let next = try (1..<machine.layout.count + 1).lazy
-                        .compactMap({ try machine._liveInsideOutcomes($0).first }).first else { break }
-                    machine = next.machine
+                    guard let next else { break }
+                    machine = next
                 }
                 input = try machine._liveState.searching ? .judgeNext : nil
             }
