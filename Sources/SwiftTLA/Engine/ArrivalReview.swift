@@ -719,6 +719,10 @@ struct ArrivalReview {
         public func describeFieldsForReport(_ snapshot: Snapshot) -> [(name: SwiftTLA.TLAValue.StringLiteralType, value: SwiftTLA.TLAValue.StringLiteralType)] {
             snapshot.state._nativeReportFieldList
         }
+        @_documentation(visibility: internal)
+        public func _recordedConfiguration() throws -> SwiftTLA.TLAStateProjection? {
+            return try configuration.formalParameters()
+        }
         public func hasSameConfiguration(as other: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
             configuration == other.configuration
         }
@@ -1175,6 +1179,29 @@ struct ArrivalReview {
             }
             return found
         }
+        @_documentation(visibility: internal)
+        public func _recordedAction(_ call: SwiftTLA.FormalActionCall) throws -> Action? {
+            switch call.name {
+            case "beginInitial" where call.arguments.count == 0:
+                return .beginInitial
+            case "arrive" where call.arguments.count == 2:
+                return .arrive(frozen: try call._recordedArgument(0), permitted: try call._recordedArgument(1))
+            case "constraint" where call.arguments.count == 1:
+                return .constraint(holds: try call._recordedArgument(0))
+            case "identity" where call.arguments.count == 2:
+                return .identity(state: try call._recordedArgument(0), moved: try call._recordedArgument(1))
+            case "reviewMove" where call.arguments.count == 1:
+                return .reviewMove(state: try call._recordedArgument(0))
+            case "probed" where call.arguments.count == 0:
+                return .probed
+            case "observedGoal" where call.arguments.count == 1:
+                return .observedGoal(found: try call._recordedArgument(0))
+            case "safety" where call.arguments.count == 1:
+                return .safety(violation: try call._recordedArgument(0))
+            default:
+                return nil
+            }
+        }
         public func formalCall(for action: Action) throws -> FormalActionCall {
                 try Self._formalCall(for: action)
         }
@@ -1469,6 +1496,10 @@ struct ArrivalReview {
             let _loaded = _loadedModel()
             do {
                 func _visitAction(_ action: Action) throws {
+                    context?._checkingAction?(action)
+                    defer {
+                        context?._checkingAction?(nil)
+                    }
 
                     var callbackFailed = false
                     func _alternativeFailed(_ reason: NativeMachineEvaluationError) throws {
@@ -3519,7 +3550,7 @@ struct ArrivalReview {
         #else
         let _build = "release"
         #endif
-        return ("73eb56d98f28de87d2802bbf7e2397a1cf786ddf415549bd2b6e97c7d67037fc", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
+        return ("6d47909fb757fd214ccd4ac95fb158c9fafe2ada22d4f5f7c0af1981e50b70f8", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

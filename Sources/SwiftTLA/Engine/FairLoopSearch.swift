@@ -416,6 +416,10 @@ struct FairLoopSearch {
         public func describeFieldsForReport(_ snapshot: Snapshot) -> [(name: SwiftTLA.TLAValue.StringLiteralType, value: SwiftTLA.TLAValue.StringLiteralType)] {
             snapshot.state._nativeReportFieldList
         }
+        @_documentation(visibility: internal)
+        public func _recordedConfiguration() throws -> SwiftTLA.TLAStateProjection? {
+            return try .init(validating: [])
+        }
         public func hasSameConfiguration(as other: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
             true
         }
@@ -710,6 +714,17 @@ struct FairLoopSearch {
             }
             return found
         }
+        @_documentation(visibility: internal)
+        public func _recordedAction(_ call: SwiftTLA.FormalActionCall) throws -> Action? {
+            switch call.name {
+            case "search" where call.arguments.count == 4:
+                return .search(graph: try call._recordedArgument(0), fairness: try call._recordedArgument(1), within: try call._recordedArgument(2), meeting: try call._recordedArgument(3))
+            case "judgeNext" where call.arguments.count == 0:
+                return .judgeNext
+            default:
+                return nil
+            }
+        }
         public func formalCall(for action: Action) throws -> FormalActionCall {
                 try Self._formalCall(for: action)
         }
@@ -859,6 +874,10 @@ struct FairLoopSearch {
             let _loaded = _loadedModel()
             do {
                 func _visitAction(_ action: Action) throws {
+                    context?._checkingAction?(action)
+                    defer {
+                        context?._checkingAction?(nil)
+                    }
 
                     var callbackFailed = false
                     func _alternativeFailed(_ reason: NativeMachineEvaluationError) throws {
@@ -2316,7 +2335,7 @@ struct FairLoopSearch {
         #else
         let _build = "release"
         #endif
-        return ("d7720fb55ea1011c34f1dc35a2b8a4c1159dbe28315ab6e4733dfa78968d91f6", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("326b8f1c64e18cceccb6d1eaaf6dae153fa0ed4fc286b5377a875623dae8f251", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -321,6 +321,10 @@ package struct OrderedSelection {
         public func describeFieldsForReport(_ snapshot: Snapshot) -> [(name: SwiftTLA.TLAValue.StringLiteralType, value: SwiftTLA.TLAValue.StringLiteralType)] {
             snapshot.state._nativeReportFieldList
         }
+        @_documentation(visibility: internal)
+        public func _recordedConfiguration() throws -> SwiftTLA.TLAStateProjection? {
+            return try configuration.formalParameters()
+        }
         public func hasSameConfiguration(as other: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
             configuration == other.configuration
         }
@@ -429,6 +433,22 @@ package struct OrderedSelection {
                 Self._completedInitialStates(_selectedInitial: initial as State?, configuration: configuration) as [Snapshot], missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
             return Self(execution: execution, configuration: configuration)
         }
+        @_documentation(visibility: internal)
+        public static func _recordedInitial(_ _saved: SwiftTLA.TLAStateProjection, configuration: Configuration) throws -> Self? {
+            guard _saved.entries.count == 3 else {
+                return nil
+            }
+            guard let _decoded0 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), as: SwiftTLA.TLAValue.IntegerLiteralType.self) else {
+                return nil
+            }
+            guard let _decoded1 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), as: SwiftTLA.TLAValue.IntegerLiteralType.self) else {
+                return nil
+            }
+            guard let _decoded2 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), as: SwiftTLA.TLAValue.BooleanLiteralType.self) else {
+                return nil
+            }
+            return try Self.makeMachine(State(position: _decoded0, selected: _decoded1, finished: _decoded2), configuration: configuration)
+        }
         private struct _StopSuccessorTraversal: Error {
             let cause: (any Error)?
             init(cause: (any Error)? = nil) {
@@ -514,6 +534,17 @@ package struct OrderedSelection {
             } catch is _StopSuccessorTraversal {
             }
             return found
+        }
+        @_documentation(visibility: internal)
+        public func _recordedAction(_ call: SwiftTLA.FormalActionCall) throws -> Action? {
+            switch call.name {
+            case "scan" where call.arguments.count == 0:
+                return .scan
+            case "Terminating" where call.arguments.count == 0:
+                return .Terminating
+            default:
+                return nil
+            }
         }
         public func formalCall(for action: Action) throws -> FormalActionCall {
                 try Self._formalCall(for: action)
@@ -646,6 +677,10 @@ package struct OrderedSelection {
             let _loaded = _loadedModel()
             do {
                 func _visitAction(_ action: Action) throws {
+                    context?._checkingAction?(action)
+                    defer {
+                        context?._checkingAction?(nil)
+                    }
                     context?._prepareArrivalEvaluationAction()
                     var callbackFailed = false
                     func _alternativeFailed(_ reason: NativeMachineEvaluationError) throws {
@@ -1243,7 +1278,7 @@ package struct OrderedSelection {
         #else
         let _build = "release"
         #endif
-        return ("d6319eade6e3963547edf6d51cf9256277baf42dc72b9b71a661c102b4af15b2", _build, [])
+        return ("7662a24e121e4a2f50978e54c52df9c27bddca9da02ebd881608fc39cc566f08", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -123,6 +123,11 @@ extension SwiftEmitter {
         public func describeFieldsForReport(_ snapshot: Snapshot) -> [(name: \(nativeStringType), value: \(nativeStringType))] {
             snapshot.state._nativeReportFieldList
         }
+        @_documentation(visibility: internal)
+        public func _recordedConfiguration() throws -> SwiftTLA.TLAStateProjection? {
+            \(program.layout.parameters.isEmpty ? "return try .init(validating: [])"
+                : "return try configuration.formalParameters()")
+        }
         public func hasSameConfiguration(as other: Self) -> \(nativeBoolType) {
             \(configurationComparison)
         }
@@ -1336,6 +1341,24 @@ extension SwiftEmitter {
             }
             """)
         }
+        if program.layout.variables.allSatisfy({ stateMemberNames[$0.id] != nil }) {
+            let bindings = try program.layout.variables.enumerated().map { index, variable in
+                let token = "SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: \(index))"
+                let type = try swiftType(program.variableTypes[variable.id]!)
+                return "guard let _decoded\(variable.id.ordinal) = _saved._restoringField(\(token), as: \(type).self) else { return nil }"
+            }.joined(separator: "\n")
+            let fields = model.api.variables.map {
+                "\($0.swiftIdentifier): \(authoredStateValue($0.id, from: "_decoded\($0.id.ordinal)"))"
+            }.joined(separator: ", ")
+            declarations += try nativeDeclarations("""
+            @_documentation(visibility: internal)
+            public static func _recordedInitial(_ _saved: SwiftTLA.TLAStateProjection\(appendedParameters)) throws -> Self? {
+                guard _saved.entries.count == \(program.layout.variables.count) else { return nil }
+                \(bindings)
+                return try Self.makeMachine(State(\(fields))\(appendedArguments))
+            }
+            """)
+        }
         if hasRandomSubset {
             declarations += try selectedInitialDeclarations(arguments: arguments)
         }
@@ -2019,6 +2042,7 @@ extension SwiftEmitter {
         var replyCases: [String] = []
         var sentByHolderCases: [String] = []
         var formalCases: [String] = []
+        var recordedCases: [(name: String, body: String)] = []
         var labelCases: [String] = []
         var candidateEnumeration: [String] = []
         // Whether a candidate loop reads an `@In` domain from the author's struct.
@@ -2032,6 +2056,7 @@ extension SwiftEmitter {
             var visitorValidations: [String] = []
             var actionArguments: [String] = []
             var formalArguments: [String] = []
+            var recordedArguments: [String] = []
             var loops = ""
             var closing = ""
             var loadsModel = false
@@ -2042,6 +2067,7 @@ extension SwiftEmitter {
                 if apiBinding.isPublic {
                     pattern.append("\(apiBinding.argumentPrefix)let \(name)")
                     actionArguments.append("\(apiBinding.argumentPrefix)\(name)")
+                    recordedArguments.append("\(apiBinding.argumentPrefix)try call._recordedArgument(\(formalArguments.count))")
                     formalArguments.append(try formalValue(name, type: type))
                     // The author's struct holds the state: the domain is the author's expression evaluated on it, in the
                     // order the machine offers values, and a sent argument is a member when the values contain it.
@@ -2085,6 +2111,9 @@ extension SwiftEmitter {
                 admitCases.append("if case \(admission) = _input {\n\(checks.joined(separator: "\n"))\n}")
             }
             let formalName = action.renderedName
+            let arguments = recordedArguments.isEmpty ? "" : "(" + recordedArguments.joined(separator: ", ") + ")"
+            let selection = "case \(String(reflecting: formalName)) where call.arguments.count == \(formalArguments.count):"
+            recordedCases.append((formalName, selection + " return .\(api.swiftIdentifier)\(arguments)"))
             formalCases.append("case \(label): return FormalActionCall(name: \(String(reflecting: formalName)), arguments: [\(formalArguments.joined(separator: ", "))])")
             let labels = action.bindings.map { String(reflecting: program.binderNames[$0.binder] ?? "") }
             labelCases.append("case .\(api.swiftIdentifier): [\(labels.joined(separator: ", "))]")
@@ -2107,6 +2136,8 @@ extension SwiftEmitter {
             let actionValue = ".\(api.swiftIdentifier)" + (actionArguments.isEmpty ? "" : "(\(actionArguments.joined(separator: ", ")))")
             candidateEnumeration.append("do {\n" + loops + "try visit(\(actionValue))\n" + closing + "}\n")
         }
+        let frequencies = Dictionary(grouping: recordedCases, by: \.name)
+        let uniqueCalls = recordedCases.filter { frequencies[$0.name]?.count == 1 }.map(\.body)
         // A machine whose steps or candidates read the author's struct loads it once for each state it walks and hands it to
         // each action.
         let routesModel = candidatesLoadModel || model.api.actions.contains { authoredMethod(of: $0.compiledAction) != nil }
@@ -2193,6 +2224,13 @@ extension SwiftEmitter {
             } catch is _StopSuccessorTraversal {
             }
             return found
+        }
+        @_documentation(visibility: internal)
+        public func _recordedAction(_ call: SwiftTLA.FormalActionCall) throws -> Action? {
+            switch call.name {
+            \(uniqueCalls.joined(separator: "\n"))
+            default: return nil
+            }
         }
         public func formalCall(for action: Action) throws -> FormalActionCall {
             \(formalForwarder)
@@ -2293,6 +2331,8 @@ extension SwiftEmitter {
             \(routesModel ? "let _loaded = _loadedModel()" : "")
             do {
                 func _visitAction(_ action: Action) throws {
+                    context?._checkingAction?(action)
+                    defer { context?._checkingAction?(nil) }
                     \(checksArrivalEvaluation ? "context?._prepareArrivalEvaluationAction()" : "")
                     var callbackFailed = false
                     func _alternativeFailed(_ reason: NativeMachineEvaluationError) throws {

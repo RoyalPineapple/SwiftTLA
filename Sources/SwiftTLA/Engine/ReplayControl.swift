@@ -631,6 +631,10 @@ package struct ReplayControl {
         public func describeFieldsForReport(_ snapshot: Snapshot) -> [(name: SwiftTLA.TLAValue.StringLiteralType, value: SwiftTLA.TLAValue.StringLiteralType)] {
             snapshot.state._nativeReportFieldList
         }
+        @_documentation(visibility: internal)
+        public func _recordedConfiguration() throws -> SwiftTLA.TLAStateProjection? {
+            return try configuration.formalParameters()
+        }
         public func hasSameConfiguration(as other: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
             configuration == other.configuration
         }
@@ -880,6 +884,55 @@ package struct ReplayControl {
                 Self._completedInitialStates(_selectedInitial: initial as State?, configuration: configuration) as [Snapshot], missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
             return Self(execution: execution, configuration: configuration)
         }
+        @_documentation(visibility: internal)
+        public static func _recordedInitial(_ _saved: SwiftTLA.TLAStateProjection, configuration: Configuration) throws -> Self? {
+            guard _saved.entries.count == 14 else {
+                return nil
+            }
+            guard let _decoded0 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), as: Phase.self) else {
+                return nil
+            }
+            guard let _decoded1 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), as: Verdict.self) else {
+                return nil
+            }
+            guard let _decoded2 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), as: SwiftTLA.TLAValue.IntegerLiteralType.self) else {
+                return nil
+            }
+            guard let _decoded3 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), as: SwiftTLA.TLAValue.IntegerLiteralType.self) else {
+                return nil
+            }
+            guard let _decoded4 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), as: SwiftTLA.TLAValue.IntegerLiteralType.self) else {
+                return nil
+            }
+            guard let _decoded5 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), as: SwiftTLA.TLAValue.IntegerLiteralType.self) else {
+                return nil
+            }
+            guard let _decoded6 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), as: SwiftTLA.TLAValue.IntegerLiteralType.self) else {
+                return nil
+            }
+            guard let _decoded7 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), as: SwiftTLA.TLAValue.IntegerLiteralType.self) else {
+                return nil
+            }
+            guard let _decoded8 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), as: SwiftTLA.TLAValue.BooleanLiteralType.self) else {
+                return nil
+            }
+            guard let _decoded9 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), as: SwiftTLA.TLAValue.BooleanLiteralType.self) else {
+                return nil
+            }
+            guard let _decoded10 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), as: SwiftTLA.TLAValue.BooleanLiteralType.self) else {
+                return nil
+            }
+            guard let _decoded11 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), as: SwiftTLA.TLAValue.BooleanLiteralType.self) else {
+                return nil
+            }
+            guard let _decoded12 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), as: SwiftTLA.TLAValue.BooleanLiteralType.self) else {
+                return nil
+            }
+            guard let _decoded13 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 13), as: SwiftTLA.TLAValue.BooleanLiteralType.self) else {
+                return nil
+            }
+            return try Self.makeMachine(State(phase: _decoded0, verdict: _decoded1, step: _decoded2, dispatched: _decoded3, matched: _decoded4, shapesAccepted: _decoded5, branchesAccepted: _decoded6, configurationsAccepted: _decoded7, observedAction: _decoded8, observedBranchEvidence: _decoded9, observedBranchMatch: _decoded10, observedDispatch: _decoded11, observedConfiguration: _decoded12, observedSnapshot: _decoded13), configuration: configuration)
+        }
         private struct _StopSuccessorTraversal: Error {
             let cause: (any Error)?
             init(cause: (any Error)? = nil) {
@@ -1049,6 +1102,23 @@ package struct ReplayControl {
             } catch is _StopSuccessorTraversal {
             }
             return found
+        }
+        @_documentation(visibility: internal)
+        public func _recordedAction(_ call: SwiftTLA.FormalActionCall) throws -> Action? {
+            switch call.name {
+            case "answerShape" where call.arguments.count == 1:
+                return .answerShape(hasAction: try call._recordedArgument(0))
+            case "answerBranch" where call.arguments.count == 2:
+                return .answerBranch(hasEvidence: try call._recordedArgument(0), matchesArm: try call._recordedArgument(1))
+            case "answerDispatch" where call.arguments.count == 1:
+                return .answerDispatch(succeeded: try call._recordedArgument(0))
+            case "answerConfiguration" where call.arguments.count == 1:
+                return .answerConfiguration(matches: try call._recordedArgument(0))
+            case "answerSnapshot" where call.arguments.count == 1:
+                return .answerSnapshot(matches: try call._recordedArgument(0))
+            default:
+                return nil
+            }
         }
         public func formalCall(for action: Action) throws -> FormalActionCall {
                 try Self._formalCall(for: action)
@@ -1281,6 +1351,10 @@ package struct ReplayControl {
             let _loaded = _loadedModel()
             do {
                 func _visitAction(_ action: Action) throws {
+                    context?._checkingAction?(action)
+                    defer {
+                        context?._checkingAction?(nil)
+                    }
                     context?._prepareArrivalEvaluationAction()
                     var callbackFailed = false
                     func _alternativeFailed(_ reason: NativeMachineEvaluationError) throws {
@@ -2356,7 +2430,7 @@ package struct ReplayControl {
         #else
         let _build = "release"
         #endif
-        return ("42ca86812b2ac96fa0d44f0d78e55615c4bba6a381e67ace6c5cc3dc6f520b79", _build, [])
+        return ("ad3ef113cc0268a55db40358c609e56aca2422f8b68752143aba0563d783bba6", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

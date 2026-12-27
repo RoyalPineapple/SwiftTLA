@@ -47,6 +47,75 @@ struct OverflowingCounter {
     }
 }
 
+/// The action returns three times. Its fourth call traps in the same child.
+@TLAModel
+struct LateOverflow {
+    private(set) var count = Int.max - 3
+
+    @Action mutating func increment() throws {
+        count += 1
+    }
+}
+
+/// Both picks reach the row buffer. Only the second is admitted and becomes the next source.
+@TLAModel
+struct BufferedOverflow {
+    private(set) var count = Int.max - 1
+
+    @Action mutating func increment() throws {
+        if try #oneOf([false, true]) {
+            count += 1
+        }
+    }
+
+    @ActionConstraint func changes(next: Self) -> Bool { next.count != count }
+}
+
+/// The second step divides by zero. The original source is exactly the configured stride.
+@TLAModel
+struct ConfiguredDivision {
+    let stride: Int
+    private(set) var count = 0
+
+    @Action mutating func increment() throws {
+        if count == 0 {
+            count = stride
+        } else {
+            count = stride / (stride - count)
+        }
+    }
+}
+
+/// Arrivals at 0 and 1 satisfy the constraint. Testing 2 divides by zero.
+@TLAModel
+struct ArrivalConstraintTrap {
+    private(set) var value = 0
+
+    @Action mutating func increment() throws {
+        value += 1
+    }
+
+    @Constraint var admitted: Bool { 2 / (2 - value) > 0 }
+}
+
+/// The first candidate refuses. The next domain traps before a concrete action exists.
+@TLAModel
+struct FailingInputDomain {
+    let upper: Int
+    private(set) var value = 0
+
+    @Action mutating func previous() throws {
+        try #when(value == 1)
+        value = 0
+    }
+
+    var numbers: ClosedRange<Int> { 1...upper }
+
+    @Action mutating func select(@In(\Self.numbers) number: Int) throws {
+        value = number
+    }
+}
+
 /// Seat 3 is offered but has no entry, so `sold[3]!` traps.
 @TLAModel
 struct TicketOffice {

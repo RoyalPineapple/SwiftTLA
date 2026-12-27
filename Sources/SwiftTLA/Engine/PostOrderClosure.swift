@@ -677,6 +677,10 @@ package struct PostOrderClosure {
         public func describeFieldsForReport(_ snapshot: Snapshot) -> [(name: SwiftTLA.TLAValue.StringLiteralType, value: SwiftTLA.TLAValue.StringLiteralType)] {
             snapshot.state._nativeReportFieldList
         }
+        @_documentation(visibility: internal)
+        public func _recordedConfiguration() throws -> SwiftTLA.TLAStateProjection? {
+            return try configuration.formalParameters()
+        }
         public func hasSameConfiguration(as other: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
             configuration == other.configuration
         }
@@ -1189,6 +1193,21 @@ package struct PostOrderClosure {
             }
             return found
         }
+        @_documentation(visibility: internal)
+        public func _recordedAction(_ call: SwiftTLA.FormalActionCall) throws -> Action? {
+            switch call.name {
+            case "walk" where call.arguments.count == 0:
+                return .walk
+            case "stoppedAtCycle" where call.arguments.count == 0:
+                return .stoppedAtCycle
+            case "copy" where call.arguments.count == 0:
+                return .copy
+            case "Terminating" where call.arguments.count == 0:
+                return .Terminating
+            default:
+                return nil
+            }
+        }
         public func formalCall(for action: Action) throws -> FormalActionCall {
                 try Self._formalCall(for: action)
         }
@@ -1344,6 +1363,10 @@ package struct PostOrderClosure {
             let _loaded = _loadedModel()
             do {
                 func _visitAction(_ action: Action) throws {
+                    context?._checkingAction?(action)
+                    defer {
+                        context?._checkingAction?(nil)
+                    }
                     context?._prepareArrivalEvaluationAction()
                     var callbackFailed = false
                     func _alternativeFailed(_ reason: NativeMachineEvaluationError) throws {
@@ -2360,7 +2383,7 @@ package struct PostOrderClosure {
         #else
         let _build = "release"
         #endif
-        return ("a12028ae2a7bab8853052890c05afde82333cc5c4c03a8403bbad24cf17c5c58", _build, [])
+        return ("eaf5f10d78da139c7222696c547a2ee3c75734542be755a12d2cee4faf66da5e", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

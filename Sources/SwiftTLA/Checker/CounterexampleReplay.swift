@@ -38,7 +38,7 @@ extension StateMachine {
     /// ReplayControl checks the start and each recorded arrival. A lasso can request a stutter,
     /// which has a trace entry but leaves the machine alone during dispatch.
     @discardableResult
-    mutating func replaySteps(
+    package mutating func replaySteps(
         configuration: Self, count: Int, hasCommand: (Int) -> Bool, branch: (Int) -> Bool? = { _ in nil },
         action: (Self, Int) throws -> Action?, applying apply: (inout Self, Action, Int) throws -> Void,
         matches: (Self, Snapshot?, Action?, Int) throws -> Bool
@@ -105,5 +105,61 @@ private func applyReplayAction<Machine: StateMachine>(
         throw cancellation
     } catch {
         throw CounterexampleReplayError.sendFailed(step: step, reason: error)
+    }
+}
+
+/// A script selects one physical attempt, which may follow refused choices.
+/// Bind it when admission commits the slot, before the next visit can change it.
+struct ChoiceReceipt: Sendable {
+    let slot: Int
+    let visit: Int
+    let ordinal: Int
+    let script: RecordedChoice
+}
+
+/// One replay cursor per reported path. No queued states or identity lookup.
+struct ConcreteReplay<Machine: StateMachine> {
+    private var current: Machine?
+    private var context: CheckingContext<Machine.CheckingRegisters>?
+
+    init() {}
+
+    init(_ root: Machine) throws {
+        current = root
+        context = CheckingContext(registers: try root.initialCheckingRegisters())
+    }
+
+    mutating func confirm(from before: Machine.Snapshot, action: Machine.Action,
+                          target: Machine.Snapshot, ordinal: Int, choice: ChoiceReceipt?,
+                          at occurrence: (slot: Int, visit: Int)? = nil) throws -> Bool {
+        guard let source = current, source.snapshot == before, ordinal > 0, context != nil else { return false }
+        if let choice {
+            guard let occurrence, occurrence.slot > 0, occurrence.visit >= ordinal,
+                  choice.slot == occurrence.slot, choice.visit == occurrence.visit,
+                  choice.ordinal == ordinal else { return false }
+        }
+        try context!.advanceLevel()
+        var successor: Machine?
+        // A selected visitor delivers only the bound occurrence. Unscripted
+        // moves still count successful callbacks of this action from one.
+        var index = choice?.ordinal ?? 1
+        func execute(_ context: inout CheckingContext<Machine.CheckingRegisters>) throws {
+            _ = try source.visitSuccessors(for: action, checking: &context) { candidate in
+                guard index == ordinal else {
+                    index += 1
+                    return true
+                }
+                successor = candidate
+                return false
+            }
+        }
+        if let choice {
+            try withRecordedChoice(choice.script) { try execute(&context!) }
+        } else {
+            try execute(&context!)
+        }
+        guard let successor, successor.hasSameConfiguration(as: source), successor.snapshot == target else { return false }
+        current = successor
+        return true
     }
 }

@@ -380,6 +380,10 @@ package struct LinkedPartition {
         public func describeFieldsForReport(_ snapshot: Snapshot) -> [(name: SwiftTLA.TLAValue.StringLiteralType, value: SwiftTLA.TLAValue.StringLiteralType)] {
             snapshot.state._nativeReportFieldList
         }
+        @_documentation(visibility: internal)
+        public func _recordedConfiguration() throws -> SwiftTLA.TLAStateProjection? {
+            return try configuration.formalParameters()
+        }
         public func hasSameConfiguration(as other: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
             configuration == other.configuration
         }
@@ -508,6 +512,25 @@ package struct LinkedPartition {
                 Self._completedInitialStates(_selectedInitial: initial as State?, configuration: configuration) as [Snapshot], missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
             return Self(execution: execution, configuration: configuration)
         }
+        @_documentation(visibility: internal)
+        public static func _recordedInitial(_ _saved: SwiftTLA.TLAStateProjection, configuration: Configuration) throws -> Self? {
+            guard _saved.entries.count == 4 else {
+                return nil
+            }
+            guard let _decoded0 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
+                return nil
+            }
+            guard let _decoded1 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
+                return nil
+            }
+            guard let _decoded2 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), as: [Signature: SwiftTLA.TLAValue.IntegerLiteralType].self) else {
+                return nil
+            }
+            guard let _decoded3 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), as: Location.self) else {
+                return nil
+            }
+            return try Self.makeMachine(State(blocks: _decoded0, next: _decoded1, representatives: _decoded2, pc: _decoded3), configuration: configuration)
+        }
         private struct _StopSuccessorTraversal: Error {
             let cause: (any Error)?
             init(cause: (any Error)? = nil) {
@@ -621,6 +644,19 @@ package struct LinkedPartition {
             } catch is _StopSuccessorTraversal {
             }
             return found
+        }
+        @_documentation(visibility: internal)
+        public func _recordedAction(_ call: SwiftTLA.FormalActionCall) throws -> Action? {
+            switch call.name {
+            case "classify" where call.arguments.count == 0:
+                return .classify
+            case "finishRound" where call.arguments.count == 0:
+                return .finishRound
+            case "Terminating" where call.arguments.count == 0:
+                return .Terminating
+            default:
+                return nil
+            }
         }
         public func formalCall(for action: Action) throws -> FormalActionCall {
                 try Self._formalCall(for: action)
@@ -765,6 +801,10 @@ package struct LinkedPartition {
             let _loaded = _loadedModel()
             do {
                 func _visitAction(_ action: Action) throws {
+                    context?._checkingAction?(action)
+                    defer {
+                        context?._checkingAction?(nil)
+                    }
                     context?._prepareArrivalEvaluationAction()
                     var callbackFailed = false
                     func _alternativeFailed(_ reason: NativeMachineEvaluationError) throws {
@@ -1631,7 +1671,7 @@ package struct LinkedPartition {
         #else
         let _build = "release"
         #endif
-        return ("a667ef51044c2921b1c5ea60403301d4fd331e299066c9316f49e30f9a4eeceb", _build, [])
+        return ("3e21dae32c2249fc141e2cd61714e22176da7082c09629c4672794c929add495", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

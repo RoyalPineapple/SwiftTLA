@@ -407,6 +407,10 @@ struct RetainedClaims {
         public func describeFieldsForReport(_ snapshot: Snapshot) -> [(name: SwiftTLA.TLAValue.StringLiteralType, value: SwiftTLA.TLAValue.StringLiteralType)] {
             snapshot.state._nativeReportFieldList
         }
+        @_documentation(visibility: internal)
+        public func _recordedConfiguration() throws -> SwiftTLA.TLAStateProjection? {
+            return try configuration.formalParameters()
+        }
         public func hasSameConfiguration(as other: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
             configuration == other.configuration
         }
@@ -692,6 +696,21 @@ struct RetainedClaims {
             }
             return found
         }
+        @_documentation(visibility: internal)
+        public func _recordedAction(_ call: SwiftTLA.FormalActionCall) throws -> Action? {
+            switch call.name {
+            case "answerTransition" where call.arguments.count == 1:
+                return .answerTransition(allowed: try call._recordedArgument(0))
+            case "answerCondition" where call.arguments.count == 1:
+                return .answerCondition(holds: try call._recordedArgument(0))
+            case "answerBehavior" where call.arguments.count == 1:
+                return .answerBehavior(exists: try call._recordedArgument(0))
+            case "advance" where call.arguments.count == 0:
+                return .advance
+            default:
+                return nil
+            }
+        }
         public func formalCall(for action: Action) throws -> FormalActionCall {
                 try Self._formalCall(for: action)
         }
@@ -879,6 +898,10 @@ struct RetainedClaims {
             let _loaded = _loadedModel()
             do {
                 func _visitAction(_ action: Action) throws {
+                    context?._checkingAction?(action)
+                    defer {
+                        context?._checkingAction?(nil)
+                    }
 
                     var callbackFailed = false
                     func _alternativeFailed(_ reason: NativeMachineEvaluationError) throws {
@@ -2326,7 +2349,7 @@ struct RetainedClaims {
         #else
         let _build = "release"
         #endif
-        return ("d611f8b08d65c22a099d90ff2bd7078b52d1e8112a1687c3683c03c4710d9c54", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
+        return ("cba22e097724c99c9188256b8706142f9d6ef99bc35947e2a4c8f6da5785fa0e", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -12,7 +12,10 @@ func forEachSuccessor<Model>(
     _ body: (inout Model) throws -> Void, _ visit: (Model) throws -> Void
 ) throws {
     let picker = ChoicePicker.picking
-    let script = ChoiceScript(picker: picker)
+    // A nested enabledness probe has its own choices, outside the recorded outer action.
+    let selected = picker == nil && ChoiceScript.current == nil ? ChoiceScript.selected : nil
+    try selected?.beginRecordedAttempt()
+    let script = selected ?? ChoiceScript(picker: picker)
     try ChoiceScript.$current.withValue(script) {
         // A new script starts at the first run: no choices yet.
         var running = true
@@ -36,6 +39,7 @@ func forEachSuccessor<Model>(
                 running = script.advance()
                 continue
             }
+            try selected?.verifyRecordedAttempt()
             try visit(copy)
             running = picker == nil && script.advance()
         }
@@ -140,4 +144,48 @@ extension SystemMemberModel {
     /// its own answer from its checked inputs and its concrete children.
     @_documentation(visibility: internal)
     public static var _inputCanChoose: Bool { true }
+}
+
+/// The physical choices from one attempt, including singleton choices and duplicate values.
+package struct RecordedChoice: Codable, Equatable, Sendable {
+    package let taken: [Int]
+    package let sizes: [Int]
+
+    package let values: [TLAValue]
+
+    package init(taken: [Int], sizes: [Int], values: [TLAValue] = []) {
+        self.values = values
+        self.taken = taken
+        self.sizes = sizes
+    }
+}
+
+package enum RecordedChoiceError: Error, Equatable {
+    case mismatch
+}
+
+/// Capture this at the successful callback, before the next odometer advance.
+package func recordedChoice() -> RecordedChoice? {
+    guard let script = ChoiceScript.current, script.picker == nil else { return nil }
+    let run = script.run.withLock { $0 }
+    var values: [TLAValue] = []
+    for (position, index) in run.taken.enumerated() {
+        guard run.orders.indices.contains(position), let value = run.orders[position]?.binding(at: index) else { return nil }
+        values.append(value)
+    }
+    return RecordedChoice(taken: run.taken, sizes: run.sizes, values: values)
+}
+
+/// Run one typed checker visit, refusing invalid evidence before delivering a successor.
+package func withRecordedChoice<Result>(_ choice: RecordedChoice, _ body: () throws -> Result) throws -> Result {
+    guard ChoiceScript.selected == nil, ChoicePicker.picking == nil,
+          choice.taken.count == choice.sizes.count, choice.values.count == choice.taken.count,
+          zip(choice.taken, choice.sizes).allSatisfy({ $0 >= 0 && $0 < $1 }) else {
+        throw RecordedChoiceError.mismatch
+    }
+    let script = ChoiceScript(expectedSizes: choice.sizes, expectedValues: choice.values)
+    script.start(choice.taken)
+    let result = try ChoiceScript.$selected.withValue(script, operation: body)
+    guard script.run.withLock({ $0.attempt == .delivered }) else { throw RecordedChoiceError.mismatch }
+    return result
 }

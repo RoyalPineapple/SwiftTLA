@@ -360,6 +360,10 @@ struct ClaimReview {
         public func describeFieldsForReport(_ snapshot: Snapshot) -> [(name: SwiftTLA.TLAValue.StringLiteralType, value: SwiftTLA.TLAValue.StringLiteralType)] {
             snapshot.state._nativeReportFieldList
         }
+        @_documentation(visibility: internal)
+        public func _recordedConfiguration() throws -> SwiftTLA.TLAStateProjection? {
+            return try .init(validating: [])
+        }
         public func hasSameConfiguration(as other: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
             true
         }
@@ -606,6 +610,21 @@ struct ClaimReview {
             }
             return found
         }
+        @_documentation(visibility: internal)
+        public func _recordedAction(_ call: SwiftTLA.FormalActionCall) throws -> Action? {
+            switch call.name {
+            case "begin" where call.arguments.count == 4:
+                return .begin(excluded: try call._recordedArgument(0), redirected: try call._recordedArgument(1), violations: try call._recordedArgument(2), goals: try call._recordedArgument(3))
+            case "observedGoal" where call.arguments.count == 1:
+                return .observedGoal(found: try call._recordedArgument(0))
+            case "safety" where call.arguments.count == 1:
+                return .safety(violation: try call._recordedArgument(0))
+            case "probed" where call.arguments.count == 0:
+                return .probed
+            default:
+                return nil
+            }
+        }
         public func formalCall(for action: Action) throws -> FormalActionCall {
                 try Self._formalCall(for: action)
         }
@@ -826,6 +845,10 @@ struct ClaimReview {
             let _loaded = _loadedModel()
             do {
                 func _visitAction(_ action: Action) throws {
+                    context?._checkingAction?(action)
+                    defer {
+                        context?._checkingAction?(nil)
+                    }
 
                     var callbackFailed = false
                     func _alternativeFailed(_ reason: NativeMachineEvaluationError) throws {
@@ -2304,7 +2327,7 @@ struct ClaimReview {
         #else
         let _build = "release"
         #endif
-        return ("e3ac0f9d12239c295c26e1cf277c0afc8f912dee65ff514a3409b8f1f59efde1", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self, ClaimResolution.self])
+        return ("632f9c37e13f29d733d7bef9a80166453868aa6db6574a2b270442080ea2cb02", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self, ClaimResolution.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

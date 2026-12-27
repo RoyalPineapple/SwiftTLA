@@ -652,6 +652,10 @@ struct LassoSearch {
         public func describeFieldsForReport(_ snapshot: Snapshot) -> [(name: SwiftTLA.TLAValue.StringLiteralType, value: SwiftTLA.TLAValue.StringLiteralType)] {
             snapshot.state._nativeReportFieldList
         }
+        @_documentation(visibility: internal)
+        public func _recordedConfiguration() throws -> SwiftTLA.TLAStateProjection? {
+            return try .init(validating: [])
+        }
         public func hasSameConfiguration(as other: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
             true
         }
@@ -1181,6 +1185,19 @@ struct LassoSearch {
             }
             return found
         }
+        @_documentation(visibility: internal)
+        public func _recordedAction(_ call: SwiftTLA.FormalActionCall) throws -> Action? {
+            switch call.name {
+            case "find" where call.arguments.count == 3:
+                return .find(input: try call._recordedArgument(0), groups: try call._recordedArgument(1), region: try call._recordedArgument(2))
+            case "reuse" where call.arguments.count == 7:
+                return .reuse(input: try call._recordedArgument(0), groups: try call._recordedArgument(1), region: try call._recordedArgument(2), queue: try call._recordedArgument(3), ends: try call._recordedArgument(4), parent: try call._recordedArgument(5), via: try call._recordedArgument(6))
+            case "advance" where call.arguments.count == 0:
+                return .advance
+            default:
+                return nil
+            }
+        }
         public func formalCall(for action: Action) throws -> FormalActionCall {
                 try Self._formalCall(for: action)
         }
@@ -1356,6 +1373,10 @@ struct LassoSearch {
             let _loaded = _loadedModel()
             do {
                 func _visitAction(_ action: Action) throws {
+                    context?._checkingAction?(action)
+                    defer {
+                        context?._checkingAction?(nil)
+                    }
 
                     var callbackFailed = false
                     func _alternativeFailed(_ reason: NativeMachineEvaluationError) throws {
@@ -3131,7 +3152,7 @@ struct LassoSearch {
         #else
         let _build = "release"
         #endif
-        return ("65f33a7bb8440846a58a7e345718e120193594470f8044c86948672a0fadef37", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
+        return ("2834fb944793a6f7a8f6c515abfd71c16035b7bcf93ccfff4db5c1cf3a98a58f", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

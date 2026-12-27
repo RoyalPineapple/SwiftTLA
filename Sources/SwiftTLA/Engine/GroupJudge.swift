@@ -310,6 +310,10 @@ struct GroupJudge {
         public func describeFieldsForReport(_ snapshot: Snapshot) -> [(name: SwiftTLA.TLAValue.StringLiteralType, value: SwiftTLA.TLAValue.StringLiteralType)] {
             snapshot.state._nativeReportFieldList
         }
+        @_documentation(visibility: internal)
+        public func _recordedConfiguration() throws -> SwiftTLA.TLAStateProjection? {
+            return try .init(validating: [])
+        }
         public func hasSameConfiguration(as other: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
             true
         }
@@ -516,6 +520,17 @@ struct GroupJudge {
             }
             return found
         }
+        @_documentation(visibility: internal)
+        public func _recordedAction(_ call: SwiftTLA.FormalActionCall) throws -> Action? {
+            switch call.name {
+            case "load" where call.arguments.count == 2:
+                return .load(graph: try call._recordedArgument(0), fairness: try call._recordedArgument(1))
+            case "judge" where call.arguments.count == 1:
+                return .judge(group: try call._recordedArgument(0))
+            default:
+                return nil
+            }
+        }
         public func formalCall(for action: Action) throws -> FormalActionCall {
                 try Self._formalCall(for: action)
         }
@@ -663,6 +678,10 @@ struct GroupJudge {
             let _loaded = _loadedModel()
             do {
                 func _visitAction(_ action: Action) throws {
+                    context?._checkingAction?(action)
+                    defer {
+                        context?._checkingAction?(nil)
+                    }
 
                     var callbackFailed = false
                     func _alternativeFailed(_ reason: NativeMachineEvaluationError) throws {
@@ -1440,7 +1459,7 @@ struct GroupJudge {
         #else
         let _build = "release"
         #endif
-        return ("665fe5cc56cd923245b564d27ec3ad9da970d58b733a3f38403812f9debd8cef", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("d0eb2fbd43950a9f8785723e3e189effb2953a337927cf435222dc919f401fce", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

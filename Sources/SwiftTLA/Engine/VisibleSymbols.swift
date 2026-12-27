@@ -718,6 +718,10 @@ package struct VisibleSymbols {
         public func describeFieldsForReport(_ snapshot: Snapshot) -> [(name: SwiftTLA.TLAValue.StringLiteralType, value: SwiftTLA.TLAValue.StringLiteralType)] {
             snapshot.state._nativeReportFieldList
         }
+        @_documentation(visibility: internal)
+        public func _recordedConfiguration() throws -> SwiftTLA.TLAStateProjection? {
+            return try configuration.formalParameters()
+        }
         public func hasSameConfiguration(as other: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
             configuration == other.configuration
         }
@@ -1232,6 +1236,23 @@ package struct VisibleSymbols {
             }
             return found
         }
+        @_documentation(visibility: internal)
+        public func _recordedAction(_ call: SwiftTLA.FormalActionCall) throws -> Action? {
+            switch call.name {
+            case "nextModule" where call.arguments.count == 0:
+                return .nextModule
+            case "nextSymbol" where call.arguments.count == 0:
+                return .nextSymbol
+            case "qualify" where call.arguments.count == 0:
+                return .qualify
+            case "insert" where call.arguments.count == 0:
+                return .insert
+            case "Terminating" where call.arguments.count == 0:
+                return .Terminating
+            default:
+                return nil
+            }
+        }
         public func formalCall(for action: Action) throws -> FormalActionCall {
                 try Self._formalCall(for: action)
         }
@@ -1399,6 +1420,10 @@ package struct VisibleSymbols {
             let _loaded = _loadedModel()
             do {
                 func _visitAction(_ action: Action) throws {
+                    context?._checkingAction?(action)
+                    defer {
+                        context?._checkingAction?(nil)
+                    }
                     context?._prepareArrivalEvaluationAction()
                     var callbackFailed = false
                     func _alternativeFailed(_ reason: NativeMachineEvaluationError) throws {
@@ -2445,7 +2470,7 @@ package struct VisibleSymbols {
         #else
         let _build = "release"
         #endif
-        return ("bf50d33c81159df22f3cc8a1d6d071f9b3bd288eb366143cb17a589f6074c57d", _build, [])
+        return ("881da1b8c62accf0b1e7aee378f2f70ff50a5bb4642fdda3a893868eeb6c5b7a", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

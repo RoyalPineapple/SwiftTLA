@@ -18,6 +18,9 @@ struct PublishedEvidenceTests {
             stopOnReachability: false, retainGraph: true, temporalClaims: 0))
         var state = 0
         var source = 0
+        var initial: [Int] = []
+        var targets: [Int] = []
+        var offsets = [0]
         var observed: [Observation] = []
         var pending: [Checker.Output] = []
         func send(_ input: Checker.StepInput) throws {
@@ -29,7 +32,10 @@ struct PublishedEvidenceTests {
         }
         func endRow() throws {
             if source == 0 { try send(.initialsDone) }
-            else { try send(.expanded(stoppedWithMoves: false, stoppedWithout: bad == nil)) }
+            else {
+                try send(.expanded(stoppedWithMoves: false, stoppedWithout: bad == nil))
+                offsets.append(targets.count)
+            }
         }
 
         try send(.start)
@@ -44,7 +50,20 @@ struct PublishedEvidenceTests {
             case .probeTemporal, .temporal: try send(.probed)
             case .reachability: try send(.observedGoals(found: .init(members: [false])))
             case .invariants: try send(.safety(broken: .init(members: [state == bad])))
-            case .admitted, .retained, .skipped: try endRow()
+            case .admitted(let assigned):
+                try #require(assigned.number == state)
+                if source == 0 { initial.append(state) } else { targets.append(state) }
+                try endRow()
+            case .retained(let assigned):
+                try #require(assigned.number == state)
+                if source > 0 { targets.append(state) }
+                try endRow()
+            case .skipped: try endRow()
+            case .topology:
+                // The budget case can stop before the current row is closed.
+                let admitted = min(count, budget)
+                offsets.append(contentsOf: repeatElement(targets.count, count: admitted + 1 - offsets.count))
+                try send(.sealed(graph: .init(count: admitted, offsets: offsets, targets: targets, initial: initial), projected: []))
             case .found(let number): observed.append(.found(number))
             case .findings: break
             case .confirm(let from, let to, let edge):
@@ -96,13 +115,19 @@ extension PublishedEvidenceTests {
             _ = try run.send(.identity(seen: 0, moved: false))
         }
         _ = try run.send(.initialsDone)
-        for row in [[2, 1], [1]] {
+        let rows = [[2, 1], [1]]
+        for row in rows {
             for target in row {
                 _ = try run.send(arrive)
                 let reply = try run.send(.identity(seen: target, moved: false))
-                try #require(reply == [.retained])
+                try #require(reply == [.retained(state: .init(number: target))])
             }
-            _ = try run.send(.expanded(stoppedWithMoves: false, stoppedWithout: false))
+            let done = try run.send(.expanded(stoppedWithMoves: false, stoppedWithout: false))
+            if done == [.topology] {
+                let snapshot = StateGraph(count: 2, offsets: [0, 2, 3], targets: rows.flatMap { $0 }, initial: [1, 2])
+                let claims = try run.send(.sealed(graph: snapshot, projected: []))
+                try #require(claims.last == .temporalClaim(number: .init(number: 1)))
+            }
         }
         try #require(run.exploredGraph.offsets == [0, 2, 3])
         try #require(run.exploredGraph.targets == [2, 1, 1])

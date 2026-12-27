@@ -23,6 +23,10 @@ public protocol StateMachine: Sendable {
     @_documentation(visibility: internal)
     static var _actionLocations: [String: AuthoredBranchLocation] { get }
     @_documentation(visibility: internal)
+    func _recordedConfiguration() throws -> TLAStateProjection?
+    @_documentation(visibility: internal)
+    func _recordedAction(_ call: FormalActionCall) throws -> Action?
+    @_documentation(visibility: internal)
     func _recordedTurn(_ action: Action?, from before: Snapshot?, to after: Snapshot) throws -> RecordedTurn?
     static var authoredBranchLocations: [Int: AuthoredBranchLocation] { get }
     /// Build-time declaration ranges for authored invariants that have source metadata.
@@ -190,6 +194,8 @@ extension StateMachine {
     public func describeEffects(arrivingAt snapshot: Snapshot) throws -> [String] { [] }
     public static var _actionLocations: [String: AuthoredBranchLocation] { [:] }
 
+    public func _recordedConfiguration() throws -> TLAStateProjection? { nil }
+    public func _recordedAction(_ call: FormalActionCall) throws -> Action? { nil }
     public func _recordedTurn(_ action: Action?, from before: Snapshot?, to after: Snapshot) throws -> RecordedTurn? { nil }
 
     public static var authoredBranchLocations: [Int: AuthoredBranchLocation] { [:] }
@@ -372,6 +378,17 @@ public protocol ConfiguredGeneratedModel: _ConfiguredStarts {
 public protocol ParameterlessGeneratedModel: ConfiguredGeneratedModel where Configuration == EmptyModelConfiguration {
     static func initialMachines() throws -> [Self]
     static func makeMachine(_ initial: State) throws -> Self
+}
+
+// An unsupported machine cannot recover a root by running all its initializers.
+extension StateMachine {
+    @_documentation(visibility: internal)
+    public static func _recordedInitial(_ projection: TLAStateProjection) throws -> Self? { nil }
+}
+
+extension _ConfiguredStarts {
+    @_documentation(visibility: internal)
+    public static func _recordedInitial(_ projection: TLAStateProjection, configuration: Configuration) throws -> Self? { nil }
 }
 
 extension ParameterlessGeneratedModel {
@@ -593,12 +610,12 @@ package final class CheckedGraph<Machine: StateMachine> {
     }
 
     package func project(
-        machine: Machine, checking: ModelChecks<Machine.Property>, behavior: ModelBehavior,
+        machine: Machine, starts: [Machine], checking: ModelChecks<Machine.Property>, behavior: ModelBehavior,
         fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>],
         fairnessFailure: (any Error)? = nil, summary: MachineValidationSummary<Machine.Property>
     ) throws -> ReachabilityGraph<Machine> {
         guard summary.completion == .exhausted else { throw ExplorationError.configurationMismatch }
-        return try .init(machine: machine, rows: self, checking: checking, behavior: behavior,
+        return try .init(machine: machine, starts: starts, rows: self, checking: checking, behavior: behavior,
             fairness: fairness, enabledness: summary.fairnessEnabledness,
             fairnessFailure: fairnessFailure ?? summary.fairnessFailure, identityEvidence: summary.identityEvidence,
             checkingContextAccess: summary.checkingContextAccess, stateComparison: summary.stateComparison,
@@ -618,17 +635,55 @@ struct CheckedEvidence<Machine: StateMachine>: ~Copyable {
 
     func representative(_ id: Int) -> Machine.Snapshot { columns.states[id] }
 
-    /// The Checker owns the topology and the outstanding question. The borrowed run
-    /// supplies both, including the padded open row for an early stop.
-    consuming func finish(_ engine: borrowing CheckerRun, redirects: Set<Int>, question: ClaimID?) throws -> CheckedGraph<Machine> {
-        let graph = engine.currentGraph
-        try columns.verify(graph)
+    private var rows: PhysicalRows? = .init()
+    private var choices: [Int: ChoiceReceipt] = [:]
+    private var repeats: [Int: Int] = [:]
+
+    mutating func close(_ source: Int) throws {
+        guard rows != nil else { throw ExplorationError.configurationMismatch }
+        try rows!.close(source)
+    }
+
+    private mutating func seal(complete: Bool) throws {
+        guard let writer = rows.take() else { throw ExplorationError.configurationMismatch }
+        topology = try writer.finish(count: columns.states.count, complete: complete)
+        try columns.verify(topology)
+    }
+
+    mutating func publish(to engine: inout CheckerRun, starts: [Machine]) throws -> Checker.Output {
+        try seal(complete: engine.closedAllRows)
+        let slots = columns.redirects.keys.sorted().map { $0 + 1 }
+        return try respond(.sealed(graph: topology, projected: slots), to: &engine, starts: starts)
+    }
+
+    /// The engine selects an occurrence. Independently execute its concrete
+    /// operation before confirming it, even when both endpoints are roots.
+    func respond(_ reply: Checker.StepInput, to engine: inout CheckerRun, starts: [Machine]) throws -> Checker.Output {
+        var replay = ConcreteReplay<Machine>()
+        return try engine.ask(reply) { source, target, slot, first in
+            let row = try columns.receipt(slot, from: source, to: target, in: topology)
+            guard !row.redirected else { return false }
+            let before = columns.states[source - 1]
+            if first {
+                guard topology.initial.contains(source),
+                      let root = starts.first(where: { $0.snapshot == before }) else { return false }
+                replay = try ConcreteReplay(root)
+            }
+            return try replay.confirm(from: before, action: row.move, target: row.actual,
+                                      ordinal: repeats[slot] ?? 1, choice: choices[slot], at: (slot, row.visit))
+        }
+    }
+
+    consuming func finish(_ engine: borrowing CheckerRun, discovery: Discovery, redirects: Set<Int>, question: ClaimID?) throws -> CheckedGraph<Machine> {
+        if rows != nil { try seal(complete: false) }
+        let graph = topology
         guard columns.redirects.count == redirects.count, redirects.allSatisfy({ columns.redirects[$0] != nil }),
               discovery.count == graph.count, engine.waitingClaim == (question?.number ?? 0) else {
             throw ExplorationError.configurationMismatch
         }
         var roots = 0
-        for (target, arrival) in discovery.enumerated() {
+        for target in 0..<discovery.count {
+            let arrival = try discovery.predecessor(target)
             if let (source, slot) = arrival {
                 guard source >= 0, source < target, !redirects.contains(slot - 1),
                       EngineGraphs.connects(slot, from: source + 1, to: target + 1, in: graph) else {
@@ -647,14 +702,14 @@ struct CheckedEvidence<Machine: StateMachine>: ~Copyable {
                   !claims.isEmpty else { throw ExplorationError.configurationMismatch }
             continuation = (copy engine, question)
         }
-        topology = graph
+        self.discovery = discovery
         return CheckedGraph(self)
     }
 
     fileprivate var snapshots: [Machine.Snapshot] { columns.states }
     fileprivate var actions: [Machine.Action] { columns.moves }
     fileprivate var initialIDs: [Int] { topology.initial.map { $0 - 1 } }
-    fileprivate var discovery: [(source: Int, slot: Int)?] = []
+    fileprivate private(set) var discovery = Discovery()
     // Admission binds an occurrence to its physical row only after the Checker answers.
     // Exclusions and redirections remain candidate evidence, never accepted moves.
     var finiteBindings: [Machine.Property: FiniteSafety<Machine.Snapshot>] = [:]
@@ -711,12 +766,29 @@ struct CheckedEvidence<Machine: StateMachine>: ~Copyable {
 
     mutating func admit(_ snapshot: Machine.Snapshot, id: Int, predecessor: Int?) throws {
         try columns.admit(snapshot, as: .init(number: id + 1))
-        discovery.append(predecessor.map { ($0, columns.moves.count + 1) })
-        if predecessor == nil { bindFinite(state: id + 1, slot: nil) }
+        if predecessor == nil {
+            guard rows != nil else { throw ExplorationError.configurationMismatch }
+            try rows!.root(id + 1)
+            bindFinite(state: id + 1, slot: nil)
+        }
     }
 
-    mutating func retain(_ action: Machine.Action, snapshot: Machine.Snapshot, redirected: Bool, local: Int, target: Int) throws {
-        try columns.append(action, actual: snapshot, redirected: redirected, visit: pendingMove, keptInRow: local)
+    func discovered(_ id: Int, recording index: inout Discovery.Writer?, from source: Int?,
+                    on machine: Machine, action: Machine.Action?, choice: RecordedChoice? = nil) throws {
+        try index?.append(id: id, source: source, slot: source == nil ? 0 : columns.moves.count,
+                          occurrence: pendingMove, machine: machine, action: action, choice: choice)
+    }
+
+    mutating func retain(_ action: Machine.Action, snapshot: Machine.Snapshot, redirected: Bool, local: Int,
+                         source: Int, target: Int, ordinal: Int, choice: RecordedChoice?) throws {
+        guard rows != nil, columns.states.indices.contains(target), columns.states.indices.contains(source),
+              redirected || columns.states[target] == snapshot else { throw ExplorationError.configurationMismatch }
+        let slot = try columns.append(action, actual: snapshot, redirected: redirected, visit: pendingMove, keptInRow: local)
+        try rows!.append(from: source + 1, to: target + 1, slot: slot)
+        if let choice, !choice.taken.isEmpty {
+            choices[slot] = ChoiceReceipt(slot: slot, visit: pendingMove, ordinal: ordinal, script: choice)
+        }
+        if ordinal > 1 { repeats[slot] = ordinal }
         if !redirected { bindFinite(state: target + 1, slot: columns.moves.count) }
     }
 
@@ -783,22 +855,12 @@ struct CheckedEvidence<Machine: StateMachine>: ~Copyable {
         try Self.prefix(endingAt: id, discovery: discovery, topology: topology, redirects: Set(columns.redirects.keys))
     }
 
-    fileprivate static func prefix(endingAt id: Int, discovery: [(source: Int, slot: Int)?],
+    fileprivate static func prefix(endingAt id: Int, discovery: Discovery,
                                    topology: StateGraph, redirects: Set<Int>) throws -> Trace {
-        var path = [id + 1]
-        var edges = [Int]()
-        var target = id
-        while discovery.indices.contains(target), let (source, slot) = discovery[target] {
-            guard source >= 0, source < target, !redirects.contains(slot - 1),
-                  EngineGraphs.connects(slot, from: source + 1, to: target + 1, in: topology) else {
-                throw ExplorationError.configurationMismatch
-            }
-            path.append(source + 1)
-            edges.append(slot)
-            target = source
-        }
-        guard topology.initial.contains(target + 1) else { throw ExplorationError.traceTargetNotReachable }
-        return .init(path: Array(path.reversed()), loop: [], edges: Array(edges.reversed()))
+        try discovery.prefix(endingAt: id, root: { topology.initial.contains($0 + 1) },
+            edge: { source, slot, target in
+                !redirects.contains(slot - 1) && EngineGraphs.connects(slot, from: source + 1, to: target + 1, in: topology)
+            })
     }
 
     fileprivate func trace(to finding: Finding, observing evidence: ValidationBranchEvidence? = nil) throws
@@ -871,7 +933,7 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
     private let redirects: Set<Int>
     private var failedRefinementSlot: [Machine.Property: Int] = [:]
     private let arrivals: [Machine.Snapshot: CheckedEvidence<Machine>.Arrival]
-    private let discovery: [(source: Int, slot: Int)?]
+    private let discovery: Discovery
     public let safetyViolations: [Machine.Snapshot: [SafetyViolation<Machine.Property>]]
     /// States with no executable successor, before constraint filtering or check selection.
     public let deadlockedStates: Set<Machine.Snapshot>
@@ -1091,7 +1153,7 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
         }
         switch summary.completion {
         case .exhausted:
-            return .exhausted(try capture.project(machine: initialMachine, checking: checking, behavior: behavior,
+            return .exhausted(try capture.project(machine: initialMachine, starts: initialMachines, checking: checking, behavior: behavior,
                 fairness: scopes, fairnessFailure: fairnessFailure, summary: summary))
         case .evaluationFailure(let reason):
             // A failing step ends the run; the error names the action, as the step itself throws it.
@@ -1128,7 +1190,7 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
     }
 
     package init(
-        machine: Machine, rows capture: CheckedGraph<Machine>,
+        machine: Machine, starts: [Machine], rows capture: CheckedGraph<Machine>,
         checking: ModelChecks<Machine.Property>, behavior: ModelBehavior,
         fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>],
         enabledness: [[Bool]]?, fairnessFailure: (any Error)? = nil,
@@ -1200,6 +1262,7 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
         var question = capture.facts.continuation.map { Checker.Output.temporalClaim(number: $0.claim) }
         for property in capture.facts.claims {
             guard let condition = properties[property] else { throw ExplorationError.configurationMismatch }
+            CheckBreadcrumbs.current?.temporal(property, at: nil)
             let answer = try rows.evaluateClaim(condition, prior: temporalResults[property],
                 safety: capture.facts.finiteBindings[property], receipt: capture.facts.finiteReceipts[property] ?? .init(),
                 traversalDependent: traversalDependent, viewOmittedSnapshots: viewOmittedSnapshots,
@@ -1213,6 +1276,7 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
             temporalResults[property] = analysis
             let status = analysis.status.authored
             if status != .violated { trace = .init(path: [], loop: [], edges: []) }
+            let reply: Checker.StepInput
             if let boundary = analysis.safetyPrefix, boundary.isOutsideRetainedGraph {
                 guard let witness = capture.facts.temporalProbeWitnesses[property],
                       witness.snapshot == boundary.states.last,
@@ -1224,12 +1288,14 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
                 guard let receipt = capture.facts.boundaryVisit(for: property) else {
                     throw ExplorationError.configurationMismatch
                 }
-                question = try pending?.ask(.checkedPrefix(trace: trace, boundary: receipt))
+                reply = .checkedPrefix(trace: trace, boundary: receipt)
             } else if status == .violated && trace.loop.isEmpty {
-                question = try pending?.ask(.checkedPrefix(trace: trace, boundary: 0))
+                reply = .checkedPrefix(trace: trace, boundary: 0)
             } else {
-                question = try pending?.ask(.judged(status: status, trace: trace))
+                reply = .judged(status: status, trace: trace)
             }
+            guard pending != nil else { throw ExplorationError.configurationMismatch }
+            question = try capture.facts.respond(reply, to: &pending!, starts: starts)
             guard let response = try pending?.takeAnswer(), response.0 == number, response.1 == status, response.2 == trace else {
                 throw ExplorationError.configurationMismatch
             }
@@ -1538,8 +1604,12 @@ struct ClaimRows<Machine: StateMachine>: Sendable {
         if checker == nil { checker = try makeChecker() }
         guard let checker else { throw ExplorationError.configurationMismatch }
         let snapshots = self.snapshots
+        let breadcrumbs = CheckBreadcrumbs.current
         let indexed = selected.map { predicate -> @Sendable (Int, Int) throws -> Bool in
-            { source, target in try predicate(snapshots[source], snapshots[target]) }
+            { source, target in
+                breadcrumbs?.source(source)
+                return try predicate(snapshots[source], snapshots[target])
+            }
         }
         let answer = try checker.evaluate(indexed, initialStates: topology.initial.map { $0 - 1 },
                                           checkSafetyPrefixes: true, finiteSafety: receipt,

@@ -2,6 +2,8 @@
 import SwiftTLATesting
 import Testing
 
+private let receipt = "x"
+
 /// `#check` runs the model in a child process and returns its full report: a model that holds passes with its counts,
 /// a finding fails with the report's text and still returns the report with the trace to the finding, and a crash in
 /// the author's code returns a report that names what was running and the trace to it.
@@ -193,6 +195,97 @@ struct ChildProcessCheckTests {
         #expect(report?.transitions == nil)
         #expect(report?.trace?.steps.count == 1)
         #expect(report?.trace?.steps.first?.action == nil)
+    }
+
+    @Test("a late overflow names the source and preserves the actual three increments")
+    func lateFailure() async throws {
+        var report: CheckReport?
+        try await withKnownIssue {
+            report = try await #check(LateOverflow.self)
+        } matching: { issue in
+            issue.comments.contains { $0.rawValue.hasPrefix("LateOverflow crashed in action increment") }
+        }
+        guard case .crashed(let crash) = report?.outcome else {
+            Issue.record("expected an overflow, got \(String(describing: report?.outcome))")
+            return
+        }
+        #expect(crash.during == "action increment")
+        let path = try #require(report?.trace)
+        #expect(path.steps.map(\.action) == [nil, "increment", "increment", "increment"])
+        #expect(path.steps.map { $0.state["count"] } == (0...3).map { String(Int.max - 3 + $0) })
+    }
+
+    @Test("An action constraint preserves the admitted second choice through buffered admission")
+    func bufferedOverflow() async throws {
+        var report: CheckReport?
+        try await withKnownIssue {
+            report = try await #check(BufferedOverflow.self)
+        } matching: { issue in
+            issue.comments.contains { $0.rawValue.hasPrefix("BufferedOverflow crashed in action increment") }
+        }
+        guard case .crashed(let crash) = report?.outcome else {
+            Issue.record("Expected an overflow")
+            return
+        }
+        #expect(crash.during == "action increment")
+        let path = try #require(report?.trace)
+        #expect(path.steps.map(\.action) == [nil, "increment"])
+        #expect(path.steps.map { $0.state["count"] } == [String(Int.max - 1), String(Int.max)])
+    }
+
+    @Test("The replay receipt cannot shadow a name in the original configuration")
+    func configuredDivision() async throws {
+        var report: CheckReport?
+        try await withKnownIssue {
+            report = try await #check(ConfiguredDivision.self, configuration: .init(stride: receipt.count))
+        } matching: { issue in
+            issue.comments.contains { $0.rawValue.hasPrefix("ConfiguredDivision crashed in action increment") }
+        }
+        guard case .crashed(let crash) = report?.outcome else {
+            Issue.record("Expected a division by zero")
+            return
+        }
+        #expect(crash.during == "action increment")
+        let path = try #require(report?.trace)
+        #expect(path.steps.map(\.action) == [nil, "increment"])
+        #expect(path.steps.map { $0.state["count"] } == ["0", "1"])
+    }
+
+    @Test("An input domain trap after a refusal cannot be attributed to the previous action")
+    func failingInputDomain() async throws {
+        var report: CheckReport?
+        try await withKnownIssue {
+            report = try await #check(FailingInputDomain.self, configuration: .init(upper: 0))
+        } matching: { issue in
+            issue.comments.contains { $0.rawValue.hasPrefix("FailingInputDomain crashed") }
+        }
+        guard case .crashed(let crash) = report?.outcome else {
+            Issue.record("Expected an invalid range")
+            return
+        }
+        #expect(crash.message?.contains("Range requires lowerBound <= upperBound") == true)
+        let path = try #require(report?.trace)
+        #expect(path.steps.map { $0.state["value"] } == ["0"])
+        #expect(crash.during?.contains("action previous") == false)
+        #expect(crash.during?.contains("enumerating actions") == true || crash.during?.contains("select") == true)
+    }
+
+    @Test("An arrival constraint trap retains the predecessor admitted in the original child")
+    func arrivalConstraintTrap() async throws {
+        var report: CheckReport?
+        try await withKnownIssue {
+            report = try await #check(ArrivalConstraintTrap.self)
+        } matching: { issue in
+            issue.comments.contains { $0.rawValue.hasPrefix("ArrivalConstraintTrap crashed in the state constraint") }
+        }
+        guard case .crashed(let crash) = report?.outcome else {
+            Issue.record("Expected a division by zero")
+            return
+        }
+        #expect(!crash.signal.isEmpty)
+        let path = try #require(report?.trace)
+        #expect(path.steps.map(\.action) == [nil, "increment"])
+        #expect(path.steps.map { $0.state["value"] } == ["0", "1"])
     }
 
     @Test("a model whose own init traps is reported as a crash while building the starting states, not started")

@@ -37,13 +37,21 @@ struct LiveClaimsSelfCheckTests {
             let moves = try machine.successors()
             try #require(moves.count == 1)
             machine = moves[0].machine
+            let current = try machine._systemModel()
+            if current.turn == 10 {
+                try #require(current.publications == 10 && current.slots == [1])
+                try #require(!current.checker.searchedAll && current.checker.graph.count == 0 && current.claim == 0)
+            } else if current.turn == 11 {
+                try #require(current.publications == 13 && current.claim == 1)
+                try #require(current.checker.searchedAll && current.checker.graph == current.offered)
+            }
         }
         let model = try machine._systemModel()
         try #require(model.checker.searchedAll && model.checker.explore.exploration.phase == .done && !model.fault)
         try #require(model.trace == expectedTrace && model.claim == 2 && model.waiting && model.answered)
         try #require(try machine.successors().isEmpty)
         if withholdConfirmation {
-            try #require(model.turn == 16 && model.delivered == 1 && model.publications == 15)
+            try #require(model.turn == 17 && model.delivered == 1 && model.publications == 16)
             try #require(model.checker.temporalBroken == 2 && !model.confirmed && !model.reported)
             try #require(model.checker.replay.replaying && model.checker.replay.trace == expectedTrace)
             let witness = try #require(result.witness)
@@ -59,7 +67,7 @@ struct LiveClaimsSelfCheckTests {
             }
             #expect(replay.snapshot == machine.snapshot)
         } else {
-            try #require(model.turn == 17 && model.delivered == 2 && model.publications == 17)
+            try #require(model.turn == 18 && model.delivered == 2 && model.publications == 18)
             try #require(model.confirmed && model.reported && model.checker.temporalTrace == expectedTrace)
             #expect(model.checker.pendingClaim == 0 && model.checker.temporalBroken == 0)
         }
@@ -94,7 +102,7 @@ struct LiveClaimsSelfCheckTests {
         try #require(states.count == 2, "\(log)")
         let last = try #require(states.last)
         try #require(last.contains("State \(count + 1): Stuttering"), "\(last)")
-        try #require(last.contains("turn = 16") && last.contains("publications = 15"))
+        try #require(last.contains("turn = 17") && last.contains("publications = 16"))
         try #require(last.contains("pendingClaim |-> 0") && last.contains("temporalBroken |-> 2"))
         try #require(last.contains("replaying |-> TRUE") && last.contains("edges |-> <<1>>"))
     }

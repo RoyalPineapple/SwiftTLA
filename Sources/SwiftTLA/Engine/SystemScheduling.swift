@@ -1054,6 +1054,10 @@ struct SystemScheduling {
         public func describeFieldsForReport(_ snapshot: Snapshot) -> [(name: SwiftTLA.TLAValue.StringLiteralType, value: SwiftTLA.TLAValue.StringLiteralType)] {
             snapshot.state._nativeReportFieldList
         }
+        @_documentation(visibility: internal)
+        public func _recordedConfiguration() throws -> SwiftTLA.TLAStateProjection? {
+            return try configuration.formalParameters()
+        }
         public func hasSameConfiguration(as other: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
             configuration == other.configuration
         }
@@ -1488,6 +1492,61 @@ struct SystemScheduling {
                 Self._completedInitialStates(_selectedInitial: initial as State?, configuration: configuration) as [Snapshot], missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
             return Self(execution: execution, configuration: configuration)
         }
+        @_documentation(visibility: internal)
+        public static func _recordedInitial(_ _saved: SwiftTLA.TLAStateProjection, configuration: Configuration) throws -> Self? {
+            guard _saved.entries.count == 16 else {
+                return nil
+            }
+            guard let _decoded0 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
+                return nil
+            }
+            guard let _decoded1 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
+                return nil
+            }
+            guard let _decoded2 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
+                return nil
+            }
+            guard let _decoded3 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), as: [[SwiftTLA.TLAValue.IntegerLiteralType]].self) else {
+                return nil
+            }
+            guard let _decoded4 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), as: SwiftTLA.TLAValue.IntegerLiteralType.self) else {
+                return nil
+            }
+            guard let _decoded5 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), as: Set<SwiftTLA.TLAValue.IntegerLiteralType>.self) else {
+                return nil
+            }
+            guard let _decoded6 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
+                return nil
+            }
+            guard let _decoded7 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), as: Set<SwiftTLA.TLAValue.IntegerLiteralType>.self) else {
+                return nil
+            }
+            guard let _decoded8 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
+                return nil
+            }
+            guard let _decoded9 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), as: SwiftTLA.TLAValue.IntegerLiteralType.self) else {
+                return nil
+            }
+            guard let _decoded10 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), as: Outcome.self) else {
+                return nil
+            }
+            guard let _decoded11 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), as: SwiftTLA.TLAValue.BooleanLiteralType.self) else {
+                return nil
+            }
+            guard let _decoded12 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), as: SwiftTLA.TLAValue.IntegerLiteralType.self) else {
+                return nil
+            }
+            guard let _decoded13 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 13), as: SwiftTLA.TLAValue.BooleanLiteralType.self) else {
+                return nil
+            }
+            guard let _decoded14 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 14), as: [SwiftTLA.TLAValue.BooleanLiteralType].self) else {
+                return nil
+            }
+            guard let _decoded15 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 15), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
+                return nil
+            }
+            return try Self.makeMachine(State(length: _decoded0, sent: _decoded1, removed: _decoded2, queueIDs: _decoded3, lastRemoved: _decoded4, accepting: _decoded5, replies: _decoded6, ready: _decoded7, order: _decoded8, ran: _decoded9, outcome: _decoded10, ranAccepted: _decoded11, ranSent: _decoded12, ranAdmitted: _decoded13, progress: _decoded14, overtaken: _decoded15), configuration: configuration)
+        }
         private struct _StopSuccessorTraversal: Error {
             let cause: (any Error)?
             init(cause: (any Error)? = nil) {
@@ -1741,6 +1800,29 @@ struct SystemScheduling {
             } catch is _StopSuccessorTraversal {
             }
             return found
+        }
+        @_documentation(visibility: internal)
+        public func _recordedAction(_ call: SwiftTLA.FormalActionCall) throws -> Action? {
+            switch call.name {
+            case "input" where call.arguments.count == 3:
+                return .input(box: try call._recordedArgument(0), first: try call._recordedArgument(1), second: try call._recordedArgument(2))
+            case "accept" where call.arguments.count == 1:
+                return .accept(wire: try call._recordedArgument(0))
+            case "refuse" where call.arguments.count == 1:
+                return .refuse(wire: try call._recordedArgument(0))
+            case "routeReturn" where call.arguments.count == 4:
+                return .routeReturn(wire: try call._recordedArgument(0), retired: try call._recordedArgument(1), operationMatches: try call._recordedArgument(2), recipientMatches: try call._recordedArgument(3))
+            case "answer" where call.arguments.count == 2:
+                return .answer(step: try call._recordedArgument(0), sending: try call._recordedArgument(1))
+            case "enable" where call.arguments.count == 1:
+                return .enable(step: try call._recordedArgument(0))
+            case "disable" where call.arguments.count == 1:
+                return .disable(step: try call._recordedArgument(0))
+            case "pick" where call.arguments.count == 0:
+                return .pick
+            default:
+                return nil
+            }
         }
         public func formalCall(for action: Action) throws -> FormalActionCall {
                 try Self._formalCall(for: action)
@@ -2088,6 +2170,10 @@ struct SystemScheduling {
             let _loaded = _loadedModel()
             do {
                 func _visitAction(_ action: Action) throws {
+                    context?._checkingAction?(action)
+                    defer {
+                        context?._checkingAction?(nil)
+                    }
                     context?._prepareArrivalEvaluationAction()
                     var callbackFailed = false
                     func _alternativeFailed(_ reason: NativeMachineEvaluationError) throws {
@@ -3809,7 +3895,7 @@ struct SystemScheduling {
         #else
         let _build = "release"
         #endif
-        return ("e74bbb3402c7c650675f3f38090913ccffa07c620b13f531fc3739fd498effa8", _build, [])
+        return ("5a4b997f5e90f99ff4b0e28fdd6cab61dd52f19c4572b7696aa4d67d582a37a0", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

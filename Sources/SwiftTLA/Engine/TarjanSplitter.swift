@@ -591,6 +591,10 @@ struct TarjanSplitter {
         public func describeFieldsForReport(_ snapshot: Snapshot) -> [(name: SwiftTLA.TLAValue.StringLiteralType, value: SwiftTLA.TLAValue.StringLiteralType)] {
             snapshot.state._nativeReportFieldList
         }
+        @_documentation(visibility: internal)
+        public func _recordedConfiguration() throws -> SwiftTLA.TLAStateProjection? {
+            return try .init(validating: [])
+        }
         public func hasSameConfiguration(as other: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
             true
         }
@@ -1132,6 +1136,25 @@ struct TarjanSplitter {
             }
             return found
         }
+        @_documentation(visibility: internal)
+        public func _recordedAction(_ call: SwiftTLA.FormalActionCall) throws -> Action? {
+            switch call.name {
+            case "split" where call.arguments.count == 2:
+                return .split(graph: try call._recordedArgument(0), nodes: try call._recordedArgument(1))
+            case "takeRequest" where call.arguments.count == 0:
+                return .takeRequest
+            case "startWalk" where call.arguments.count == 0:
+                return .startWalk
+            case "walk" where call.arguments.count == 0:
+                return .walk
+            case "answer" where call.arguments.count == 0:
+                return .answer
+            case "Terminating" where call.arguments.count == 0:
+                return .Terminating
+            default:
+                return nil
+            }
+        }
         public func formalCall(for action: Action) throws -> FormalActionCall {
                 try Self._formalCall(for: action)
         }
@@ -1325,6 +1348,10 @@ struct TarjanSplitter {
             let _loaded = _loadedModel()
             do {
                 func _visitAction(_ action: Action) throws {
+                    context?._checkingAction?(action)
+                    defer {
+                        context?._checkingAction?(nil)
+                    }
                     context?._prepareArrivalEvaluationAction()
                     var callbackFailed = false
                     func _alternativeFailed(_ reason: NativeMachineEvaluationError) throws {
@@ -2411,7 +2438,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("885add35c79388f064421163a1f05145fbd25556b863d58d2c2d1f0cd3bd7ab8", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("479c99c6c1a0ef94e4fb30136f6aa67c98bf5ee204fb71b4ab14727b7822f1a4", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

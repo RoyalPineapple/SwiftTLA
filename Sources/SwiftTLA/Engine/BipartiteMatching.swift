@@ -659,6 +659,10 @@ struct BipartiteMatching {
         public func describeFieldsForReport(_ snapshot: Snapshot) -> [(name: SwiftTLA.TLAValue.StringLiteralType, value: SwiftTLA.TLAValue.StringLiteralType)] {
             snapshot.state._nativeReportFieldList
         }
+        @_documentation(visibility: internal)
+        public func _recordedConfiguration() throws -> SwiftTLA.TLAStateProjection? {
+            return try configuration.formalParameters()
+        }
         public func hasSameConfiguration(as other: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
             configuration == other.configuration
         }
@@ -1216,6 +1220,23 @@ struct BipartiteMatching {
             }
             return found
         }
+        @_documentation(visibility: internal)
+        public func _recordedAction(_ call: SwiftTLA.FormalActionCall) throws -> Action? {
+            switch call.name {
+            case "nextLeft" where call.arguments.count == 0:
+                return .nextLeft
+            case "scan" where call.arguments.count == 0:
+                return .scan
+            case "foundPath" where call.arguments.count == 0:
+                return .foundPath
+            case "augment" where call.arguments.count == 0:
+                return .augment
+            case "Terminating" where call.arguments.count == 0:
+                return .Terminating
+            default:
+                return nil
+            }
+        }
         public func formalCall(for action: Action) throws -> FormalActionCall {
                 try Self._formalCall(for: action)
         }
@@ -1383,6 +1404,10 @@ struct BipartiteMatching {
             let _loaded = _loadedModel()
             do {
                 func _visitAction(_ action: Action) throws {
+                    context?._checkingAction?(action)
+                    defer {
+                        context?._checkingAction?(nil)
+                    }
                     context?._prepareArrivalEvaluationAction()
                     var callbackFailed = false
                     func _alternativeFailed(_ reason: NativeMachineEvaluationError) throws {
@@ -2448,7 +2473,7 @@ struct BipartiteMatching {
         #else
         let _build = "release"
         #endif
-        return ("39fad702cf87bd5bf3e64b3a8357f4c347775a07e3d8cd7b57d1dfca1f8d98cb", _build, [])
+        return ("80e7cdd04d2fe7d222dff4b6f74222420de69ffe1d2a59956867a422f9a52285", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

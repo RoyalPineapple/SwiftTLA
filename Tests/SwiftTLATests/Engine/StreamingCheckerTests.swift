@@ -121,7 +121,9 @@ struct StreamingCheckerTests {
         _ = try checker.send(.start)
         try admitStart(&checker)
         _ = try checker.send(.initialsDone)
-        let questions = try checker.send(.expanded(stoppedWithMoves: false, stoppedWithout: false))
+        let request = try checker.send(.expanded(stoppedWithMoves: false, stoppedWithout: false))
+        try #require(request == [.topology])
+        let questions = try checker.send(.sealed(graph: StateGraph(count: 1, offsets: [0, 0], targets: [], initial: [1]), projected: []))
         #expect(questions.last == .temporalClaim(number: ClaimID(number: 1)))
         let asking = try checker._liveState
         #expect(asking.temporalOrder && asking.pendingClaim == 1)
@@ -148,17 +150,20 @@ struct StreamingCheckerTests {
             _ = try checker.send(.initialsDone)
             _ = try checker.send(.arrive(changed: .init(members: []), containsGoal: .init(members: []), permitted: true))
             let edge = try checker.send(.identity(seen: 1, moved: false))
-            #expect(edge == [.retained])
+            #expect(edge == [.retained(state: .init(number: 1))])
             let done = try checker.send(.expanded(stoppedWithMoves: false, stoppedWithout: false))
             if graph {
-                guard case .findings = done.first else { Issue.record("Expected findings"); return }
+                try #require(done == [.topology])
+                let report = try checker.send(.sealed(graph: StateGraph(count: 1, offsets: [0, 1], targets: [1], initial: [1]), projected: []))
+                guard case .findings = report.first else { Issue.record("Expected findings"); return }
                 #expect(try checker._liveState.graph.targets == [1])
             } else {
                 #expect(done == [.finished(outcome: .exhausted)])
                 let model = try checker._liveState
-                #expect(model.explore.targets.isEmpty)
-                #expect(model.explore.initial.isEmpty)
-                #expect(model.explore.offsets == [0])
+                #expect(model.explore.streamsWithoutEdges)
+                #expect(model.explore.roots == 0 && model.explore.occurrences == 0 && model.explore.redirects == 0)
+                #expect(model.graph == StateGraph(count: 0, offsets: [0], targets: [], initial: []))
+                #expect(model.projected.isEmpty)
             }
         }
     }

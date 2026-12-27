@@ -833,6 +833,10 @@ package struct ShortestTraceSearch {
         public func describeFieldsForReport(_ snapshot: Snapshot) -> [(name: SwiftTLA.TLAValue.StringLiteralType, value: SwiftTLA.TLAValue.StringLiteralType)] {
             snapshot.state._nativeReportFieldList
         }
+        @_documentation(visibility: internal)
+        public func _recordedConfiguration() throws -> SwiftTLA.TLAStateProjection? {
+            return try configuration.formalParameters()
+        }
         public func hasSameConfiguration(as other: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
             configuration == other.configuration
         }
@@ -1408,6 +1412,25 @@ package struct ShortestTraceSearch {
             }
             return found
         }
+        @_documentation(visibility: internal)
+        public func _recordedAction(_ call: SwiftTLA.FormalActionCall) throws -> Action? {
+            switch call.name {
+            case "admit" where call.arguments.count == 0:
+                return .admit
+            case "take" where call.arguments.count == 0:
+                return .take
+            case "scan" where call.arguments.count == 0:
+                return .scan
+            case "startTrace" where call.arguments.count == 0:
+                return .startTrace
+            case "extendTrace" where call.arguments.count == 0:
+                return .extendTrace
+            case "Terminating" where call.arguments.count == 0:
+                return .Terminating
+            default:
+                return nil
+            }
+        }
         public func formalCall(for action: Action) throws -> FormalActionCall {
                 try Self._formalCall(for: action)
         }
@@ -1587,6 +1610,10 @@ package struct ShortestTraceSearch {
             let _loaded = _loadedModel()
             do {
                 func _visitAction(_ action: Action) throws {
+                    context?._checkingAction?(action)
+                    defer {
+                        context?._checkingAction?(nil)
+                    }
                     context?._prepareArrivalEvaluationAction()
                     var callbackFailed = false
                     func _alternativeFailed(_ reason: NativeMachineEvaluationError) throws {
@@ -2906,7 +2933,7 @@ package struct ShortestTraceSearch {
         #else
         let _build = "release"
         #endif
-        return ("a871da01160a7e31020fefd841dbf4e0aa802831db17c2058bbeb7f1aefdda30", _build, [])
+        return ("6d2c0a46a7a6b2f967103a3a54a5f8f790991807eb8829e8f0cc66665f0742a3", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

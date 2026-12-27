@@ -22,7 +22,9 @@ struct Checker {
         case finished(outcome: ExplorationOutcome)
         case checkConstraint, lookUpIdentity, probeTemporal, reachability, invariants, temporal
         case admitted(state: StateID)
-        case retained, skipped
+        case retained(state: StateID), skipped
+        /// Send the sealed graph once, before any tracing or temporal judgment.
+        case topology
         /// The arrival is finding `number`, the first to break some invariant.
         case found(number: Int)
         /// What exploring found, then the trace of each finding not at an initial arrival, ending at the state the
@@ -77,11 +79,8 @@ struct Checker {
 
     /// The claim awaiting replay of its counterexample. No new claim may begin until replay completes.
     private(set) var temporalBroken = 0
-    /// After exploring: the graph, what was found, whether every state was explored, the findings still to trace
-    /// (a finding's number, or minus a stop's state), and the lead's trace once known.
+    /// Only the sealed topology enters the search models. A graph with no roots is never requested.
     private(set) var graph = StateGraph(count: 0, offsets: [0], targets: [], initial: [])
-    private(set) var findings = Findings(sources: [], firstBreaks: [], stop: 0, lead: 0, leadStop: 0)
-    private(set) var searchedAll = false
     private(set) var tracing: [Int] = []
     private(set) var leadTrace = Trace(path: [], loop: [], edges: [])
     /// The temporal claims' answers for the verdict: the first broken one's behavior, and whether any was left
@@ -249,15 +248,10 @@ struct Checker {
             if !acceptsFinite.isEmpty { pendingBoundary = true }
             outputs.temporal()
         case .admitted(let state): outputs.admitted(state: state)
-        case .retained:
-            if retainGraph && explore.arrival.redirected && explore.phase == .expanding {
-                projected.append(explore.targets.count)
-            }
-            outputs.retained()
+        case .retained(let state): outputs.retained(state: state)
         case .skipped: outputs.skipped()
         case .found(let number): outputs.found(number: number)
-        case .explored(let graph, let findings): traceAll(graph, findings, searchedAll: true)
-        case .stateLimit(let graph, let findings): traceAll(graph, findings, searchedAll: false)
+        case .explored, .stateLimit: outputs.topology()
         case .noInitialStates: askAboutExcludedStarts(after: 0)
         }
     }
@@ -276,12 +270,33 @@ struct Checker {
         }
     }
 
-    /// Starts tracing what exploring found: each finding not at an initial arrival, then the stops reported.
-    private mutating func traceAll(_ explored: StateGraph, _ found: Findings, searchedAll all: Bool) {
-        graph = explored
-        findings = found
-        searchedAll = all
-        leadTrace = Trace(path: [], loop: [], edges: [])
+    /// A partial handoff can explain a finding but cannot decide a fair claim.
+    var searchedAll: Bool { graph.count > 0 && explore.exploration.outcome == .exhausted }
+
+    /// Rows beyond the last expanded source must be empty. Roots are admitted consecutively.
+    /// The owner also checks each physical occurrence against its own committed evidence.
+    @Action mutating func sealed(
+        @In([StateGraph(count: 1, offsets: [0, 0], targets: [], initial: [1]),
+             StateGraph(count: 1, offsets: [0, 1], targets: [1], initial: [1]),
+             StateGraph(count: 2, offsets: [0, 1, 1], targets: [2], initial: [1])]) graph: StateGraph,
+        @In(Set<[Int]>([[], [1]])) projected: [Int]
+    ) throws {
+        try #when(retainGraph && self.graph.count == 0
+                  && (explore.exploration.outcome == .exhausted || explore.exploration.outcome == .stateLimit))
+        try #when(graph.count > 0 && graph.count == explore.exploration.discovered
+                  && graph.initial.count == explore.roots && graph.targets.count == explore.occurrences
+                  && projected.count == explore.redirects)
+        try #when(EngineGraphs.isGraph(NumberedGraph(count: graph.count, offsets: graph.offsets, targets: graph.targets)))
+        try #when(!graph.initial.isEmpty && graph.initial.count <= graph.count
+                  && (0..<graph.initial.count).allSatisfy { index in graph.initial[index] == index + 1 })
+        try #when(graph.offsets[explore.exploration.head] == graph.targets.count)
+        try #when((0..<projected.count).allSatisfy { index in
+            projected[index] > 0 && projected[index] <= graph.targets.count
+                && (index == 0 || projected[index - 1] < projected[index])
+        })
+        self.graph = graph
+        self.projected = projected
+        let found = explore.findings
         tracing = (1..<found.sources.count + 1).filter { number in found.sources[number - 1] != 0 }
             + (found.stop == 0 ? [] : [-found.stop])
             + (found.leadStop == 0 || found.leadStop == found.stop ? [] : [-found.leadStop])
@@ -299,7 +314,7 @@ struct Checker {
             conclude()
         } else {
             let states = 1..<graph.count + 1
-            let target = tracing[0] > 0 ? findings.sources[tracing[0] - 1] : -tracing[0]
+            let target = tracing[0] > 0 ? explore.sources[tracing[0] - 1] : -tracing[0]
             paths.find(graph: graph, from: StateSet(members: states.map { graph.initial.contains($0) }),
                        to: StateSet(members: states.map { $0 == target }),
                        within: StateSet(members: states.map { _ in true }),
@@ -314,7 +329,7 @@ struct Checker {
         } else {
             outputs.stopped(at: StateID(number: -tracing[0]), trace: trace)
         }
-        if tracing[0] == findings.lead || -tracing[0] == findings.leadStop {
+        if tracing[0] == explore.lead || -tracing[0] == explore.leadStop {
             leadTrace = trace
         }
         tracing = Array(tracing.dropFirst())
@@ -325,7 +340,7 @@ struct Checker {
     /// temporal claim's behavior; undecided when the search stopped at the budget or a temporal claim stayed open;
     /// else held.
     private mutating func conclude() {
-        outputs.verdict(verdict: findings.lead > 0 || findings.leadStop > 0 ? .broken(trace: leadTrace)
+        outputs.verdict(verdict: explore.lead > 0 || explore.leadStop > 0 ? .broken(trace: leadTrace)
                             : (!searchedAll ? .undecided(reason: .stateLimit)
                                 : (temporalBrokeAny ? .broken(trace: temporalTrace)
                                     : (temporalOpen ? .undecided(reason: .temporalClaimsUnchecked)

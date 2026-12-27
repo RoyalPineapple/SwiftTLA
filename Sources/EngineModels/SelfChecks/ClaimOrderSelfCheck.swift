@@ -14,6 +14,11 @@ struct ClaimOrderSelfCheck {
     private(set) var turn = 0
     private(set) var publications = 0
     private(set) var unexpected = false
+    private(set) var slots: [Int] = []
+
+    var offered: StateGraph {
+        StateGraph(count: 1, offsets: [0, slots.count], targets: slots, initial: [1])
+    }
 
     init(parallelMoves: Bool, withholdFirst: Bool) {
         self.parallelMoves = parallelMoves
@@ -29,7 +34,7 @@ struct ClaimOrderSelfCheck {
 
     /// The caller follows a fixed script independent of which claim the checker requests.
     @Fair @Action mutating func advance() throws {
-        try #when(turn < (parallelMoves ? 16 : 10) && !(withholdFirst && turn == (parallelMoves ? 13 : 8)))
+        try #when(turn < (parallelMoves ? 17 : 11) && !(withholdFirst && turn == (parallelMoves ? 14 : 9)))
         if turn == 0 {
             try checker.start()
         } else if turn == 1 {
@@ -51,10 +56,12 @@ struct ClaimOrderSelfCheck {
         } else if turn == (parallelMoves ? 11 : 7) {
             try checker.expanded(stoppedWithMoves: false, stoppedWithout: false)
         } else if turn == (parallelMoves ? 12 : 8) {
+            try checker.sealed(graph: offered, projected: [])
+        } else if turn == (parallelMoves ? 13 : 9) {
             try checker.judged(status: .violated, trace: firstWitness)
         } else if !parallelMoves {
             try checker.judged(status: .satisfied, trace: emptyTrace)
-        } else if turn == 14 {
+        } else if turn == 15 {
             try checker.judged(status: .violated, trace: secondWitness)
         } else {
             try checker.stepped(taken: true)
@@ -71,30 +78,34 @@ struct ClaimOrderSelfCheck {
         case .reachability: record(publications == 2)
         case .invariants: record(publications == 3)
         case .lookUpIdentity: record(publications == 4 || (parallelMoves && (publications == 7 || publications == 9)))
-        case .retained: record(parallelMoves && (publications == 8 || publications == 10))
+        case .retained(let state):
+            record(parallelMoves && state.number == 1 && (publications == 8 || publications == 10))
+            slots.append(state.number)
         case .admitted(let state): record(publications == 5 && state.number == 1)
         case .expand(let state): record(publications == 6 && state.number == 1)
+        case .topology:
+            record(publications == (parallelMoves ? 11 : 7) && slots == (parallelMoves ? [1, 1] : []))
         case .findings(let found):
-            record(publications == (parallelMoves ? 11 : 7) && found.sources.isEmpty && found.firstBreaks == [0]
+            record(publications == (parallelMoves ? 12 : 8) && found.sources.isEmpty && found.firstBreaks == [0]
                    && found.stop == 0 && found.lead == 0 && found.leadStop == 0)
         case .fairness(let graph):
             record(graph.count == 1 && graph.initial == [1]
-                   && ((parallelMoves && publications == 12 && graph.offsets == [0, 2] && graph.targets == [1, 1])
-                       || (!parallelMoves && publications == 8 && graph.offsets == [0, 0] && graph.targets.isEmpty)))
+                   && ((parallelMoves && publications == 13 && graph.offsets == [0, 2] && graph.targets == [1, 1])
+                       || (!parallelMoves && publications == 9 && graph.offsets == [0, 0] && graph.targets.isEmpty)))
         case .temporalClaim(let number):
-            record((publications == (parallelMoves ? 13 : 9) && number.number == 1)
-                   || (publications == (parallelMoves ? 16 : 11) && number.number == 2))
+            record((publications == (parallelMoves ? 14 : 10) && number.number == 1)
+                   || (publications == (parallelMoves ? 17 : 12) && number.number == 2))
         case .confirm(let from, let to, let edge):
             record(parallelMoves && from.number == 1 && to.number == 1
-                   && ((publications == 14 && edge == 1) || (publications == 17 && edge == 2)))
+                   && ((publications == 15 && edge == 1) || (publications == 18 && edge == 2)))
         case .temporalVerdict(let claim, let status, let trace):
-            record((publications == (parallelMoves ? 15 : 10) && claim.number == 1 && status == .violated && trace == firstWitness)
-                   || (!parallelMoves && publications == 12 && claim.number == 2 && status == .satisfied && trace == emptyTrace)
-                   || (parallelMoves && publications == 18 && claim.number == 2 && status == .violated && trace == secondWitness))
+            record((publications == (parallelMoves ? 16 : 11) && claim.number == 1 && status == .violated && trace == firstWitness)
+                   || (!parallelMoves && publications == 13 && claim.number == 2 && status == .satisfied && trace == emptyTrace)
+                   || (parallelMoves && publications == 19 && claim.number == 2 && status == .violated && trace == secondWitness))
         case .verdict(let verdict, let goals):
             switch verdict {
             case .broken(let trace):
-                record(publications == (parallelMoves ? 19 : 13) && trace == firstWitness
+                record(publications == (parallelMoves ? 20 : 14) && trace == firstWitness
                        && goals.searchedAll && goals.reached.members == [false])
             case .holds, .undecided: unexpected = true
             }
@@ -109,22 +120,28 @@ struct ClaimOrderSelfCheck {
         publications += 1
     }
 
+    @Invariant var singlePublication: Bool {
+        turn < (parallelMoves ? 12 : 8)
+            || (turn == (parallelMoves ? 12 : 8) ? checker.graph.count == 0 && !checker.searchedAll
+                : checker.graph == offered && checker.searchedAll)
+    }
+
     @Invariant var ordered: Bool {
-        checker.pendingClaim == (turn == (parallelMoves ? 12 : 8) ? 1 : (turn == (parallelMoves ? 14 : 9) ? 2 : 0))
-            && checker.temporalBroken == (parallelMoves && turn == 13 ? 1 : (parallelMoves && turn == 15 ? 2 : 0))
+        checker.pendingClaim == (turn == (parallelMoves ? 13 : 9) ? 1 : (turn == (parallelMoves ? 15 : 10) ? 2 : 0))
+            && checker.temporalBroken == (parallelMoves && turn == 14 ? 1 : (parallelMoves && turn == 16 ? 2 : 0))
     }
 
     @Invariant var publishedInOrder: Bool {
-        // Expansion adds two questions. Each confirmed verdict brings the next question or the final report.
-        !unexpected && publications == turn + (turn >= (parallelMoves ? 12 : 8) ? 2 : 0)
-            + (turn >= (parallelMoves ? 14 : 9) ? 1 : 0) + (turn == (parallelMoves ? 16 : 10) ? 1 : 0)
+        // Sealing adds two extra outputs. Each confirmed verdict brings the next question or the final report.
+        !unexpected && publications == turn + (turn >= (parallelMoves ? 13 : 9) ? 2 : 0)
+            + (turn >= (parallelMoves ? 15 : 10) ? 1 : 0) + (turn == (parallelMoves ? 17 : 11) ? 1 : 0)
     }
 
     @Invariant var keepsFirstWitness: Bool {
-        checker.temporalBrokeAny == (turn >= (parallelMoves ? 14 : 9))
-            && checker.temporalTrace == (turn >= (parallelMoves ? 14 : 9) ? firstWitness : emptyTrace)
+        checker.temporalBrokeAny == (turn >= (parallelMoves ? 15 : 10))
+            && checker.temporalTrace == (turn >= (parallelMoves ? 15 : 10) ? firstWitness : emptyTrace)
             && !checker.temporalOpen && !checker.temporalVacuous
     }
 
-    @Temporal var finished: TemporalProperty { .eventually(turn == (parallelMoves ? 16 : 10)) }
+    @Temporal var finished: TemporalProperty { .eventually(turn == (parallelMoves ? 17 : 11)) }
 }

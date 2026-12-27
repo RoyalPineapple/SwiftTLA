@@ -4,6 +4,23 @@ import Testing
 struct PublicDispatchAgreementTests {
     private typealias Choice = DispatchChoiceMatrix
 
+    @Test("A recorded action consumes its exact typed argument list, including arity zero")
+    func recordedArity() throws {
+        let start = try Choice.Machine.makeMachine(.init(mode: 3))
+        for action in [Choice.Action.choose, .chooseExplicitly(branch: 1)] {
+            let call = try start.formalCall(for: action)
+            let selected = try start._recordedAction(call)
+            #expect(selected == action)
+            let extra = FormalActionCall(name: call.name, arguments: call.arguments + [.int(2)])
+            #expect(try start._recordedAction(extra) == nil)
+        }
+        let call = try start.formalCall(for: .chooseExplicitly(branch: 1))
+        #expect(try start._recordedAction(.init(name: call.name)) == nil)
+        #expect(throws: ExplorationError.configurationMismatch) {
+            try start._recordedAction(.init(name: call.name, arguments: [.bool(true)]))
+        }
+    }
+
     @Test("An authored payload resolves one choice without changing what the unrestricted action can yield",
           arguments: [0, 1, 2, 3])
     func explicitSelection(mode: Int) throws {

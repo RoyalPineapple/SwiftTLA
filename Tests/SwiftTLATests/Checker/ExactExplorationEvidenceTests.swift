@@ -72,7 +72,7 @@ struct ExactExplorationEvidenceTests {
             stopOnViolation: false, stopOnReachability: false, fairness: [], retaining: true, observe: { _ in })
         let rows = try #require(retained.graph)
         func project() throws -> ReachabilityGraph<Machine> {
-            try rows.project(machine: first, checking: checks, behavior: .initialAndNext,
+            try rows.project(machine: first, starts: starts, checking: checks, behavior: .initialAndNext,
                              fairness: [], summary: retained.summary)
         }
         let before = try project()

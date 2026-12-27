@@ -799,6 +799,10 @@ package struct ValueNumbering {
         public func describeFieldsForReport(_ snapshot: Snapshot) -> [(name: SwiftTLA.TLAValue.StringLiteralType, value: SwiftTLA.TLAValue.StringLiteralType)] {
             snapshot.state._nativeReportFieldList
         }
+        @_documentation(visibility: internal)
+        public func _recordedConfiguration() throws -> SwiftTLA.TLAStateProjection? {
+            return try configuration.formalParameters()
+        }
         public func hasSameConfiguration(as other: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
             configuration == other.configuration
         }
@@ -1393,6 +1397,27 @@ package struct ValueNumbering {
             }
             return found
         }
+        @_documentation(visibility: internal)
+        public func _recordedAction(_ call: SwiftTLA.FormalActionCall) throws -> Action? {
+            switch call.name {
+            case "nextRoot" where call.arguments.count == 0:
+                return .nextRoot
+            case "startWalk" where call.arguments.count == 0:
+                return .startWalk
+            case "descend" where call.arguments.count == 0:
+                return .descend
+            case "leave" where call.arguments.count == 0:
+                return .leave
+            case "number" where call.arguments.count == 0:
+                return .numberNode
+            case "price" where call.arguments.count == 0:
+                return .price
+            case "Terminating" where call.arguments.count == 0:
+                return .Terminating
+            default:
+                return nil
+            }
+        }
         public func formalCall(for action: Action) throws -> FormalActionCall {
                 try Self._formalCall(for: action)
         }
@@ -1584,6 +1609,10 @@ package struct ValueNumbering {
             let _loaded = _loadedModel()
             do {
                 func _visitAction(_ action: Action) throws {
+                    context?._checkingAction?(action)
+                    defer {
+                        context?._checkingAction?(nil)
+                    }
                     context?._prepareArrivalEvaluationAction()
                     var callbackFailed = false
                     func _alternativeFailed(_ reason: NativeMachineEvaluationError) throws {
@@ -2877,7 +2906,7 @@ package struct ValueNumbering {
         #else
         let _build = "release"
         #endif
-        return ("655212b42b0c5518db7d6006f586fe9f95664ae72129d7e03645565b499b8bb6", _build, [])
+        return ("292bcad8e2bbd3c9fbf1d92ed0fcce0d3fa52a575bd2f5666a35b297abd40812", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

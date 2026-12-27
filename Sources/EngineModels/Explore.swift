@@ -5,8 +5,8 @@ import SwiftTLAMacros
 ///
 /// Out loud: ask for the initial states and review each one as it arrives. Then take the states in the order they
 /// were found. For each one, ask for its successors and review each of them. A new state is admitted and waits its
-/// turn. A graph check keeps the moves for replay and temporal judgment. A streaming check keeps only the frontier
-/// counts and findings and can end at the first violation or goal. A full check goes on so that every claim is
+/// turn. The caller records the retained moves once in expansion order.
+/// A streaming check can end at the first violation or goal. A full check goes on so that every claim is
 /// decided: the first arrival to break each invariant, and the first state the model stops in. It ends when every
 /// admitted state has been expanded, or at the full budget.
 ///
@@ -30,12 +30,11 @@ struct Explore {
         case checkConstraint, lookUpIdentity, probeTemporal, reachability, invariants, temporal
         /// What happened to the arrival. A new state takes the next number.
         case admitted(state: StateID)
-        case retained, skipped
+        case retained(state: StateID), skipped
         /// The arrival is finding `number`: it is the first to break some invariant.
         case found(number: Int)
-        /// The end of exploring, with the graph and what was found: after every state, or at the budget.
-        case explored(graph: StateGraph, findings: Findings)
-        case stateLimit(graph: StateGraph, findings: Findings)
+        /// The owner may now seal the rows, even when the budget left a partial search.
+        case explored, stateLimit
         case noInitialStates
     }
 
@@ -62,10 +61,10 @@ struct Explore {
     private(set) var phase: Phase = .idle
     /// The budget is full and the arrival that found it so is not yet reported.
     private(set) var limited = false
-    /// The graph so far: the initial states, and for each expanded state the end of its moves in `targets`.
-    private(set) var initial: [Int] = []
-    private(set) var offsets: [Int] = [0]
-    private(set) var targets: [Int] = []
+    /// The receipt checks the sizes of the published topology. Only the caller assigns physical slots.
+    private(set) var roots = 0
+    private(set) var occurrences = 0
+    private(set) var redirects = 0
     /// The goals some arrival has met so far. A goal past the end of `reached` has not been met.
     private(set) var reached = GoalSet(members: [])
     /// For each watched field, the level where it first held the freeze's goal, or zero. A field past the end has none.
@@ -223,7 +222,7 @@ struct Explore {
     }
 
     private mutating func reportBudget() {
-        if retainGraph { outputs.stateLimit(graph: graph, findings: findings) } else { finish() }
+        if retainGraph { outputs.stateLimit() } else { finish() }
     }
 
     private mutating func finish() {
@@ -271,11 +270,13 @@ struct Explore {
     /// The finding that first broke invariant `claim` (from zero), or zero.
     func firstBreak(_ claim: Int) -> Int { claim < firstBreaks.count ? firstBreaks[claim] : 0 }
 
+    var lead: Int { stopLeads || shorterStop != 0 ? 0 : (sources.isEmpty ? 0 : 1) }
+    var leadStop: Int { stopLeads ? stop : shorterStop }
+
     /// What was found so far.
     var findings: Findings {
         Findings(sources: sources, firstBreaks: (0..<invariants).map { claim in firstBreak(claim) }, stop: stop,
-                 lead: stopLeads || shorterStop != 0 ? 0 : (sources.isEmpty ? 0 : 1),
-                 leadStop: stopLeads ? stop : shorterStop)
+                 lead: lead, leadStop: leadStop)
     }
 
     /// Every initial state has arrived.
@@ -315,16 +316,8 @@ struct Explore {
             finish()
         } else {
             exploration.finishSource()
-            if retainGraph { offsets.append(targets.count) }
             expandNext()
         }
-    }
-
-    /// The graph so far. States not yet expanded have no moves.
-    var graph: StateGraph {
-        StateGraph(count: exploration.discovered,
-                   offsets: offsets + Array(repeating: targets.count, count: exploration.discovered + 1 - offsets.count),
-                   targets: targets, initial: initial)
     }
 
     private mutating func expandNext() {
@@ -351,7 +344,7 @@ struct Explore {
             if exploration.failureRecorded { exploration.exhaustAfterFailure() } else { exploration.exhaust() }
             phase = .done
             if retainGraph && !exploration.failureRecorded {
-                outputs.explored(graph: graph, findings: findings)
+                outputs.explored()
             } else {
                 finish()
             }
@@ -373,8 +366,11 @@ struct Explore {
         case .temporal: outputs.temporal()
         case .skip: outputs.skipped()
         case .retain(let state):
-            if retainGraph && !initialArrival { targets.append(state) }
-            outputs.retained()
+            if retainGraph && !initialArrival {
+                occurrences += 1
+                if arrival.redirected { redirects += 1 }
+            }
+            outputs.retained(state: StateID(number: state))
         case .admit:
             if exploration.discovered >= budget && !initialArrival && exploration.head <= window {
                 // Inside the first finding's level: the arrival is not kept, and the level goes on.
@@ -391,7 +387,7 @@ struct Explore {
                 if initialArrival { exploration.admitInitial() } else { exploration.discoverSuccessor() }
                 let admitted = exploration.discovered
                 if retainGraph {
-                    if initialArrival { initial.append(admitted) } else { targets.append(admitted) }
+                    if initialArrival { roots += 1 } else { occurrences += 1 }
                 }
                 outputs.admitted(state: StateID(number: admitted))
             }
@@ -402,7 +398,7 @@ struct Explore {
     }
 
     @Invariant var streamsWithoutEdges: Bool {
-        retainGraph || (targets.isEmpty && initial.isEmpty && offsets.count == 1)
+        retainGraph || (roots == 0 && occurrences == 0 && redirects == 0)
     }
 
     /// Exploring is over exactly when the exploration has an outcome.
