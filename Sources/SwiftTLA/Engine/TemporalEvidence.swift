@@ -1533,6 +1533,10 @@ package struct TemporalEvidence {
         }
     }
 
+    public static var _fixedTurns: [_Turn]? {
+        Machine._heldTurns
+    }
+
     public func _turns<_E: Error>(_ _visit: (_Turn) throws(_E) -> Void) throws(_E) {
         for _turn in Machine._heldTurns {
             try _visit(_turn)
@@ -1704,7 +1708,7 @@ package struct TemporalEvidence {
         #else
         let _build = "release"
         #endif
-        return ("8cd08102a0b2e152e02177e0e224b88e3970b983739e4e829693a6dc4399b25a", _build, [])
+        return ("9100554bc5043ca6937995edb69f676627846f1bd13e53086d55b5bd833f707c", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

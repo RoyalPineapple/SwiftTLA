@@ -8,6 +8,8 @@ struct NestedOwnedKeyTests {
     func nestedMemberTellsStatesApart() throws {
         let room = LampRoom()
         let flipped = { var room = room; _ = room._apply(.flip); return room }()
+        #expect(room._sameTurnState(as: LampRoom()))
+        #expect(!room._sameTurnState(as: flipped))
         #expect(room._linkedKey != flipped._linkedKey)
         let composition = try #require(LinkedComposition(composing: room, inputs: [.flip]))
         let explored = try composition.explore()

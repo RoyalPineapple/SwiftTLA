@@ -1582,6 +1582,10 @@ package struct OutcomeDispatch {
         }
     }
 
+    public static var _fixedTurns: [_Turn]? {
+        Machine._heldTurns
+    }
+
     public func _turns<_E: Error>(_ _visit: (_Turn) throws(_E) -> Void) throws(_E) {
         for _turn in Machine._heldTurns {
             try _visit(_turn)
@@ -1741,7 +1745,7 @@ package struct OutcomeDispatch {
         #else
         let _build = "release"
         #endif
-        return ("704e2f09ae8f4d1f713723153417e7571aec87e68d85645405280ed9acb10bcb", _build, [])
+        return ("e977237166dea0a02d1467b8d94a00f23524cbfcab8f5d97dcb6725e3757e912", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

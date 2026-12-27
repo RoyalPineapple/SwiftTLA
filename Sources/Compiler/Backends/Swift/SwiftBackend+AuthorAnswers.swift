@@ -30,7 +30,7 @@ extension SwiftBackend {
 
     /// What a holder of only `@Owned` members answers the checker about the author's model: its own claims, then each
     /// owned member's, named `member.claim` and read through the member's stored value (`_ownedMemberClaims`), and
-    /// whether its own processes and every member's have finished. Its key stays the holding's (`_OwnedHolding.key`).
+    /// whether its own processes and every member's have finished.
     package static func ownedHolderAnswers(
         of host: StructDeclSyntax, own: StructDeclSyntax?, members: [(handle: String, typeName: String)]
     ) -> [String] {

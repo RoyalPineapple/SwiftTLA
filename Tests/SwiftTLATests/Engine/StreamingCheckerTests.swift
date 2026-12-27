@@ -48,7 +48,7 @@ struct StreamingCheckerTests {
             budget: 3, goals: 1, invariants: 1, usesView: false, frozenFields: 0, shorterStops: false,
             stopOnViolation: true, stopOnReachability: false, retainGraph: false, temporalClaims: 0)
         var machine = try Checker.Machine.makeMachine(configuration: configuration)
-        var held = try CheckerRun(configuration: configuration)
+        var held = CheckerRun(configuration: configuration)
         func compare(_ input: Checker.Machine.Action, _ reply: Checker.Action) throws {
             let expected = try machine.sendTakingOnlyOutcome(input)
             let actual = try held.send(reply)

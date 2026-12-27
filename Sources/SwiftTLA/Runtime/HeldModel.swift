@@ -23,7 +23,7 @@ public func _runOnModel<Machine: LiveMachine, Author>(
     // alone and a step changes them where they are, with no copy. So every way out stores the struct back. A run that
     // took no step stores it with `unmoved`, which keeps what the machine's last step said, so the machine is as it was.
     func kept(_ model: Author) throws -> Machine { try unmoved?(model) ?? store(model) }
-    guard Author.self is any _LinkedModel.Type else {
+    guard let type = Author.self as? any _LinkedModel.Type, type._holdsTurnState else {
         machine = try kept(loaded)
         return false
     }
@@ -33,7 +33,7 @@ public func _runOnModel<Machine: LiveMachine, Author>(
             machine = try kept(model as! Author)
             return false
         }
-        var run = _ModelRun<Model, Machine>(model: model)
+        var run = _ModelRun(model: model)
         // A run of the app answers a service call only from its gateway: without one it stops before any step, rather
         // than wait for a reply that cannot come.
         if Machine.self is any ServiceMachine.Type, ServiceCalls.current == nil, ChoicePicker.current != nil {
@@ -53,7 +53,7 @@ public func _runOnModel<Machine: LiveMachine, Author>(
 }
 
 /// One run on a model's struct (`_runOnModel`).
-struct _ModelRun<Model: _LinkedModel, Machine: LiveMachine> {
+struct _ModelRun<Model: _LinkedModel> {
     var model: Model
     /// Whether the run has left `machine` at a state of its own; until then whoever ran it stores the struct there.
     var stored = false
@@ -63,31 +63,28 @@ struct _ModelRun<Model: _LinkedModel, Machine: LiveMachine> {
     /// Whether no turn of the model can move now: each is tried on a copy. A turn that writes a collection answers that
     /// it ran without comparing (`memberInPlaceTurn`), so a turn that ran is a move only when it read a reply, said
     /// something or the stored state differs.
-    func isQuiet(_ turns: [Model._Turn], store: (Model) throws -> Machine) throws -> Bool {
+    func isQuiet(_ turns: [Model._Turn]) -> Bool {
         // A turn tried on a copy reads a reply under no turn's number, so taking another turn never uses it up.
         let services = ServiceCalls.current
         services?.reading(0)
-        var here: Machine.Snapshot?
         for turn in turns {
             let read = services?.answersRead
             var copy = model
             guard copy._take(turn) else { continue }
             if !copy._said.isEmpty || services?.answersRead != read { return false }
-            let now = try here ?? store(model).snapshot
-            here = now
-            if try store(copy).snapshot != now { return false }
+            if !model._sameTurnState(as: copy) { return false }
         }
         return true
     }
 
-    mutating func run(_ machine: inout Machine, input: Model._Input?, everyStep: Bool, guarded: Bool, committed: inout Int,
-                      store: (Model) throws -> Machine, unmoved: (Model) throws -> Machine,
-                      deliver: ([Machine.Output], Machine) throws -> Void) throws -> Bool {
+    mutating func run<Machine: LiveMachine>(_ machine: inout Machine, input: Model._Input?, everyStep: Bool, guarded: Bool, committed: inout Int,
+                                            store: (Model) throws -> Machine, unmoved: (Model) throws -> Machine,
+                                            deliver: ([Machine.Output], Machine) throws -> Void) throws -> Bool {
         // The machine after a step holds what that step said, as the check's state after it does, so it is made before
         // the outputs leave the struct. A step that said nothing is delivered only when the caller watches every step.
         // The machine left at the end is the state after the last step, with what that step said, as the check's is.
         var last: Machine?
-        return try drive(input: input, guarded: guarded, committed: &committed, store: store, publish: { model in
+        return try drive(input: input, guarded: guarded, committed: &committed, publish: { model in
             let said = !model._said.isEmpty
             let after = said || everyStep ? try store(model) : nil
             last = said ? after : nil
@@ -104,8 +101,8 @@ struct _ModelRun<Model: _LinkedModel, Machine: LiveMachine> {
     }
 
     /// The caller consumes each step's outputs before the next turn and keeps the final state in its own form.
-    /// Quietness always compares machine snapshots, even for a caller that keeps the struct between inputs.
-    mutating func drive(input: Model._Input?, guarded: Bool, committed: inout Int, store: (Model) throws -> Machine,
+    /// Only the quietness probe compares states, and only after a silent turn could have moved.
+    mutating func drive(input: Model._Input?, guarded: Bool, committed: inout Int,
                         publish step: (inout Model) throws -> Void, settle: (Model, Bool) throws -> Void,
                         retry: (Model._Input, inout Int) throws -> Bool) throws -> Bool {
         var turns = model._turnList
@@ -151,7 +148,7 @@ struct _ModelRun<Model: _LinkedModel, Machine: LiveMachine> {
             running: while true {
                 // At the budget the run stops before taking another step, so the steps it took stand and no more.
                 if !SystemScheduling.continuesRun(taken: taken, guarded: guarded) {
-                    if try isQuiet(turns, store: store) { return }
+                    if isQuiet(turns) { return }
                     try settled()
                     throw MachineRunError.stillRunning(steps: taken)
                 }
@@ -179,7 +176,7 @@ struct _ModelRun<Model: _LinkedModel, Machine: LiveMachine> {
             // Only an input that the busy rule alone holds back waits for them: one the model refuses for its own reason
             // is refused with the machine as it was, and the turns stay pending (tried on a copy, which a refusal leaves
             // unwritten anyway).
-            if try !isQuiet(turns.filter(Model._holdsActions), store: store) {
+            if !isQuiet(turns.filter(Model._holdsActions)) {
                 var trial = model
                 guard trial._apply(input) else {
                     try settled()

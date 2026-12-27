@@ -2679,6 +2679,10 @@ package struct ShortestTraceSearch {
         }
     }
 
+    public static var _fixedTurns: [_Turn]? {
+        Machine._heldTurns
+    }
+
     public func _turns<_E: Error>(_ _visit: (_Turn) throws(_E) -> Void) throws(_E) {
         for _turn in Machine._heldTurns {
             try _visit(_turn)
@@ -2886,7 +2890,7 @@ package struct ShortestTraceSearch {
         #else
         let _build = "release"
         #endif
-        return ("10548a470e34bae19e56fa3650bc923491a0b7e7912b481728a0ba61d158a696", _build, [])
+        return ("207a7c1271b9666ffa0515f2ac1a3b55e9082534951c695779100db40914dc8d", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

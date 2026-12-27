@@ -2253,6 +2253,10 @@ struct BipartiteMatching {
         }
     }
 
+    public static var _fixedTurns: [_Turn]? {
+        Machine._heldTurns
+    }
+
     public func _turns<_E: Error>(_ _visit: (_Turn) throws(_E) -> Void) throws(_E) {
         for _turn in Machine._heldTurns {
             try _visit(_turn)
@@ -2430,7 +2434,7 @@ struct BipartiteMatching {
         #else
         let _build = "release"
         #endif
-        return ("4269731f0334c9b6d165af2d5416b77e980e8227df730509643bc127ec597a13", _build, [])
+        return ("f7fca3a359519287333ce3d68215f083b55e990ca4e74b1dd3bafddd63bca500", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

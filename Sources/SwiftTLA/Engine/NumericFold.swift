@@ -1642,6 +1642,10 @@ package struct NumericFold {
         }
     }
 
+    public static var _fixedTurns: [_Turn]? {
+        Machine._heldTurns
+    }
+
     public func _turns<_E: Error>(_ _visit: (_Turn) throws(_E) -> Void) throws(_E) {
         for _turn in Machine._heldTurns {
             try _visit(_turn)
@@ -1800,7 +1804,7 @@ package struct NumericFold {
         #else
         let _build = "release"
         #endif
-        return ("e5d7ecf4fc664201befd3f0782e2acc57f4e92fa8c09d605435611856533b829", _build, [])
+        return ("eda03b98f2ad7025aa9fd5b21f542ec3ffcaaee557a2cb5a611a78deee6556e2", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

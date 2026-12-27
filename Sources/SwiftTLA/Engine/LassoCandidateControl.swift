@@ -2088,6 +2088,10 @@ package struct LassoCandidateControl {
         }
     }
 
+    public static var _fixedTurns: [_Turn]? {
+        Machine._heldTurns
+    }
+
     public func _turns<_E: Error>(_ _visit: (_Turn) throws(_E) -> Void) throws(_E) {
         for _turn in Machine._heldTurns {
             try _visit(_turn)
@@ -2306,7 +2310,7 @@ package struct LassoCandidateControl {
         #else
         let _build = "release"
         #endif
-        return ("fc539fe99a054e9def3a3ae273929356a034edfd3d9011c828a86beb0dff065d", _build, [])
+        return ("dee1c8d3291859e3f54e765a65a56b59a5c74e536e78b133d1aa69d74be0cda9", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

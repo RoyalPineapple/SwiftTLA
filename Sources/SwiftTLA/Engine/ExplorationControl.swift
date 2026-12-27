@@ -2809,6 +2809,10 @@ struct ExplorationControl {
         }
     }
 
+    public static var _fixedTurns: [_Turn]? {
+        Machine._heldTurns
+    }
+
     public func _turns<_E: Error>(_ _visit: (_Turn) throws(_E) -> Void) throws(_E) {
         for _turn in Machine._heldTurns {
             try _visit(_turn)
@@ -3071,7 +3075,7 @@ struct ExplorationControl {
         #else
         let _build = "release"
         #endif
-        return ("e8ba0381b53b08f40b4753ddc0140ca965092de03cf42f30ebd58ced1911c303", _build, [])
+        return ("8e750fd514b587a69866a1307e83a45507ab7d6830555fc95d5cb8db35b4d167", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

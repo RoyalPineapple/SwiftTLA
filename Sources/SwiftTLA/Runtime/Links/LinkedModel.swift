@@ -27,6 +27,9 @@ public protocol _LinkedModel: Sendable {
     /// The value's turns now, in reading order. They can differ from state to state (a holder of copies has the turns
     /// of the copies it holds), so whoever runs the model asks again after each step.
     func _turns<E: Error>(_ visit: (_Turn) throws(E) -> Void) throws(E)
+    /// False when a descendant needs an extra program counter or a procedure
+    /// frame that only its machine carries. Decide this before accepting an input.
+    static var _holdsTurnState: Bool { get }
     /// Whether the model's turns and deliveries are kept oldest first (`@Fair(.strong)`), not round robin. That keeps
     /// strong fairness only for a step whose enabledness is the actor's own. A step that waits for room in another
     /// model's mailbox can lose that room to another sender each time it frees, so across actors it is only weakly
@@ -50,12 +53,16 @@ public protocol _LinkedModel: Sendable {
     mutating func _take(_ turn: _Turn) -> Bool
     /// Takes `input` in place. False: `#when` refused it before any write, and nothing was written.
     mutating func _apply(_ input: _Input) -> Bool
+    /// Whether a silent turn left every stored field, including nested members, unchanged.
+    func _sameTurnState(as other: Self) -> Bool
     /// Whether the model takes no action while `turn` can run, as a holder of owned members does for its members'
     /// turns: they run to idle between its actions, as the export's quiet rule says. Its own process's turns hold
     /// nothing back, and neither does a turn of a model without owned members. Whoever runs the model keeps to it, so
     /// `_apply` does not look: the composer explores no action while such a turn can run, and an actor runs such a
-    /// turn before it delivers anything.
+    /// turn before it delivers a request.
     static func _holdsActions(_ turn: _Turn) -> Bool
+    /// Only an incoming action can be held by a busy owned member. Replies and outputs can still arrive.
+    static func _isRequest(_ input: _Input) -> Bool
     /// Takes `input` in place as a request a caller awaits: the answer, or nil when `#when` refused it before any
     /// write, and nothing was written. The answer goes back to the caller through the model's outbox, which counts it
     /// as one more message on port 0.
@@ -63,8 +70,13 @@ public protocol _LinkedModel: Sendable {
 }
 
 extension _LinkedModel {
+    @inlinable public static var _holdsTurnState: Bool { true }
+
     /// A model takes its actions between any of its turns unless it says otherwise.
     @inlinable public static func _holdsActions(_ turn: _Turn) -> Bool { false }
+
+    /// Models without linked members have no returning messages.
+    @inlinable public static func _isRequest(_ input: _Input) -> Bool { true }
 
     // swiftlint:disable unavailable_function
     /// A model whose actions return nothing is never awaited: the gate refuses `await` on such an action.
@@ -82,6 +94,16 @@ extension _LinkedModel {
         _turns { turns.append($0) }
         return turns
     }
+}
+
+extension _LinkedModel {
+    /// A model without a field walk cannot establish that an enabled turn stutters.
+    public func _sameTurnState(as _: Self) -> Bool { false }
+}
+
+extension _LinkedModel where Self: CheckableModel, Machine: _HeldFields, Machine.HeldModel == Self {
+    /// A generated leaf's state is exactly the fields its machine visits.
+    public func _sameTurnState(as other: Self) -> Bool { _HeldKey<Machine>(self) == _HeldKey<Machine>(other) }
 }
 
 /// For each link of a model, the most messages one step puts there. The macro writes one `static let` per step

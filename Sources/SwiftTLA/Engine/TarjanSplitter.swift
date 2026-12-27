@@ -2215,6 +2215,10 @@ struct TarjanSplitter {
         }
     }
 
+    public static var _fixedTurns: [_Turn]? {
+        Machine._heldTurns
+    }
+
     public func _turns<_E: Error>(_ _visit: (_Turn) throws(_E) -> Void) throws(_E) {
         for _turn in Machine._heldTurns {
             try _visit(_turn)
@@ -2377,7 +2381,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("25452b94b350c592f97680dd1426423dd1c8142e3b59b2d7785e299cc8434427", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("fac15dc594d58ebfb924c3f52c711d052215230ab36eb939b38aa19dbe3585f4", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

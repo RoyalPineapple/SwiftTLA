@@ -2222,6 +2222,10 @@ struct PathSearch {
         }
     }
 
+    public static var _fixedTurns: [_Turn]? {
+        Machine._heldTurns
+    }
+
     public func _turns<_E: Error>(_ _visit: (_Turn) throws(_E) -> Void) throws(_E) {
         for _turn in Machine._heldTurns {
             try _visit(_turn)
@@ -2375,7 +2379,7 @@ struct PathSearch {
         #else
         let _build = "release"
         #endif
-        return ("3b325934d34e09f6c4175874599a3b72cd7f56f9d1c2e13d05d6672e4c5d9d0b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("a634df32f47d864ccdd6c78e8daa50630635cedc0eb3c135b1f751d1ef6c7f9c", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

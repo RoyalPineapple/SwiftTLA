@@ -2139,6 +2139,10 @@ package struct DependencyOrder {
         }
     }
 
+    public static var _fixedTurns: [_Turn]? {
+        Machine._heldTurns
+    }
+
     public func _turns<_E: Error>(_ _visit: (_Turn) throws(_E) -> Void) throws(_E) {
         for _turn in Machine._heldTurns {
             try _visit(_turn)
@@ -2315,7 +2319,7 @@ package struct DependencyOrder {
         #else
         let _build = "release"
         #endif
-        return ("02d12d86f04e6bd11573aa402d04e4f889479762c04f611e92de0373afaf54e4", _build, [])
+        return ("9072e65377073397f8930077fbe43701d46d14d21d0c842ffd513b6b8931a6d9", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

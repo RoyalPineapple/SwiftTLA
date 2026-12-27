@@ -1290,6 +1290,10 @@ package struct ExactExplorationVerdict {
         }
     }
 
+    public static var _fixedTurns: [_Turn]? {
+        Machine._heldTurns
+    }
+
     public func _turns<_E: Error>(_ _visit: (_Turn) throws(_E) -> Void) throws(_E) {
         for _turn in Machine._heldTurns {
             try _visit(_turn)
@@ -1455,7 +1459,7 @@ package struct ExactExplorationVerdict {
         #else
         let _build = "release"
         #endif
-        return ("3fb2bf75c47e6a6d0097facccf2f735f14ba8a11eb4f104ff6a15aaefafcd66a", _build, [])
+        return ("5682544573412e504dcc14e77aa26d072dbf6976c69ce5ba7af9497dfdb7fd6b", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

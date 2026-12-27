@@ -29,6 +29,33 @@ struct QuietMemberTests {
         #expect(throws: GeneratedMachineError.self) { try machine.send(.take) }
     }
 
+    @Test func quietnessChecksTheShelfWithoutStoringTrialMachines() throws {
+        let start = try StartupStore.Machine.makeMachine()
+        var machine = start
+        var committed = 0
+        var stores = 0
+        let accepted = try _runOnModel(
+            &machine, input: .unlock, committed: &committed, loaded: StartupStore(),
+            store: { model in
+                stores += 1
+                return try start._systemStored(model)
+            }, deliver: { _, _ in })
+        #expect(accepted)
+        #expect(stores == 1)
+        let settled = try machine._systemModelForStep()
+        #expect(settled.open && settled.shelf.stock == 1)
+    }
+
+    @Test func silentAndPendingOutputsDistinguishOtherwiseEqualHolders() {
+        let silent = NestedMiddle()
+        var pending = silent
+        pending._said = [.heard]
+        #expect(!silent._sameTurnState(as: pending))
+        #expect(pending._sameTurnState(as: pending))
+        pending._said.removeAll()
+        #expect(silent._sameTurnState(as: pending))
+    }
+
     @Test func inPlaceRunEnds() {
         var model = SlowHost()
         var steps = 0

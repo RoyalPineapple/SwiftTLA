@@ -2247,6 +2247,10 @@ package struct VisibleSymbols {
         }
     }
 
+    public static var _fixedTurns: [_Turn]? {
+        Machine._heldTurns
+    }
+
     public func _turns<_E: Error>(_ _visit: (_Turn) throws(_E) -> Void) throws(_E) {
         for _turn in Machine._heldTurns {
             try _visit(_turn)
@@ -2427,7 +2431,7 @@ package struct VisibleSymbols {
         #else
         let _build = "release"
         #endif
-        return ("02883389b7be2db0cdb1cbd915aa222ed1cbf08d759bad3426b1a1c020093608", _build, [])
+        return ("4d651382205d55239ceeee396d9df0c35bc146f3a20aa40737c5e918720b551f", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

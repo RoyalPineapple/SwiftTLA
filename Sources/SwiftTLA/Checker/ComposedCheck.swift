@@ -77,7 +77,7 @@ private extension TemporalAnalysis where State == Int, Action == Int? {
 /// The outer edge of the composed `Checker`: it runs the model through its side, keeps the states and the seen table,
 /// and answers the Checker's questions. It decides nothing.
 package struct ComposedCheck<Side: ComposedSide> {
-    typealias Output = Checker.Machine.Output
+    typealias Output = Checker.Output
     package private(set) var side: Side
     package var stored: [Side.State] = []
     package private(set) var keys: [Side.Key: Int] = [:]
@@ -130,7 +130,7 @@ package struct ComposedCheck<Side: ComposedSide> {
         let invariantOrder = side.invariants
         let goalOrder = side.goals
         var lastArrival: Side.State?
-        var engine = try CheckerRun(configuration: .init(
+        var engine = CheckerRun(configuration: .init(
             budget: budget, goals: goalOrder.count, invariants: invariantOrder.count,
             usesView: side.usesView, frozenFields: 0, shorterStops: false,
             stopOnViolation: false, stopOnReachability: false, retainGraph: true, temporalClaims: temporalOrder.count))

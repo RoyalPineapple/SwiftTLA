@@ -1358,6 +1358,10 @@ struct Replay {
         }
     }
 
+    public static var _fixedTurns: [_Turn]? {
+        Machine._heldTurns
+    }
+
     public func _turns<_E: Error>(_ _visit: (_Turn) throws(_E) -> Void) throws(_E) {
         for _turn in Machine._heldTurns {
             try _visit(_turn)
@@ -1502,7 +1506,7 @@ struct Replay {
         #else
         let _build = "release"
         #endif
-        return ("8b09b12130324eebbd06f0ce05830b997b25e2f4c4734306f4986487f033ef67", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("d0185b047f47999bc4a2da6dcdceb07291a126e3f25af9ca1ea92bf3e42a133d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -14,20 +14,20 @@ struct OneModelProtocolTests {
         .init(T_O1_PNN._SwiftTLASystem.self, "T_O1_PNN", { T_O1_PNN() }), .init(WO_O1_NNN._SwiftTLASystem.self, "WO_O1_NNN", { WO_O1_NNN() }),
         .init(WO_O1_NON._SwiftTLASystem.self, "WO_O1_NON", { WO_O1_NON() }), .init(WO_O1_PNN._SwiftTLASystem.self, "WO_O1_PNN", { WO_O1_PNN() }),
         // Holders of a dictionary of copies of a model without members, and models owning such a holder.
-        .init(T_OC_NNN._SwiftTLASystem.self, "T_OC_NNN", { T_OC_NNN() }, copies: ["ms": 2], inPlace: true),
-        .init(T_OC_PNN._SwiftTLASystem.self, "T_OC_PNN", { T_OC_PNN() }, copies: ["ms": 2], inPlace: true),
-        .init(WO_OC_NNN._SwiftTLASystem.self, "WO_OC_NNN", { WO_OC_NNN() }, copies: ["p.ms": 2], inPlace: true),
-        .init(WO_OC_PNN._SwiftTLASystem.self, "WO_OC_PNN", { WO_OC_PNN() }, copies: ["p.ms": 2], inPlace: true),
+        .init(T_OC_NNN._SwiftTLASystem.self, "T_OC_NNN", { T_OC_NNN() }, copies: ["ms": 2]),
+        .init(T_OC_PNN._SwiftTLASystem.self, "T_OC_PNN", { T_OC_PNN() }, copies: ["ms": 2]),
+        .init(WO_OC_NNN._SwiftTLASystem.self, "WO_OC_NNN", { WO_OC_NNN() }, copies: ["p.ms": 2]),
+        .init(WO_OC_PNN._SwiftTLASystem.self, "WO_OC_PNN", { WO_OC_PNN() }, copies: ["p.ms": 2]),
         // A holder of such copies held on a link: each step waits for room for what it says to its holder.
-        .init(WL_OC_NNN._SwiftTLASystem.self, "WL_OC_NNN", { WL_OC_NNN() }, copies: ["p.ms": 2], inPlace: true),
-        .init(WL_OC_PNN._SwiftTLASystem.self, "WL_OC_PNN", { WL_OC_PNN() }, copies: ["p.ms": 2], inPlace: true),
+        .init(WL_OC_NNN._SwiftTLASystem.self, "WL_OC_NNN", { WL_OC_NNN() }, copies: ["p.ms": 2]),
+        .init(WL_OC_PNN._SwiftTLASystem.self, "WL_OC_PNN", { WL_OC_PNN() }, copies: ["p.ms": 2]),
         // Copies that hold an owned member of their own, compared with TLC's graph of their export.
-        .init(T_OC_NON._SwiftTLASystem.self, "T_OC_NON", { T_OC_NON() }, copies: ["ms": 2], inPlace: true),
-        .init(T_OC_PON._SwiftTLASystem.self, "T_OC_PON", { T_OC_PON() }, copies: ["ms": 2], inPlace: true),
-        .init(WO_OC_NON._SwiftTLASystem.self, "WO_OC_NON", { WO_OC_NON() }, copies: ["p.ms": 2], inPlace: true),
-        .init(WO_OC_PON._SwiftTLASystem.self, "WO_OC_PON", { WO_OC_PON() }, copies: ["p.ms": 2], inPlace: true),
-        .init(WL_OC_NON._SwiftTLASystem.self, "WL_OC_NON", { WL_OC_NON() }, copies: ["p.ms": 2], inPlace: true),
-        .init(WL_OC_PON._SwiftTLASystem.self, "WL_OC_PON", { WL_OC_PON() }, copies: ["p.ms": 2], inPlace: true),
+        .init(T_OC_NON._SwiftTLASystem.self, "T_OC_NON", { T_OC_NON() }, copies: ["ms": 2]),
+        .init(T_OC_PON._SwiftTLASystem.self, "T_OC_PON", { T_OC_PON() }, copies: ["ms": 2]),
+        .init(WO_OC_NON._SwiftTLASystem.self, "WO_OC_NON", { WO_OC_NON() }, copies: ["p.ms": 2]),
+        .init(WO_OC_PON._SwiftTLASystem.self, "WO_OC_PON", { WO_OC_PON() }, copies: ["p.ms": 2]),
+        .init(WL_OC_NON._SwiftTLASystem.self, "WL_OC_NON", { WL_OC_NON() }, copies: ["p.ms": 2]),
+        .init(WL_OC_PON._SwiftTLASystem.self, "WL_OC_PON", { WL_OC_PON() }, copies: ["p.ms": 2]),
         // Holders of one linked member. Not yet: a member that holds an owned member and a given link (NOS, POS,
         // POA), or that awaits its given link's answer (PNA, PLA).
         .init(T_L1_NNN._SwiftTLASystem.self, "T_L1_NNN"),
@@ -88,8 +88,7 @@ struct OneModelProtocolTests {
 
     @Test("The composer over the generated conformance gives TLC's graph", arguments: shapes)
     func composedGraphIsTLCs(_ shape: OwnedShape) throws {
-        let (found, fallbacks) = try _OwnedHoldingFallbacks.count { try shape.graph() }
-        if shape.inPlace { #expect(fallbacks == 0, "\(shape.name) took \(fallbacks) steps on the system machine") }
+        let found = try shape.graph()
         let expected = try #require(try ShapeFiles.golden(shape.name).map(ShapeGraph.init(held:)))
         #expect(found.isIsomorphic(to: expected), """
             \(shape.name): Swift \(found.states.count) states, \(found.edgeCount) edges; \
@@ -100,17 +99,14 @@ struct OneModelProtocolTests {
 
 struct OwnedShape: Sendable, CustomTestStringConvertible {
     let name: String
-    /// Whether every step runs in place, with none on the system machine (`_OwnedHolding.step`).
-    let inPlace: Bool
     let graph: @Sendable () throws -> ShapeGraph
     var testDescription: String { name }
 
     init<Spec: SystemSpecification>(_: Spec.Type, _ name: String, _ start: (@Sendable () -> Spec.Model)? = nil,
-                                    copies: [String: Int] = [:], inPlace: Bool = false)
+                                    copies: [String: Int] = [:])
     where Spec.Model: _LinkedComposable, Spec.Model._Action == SystemMachine<Spec>.Action,
           Spec.Configuration == EmptyModelConfiguration {
         self.name = name
-        self.inPlace = inPlace
         graph = { try ComposedShape<Spec>.graph(start?(), copies: copies) }
     }
 }

@@ -1,24 +1,25 @@
 /// One run of the authored Checker. Keep its struct between replies so its graph and work tables stay in place.
-/// The initial machine supplies the wiring for quietness comparisons. Every reply settles before the next one.
+/// Every reply settles before the next one.
 struct CheckerRun {
-    private let start: Checker.Machine
-    private var held: _ModelRun<Replies, Checker.Machine>
+    private var held: _ModelRun<Replies>
 
-    init(configuration: Checker.Configuration) throws {
-        let start = try Checker.Machine.makeMachine(configuration: configuration)
-        self.start = start
-        held = _ModelRun(model: Replies(checker: try start._systemModelForStep()))
+    init(configuration: Checker.Configuration) {
+        held = _ModelRun(model: Replies(checker: Checker(
+            budget: configuration.budget, goals: configuration.goals, invariants: configuration.invariants,
+            usesView: configuration.usesView, frozenFields: configuration.frozenFields,
+            shorterStops: configuration.shorterStops, stopOnViolation: configuration.stopOnViolation,
+            stopOnReachability: configuration.stopOnReachability, retainGraph: configuration.retainGraph,
+            temporalClaims: configuration.temporalClaims)))
     }
 
     /// Use the same deterministic run as sendTakingOnlyOutcome. The runtime schedules all owned turns and
     /// delivers the top model's outputs in order. Only the struct is needed between inputs.
-    mutating func send(_ reply: Checker.Action) throws -> [Checker.Machine.Output] {
-        let shape = start
+    mutating func send(_ reply: Checker.Action) throws -> [Checker.Output] {
         var committed = 0
-        var outputs: [Checker.Machine.Output] = []
+        var outputs: [Checker.Output] = []
         let accepted = try ChoicePicker.$current.withValue(nil) {
             try held.drive(input: reply, guarded: false, committed: &committed,
-                           store: { try shape._systemStored($0.checker) }, publish: { model in
+                           publish: { model in
                 outputs += model._said
                 model._said.removeAll(keepingCapacity: true)
             }, settle: { _, _ in }, retry: { _, _ in false })
@@ -35,8 +36,8 @@ struct CheckerRun {
     /// Event consumers have already emitted the individual claim failures at this arrival.
     /// The remaining output tells the visitor where to resume. A nonterminal evaluation failure
     /// resumes the current row directly without asking a question.
-    mutating func question(after answer: Checker.Action) throws -> Checker.Machine.Output? {
-        var question: Checker.Machine.Output?
+    mutating func question(after answer: Checker.Action) throws -> Checker.Output? {
+        var question: Checker.Output?
         for output in try send(answer) {
             if case .found = output { continue }
             guard question == nil else { throw ComposedRefusal(action: "multiple validation questions") }
@@ -45,7 +46,7 @@ struct CheckerRun {
         return question
     }
 
-    mutating func ask(_ answer: Checker.Action) throws -> Checker.Machine.Output {
+    mutating func ask(_ answer: Checker.Action) throws -> Checker.Output {
         guard let request = try question(after: answer) else {
             throw ComposedRefusal(action: "missing validation question")
         }
@@ -87,12 +88,13 @@ struct CheckerRun {
                 guard Checker.OwnMachine._admits(reply, on: checker) else { return false }
             }
             return _stepInPlace {
-                try _pickInPlace { try Checker._SwiftTLASystem.perform(reply, on: &checker) }
+                try _pickInPlace { try Checker._perform(reply, on: &checker) }
                 return true
             } == true
         }
 
         // All turns and outputs belong to the generated holder. Replies never reserve a mailbox.
+        func _sameTurnState(as other: Self) -> Bool { checker._sameTurnState(as: other.checker) }
         static var _strong: Bool { Checker._strong }
         static func _holdsActions(_ turn: _Turn) -> Bool { Checker._holdsActions(turn) }
         static func _sends(_ turn: _Turn) -> LinkSlots { Checker._sends(turn) }

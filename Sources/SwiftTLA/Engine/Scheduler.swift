@@ -1459,6 +1459,10 @@ struct Scheduler {
         }
     }
 
+    public static var _fixedTurns: [_Turn]? {
+        Machine._heldTurns
+    }
+
     public func _turns<_E: Error>(_ _visit: (_Turn) throws(_E) -> Void) throws(_E) {
         for _turn in Machine._heldTurns {
             try _visit(_turn)
@@ -1655,7 +1659,7 @@ struct Scheduler {
         #else
         let _build = "release"
         #endif
-        return ("26faacde0aa488f8eb84b46550d1ff03e48297a9157c41454679da0ef0224d5d", _build, [])
+        return ("7dbc51658d3d7e91ac5e994457bd83f670091ef7ad70f7ed69514b4ad4d4b256", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

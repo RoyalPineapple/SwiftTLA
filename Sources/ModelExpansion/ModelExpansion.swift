@@ -857,6 +857,7 @@ extension ModelExpansion {
             "public typealias _Said = \(says ? "_Outputs.Output" : "SwiftTLA._NoOutput")",
             "public static var _strong: SwiftTLA.TLAValue.BooleanLiteralType { false }",
             said,
+            "public static var _fixedTurns: [_Turn]? { Machine._heldTurns }",
             """
             public func _turns<_E: Error>(_ _visit: (_Turn) throws(_E) -> Void) throws(_E) {
                 for _turn in Machine._heldTurns { try _visit(_turn) }

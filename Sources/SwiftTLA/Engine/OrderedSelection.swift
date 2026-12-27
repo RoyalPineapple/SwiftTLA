@@ -1083,6 +1083,10 @@ package struct OrderedSelection {
         }
     }
 
+    public static var _fixedTurns: [_Turn]? {
+        Machine._heldTurns
+    }
+
     public func _turns<_E: Error>(_ _visit: (_Turn) throws(_E) -> Void) throws(_E) {
         for _turn in Machine._heldTurns {
             try _visit(_turn)
@@ -1214,7 +1218,7 @@ package struct OrderedSelection {
         #else
         let _build = "release"
         #endif
-        return ("e609ac0225295fbd72f97cd15069952d7f2437e37bc514d319ccde10754489bb", _build, [])
+        return ("3b2718015e5c2a950f1e06c7a620ee2e488f25b6eaf6a94bb33226cb18a60546", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

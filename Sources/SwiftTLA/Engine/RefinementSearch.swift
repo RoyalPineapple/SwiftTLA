@@ -2589,6 +2589,10 @@ package struct RefinementSearch {
         }
     }
 
+    public static var _fixedTurns: [_Turn]? {
+        Machine._heldTurns
+    }
+
     public func _turns<_E: Error>(_ _visit: (_Turn) throws(_E) -> Void) throws(_E) {
         for _turn in Machine._heldTurns {
             try _visit(_turn)
@@ -2820,7 +2824,7 @@ package struct RefinementSearch {
         #else
         let _build = "release"
         #endif
-        return ("b86539b270dd0a742d976b4e5aa1f74c3bcf809fafb1dec1df3632603c69592c", _build, [])
+        return ("9986ff95f2feff815d32d5f7db868438e5302ff38e4be7ef34da5e0a6d77ef9a", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

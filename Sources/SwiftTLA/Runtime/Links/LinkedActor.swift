@@ -366,11 +366,6 @@ public final actor LinkedActor<Model: _LinkedModel> {
     /// Runs step `step` (from 1) if it can run. True: it ran.
     @inlinable mutating func run<Observing: LinkObserving>(_ step: Int, _: Observing.Type) -> Bool {
         if step <= turns.count { return runTurn(turns[step - 1], index: step - 1, Observing.self) }
-        // A turn that holds back the model's actions runs first while it can, before any delivery: the run does less
-        // than the check allows.
-        for index in turns.indices where Model._holdsActions(turns[index]) {
-            if runTurn(turns[index], index: index, Observing.self) { return true }
-        }
         let delivery = step - 1 - turns.count
         if delivery < inboxes.count { return deliver(from: inboxes[delivery], Observing.self) }
         if delivery < inboxes.count + shared.count {
@@ -411,6 +406,12 @@ public final actor LinkedActor<Model: _LinkedModel> {
     ) -> Bool {
         // Only this actor takes the front message when it names this actor, so it stays put until this step takes it.
         guard let message = inbox.front() else { return false }
+        // A busy receiver can delay requests. Let the caller take its return at its scheduled slot.
+        if Model._isRequest(message) {
+            for index in turns.indices where Model._holdsActions(turns[index]) {
+                if runTurn(turns[index], index: index, Observing.self) { return true }
+            }
+        }
         let most = Model._sends(message)
         if most.sendsNothing && copies.isEmpty {
             if Observing.observed, let observer = system.observer {

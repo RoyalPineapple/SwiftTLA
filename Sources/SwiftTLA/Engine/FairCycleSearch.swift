@@ -2837,6 +2837,10 @@ package struct FairCycleSearch {
         }
     }
 
+    public static var _fixedTurns: [_Turn]? {
+        Machine._heldTurns
+    }
+
     public func _turns<_E: Error>(_ _visit: (_Turn) throws(_E) -> Void) throws(_E) {
         for _turn in Machine._heldTurns {
             try _visit(_turn)
@@ -3052,7 +3056,7 @@ package struct FairCycleSearch {
         #else
         let _build = "release"
         #endif
-        return ("6b9c08edc457e6c03dacc255899940020fe63dbb1ecf0521db8149ea9ab3ad88", _build, [])
+        return ("b26646ec3e5f965b0be82e41b967487e861086b6e5dfec8da8ccc8e14d49bf3f", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

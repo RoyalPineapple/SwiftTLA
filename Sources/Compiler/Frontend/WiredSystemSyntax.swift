@@ -133,7 +133,7 @@ package enum WiredSystemSyntax {
         package let claims: [Claim]
         package let own: Own?
         package var loadsWholeSystem: Bool { !configuration.isEmpty && own?.hasProcess != true }
-        /// Whether the model is one model of the one model protocol (`_LinkedModel`, through `_OwnedHolding`): it holds
+        /// Whether the model is one model of the one model protocol (`_LinkedModel`): it holds
         /// only `@Owned` members (single models or dictionaries of copies), needs no link, and sends on none; its settings stay
         /// in the struct. The member macro writes
         /// the protocol's members and the extension macro the conformance from this one answer.
