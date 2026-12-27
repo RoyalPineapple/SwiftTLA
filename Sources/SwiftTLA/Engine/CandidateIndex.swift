@@ -1508,7 +1508,8 @@ package struct CandidateIndex {
             Self(execution: Snapshot(state: State(phase: _model.phase, consumed: _model.consumed, kept: _model.kept, slots: _model.slots, position: _model.position, rebuilding: _model.rebuilding)), configuration: configuration)
         }
         @_documentation(visibility: internal)
-        public mutating func _liveRunOnModel(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+        public mutating func _liveRunOnModel(_ _action: Action?, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
+                                             everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                              guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                              committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                              deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1517,7 +1518,7 @@ package struct CandidateIndex {
             _released.kept = []
             _released.slots = []
             self = Self._heldMachine(_released)
-            return try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, guarded: _guarded,
+            return try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
                                          committed: &_committed, loaded: _loaded, store: {
                     Self._heldMachine($0)
                 },
@@ -1538,47 +1539,17 @@ package struct CandidateIndex {
             false
         }
         @_documentation(visibility: internal)
-        public static func _heldApply(_ _input: Action, on _model: inout CandidateIndex) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard _admits(_input, on: _model) else {
+        public static func _heldApply(_ _input: Action, on _model: inout CandidateIndex, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            guard _admitted || _admits(_input, on: _model) else {
                 return false
             }
-            let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
-                if case .begin = _input {
-                try SwiftTLA._authoredStep(_model.`begin`())
+            guard let _request = CandidateIndex._stepInput(_input) else {
+                return false
+            }
+            return SwiftTLA._stepInPlace {
+                _ = try _model.step(_request)
                 return true
-            }
-            if case .scan = _input {
-                try SwiftTLA._authoredStep(_model.`scan`())
-                return true
-            }
-            if case .probe = _input {
-                try SwiftTLA._authoredStep(_model.`probe`())
-                return true
-            }
-            if case .append = _input {
-                try SwiftTLA._authoredStep(_model.`append`())
-                return true
-            }
-            if case .rebuild = _input {
-                try SwiftTLA._authoredStep(_model.`rebuild`())
-                return true
-            }
-            if case .place = _input {
-                try SwiftTLA._authoredStep(_model.`place`())
-                return true
-            }
-            if case .Terminating = _input {
-                try SwiftTLA._authoredStep(_model.`Terminating`())
-                return true
-            }
-                return nil
-            }
-            if let _ran {
-                return _ran
-            }
-            return _heldStep(&_model) {
-                try $0._systemSteps(for: _input)
-            }
+            } == true
         }
         private static func _heldStep(
             _ _model: inout CandidateIndex,
@@ -1685,6 +1656,55 @@ package struct CandidateIndex {
                 return 6
             }
         }
+    }
+
+    public typealias StepInput = Machine.Action
+
+    fileprivate static func _stepInput(_ _action: Machine.Action) -> StepInput? {
+        _action
+    }
+
+    public enum StepReply: Sendable {
+        case begin
+        case scan
+        case probe
+        case append
+        case rebuild
+        case place
+        case Terminating
+    }
+
+    @discardableResult
+    public mutating func step(_ input: StepInput) throws(SwiftTLA.Refusal) -> StepReply {
+        try SwiftTLA._refusing {
+            switch input {
+            case .begin:
+                try SwiftTLA._authoredStep(self.`begin`())
+                return .begin
+            case .scan:
+                try SwiftTLA._authoredStep(self.`scan`())
+                return .scan
+            case .probe:
+                try SwiftTLA._authoredStep(self.`probe`())
+                return .probe
+            case .append:
+                try SwiftTLA._authoredStep(self.`append`())
+                return .append
+            case .rebuild:
+                try SwiftTLA._authoredStep(self.`rebuild`())
+                return .rebuild
+            case .place:
+                try SwiftTLA._authoredStep(self.`place`())
+                return .place
+            case .Terminating:
+                try SwiftTLA._authoredStep(self.`Terminating`())
+                return .Terminating
+            }
+        }
+    }
+
+    public static var _inputCanChoose: SwiftTLA.TLAValue.BooleanLiteralType {
+        false
     }
 
     public struct Invariant: Sendable {
@@ -1881,11 +1901,21 @@ package struct CandidateIndex {
     }
 
     public mutating func _apply(_ _input: _Input) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        Machine._heldApply(_input, on: &self)
+        _apply(_input, admitted: false)
+    }
+
+    public mutating func _apply(_ _input: _Input, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        Machine._heldApply(_input, on: &self, admitted: _admitted)
+    }
+
+    public static func _heldFields<_Visitor: SwiftTLA._HeldFieldVisitor>(
+        _ _left: Self, _ _right: Self, into _visitor: inout _Visitor
+    ) throws {
+        try Machine._heldFields(_left, _right, into: &_visitor)
     }
 
     public var _linkedKey: SwiftTLA._LinkedKey {
-        SwiftTLA._LinkedKey(SwiftTLA._HeldKey<Machine>(self))
+        SwiftTLA._LinkedKey(self.structuralIdentity)
     }
 
     public var _linkedFormal: SwiftTLA.TLAValue {
@@ -1988,7 +2018,7 @@ package struct CandidateIndex {
         #else
         let _build = "release"
         #endif
-        return ("ba7a89ed6b40969864c311197b9630ac244f80cb2453074894c72ba7555a1293", _build, [])
+        return ("cc7ce7d5dc1fa8344f438d186625f001986e52c7067ed15c3388bb16de988e13", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -2047,4 +2077,7 @@ extension CandidateIndex {
 }
 
 extension CandidateIndex: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
+}
+
+extension CandidateIndex: SwiftTLA.Model, SwiftTLA._HeldFields {
 }

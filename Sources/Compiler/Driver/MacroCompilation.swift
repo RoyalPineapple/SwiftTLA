@@ -35,6 +35,7 @@ package struct GeneratedSurface: Sendable {
     /// The resolved types of local declarations with a possible authored `==` or `hash(into:)` witness.
     package var customEqualityTypes: Set<CompiledValueType> = []
     package var isParameterlessRefinementTarget = false
+    package var emitsValueStep = false
     /// The source location of each choice arm, keyed by the arm's ordinal among the model's arms.
     package var branchLocations: [Int: String] = [:]
     /// The source location of each process assertion's call, its opening parenthesis, as the model's `assert` reports it.
@@ -53,6 +54,8 @@ package struct GeneratedSurface: Sendable {
     package var ownedMembers: [String] = []
     /// The steps blanked in the own view and whether the whole holder supplies a state key for stutter checks.
     package var memberSteps: Set<String> = []
+    /// Own actions whose bodies are absent from this view because they use owned members.
+    package var memberActions: Set<String> = []
     package var hasHolderKey = false
     /// The author's struct, when the model is one: what the generated machine needs to build it and call its methods.
     package var authoredStruct: AuthoredStruct?
@@ -94,6 +97,8 @@ package struct GeneratedSurface: Sendable {
         /// Actions that make a choice and otherwise run in place (`Gate.DeclarationResult.pickingSteps`): a running
         /// model takes one in place, trying the next value when a run is refused.
         package var pickingSteps: Set<String> = []
+        /// Includes actions that require an isolated candidate for each attempt.
+        package var choosingInputs: Set<String> = []
         /// Each parameter that takes what the model's holder sends, as "`action`'s `parameter`", in declaration order.
         /// The model has no check of its own, and its machine takes no such action from outside a holder.
         package var sentByHolder: [String] = []
@@ -623,11 +628,14 @@ package final class MacroCompilation: Sendable {
     }
 
     /// The same model as the own part of a model with members (`isOwnPart`).
-    package func ownPart(owning members: [String], memberSteps: [String], hasKey: Bool) throws -> MacroCompilation {
+    package func ownPart(owning members: [String], memberSteps: [String], memberActions: Set<String>,
+                         hasKey: Bool, valueStep: Bool) throws -> MacroCompilation {
         var surface = surface
         surface.isOwnPart = true
+        surface.emitsValueStep = valueStep
         surface.ownedMembers = members
         surface.memberSteps = Set(memberSteps)
+        surface.memberActions = memberActions
         surface.hasHolderKey = hasKey
         return try MacroCompilation(program: program, surface: surface)
     }
@@ -712,8 +720,14 @@ package enum SwiftBackend {
         }
         var members = try emitter.machineMembers()
         if compilation.isParameterlessRefinementTarget { members += try emitter.parameterlessRefinementTarget() }
-        var declarations: [DeclSyntax] = []
-        guard compilation.namespace else { return members + declarations }
+        guard compilation.namespace else { return members }
+        var declarations = compilation.surface.emitsValueStep ? try emitter.valueStepMembers() : []
+        // A holder calls its child's authored actions even when the child needs
+        // a machine to run its own process. Reuse the same facts as value dispatch.
+        if compilation.isSystemMember, !compilation.surface.isOwnPart {
+            let chooses = compilation.surface.authoredStruct?.choosingInputs.isEmpty != true
+            declarations.append("public static var _inputCanChoose: SwiftTLA.TLAValue.BooleanLiteralType { \(raw: String(chooses)) }")
+        }
         let machineConformance = compilation.api.actions.isEmpty
             ? "SwiftTLA.GeneratedModelMachine" : "SwiftTLA.PublicDispatchMachine"
         let owner = compilation.typeName
@@ -750,9 +764,7 @@ package enum SwiftBackend {
         if compilation.isSystemMember {
             conformance += compilation.program.layout.parameters.isEmpty
                 ? ", SwiftTLA.UnconfiguredSystemMemberMachine" : ", SwiftTLA.SystemMemberMachine"
-            if emitter.heldStored() != nil {
-                conformance += ", SwiftTLA._HeldMachine"
-            }
+            conformance += emitter.heldStored() == nil ? ", SwiftTLA._HeldFields" : ", SwiftTLA._HeldMachine"
         }
         let machine = try StructDeclSyntax("public struct \(raw: compilation.machineName): \(raw: conformance)") {
             for alias in aliases { alias }

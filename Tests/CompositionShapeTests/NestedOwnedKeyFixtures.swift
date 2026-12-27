@@ -10,6 +10,17 @@ struct ShelfLamp {
 }
 
 @TLAModel
+struct NumberedShelf {
+    let number: Int
+    @Owned private(set) var lamp: ShelfLamp
+
+    init(number: Int) {
+        self.number = number
+        lamp = ShelfLamp()
+    }
+}
+
+@TLAModel
 struct LampShelf {
     @Owned private(set) var lamp = ShelfLamp()
 

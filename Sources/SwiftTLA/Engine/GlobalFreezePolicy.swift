@@ -879,7 +879,8 @@ package struct GlobalFreezePolicy {
             Self(execution: Snapshot(state: State(admitted: _model.admitted, result: _model.result, finished: _model.finished)), configuration: configuration)
         }
         @_documentation(visibility: internal)
-        public mutating func _liveRunOnModel(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+        public mutating func _liveRunOnModel(_ _action: Action?, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
+                                             everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                              guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                              committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                              deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -887,7 +888,7 @@ package struct GlobalFreezePolicy {
             var _released = _loaded
             _released.result = []
             self = Self._heldMachine(_released)
-            return try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, guarded: _guarded,
+            return try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
                                          committed: &_committed, loaded: _loaded, store: {
                     Self._heldMachine($0)
                 },
@@ -908,7 +909,7 @@ package struct GlobalFreezePolicy {
             false
         }
         @_documentation(visibility: internal)
-        public static func _heldApply(_ _input: Action, on _model: inout GlobalFreezePolicy) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        public static func _heldApply(_ _input: Action, on _model: inout GlobalFreezePolicy, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
             return _heldStep(&_model) {
                 try $0._systemSteps(for: _input)
             }
@@ -963,6 +964,10 @@ package struct GlobalFreezePolicy {
         private static func _nativeFormalVisit4<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: [SwiftTLA.TLAValue.IntegerLiteralType], _ out: inout __SwiftTLAProjectionSink) throws {
             try out.sequence(value, GlobalFreezePolicy.Machine._nativeFormalVisit3)
         }
+    }
+
+    public static var _inputCanChoose: SwiftTLA.TLAValue.BooleanLiteralType {
+        true
     }
 
     public struct MachineInvariant: Sendable {
@@ -1029,7 +1034,7 @@ package struct GlobalFreezePolicy {
         #else
         let _build = "release"
         #endif
-        return ("cad5bd6aef863426314f00cf1a5186b154556f979bd1b6a20a1262f6e5839735", _build, [])
+        return ("1c8434bb9e081fea1a792b3a953821f3f7c995a9cd9078524308609f7e718562", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

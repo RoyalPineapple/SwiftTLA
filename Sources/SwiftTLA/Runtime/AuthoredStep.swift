@@ -302,7 +302,7 @@ func _checkingAssertions(_ log: _AuthoredAssertions, _ body: () throws -> Void) 
     do { try _AuthoredAssertions.$current.withValue(log) { try body() } } catch { thrown = error }
     if let first = log.take().first {
         guard first.known else { throw first.failure }
-        throw Refused(reason: "An assert on this path fails")
+        throw Refusal(reason: "An assert on this path fails")
     }
     if let thrown { throw thrown }
 }
@@ -332,7 +332,7 @@ public func _assertionHolds<Model>(
             return
         }
         if site.map({ $0.locates(file: first.file, line: first.line, column: first.column) }) ?? true { holds = false }
-        throw Refused(reason: "An assert on this path fails")
+        throw Refusal(reason: "An assert on this path fails")
     }, said: { _ in [] }, requests: { _, _ in })
     return holds
 }

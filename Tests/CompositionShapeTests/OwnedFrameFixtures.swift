@@ -4,7 +4,7 @@ import SwiftTLAMacros
 // As in CheckedFramedRead, save the read across a procedure that overwrites its source.
 @TLAModel
 struct OwnedFrameReader {
-    private(set) var value = 2
+    fileprivate(set) var value = 2
     private(set) var observed = 0
 
     @Process private static func run() async throws {
@@ -25,4 +25,9 @@ struct OwnedFrameHolder {
     private(set) var accepted = false
 
     @Action mutating func acknowledge() { accepted = true }
+}
+
+extension OwnedFrameHolder {
+    /// A second concrete snapshot for the saved-local comparison, outside the declared initial set.
+    mutating func seedForFrameTest(_ value: Int) { reader.value = value }
 }

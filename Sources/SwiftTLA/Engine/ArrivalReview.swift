@@ -1257,19 +1257,42 @@ struct ArrivalReview {
         @_documentation(visibility: internal)
         public static func _admits(_ _input: Action, on _model: ArrivalReview) -> SwiftTLA.TLAValue.BooleanLiteralType {
             if case .arrive(frozen: let _frozen_14, permitted: let _permitted_16) = _input {
-                return _model._swiftTLADomain_arrive_0(contains: _frozen_14) && _model._swiftTLADomain_arrive_1(contains: _permitted_16)
+                guard _model._swiftTLADomain_arrive_0(contains: _frozen_14) else {
+                    SwiftTLA._noteRefusal("frozen is not one of its @In values")
+                    return false
+                }
+                guard _model._swiftTLADomain_arrive_1(contains: _permitted_16) else {
+                    SwiftTLA._noteRefusal("permitted is not one of its @In values")
+                    return false
+                }
             }
             if case .constraint(holds: let _holds_19) = _input {
-                return _model._swiftTLADomain_constraint_0(contains: _holds_19)
+                guard _model._swiftTLADomain_constraint_0(contains: _holds_19) else {
+                    SwiftTLA._noteRefusal("holds is not one of its @In values")
+                    return false
+                }
             }
             if case .identity(state: let _state_21, moved: let _moved_23) = _input {
-                return _model._swiftTLADomain_identity_0(contains: _state_21) && _model._swiftTLADomain_identity_1(contains: _moved_23)
+                guard _model._swiftTLADomain_identity_0(contains: _state_21) else {
+                    SwiftTLA._noteRefusal("state is not one of its @In values")
+                    return false
+                }
+                guard _model._swiftTLADomain_identity_1(contains: _moved_23) else {
+                    SwiftTLA._noteRefusal("moved is not one of its @In values")
+                    return false
+                }
             }
             if case .observedGoal(found: let _found_27) = _input {
-                return _model._swiftTLADomain_observedGoal_0(contains: _found_27)
+                guard _model._swiftTLADomain_observedGoal_0(contains: _found_27) else {
+                    SwiftTLA._noteRefusal("found is not one of its @In values")
+                    return false
+                }
             }
             if case .safety(violation: let _violation_30) = _input {
-                return _model._swiftTLADomain_safety_0(contains: _violation_30)
+                guard _model._swiftTLADomain_safety_0(contains: _violation_30) else {
+                    SwiftTLA._noteRefusal("violation is not one of its @In values")
+                    return false
+                }
             }
             return true
         }
@@ -1715,12 +1738,13 @@ struct ArrivalReview {
             Self(execution: Snapshot(state: State(phase: _model.phase, excluded: _model.excluded, initial: _model.initial, known: _model.known, redirected: _model.redirected, decision: _model.decision, seenState: _model.seenState), _value__swiftTLA_effects_7: []), configuration: configuration)
         }
         @_documentation(visibility: internal)
-        public mutating func _liveRunOnModel(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+        public mutating func _liveRunOnModel(_ _action: Action?, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
+                                             everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                              guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                              committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                              deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _loaded = try _systemModel()
-            return try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, guarded: _guarded,
+            return try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
                                      committed: &_committed, loaded: _loaded, store: {
                     Self._heldMachine($0)
                 },
@@ -1745,47 +1769,17 @@ struct ArrivalReview {
             false
         }
         @_documentation(visibility: internal)
-        public static func _heldApply(_ _input: Action, on _model: inout ArrivalReview) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard _admits(_input, on: _model) else {
+        public static func _heldApply(_ _input: Action, on _model: inout ArrivalReview, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            guard _admitted || _admits(_input, on: _model) else {
                 return false
             }
-            let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
-                if case .beginInitial = _input {
-                try SwiftTLA._authoredStep(_model.`beginInitial`())
+            guard let _request = ArrivalReview._stepInput(_input) else {
+                return false
+            }
+            return SwiftTLA._stepInPlace {
+                _ = try _model.step(_request)
                 return true
-            }
-            if case .arrive(let _0, let _1) = _input {
-                try SwiftTLA._authoredStep(_model.`arrive`(frozen: _0, permitted: _1))
-                return true
-            }
-            if case .constraint(let _0) = _input {
-                try SwiftTLA._authoredStep(_model.`constraint`(holds: _0))
-                return true
-            }
-            if case .identity(let _0, let _1) = _input {
-                try SwiftTLA._authoredStep(_model.`identity`(state: _0, moved: _1))
-                return true
-            }
-            if case .probed = _input {
-                try SwiftTLA._authoredStep(_model.`probed`())
-                return true
-            }
-            if case .observedGoal(let _0) = _input {
-                try SwiftTLA._authoredStep(_model.`observedGoal`(found: _0))
-                return true
-            }
-            if case .safety(let _0) = _input {
-                try SwiftTLA._authoredStep(_model.`safety`(violation: _0))
-                return true
-            }
-                return nil
-            }
-            if let _ran {
-                return _ran
-            }
-            return _heldStep(&_model) {
-                try $0._systemSteps(for: _input)
-            }
+            } == true
         }
         private static func _heldStep(
             _ _model: inout ArrivalReview,
@@ -1945,6 +1939,63 @@ struct ArrivalReview {
         }
     }
 
+    public typealias StepInput = OwnMachine.Action
+
+    fileprivate static func _stepInput(_ _action: OwnMachine.Action) -> StepInput? {
+        _action
+    }
+
+    public enum StepReply: Sendable {
+        case beginInitial
+        case arrive
+        case constraint
+        case identity
+        case probed
+        case observedGoal
+        case safety
+    }
+
+    @discardableResult
+    public mutating func step(_ input: StepInput) throws(SwiftTLA.Refusal) -> StepReply {
+        try SwiftTLA._refusing {
+            switch input {
+            case .beginInitial:
+                try SwiftTLA._authoredStep(self.`beginInitial`())
+                return .beginInitial
+            case .arrive(let _v0, let _v1):
+                try SwiftTLA._pickInPlace(when: Self._inputCanChoose) {
+                    try SwiftTLA._authoredStep(self.`arrive`(frozen: _v0, permitted: _v1))
+                }
+                return .arrive
+            case .constraint(let _v0):
+                try SwiftTLA._pickInPlace(when: Self._inputCanChoose) {
+                    try SwiftTLA._authoredStep(self.`constraint`(holds: _v0))
+                }
+                return .constraint
+            case .identity(let _v0, let _v1):
+                try SwiftTLA._pickInPlace(when: Self._inputCanChoose) {
+                    try SwiftTLA._authoredStep(self.`identity`(state: _v0, moved: _v1))
+                }
+                return .identity
+            case .probed:
+                try SwiftTLA._pickInPlace(when: Self._inputCanChoose) {
+                    try SwiftTLA._authoredStep(self.`probed`())
+                }
+                return .probed
+            case .observedGoal(let _v0):
+                try SwiftTLA._pickInPlace(when: Self._inputCanChoose) {
+                    try SwiftTLA._authoredStep(self.`observedGoal`(found: _v0))
+                }
+                return .observedGoal
+            case .safety(let _v0):
+                try SwiftTLA._pickInPlace(when: Self._inputCanChoose) {
+                    try SwiftTLA._authoredStep(self.`safety`(violation: _v0))
+                }
+                return .safety
+            }
+        }
+    }
+
     public typealias Effects = OutputRequests.Declaration
 
     /// Whether the model is idle: no message waits on any wire at any depth inside it, and none of its inside
@@ -2047,26 +2098,6 @@ struct ArrivalReview {
         }
         static var `probesOnlyRedirects`: Self {
             Self(.`probesOnlyRedirects`)
-        }
-    }
-
-    @_documentation(visibility: internal)
-    public static func _perform(_ _action: OwnMachine.Action, on _model: inout ArrivalReview) throws {
-        switch _action {
-        case .`beginInitial`:
-            try SwiftTLA._authoredStep(_model.`beginInitial`())
-        case .`arrive`(let _0, let _1):
-            try SwiftTLA._authoredStep(_model.`arrive`(frozen: _0, permitted: _1))
-        case .`constraint`(let _0):
-            try SwiftTLA._authoredStep(_model.`constraint`(holds: _0))
-        case .`identity`(let _0, let _1):
-            try SwiftTLA._authoredStep(_model.`identity`(state: _0, moved: _1))
-        case .`probed`:
-            try SwiftTLA._authoredStep(_model.`probed`())
-        case .`observedGoal`(let _0):
-            try SwiftTLA._authoredStep(_model.`observedGoal`(found: _0))
-        case .`safety`(let _0):
-            try SwiftTLA._authoredStep(_model.`safety`(violation: _0))
         }
     }
 
@@ -2883,7 +2914,10 @@ struct ArrivalReview {
         }
 
         public static func perform(_ _action: OwnAction, on _model: inout ArrivalReview) throws {
-            try ArrivalReview._perform(_action, on: &_model)
+            guard let _request = ArrivalReview._stepInput(_action) else {
+                throw SwiftTLA.SystemMachineError.memberMismatch
+            }
+            try _model.step(_request)
         }
 
         public static func store(_ _model: ArrivalReview, into _models: SwiftTLA.SystemModels) throws
@@ -2928,6 +2962,11 @@ struct ArrivalReview {
 
     @_documentation(visibility: internal)
     public typealias _Input = Machine.Action
+
+    @_documentation(visibility: internal)
+    public static var _inputCanChoose: SwiftTLA.TLAValue.BooleanLiteralType {
+        ClaimReview._inputCanChoose
+    }
 
     @_documentation(visibility: internal)
     public static let _holdsTurnState: SwiftTLA.TLAValue.BooleanLiteralType =
@@ -3057,39 +3096,28 @@ struct ArrivalReview {
 
     @_documentation(visibility: internal)
     public mutating func _apply(_ _input: _Input) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        _apply(_input, admitted: false)
+    }
+
+    @_documentation(visibility: internal)
+    public mutating func _apply(_ _input: _Input, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch _input {
-        case .`_input_beginInitial`(let _own):
-            guard OwnMachine._admits(_own, on: self) else {
+        case .`_input_beginInitial`(let _own), .`_input_arrive`(let _own), .`_input_constraint`(let _own), .`_input_identity`(let _own), .`_input_probed`(let _own), .`_input_observedGoal`(let _own), .`_input_safety`(let _own):
+            guard _admitted || OwnMachine._admits(_own, on: self), let _request = Self._stepInput(_own) else {
                 return false
             }
             return SwiftTLA._stepInPlace {
-                try Self._perform(_own, on: &self);
-                return true
-            } == true
-        case .`_input_arrive`(let _own), .`_input_constraint`(let _own), .`_input_identity`(let _own), .`_input_probed`(let _own), .`_input_observedGoal`(let _own), .`_input_safety`(let _own):
-            guard OwnMachine._admits(_own, on: self) else {
-                return false
-            }
-            return SwiftTLA._stepInPlace {
-                try SwiftTLA._pickInPlace {
-                    try Self._perform(_own, on: &self)
-                }
-                return true
-            } == true
+                    _ = try self.step(_request)
+                    return true
+                } == true
         default:
             return false
         }
     }
 
     @_documentation(visibility: internal)
-    public func _sameTurnState(as _other: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLA._HeldKey<OwnMachine>(self) == SwiftTLA._HeldKey<OwnMachine>(_other)
-            && SwiftTLA._sameOwnedTurnState(self.`review`, _other.`review`)
-    }
-
-    @_documentation(visibility: internal)
     public var _linkedKey: SwiftTLA._LinkedKey {
-        Swift.AnyHashable([Swift.AnyHashable(SwiftTLA._HeldKey<OwnMachine>(self)), SwiftTLA._ownedKey(self.`review`)])
+        SwiftTLA._LinkedKey(structuralIdentity)
     }
 
     @_documentation(visibility: internal)
@@ -3196,6 +3224,14 @@ struct ArrivalReview {
         SwiftTLA.LinkSlots.uncountable
     }
 
+    @_documentation(visibility: internal)
+    public static func _heldFields<_Visitor: SwiftTLA._HeldFieldVisitor>(
+        _ _left: Self, _ _right: Self, into _visitor: inout _Visitor
+    ) throws {
+        try OwnMachine._heldFields(_left, _right, into: &_visitor)
+        try _visitor.setting(SwiftTLA._ownedIdentity(_left.`review`), SwiftTLA._ownedIdentity(_right.`review`))
+    }
+
     init(usesView: Bool, stopOnViolation: Bool, stopOnReachability: Bool, review: ClaimReview, phase: Phase, excluded: SwiftTLA.TLAValue.BooleanLiteralType, initial: SwiftTLA.TLAValue.BooleanLiteralType, known: SwiftTLA.TLAValue.BooleanLiteralType, redirected: SwiftTLA.TLAValue.BooleanLiteralType, decision: Decision, seenState: Int) {
         self.usesView = usesView
         self.stopOnViolation = stopOnViolation
@@ -3274,7 +3310,7 @@ struct ArrivalReview {
         #else
         let _build = "release"
         #endif
-        return ("08a4d0bc77256a9b6411abbdb01ba0285bd7e2861f16b45d47d203c8b1c29cef", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
+        return ("d82408faaf49f222c4267a1f08e602a17173cd3bcb451ae9c26a5f50b32bff17", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -3321,6 +3357,9 @@ extension ArrivalReview: SwiftTLA.SystemMemberModel {
 }
 
 extension ArrivalReview: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
+}
+
+extension ArrivalReview: SwiftTLA.Model, SwiftTLA._HeldFields {
 }
 
 extension ArrivalReview {

@@ -272,6 +272,7 @@ struct TurnReadingTests {
         let checked = Gate.check(declaration: model)
         #expect(checked.diagnostics.isEmpty, "\(checked.diagnostics)")
         #expect(checked.pickingSteps == ["roll", "branch"])
+        #expect(checked.choosingInputs == ["roll", "branch", "late"])
         #expect(checked.inPlaceSteps == ["plain"])
     }
 

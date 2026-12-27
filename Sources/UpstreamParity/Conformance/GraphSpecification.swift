@@ -4,6 +4,8 @@ import SwiftTLACheckedModel
 import SwiftTLAExport
 import SwiftTLAGateCore
 
+package typealias CheckedModel = SwiftTLACheckedModel.Model
+
 /// What a graph comparison uses from its TLA+ input. The native graph and
 /// observed property results are computed independently of this description.
 package protocol GraphSpecification: Sendable {
@@ -221,7 +223,7 @@ struct CheckedGraphSpecification: GraphSpecification {
             position: positionProjection, bundle: tlaBundle)
     }
 
-    private static func actions(_ model: Model, _ exported: ExportedModule) throws -> [RenderedAction] {
+    private static func actions(_ model: CheckedModel, _ exported: ExportedModule) throws -> [RenderedAction] {
         // A procedure's source label belongs to its turn, even for a family
         // or a comparison that does not need a native snapshot.
         var procedures: [Int: String] = [:]

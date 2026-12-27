@@ -53,6 +53,8 @@ public protocol _LinkedModel: Sendable {
     mutating func _take(_ turn: _Turn) -> Bool
     /// Takes `input` in place. False: `#when` refused it before any write, and nothing was written.
     mutating func _apply(_ input: _Input) -> Bool
+    /// The actor has checked the domain on this same state before entering the run.
+    mutating func _apply(_ input: _Input, admitted: Bool) -> Bool
     /// Whether a silent turn left every stored field, including nested members, unchanged.
     func _sameTurnState(as other: Self) -> Bool
     /// Whether the model takes no action while `turn` can run, as a holder of owned members does for its members'
@@ -71,6 +73,8 @@ public protocol _LinkedModel: Sendable {
 
 extension _LinkedModel {
     @inlinable public static var _holdsTurnState: Bool { true }
+
+    public mutating func _apply(_ input: _Input, admitted: Bool) -> Bool { _apply(input) }
 
     /// A model takes its actions between any of its turns unless it says otherwise.
     @inlinable public static func _holdsActions(_ turn: _Turn) -> Bool { false }
@@ -101,9 +105,8 @@ extension _LinkedModel {
     public func _sameTurnState(as _: Self) -> Bool { false }
 }
 
-extension _LinkedModel where Self: CheckableModel, Machine: _HeldFields, Machine.HeldModel == Self {
-    /// A generated leaf's state is exactly the fields its machine visits.
-    public func _sameTurnState(as other: Self) -> Bool { _HeldKey<Machine>(self) == _HeldKey<Machine>(other) }
+extension _LinkedModel where Self: _HeldFields, HeldModel == Self {
+    public func _sameTurnState(as other: Self) -> Bool { _HeldKey<Self>(self) == _HeldKey<Self>(other) }
 }
 
 /// For each link of a model, the most messages one step puts there. The macro writes one `static let` per step

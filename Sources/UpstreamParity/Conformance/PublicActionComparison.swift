@@ -18,7 +18,7 @@ package struct RenderedPublicActionCheck: Sendable {
 
 extension CheckedGraphSpecification {
     static func publicActions(
-        _ contracts: [FormalPublicActionContract], model: Model, exported: ExportedModule, actions: [RenderedAction],
+        _ contracts: [FormalPublicActionContract], model: CheckedModel, exported: ExportedModule, actions: [RenderedAction],
         position: PositionProjection?, bundle: TLAModuleBundle
     ) throws -> [RenderedPublicActionCheck] {
         func state(_ projection: TLAStateProjection) throws -> [TLAName: Literal] {

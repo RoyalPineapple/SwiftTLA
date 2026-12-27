@@ -4,6 +4,18 @@ import Testing
 /// The runtime under the model words: one run of a step per combination of `#oneOf` choices.
 @Suite("Authored choice runtime")
 struct AuthoredChoiceRuntimeTests {
+    @Test("typed dispatch preserves a plain throwing action's refusal and normal reply")
+    func typedRefusal() throws {
+        func legacy(_ enabled: Bool) throws -> Bool {
+            try _when(enabled, "stock is empty")
+            return false
+        }
+        let dispatch: (() throws -> Bool) throws(SwiftTLA.Refusal) -> Bool = SwiftTLA._refusing
+        #expect(throws: SwiftTLA.Refusal(reason: "stock is empty")) { try dispatch { try legacy(false) } }
+        let reply = try dispatch { try legacy(true) }
+        #expect(reply == false)
+    }
+
     @Test("a step runs once for each combination of choices, and a refused run leaves no state")
     func everyCombinationRunsOnce() throws {
         var reached: [[Int]] = []

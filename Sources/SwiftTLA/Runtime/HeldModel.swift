@@ -11,11 +11,10 @@
 ///
 /// False, with `machine` unchanged and nothing delivered, when the model does not run this way: its struct is not a
 /// `_LinkedModel` whose inputs are the machine's actions and whose sayings are the machine's outputs (a model with
-/// links says on them too), or the input is refused before any step. The caller then runs it the other way, which
-/// explains the refusal.
+/// links says on them too). A supported run reports a refusal from the attempted input itself.
 @_documentation(visibility: internal)
 public func _runOnModel<Machine: LiveMachine, Author>(
-    _ machine: inout Machine, input: Machine.Action?, everyStep: Bool = false, guarded: Bool = true, committed: inout Int,
+    _ machine: inout Machine, input: Machine.Action?, admitted: Bool = false, everyStep: Bool = false, guarded: Bool = true, committed: inout Int,
     loaded: consuming Author, store: (Author) throws -> Machine, unmoved: ((Author) throws -> Machine)? = nil,
     deliver: ([Machine.Output], Machine) throws -> Void
 ) throws -> Bool {
@@ -41,7 +40,7 @@ public func _runOnModel<Machine: LiveMachine, Author>(
             throw ServiceWithoutGateway(call: "\(Author.self)")
         }
         do {
-            return try run.run(&machine, input: input.map { $0 as! Model._Input }, everyStep: everyStep, guarded: guarded,
+            return try run.run(&machine, input: input.map { $0 as! Model._Input }, admitted: admitted, everyStep: everyStep, guarded: guarded,
                                committed: &committed, store: { try store($0 as! Author) },
                                unmoved: { try kept($0 as! Author) }, deliver: deliver)
         } catch {
@@ -77,14 +76,23 @@ struct _ModelRun<Model: _LinkedModel> {
         return true
     }
 
-    mutating func run<Machine: LiveMachine>(_ machine: inout Machine, input: Model._Input?, everyStep: Bool, guarded: Bool, committed: inout Int,
+    mutating func run<Machine: LiveMachine>(_ machine: inout Machine, input: Model._Input?, admitted: Bool, everyStep: Bool, guarded: Bool, committed: inout Int,
                                             store: (Model) throws -> Machine, unmoved: (Model) throws -> Machine,
                                             deliver: ([Machine.Output], Machine) throws -> Void) throws -> Bool {
         // The machine after a step holds what that step said, as the check's state after it does, so it is made before
         // the outputs leave the struct. A step that said nothing is delivered only when the caller watches every step.
         // The machine left at the end is the state after the last step, with what that step said, as the check's is.
         var last: Machine?
-        return try drive(input: input, guarded: guarded, committed: &committed, publish: { model in
+        // An actor has already checked its incoming arguments. If the busy rule runs a
+        // turn before the real call, the domain may have changed since that check.
+        var alreadyAdmitted = admitted
+        var refusal = RefusalReasons.unexplained
+        let accepted = try drive(input: input, guarded: guarded, committed: &committed, apply: { model, input in
+            let (ran, reason) = RefusalReasons.collecting { model._apply(input, admitted: alreadyAdmitted) }
+            alreadyAdmitted = false
+            if !ran { refusal = reason }
+            return ran
+        }, publish: { model in
             let said = !model._said.isEmpty
             let after = said || everyStep ? try store(model) : nil
             last = said ? after : nil
@@ -93,18 +101,16 @@ struct _ModelRun<Model: _LinkedModel> {
             if let after { try deliver(outputs, after) }
         }, settle: { model, moved in
             machine = try last ?? (moved ? store(model) : unmoved(model))
-        }, retry: { input, committed in
-            try MachineRun.run(&machine, input: input as? Machine.Action, committed: &committed,
-                               picking: ChoicePicker.picking, deliver: deliver)
-            return true
         })
+        guard accepted else { throw GeneratedMachineError.noMatchingSuccessor(reason: refusal) }
+        return true
     }
 
     /// The caller consumes each step's outputs before the next turn and keeps the final state in its own form.
     /// Only the quietness probe compares states, and only after a silent turn could have moved.
     mutating func drive(input: Model._Input?, guarded: Bool, committed: inout Int,
-                        publish step: (inout Model) throws -> Void, settle: (Model, Bool) throws -> Void,
-                        retry: (Model._Input, inout Int) throws -> Bool) throws -> Bool {
+                        apply: (inout Model, Model._Input) -> Bool = { $0._apply($1) },
+                        publish step: (inout Model) throws -> Void, settle: (Model, Bool) throws -> Void) throws -> Bool {
         var turns = model._turnList
         var order = SystemScheduling.firstOrder(count: turns.count)
         var taken = 0
@@ -178,20 +184,18 @@ struct _ModelRun<Model: _LinkedModel> {
             // unwritten anyway).
             if !isQuiet(turns.filter(Model._holdsActions)) {
                 var trial = model
-                guard trial._apply(input) else {
+                guard apply(&trial, input) else {
                     try settled()
                     return false
                 }
                 try runTurns()
             }
-            guard try taking({ $0._apply(input) }) else {
+            guard try taking({ apply(&$0, input) }) else {
                 // Every refusal comes before the step's first write (a refusal after one is a compile error), so the
                 // struct is the state after the turns, which the check also reaches, with what the last step said. When
                 // no turn ran, that is the machine exactly as it was.
                 try settled()
-                guard taken > 0 else { return false }
-                // The turns ran and the input still does not: the generic run, from there, says why.
-                return try retry(input, &committed)
+                return false
             }
             committed += 1
             try publish()

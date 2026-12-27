@@ -1252,7 +1252,8 @@ package struct ChoiceEnumeration {
             Self(execution: Snapshot(state: State(script: _model.script, taken: _model.taken, sizes: _model.sizes, orderCount: _model.orderCount, orderNodes: _model.orderNodes, node: _model.node, ended: _model.ended, phase: _model.phase)), configuration: configuration)
         }
         @_documentation(visibility: internal)
-        public mutating func _liveRunOnModel(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+        public mutating func _liveRunOnModel(_ _action: Action?, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
+                                             everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                              guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                              committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                              deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1264,7 +1265,7 @@ package struct ChoiceEnumeration {
             _released.orderNodes = []
             _released.ended = []
             self = Self._heldMachine(_released)
-            return try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, guarded: _guarded,
+            return try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
                                          committed: &_committed, loaded: _loaded, store: {
                     Self._heldMachine($0)
                 },
@@ -1285,31 +1286,17 @@ package struct ChoiceEnumeration {
             false
         }
         @_documentation(visibility: internal)
-        public static func _heldApply(_ _input: Action, on _model: inout ChoiceEnumeration) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard _admits(_input, on: _model) else {
+        public static func _heldApply(_ _input: Action, on _model: inout ChoiceEnumeration, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            guard _admitted || _admits(_input, on: _model) else {
                 return false
             }
-            let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
-                if case .ask = _input {
-                try SwiftTLA._authoredStep(_model.`ask`())
+            guard let _request = ChoiceEnumeration._stepInput(_input) else {
+                return false
+            }
+            return SwiftTLA._stepInPlace {
+                _ = try _model.step(_request)
                 return true
-            }
-            if case .endRun = _input {
-                try SwiftTLA._authoredStep(_model.`endRun`())
-                return true
-            }
-            if case .Terminating = _input {
-                try SwiftTLA._authoredStep(_model.`Terminating`())
-                return true
-            }
-                return nil
-            }
-            if let _ran {
-                return _ran
-            }
-            return _heldStep(&_model) {
-                try $0._systemSteps(for: _input)
-            }
+            } == true
         }
         private static func _heldStep(
             _ _model: inout ChoiceEnumeration,
@@ -1381,6 +1368,39 @@ package struct ChoiceEnumeration {
                 return 1
             }
         }
+    }
+
+    public typealias StepInput = Machine.Action
+
+    fileprivate static func _stepInput(_ _action: Machine.Action) -> StepInput? {
+        _action
+    }
+
+    public enum StepReply: Sendable {
+        case ask
+        case endRun
+        case Terminating
+    }
+
+    @discardableResult
+    public mutating func step(_ input: StepInput) throws(SwiftTLA.Refusal) -> StepReply {
+        try SwiftTLA._refusing {
+            switch input {
+            case .ask:
+                try SwiftTLA._authoredStep(self.`ask`())
+                return .ask
+            case .endRun:
+                try SwiftTLA._authoredStep(self.`endRun`())
+                return .endRun
+            case .Terminating:
+                try SwiftTLA._authoredStep(self.`Terminating`())
+                return .Terminating
+            }
+        }
+    }
+
+    public static var _inputCanChoose: SwiftTLA.TLAValue.BooleanLiteralType {
+        false
     }
 
     public struct Invariant: Sendable {
@@ -1517,11 +1537,21 @@ package struct ChoiceEnumeration {
     }
 
     public mutating func _apply(_ _input: _Input) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        Machine._heldApply(_input, on: &self)
+        _apply(_input, admitted: false)
+    }
+
+    public mutating func _apply(_ _input: _Input, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        Machine._heldApply(_input, on: &self, admitted: _admitted)
+    }
+
+    public static func _heldFields<_Visitor: SwiftTLA._HeldFieldVisitor>(
+        _ _left: Self, _ _right: Self, into _visitor: inout _Visitor
+    ) throws {
+        try Machine._heldFields(_left, _right, into: &_visitor)
     }
 
     public var _linkedKey: SwiftTLA._LinkedKey {
-        SwiftTLA._LinkedKey(SwiftTLA._HeldKey<Machine>(self))
+        SwiftTLA._LinkedKey(self.structuralIdentity)
     }
 
     public var _linkedFormal: SwiftTLA.TLAValue {
@@ -1628,7 +1658,7 @@ package struct ChoiceEnumeration {
         #else
         let _build = "release"
         #endif
-        return ("e65a0c700cccdc28c37e701c31aa59bd862a14c84555ade89714c57df791301e", _build, [])
+        return ("4dcfd030c18a64233427fe6a43e1165f29545bdebf7a9676c4b4c229759eee29", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1688,4 +1718,7 @@ extension ChoiceEnumeration {
 }
 
 extension ChoiceEnumeration: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
+}
+
+extension ChoiceEnumeration: SwiftTLA.Model, SwiftTLA._HeldFields {
 }

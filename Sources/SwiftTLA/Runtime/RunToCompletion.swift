@@ -42,7 +42,7 @@ public enum _RunToCompletion {
     public static func takeInPlace(at location: String, _ step: () throws -> Void) throws {
         do {
             try step()
-        } catch is Refused {
+        } catch is Refusal {
             throw RunToCompletionError.deadlock(location: location)
         }
     }

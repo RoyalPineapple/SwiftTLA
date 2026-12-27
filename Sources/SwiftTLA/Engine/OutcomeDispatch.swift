@@ -876,7 +876,10 @@ package struct OutcomeDispatch {
         @_documentation(visibility: internal)
         public static func _admits(_ _input: Action, on _model: OutcomeDispatch) -> SwiftTLA.TLAValue.BooleanLiteralType {
             if case .visit(succeeds: let _succeeds_2) = _input {
-                return _model._swiftTLADomain_visit_0(contains: _succeeds_2)
+                guard _model._swiftTLADomain_visit_0(contains: _succeeds_2) else {
+                    SwiftTLA._noteRefusal("succeeds is not one of its @In values")
+                    return false
+                }
             }
             return true
         }
@@ -1311,7 +1314,8 @@ package struct OutcomeDispatch {
             Self(execution: Snapshot(state: State(visited: _model.visited, observations: _model.observations, successes: _model.successes, failures: _model.failures, firstFailure: _model.firstFailure, outcome: _model.outcome, phase: _model.phase)), configuration: configuration)
         }
         @_documentation(visibility: internal)
-        public mutating func _liveRunOnModel(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+        public mutating func _liveRunOnModel(_ _action: Action?, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
+                                             everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                              guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                              committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                              deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1319,7 +1323,7 @@ package struct OutcomeDispatch {
             var _released = _loaded
             _released.observations = []
             self = Self._heldMachine(_released)
-            return try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, guarded: _guarded,
+            return try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
                                          committed: &_committed, loaded: _loaded, store: {
                     Self._heldMachine($0)
                 },
@@ -1340,31 +1344,17 @@ package struct OutcomeDispatch {
             false
         }
         @_documentation(visibility: internal)
-        public static func _heldApply(_ _input: Action, on _model: inout OutcomeDispatch) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard _admits(_input, on: _model) else {
+        public static func _heldApply(_ _input: Action, on _model: inout OutcomeDispatch, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            guard _admitted || _admits(_input, on: _model) else {
                 return false
             }
-            let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
-                if case .visit(let _0) = _input {
-                try SwiftTLA._authoredStep(_model.`visit`(succeeds: _0))
+            guard let _request = OutcomeDispatch._stepInput(_input) else {
+                return false
+            }
+            return SwiftTLA._stepInPlace {
+                _ = try _model.step(_request)
                 return true
-            }
-            if case .finish = _input {
-                try SwiftTLA._authoredStep(_model.`finish`())
-                return true
-            }
-            if case .Terminating = _input {
-                try SwiftTLA._authoredStep(_model.`Terminating`())
-                return true
-            }
-                return nil
-            }
-            if let _ran {
-                return _ran
-            }
-            return _heldStep(&_model) {
-                try $0._systemSteps(for: _input)
-            }
+            } == true
         }
         private static func _heldStep(
             _ _model: inout OutcomeDispatch,
@@ -1481,6 +1471,39 @@ package struct OutcomeDispatch {
                 return 1
             }
         }
+    }
+
+    public typealias StepInput = Machine.Action
+
+    fileprivate static func _stepInput(_ _action: Machine.Action) -> StepInput? {
+        _action
+    }
+
+    public enum StepReply: Sendable {
+        case visit
+        case finish
+        case Terminating
+    }
+
+    @discardableResult
+    public mutating func step(_ input: StepInput) throws(SwiftTLA.Refusal) -> StepReply {
+        try SwiftTLA._refusing {
+            switch input {
+            case .visit(let _v0):
+                try SwiftTLA._authoredStep(self.`visit`(succeeds: _v0))
+                return .visit
+            case .finish:
+                try SwiftTLA._authoredStep(self.`finish`())
+                return .finish
+            case .Terminating:
+                try SwiftTLA._authoredStep(self.`Terminating`())
+                return .Terminating
+            }
+        }
+    }
+
+    public static var _inputCanChoose: SwiftTLA.TLAValue.BooleanLiteralType {
+        false
     }
 
     public struct Invariant: Sendable {
@@ -1633,11 +1656,21 @@ package struct OutcomeDispatch {
     }
 
     public mutating func _apply(_ _input: _Input) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        Machine._heldApply(_input, on: &self)
+        _apply(_input, admitted: false)
+    }
+
+    public mutating func _apply(_ _input: _Input, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        Machine._heldApply(_input, on: &self, admitted: _admitted)
+    }
+
+    public static func _heldFields<_Visitor: SwiftTLA._HeldFieldVisitor>(
+        _ _left: Self, _ _right: Self, into _visitor: inout _Visitor
+    ) throws {
+        try Machine._heldFields(_left, _right, into: &_visitor)
     }
 
     public var _linkedKey: SwiftTLA._LinkedKey {
-        SwiftTLA._LinkedKey(SwiftTLA._HeldKey<Machine>(self))
+        SwiftTLA._LinkedKey(self.structuralIdentity)
     }
 
     public var _linkedFormal: SwiftTLA.TLAValue {
@@ -1745,7 +1778,7 @@ package struct OutcomeDispatch {
         #else
         let _build = "release"
         #endif
-        return ("e977237166dea0a02d1467b8d94a00f23524cbfcab8f5d97dcb6725e3757e912", _build, [])
+        return ("f4be6924e6e2d0c1619e31317a1482145fb0c2d06286ef0c46009aed482347a2", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1809,4 +1842,7 @@ extension OutcomeDispatch {
 }
 
 extension OutcomeDispatch: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
+}
+
+extension OutcomeDispatch: SwiftTLA.Model, SwiftTLA._HeldFields {
 }

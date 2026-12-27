@@ -25,6 +25,14 @@ package enum ModelSourceCompiler {
         return parents?.contains { $0.type.trimmedDescription.split(separator: ".").last == "ParameterlessGeneratedModel" } == true
     }
 
+    /// One eligibility decision for the member emitter, the extension macro and CompiledModel.
+    /// A refinement target has no held operations. Composed models supply their own dispatch.
+    package static func supportsValueStep(_ model: some DeclGroupSyntax, checked: Gate.DeclarationResult) -> Bool {
+        checked.loadsFromStruct && checked.model?.actions.isEmpty == false
+            && !Gate.hasMembers(model) && !isParameterlessRefinementTarget(model)
+            && !WiredSystemSyntax.declaresProcedures(model)
+    }
+
     /// Identify the authoring form before checking its members so malformed clauses get their own diagnostic.
     package static func isStructModel(_ declaration: some DeclGroupSyntax) -> Bool {
         Gate.isStructModel(declaration)
@@ -314,6 +322,7 @@ package enum ModelSourceCompiler {
         let (inPlaceSteps, pickingSteps, stillSteps) = (checked.inPlaceSteps, checked.pickingSteps, checked.stillSteps)
         surface.authoredStruct?.inPlaceSteps = inPlaceSteps.intersection(authored.actions.map(\.function.name.sourceIdentifierName))
         surface.authoredStruct?.pickingSteps = pickingSteps.intersection(authored.actions.map(\.function.name.sourceIdentifierName))
+        surface.authoredStruct?.choosingInputs = checked.choosingInputs ?? Set(authored.actions.map(\.function.name.sourceIdentifierName))
         surface.authoredStruct?.quietSteps = quietMethods(of: declaration)
         surface.authoredStruct?.stillSteps = stillSteps.intersection(
             authored.actions.map(\.function.name.sourceIdentifierName))
@@ -342,6 +351,7 @@ package enum ModelSourceCompiler {
             }
         }
         surface.isParameterlessRefinementTarget = isParameterlessRefinementTarget(declaration)
+        surface.emitsValueStep = supportsValueStep(declaration, checked: checked)
         surface.branchLocations = arms
         surface.assertionLocations = assertions
         surface.invariantLocations = facts.invariantLocations
@@ -578,12 +588,13 @@ private enum CustomEqualityFinder {
 }
 
 extension ModelSourceCompiler {
-    package static let typedThrowsMessage = "A model's generated machine does not yet take a typed `throws(SomeError)`; write `throws`."
+    package static let typedThrowsMessage = "A model method can throw SwiftTLA.Refusal. Write `throws(Refusal)` or `throws`."
 
-    /// The first thrown type written on a method of `model`, outside its nested models.
+    /// The first unsupported thrown type on a method of this model.
     package static func typedThrows(in model: StructDeclSyntax) -> TypeSyntax? {
         for member in model.memberBlock.members {
-            if let thrown = member.decl.as(FunctionDeclSyntax.self)?.signature.effectSpecifiers?.throwsClause?.type { return thrown }
+            if let clause = member.decl.as(FunctionDeclSyntax.self)?.signature.effectSpecifiers?.throwsClause,
+               !SourceDeclarationTypes.throwsRefusal(clause) { return clause.type }
         }
         return nil
     }

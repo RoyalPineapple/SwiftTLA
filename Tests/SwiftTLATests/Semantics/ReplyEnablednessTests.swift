@@ -1,4 +1,5 @@
 import SwiftTLACheckedModel
+import struct SwiftTLACheckedModel.Model
 import SwiftTLAExport
 import Testing
 @testable import SwiftTLA

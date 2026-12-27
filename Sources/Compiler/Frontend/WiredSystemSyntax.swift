@@ -118,6 +118,8 @@ package enum WiredSystemSyntax {
             /// The actions that reach a member. `view` empties their bodies, so it reads them as choosing nothing, but
             /// the member, a helper or an `@Outputs(of:)` method they reach may make a choice (`#oneOf`).
             package var memberActions: Set<String> = []
+            /// Choices in actions, helpers and handlers before the own view blanks them.
+            package var chooses = false
         }
 
         package let members: [Member]
@@ -804,7 +806,7 @@ package enum WiredSystemSyntax {
         })
         return System.Own(view: view, carriesConfiguration: !settings.isEmpty, hasProcess: hasProcess,
                           actions: names, actionLabels: labels, outputs: requests.found,
-                          memberSteps: memberSteps.map(\.name.sourceIdentifierName), memberActions: reaching)
+                          memberSteps: memberSteps.map(\.name.sourceIdentifierName), memberActions: reaching, chooses: requests.chooses)
     }
 
     /// The own code that reads or calls a member, `phone`, `self.phone` or `\.phone`, itself or through another such
@@ -1066,11 +1068,20 @@ package enum WiredSystemSyntax {
     private final class EffectRequests: SyntaxVisitor {
         private(set) var found: [String] = []
 
+        private(set) var chooses = false
+
+        override func visit(_ node: MacroExpansionExprSyntax) -> SyntaxVisitorContinueKind {
+            if node.macroName.text == "oneOf" { chooses = true }
+            return .visitChildren
+        }
+
         init() {
             super.init(viewMode: .sourceAccurate)
         }
 
         override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
+            // The parser can already have expressed the macro as an ordinary call.
+            if node.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text == "#oneOf" { chooses = true }
             if let member = node.calledExpression.as(MemberAccessExprSyntax.self),
                member.base?.as(DeclReferenceExprSyntax.self)?.baseName.text == "outputs" {
                 let name = member.declName.baseName.sourceIdentifierName

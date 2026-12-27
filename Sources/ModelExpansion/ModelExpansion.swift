@@ -343,10 +343,10 @@ extension ModelExpansion {
         return try compiledMembers(model: declaration, declaration: declaration, includeSurface: includeSurface, checked: checked,
             in: context) { compiled in
             // The one model protocol's members, when the extension macro gives the conformance for the same answer.
-            let linked = checked.flatMap { singleLinkedMembers(of: declaration, checked: $0) }?.map { DeclSyntax(stringLiteral: $0) }
+            let linked = compiled.surface.emitsValueStep ? checked.flatMap { singleLinkedMembers(of: declaration, checked: $0) } : nil
             // A holder that owns the model counts its actions' outputs, whether or not the model is a `_LinkedModel`.
             let counts = linked == nil ? (checked.map { mostOutputs(of: declaration, checked: $0) } ?? []) : []
-            return try SwiftBackend.members(for: compiled) + (linked ?? []) + counts.map { DeclSyntax(stringLiteral: $0) }
+            return try SwiftBackend.members(for: compiled) + (linked ?? counts).map { DeclSyntax(stringLiteral: $0) }
         }
     }
 
@@ -708,8 +708,10 @@ extension ModelExpansion {
             let assumptionModel = protocols.contains { $0.trimmedDescription.split(separator: ".").last == "AssumptionModel" }
             let says = protocols.contains { $0.trimmedDescription.split(separator: ".").last == "_SaysOutputs" }
             let linked = protocols.contains { $0.trimmedDescription.split(separator: ".").last == "_LinkedModel" }
+            let executable = protocols.contains { $0.trimmedDescription.split(separator: ".").last == "Model" }
             let extensions = try expandModelExtensions(attachedTo: declaration, providingExtensionsOf: type,
-                conforming: !protocols.isEmpty, systemMember: systemMember, linkedModel: linked, assumptionModel: assumptionModel)
+                conforming: !protocols.isEmpty, systemMember: systemMember, linkedModel: linked, executable: executable,
+                assumptionModel: assumptionModel)
             // What a model with an `@Outputs` enum says is stored on it (`_swiftTLAOutputs`).
             guard says, declaresOutputs(declaration) else { return extensions }
             return extensions + [try ExtensionDeclSyntax("extension \(type): SwiftTLA._SaysOutputs {}")]
@@ -722,7 +724,8 @@ extension ModelExpansion {
     /// it gives none. `assumptionModel` says the same of `AssumptionModel`, which an assumption-only model gets.
     package static func expandModelExtensions(
         attachedTo declaration: some DeclGroupSyntax, providingExtensionsOf type: some TypeSyntaxProtocol,
-        conforming: Bool = true, systemMember: Bool = false, linkedModel: Bool = false, assumptionModel: Bool = false
+        conforming: Bool = true, systemMember: Bool = false, linkedModel: Bool = false,
+        executable: Bool = false, assumptionModel: Bool = false
     ) throws -> [ExtensionDeclSyntax] {
         // A wired model is a member of other models: its machine is its `Interleaving`. Its own part's machine loads
         // the author's struct like a model's of `@Action` steps.
@@ -733,9 +736,16 @@ extension ModelExpansion {
             if linkedModel, system?.holdsOnlyOwned == true {
                 extensions.append(try ExtensionDeclSyntax("extension \(type): SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {}"))
             }
+            if executable, system?.holdsOnlyOwned == true {
+                extensions.append(try ExtensionDeclSyntax("extension \(type): SwiftTLA.Model, SwiftTLA._HeldFields {}"))
+            }
             // The member macro writes both protocols' members for the same answer (`SwiftBackend.linkedHolderSource`).
             if linkedModel, system?.holdsOnlyLinked == true {
-                extensions.append(try ExtensionDeclSyntax("extension \(type): SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {}"))
+                extensions.append(try ExtensionDeclSyntax(
+                    "extension \(type): SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable, SwiftTLA._HeldFields {}"))
+            }
+            if executable, let system, !system.holdsOnlyOwned, !system.holdsOnlyLinked {
+                extensions.append(try ExtensionDeclSyntax("extension \(type): SwiftTLA._HeldFields {}"))
             }
             // A system with a configuration is built at each state with its configuration and its members, without
             // running the author's init, which builds the members from the start.
@@ -776,8 +786,13 @@ extension ModelExpansion {
         guard storage.hasMachine else { return try assumptionExtensions(of: model, type: type, conforming: assumptionModel) }
         var extensions = [try loadingExtension(of: type, members: [loadingInitializer(storage)])]
         // The member macro writes the protocol's members for the same answer (`singleLinkedMembers`).
-        if linkedModel, singleLinkedMembers(of: model, checked: checked) != nil {
-            extensions.append(try ExtensionDeclSyntax("extension \(type): SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {}"))
+        if linkedModel || executable, ModelSourceCompiler.supportsValueStep(model, checked: checked) {
+            if linkedModel {
+                extensions.append(try ExtensionDeclSyntax("extension \(type): SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {}"))
+            }
+            if executable {
+                extensions.append(try ExtensionDeclSyntax("extension \(type): SwiftTLA.Model, SwiftTLA._HeldFields {}"))
+            }
         }
         guard conforming else { return extensions }
         let member = systemMember && !ModelSourceCompiler.isParameterlessRefinementTarget(model) ? ", SwiftTLA.SystemMemberModel" : ""
@@ -808,11 +823,7 @@ extension ModelExpansion {
     /// runtime takes it (`_heldTake`, `_heldApply`). The most each step says is the gate's count of its sends
     /// (`Stmt.mostMessages`). An awaiting caller receives an action's result through `_answer`.
     static func singleLinkedMembers(of model: some DeclGroupSyntax, checked: Gate.DeclarationResult) -> [String]? {
-        // A refinement target's machine is no system member (`MacroCompilation.isSystemMember`): it has no `_held*`.
-        guard !Gate.hasMembers(model), !ModelSourceCompiler.isParameterlessRefinementTarget(model), checked.loadsFromStruct,
-              !WiredSystemSyntax.declaresProcedures(model),
-              let formal = checked.model
-        else { return nil }
+        guard let formal = checked.model else { return nil }
         func most(_ action: Model.Action) -> Int { Stmt.mostMessages(in: action.body).values.reduce(0, +) }
         // The machine keeps its process's position as `pc`; the export names it as the gate does.
         let positionName = formal.processes.first.map { process in
@@ -822,8 +833,6 @@ extension ModelExpansion {
         let turns = checked.processes.flatMap(\.steps).map { formal.actions[$0] }
         let stepNames = Set(turns.map(\.name.unescapedSwift))
         let inputs = formal.actions.filter { !stepNames.contains($0.name.unescapedSwift) }
-        // A model with no step at all, such as one of assumptions only, has no machine to run.
-        guard !formal.actions.isEmpty else { return nil }
         let inputSends = inputs.map { "if case .`\($0.name.unescapedSwift)` = _input { return SwiftTLA.LinkSlots([\(most($0))]) }" }
         let mostOutputs = Self.mostOutputs(of: model, checked: checked)
         let saidByAction = inputs.map { "case \(String(reflecting: $0.name.unescapedSwift)): \(most($0))" }
@@ -848,9 +857,11 @@ extension ModelExpansion {
             }
             """
         let inputPatterns = Dictionary(uniqueKeysWithValues: inputs.map { ($0.name.unescapedSwift, ".`\($0.name.unescapedSwift)`") })
-        let reply = answerSource(of: model, inputs: Set(inputs.map(\.name.unescapedSwift)))
+        let flag = nativeBoolTypeTokens.joined()
         var members: [String] = mostOutputs
-        if !reply.isEmpty { members.append(reply) }
+        if says, !model.memberBlock.members.contains(where: { $0.decl.as(EnumDeclSyntax.self)?.name.text == "Output" }) {
+            members.append("public typealias Output = _Said")
+        }
         members += [
             "public typealias _Input = Machine.Action",
             "public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType",
@@ -892,11 +903,23 @@ extension ModelExpansion {
             """,
             """
             public mutating func _apply(_ _input: _Input) -> SwiftTLA.TLAValue.BooleanLiteralType {
-                Machine._heldApply(_input, on: &self)
+                _apply(_input, admitted: false)
+            }
+            """,
+            """
+            public mutating func _apply(_ _input: _Input, admitted _admitted: \(flag)) -> \(flag) {
+                Machine._heldApply(_input, on: &self, admitted: _admitted)
             }
             """,
             // What the checker reads to compose the model (`_LinkedComposable`): the struct is the state.
-            "public var _linkedKey: SwiftTLA._LinkedKey { SwiftTLA._LinkedKey(SwiftTLA._HeldKey<Machine>(self)) }",
+            """
+            public static func _heldFields<_Visitor: SwiftTLA._HeldFieldVisitor>(
+                _ _left: Self, _ _right: Self, into _visitor: inout _Visitor
+            ) throws {
+                try Machine._heldFields(_left, _right, into: &_visitor)
+            }
+            """,
+            "public var _linkedKey: SwiftTLA._LinkedKey { SwiftTLA._LinkedKey(self.structuralIdentity) }",
             """
             public var _linkedFormal: SwiftTLA.TLAValue {
                 SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Machine.self, self)\(positionName))
@@ -949,37 +972,6 @@ extension ModelExpansion {
             "public static func _linkedOutput(_ _said: _Said) -> SwiftTLA._NoOutput? {}",
             "public static func _linkedOutputFormal(_ _output: SwiftTLA._NoOutput) -> SwiftTLA.TLAValue {}"
         ])
-    }
-
-    /// `_answer`: an action that returns a value, which a caller awaits, called once on the struct in place, with its
-    /// result as the answer. Every refusal comes before the action's first write, so a refused one wrote nothing.
-    private static func answerSource(of model: some DeclGroupSyntax, inputs: Set<String>) -> String {
-        let answering = model.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }.filter { method in
-            method.signature.returnClause != nil && inputs.contains(method.name.text)
-                && method.attributes.contains { $0.as(AttributeSyntax.self).map(SourceDeclarationTypes.attributeName) == "Action" }
-        }
-        guard !answering.isEmpty else { return "" }
-        let cases = answering.map { method in
-            let parameters = method.signature.parameterClause.parameters
-            let values = parameters.indices.map { "_\(parameters.distance(from: parameters.startIndex, to: $0))" }
-            let pattern = values.isEmpty ? "" : "(" + values.map { "let " + $0 }.joined(separator: ", ") + ")"
-            let arguments = zip(parameters, values).map { parameter, value in
-                parameter.firstName.text == "_" ? value : "\(parameter.firstName.text): \(value)"
-            }
-            let name = method.name.text
-            return """
-                case .`\(name)`\(pattern):
-                    return try? SwiftTLA._linkedResult(self.`\(name)`(\(
-                        arguments.joined(separator: ", "))), operation: Self._LinkedOperation_\(name))
-                """
-        }
-        return """
-            public mutating func _answer(_ _input: _Input) -> SwiftTLA.TransitionEffectObservation? {
-                switch _input {
-                \((cases + (answering.count < inputs.count ? ["default: return nil"] : [])).joined(separator: "\n"))
-                }
-            }
-            """
     }
 
     /// Whether the model declares its own `@Outputs` enum.

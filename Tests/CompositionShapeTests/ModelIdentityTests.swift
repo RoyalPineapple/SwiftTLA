@@ -1,0 +1,83 @@
+import SwiftTLA
+import Testing
+
+struct ModelIdentityTests {
+    /// A generic caller can intern authored values, including models without an authored Hashable conformance.
+    private func distinct<M: Model>(_ values: [M]) -> Int {
+        Set(values.map(\.structuralIdentity)).count
+    }
+
+    @Test func equalFieldsWithDifferentSettings() {
+        let short = StartingLimit(end: 2, value: 0)
+        let long = StartingLimit(end: 3, value: 0)
+        #expect(distinct([short, long, short]) == 2)
+    }
+
+    @Test func aHolderWithoutOwnActionsKeepsItsSettings() {
+        let first = NumberedShelf(number: 1)
+        let second = NumberedShelf(number: 2)
+        #expect(_ownedIdentity(first) == _ownedIdentity(NumberedShelf(number: 1)))
+        #expect(_ownedIdentity(first) != _ownedIdentity(second))
+    }
+
+    @Test func aLinkedHolderComparesItsOwnFieldsAfterDelivery() throws {
+        let start = T_L1_NNN()
+        var delivered = start
+        #expect(start._sameTurnState(as: delivered))
+        let received = delivered._apply(.m(.done))
+        try #require(received)
+        delivered._said = []
+        #expect(delivered.heard)
+        #expect(!start._sameTurnState(as: delivered))
+    }
+
+    @Test func processPositionAloneDistinguishesValues() throws {
+        let start = OS_OwnWalker()
+        var advanced = start
+        let first = try #require(advanced._turnList.first)
+        let ran = advanced._take(first)
+        try #require(ran)
+        var moved = start
+        moved._swiftTLAPosition = advanced._swiftTLAPosition
+        #expect(distinct([start, moved]) == 2)
+    }
+
+    @Test func pendingOutputsBelongToTheHolder() {
+        let silent = NestedMiddle()
+        var pending = silent
+        pending._said = [.heard]
+        #expect(distinct([silent, pending]) == 2)
+        pending._said = []
+        #expect(distinct([silent, pending]) == 1)
+    }
+
+    @Test func nestedWritesUseTheSameKeyAsTheComposer() throws {
+        let original = LampRoom()
+        var changed = original
+        try changed.step(.flip)
+        #expect(distinct([original, changed]) == 2)
+        #expect(changed._linkedKey == AnyHashable(changed.structuralIdentity))
+        #expect(changed._sameTurnState(as: original) == (changed.structuralIdentity == original.structuralIdentity))
+    }
+
+    @Test func copiesAreKeyedByIDAndIndependentOfInsertionOrder() throws {
+        let a = MemberID<M_PNN_Unfair>()
+        let b = MemberID<M_PNN_Unfair>()
+        var first = T_OC_PNN_Unfair()
+        var second = T_OC_PNN_Unfair()
+        try first.step(.add(id: a))
+        try second.step(.add(id: b))
+        #expect(distinct([first, second]) == 2)
+        try first.step(.add(id: b))
+        try second.step(.add(id: a))
+        #expect(distinct([first, second]) == 1)
+    }
+
+    @Test func ownedCopiesMayHaveLinkedMembersOfTheirOwn() {
+        let a = MemberID<M_PLN>()
+        let b = MemberID<M_PLN>()
+        let value = M_PLN()
+        #expect(_ownedIdentity([a: value]) == _ownedIdentity([a: M_PLN()]))
+        #expect(_ownedIdentity([a: value]) != _ownedIdentity([b: value]))
+    }
+}

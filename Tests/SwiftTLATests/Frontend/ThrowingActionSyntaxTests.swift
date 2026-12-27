@@ -93,9 +93,18 @@ struct ThrowingActionSyntaxTests {
         }
     }
 
-    /// The gate reads a typed `throws`, but until the generated machine takes the author's error, the compiler refuses it.
-    @Test func aTypedThrowsIsReadByTheGateButNotYetCompiled() {
-        let source = Self.model(effects: " throws(Refusal)", "        n = 1")
+    @Test(arguments: ["Refusal", "SwiftTLA.Refusal"])
+    func typedRefusalPreservesBothOutputs(_ type: String) throws {
+        let body = "        try #when(n < 3)\n        n += 1"
+        let typed = " throws(\(type))"
+        let plain = " throws" + String(repeating: " ", count: typed.count - " throws".count)
+        let actual = try Self.outputs(effects: typed, body)
+        let expected = try Self.outputs(effects: plain, body)
+        #expect(actual == expected)
+    }
+
+    @Test func otherErrorTypesCannotBeUsedAsRefusals() {
+        let source = Self.model(effects: " throws(OtherError)", "        n = 1")
         #expect(Gate.check(source: source, file: "ThrowingProbe.swift").diagnostics.isEmpty)
         #expect {
             try CompiledModel(source: source, declarationNamed: "ThrowingProbe")

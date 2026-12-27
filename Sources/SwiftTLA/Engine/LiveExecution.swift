@@ -941,7 +941,10 @@ package struct LiveExecution {
         @_documentation(visibility: internal)
         public static func _admits(_ _input: Action, on _model: LiveExecution) -> SwiftTLA.TLAValue.BooleanLiteralType {
             if case .begin(inDomain: let _inDomain_2) = _input {
-                return _model._swiftTLADomain_begin_0(contains: _inDomain_2)
+                guard _model._swiftTLADomain_begin_0(contains: _inDomain_2) else {
+                    SwiftTLA._noteRefusal("inDomain is not one of its @In values")
+                    return false
+                }
             }
             return true
         }
@@ -1385,12 +1388,13 @@ package struct LiveExecution {
             Self(execution: Snapshot(state: State(phase: _model.phase, committed: _model.committed, failed: _model.failed, everStopped: _model.everStopped)), configuration: configuration)
         }
         @_documentation(visibility: internal)
-        public mutating func _liveRunOnModel(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+        public mutating func _liveRunOnModel(_ _action: Action?, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
+                                             everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                              guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                              committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                              deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _loaded = try _systemModel()
-            return try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, guarded: _guarded,
+            return try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
                                      committed: &_committed, loaded: _loaded, store: {
                     Self._heldMachine($0)
                 },
@@ -1411,35 +1415,17 @@ package struct LiveExecution {
             false
         }
         @_documentation(visibility: internal)
-        public static func _heldApply(_ _input: Action, on _model: inout LiveExecution) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard _admits(_input, on: _model) else {
+        public static func _heldApply(_ _input: Action, on _model: inout LiveExecution, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            guard _admitted || _admits(_input, on: _model) else {
                 return false
             }
-            let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
-                if case .begin(let _0) = _input {
-                try SwiftTLA._authoredStep(_model.`begin`(inDomain: _0))
+            guard let _request = LiveExecution._stepInput(_input) else {
+                return false
+            }
+            return SwiftTLA._stepInPlace {
+                _ = try _model.step(_request)
                 return true
-            }
-            if case .commit = _input {
-                try SwiftTLA._authoredStep(_model.`commit`())
-                return true
-            }
-            if case .finish = _input {
-                try SwiftTLA._authoredStep(_model.`finish`())
-                return true
-            }
-            if case .fail = _input {
-                try SwiftTLA._authoredStep(_model.`fail`())
-                return true
-            }
-                return nil
-            }
-            if let _ran {
-                return _ran
-            }
-            return _heldStep(&_model) {
-                try $0._systemSteps(for: _input)
-            }
+            } == true
         }
         private static func _heldStep(
             _ _model: inout LiveExecution,
@@ -1513,6 +1499,43 @@ package struct LiveExecution {
                 return 2
             }
         }
+    }
+
+    public typealias StepInput = Machine.Action
+
+    fileprivate static func _stepInput(_ _action: Machine.Action) -> StepInput? {
+        _action
+    }
+
+    public enum StepReply: Sendable {
+        case begin
+        case commit
+        case finish
+        case fail
+    }
+
+    @discardableResult
+    public mutating func step(_ input: StepInput) throws(SwiftTLA.Refusal) -> StepReply {
+        try SwiftTLA._refusing {
+            switch input {
+            case .begin(let _v0):
+                try SwiftTLA._authoredStep(self.`begin`(inDomain: _v0))
+                return .begin
+            case .commit:
+                try SwiftTLA._authoredStep(self.`commit`())
+                return .commit
+            case .finish:
+                try SwiftTLA._authoredStep(self.`finish`())
+                return .finish
+            case .fail:
+                try SwiftTLA._authoredStep(self.`fail`())
+                return .fail
+            }
+        }
+    }
+
+    public static var _inputCanChoose: SwiftTLA.TLAValue.BooleanLiteralType {
+        false
     }
 
     public struct Invariant: Sendable {
@@ -1682,11 +1705,21 @@ package struct LiveExecution {
     }
 
     public mutating func _apply(_ _input: _Input) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        Machine._heldApply(_input, on: &self)
+        _apply(_input, admitted: false)
+    }
+
+    public mutating func _apply(_ _input: _Input, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        Machine._heldApply(_input, on: &self, admitted: _admitted)
+    }
+
+    public static func _heldFields<_Visitor: SwiftTLA._HeldFieldVisitor>(
+        _ _left: Self, _ _right: Self, into _visitor: inout _Visitor
+    ) throws {
+        try Machine._heldFields(_left, _right, into: &_visitor)
     }
 
     public var _linkedKey: SwiftTLA._LinkedKey {
-        SwiftTLA._LinkedKey(SwiftTLA._HeldKey<Machine>(self))
+        SwiftTLA._LinkedKey(self.structuralIdentity)
     }
 
     public var _linkedFormal: SwiftTLA.TLAValue {
@@ -1797,7 +1830,7 @@ package struct LiveExecution {
         #else
         let _build = "release"
         #endif
-        return ("cc35db550c49691f55e02e66e6b2abb8eeccc635f93695dcb03e873ef7dd1f2c", _build, [])
+        return ("9e9681c7761a1dfa24155e62e1b25968b697a31bd895eea6bc3523e7f0f7bf2a", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1861,4 +1894,7 @@ extension LiveExecution {
 }
 
 extension LiveExecution: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
+}
+
+extension LiveExecution: SwiftTLA.Model, SwiftTLA._HeldFields {
 }

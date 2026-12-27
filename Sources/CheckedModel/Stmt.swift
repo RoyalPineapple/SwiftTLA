@@ -51,23 +51,46 @@ public enum MessageDestination: Hashable, Sendable {
     case queue(FieldID, path: [Int])
 }
 
+extension Model.Action {
+    /// Resolve sends while alternatives are still distinct. For a linked call, the caller supplies the
+    /// directed reply's queue. A synchronous call has no such queue. A lowered delivery already contains
+    /// its reply append.
+    ///
+    /// The resolver can ignore ordinary array fields and diagnose an unbound requirement at its source.
+    package func mostMessages<Destination: Hashable, Failure: Error>(
+        throughCopies: Bool = false, replyTo outbox: Destination? = nil,
+        resolving resolve: (MessageDestination, SourceSpan) throws(Failure) -> Destination?
+    ) throws(Failure) -> [Destination: Int] {
+        var most = try Stmt.mostMessages(in: body, throughCopies: throughCopies, resolving: resolve)
+        if result != nil, let outbox { most[outbox, default: 0] += 1 }
+        return most
+    }
+}
+
 extension Stmt {
-    /// The most messages `body` puts at each destination, over every way through it: statements in order add up, and
-    /// an `if` counts its larger arm. A step waits until each destination has room for this many, and the generated
-    /// `_sends` reports the same counts, so the check and the running actors agree on when a step may run.
-    /// With `throughCopies`, a write to one copy's queue in a dictionary of copies counts on that dictionary's queue,
-    /// as a send to a linked copy does.
+    /// Existing room checks and generated send counts use queue paths as written. With
+    /// throughCopies, all copies of a linked member count on the dictionary's queue.
     package static func mostMessages(in body: [Stmt], throughCopies: Bool = false) -> [MessageDestination: Int] {
-        var most: [MessageDestination: Int] = [:]
+        mostMessages(in: body, throughCopies: throughCopies) { destination, _ in destination }
+    }
+
+    /// Sends in sequence add up. Alternatives take the larger count per resolved queue.
+    fileprivate static func mostMessages<Destination: Hashable, Failure: Error>(
+        in body: [Stmt], throughCopies: Bool,
+        resolving resolve: (MessageDestination, SourceSpan) throws(Failure) -> Destination?
+    ) throws(Failure) -> [Destination: Int] {
+        var most: [Destination: Int] = [:]
         for statement in body {
             switch statement {
-            case .send(let requirement, _, _):
-                most[.requirement(requirement), default: 0] += 1
+            case .send(let requirement, _, let at):
+                if let target = try resolve(.requirement(requirement), at) { most[target, default: 0] += 1 }
             case .assign(let field, let value, _):
-                most.merge(value.appends(to: field, at: [], throughCopies: throughCopies), uniquingKeysWith: +)
+                most.merge(try value.appends(to: field, at: [], throughCopies: throughCopies, resolving: resolve),
+                    uniquingKeysWith: +)
             case .branch(_, let yes, let no, _):
-                most.merge(mostMessages(in: yes, throughCopies: throughCopies)
-                    .merging(mostMessages(in: no, throughCopies: throughCopies), uniquingKeysWith: max), uniquingKeysWith: +)
+                let left = try mostMessages(in: yes, throughCopies: throughCopies, resolving: resolve)
+                let right = try mostMessages(in: no, throughCopies: throughCopies, resolving: resolve)
+                most.merge(left.merging(right, uniquingKeysWith: max), uniquingKeysWith: +)
             case .when, .assertion, .pick, .request, .local:
                 break
             }
@@ -102,22 +125,27 @@ extension Expr {
     }
 
     /// The most messages this value, written to `field`, appends to each queue inside it at `path` and below.
-    fileprivate func appends(to field: FieldID, at path: [Int], throughCopies: Bool) -> [MessageDestination: Int] {
-        func inner(_ value: Expr, _ path: [Int]) -> [MessageDestination: Int] {
-            value.appends(to: field, at: path, throughCopies: throughCopies)
+    fileprivate func appends<Destination: Hashable, Failure: Error>(
+        to field: FieldID, at path: [Int], throughCopies: Bool,
+        resolving resolve: (MessageDestination, SourceSpan) throws(Failure) -> Destination?
+    ) throws(Failure) -> [Destination: Int] {
+        func inner(_ value: Expr, _ path: [Int]) throws(Failure) -> [Destination: Int] {
+            try value.appends(to: field, at: path, throughCopies: throughCopies, resolving: resolve)
         }
         switch kind {
         case .apply(.arrayAppending, let operands) where operands.count == 2:
-            return inner(operands[0], path).merging([.queue(field, path: path): 1], uniquingKeysWith: +)
+            var counts = try inner(operands[0], path)
+            if let target = try resolve(.queue(field, path: path), span) { counts[target, default: 0] += 1 }
+            return counts
         case .recordWith(let base, let index, let value):
-            return inner(base, path).merging(inner(value, path + [index]), uniquingKeysWith: +)
+            return try inner(base, path).merging(inner(value, path + [index]), uniquingKeysWith: +)
         case .conditional(_, let yes, let no):
-            return inner(yes, path).merging(inner(no, path), uniquingKeysWith: max)
+            return try inner(yes, path).merging(inner(no, path), uniquingKeysWith: max)
         // A send to one copy writes that copy's queue back into the copies' dictionary: it counts on the same queue.
         case .apply(.dictSetting, let operands) where throughCopies && operands.count == 3:
-            return inner(operands[0], path).merging(inner(operands[2], path), uniquingKeysWith: +)
+            return try inner(operands[0], path).merging(inner(operands[2], path), uniquingKeysWith: +)
         case .binding(_, _, let body):
-            return inner(body, path)
+            return try inner(body, path)
         default:
             return [:]
         }

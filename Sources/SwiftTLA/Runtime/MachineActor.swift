@@ -438,7 +438,7 @@ final class SharedMachine<Machine: ActorMachine>: Sendable {
                 // gateway the run carries.
                 let ran = try ServiceCalls.$current.withValue(services) {
                     try ChoicePicker.$current.withValue(picker) {
-                        try state.machine._liveRunOnModel(input, everyStep: observer != nil, guarded: true,
+                        try state.machine._liveRunOnModel(input, admitted: true, everyStep: observer != nil, guarded: true,
                                                           committed: &committed) { outputs, after in
                             steps.append((outputs, after))
                             if let observer, let from = before {

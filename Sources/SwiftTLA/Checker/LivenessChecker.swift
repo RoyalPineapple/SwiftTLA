@@ -507,7 +507,7 @@ package struct LivenessChecker<State: Hashable & Sendable, Action: Hashable & Se
             while run.model.searching {
                 _ = try run.drive(input: nil, guarded: false, committed: &committed,
                                   publish: { _ in },
-                                  settle: { _, _ in }, retry: { _, _ in false })
+                                  settle: { _, _ in })
                 try run.model.judgeNext()
             }
         }

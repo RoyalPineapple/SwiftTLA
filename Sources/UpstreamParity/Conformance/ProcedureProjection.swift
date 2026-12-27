@@ -8,7 +8,7 @@ struct ProcedureProjection: Sendable, Equatable {
     let idle: [String: TLAValue]
     let entered: [String: [String: TLAValue]]
 
-    init?(process: Model.Process, controls: Set<String>, start: TLAStateProjection) throws {
+    init?(process: CheckedModel.Process, controls: Set<String>, start: TLAStateProjection) throws {
         let stack = CompilerControlSymbol.stack.rawValue
         let pc = CompilerControlSymbol.programCounter.rawValue
         guard controls.contains(stack) else { return nil }
@@ -27,7 +27,7 @@ struct ProcedureProjection: Sendable, Equatable {
             }
         }
         guard defaults[stack] == .tuple([]) else { throw failure }
-        let terminal = Model.Process.finished
+        let terminal = CheckedModel.Process.finished
         var active: [String: [String: TLAValue]] = [:]
         for (index, turn) in plan.turns.enumerated() {
             guard turn.frame != nil else { continue }

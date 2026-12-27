@@ -58,7 +58,7 @@ extension LinkedEncoding {
     /// field, or a projection that does not convert to it, is an error: the export would not describe the native graph.
     /// The conversion drops native fields outside the schema, which is sound only while each schema row keeps one class.
     package static func comparisonRows(
-        _ tables: [(role: String, values: [(TLARecord, Int)])], of model: Model
+        _ tables: [(role: String, values: [(TLARecord, Int)])], of model: CheckedModel
     ) throws -> [String: [Row]] {
         var rows: [String: [Row]] = [:]
         for (role, values) in tables {

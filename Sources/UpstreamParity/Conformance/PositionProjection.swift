@@ -24,7 +24,7 @@ package struct PositionProjection: Sendable, Equatable {
         fileprivate let positions: [String: String]
     }
 
-    init?(model: Model, names: ExportedNames, nativeStart: (() throws -> TLAStateProjection?)?) throws {
+    init?(model: CheckedModel, names: ExportedNames, nativeStart: (() throws -> TLAStateProjection?)?) throws {
         if model.processes.isEmpty { return nil }
         let failure = EvidenceFormatError.invalidField(record: model.name.swift, field: "ambiguous process position")
         guard let start = try nativeStart?() else { throw failure }
@@ -78,7 +78,7 @@ package struct PositionProjection: Sendable, Equatable {
 
     /// Follow the gate's checked record offsets. A family stores one counter per process ID,
     /// while a member dictionary stores one whole record per copy ID.
-    private static func hasPosition(_ process: Model.Process, in value: TLAValue, type: ModelType, at path: ArraySlice<Int>) -> Bool {
+    private static func hasPosition(_ process: CheckedModel.Process, in value: TLAValue, type: ModelType, at path: ArraySlice<Int>) -> Bool {
         if case .dictionary(_, let element) = type {
             let values: [TLAValue]
             switch value {
@@ -150,7 +150,7 @@ extension PositionProjection {
 }
 
 extension PositionProjection.Process {
-    fileprivate init(_ process: Model.Process, exported: String, native: String?, procedure: ProcedureProjection?,
+    fileprivate init(_ process: CheckedModel.Process, exported: String, native: String?, procedure: ProcedureProjection?,
                      slots: [String: ProcessSlot], names: ExportedNames, start: TLAStateProjection,
                      failure: EvidenceFormatError) throws {
         guard let end = process.positions.cases.last else { throw failure }
@@ -166,7 +166,7 @@ extension PositionProjection.Process {
         var values = Dictionary(uniqueKeysWithValues: steps.map { ($0, $0) })
         var domain: Set<TLAValue>?
         if let native {
-            let done = Model.Process.finished
+            let done = CheckedModel.Process.finished
             guard let key = TLAStateProjection.Token(validating: native),
                   let initial = start.value(for: key) else { throw failure }
             values[end.text] = done

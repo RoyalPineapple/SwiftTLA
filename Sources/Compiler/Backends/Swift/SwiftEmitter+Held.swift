@@ -11,24 +11,25 @@ extension SwiftEmitter {
     /// last step, which a step on the struct leaves empty.
     /// With `arriving`, the requests are the ones the struct was loaded with, for a run that took no step.
     func heldStored(arriving: Bool = false) -> String? {
-        let hidden = program.layout.variables.filter { stateMemberNames[$0.id] == nil }
-        let counter = authoredProcesses.count == 1 ? counter(of: 0)?.id : nil
         var stored = ""
-        for field in hidden {
-            if field.declaration.origin == .compiler && field.declaration.name == TransitionEffectCall.root {
-                // What the struct's last step said, as the check's state after that step holds it.
-                stored += model.effectsType == nil ? ", \(variable(field.id)): []"
-                    : arriving ? ", \(variable(field.id)): _model._swiftTLAArriving ?? []"
-                    : ", \(variable(field.id)): SwiftTLA._heldOutputs(_model._swiftTLAOutputs)"
-            } else if field.id == counter, locatesPosition {
-                stored += ", \(variable(field.id)): Self._authoredLocation(_model._swiftTLAPosition)"
-            } else if let kept = keptFields()?.first(where: { $0.variable == field.id }) {
-                stored += ", \(variable(field.id)): _model.\(kept.property)"
-            } else {
-                return nil
-            }
+        for field in program.layout.variables where stateMemberNames[field.id] == nil {
+            guard let value = heldControl(field, on: "_model", arriving: arriving) else { return nil }
+            stored += ", \(variable(field.id)): \(value)"
         }
         return stored
+    }
+
+    /// The field walk and machine reconstruction must agree about exactly
+    /// which control fields live on the struct. Procedure stacks stay on the machine.
+    func heldControl(_ field: CompiledVariableLayout, on value: String, arriving: Bool = false) -> String? {
+        if field.declaration.origin == .compiler && field.declaration.name == TransitionEffectCall.root {
+            guard model.effectsType != nil else { return "[SwiftTLA.TransitionEffectObservation]()" }
+            return arriving ? "\(value)._swiftTLAArriving ?? []" : "SwiftTLA._heldOutputs(\(value)._swiftTLAOutputs)"
+        }
+        if authoredProcesses.count == 1, field.id == counter(of: 0)?.id, locatesPosition {
+            return "Self._authoredLocation(\(value)._swiftTLAPosition)"
+        }
+        return keptFields()?.first(where: { $0.variable == field.id }).map { "\(value).\($0.property)" }
     }
 
     /// A value the one process keeps between its turns (`let n = try await pick()`, a loop counter), stored in the
@@ -107,10 +108,8 @@ extension SwiftEmitter {
             let values = action.bindings.indices.map { "_\($0)" }
             let pattern = values.isEmpty ? "" : "(" + values.map { "let " + $0 }.joined(separator: ", ") + ")"
             let arguments = zip(method.labels, values).map { label, value in label.map { "\($0): \(value)" } ?? value }
-            // An input's answer goes to no one here: a caller's reply is routed by the link, not by this step.
             let invoke = "_model.`\(method.name)`(\(arguments.joined(separator: ", ")))"
             let call = returnsValue(method.name) ? "_ = try SwiftTLA._authoredResult(\(invoke))" : "try SwiftTLA._authoredStep(\(invoke))"
-            // A step that makes a choice tries the next value when a run is refused (`_pickInPlace`).
             let take = inPlace.contains(method.name) ? call
                 : "try SwiftTLA._pickInPlace({ \(call) })"
             var step = take
@@ -124,6 +123,7 @@ extension SwiftEmitter {
     }
 
     func heldSource(fields: String, stored: String, turns: Int, inPlace: Bool) -> String {
+        let flag = nativeBoolType
         let type = model.typeName
         // The struct's configuration passed `Configuration`'s checks when the model started, so they cannot fail here.
         // An authored configuration's initializer throws only when it has checks.
@@ -149,17 +149,39 @@ extension SwiftEmitter {
         // An inside step named as an input is refused the other way, which says why (`inputGuard`).
         let admits = model.inputActions.count == model.api.actions.count ? "" : "guard _isInput(_input) else { return false }\n"
         let slowApply = "_heldStep(&_model) { try $0._systemSteps(for: _input) }"
-        let direct = inPlaceInputs()
-        // Checked before the step's closure: read there, the captured `_model` is copied whole.
-        let admitsDirect = "guard _admits(_input, on: _model) else { return false }\n"
-        let apply = !model.api.actions.isEmpty ? admits + (direct.isEmpty ? "return " + slowApply : admitsDirect + """
-            let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
-                \(direct.joined(separator: "\n"))
-                return nil
-            }
-            if let _ran { return _ran }
-            return \(slowApply)
-            """) : uninhabited ? "" : "false"
+        let admitsDirect = "guard _admitted || _admits(_input, on: _model) else { return false }\n"
+        let apply: String
+        if model.api.actions.isEmpty {
+            apply = uninhabited ? "" : "false"
+        } else if model.surface.emitsValueStep, model.authoredHeader?.awaitsServices != true {
+            let authored = model.surface.authoredStruct
+            let eligible = (authored?.inPlaceSteps ?? []).union(authored?.pickingSteps ?? [])
+            let direct = model.inputActions.filter { eligible.contains($0.method.name) }
+            let route = direct.count == model.inputActions.count ? "" : admits + """
+                switch _input {
+                case \(direct.map { "." + $0.action.swiftIdentifier }.joined(separator: ", ")): break
+                default: return \(slowApply)
+                }
+
+                """
+            apply = direct.isEmpty ? admits + "return " + slowApply : route + admitsDirect + """
+                guard let _request = \(type)._stepInput(_input) else { return false }
+                return SwiftTLA._stepInPlace {
+                    _ = try _model.step(_request)
+                    return true
+                } == true
+                """
+        } else {
+            let direct = inPlaceInputs()
+            apply = admits + (direct.isEmpty ? "return " + slowApply : admitsDirect + """
+                let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
+                    \(direct.joined(separator: "\n"))
+                    return nil
+                }
+                if let _ran { return _ran }
+                return \(slowApply)
+                """)
+        }
         // A message sent through a door, or a request the process awaits, goes to whoever runs the step.
         var says = """
             for _request in _step.requests { _ = SwiftTLA._recordDoorMessage(_request) }
@@ -201,12 +223,13 @@ extension SwiftEmitter {
             """
         let running = model.api.actions.isEmpty ? "" : """
             @_documentation(visibility: internal)
-            public mutating func _liveRunOnModel(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+            public mutating func _liveRunOnModel(_ _action: Action?, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
+                                                 everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                                  guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                                  committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                                  deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                 let _loaded = \(loaded)
-                \(release)return try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, guarded: _guarded,
+                \(release)return try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
                                          committed: &_committed, loaded: _loaded, store: { Self._heldMachine($0) },
                                          \(unmoved)deliver: _deliver)
             }
@@ -226,7 +249,7 @@ extension SwiftEmitter {
                 \(take)
             }
             @_documentation(visibility: internal)
-            public static func _heldApply(_ _input: Action, on _model: inout \(type)) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            public static func _heldApply(_ _input: Action, on _model: inout \(type), admitted _admitted: \(flag) = false) -> \(flag) {
                 \(apply)
             }
             private static func _heldStep(

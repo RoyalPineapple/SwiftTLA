@@ -14,7 +14,7 @@ struct CheckerRun {
 
     /// Use the same deterministic run as sendTakingOnlyOutcome. The runtime schedules all owned turns and
     /// delivers the top model's outputs in order. Only the struct is needed between inputs.
-    mutating func send(_ reply: Checker.Action) throws -> [Checker.Output] {
+    mutating func send(_ reply: Checker.StepInput) throws -> [Checker.Output] {
         var committed = 0
         var outputs: [Checker.Output] = []
         let accepted = try ChoicePicker.$current.withValue(nil) {
@@ -22,7 +22,7 @@ struct CheckerRun {
                            publish: { model in
                 outputs += model._said
                 model._said.removeAll(keepingCapacity: true)
-            }, settle: { _, _ in }, retry: { _, _ in false })
+            }, settle: { _, _ in })
         }
         guard accepted else { throw ComposedRefusal(action: "\(reply)") }
         return outputs
@@ -36,7 +36,7 @@ struct CheckerRun {
     /// Event consumers have already emitted the individual claim failures at this arrival.
     /// The remaining output tells the visitor where to resume. A nonterminal evaluation failure
     /// resumes the current row directly without asking a question.
-    mutating func question(after answer: Checker.Action) throws -> Checker.Output? {
+    mutating func question(after answer: Checker.StepInput) throws -> Checker.Output? {
         var question: Checker.Output?
         for output in try send(answer) {
             if case .found = output { continue }
@@ -46,7 +46,7 @@ struct CheckerRun {
         return question
     }
 
-    mutating func ask(_ answer: Checker.Action) throws -> Checker.Output {
+    mutating func ask(_ answer: Checker.StepInput) throws -> Checker.Output {
         guard let request = try question(after: answer) else {
             throw ComposedRefusal(action: "missing validation question")
         }
@@ -57,7 +57,7 @@ struct CheckerRun {
     /// This edge accepts graph-sized answers at the size of the query. The generated dispatch still runs the
     /// author's guards, choices and output handlers. No permission is installed on the caller's task or on other models.
     private struct Replies: _LinkedModel {
-        typealias _Input = Checker.Action
+        typealias _Input = Checker.StepInput
         typealias _Said = Checker._Said
         typealias _Turn = Checker._Turn
         var checker: Checker
@@ -88,7 +88,7 @@ struct CheckerRun {
                 guard Checker.OwnMachine._admits(reply, on: checker) else { return false }
             }
             return _stepInPlace {
-                try _pickInPlace { try Checker._perform(reply, on: &checker) }
+                _ = try checker.step(reply)
                 return true
             } == true
         }

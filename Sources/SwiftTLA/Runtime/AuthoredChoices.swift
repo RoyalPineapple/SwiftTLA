@@ -25,7 +25,7 @@ func forEachSuccessor<Model>(
                     // A step the author's method takes inside this one, such as a member's, is not the application's.
                     try ChoicePicker.$current.withValue(ChoicePicker.never) { try body(&copy) }
                 }
-            } catch let refusal as Refused {
+            } catch let refusal as Refusal {
                 RefusalReasons.note(refusal.reason)
                 running = script.advance()
                 continue
@@ -77,13 +77,14 @@ public func _authoredDomain<Domain: Sequence>(_ domain: Domain) -> [Domain.Eleme
 /// Inside a run that already enumerates choices (a check, which tries every value: `forEachSuccessor`, `everyPick`; or
 /// a holder's step that picks), `step` runs once, on that run's values. With neither a picker nor a script, in a run that
 /// takes only steps with one outcome (`_ModelRun` without a picker), a choice among several values refuses `step`
-/// before its first write and the run stops there (`ambiguousAction`); elsewhere `step` runs once as it is, and one that
-/// does pick stops the program at its `#oneOf`. No caller takes the first value silently.
+/// before its first write and the run stops there (`ambiguousAction`). An isolated value has no enclosing
+/// run, so it gets the same picker as an application. An explicit no-picking scope still wins.
 @_documentation(visibility: internal)
 @inlinable
-public func _pickInPlace<Result>(_ step: () throws -> Result) throws -> Result {
-    if ChoiceScript.current != nil { return try step() }
-    guard let picker = ChoicePicker.picking else {
+public func _pickInPlace<Result>(when needed: Bool = true, _ step: () throws -> Result) throws -> Result {
+    guard needed, ChoiceScript.current == nil else { return try step() }
+    let standalone = ChoicePicker.current == nil && !_tracksAmbiguousPicks
+    guard let picker = standalone ? _applicationPicker() : ChoicePicker.picking else {
         guard _tracksAmbiguousPicks else { return try step() }
         let script = ChoiceScript(single: true)
         do {
@@ -96,12 +97,12 @@ public func _pickInPlace<Result>(_ step: () throws -> Result) throws -> Result {
     let script = ChoiceScript(picker: picker)
     return try ChoiceScript.$current.withValue(script) {
         // When every value is refused, the refusal said is the same whatever order the values were tried in.
-        var first: Refused?
+        var first: Refusal?
         while true {
             do {
                 // A step the author's method takes inside this one, such as a member's, is not the application's.
                 return try ChoicePicker.$current.withValue(ChoicePicker.never) { try step() }
-            } catch let refusal as Refused {
+            } catch let refusal as Refusal {
                 RefusalReasons.note(refusal.reason)
                 if first.map({ refusal.description < $0.description }) ?? true { first = refusal }
                 guard script.advance() else { throw first ?? refusal }
@@ -124,4 +125,11 @@ func everyPick<Outcome>(_ run: () -> Outcome?) -> [Outcome] {
             return outcomes
         }
     }
+}
+
+extension SystemMemberModel {
+    /// Unknown members require an enclosing picker. A generated model supplies
+    /// its own answer from its checked inputs and its concrete children.
+    @_documentation(visibility: internal)
+    public static var _inputCanChoose: Bool { true }
 }

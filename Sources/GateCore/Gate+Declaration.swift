@@ -31,6 +31,17 @@ extension Gate {
         /// the refused run wrote nothing (`_pickInPlace`).
         package var pickingSteps: Set<String> { stepsInPlace(picking: true) }
 
+        /// Any input may be called synchronously by a holder. Unlike pickingSteps,
+        /// this must include bodies whose writes need isolation on refusal.
+        package var choosingInputs: Set<String>? {
+            guard let checked = model ?? shapeModel else { return nil }
+            let turns = Set(processes.flatMap(\.steps))
+            return Set(checked.actions.indices.compactMap { index in
+                let action = checked.actions[index]
+                return !turns.contains(index) && StmtReader.picks(action.body) ? action.name.unescapedSwift : nil
+            })
+        }
+
         /// The methods whose every action runs in place: with `picking`, those of them that make a choice; without, those
         /// that make none.
         private func stepsInPlace(picking: Bool) -> Set<String> {

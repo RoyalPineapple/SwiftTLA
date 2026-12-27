@@ -84,35 +84,64 @@ public struct _HeldKey<Fields: _HeldFields>: Hashable {
     }
 }
 
-/// Compare a nested member on its struct. Its own comparison includes any members it holds.
+extension _HeldKey: Sendable where Fields.HeldModel: Sendable {}
+
+/// A nested value keeps its own typed identity, including any children it owns.
 @_documentation(visibility: internal)
-public func _sameOwnedTurnState<Member: _LinkedModel>(_ left: Member, _ right: Member) -> Bool {
-    left._sameTurnState(as: right)
+public func _ownedIdentity<Member: _HeldFields>(_ member: Member) -> _HeldKey<Member> where Member.HeldModel == Member {
+    _HeldKey(member)
 }
 
-/// A leaf that takes its turns through its held machine has the same typed field walk.
+/// A leaf with procedures still has an authored value. Its machine describes
+/// those fields, but only a _HeldMachine can also run entirely on that value.
 @_documentation(visibility: internal)
 @_disfavoredOverload
-public func _sameOwnedTurnState<Member: SystemMemberModel>(_ left: Member, _ right: Member) -> Bool
-where Member.Machine: _HeldMachine, Member.Machine.HeldModel == Member {
-    _HeldKey<Member.Machine>(left) == _HeldKey<Member.Machine>(right)
+public func _ownedIdentity<Member: SystemMemberModel>(_ member: Member) -> _HeldKey<Member.Machine>
+where Member.Machine: _HeldFields, Member.Machine.HeldModel == Member {
+    _HeldKey(member)
 }
 
-/// The startup guard declines a holder with a member whose process state lives outside its value.
+/// Keep the copy dictionary intact during the turn-state comparison. Each
+/// member's key is made only when the comparison reaches its id.
 @_documentation(visibility: internal)
-@_disfavoredOverload
-public func _sameOwnedTurnState<Member: SystemMemberModel>(_: Member, _: Member) -> Bool { false }
+public struct _OwnedCopyKeys<Fields: _HeldFields>: Hashable {
+    let copies: [MemberID<Fields.HeldModel>: Fields.HeldModel]
 
-/// Compare copies by id, independently of dictionary iteration order.
-@_documentation(visibility: internal)
-public func _sameOwnedCopies<Member>(
-    _ left: [MemberID<Member>: Member], _ right: [MemberID<Member>: Member], by same: (Member, Member) -> Bool
-) -> Bool {
-    guard left.count == right.count else { return false }
-    for (id, value) in left {
-        guard let other = right[id], same(value, other) else { return false }
+    public static func == (left: Self, right: Self) -> Bool {
+        guard left.copies.count == right.copies.count else { return false }
+        for (id, value) in left.copies {
+            guard let other = right.copies[id], _HeldKey<Fields>(value) == _HeldKey<Fields>(other) else { return false }
+        }
+        return true
     }
-    return true
+
+    public func hash(into hasher: inout Hasher) {
+        // Dictionary order can differ. Combine each id with its own member
+        // before folding the entries in an order-independent way.
+        var entries = 0
+        for (id, value) in copies {
+            var entry = hasher
+            entry.combine(id)
+            entry.combine(_HeldKey<Fields>(value))
+            entries ^= entry.finalize()
+        }
+        hasher.combine(copies.count)
+        hasher.combine(entries)
+    }
+}
+
+@_documentation(visibility: internal)
+public func _ownedIdentity<Member: _HeldFields>(_ copies: [MemberID<Member>: Member]) -> _OwnedCopyKeys<Member>
+where Member.HeldModel == Member {
+    _OwnedCopyKeys(copies: copies)
+}
+
+@_documentation(visibility: internal)
+@_disfavoredOverload
+public func _ownedIdentity<Member: SystemMemberModel>(
+    _ copies: [MemberID<Member>: Member]
+) -> _OwnedCopyKeys<Member.Machine> where Member.Machine: _HeldFields, Member.Machine.HeldModel == Member {
+    _OwnedCopyKeys(copies: copies)
 }
 
 /// The export of the author's struct `model`, read from the struct itself.

@@ -18,7 +18,7 @@ struct ProcessSlot: Equatable, Sendable {
     }
     private let ambiguous: AmbiguousNil?
 
-    init(_ local: Model.Process.Plan.Local, names: ExportedNames) throws {
+    init(_ local: CheckedModel.Process.Plan.Local, names: ExportedNames) throws {
         native = local.storageName
         guard local.start == nil else {
             missing = nil

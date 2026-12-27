@@ -1976,13 +1976,16 @@ extension SwiftEmitter {
                     if let membership = authored.membership {
                         let check = membership(name)
                         admitPattern.append("\(apiBinding.argumentPrefix)let \(name)")
-                        checks.append(check)
-                        visitorValidations.append("""
+                        func validation(_ failure: String) -> String {
+                            """
                             guard \(check) else {
                                 SwiftTLA._noteRefusal("\(program.binderNames[binding.binder]!) is not one of its @In values")
-                                return []
+                                return \(failure)
                             }
-                            """)
+                            """
+                        }
+                        checks.append(validation("false"))
+                        visitorValidations.append(validation("[]"))
                     } else {
                         admitPattern.append("\(apiBinding.argumentPrefix)_")
                     }
@@ -2005,7 +2008,7 @@ extension SwiftEmitter {
             let label = ".\(api.swiftIdentifier)" + (pattern.isEmpty ? "" : "(\(pattern.joined(separator: ", ")))")
             if !checks.isEmpty {
                 let admission = ".\(api.swiftIdentifier)(\(admitPattern.joined(separator: ", ")))"
-                admitCases.append("if case \(admission) = _input { return \(checks.joined(separator: " && ")) }")
+                admitCases.append("if case \(admission) = _input {\n\(checks.joined(separator: "\n"))\n}")
             }
             let formalName = action.renderedName
             formalCases.append("case \(label): return FormalActionCall(name: \(String(reflecting: formalName)), arguments: [\(formalArguments.joined(separator: ", "))])")

@@ -134,7 +134,7 @@ package struct ComposedCheck<Side: ComposedSide> {
             budget: budget, goals: goalOrder.count, invariants: invariantOrder.count,
             usesView: side.usesView, frozenFields: 0, shorterStops: false,
             stopOnViolation: false, stopOnReachability: false, retainGraph: true, temporalClaims: temporalOrder.count))
-        func send(_ action: Checker.Action) throws {
+        func send(_ action: Checker.StepInput) throws {
             pending += try engine.send(action)
         }
         func nextArrival() throws {
