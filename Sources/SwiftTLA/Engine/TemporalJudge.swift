@@ -306,8 +306,18 @@ struct TemporalJudge {
                 let from = phase == .suffix ? [edge == 0 || edge > input.graph.offsets[source] ? source : input.graph.targets[edge - 1]] : roots
                 let graph = StateGraph(count: input.graph.count, offsets: input.graph.offsets,
                     targets: input.graph.targets, initial: prefixRoots(from))
-                lassos.find(input: TemporalGraph(graph: graph, fairness: input.fairness,
-                    stateRanks: input.stateRanks, actionRanks: input.actionRanks), groups: fair, region: region())
+                let question = TemporalGraph(graph: graph, fairness: input.fairness,
+                    stateRanks: input.stateRanks, actionRanks: input.actionRanks)
+                // This leaf goes directly from reachable to group judgment. Its prefix
+                // keeps every state and every physical move, in the reach traversal's order.
+                if phase == .searching && node.kind == .alwaysEventually && graph.initial.count == 1
+                    && paths.from == graph.initial && paths.graph == input.graph && paths.collecting
+                    && !paths.within.contains(false) && !paths.keeping.contains(false) {
+                    lassos.reuse(input: question, groups: fair, region: region(),
+                                 queue: paths.queue, ends: paths.ends, parent: paths.parent, via: paths.via)
+                } else {
+                    lassos.find(input: question, groups: fair, region: region())
+                }
             }
         } else if phase == .enter {
             current = cursor
@@ -1026,8 +1036,8 @@ struct TemporalJudge {
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 16), left.triggers, right.triggers, TemporalJudge.OwnMachine._nativeFormalVisit22)
         }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
-            ["advance": .init(file: "TemporalJudge.swift", line: 80, column: 5, endLine: 129, endColumn: 6, fileID: "SwiftTLA/TemporalJudge.swift"),
-                "evaluated": .init(file: "TemporalJudge.swift", line: 211, column: 5, endLine: 237, endColumn: 6, fileID: "SwiftTLA/TemporalJudge.swift"),
+            ["advance": .init(file: "TemporalJudge.swift", line: 80, column: 5, endLine: 139, endColumn: 6, fileID: "SwiftTLA/TemporalJudge.swift"),
+                "evaluated": .init(file: "TemporalJudge.swift", line: 221, column: 5, endLine: 247, endColumn: 6, fileID: "SwiftTLA/TemporalJudge.swift"),
                 "judge": .init(file: "TemporalJudge.swift", line: 64, column: 5, endLine: 74, endColumn: 6, fileID: "SwiftTLA/TemporalJudge.swift")]
         }
         private static func _initialStates(_selectedInitial: State? = nil) throws -> SwiftTLA.InitialEvaluationOutcomes<Snapshot> {
@@ -3569,17 +3579,17 @@ struct TemporalJudge {
         public static var _outputSites: [SwiftTLA.SystemOutputSite<Self>] {
             [
                 SwiftTLA.SystemOutputSite(from: 2, FairLoopSearch.Machine.self,
-                    method: "grouped", location: .init(file: "TemporalJudge.swift", line: 267, column: 5, endLine: 280, endColumn: 6, fileID: "SwiftTLA/TemporalJudge.swift"),
+                    method: "grouped", location: .init(file: "TemporalJudge.swift", line: 277, column: 5, endLine: 290, endColumn: 6, fileID: "SwiftTLA/TemporalJudge.swift"),
                     handler: { _model, _output in
                         try SwiftTLA._authoredStep(_model.`grouped`(_output))
                     }),
                 SwiftTLA.SystemOutputSite(from: 3, LassoSearch.Machine.self,
-                    method: "selected", location: .init(file: "TemporalJudge.swift", line: 407, column: 5, endLine: 423, endColumn: 6, fileID: "SwiftTLA/TemporalJudge.swift"),
+                    method: "selected", location: .init(file: "TemporalJudge.swift", line: 417, column: 5, endLine: 433, endColumn: 6, fileID: "SwiftTLA/TemporalJudge.swift"),
                     handler: { _model, _output in
                         try SwiftTLA._authoredStep(_model.`selected`(_output))
                     }),
                 SwiftTLA.SystemOutputSite(from: 1, PathSearch.Machine.self,
-                    method: "walked", location: .init(file: "TemporalJudge.swift", line: 425, column: 5, endLine: 463, endColumn: 6, fileID: "SwiftTLA/TemporalJudge.swift"),
+                    method: "walked", location: .init(file: "TemporalJudge.swift", line: 435, column: 5, endLine: 473, endColumn: 6, fileID: "SwiftTLA/TemporalJudge.swift"),
                     handler: { _model, _output in
                         try SwiftTLA._authoredStep(_model.`walked`(_output))
                     })
@@ -4156,7 +4166,7 @@ struct TemporalJudge {
         #else
         let _build = "release"
         #endif
-        return ("1b445a75e610c7e5ff26b02ddd2773868efcdab3c8613d20115809c1bc43e83b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
+        return ("00ff766cb3caf88f76fdf1de3b049a69ac901205e1518ce4e9411d63684f3754", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -4166,7 +4176,7 @@ struct TemporalJudge {
             model: "TemporalJudge",
             outputs: ["answer", "evaluate", "trigger"],
             actions: ["judge": .init(emits: [], calls: []), "evaluated": .init(emits: [], calls: [])],
-            handlers: [.init(member: "loops", method: "grouped", arms: [.init(cases: ["found"], reach: .init(emits: [], calls: []), file: "SwiftTLA/TemporalJudge.swift", line: 270)]), .init(member: "lassos", method: "selected", arms: [.init(cases: ["answer"], reach: .init(emits: [], calls: []), file: "SwiftTLA/TemporalJudge.swift", line: 410)]), .init(member: "paths", method: "walked", arms: [.init(cases: ["reached"], reach: .init(emits: ["evaluate", "trigger"], calls: []), file: "SwiftTLA/TemporalJudge.swift", line: 428), .init(cases: ["unreachable"], reach: .init(emits: [], calls: []), file: "SwiftTLA/TemporalJudge.swift", line: 443), .init(cases: ["path"], reach: .init(emits: [], calls: []), file: "SwiftTLA/TemporalJudge.swift", line: 446)])],
+            handlers: [.init(member: "loops", method: "grouped", arms: [.init(cases: ["found"], reach: .init(emits: [], calls: []), file: "SwiftTLA/TemporalJudge.swift", line: 280)]), .init(member: "lassos", method: "selected", arms: [.init(cases: ["answer"], reach: .init(emits: [], calls: []), file: "SwiftTLA/TemporalJudge.swift", line: 420)]), .init(member: "paths", method: "walked", arms: [.init(cases: ["reached"], reach: .init(emits: ["evaluate", "trigger"], calls: []), file: "SwiftTLA/TemporalJudge.swift", line: 438), .init(cases: ["unreachable"], reach: .init(emits: [], calls: []), file: "SwiftTLA/TemporalJudge.swift", line: 453), .init(cases: ["path"], reach: .init(emits: [], calls: []), file: "SwiftTLA/TemporalJudge.swift", line: 456)])],
             members: ["lassos": {
                         LassoSearch._swiftTLAOutputGraph
                     }, "loops": {
@@ -4179,18 +4189,18 @@ struct TemporalJudge {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("TemporalJudge.swift:TemporalJudge:200092c127d5de14")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("TemporalJudge.swift:TemporalJudge:de43f59d821df2f6")
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
         let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
-        return records["TemporalJudge.swift:TemporalJudge:200092c127d5de14"]
+        return records["TemporalJudge.swift:TemporalJudge:de43f59d821df2f6"]
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
-        ("TemporalJudge", "200092c127d5de14")
+        ("TemporalJudge", "de43f59d821df2f6")
     }
 }
 

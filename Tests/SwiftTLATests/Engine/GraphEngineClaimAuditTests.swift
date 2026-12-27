@@ -89,7 +89,8 @@ struct GraphEngineClaimAuditTests {
             Search(cycles: initial.cycles, paths: initial.paths, phase: initial.phase,
                 graph: initial.graph, fairness: initial.fairness, stateRanks: initial.stateRanks,
                 actionRanks: initial.actionRanks, region: initial.region, groups: initial.groups,
-                group: initial.group, roots: initial.roots, oneMove: initial.oneMove, required: initial.required,
+                group: initial.group, roots: initial.roots, eligible: initial.eligible,
+                layer: initial.layer, nearest: initial.nearest, required: initial.required,
                 offsets: initial.offsets, targets: initial.targets, moves: initial.moves, takes: initial.takes,
                 root: initial.root, starts: [1], start: initial.start, triggers: initial.triggers,
                 trigger: initial.trigger, first: initial.first, loop: initial.loop, loopMoves: initial.loopMoves, best: best)

@@ -72,26 +72,30 @@ struct LassoSearch {
     }
 
     enum Phase: String, CaseIterable, Sendable {
-        case idle, group, row, root, cycle, prefix, first, second
+        case idle, distance, layer, group, row, root, cycle, prefix, first, second
 
         private var _formalSetIndex: SwiftTLA._NativeMachineOperations.CaseIndex {
             switch self {
             case .idle:
                 return 0
-            case .group:
+            case .distance:
                 return 1
-            case .row:
+            case .layer:
                 return 2
-            case .root:
+            case .group:
                 return 3
-            case .cycle:
+            case .row:
                 return 4
-            case .prefix:
+            case .root:
                 return 5
-            case .first:
+            case .cycle:
                 return 6
-            case .second:
+            case .prefix:
                 return 7
+            case .first:
+                return 8
+            case .second:
+                return 9
             }
         }
 
@@ -112,7 +116,7 @@ struct LassoSearch {
         }
 
         private static let _formalHashInputs: [SwiftTLA._FormalHash.Input] =
-            SwiftTLA._FormalHash.inputs(of: [.idle, .group, .row, .root, .cycle, .prefix, .first, .second] as [Self])
+            SwiftTLA._FormalHash.inputs(of: [.idle, .distance, .layer, .group, .row, .root, .cycle, .prefix, .first, .second] as [Self])
 
         public static func _formalHash(_ value: Self, into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
             SwiftTLA._FormalHash.combine(Self._formalHashInputs[value._formalSetIndex], into: &hasher)
@@ -123,7 +127,7 @@ struct LassoSearch {
         }
 
         public static var finiteValues: [Self] {
-            [.idle, .group, .row, .root, .cycle, .prefix, .first, .second]
+            [.idle, .distance, .layer, .group, .row, .root, .cycle, .prefix, .first, .second]
         }
     }
 
@@ -171,7 +175,9 @@ struct LassoSearch {
     private(set) var groups: [Set<Int>] = []
     private(set) var group = 0
     private(set) var roots: [Int] = []
-    private(set) var oneMove: Set<Int> = []
+    private(set) var eligible: Set<Int> = []
+    private(set) var layer = 0
+    private(set) var nearest: Set<Int> = []
     private(set) var required: [Bool] = []
     private(set) var offsets: [Int] = [0]
     private(set) var targets: [Int] = []
@@ -194,6 +200,23 @@ struct LassoSearch {
     }
 
     mutating func find(input: TemporalGraph, groups: [Set<Int>], region: LassoRegion) {
+        prepare(input: input, groups: groups, region: region)
+        if phase == .layer {
+            paths.nearest(graph: graph, source: starts[0], eligible: eligible)
+            phase = .distance
+        }
+    }
+
+    /// Only the judge supplies a completed reach, for precisely the same prefix question.
+    mutating func reuse(input: TemporalGraph, groups: [Set<Int>], region: LassoRegion,
+                                queue: [Int], ends: [Int], parent: [Int], via: [Int]) {
+        prepare(input: input, groups: groups, region: region)
+        if phase == .layer {
+            paths.reuse(graph: graph, source: starts[0], queue: queue, ends: ends, parent: parent, via: via)
+        }
+    }
+
+    private mutating func prepare(input: TemporalGraph, groups: [Set<Int>], region: LassoRegion) {
         graph = input.graph
         fairness = input.fairness
         stateRanks = input.stateRanks
@@ -202,31 +225,36 @@ struct LassoSearch {
         starts = input.graph.initial
         triggers = (1..<region.via.count + 1).filter { state in region.via[state - 1] }
         best = Trace(path: [], loop: [], edges: [])
-        // A fair group admits a closed walk through every member. With no restrictions,
-        // starting on that walk beats every longer prefix, even with a longer loop.
-        let home = unrestrictedStart ? groups.filter { members in members.contains(starts[0]) } : []
-        oneMove = []
-        if home.isEmpty {
-            self.groups = groups
-            // A fair walk one move away beats every more distant one. Keep every tie
-            // and its whole group. Only the roots are restricted, never the loop rows.
-            if unrestrictedStart && !groups.isEmpty {
-                let source = starts[0]
-                let next = Set((graph.offsets[source - 1]..<graph.offsets[source]).map { edge in graph.targets[edge] })
-                let near = groups.filter { members in members.contains { state in next.contains(state) } }
-                if !near.isEmpty {
-                    self.groups = near
-                    oneMove = next
-                }
-            }
-            group = 0
+        self.groups = groups
+        group = 0
+        eligible = []
+        nearest = []
+        layer = 0
+        phase = .group
+        if unrestrictedStart && !groups.isEmpty {
+            eligible = Set(Set(groups).flatMap { members in members })
+            phase = .layer
+        }
+    }
+
+    /// Keep discovery order for the physical prefixes, judge order for the tied roots.
+    /// A certified group admits a fair closed walk through each member. Only filter
+    /// starts of loops; a shortest loop may still visit any member of its group.
+    private mutating func selectLayer(queue: [Int], ends: [Int]) {
+        if layer == ends.count {
+            groups = []
             phase = .group
         } else {
-            self.groups = home
-            group = 1
-            roots = starts
-            required = Array(repeating: false, count: graph.count)
-            beginRows()
+            let lower = layer == 0 ? 0 : ends[layer - 1]
+            let upper = ends[layer]
+            let states = Set((lower..<upper).map { index in queue[index] })
+            layer += 1
+            let tied = eligible.intersection(states)
+            if !tied.isEmpty {
+                nearest = tied
+                groups = groups.filter { members in members.contains { state in tied.contains(state) } }
+                phase = .group
+            }
         }
     }
 
@@ -246,20 +274,19 @@ struct LassoSearch {
     }
 
     private mutating func advance() throws {
-        try SwiftTLA._when(phase == .group || phase == .row || phase == .root || phase == .prefix, "phase == .group || phase == .row || phase == .root || phase == .prefix does not hold")
-        if phase == .group {
+        try SwiftTLA._when(phase == .layer || phase == .group || phase == .row || phase == .root || phase == .prefix, "phase == .layer || phase == .group || phase == .row || phase == .root || phase == .prefix does not hold")
+        if phase == .layer {
+            selectLayer(queue: paths.queue, ends: paths.ends)
+        } else if phase == .group {
             if group == groups.count || starts.isEmpty || (!region.via.isEmpty && triggers.isEmpty) {
                 phase = .idle
                 outputs.answer(trace: best)
             } else {
                 let members = groups[group]
                 group += 1
-                roots = (1..<graph.count + 1).filter { state in
-                    members.contains(state) && (oneMove.isEmpty || oneMove.contains(state))
-                }
-                required = (1..<graph.count + 1).map { state in
-                    !region.visit.isEmpty && members.contains(state) && region.visit[state - 1]
-                }
+                roots = nearest.isEmpty ? members.sorted() : members.intersection(nearest).sorted()
+                required = region.visit.isEmpty ? Array(repeating: false, count: graph.count)
+                    : (1..<graph.count + 1).map { state in members.contains(state) && region.visit[state - 1] }
                 if region.visit.isEmpty || required.contains(true) {
                     beginRows()
                 }
@@ -280,6 +307,9 @@ struct LassoSearch {
         } else {
             if start == starts.count {
                 phase = .root
+            } else if !nearest.isEmpty {
+                paths.prefix(destination: roots[root - 1])
+                phase = .first
             } else {
                 let target = triggers.isEmpty ? roots[root - 1] : triggers[trigger]
                 paths.find(graph: graph, from: only(starts[start]), to: only(target),
@@ -322,7 +352,7 @@ struct LassoSearch {
                 phase = .prefix
             } else {
                 // Each selected root in the nearest fair layer admits a fair walk.
-                assert(oneMove.isEmpty && (!unrestrictedStart || roots[root - 1] != starts[0]))
+                assert(nearest.isEmpty)
                 phase = .root
             }
         }
@@ -342,7 +372,7 @@ struct LassoSearch {
     }
     private mutating func received(_ output: PathSearch.Output) {
         switch output {
-        case .reached: break
+        case .reached: phase = .layer
         case .unreachable: nextPrefix()
         case .path(let trace):
             if phase == .first && !triggers.isEmpty {
@@ -379,7 +409,9 @@ struct LassoSearch {
         var groups: [Set<Int>] = []
         var group = 0
         var roots: [Int] = []
-        var oneMove: Set<Int> = []
+        var eligible: Set<Int> = []
+        var layer = 0
+        var nearest: Set<Int> = []
         var required: [Bool] = []
         var offsets: [Int] = [0]
         var targets: [Int] = []
@@ -395,7 +427,7 @@ struct LassoSearch {
         var loopMoves: [Int] = []
         var best = Trace(path: [], loop: [], edges: [])
 
-        public init(phase: Phase = .idle, graph: StateGraph = StateGraph(count: 0, offsets: [0], targets: [], initial: []), fairness: Fairness = Fairness(strong: [], takes: [], enabled: []), stateRanks: [Int] = [], actionRanks: [Int] = [], region: LassoRegion = LassoRegion(first: [], via: [], second: [], visit: [], allowed: [], stutter: []), groups: [Set<Int>] = [], group: SwiftTLA.TLAValue.IntegerLiteralType = 0, roots: [Int] = [], oneMove: Set<Int> = [], required: [Bool] = [], offsets: [Int] = [0], targets: [Int] = [], moves: [Int] = [], takes: [Bool] = [], root: SwiftTLA.TLAValue.IntegerLiteralType = 0, starts: [Int] = [], start: SwiftTLA.TLAValue.IntegerLiteralType = 0, triggers: [Int] = [], trigger: SwiftTLA.TLAValue.IntegerLiteralType = 0, first: Trace = Trace(path: [], loop: [], edges: []), loop: [Int] = [], loopMoves: [Int] = [], best: Trace = Trace(path: [], loop: [], edges: [])) {
+        public init(phase: Phase = .idle, graph: StateGraph = StateGraph(count: 0, offsets: [0], targets: [], initial: []), fairness: Fairness = Fairness(strong: [], takes: [], enabled: []), stateRanks: [Int] = [], actionRanks: [Int] = [], region: LassoRegion = LassoRegion(first: [], via: [], second: [], visit: [], allowed: [], stutter: []), groups: [Set<Int>] = [], group: SwiftTLA.TLAValue.IntegerLiteralType = 0, roots: [Int] = [], eligible: Set<Int> = [], layer: SwiftTLA.TLAValue.IntegerLiteralType = 0, nearest: Set<Int> = [], required: [Bool] = [], offsets: [Int] = [0], targets: [Int] = [], moves: [Int] = [], takes: [Bool] = [], root: SwiftTLA.TLAValue.IntegerLiteralType = 0, starts: [Int] = [], start: SwiftTLA.TLAValue.IntegerLiteralType = 0, triggers: [Int] = [], trigger: SwiftTLA.TLAValue.IntegerLiteralType = 0, first: Trace = Trace(path: [], loop: [], edges: []), loop: [Int] = [], loopMoves: [Int] = [], best: Trace = Trace(path: [], loop: [], edges: [])) {
             self.phase = phase
             self.graph = graph
             self.fairness = fairness
@@ -405,7 +437,9 @@ struct LassoSearch {
             self.groups = groups
             self.group = group
             self.roots = roots
-            self.oneMove = oneMove
+            self.eligible = eligible
+            self.layer = layer
+            self.nearest = nearest
             self.required = required
             self.offsets = offsets
             self.targets = targets
@@ -425,20 +459,22 @@ struct LassoSearch {
         public typealias Effects = OutputRequests
 
         public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
-            [\State.phase: .init(swiftName: "phase", formalName: "phase"), \State.graph: .init(swiftName: "graph", formalName: "graph"), \State.fairness: .init(swiftName: "fairness", formalName: "fairness"), \State.stateRanks: .init(swiftName: "stateRanks", formalName: "stateRanks"), \State.actionRanks: .init(swiftName: "actionRanks", formalName: "actionRanks"), \State.region: .init(swiftName: "region", formalName: "region"), \State.groups: .init(swiftName: "groups", formalName: "groups"), \State.group: .init(swiftName: "group", formalName: "group"), \State.roots: .init(swiftName: "roots", formalName: "roots"), \State.oneMove: .init(swiftName: "oneMove", formalName: "oneMove"), \State.required: .init(swiftName: "required", formalName: "required"), \State.offsets: .init(swiftName: "offsets", formalName: "offsets"), \State.targets: .init(swiftName: "targets", formalName: "targets"), \State.moves: .init(swiftName: "moves", formalName: "moves"), \State.takes: .init(swiftName: "takes", formalName: "takes"), \State.root: .init(swiftName: "root", formalName: "root"), \State.starts: .init(swiftName: "starts", formalName: "starts"), \State.start: .init(swiftName: "start", formalName: "start"), \State.triggers: .init(swiftName: "triggers", formalName: "triggers"), \State.trigger: .init(swiftName: "trigger", formalName: "trigger"), \State.first: .init(swiftName: "first", formalName: "first"), \State.loop: .init(swiftName: "loop", formalName: "loop"), \State.loopMoves: .init(swiftName: "loopMoves", formalName: "loopMoves"), \State.best: .init(swiftName: "best", formalName: "best")]
+            [\State.phase: .init(swiftName: "phase", formalName: "phase"), \State.graph: .init(swiftName: "graph", formalName: "graph"), \State.fairness: .init(swiftName: "fairness", formalName: "fairness"), \State.stateRanks: .init(swiftName: "stateRanks", formalName: "stateRanks"), \State.actionRanks: .init(swiftName: "actionRanks", formalName: "actionRanks"), \State.region: .init(swiftName: "region", formalName: "region"), \State.groups: .init(swiftName: "groups", formalName: "groups"), \State.group: .init(swiftName: "group", formalName: "group"), \State.roots: .init(swiftName: "roots", formalName: "roots"), \State.eligible: .init(swiftName: "eligible", formalName: "eligible"), \State.layer: .init(swiftName: "layer", formalName: "layer"), \State.nearest: .init(swiftName: "nearest", formalName: "nearest"), \State.required: .init(swiftName: "required", formalName: "required"), \State.offsets: .init(swiftName: "offsets", formalName: "offsets"), \State.targets: .init(swiftName: "targets", formalName: "targets"), \State.moves: .init(swiftName: "moves", formalName: "moves"), \State.takes: .init(swiftName: "takes", formalName: "takes"), \State.root: .init(swiftName: "root", formalName: "root"), \State.starts: .init(swiftName: "starts", formalName: "starts"), \State.start: .init(swiftName: "start", formalName: "start"), \State.triggers: .init(swiftName: "triggers", formalName: "triggers"), \State.trigger: .init(swiftName: "trigger", formalName: "trigger"), \State.first: .init(swiftName: "first", formalName: "first"), \State.loop: .init(swiftName: "loop", formalName: "loop"), \State.loopMoves: .init(swiftName: "loopMoves", formalName: "loopMoves"), \State.best: .init(swiftName: "best", formalName: "best")]
         }
 
         public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
-            [\State.phase: "phase", \State.graph: "graph", \State.fairness: "fairness", \State.stateRanks: "stateRanks", \State.actionRanks: "actionRanks", \State.region: "region", \State.groups: "groups", \State.group: "group", \State.roots: "roots", \State.oneMove: "oneMove", \State.required: "required", \State.offsets: "offsets", \State.targets: "targets", \State.moves: "moves", \State.takes: "takes", \State.root: "root", \State.starts: "starts", \State.start: "start", \State.triggers: "triggers", \State.trigger: "trigger", \State.first: "first", \State.loop: "loop", \State.loopMoves: "loopMoves", \State.best: "best"]
+            [\State.phase: "phase", \State.graph: "graph", \State.fairness: "fairness", \State.stateRanks: "stateRanks", \State.actionRanks: "actionRanks", \State.region: "region", \State.groups: "groups", \State.group: "group", \State.roots: "roots", \State.eligible: "eligible", \State.layer: "layer", \State.nearest: "nearest", \State.required: "required", \State.offsets: "offsets", \State.targets: "targets", \State.moves: "moves", \State.takes: "takes", \State.root: "root", \State.starts: "starts", \State.start: "start", \State.triggers: "triggers", \State.trigger: "trigger", \State.first: "first", \State.loop: "loop", \State.loopMoves: "loopMoves", \State.best: "best"]
         }
     }
 
     enum Action: Hashable, Sendable {
         case find(input: TemporalGraph, groups: [Set<Int>], region: LassoRegion)
+        case reuse(input: TemporalGraph, groups: [Set<Int>], region: LassoRegion, queue: [Int], ends: [Int], parent: [Int], via: [Int])
         case advance
 
         public enum Label: String, CaseIterable, Sendable {
             case `find` = "find"
+            case `reuse` = "reuse"
             case `advance` = "advance"
         }
     }
@@ -532,7 +568,7 @@ struct LassoSearch {
             "LassoSearch"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "8409fcec0f27763401ae44272887b216b6d0d262bf3d1a0ac99a157707654bd5"
+            "57d5f40b0e530773b13657af4072b9b58e3131821eed1798f1a5cc819ab2acde"
         }
         public static func _starts(configuration: SwiftTLA.EmptyModelConfiguration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -549,7 +585,9 @@ struct LassoSearch {
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "groups")!, value: try LassoSearch.OwnMachine._nativeFormalValue7(state.groups)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "group")!, value: SwiftTLA._nativeFormalInt(state.group)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "roots")!, value: try LassoSearch.OwnMachine._nativeFormalValue1(state.roots)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "oneMove")!, value: try LassoSearch.OwnMachine._nativeFormalValue6(state.oneMove)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "eligible")!, value: try LassoSearch.OwnMachine._nativeFormalValue6(state.eligible)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "layer")!, value: SwiftTLA._nativeFormalInt(state.layer)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "nearest")!, value: try LassoSearch.OwnMachine._nativeFormalValue6(state.nearest)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "required")!, value: try LassoSearch.OwnMachine._nativeFormalValue3(state.required)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "offsets")!, value: try LassoSearch.OwnMachine._nativeFormalValue1(state.offsets)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "targets")!, value: try LassoSearch.OwnMachine._nativeFormalValue1(state.targets)),
@@ -600,7 +638,7 @@ struct LassoSearch {
 
         public struct Snapshot: Hashable, Sendable {
             public let state: State
-            let _value__swiftTLA_effects_24: [SwiftTLA.TransitionEffectObservation]
+            let _value__swiftTLA_effects_26: [SwiftTLA.TransitionEffectObservation]
 
         }
         private var _execution: Snapshot
@@ -623,7 +661,7 @@ struct LassoSearch {
         public var snapshot: Snapshot {
             _execution
         }
-        private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "phase")!, SwiftTLA._nativeFormalProjectionToken(validating: "graph")!, SwiftTLA._nativeFormalProjectionToken(validating: "fairness")!, SwiftTLA._nativeFormalProjectionToken(validating: "stateRanks")!, SwiftTLA._nativeFormalProjectionToken(validating: "actionRanks")!, SwiftTLA._nativeFormalProjectionToken(validating: "region")!, SwiftTLA._nativeFormalProjectionToken(validating: "groups")!, SwiftTLA._nativeFormalProjectionToken(validating: "group")!, SwiftTLA._nativeFormalProjectionToken(validating: "roots")!, SwiftTLA._nativeFormalProjectionToken(validating: "oneMove")!, SwiftTLA._nativeFormalProjectionToken(validating: "required")!, SwiftTLA._nativeFormalProjectionToken(validating: "offsets")!, SwiftTLA._nativeFormalProjectionToken(validating: "targets")!, SwiftTLA._nativeFormalProjectionToken(validating: "moves")!, SwiftTLA._nativeFormalProjectionToken(validating: "takes")!, SwiftTLA._nativeFormalProjectionToken(validating: "root")!, SwiftTLA._nativeFormalProjectionToken(validating: "starts")!, SwiftTLA._nativeFormalProjectionToken(validating: "start")!, SwiftTLA._nativeFormalProjectionToken(validating: "triggers")!, SwiftTLA._nativeFormalProjectionToken(validating: "trigger")!, SwiftTLA._nativeFormalProjectionToken(validating: "first")!, SwiftTLA._nativeFormalProjectionToken(validating: "loop")!, SwiftTLA._nativeFormalProjectionToken(validating: "loopMoves")!, SwiftTLA._nativeFormalProjectionToken(validating: "best")!, SwiftTLA._nativeFormalProjectionToken(validating: "requestedEffects")!]
+        private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "phase")!, SwiftTLA._nativeFormalProjectionToken(validating: "graph")!, SwiftTLA._nativeFormalProjectionToken(validating: "fairness")!, SwiftTLA._nativeFormalProjectionToken(validating: "stateRanks")!, SwiftTLA._nativeFormalProjectionToken(validating: "actionRanks")!, SwiftTLA._nativeFormalProjectionToken(validating: "region")!, SwiftTLA._nativeFormalProjectionToken(validating: "groups")!, SwiftTLA._nativeFormalProjectionToken(validating: "group")!, SwiftTLA._nativeFormalProjectionToken(validating: "roots")!, SwiftTLA._nativeFormalProjectionToken(validating: "eligible")!, SwiftTLA._nativeFormalProjectionToken(validating: "layer")!, SwiftTLA._nativeFormalProjectionToken(validating: "nearest")!, SwiftTLA._nativeFormalProjectionToken(validating: "required")!, SwiftTLA._nativeFormalProjectionToken(validating: "offsets")!, SwiftTLA._nativeFormalProjectionToken(validating: "targets")!, SwiftTLA._nativeFormalProjectionToken(validating: "moves")!, SwiftTLA._nativeFormalProjectionToken(validating: "takes")!, SwiftTLA._nativeFormalProjectionToken(validating: "root")!, SwiftTLA._nativeFormalProjectionToken(validating: "starts")!, SwiftTLA._nativeFormalProjectionToken(validating: "start")!, SwiftTLA._nativeFormalProjectionToken(validating: "triggers")!, SwiftTLA._nativeFormalProjectionToken(validating: "trigger")!, SwiftTLA._nativeFormalProjectionToken(validating: "first")!, SwiftTLA._nativeFormalProjectionToken(validating: "loop")!, SwiftTLA._nativeFormalProjectionToken(validating: "loopMoves")!, SwiftTLA._nativeFormalProjectionToken(validating: "best")!, SwiftTLA._nativeFormalProjectionToken(validating: "requestedEffects")!]
         public func formalProjection(of snapshot: Snapshot) throws -> SwiftTLA.TLAStateProjection {
             var sink = SwiftTLA._NativeProjectionCollector()
             _ = try _visitFormalProjection(of: snapshot, into: &sink)
@@ -632,72 +670,77 @@ struct LassoSearch {
         public func _visitFormalProjection<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
             of snapshot: Snapshot, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), snapshot.state.actionRanks, LassoSearch.OwnMachine._nativeFormalVisit10)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 23), snapshot.state.best, LassoSearch.OwnMachine._nativeFormalVisit12)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), snapshot.state.fairness, LassoSearch.OwnMachine._nativeFormalVisit16)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 20), snapshot.state.first, LassoSearch.OwnMachine._nativeFormalVisit12)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), snapshot.state.graph, LassoSearch.OwnMachine._nativeFormalVisit18)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 25), snapshot.state.best, LassoSearch.OwnMachine._nativeFormalVisit12)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), snapshot.state.eligible, LassoSearch.OwnMachine._nativeFormalVisit13)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), snapshot.state.fairness, LassoSearch.OwnMachine._nativeFormalVisit17)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 22), snapshot.state.first, LassoSearch.OwnMachine._nativeFormalVisit12)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), snapshot.state.graph, LassoSearch.OwnMachine._nativeFormalVisit19)
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), snapshot.state.group, LassoSearch.OwnMachine._nativeFormalVisit9)
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), snapshot.state.groups, LassoSearch.OwnMachine._nativeFormalVisit20)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 21), snapshot.state.loop, LassoSearch.OwnMachine._nativeFormalVisit10)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 22), snapshot.state.loopMoves, LassoSearch.OwnMachine._nativeFormalVisit10)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 13), snapshot.state.moves, LassoSearch.OwnMachine._nativeFormalVisit10)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), snapshot.state.offsets, LassoSearch.OwnMachine._nativeFormalVisit10)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), snapshot.state.oneMove, LassoSearch.OwnMachine._nativeFormalVisit19)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), snapshot.state.phase, LassoSearch.OwnMachine._nativeFormalVisit29)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), snapshot.state.region, LassoSearch.OwnMachine._nativeFormalVisit31)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 24), snapshot._value__swiftTLA_effects_24) {
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), snapshot.state.layer, LassoSearch.OwnMachine._nativeFormalVisit9)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 23), snapshot.state.loop, LassoSearch.OwnMachine._nativeFormalVisit10)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 24), snapshot.state.loopMoves, LassoSearch.OwnMachine._nativeFormalVisit10)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 15), snapshot.state.moves, LassoSearch.OwnMachine._nativeFormalVisit10)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), snapshot.state.nearest, LassoSearch.OwnMachine._nativeFormalVisit13)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 13), snapshot.state.offsets, LassoSearch.OwnMachine._nativeFormalVisit10)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), snapshot.state.phase, LassoSearch.OwnMachine._nativeFormalVisit31)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), snapshot.state.region, LassoSearch.OwnMachine._nativeFormalVisit33)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 26), snapshot._value__swiftTLA_effects_26) {
                 try $1.projected(.tuple(try $0.map {
                             try $0.formalValue
                         }))
             }
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), snapshot.state.required, LassoSearch.OwnMachine._nativeFormalVisit15)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 15), snapshot.state.root, LassoSearch.OwnMachine._nativeFormalVisit9)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), snapshot.state.required, LassoSearch.OwnMachine._nativeFormalVisit16)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 17), snapshot.state.root, LassoSearch.OwnMachine._nativeFormalVisit9)
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), snapshot.state.roots, LassoSearch.OwnMachine._nativeFormalVisit10)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 17), snapshot.state.start, LassoSearch.OwnMachine._nativeFormalVisit9)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 16), snapshot.state.starts, LassoSearch.OwnMachine._nativeFormalVisit10)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 19), snapshot.state.start, LassoSearch.OwnMachine._nativeFormalVisit9)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 18), snapshot.state.starts, LassoSearch.OwnMachine._nativeFormalVisit10)
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), snapshot.state.stateRanks, LassoSearch.OwnMachine._nativeFormalVisit10)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 14), snapshot.state.takes, LassoSearch.OwnMachine._nativeFormalVisit15)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), snapshot.state.targets, LassoSearch.OwnMachine._nativeFormalVisit10)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 19), snapshot.state.trigger, LassoSearch.OwnMachine._nativeFormalVisit9)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 18), snapshot.state.triggers, LassoSearch.OwnMachine._nativeFormalVisit10)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 16), snapshot.state.takes, LassoSearch.OwnMachine._nativeFormalVisit16)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 14), snapshot.state.targets, LassoSearch.OwnMachine._nativeFormalVisit10)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 21), snapshot.state.trigger, LassoSearch.OwnMachine._nativeFormalVisit9)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 20), snapshot.state.triggers, LassoSearch.OwnMachine._nativeFormalVisit10)
             return true
         }
         @_documentation(visibility: internal)
         public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
             _ left: LassoSearch, _ right: LassoSearch, into visitor: inout Visitor) throws {
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), left.actionRanks, right.actionRanks, LassoSearch.OwnMachine._nativeFormalVisit10)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 23), left.best, right.best, LassoSearch.OwnMachine._nativeFormalVisit12)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), left.fairness, right.fairness, LassoSearch.OwnMachine._nativeFormalVisit16)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 20), left.first, right.first, LassoSearch.OwnMachine._nativeFormalVisit12)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), left.graph, right.graph, LassoSearch.OwnMachine._nativeFormalVisit18)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 25), left.best, right.best, LassoSearch.OwnMachine._nativeFormalVisit12)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), left.eligible, right.eligible, LassoSearch.OwnMachine._nativeFormalVisit13)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), left.fairness, right.fairness, LassoSearch.OwnMachine._nativeFormalVisit17)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 22), left.first, right.first, LassoSearch.OwnMachine._nativeFormalVisit12)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), left.graph, right.graph, LassoSearch.OwnMachine._nativeFormalVisit19)
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), left.group, right.group, LassoSearch.OwnMachine._nativeFormalVisit9)
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), left.groups, right.groups, LassoSearch.OwnMachine._nativeFormalVisit20)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 21), left.loop, right.loop, LassoSearch.OwnMachine._nativeFormalVisit10)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 22), left.loopMoves, right.loopMoves, LassoSearch.OwnMachine._nativeFormalVisit10)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 13), left.moves, right.moves, LassoSearch.OwnMachine._nativeFormalVisit10)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), left.offsets, right.offsets, LassoSearch.OwnMachine._nativeFormalVisit10)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), left.oneMove, right.oneMove, LassoSearch.OwnMachine._nativeFormalVisit19)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.phase, right.phase, LassoSearch.OwnMachine._nativeFormalVisit29)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), left.region, right.region, LassoSearch.OwnMachine._nativeFormalVisit31)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 24), SwiftTLA._heldOutputs(left._swiftTLAOutputs), SwiftTLA._heldOutputs(right._swiftTLAOutputs), {
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), left.layer, right.layer, LassoSearch.OwnMachine._nativeFormalVisit9)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 23), left.loop, right.loop, LassoSearch.OwnMachine._nativeFormalVisit10)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 24), left.loopMoves, right.loopMoves, LassoSearch.OwnMachine._nativeFormalVisit10)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 15), left.moves, right.moves, LassoSearch.OwnMachine._nativeFormalVisit10)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 11), left.nearest, right.nearest, LassoSearch.OwnMachine._nativeFormalVisit13)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 13), left.offsets, right.offsets, LassoSearch.OwnMachine._nativeFormalVisit10)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.phase, right.phase, LassoSearch.OwnMachine._nativeFormalVisit31)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), left.region, right.region, LassoSearch.OwnMachine._nativeFormalVisit33)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 26), SwiftTLA._heldOutputs(left._swiftTLAOutputs), SwiftTLA._heldOutputs(right._swiftTLAOutputs), {
                     try $1.projected(.tuple(try $0.map {
                                 try $0.formalValue
                             }))
                 })
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 10), left.required, right.required, LassoSearch.OwnMachine._nativeFormalVisit15)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 15), left.root, right.root, LassoSearch.OwnMachine._nativeFormalVisit9)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), left.required, right.required, LassoSearch.OwnMachine._nativeFormalVisit16)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 17), left.root, right.root, LassoSearch.OwnMachine._nativeFormalVisit9)
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), left.roots, right.roots, LassoSearch.OwnMachine._nativeFormalVisit10)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 17), left.start, right.start, LassoSearch.OwnMachine._nativeFormalVisit9)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 16), left.starts, right.starts, LassoSearch.OwnMachine._nativeFormalVisit10)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 19), left.start, right.start, LassoSearch.OwnMachine._nativeFormalVisit9)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 18), left.starts, right.starts, LassoSearch.OwnMachine._nativeFormalVisit10)
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), left.stateRanks, right.stateRanks, LassoSearch.OwnMachine._nativeFormalVisit10)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 14), left.takes, right.takes, LassoSearch.OwnMachine._nativeFormalVisit15)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 12), left.targets, right.targets, LassoSearch.OwnMachine._nativeFormalVisit10)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 19), left.trigger, right.trigger, LassoSearch.OwnMachine._nativeFormalVisit9)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 18), left.triggers, right.triggers, LassoSearch.OwnMachine._nativeFormalVisit10)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 16), left.takes, right.takes, LassoSearch.OwnMachine._nativeFormalVisit16)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 14), left.targets, right.targets, LassoSearch.OwnMachine._nativeFormalVisit10)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 21), left.trigger, right.trigger, LassoSearch.OwnMachine._nativeFormalVisit9)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 20), left.triggers, right.triggers, LassoSearch.OwnMachine._nativeFormalVisit10)
         }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
-            ["advance": .init(file: "LassoSearch.swift", line: 103, column: 5, endLine: 145, endColumn: 6, fileID: "SwiftTLA/LassoSearch.swift"),
-                "find": .init(file: "LassoSearch.swift", line: 53, column: 5, endLine: 88, endColumn: 6, fileID: "SwiftTLA/LassoSearch.swift")]
+            ["advance": .init(file: "LassoSearch.swift", line: 127, column: 5, endLine: 171, endColumn: 6, fileID: "SwiftTLA/LassoSearch.swift"),
+                "find": .init(file: "LassoSearch.swift", line: 55, column: 5, endLine: 61, endColumn: 6, fileID: "SwiftTLA/LassoSearch.swift"),
+                "reuse": .init(file: "LassoSearch.swift", line: 64, column: 5, endLine: 70, endColumn: 6, fileID: "SwiftTLA/LassoSearch.swift")]
         }
         private static func _initialStates(_selectedInitial: State? = nil) throws -> SwiftTLA.InitialEvaluationOutcomes<Snapshot> {
             var result: [Snapshot] = []
@@ -714,7 +757,7 @@ struct LassoSearch {
                     let _value_phase_0: Phase = Phase.`idle`
                     evaluatingInitializerOrdinal = nil
                     let _initialValueOrder0 = { (lhs: Phase, rhs: Phase) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                        return LassoSearch.OwnMachine._nativeValueRank32(lhs) < LassoSearch.OwnMachine._nativeValueRank32(rhs)
+                        return LassoSearch.OwnMachine._nativeValueRank34(lhs) < LassoSearch.OwnMachine._nativeValueRank34(rhs)
                     }
                     guard _selectedInitial == nil || !(_initialValueOrder0(_selectedInitial!.phase, _value_phase_0) || _initialValueOrder0(_value_phase_0, _selectedInitial!.phase)) else {
                         return
@@ -798,146 +841,164 @@ struct LassoSearch {
                         try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try LassoSearch.OwnMachine._nativeFormalValue0(_value_phase_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try LassoSearch.OwnMachine._nativeFormalValue2(_value_graph_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try LassoSearch.OwnMachine._nativeFormalValue4(_value_fairness_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_stateRanks_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_actionRanks_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: try LassoSearch.OwnMachine._nativeFormalValue5(_value_region_5)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: try LassoSearch.OwnMachine._nativeFormalValue7(_value_groups_6)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 7, value: SwiftTLA._nativeFormalInt(_value_group_7)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 8, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_roots_8))])
                     }
                     evaluatingInitializerOrdinal = 9
-                    let _value_oneMove_9: Set<SwiftTLA.TLAValue.IntegerLiteralType> = SwiftTLA._nativeSet([], as: Set<SwiftTLA.TLAValue.IntegerLiteralType>.self)
+                    let _value_eligible_9: Set<SwiftTLA.TLAValue.IntegerLiteralType> = SwiftTLA._nativeSet([], as: Set<SwiftTLA.TLAValue.IntegerLiteralType>.self)
                     evaluatingInitializerOrdinal = nil
-                    guard _selectedInitial == nil || _selectedInitial!.oneMove == _value_oneMove_9 else {
+                    guard _selectedInitial == nil || _selectedInitial!.eligible == _value_eligible_9 else {
                         return
                     }
-                    evaluatingInitialBindings = { [_value_phase_0, _value_graph_1, _value_fairness_2, _value_stateRanks_3, _value_actionRanks_4, _value_region_5, _value_groups_6, _value_group_7, _value_roots_8, _value_oneMove_9] in
-                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try LassoSearch.OwnMachine._nativeFormalValue0(_value_phase_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try LassoSearch.OwnMachine._nativeFormalValue2(_value_graph_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try LassoSearch.OwnMachine._nativeFormalValue4(_value_fairness_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_stateRanks_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_actionRanks_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: try LassoSearch.OwnMachine._nativeFormalValue5(_value_region_5)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: try LassoSearch.OwnMachine._nativeFormalValue7(_value_groups_6)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 7, value: SwiftTLA._nativeFormalInt(_value_group_7)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 8, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_roots_8)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 9, value: try LassoSearch.OwnMachine._nativeFormalValue6(_value_oneMove_9))])
+                    evaluatingInitialBindings = { [_value_phase_0, _value_graph_1, _value_fairness_2, _value_stateRanks_3, _value_actionRanks_4, _value_region_5, _value_groups_6, _value_group_7, _value_roots_8, _value_eligible_9] in
+                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try LassoSearch.OwnMachine._nativeFormalValue0(_value_phase_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try LassoSearch.OwnMachine._nativeFormalValue2(_value_graph_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try LassoSearch.OwnMachine._nativeFormalValue4(_value_fairness_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_stateRanks_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_actionRanks_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: try LassoSearch.OwnMachine._nativeFormalValue5(_value_region_5)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: try LassoSearch.OwnMachine._nativeFormalValue7(_value_groups_6)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 7, value: SwiftTLA._nativeFormalInt(_value_group_7)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 8, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_roots_8)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 9, value: try LassoSearch.OwnMachine._nativeFormalValue6(_value_eligible_9))])
                     }
                     evaluatingInitializerOrdinal = 10
-                    let _value_required_10: [SwiftTLA.TLAValue.BooleanLiteralType] = [SwiftTLA.TLAValue.BooleanLiteralType]()
+                    let _value_layer_10: SwiftTLA.TLAValue.IntegerLiteralType = 0
                     evaluatingInitializerOrdinal = nil
-                    guard _selectedInitial == nil || _selectedInitial!.required == _value_required_10 else {
+                    guard SwiftTLA._nativeIntInitialMatches(_selectedInitial?.layer, _value_layer_10) else {
                         return
                     }
-                    evaluatingInitialBindings = { [_value_phase_0, _value_graph_1, _value_fairness_2, _value_stateRanks_3, _value_actionRanks_4, _value_region_5, _value_groups_6, _value_group_7, _value_roots_8, _value_oneMove_9, _value_required_10] in
-                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try LassoSearch.OwnMachine._nativeFormalValue0(_value_phase_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try LassoSearch.OwnMachine._nativeFormalValue2(_value_graph_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try LassoSearch.OwnMachine._nativeFormalValue4(_value_fairness_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_stateRanks_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_actionRanks_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: try LassoSearch.OwnMachine._nativeFormalValue5(_value_region_5)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: try LassoSearch.OwnMachine._nativeFormalValue7(_value_groups_6)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 7, value: SwiftTLA._nativeFormalInt(_value_group_7)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 8, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_roots_8)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 9, value: try LassoSearch.OwnMachine._nativeFormalValue6(_value_oneMove_9)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 10, value: try LassoSearch.OwnMachine._nativeFormalValue3(_value_required_10))])
+                    evaluatingInitialBindings = { [_value_phase_0, _value_graph_1, _value_fairness_2, _value_stateRanks_3, _value_actionRanks_4, _value_region_5, _value_groups_6, _value_group_7, _value_roots_8, _value_eligible_9, _value_layer_10] in
+                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try LassoSearch.OwnMachine._nativeFormalValue0(_value_phase_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try LassoSearch.OwnMachine._nativeFormalValue2(_value_graph_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try LassoSearch.OwnMachine._nativeFormalValue4(_value_fairness_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_stateRanks_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_actionRanks_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: try LassoSearch.OwnMachine._nativeFormalValue5(_value_region_5)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: try LassoSearch.OwnMachine._nativeFormalValue7(_value_groups_6)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 7, value: SwiftTLA._nativeFormalInt(_value_group_7)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 8, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_roots_8)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 9, value: try LassoSearch.OwnMachine._nativeFormalValue6(_value_eligible_9)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 10, value: SwiftTLA._nativeFormalInt(_value_layer_10))])
                     }
                     evaluatingInitializerOrdinal = 11
-                    let _value_offsets_11: [SwiftTLA.TLAValue.IntegerLiteralType] = [0]
+                    let _value_nearest_11: Set<SwiftTLA.TLAValue.IntegerLiteralType> = SwiftTLA._nativeSet([], as: Set<SwiftTLA.TLAValue.IntegerLiteralType>.self)
                     evaluatingInitializerOrdinal = nil
-                    guard _selectedInitial == nil || _selectedInitial!.offsets == _value_offsets_11 else {
+                    guard _selectedInitial == nil || _selectedInitial!.nearest == _value_nearest_11 else {
                         return
                     }
-                    evaluatingInitialBindings = { [_value_phase_0, _value_graph_1, _value_fairness_2, _value_stateRanks_3, _value_actionRanks_4, _value_region_5, _value_groups_6, _value_group_7, _value_roots_8, _value_oneMove_9, _value_required_10, _value_offsets_11] in
-                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try LassoSearch.OwnMachine._nativeFormalValue0(_value_phase_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try LassoSearch.OwnMachine._nativeFormalValue2(_value_graph_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try LassoSearch.OwnMachine._nativeFormalValue4(_value_fairness_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_stateRanks_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_actionRanks_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: try LassoSearch.OwnMachine._nativeFormalValue5(_value_region_5)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: try LassoSearch.OwnMachine._nativeFormalValue7(_value_groups_6)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 7, value: SwiftTLA._nativeFormalInt(_value_group_7)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 8, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_roots_8)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 9, value: try LassoSearch.OwnMachine._nativeFormalValue6(_value_oneMove_9)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 10, value: try LassoSearch.OwnMachine._nativeFormalValue3(_value_required_10)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 11, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_offsets_11))])
+                    evaluatingInitialBindings = { [_value_phase_0, _value_graph_1, _value_fairness_2, _value_stateRanks_3, _value_actionRanks_4, _value_region_5, _value_groups_6, _value_group_7, _value_roots_8, _value_eligible_9, _value_layer_10, _value_nearest_11] in
+                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try LassoSearch.OwnMachine._nativeFormalValue0(_value_phase_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try LassoSearch.OwnMachine._nativeFormalValue2(_value_graph_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try LassoSearch.OwnMachine._nativeFormalValue4(_value_fairness_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_stateRanks_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_actionRanks_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: try LassoSearch.OwnMachine._nativeFormalValue5(_value_region_5)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: try LassoSearch.OwnMachine._nativeFormalValue7(_value_groups_6)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 7, value: SwiftTLA._nativeFormalInt(_value_group_7)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 8, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_roots_8)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 9, value: try LassoSearch.OwnMachine._nativeFormalValue6(_value_eligible_9)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 10, value: SwiftTLA._nativeFormalInt(_value_layer_10)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 11, value: try LassoSearch.OwnMachine._nativeFormalValue6(_value_nearest_11))])
                     }
                     evaluatingInitializerOrdinal = 12
-                    let _value_targets_12: [SwiftTLA.TLAValue.IntegerLiteralType] = [SwiftTLA.TLAValue.IntegerLiteralType]()
+                    let _value_required_12: [SwiftTLA.TLAValue.BooleanLiteralType] = [SwiftTLA.TLAValue.BooleanLiteralType]()
                     evaluatingInitializerOrdinal = nil
-                    guard _selectedInitial == nil || _selectedInitial!.targets == _value_targets_12 else {
+                    guard _selectedInitial == nil || _selectedInitial!.required == _value_required_12 else {
                         return
                     }
-                    evaluatingInitialBindings = { [_value_phase_0, _value_graph_1, _value_fairness_2, _value_stateRanks_3, _value_actionRanks_4, _value_region_5, _value_groups_6, _value_group_7, _value_roots_8, _value_oneMove_9, _value_required_10, _value_offsets_11, _value_targets_12] in
-                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try LassoSearch.OwnMachine._nativeFormalValue0(_value_phase_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try LassoSearch.OwnMachine._nativeFormalValue2(_value_graph_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try LassoSearch.OwnMachine._nativeFormalValue4(_value_fairness_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_stateRanks_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_actionRanks_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: try LassoSearch.OwnMachine._nativeFormalValue5(_value_region_5)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: try LassoSearch.OwnMachine._nativeFormalValue7(_value_groups_6)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 7, value: SwiftTLA._nativeFormalInt(_value_group_7)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 8, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_roots_8)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 9, value: try LassoSearch.OwnMachine._nativeFormalValue6(_value_oneMove_9)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 10, value: try LassoSearch.OwnMachine._nativeFormalValue3(_value_required_10)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 11, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_offsets_11)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 12, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_targets_12))])
+                    evaluatingInitialBindings = { [_value_phase_0, _value_graph_1, _value_fairness_2, _value_stateRanks_3, _value_actionRanks_4, _value_region_5, _value_groups_6, _value_group_7, _value_roots_8, _value_eligible_9, _value_layer_10, _value_nearest_11, _value_required_12] in
+                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try LassoSearch.OwnMachine._nativeFormalValue0(_value_phase_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try LassoSearch.OwnMachine._nativeFormalValue2(_value_graph_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try LassoSearch.OwnMachine._nativeFormalValue4(_value_fairness_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_stateRanks_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_actionRanks_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: try LassoSearch.OwnMachine._nativeFormalValue5(_value_region_5)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: try LassoSearch.OwnMachine._nativeFormalValue7(_value_groups_6)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 7, value: SwiftTLA._nativeFormalInt(_value_group_7)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 8, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_roots_8)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 9, value: try LassoSearch.OwnMachine._nativeFormalValue6(_value_eligible_9)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 10, value: SwiftTLA._nativeFormalInt(_value_layer_10)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 11, value: try LassoSearch.OwnMachine._nativeFormalValue6(_value_nearest_11)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 12, value: try LassoSearch.OwnMachine._nativeFormalValue3(_value_required_12))])
                     }
                     evaluatingInitializerOrdinal = 13
-                    let _value_moves_13: [SwiftTLA.TLAValue.IntegerLiteralType] = [SwiftTLA.TLAValue.IntegerLiteralType]()
+                    let _value_offsets_13: [SwiftTLA.TLAValue.IntegerLiteralType] = [0]
                     evaluatingInitializerOrdinal = nil
-                    guard _selectedInitial == nil || _selectedInitial!.moves == _value_moves_13 else {
+                    guard _selectedInitial == nil || _selectedInitial!.offsets == _value_offsets_13 else {
                         return
                     }
-                    evaluatingInitialBindings = { [_value_phase_0, _value_graph_1, _value_fairness_2, _value_stateRanks_3, _value_actionRanks_4, _value_region_5, _value_groups_6, _value_group_7, _value_roots_8, _value_oneMove_9, _value_required_10, _value_offsets_11, _value_targets_12, _value_moves_13] in
-                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try LassoSearch.OwnMachine._nativeFormalValue0(_value_phase_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try LassoSearch.OwnMachine._nativeFormalValue2(_value_graph_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try LassoSearch.OwnMachine._nativeFormalValue4(_value_fairness_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_stateRanks_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_actionRanks_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: try LassoSearch.OwnMachine._nativeFormalValue5(_value_region_5)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: try LassoSearch.OwnMachine._nativeFormalValue7(_value_groups_6)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 7, value: SwiftTLA._nativeFormalInt(_value_group_7)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 8, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_roots_8)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 9, value: try LassoSearch.OwnMachine._nativeFormalValue6(_value_oneMove_9)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 10, value: try LassoSearch.OwnMachine._nativeFormalValue3(_value_required_10)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 11, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_offsets_11)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 12, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_targets_12)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 13, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_moves_13))])
+                    evaluatingInitialBindings = { [_value_phase_0, _value_graph_1, _value_fairness_2, _value_stateRanks_3, _value_actionRanks_4, _value_region_5, _value_groups_6, _value_group_7, _value_roots_8, _value_eligible_9, _value_layer_10, _value_nearest_11, _value_required_12, _value_offsets_13] in
+                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try LassoSearch.OwnMachine._nativeFormalValue0(_value_phase_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try LassoSearch.OwnMachine._nativeFormalValue2(_value_graph_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try LassoSearch.OwnMachine._nativeFormalValue4(_value_fairness_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_stateRanks_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_actionRanks_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: try LassoSearch.OwnMachine._nativeFormalValue5(_value_region_5)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: try LassoSearch.OwnMachine._nativeFormalValue7(_value_groups_6)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 7, value: SwiftTLA._nativeFormalInt(_value_group_7)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 8, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_roots_8)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 9, value: try LassoSearch.OwnMachine._nativeFormalValue6(_value_eligible_9)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 10, value: SwiftTLA._nativeFormalInt(_value_layer_10)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 11, value: try LassoSearch.OwnMachine._nativeFormalValue6(_value_nearest_11)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 12, value: try LassoSearch.OwnMachine._nativeFormalValue3(_value_required_12)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 13, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_offsets_13))])
                     }
                     evaluatingInitializerOrdinal = 14
-                    let _value_takes_14: [SwiftTLA.TLAValue.BooleanLiteralType] = [SwiftTLA.TLAValue.BooleanLiteralType]()
+                    let _value_targets_14: [SwiftTLA.TLAValue.IntegerLiteralType] = [SwiftTLA.TLAValue.IntegerLiteralType]()
                     evaluatingInitializerOrdinal = nil
-                    guard _selectedInitial == nil || _selectedInitial!.takes == _value_takes_14 else {
+                    guard _selectedInitial == nil || _selectedInitial!.targets == _value_targets_14 else {
                         return
                     }
-                    evaluatingInitialBindings = { [_value_phase_0, _value_graph_1, _value_fairness_2, _value_stateRanks_3, _value_actionRanks_4, _value_region_5, _value_groups_6, _value_group_7, _value_roots_8, _value_oneMove_9, _value_required_10, _value_offsets_11, _value_targets_12, _value_moves_13, _value_takes_14] in
-                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try LassoSearch.OwnMachine._nativeFormalValue0(_value_phase_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try LassoSearch.OwnMachine._nativeFormalValue2(_value_graph_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try LassoSearch.OwnMachine._nativeFormalValue4(_value_fairness_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_stateRanks_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_actionRanks_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: try LassoSearch.OwnMachine._nativeFormalValue5(_value_region_5)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: try LassoSearch.OwnMachine._nativeFormalValue7(_value_groups_6)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 7, value: SwiftTLA._nativeFormalInt(_value_group_7)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 8, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_roots_8)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 9, value: try LassoSearch.OwnMachine._nativeFormalValue6(_value_oneMove_9)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 10, value: try LassoSearch.OwnMachine._nativeFormalValue3(_value_required_10)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 11, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_offsets_11)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 12, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_targets_12)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 13, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_moves_13)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 14, value: try LassoSearch.OwnMachine._nativeFormalValue3(_value_takes_14))])
+                    evaluatingInitialBindings = { [_value_phase_0, _value_graph_1, _value_fairness_2, _value_stateRanks_3, _value_actionRanks_4, _value_region_5, _value_groups_6, _value_group_7, _value_roots_8, _value_eligible_9, _value_layer_10, _value_nearest_11, _value_required_12, _value_offsets_13, _value_targets_14] in
+                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try LassoSearch.OwnMachine._nativeFormalValue0(_value_phase_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try LassoSearch.OwnMachine._nativeFormalValue2(_value_graph_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try LassoSearch.OwnMachine._nativeFormalValue4(_value_fairness_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_stateRanks_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_actionRanks_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: try LassoSearch.OwnMachine._nativeFormalValue5(_value_region_5)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: try LassoSearch.OwnMachine._nativeFormalValue7(_value_groups_6)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 7, value: SwiftTLA._nativeFormalInt(_value_group_7)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 8, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_roots_8)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 9, value: try LassoSearch.OwnMachine._nativeFormalValue6(_value_eligible_9)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 10, value: SwiftTLA._nativeFormalInt(_value_layer_10)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 11, value: try LassoSearch.OwnMachine._nativeFormalValue6(_value_nearest_11)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 12, value: try LassoSearch.OwnMachine._nativeFormalValue3(_value_required_12)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 13, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_offsets_13)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 14, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_targets_14))])
                     }
                     evaluatingInitializerOrdinal = 15
-                    let _value_root_15: SwiftTLA.TLAValue.IntegerLiteralType = 0
+                    let _value_moves_15: [SwiftTLA.TLAValue.IntegerLiteralType] = [SwiftTLA.TLAValue.IntegerLiteralType]()
                     evaluatingInitializerOrdinal = nil
-                    guard SwiftTLA._nativeIntInitialMatches(_selectedInitial?.root, _value_root_15) else {
+                    guard _selectedInitial == nil || _selectedInitial!.moves == _value_moves_15 else {
                         return
                     }
-                    evaluatingInitialBindings = { [_value_phase_0, _value_graph_1, _value_fairness_2, _value_stateRanks_3, _value_actionRanks_4, _value_region_5, _value_groups_6, _value_group_7, _value_roots_8, _value_oneMove_9, _value_required_10, _value_offsets_11, _value_targets_12, _value_moves_13, _value_takes_14, _value_root_15] in
-                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try LassoSearch.OwnMachine._nativeFormalValue0(_value_phase_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try LassoSearch.OwnMachine._nativeFormalValue2(_value_graph_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try LassoSearch.OwnMachine._nativeFormalValue4(_value_fairness_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_stateRanks_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_actionRanks_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: try LassoSearch.OwnMachine._nativeFormalValue5(_value_region_5)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: try LassoSearch.OwnMachine._nativeFormalValue7(_value_groups_6)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 7, value: SwiftTLA._nativeFormalInt(_value_group_7)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 8, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_roots_8)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 9, value: try LassoSearch.OwnMachine._nativeFormalValue6(_value_oneMove_9)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 10, value: try LassoSearch.OwnMachine._nativeFormalValue3(_value_required_10)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 11, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_offsets_11)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 12, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_targets_12)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 13, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_moves_13)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 14, value: try LassoSearch.OwnMachine._nativeFormalValue3(_value_takes_14)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 15, value: SwiftTLA._nativeFormalInt(_value_root_15))])
+                    evaluatingInitialBindings = { [_value_phase_0, _value_graph_1, _value_fairness_2, _value_stateRanks_3, _value_actionRanks_4, _value_region_5, _value_groups_6, _value_group_7, _value_roots_8, _value_eligible_9, _value_layer_10, _value_nearest_11, _value_required_12, _value_offsets_13, _value_targets_14, _value_moves_15] in
+                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try LassoSearch.OwnMachine._nativeFormalValue0(_value_phase_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try LassoSearch.OwnMachine._nativeFormalValue2(_value_graph_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try LassoSearch.OwnMachine._nativeFormalValue4(_value_fairness_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_stateRanks_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_actionRanks_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: try LassoSearch.OwnMachine._nativeFormalValue5(_value_region_5)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: try LassoSearch.OwnMachine._nativeFormalValue7(_value_groups_6)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 7, value: SwiftTLA._nativeFormalInt(_value_group_7)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 8, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_roots_8)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 9, value: try LassoSearch.OwnMachine._nativeFormalValue6(_value_eligible_9)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 10, value: SwiftTLA._nativeFormalInt(_value_layer_10)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 11, value: try LassoSearch.OwnMachine._nativeFormalValue6(_value_nearest_11)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 12, value: try LassoSearch.OwnMachine._nativeFormalValue3(_value_required_12)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 13, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_offsets_13)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 14, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_targets_14)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 15, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_moves_15))])
                     }
                     evaluatingInitializerOrdinal = 16
-                    let _value_starts_16: [SwiftTLA.TLAValue.IntegerLiteralType] = [SwiftTLA.TLAValue.IntegerLiteralType]()
+                    let _value_takes_16: [SwiftTLA.TLAValue.BooleanLiteralType] = [SwiftTLA.TLAValue.BooleanLiteralType]()
                     evaluatingInitializerOrdinal = nil
-                    guard _selectedInitial == nil || _selectedInitial!.starts == _value_starts_16 else {
+                    guard _selectedInitial == nil || _selectedInitial!.takes == _value_takes_16 else {
                         return
                     }
-                    evaluatingInitialBindings = { [_value_phase_0, _value_graph_1, _value_fairness_2, _value_stateRanks_3, _value_actionRanks_4, _value_region_5, _value_groups_6, _value_group_7, _value_roots_8, _value_oneMove_9, _value_required_10, _value_offsets_11, _value_targets_12, _value_moves_13, _value_takes_14, _value_root_15, _value_starts_16] in
-                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try LassoSearch.OwnMachine._nativeFormalValue0(_value_phase_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try LassoSearch.OwnMachine._nativeFormalValue2(_value_graph_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try LassoSearch.OwnMachine._nativeFormalValue4(_value_fairness_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_stateRanks_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_actionRanks_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: try LassoSearch.OwnMachine._nativeFormalValue5(_value_region_5)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: try LassoSearch.OwnMachine._nativeFormalValue7(_value_groups_6)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 7, value: SwiftTLA._nativeFormalInt(_value_group_7)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 8, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_roots_8)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 9, value: try LassoSearch.OwnMachine._nativeFormalValue6(_value_oneMove_9)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 10, value: try LassoSearch.OwnMachine._nativeFormalValue3(_value_required_10)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 11, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_offsets_11)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 12, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_targets_12)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 13, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_moves_13)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 14, value: try LassoSearch.OwnMachine._nativeFormalValue3(_value_takes_14)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 15, value: SwiftTLA._nativeFormalInt(_value_root_15)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 16, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_starts_16))])
+                    evaluatingInitialBindings = { [_value_phase_0, _value_graph_1, _value_fairness_2, _value_stateRanks_3, _value_actionRanks_4, _value_region_5, _value_groups_6, _value_group_7, _value_roots_8, _value_eligible_9, _value_layer_10, _value_nearest_11, _value_required_12, _value_offsets_13, _value_targets_14, _value_moves_15, _value_takes_16] in
+                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try LassoSearch.OwnMachine._nativeFormalValue0(_value_phase_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try LassoSearch.OwnMachine._nativeFormalValue2(_value_graph_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try LassoSearch.OwnMachine._nativeFormalValue4(_value_fairness_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_stateRanks_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_actionRanks_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: try LassoSearch.OwnMachine._nativeFormalValue5(_value_region_5)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: try LassoSearch.OwnMachine._nativeFormalValue7(_value_groups_6)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 7, value: SwiftTLA._nativeFormalInt(_value_group_7)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 8, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_roots_8)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 9, value: try LassoSearch.OwnMachine._nativeFormalValue6(_value_eligible_9)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 10, value: SwiftTLA._nativeFormalInt(_value_layer_10)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 11, value: try LassoSearch.OwnMachine._nativeFormalValue6(_value_nearest_11)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 12, value: try LassoSearch.OwnMachine._nativeFormalValue3(_value_required_12)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 13, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_offsets_13)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 14, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_targets_14)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 15, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_moves_15)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 16, value: try LassoSearch.OwnMachine._nativeFormalValue3(_value_takes_16))])
                     }
                     evaluatingInitializerOrdinal = 17
-                    let _value_start_17: SwiftTLA.TLAValue.IntegerLiteralType = 0
+                    let _value_root_17: SwiftTLA.TLAValue.IntegerLiteralType = 0
                     evaluatingInitializerOrdinal = nil
-                    guard SwiftTLA._nativeIntInitialMatches(_selectedInitial?.start, _value_start_17) else {
+                    guard SwiftTLA._nativeIntInitialMatches(_selectedInitial?.root, _value_root_17) else {
                         return
                     }
-                    evaluatingInitialBindings = { [_value_phase_0, _value_graph_1, _value_fairness_2, _value_stateRanks_3, _value_actionRanks_4, _value_region_5, _value_groups_6, _value_group_7, _value_roots_8, _value_oneMove_9, _value_required_10, _value_offsets_11, _value_targets_12, _value_moves_13, _value_takes_14, _value_root_15, _value_starts_16, _value_start_17] in
-                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try LassoSearch.OwnMachine._nativeFormalValue0(_value_phase_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try LassoSearch.OwnMachine._nativeFormalValue2(_value_graph_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try LassoSearch.OwnMachine._nativeFormalValue4(_value_fairness_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_stateRanks_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_actionRanks_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: try LassoSearch.OwnMachine._nativeFormalValue5(_value_region_5)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: try LassoSearch.OwnMachine._nativeFormalValue7(_value_groups_6)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 7, value: SwiftTLA._nativeFormalInt(_value_group_7)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 8, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_roots_8)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 9, value: try LassoSearch.OwnMachine._nativeFormalValue6(_value_oneMove_9)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 10, value: try LassoSearch.OwnMachine._nativeFormalValue3(_value_required_10)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 11, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_offsets_11)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 12, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_targets_12)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 13, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_moves_13)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 14, value: try LassoSearch.OwnMachine._nativeFormalValue3(_value_takes_14)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 15, value: SwiftTLA._nativeFormalInt(_value_root_15)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 16, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_starts_16)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 17, value: SwiftTLA._nativeFormalInt(_value_start_17))])
+                    evaluatingInitialBindings = { [_value_phase_0, _value_graph_1, _value_fairness_2, _value_stateRanks_3, _value_actionRanks_4, _value_region_5, _value_groups_6, _value_group_7, _value_roots_8, _value_eligible_9, _value_layer_10, _value_nearest_11, _value_required_12, _value_offsets_13, _value_targets_14, _value_moves_15, _value_takes_16, _value_root_17] in
+                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try LassoSearch.OwnMachine._nativeFormalValue0(_value_phase_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try LassoSearch.OwnMachine._nativeFormalValue2(_value_graph_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try LassoSearch.OwnMachine._nativeFormalValue4(_value_fairness_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_stateRanks_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_actionRanks_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: try LassoSearch.OwnMachine._nativeFormalValue5(_value_region_5)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: try LassoSearch.OwnMachine._nativeFormalValue7(_value_groups_6)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 7, value: SwiftTLA._nativeFormalInt(_value_group_7)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 8, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_roots_8)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 9, value: try LassoSearch.OwnMachine._nativeFormalValue6(_value_eligible_9)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 10, value: SwiftTLA._nativeFormalInt(_value_layer_10)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 11, value: try LassoSearch.OwnMachine._nativeFormalValue6(_value_nearest_11)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 12, value: try LassoSearch.OwnMachine._nativeFormalValue3(_value_required_12)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 13, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_offsets_13)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 14, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_targets_14)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 15, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_moves_15)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 16, value: try LassoSearch.OwnMachine._nativeFormalValue3(_value_takes_16)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 17, value: SwiftTLA._nativeFormalInt(_value_root_17))])
                     }
                     evaluatingInitializerOrdinal = 18
-                    let _value_triggers_18: [SwiftTLA.TLAValue.IntegerLiteralType] = [SwiftTLA.TLAValue.IntegerLiteralType]()
+                    let _value_starts_18: [SwiftTLA.TLAValue.IntegerLiteralType] = [SwiftTLA.TLAValue.IntegerLiteralType]()
                     evaluatingInitializerOrdinal = nil
-                    guard _selectedInitial == nil || _selectedInitial!.triggers == _value_triggers_18 else {
+                    guard _selectedInitial == nil || _selectedInitial!.starts == _value_starts_18 else {
                         return
                     }
-                    evaluatingInitialBindings = { [_value_phase_0, _value_graph_1, _value_fairness_2, _value_stateRanks_3, _value_actionRanks_4, _value_region_5, _value_groups_6, _value_group_7, _value_roots_8, _value_oneMove_9, _value_required_10, _value_offsets_11, _value_targets_12, _value_moves_13, _value_takes_14, _value_root_15, _value_starts_16, _value_start_17, _value_triggers_18] in
-                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try LassoSearch.OwnMachine._nativeFormalValue0(_value_phase_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try LassoSearch.OwnMachine._nativeFormalValue2(_value_graph_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try LassoSearch.OwnMachine._nativeFormalValue4(_value_fairness_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_stateRanks_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_actionRanks_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: try LassoSearch.OwnMachine._nativeFormalValue5(_value_region_5)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: try LassoSearch.OwnMachine._nativeFormalValue7(_value_groups_6)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 7, value: SwiftTLA._nativeFormalInt(_value_group_7)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 8, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_roots_8)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 9, value: try LassoSearch.OwnMachine._nativeFormalValue6(_value_oneMove_9)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 10, value: try LassoSearch.OwnMachine._nativeFormalValue3(_value_required_10)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 11, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_offsets_11)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 12, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_targets_12)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 13, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_moves_13)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 14, value: try LassoSearch.OwnMachine._nativeFormalValue3(_value_takes_14)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 15, value: SwiftTLA._nativeFormalInt(_value_root_15)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 16, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_starts_16)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 17, value: SwiftTLA._nativeFormalInt(_value_start_17)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 18, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_triggers_18))])
+                    evaluatingInitialBindings = { [_value_phase_0, _value_graph_1, _value_fairness_2, _value_stateRanks_3, _value_actionRanks_4, _value_region_5, _value_groups_6, _value_group_7, _value_roots_8, _value_eligible_9, _value_layer_10, _value_nearest_11, _value_required_12, _value_offsets_13, _value_targets_14, _value_moves_15, _value_takes_16, _value_root_17, _value_starts_18] in
+                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try LassoSearch.OwnMachine._nativeFormalValue0(_value_phase_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try LassoSearch.OwnMachine._nativeFormalValue2(_value_graph_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try LassoSearch.OwnMachine._nativeFormalValue4(_value_fairness_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_stateRanks_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_actionRanks_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: try LassoSearch.OwnMachine._nativeFormalValue5(_value_region_5)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: try LassoSearch.OwnMachine._nativeFormalValue7(_value_groups_6)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 7, value: SwiftTLA._nativeFormalInt(_value_group_7)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 8, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_roots_8)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 9, value: try LassoSearch.OwnMachine._nativeFormalValue6(_value_eligible_9)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 10, value: SwiftTLA._nativeFormalInt(_value_layer_10)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 11, value: try LassoSearch.OwnMachine._nativeFormalValue6(_value_nearest_11)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 12, value: try LassoSearch.OwnMachine._nativeFormalValue3(_value_required_12)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 13, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_offsets_13)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 14, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_targets_14)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 15, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_moves_15)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 16, value: try LassoSearch.OwnMachine._nativeFormalValue3(_value_takes_16)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 17, value: SwiftTLA._nativeFormalInt(_value_root_17)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 18, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_starts_18))])
                     }
                     evaluatingInitializerOrdinal = 19
-                    let _value_trigger_19: SwiftTLA.TLAValue.IntegerLiteralType = 0
+                    let _value_start_19: SwiftTLA.TLAValue.IntegerLiteralType = 0
                     evaluatingInitializerOrdinal = nil
-                    guard SwiftTLA._nativeIntInitialMatches(_selectedInitial?.trigger, _value_trigger_19) else {
+                    guard SwiftTLA._nativeIntInitialMatches(_selectedInitial?.start, _value_start_19) else {
                         return
                     }
-                    evaluatingInitialBindings = { [_value_phase_0, _value_graph_1, _value_fairness_2, _value_stateRanks_3, _value_actionRanks_4, _value_region_5, _value_groups_6, _value_group_7, _value_roots_8, _value_oneMove_9, _value_required_10, _value_offsets_11, _value_targets_12, _value_moves_13, _value_takes_14, _value_root_15, _value_starts_16, _value_start_17, _value_triggers_18, _value_trigger_19] in
-                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try LassoSearch.OwnMachine._nativeFormalValue0(_value_phase_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try LassoSearch.OwnMachine._nativeFormalValue2(_value_graph_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try LassoSearch.OwnMachine._nativeFormalValue4(_value_fairness_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_stateRanks_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_actionRanks_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: try LassoSearch.OwnMachine._nativeFormalValue5(_value_region_5)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: try LassoSearch.OwnMachine._nativeFormalValue7(_value_groups_6)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 7, value: SwiftTLA._nativeFormalInt(_value_group_7)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 8, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_roots_8)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 9, value: try LassoSearch.OwnMachine._nativeFormalValue6(_value_oneMove_9)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 10, value: try LassoSearch.OwnMachine._nativeFormalValue3(_value_required_10)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 11, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_offsets_11)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 12, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_targets_12)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 13, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_moves_13)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 14, value: try LassoSearch.OwnMachine._nativeFormalValue3(_value_takes_14)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 15, value: SwiftTLA._nativeFormalInt(_value_root_15)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 16, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_starts_16)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 17, value: SwiftTLA._nativeFormalInt(_value_start_17)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 18, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_triggers_18)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 19, value: SwiftTLA._nativeFormalInt(_value_trigger_19))])
+                    evaluatingInitialBindings = { [_value_phase_0, _value_graph_1, _value_fairness_2, _value_stateRanks_3, _value_actionRanks_4, _value_region_5, _value_groups_6, _value_group_7, _value_roots_8, _value_eligible_9, _value_layer_10, _value_nearest_11, _value_required_12, _value_offsets_13, _value_targets_14, _value_moves_15, _value_takes_16, _value_root_17, _value_starts_18, _value_start_19] in
+                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try LassoSearch.OwnMachine._nativeFormalValue0(_value_phase_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try LassoSearch.OwnMachine._nativeFormalValue2(_value_graph_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try LassoSearch.OwnMachine._nativeFormalValue4(_value_fairness_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_stateRanks_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_actionRanks_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: try LassoSearch.OwnMachine._nativeFormalValue5(_value_region_5)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: try LassoSearch.OwnMachine._nativeFormalValue7(_value_groups_6)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 7, value: SwiftTLA._nativeFormalInt(_value_group_7)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 8, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_roots_8)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 9, value: try LassoSearch.OwnMachine._nativeFormalValue6(_value_eligible_9)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 10, value: SwiftTLA._nativeFormalInt(_value_layer_10)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 11, value: try LassoSearch.OwnMachine._nativeFormalValue6(_value_nearest_11)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 12, value: try LassoSearch.OwnMachine._nativeFormalValue3(_value_required_12)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 13, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_offsets_13)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 14, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_targets_14)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 15, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_moves_15)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 16, value: try LassoSearch.OwnMachine._nativeFormalValue3(_value_takes_16)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 17, value: SwiftTLA._nativeFormalInt(_value_root_17)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 18, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_starts_18)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 19, value: SwiftTLA._nativeFormalInt(_value_start_19))])
                     }
                     evaluatingInitializerOrdinal = 20
-                    let _value_first_20: Trace = Trace(path: [SwiftTLA.TLAValue.IntegerLiteralType](), loop: [SwiftTLA.TLAValue.IntegerLiteralType](), edges: [SwiftTLA.TLAValue.IntegerLiteralType]())
+                    let _value_triggers_20: [SwiftTLA.TLAValue.IntegerLiteralType] = [SwiftTLA.TLAValue.IntegerLiteralType]()
                     evaluatingInitializerOrdinal = nil
-                    let _initialValueOrder20 = LassoSearch.OwnMachine._nativePrecedes5
-                    guard _selectedInitial == nil || !(_initialValueOrder20(_selectedInitial!.first, _value_first_20) || _initialValueOrder20(_value_first_20, _selectedInitial!.first)) else {
+                    guard _selectedInitial == nil || _selectedInitial!.triggers == _value_triggers_20 else {
                         return
                     }
-                    evaluatingInitialBindings = { [_value_phase_0, _value_graph_1, _value_fairness_2, _value_stateRanks_3, _value_actionRanks_4, _value_region_5, _value_groups_6, _value_group_7, _value_roots_8, _value_oneMove_9, _value_required_10, _value_offsets_11, _value_targets_12, _value_moves_13, _value_takes_14, _value_root_15, _value_starts_16, _value_start_17, _value_triggers_18, _value_trigger_19, _value_first_20] in
-                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try LassoSearch.OwnMachine._nativeFormalValue0(_value_phase_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try LassoSearch.OwnMachine._nativeFormalValue2(_value_graph_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try LassoSearch.OwnMachine._nativeFormalValue4(_value_fairness_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_stateRanks_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_actionRanks_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: try LassoSearch.OwnMachine._nativeFormalValue5(_value_region_5)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: try LassoSearch.OwnMachine._nativeFormalValue7(_value_groups_6)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 7, value: SwiftTLA._nativeFormalInt(_value_group_7)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 8, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_roots_8)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 9, value: try LassoSearch.OwnMachine._nativeFormalValue6(_value_oneMove_9)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 10, value: try LassoSearch.OwnMachine._nativeFormalValue3(_value_required_10)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 11, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_offsets_11)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 12, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_targets_12)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 13, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_moves_13)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 14, value: try LassoSearch.OwnMachine._nativeFormalValue3(_value_takes_14)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 15, value: SwiftTLA._nativeFormalInt(_value_root_15)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 16, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_starts_16)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 17, value: SwiftTLA._nativeFormalInt(_value_start_17)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 18, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_triggers_18)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 19, value: SwiftTLA._nativeFormalInt(_value_trigger_19)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 20, value: try LassoSearch.OwnMachine._nativeFormalValue8(_value_first_20))])
+                    evaluatingInitialBindings = { [_value_phase_0, _value_graph_1, _value_fairness_2, _value_stateRanks_3, _value_actionRanks_4, _value_region_5, _value_groups_6, _value_group_7, _value_roots_8, _value_eligible_9, _value_layer_10, _value_nearest_11, _value_required_12, _value_offsets_13, _value_targets_14, _value_moves_15, _value_takes_16, _value_root_17, _value_starts_18, _value_start_19, _value_triggers_20] in
+                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try LassoSearch.OwnMachine._nativeFormalValue0(_value_phase_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try LassoSearch.OwnMachine._nativeFormalValue2(_value_graph_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try LassoSearch.OwnMachine._nativeFormalValue4(_value_fairness_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_stateRanks_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_actionRanks_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: try LassoSearch.OwnMachine._nativeFormalValue5(_value_region_5)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: try LassoSearch.OwnMachine._nativeFormalValue7(_value_groups_6)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 7, value: SwiftTLA._nativeFormalInt(_value_group_7)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 8, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_roots_8)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 9, value: try LassoSearch.OwnMachine._nativeFormalValue6(_value_eligible_9)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 10, value: SwiftTLA._nativeFormalInt(_value_layer_10)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 11, value: try LassoSearch.OwnMachine._nativeFormalValue6(_value_nearest_11)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 12, value: try LassoSearch.OwnMachine._nativeFormalValue3(_value_required_12)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 13, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_offsets_13)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 14, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_targets_14)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 15, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_moves_15)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 16, value: try LassoSearch.OwnMachine._nativeFormalValue3(_value_takes_16)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 17, value: SwiftTLA._nativeFormalInt(_value_root_17)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 18, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_starts_18)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 19, value: SwiftTLA._nativeFormalInt(_value_start_19)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 20, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_triggers_20))])
                     }
                     evaluatingInitializerOrdinal = 21
-                    let _value_loop_21: [SwiftTLA.TLAValue.IntegerLiteralType] = [SwiftTLA.TLAValue.IntegerLiteralType]()
+                    let _value_trigger_21: SwiftTLA.TLAValue.IntegerLiteralType = 0
                     evaluatingInitializerOrdinal = nil
-                    guard _selectedInitial == nil || _selectedInitial!.loop == _value_loop_21 else {
+                    guard SwiftTLA._nativeIntInitialMatches(_selectedInitial?.trigger, _value_trigger_21) else {
                         return
                     }
-                    evaluatingInitialBindings = { [_value_phase_0, _value_graph_1, _value_fairness_2, _value_stateRanks_3, _value_actionRanks_4, _value_region_5, _value_groups_6, _value_group_7, _value_roots_8, _value_oneMove_9, _value_required_10, _value_offsets_11, _value_targets_12, _value_moves_13, _value_takes_14, _value_root_15, _value_starts_16, _value_start_17, _value_triggers_18, _value_trigger_19, _value_first_20, _value_loop_21] in
-                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try LassoSearch.OwnMachine._nativeFormalValue0(_value_phase_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try LassoSearch.OwnMachine._nativeFormalValue2(_value_graph_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try LassoSearch.OwnMachine._nativeFormalValue4(_value_fairness_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_stateRanks_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_actionRanks_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: try LassoSearch.OwnMachine._nativeFormalValue5(_value_region_5)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: try LassoSearch.OwnMachine._nativeFormalValue7(_value_groups_6)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 7, value: SwiftTLA._nativeFormalInt(_value_group_7)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 8, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_roots_8)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 9, value: try LassoSearch.OwnMachine._nativeFormalValue6(_value_oneMove_9)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 10, value: try LassoSearch.OwnMachine._nativeFormalValue3(_value_required_10)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 11, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_offsets_11)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 12, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_targets_12)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 13, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_moves_13)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 14, value: try LassoSearch.OwnMachine._nativeFormalValue3(_value_takes_14)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 15, value: SwiftTLA._nativeFormalInt(_value_root_15)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 16, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_starts_16)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 17, value: SwiftTLA._nativeFormalInt(_value_start_17)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 18, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_triggers_18)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 19, value: SwiftTLA._nativeFormalInt(_value_trigger_19)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 20, value: try LassoSearch.OwnMachine._nativeFormalValue8(_value_first_20)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 21, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_loop_21))])
+                    evaluatingInitialBindings = { [_value_phase_0, _value_graph_1, _value_fairness_2, _value_stateRanks_3, _value_actionRanks_4, _value_region_5, _value_groups_6, _value_group_7, _value_roots_8, _value_eligible_9, _value_layer_10, _value_nearest_11, _value_required_12, _value_offsets_13, _value_targets_14, _value_moves_15, _value_takes_16, _value_root_17, _value_starts_18, _value_start_19, _value_triggers_20, _value_trigger_21] in
+                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try LassoSearch.OwnMachine._nativeFormalValue0(_value_phase_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try LassoSearch.OwnMachine._nativeFormalValue2(_value_graph_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try LassoSearch.OwnMachine._nativeFormalValue4(_value_fairness_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_stateRanks_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_actionRanks_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: try LassoSearch.OwnMachine._nativeFormalValue5(_value_region_5)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: try LassoSearch.OwnMachine._nativeFormalValue7(_value_groups_6)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 7, value: SwiftTLA._nativeFormalInt(_value_group_7)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 8, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_roots_8)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 9, value: try LassoSearch.OwnMachine._nativeFormalValue6(_value_eligible_9)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 10, value: SwiftTLA._nativeFormalInt(_value_layer_10)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 11, value: try LassoSearch.OwnMachine._nativeFormalValue6(_value_nearest_11)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 12, value: try LassoSearch.OwnMachine._nativeFormalValue3(_value_required_12)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 13, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_offsets_13)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 14, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_targets_14)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 15, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_moves_15)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 16, value: try LassoSearch.OwnMachine._nativeFormalValue3(_value_takes_16)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 17, value: SwiftTLA._nativeFormalInt(_value_root_17)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 18, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_starts_18)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 19, value: SwiftTLA._nativeFormalInt(_value_start_19)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 20, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_triggers_20)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 21, value: SwiftTLA._nativeFormalInt(_value_trigger_21))])
                     }
                     evaluatingInitializerOrdinal = 22
-                    let _value_loopMoves_22: [SwiftTLA.TLAValue.IntegerLiteralType] = [SwiftTLA.TLAValue.IntegerLiteralType]()
+                    let _value_first_22: Trace = Trace(path: [SwiftTLA.TLAValue.IntegerLiteralType](), loop: [SwiftTLA.TLAValue.IntegerLiteralType](), edges: [SwiftTLA.TLAValue.IntegerLiteralType]())
                     evaluatingInitializerOrdinal = nil
-                    guard _selectedInitial == nil || _selectedInitial!.loopMoves == _value_loopMoves_22 else {
+                    let _initialValueOrder22 = LassoSearch.OwnMachine._nativePrecedes5
+                    guard _selectedInitial == nil || !(_initialValueOrder22(_selectedInitial!.first, _value_first_22) || _initialValueOrder22(_value_first_22, _selectedInitial!.first)) else {
                         return
                     }
-                    evaluatingInitialBindings = { [_value_phase_0, _value_graph_1, _value_fairness_2, _value_stateRanks_3, _value_actionRanks_4, _value_region_5, _value_groups_6, _value_group_7, _value_roots_8, _value_oneMove_9, _value_required_10, _value_offsets_11, _value_targets_12, _value_moves_13, _value_takes_14, _value_root_15, _value_starts_16, _value_start_17, _value_triggers_18, _value_trigger_19, _value_first_20, _value_loop_21, _value_loopMoves_22] in
-                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try LassoSearch.OwnMachine._nativeFormalValue0(_value_phase_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try LassoSearch.OwnMachine._nativeFormalValue2(_value_graph_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try LassoSearch.OwnMachine._nativeFormalValue4(_value_fairness_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_stateRanks_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_actionRanks_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: try LassoSearch.OwnMachine._nativeFormalValue5(_value_region_5)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: try LassoSearch.OwnMachine._nativeFormalValue7(_value_groups_6)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 7, value: SwiftTLA._nativeFormalInt(_value_group_7)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 8, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_roots_8)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 9, value: try LassoSearch.OwnMachine._nativeFormalValue6(_value_oneMove_9)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 10, value: try LassoSearch.OwnMachine._nativeFormalValue3(_value_required_10)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 11, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_offsets_11)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 12, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_targets_12)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 13, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_moves_13)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 14, value: try LassoSearch.OwnMachine._nativeFormalValue3(_value_takes_14)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 15, value: SwiftTLA._nativeFormalInt(_value_root_15)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 16, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_starts_16)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 17, value: SwiftTLA._nativeFormalInt(_value_start_17)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 18, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_triggers_18)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 19, value: SwiftTLA._nativeFormalInt(_value_trigger_19)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 20, value: try LassoSearch.OwnMachine._nativeFormalValue8(_value_first_20)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 21, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_loop_21)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 22, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_loopMoves_22))])
+                    evaluatingInitialBindings = { [_value_phase_0, _value_graph_1, _value_fairness_2, _value_stateRanks_3, _value_actionRanks_4, _value_region_5, _value_groups_6, _value_group_7, _value_roots_8, _value_eligible_9, _value_layer_10, _value_nearest_11, _value_required_12, _value_offsets_13, _value_targets_14, _value_moves_15, _value_takes_16, _value_root_17, _value_starts_18, _value_start_19, _value_triggers_20, _value_trigger_21, _value_first_22] in
+                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try LassoSearch.OwnMachine._nativeFormalValue0(_value_phase_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try LassoSearch.OwnMachine._nativeFormalValue2(_value_graph_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try LassoSearch.OwnMachine._nativeFormalValue4(_value_fairness_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_stateRanks_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_actionRanks_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: try LassoSearch.OwnMachine._nativeFormalValue5(_value_region_5)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: try LassoSearch.OwnMachine._nativeFormalValue7(_value_groups_6)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 7, value: SwiftTLA._nativeFormalInt(_value_group_7)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 8, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_roots_8)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 9, value: try LassoSearch.OwnMachine._nativeFormalValue6(_value_eligible_9)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 10, value: SwiftTLA._nativeFormalInt(_value_layer_10)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 11, value: try LassoSearch.OwnMachine._nativeFormalValue6(_value_nearest_11)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 12, value: try LassoSearch.OwnMachine._nativeFormalValue3(_value_required_12)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 13, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_offsets_13)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 14, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_targets_14)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 15, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_moves_15)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 16, value: try LassoSearch.OwnMachine._nativeFormalValue3(_value_takes_16)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 17, value: SwiftTLA._nativeFormalInt(_value_root_17)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 18, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_starts_18)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 19, value: SwiftTLA._nativeFormalInt(_value_start_19)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 20, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_triggers_20)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 21, value: SwiftTLA._nativeFormalInt(_value_trigger_21)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 22, value: try LassoSearch.OwnMachine._nativeFormalValue8(_value_first_22))])
                     }
                     evaluatingInitializerOrdinal = 23
-                    let _value_best_23: Trace = Trace(path: [SwiftTLA.TLAValue.IntegerLiteralType](), loop: [SwiftTLA.TLAValue.IntegerLiteralType](), edges: [SwiftTLA.TLAValue.IntegerLiteralType]())
+                    let _value_loop_23: [SwiftTLA.TLAValue.IntegerLiteralType] = [SwiftTLA.TLAValue.IntegerLiteralType]()
                     evaluatingInitializerOrdinal = nil
-                    let _initialValueOrder23 = LassoSearch.OwnMachine._nativePrecedes5
-                    guard _selectedInitial == nil || !(_initialValueOrder23(_selectedInitial!.best, _value_best_23) || _initialValueOrder23(_value_best_23, _selectedInitial!.best)) else {
+                    guard _selectedInitial == nil || _selectedInitial!.loop == _value_loop_23 else {
                         return
                     }
-                    evaluatingInitialBindings = { [_value_phase_0, _value_graph_1, _value_fairness_2, _value_stateRanks_3, _value_actionRanks_4, _value_region_5, _value_groups_6, _value_group_7, _value_roots_8, _value_oneMove_9, _value_required_10, _value_offsets_11, _value_targets_12, _value_moves_13, _value_takes_14, _value_root_15, _value_starts_16, _value_start_17, _value_triggers_18, _value_trigger_19, _value_first_20, _value_loop_21, _value_loopMoves_22, _value_best_23] in
-                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try LassoSearch.OwnMachine._nativeFormalValue0(_value_phase_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try LassoSearch.OwnMachine._nativeFormalValue2(_value_graph_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try LassoSearch.OwnMachine._nativeFormalValue4(_value_fairness_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_stateRanks_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_actionRanks_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: try LassoSearch.OwnMachine._nativeFormalValue5(_value_region_5)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: try LassoSearch.OwnMachine._nativeFormalValue7(_value_groups_6)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 7, value: SwiftTLA._nativeFormalInt(_value_group_7)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 8, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_roots_8)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 9, value: try LassoSearch.OwnMachine._nativeFormalValue6(_value_oneMove_9)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 10, value: try LassoSearch.OwnMachine._nativeFormalValue3(_value_required_10)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 11, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_offsets_11)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 12, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_targets_12)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 13, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_moves_13)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 14, value: try LassoSearch.OwnMachine._nativeFormalValue3(_value_takes_14)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 15, value: SwiftTLA._nativeFormalInt(_value_root_15)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 16, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_starts_16)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 17, value: SwiftTLA._nativeFormalInt(_value_start_17)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 18, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_triggers_18)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 19, value: SwiftTLA._nativeFormalInt(_value_trigger_19)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 20, value: try LassoSearch.OwnMachine._nativeFormalValue8(_value_first_20)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 21, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_loop_21)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 22, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_loopMoves_22)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 23, value: try LassoSearch.OwnMachine._nativeFormalValue8(_value_best_23))])
+                    evaluatingInitialBindings = { [_value_phase_0, _value_graph_1, _value_fairness_2, _value_stateRanks_3, _value_actionRanks_4, _value_region_5, _value_groups_6, _value_group_7, _value_roots_8, _value_eligible_9, _value_layer_10, _value_nearest_11, _value_required_12, _value_offsets_13, _value_targets_14, _value_moves_15, _value_takes_16, _value_root_17, _value_starts_18, _value_start_19, _value_triggers_20, _value_trigger_21, _value_first_22, _value_loop_23] in
+                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try LassoSearch.OwnMachine._nativeFormalValue0(_value_phase_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try LassoSearch.OwnMachine._nativeFormalValue2(_value_graph_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try LassoSearch.OwnMachine._nativeFormalValue4(_value_fairness_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_stateRanks_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_actionRanks_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: try LassoSearch.OwnMachine._nativeFormalValue5(_value_region_5)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: try LassoSearch.OwnMachine._nativeFormalValue7(_value_groups_6)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 7, value: SwiftTLA._nativeFormalInt(_value_group_7)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 8, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_roots_8)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 9, value: try LassoSearch.OwnMachine._nativeFormalValue6(_value_eligible_9)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 10, value: SwiftTLA._nativeFormalInt(_value_layer_10)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 11, value: try LassoSearch.OwnMachine._nativeFormalValue6(_value_nearest_11)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 12, value: try LassoSearch.OwnMachine._nativeFormalValue3(_value_required_12)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 13, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_offsets_13)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 14, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_targets_14)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 15, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_moves_15)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 16, value: try LassoSearch.OwnMachine._nativeFormalValue3(_value_takes_16)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 17, value: SwiftTLA._nativeFormalInt(_value_root_17)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 18, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_starts_18)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 19, value: SwiftTLA._nativeFormalInt(_value_start_19)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 20, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_triggers_20)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 21, value: SwiftTLA._nativeFormalInt(_value_trigger_21)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 22, value: try LassoSearch.OwnMachine._nativeFormalValue8(_value_first_22)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 23, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_loop_23))])
                     }
                     evaluatingInitializerOrdinal = 24
-                    let _value__swiftTLA_effects_24: [SwiftTLA.TransitionEffectObservation] = []
+                    let _value_loopMoves_24: [SwiftTLA.TLAValue.IntegerLiteralType] = [SwiftTLA.TLAValue.IntegerLiteralType]()
                     evaluatingInitializerOrdinal = nil
-                    SwiftTLA._appendNativeOutcome(&result, Snapshot(state: State(phase: _value_phase_0, graph: _value_graph_1, fairness: _value_fairness_2, stateRanks: _value_stateRanks_3, actionRanks: _value_actionRanks_4, region: _value_region_5, groups: _value_groups_6, group: _value_group_7, roots: _value_roots_8, oneMove: _value_oneMove_9, required: _value_required_10, offsets: _value_offsets_11, targets: _value_targets_12, moves: _value_moves_13, takes: _value_takes_14, root: _value_root_15, starts: _value_starts_16, start: _value_start_17, triggers: _value_triggers_18, trigger: _value_trigger_19, first: _value_first_20, loop: _value_loop_21, loopMoves: _value_loopMoves_22, best: _value_best_23), _value__swiftTLA_effects_24: _value__swiftTLA_effects_24))
+                    guard _selectedInitial == nil || _selectedInitial!.loopMoves == _value_loopMoves_24 else {
+                        return
+                    }
+                    evaluatingInitialBindings = { [_value_phase_0, _value_graph_1, _value_fairness_2, _value_stateRanks_3, _value_actionRanks_4, _value_region_5, _value_groups_6, _value_group_7, _value_roots_8, _value_eligible_9, _value_layer_10, _value_nearest_11, _value_required_12, _value_offsets_13, _value_targets_14, _value_moves_15, _value_takes_16, _value_root_17, _value_starts_18, _value_start_19, _value_triggers_20, _value_trigger_21, _value_first_22, _value_loop_23, _value_loopMoves_24] in
+                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try LassoSearch.OwnMachine._nativeFormalValue0(_value_phase_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try LassoSearch.OwnMachine._nativeFormalValue2(_value_graph_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try LassoSearch.OwnMachine._nativeFormalValue4(_value_fairness_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_stateRanks_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_actionRanks_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: try LassoSearch.OwnMachine._nativeFormalValue5(_value_region_5)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: try LassoSearch.OwnMachine._nativeFormalValue7(_value_groups_6)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 7, value: SwiftTLA._nativeFormalInt(_value_group_7)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 8, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_roots_8)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 9, value: try LassoSearch.OwnMachine._nativeFormalValue6(_value_eligible_9)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 10, value: SwiftTLA._nativeFormalInt(_value_layer_10)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 11, value: try LassoSearch.OwnMachine._nativeFormalValue6(_value_nearest_11)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 12, value: try LassoSearch.OwnMachine._nativeFormalValue3(_value_required_12)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 13, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_offsets_13)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 14, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_targets_14)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 15, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_moves_15)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 16, value: try LassoSearch.OwnMachine._nativeFormalValue3(_value_takes_16)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 17, value: SwiftTLA._nativeFormalInt(_value_root_17)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 18, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_starts_18)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 19, value: SwiftTLA._nativeFormalInt(_value_start_19)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 20, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_triggers_20)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 21, value: SwiftTLA._nativeFormalInt(_value_trigger_21)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 22, value: try LassoSearch.OwnMachine._nativeFormalValue8(_value_first_22)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 23, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_loop_23)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 24, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_loopMoves_24))])
+                    }
+                    evaluatingInitializerOrdinal = 25
+                    let _value_best_25: Trace = Trace(path: [SwiftTLA.TLAValue.IntegerLiteralType](), loop: [SwiftTLA.TLAValue.IntegerLiteralType](), edges: [SwiftTLA.TLAValue.IntegerLiteralType]())
+                    evaluatingInitializerOrdinal = nil
+                    let _initialValueOrder25 = LassoSearch.OwnMachine._nativePrecedes5
+                    guard _selectedInitial == nil || !(_initialValueOrder25(_selectedInitial!.best, _value_best_25) || _initialValueOrder25(_value_best_25, _selectedInitial!.best)) else {
+                        return
+                    }
+                    evaluatingInitialBindings = { [_value_phase_0, _value_graph_1, _value_fairness_2, _value_stateRanks_3, _value_actionRanks_4, _value_region_5, _value_groups_6, _value_group_7, _value_roots_8, _value_eligible_9, _value_layer_10, _value_nearest_11, _value_required_12, _value_offsets_13, _value_targets_14, _value_moves_15, _value_takes_16, _value_root_17, _value_starts_18, _value_start_19, _value_triggers_20, _value_trigger_21, _value_first_22, _value_loop_23, _value_loopMoves_24, _value_best_25] in
+                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try LassoSearch.OwnMachine._nativeFormalValue0(_value_phase_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try LassoSearch.OwnMachine._nativeFormalValue2(_value_graph_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try LassoSearch.OwnMachine._nativeFormalValue4(_value_fairness_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_stateRanks_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_actionRanks_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: try LassoSearch.OwnMachine._nativeFormalValue5(_value_region_5)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: try LassoSearch.OwnMachine._nativeFormalValue7(_value_groups_6)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 7, value: SwiftTLA._nativeFormalInt(_value_group_7)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 8, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_roots_8)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 9, value: try LassoSearch.OwnMachine._nativeFormalValue6(_value_eligible_9)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 10, value: SwiftTLA._nativeFormalInt(_value_layer_10)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 11, value: try LassoSearch.OwnMachine._nativeFormalValue6(_value_nearest_11)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 12, value: try LassoSearch.OwnMachine._nativeFormalValue3(_value_required_12)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 13, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_offsets_13)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 14, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_targets_14)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 15, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_moves_15)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 16, value: try LassoSearch.OwnMachine._nativeFormalValue3(_value_takes_16)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 17, value: SwiftTLA._nativeFormalInt(_value_root_17)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 18, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_starts_18)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 19, value: SwiftTLA._nativeFormalInt(_value_start_19)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 20, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_triggers_20)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 21, value: SwiftTLA._nativeFormalInt(_value_trigger_21)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 22, value: try LassoSearch.OwnMachine._nativeFormalValue8(_value_first_22)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 23, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_loop_23)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 24, value: try LassoSearch.OwnMachine._nativeFormalValue1(_value_loopMoves_24)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 25, value: try LassoSearch.OwnMachine._nativeFormalValue8(_value_best_25))])
+                    }
+                    evaluatingInitializerOrdinal = 26
+                    let _value__swiftTLA_effects_26: [SwiftTLA.TransitionEffectObservation] = []
+                    evaluatingInitializerOrdinal = nil
+                    SwiftTLA._appendNativeOutcome(&result, Snapshot(state: State(phase: _value_phase_0, graph: _value_graph_1, fairness: _value_fairness_2, stateRanks: _value_stateRanks_3, actionRanks: _value_actionRanks_4, region: _value_region_5, groups: _value_groups_6, group: _value_group_7, roots: _value_roots_8, eligible: _value_eligible_9, layer: _value_layer_10, nearest: _value_nearest_11, required: _value_required_12, offsets: _value_offsets_13, targets: _value_targets_14, moves: _value_moves_15, takes: _value_takes_16, root: _value_root_17, starts: _value_starts_18, start: _value_start_19, triggers: _value_triggers_20, trigger: _value_trigger_21, first: _value_first_22, loop: _value_loop_23, loopMoves: _value_loopMoves_24, best: _value_best_25), _value__swiftTLA_effects_26: _value__swiftTLA_effects_26))
                 }, onEvaluationFailure: { failure in
                 SwiftTLA._appendNativeOutcome(&failures, SwiftTLA._nativeInitialFailure(
                     evaluatingInitializerOrdinal,
@@ -982,7 +1043,7 @@ struct LassoSearch {
                 self.cause = cause
             }
         }
-        private static func _visitSuccessors0(from state: Snapshot, _input_0: TemporalGraph, ___binder_4_1_27_0_4_0_1_1_s0_1: [Set<SwiftTLA.TLAValue.IntegerLiteralType>], ___binder_4_1_27_0_4_0_1_2_s0_2: LassoRegion, model _loaded: SwiftTLA._AuthoredLoad<LassoSearch>,
+        private static func _visitSuccessors0(from state: Snapshot, _input_0: TemporalGraph, ___binder_4_1_29_0_4_0_1_1_s0_1: [Set<SwiftTLA.TLAValue.IntegerLiteralType>], ___binder_4_1_29_0_4_0_1_2_s0_2: LassoRegion, model _loaded: SwiftTLA._AuthoredLoad<LassoSearch>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
                                                       onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
                 throw $0
@@ -997,12 +1058,12 @@ struct LassoSearch {
             }
 
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, onEvaluationFailure: onAlternativeFailure, {
-                    try SwiftTLA._authoredStep($0.`find`(input: _input_0, groups: ___binder_4_1_27_0_4_0_1_1_s0_1, region: ___binder_4_1_27_0_4_0_1_2_s0_2))
+                    try SwiftTLA._authoredStep($0.`find`(input: _input_0, groups: ___binder_4_1_29_0_4_0_1_1_s0_1, region: ___binder_4_1_29_0_4_0_1_2_s0_2))
                 }, said: {
                     SwiftTLA._takeSaid(&$0)
                 }, effects: { _next, _effects in
 
-                let candidate = Snapshot(state: State(phase: _next.phase, graph: _next.graph, fairness: _next.fairness, stateRanks: _next.stateRanks, actionRanks: _next.actionRanks, region: _next.region, groups: _next.groups, group: _next.group, roots: _next.roots, oneMove: _next.oneMove, required: _next.required, offsets: _next.offsets, targets: _next.targets, moves: _next.moves, takes: _next.takes, root: _next.root, starts: _next.starts, start: _next.start, triggers: _next.triggers, trigger: _next.trigger, first: _next.first, loop: _next.loop, loopMoves: _next.loopMoves, best: _next.best), _value__swiftTLA_effects_24: _effects)
+                let candidate = Snapshot(state: State(phase: _next.phase, graph: _next.graph, fairness: _next.fairness, stateRanks: _next.stateRanks, actionRanks: _next.actionRanks, region: _next.region, groups: _next.groups, group: _next.group, roots: _next.roots, eligible: _next.eligible, layer: _next.layer, nearest: _next.nearest, required: _next.required, offsets: _next.offsets, targets: _next.targets, moves: _next.moves, takes: _next.takes, root: _next.root, starts: _next.starts, start: _next.start, triggers: _next.triggers, trigger: _next.trigger, first: _next.first, loop: _next.loop, loopMoves: _next.loopMoves, best: _next.best), _value__swiftTLA_effects_26: _effects)
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
                 if retained {
@@ -1012,7 +1073,37 @@ struct LassoSearch {
 
             return []
         }
-        private static func _visitSuccessors1(from state: Snapshot, model _loaded: SwiftTLA._AuthoredLoad<LassoSearch>,
+        private static func _visitSuccessors1(from state: Snapshot, _input_4: TemporalGraph, ___binder_4_1_30_0_4_0_1_1_s0_5: [Set<SwiftTLA.TLAValue.IntegerLiteralType>], ___binder_4_1_30_0_4_0_1_2_s0_6: LassoRegion, _queue_7: [SwiftTLA.TLAValue.IntegerLiteralType], _ends_8: [SwiftTLA.TLAValue.IntegerLiteralType], _parent_9: [SwiftTLA.TLAValue.IntegerLiteralType], _via_10: [SwiftTLA.TLAValue.IntegerLiteralType], model _loaded: SwiftTLA._AuthoredLoad<LassoSearch>,
+                                                      checking context: inout CheckingContext<CheckingRegisters>?,
+                                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
+                throw $0
+            },
+                                                      _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
+
+            let _model = try _loaded.get()
+            var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
+            var yields = SwiftTLA._nativeBranchYieldBuffer(context)
+            defer {
+                SwiftTLA._nativePublishBranchYields(&context, yields)
+            }
+
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, onEvaluationFailure: onAlternativeFailure, {
+                    try SwiftTLA._authoredStep($0.`reuse`(input: _input_4, groups: ___binder_4_1_30_0_4_0_1_1_s0_5, region: ___binder_4_1_30_0_4_0_1_2_s0_6, queue: _queue_7, ends: _ends_8, parent: _parent_9, via: _via_10))
+                }, said: {
+                    SwiftTLA._takeSaid(&$0)
+                }, effects: { _next, _effects in
+
+                let candidate = Snapshot(state: State(phase: _next.phase, graph: _next.graph, fairness: _next.fairness, stateRanks: _next.stateRanks, actionRanks: _next.actionRanks, region: _next.region, groups: _next.groups, group: _next.group, roots: _next.roots, eligible: _next.eligible, layer: _next.layer, nearest: _next.nearest, required: _next.required, offsets: _next.offsets, targets: _next.targets, moves: _next.moves, takes: _next.takes, root: _next.root, starts: _next.starts, start: _next.start, triggers: _next.triggers, trigger: _next.trigger, first: _next.first, loop: _next.loop, loopMoves: _next.loopMoves, best: _next.best), _value__swiftTLA_effects_26: _effects)
+                let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
+                SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
+                if retained {
+                        try visit(candidate)
+                    }
+                })
+
+            return []
+        }
+        private static func _visitSuccessors2(from state: Snapshot, model _loaded: SwiftTLA._AuthoredLoad<LassoSearch>,
                                                       checking context: inout CheckingContext<CheckingRegisters>?,
                                                       onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
                 throw $0
@@ -1032,7 +1123,7 @@ struct LassoSearch {
                     SwiftTLA._takeSaid(&$0)
                 }, effects: { _next, _effects in
 
-                let candidate = Snapshot(state: State(phase: _next.phase, graph: _next.graph, fairness: _next.fairness, stateRanks: _next.stateRanks, actionRanks: _next.actionRanks, region: _next.region, groups: _next.groups, group: _next.group, roots: _next.roots, oneMove: _next.oneMove, required: _next.required, offsets: _next.offsets, targets: _next.targets, moves: _next.moves, takes: _next.takes, root: _next.root, starts: _next.starts, start: _next.start, triggers: _next.triggers, trigger: _next.trigger, first: _next.first, loop: _next.loop, loopMoves: _next.loopMoves, best: _next.best), _value__swiftTLA_effects_24: _effects)
+                let candidate = Snapshot(state: State(phase: _next.phase, graph: _next.graph, fairness: _next.fairness, stateRanks: _next.stateRanks, actionRanks: _next.actionRanks, region: _next.region, groups: _next.groups, group: _next.group, roots: _next.roots, eligible: _next.eligible, layer: _next.layer, nearest: _next.nearest, required: _next.required, offsets: _next.offsets, targets: _next.targets, moves: _next.moves, takes: _next.takes, root: _next.root, starts: _next.starts, start: _next.start, triggers: _next.triggers, trigger: _next.trigger, first: _next.first, loop: _next.loop, loopMoves: _next.loopMoves, best: _next.best), _value__swiftTLA_effects_26: _effects)
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
                 if retained {
@@ -1046,7 +1137,7 @@ struct LassoSearch {
             var model = SwiftTLA._buildAuthoredModel {
                 LassoSearch(_swiftTLALoading: state.state)
             }
-            model._swiftTLAArriving = state._value__swiftTLA_effects_24
+            model._swiftTLAArriving = state._value__swiftTLA_effects_26
             return model
         }
         private static func _authoredPosition(_ location: _ControlLocation) -> LassoSearch.Position {
@@ -1095,8 +1186,10 @@ struct LassoSearch {
         }
         fileprivate static func _formalCall(for action: Action) throws -> FormalActionCall {
             switch action {
-                case .find(input: let _input_0, groups: let ___binder_4_1_27_0_4_0_1_1_s0_1, region: let ___binder_4_1_27_0_4_0_1_2_s0_2):
-                return FormalActionCall(name: "find", arguments: [try LassoSearch.OwnMachine._nativeFormalValue39(_input_0), try LassoSearch.OwnMachine._nativeFormalValue7(___binder_4_1_27_0_4_0_1_1_s0_1), try LassoSearch.OwnMachine._nativeFormalValue5(___binder_4_1_27_0_4_0_1_2_s0_2)])
+                case .find(input: let _input_0, groups: let ___binder_4_1_29_0_4_0_1_1_s0_1, region: let ___binder_4_1_29_0_4_0_1_2_s0_2):
+                return FormalActionCall(name: "find", arguments: [try LassoSearch.OwnMachine._nativeFormalValue41(_input_0), try LassoSearch.OwnMachine._nativeFormalValue7(___binder_4_1_29_0_4_0_1_1_s0_1), try LassoSearch.OwnMachine._nativeFormalValue5(___binder_4_1_29_0_4_0_1_2_s0_2)])
+            case .reuse(input: let _input_4, groups: let ___binder_4_1_30_0_4_0_1_1_s0_5, region: let ___binder_4_1_30_0_4_0_1_2_s0_6, queue: let _queue_7, ends: let _ends_8, parent: let _parent_9, via: let _via_10):
+                return FormalActionCall(name: "reuse", arguments: [try LassoSearch.OwnMachine._nativeFormalValue41(_input_4), try LassoSearch.OwnMachine._nativeFormalValue7(___binder_4_1_30_0_4_0_1_1_s0_5), try LassoSearch.OwnMachine._nativeFormalValue5(___binder_4_1_30_0_4_0_1_2_s0_6), try LassoSearch.OwnMachine._nativeFormalValue1(_queue_7), try LassoSearch.OwnMachine._nativeFormalValue1(_ends_8), try LassoSearch.OwnMachine._nativeFormalValue1(_parent_9), try LassoSearch.OwnMachine._nativeFormalValue1(_via_10)])
             case .advance:
                 return FormalActionCall(name: "advance", arguments: [])
             }
@@ -1107,7 +1200,9 @@ struct LassoSearch {
         public static func _systemFormalLabels(for action: Action) -> [SwiftTLA.TLAValue.StringLiteralType] {
             switch action {
             case .find:
-                ["input", "__binder_4_1_27_0_4_0_1_1_s0", "__binder_4_1_27_0_4_0_1_2_s0"]
+                ["input", "__binder_4_1_29_0_4_0_1_1_s0", "__binder_4_1_29_0_4_0_1_2_s0"]
+            case .reuse:
+                ["input", "__binder_4_1_30_0_4_0_1_1_s0", "__binder_4_1_30_0_4_0_1_2_s0", "queue", "ends", "parent", "via"]
             case .advance:
                 []
             }
@@ -1137,6 +1232,8 @@ struct LassoSearch {
             switch action {
             case .find:
                 return true
+            case .reuse:
+                return true
             default:
                 return false
             }
@@ -1147,13 +1244,17 @@ struct LassoSearch {
             },
                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
             switch action {
-                case .find(input: let _input_0, groups: let ___binder_4_1_27_0_4_0_1_1_s0_1, region: let ___binder_4_1_27_0_4_0_1_2_s0_2):
+                case .find(input: let _input_0, groups: let ___binder_4_1_29_0_4_0_1_1_s0_1, region: let ___binder_4_1_29_0_4_0_1_2_s0_2):
 
-            return try Self._visitSuccessors0(from: _execution, _input_0: _input_0, ___binder_4_1_27_0_4_0_1_1_s0_1: ___binder_4_1_27_0_4_0_1_1_s0_1, ___binder_4_1_27_0_4_0_1_2_s0_2: ___binder_4_1_27_0_4_0_1_2_s0_2, model: _loaded, checking: &context,
+            return try Self._visitSuccessors0(from: _execution, _input_0: _input_0, ___binder_4_1_29_0_4_0_1_1_s0_1: ___binder_4_1_29_0_4_0_1_1_s0_1, ___binder_4_1_29_0_4_0_1_2_s0_2: ___binder_4_1_29_0_4_0_1_2_s0_2, model: _loaded, checking: &context,
                 onAlternativeFailure: onAlternativeFailure, visit)
+            case .reuse(input: let _input_4, groups: let ___binder_4_1_30_0_4_0_1_1_s0_5, region: let ___binder_4_1_30_0_4_0_1_2_s0_6, queue: let _queue_7, ends: let _ends_8, parent: let _parent_9, via: let _via_10):
+
+                return try Self._visitSuccessors1(from: _execution, _input_4: _input_4, ___binder_4_1_30_0_4_0_1_1_s0_5: ___binder_4_1_30_0_4_0_1_1_s0_5, ___binder_4_1_30_0_4_0_1_2_s0_6: ___binder_4_1_30_0_4_0_1_2_s0_6, _queue_7: _queue_7, _ends_8: _ends_8, _parent_9: _parent_9, _via_10: _via_10, model: _loaded, checking: &context,
+                    onAlternativeFailure: onAlternativeFailure, visit)
             case .advance:
 
-                return try Self._visitSuccessors1(from: _execution, model: _loaded, checking: &context,
+                return try Self._visitSuccessors2(from: _execution, model: _loaded, checking: &context,
                     onAlternativeFailure: onAlternativeFailure, visit)
             }
         }
@@ -1193,9 +1294,27 @@ struct LassoSearch {
 
             do {
                 for _input_0 in ([] as [TemporalGraph]) {
-                    for ___binder_4_1_27_0_4_0_1_1_s0_1 in ([] as [[Set<SwiftTLA.TLAValue.IntegerLiteralType>]]) {
-                        for ___binder_4_1_27_0_4_0_1_2_s0_2 in ([] as [LassoRegion]) {
-                            try visit(.find(input: _input_0, groups: ___binder_4_1_27_0_4_0_1_1_s0_1, region: ___binder_4_1_27_0_4_0_1_2_s0_2))
+                    for ___binder_4_1_29_0_4_0_1_1_s0_1 in ([] as [[Set<SwiftTLA.TLAValue.IntegerLiteralType>]]) {
+                        for ___binder_4_1_29_0_4_0_1_2_s0_2 in ([] as [LassoRegion]) {
+                            try visit(.find(input: _input_0, groups: ___binder_4_1_29_0_4_0_1_1_s0_1, region: ___binder_4_1_29_0_4_0_1_2_s0_2))
+                        }
+                    }
+                }
+            }
+
+            do {
+                for _input_4 in ([] as [TemporalGraph]) {
+                    for ___binder_4_1_30_0_4_0_1_1_s0_5 in ([] as [[Set<SwiftTLA.TLAValue.IntegerLiteralType>]]) {
+                        for ___binder_4_1_30_0_4_0_1_2_s0_6 in ([] as [LassoRegion]) {
+                            for _queue_7 in ([] as [[SwiftTLA.TLAValue.IntegerLiteralType]]) {
+                                for _ends_8 in ([] as [[SwiftTLA.TLAValue.IntegerLiteralType]]) {
+                                    for _parent_9 in ([] as [[SwiftTLA.TLAValue.IntegerLiteralType]]) {
+                                        for _via_10 in ([] as [[SwiftTLA.TLAValue.IntegerLiteralType]]) {
+                                            try visit(.reuse(input: _input_4, groups: ___binder_4_1_30_0_4_0_1_1_s0_5, region: ___binder_4_1_30_0_4_0_1_2_s0_6, queue: _queue_7, ends: _ends_8, parent: _parent_9, via: _via_10))
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -1331,6 +1450,8 @@ struct LassoSearch {
             switch action {
             case .find:
                 return true
+            case .reuse:
+                return true
             default:
                 return false
             }
@@ -1393,10 +1514,10 @@ struct LassoSearch {
             }
         }
         public func describeEffects(arrivingAt snapshot: Snapshot) throws -> [SwiftTLA.TLAValue.StringLiteralType] {
-            try snapshot._value__swiftTLA_effects_24.map(OutputRequests.describe)
+            try snapshot._value__swiftTLA_effects_26.map(OutputRequests.describe)
         }
         private static func _effectObservations(in snapshot: Snapshot) -> [SwiftTLA.TransitionEffectObservation] {
-            snapshot._value__swiftTLA_effects_24
+            snapshot._value__swiftTLA_effects_26
         }
         public typealias Expect = SwiftTLA.PublicActionExpectation<State, Action>
         public static var checksDeadlock: SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1447,7 +1568,7 @@ struct LassoSearch {
             }
         }
         public static func _moves(from before: Snapshot, to after: Snapshot) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            before != after && (before.state != after.state || !after._value__swiftTLA_effects_24.isEmpty)
+            before != after && (before.state != after.state || !after._value__swiftTLA_effects_26.isEmpty)
         }
         public func assumptionsHold() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             true
@@ -1464,6 +1585,7 @@ struct LassoSearch {
             case location0 = 0
             case location1 = 1
             case location2 = 2
+            case location3 = 3
         }
         struct Tuple0: Hashable, Sendable {
 
@@ -1474,7 +1596,7 @@ struct LassoSearch {
         public typealias SystemEffects = OutputRequests
         @_documentation(visibility: internal)
         public static var _inputNames: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.TLAValue.StringLiteralType] {
-            ["find": "find"]
+            ["find": "find", "reuse": "reuse"]
         }
         @_documentation(visibility: internal)
         public static var _embeddedPosition: (field: SwiftTLA.TLAValue.StringLiteralType, constant: SwiftTLA.TLAValue.StringLiteralType?)? {
@@ -1504,10 +1626,22 @@ struct LassoSearch {
                         }
                     }))
             }
+            public var reuse: _SystemCall_reuse<Action> {
+                .init(_lift: SwiftTLA.SystemLift(matching: {
+                        if case .reuse = $0 {
+                            true
+                        } else {
+                            false
+                        }
+                    }))
+            }
             public subscript(dynamicMember _: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.SystemNoAction {
                 SwiftTLA.SystemNoAction()
             }
             public static var find: Self {
+                Self()
+            }
+            public static var reuse: Self {
                 Self()
             }
         }
@@ -1522,9 +1656,20 @@ struct LassoSearch {
                 .init(_lift: _lift.lifted(wrap, unwrap))
             }
         }
+        /// `reuse` with its arguments, as the action of a model that holds this one.
+        public struct _SystemCall_reuse<Result>: SwiftTLA.SystemActionCall {
+            public let _lift: SwiftTLA.SystemLift<Action, Result>
+            public func callAsFunction(input _a0: TemporalGraph, groups _a1: [Set<SwiftTLA.TLAValue.IntegerLiteralType>], region _a2: LassoRegion, queue _a3: [SwiftTLA.TLAValue.IntegerLiteralType], ends _a4: [SwiftTLA.TLAValue.IntegerLiteralType], parent _a5: [SwiftTLA.TLAValue.IntegerLiteralType], via _a6: [SwiftTLA.TLAValue.IntegerLiteralType]) -> Result {
+                _lift.wrap(Action.reuse(input: _a0, groups: _a1, region: _a2, queue: _a3, ends: _a4, parent: _a5, via: _a6))
+            }
+            public func _lifted<Outer>(_ wrap: @escaping @Sendable (Result) -> Outer,
+                                       _ unwrap: @escaping @Sendable (Outer) -> Result?) -> _SystemCall_reuse<Outer> {
+                .init(_lift: _lift.lifted(wrap, unwrap))
+            }
+        }
         @_documentation(visibility: internal)
         public func _systemStep() throws -> (member: Self, requests: [SwiftTLA.TransitionEffectObservation]) {
-            (Self(execution: Snapshot(state: _execution.state, _value__swiftTLA_effects_24: [])), Self._effectObservations(in: _execution))
+            (Self(execution: Snapshot(state: _execution.state, _value__swiftTLA_effects_26: [])), Self._effectObservations(in: _execution))
         }
         @_documentation(visibility: internal)
         public static var _systemInsideStepCount: SwiftTLA.TLAValue.IntegerLiteralType {
@@ -1575,7 +1720,7 @@ struct LassoSearch {
         }
         @_documentation(visibility: internal)
         public func _systemStored(_ _model: LassoSearch) throws -> Self {
-            Self(execution: Snapshot(state: State(phase: _model.phase, graph: _model.graph, fairness: _model.fairness, stateRanks: _model.stateRanks, actionRanks: _model.actionRanks, region: _model.region, groups: _model.groups, group: _model.group, roots: _model.roots, oneMove: _model.oneMove, required: _model.required, offsets: _model.offsets, targets: _model.targets, moves: _model.moves, takes: _model.takes, root: _model.root, starts: _model.starts, start: _model.start, triggers: _model.triggers, trigger: _model.trigger, first: _model.first, loop: _model.loop, loopMoves: _model.loopMoves, best: _model.best), _value__swiftTLA_effects_24: []))
+            Self(execution: Snapshot(state: State(phase: _model.phase, graph: _model.graph, fairness: _model.fairness, stateRanks: _model.stateRanks, actionRanks: _model.actionRanks, region: _model.region, groups: _model.groups, group: _model.group, roots: _model.roots, eligible: _model.eligible, layer: _model.layer, nearest: _model.nearest, required: _model.required, offsets: _model.offsets, targets: _model.targets, moves: _model.moves, takes: _model.takes, root: _model.root, starts: _model.starts, start: _model.start, triggers: _model.triggers, trigger: _model.trigger, first: _model.first, loop: _model.loop, loopMoves: _model.loopMoves, best: _model.best), _value__swiftTLA_effects_26: []))
         }
         @_documentation(visibility: internal)
         public mutating func _liveRunOnModel(_ _action: Action?, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
@@ -1589,7 +1734,8 @@ struct LassoSearch {
             _released.actionRanks = []
             _released.groups = []
             _released.roots = []
-            _released.oneMove = []
+            _released.eligible = []
+            _released.nearest = []
             _released.required = []
             _released.offsets = []
             _released.targets = []
@@ -1609,7 +1755,7 @@ struct LassoSearch {
                 }, deliver: _deliver)
         }
         private static func _heldUnmoved(_ _model: LassoSearch) -> Self {
-            Self(execution: Snapshot(state: State(phase: _model.phase, graph: _model.graph, fairness: _model.fairness, stateRanks: _model.stateRanks, actionRanks: _model.actionRanks, region: _model.region, groups: _model.groups, group: _model.group, roots: _model.roots, oneMove: _model.oneMove, required: _model.required, offsets: _model.offsets, targets: _model.targets, moves: _model.moves, takes: _model.takes, root: _model.root, starts: _model.starts, start: _model.start, triggers: _model.triggers, trigger: _model.trigger, first: _model.first, loop: _model.loop, loopMoves: _model.loopMoves, best: _model.best), _value__swiftTLA_effects_24: _model._swiftTLAArriving ?? []))
+            Self(execution: Snapshot(state: State(phase: _model.phase, graph: _model.graph, fairness: _model.fairness, stateRanks: _model.stateRanks, actionRanks: _model.actionRanks, region: _model.region, groups: _model.groups, group: _model.group, roots: _model.roots, eligible: _model.eligible, layer: _model.layer, nearest: _model.nearest, required: _model.required, offsets: _model.offsets, targets: _model.targets, moves: _model.moves, takes: _model.takes, root: _model.root, starts: _model.starts, start: _model.start, triggers: _model.triggers, trigger: _model.trigger, first: _model.first, loop: _model.loop, loopMoves: _model.loopMoves, best: _model.best), _value__swiftTLA_effects_26: _model._swiftTLAArriving ?? []))
         }
         @_documentation(visibility: internal)
         public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
@@ -1617,7 +1763,7 @@ struct LassoSearch {
         }
         @_documentation(visibility: internal)
         public static func _heldMachine(_ _model: LassoSearch) -> Self {
-            Self(execution: Snapshot(state: State(phase: _model.phase, graph: _model.graph, fairness: _model.fairness, stateRanks: _model.stateRanks, actionRanks: _model.actionRanks, region: _model.region, groups: _model.groups, group: _model.group, roots: _model.roots, oneMove: _model.oneMove, required: _model.required, offsets: _model.offsets, targets: _model.targets, moves: _model.moves, takes: _model.takes, root: _model.root, starts: _model.starts, start: _model.start, triggers: _model.triggers, trigger: _model.trigger, first: _model.first, loop: _model.loop, loopMoves: _model.loopMoves, best: _model.best), _value__swiftTLA_effects_24: SwiftTLA._heldOutputs(_model._swiftTLAOutputs)))
+            Self(execution: Snapshot(state: State(phase: _model.phase, graph: _model.graph, fairness: _model.fairness, stateRanks: _model.stateRanks, actionRanks: _model.actionRanks, region: _model.region, groups: _model.groups, group: _model.group, roots: _model.roots, eligible: _model.eligible, layer: _model.layer, nearest: _model.nearest, required: _model.required, offsets: _model.offsets, targets: _model.targets, moves: _model.moves, takes: _model.takes, root: _model.root, starts: _model.starts, start: _model.start, triggers: _model.triggers, trigger: _model.trigger, first: _model.first, loop: _model.loop, loopMoves: _model.loopMoves, best: _model.best), _value__swiftTLA_effects_26: SwiftTLA._heldOutputs(_model._swiftTLAOutputs)))
         }
         @_documentation(visibility: internal)
         public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout LassoSearch,
@@ -1651,17 +1797,28 @@ struct LassoSearch {
         static let _domain_find_0: [TemporalGraph] = SwiftTLA._authoredDomain([] as [TemporalGraph])
         static let _domain_find_1: [[Set<SwiftTLA.TLAValue.IntegerLiteralType>]] = SwiftTLA._authoredDomain([] as [[Set<SwiftTLA.TLAValue.IntegerLiteralType>]])
         static let _domain_find_2: [LassoRegion] = SwiftTLA._authoredDomain([] as [LassoRegion])
+        static let _domain_reuse_0: [TemporalGraph] = SwiftTLA._authoredDomain([] as [TemporalGraph])
+        static let _domain_reuse_1: [[Set<SwiftTLA.TLAValue.IntegerLiteralType>]] = SwiftTLA._authoredDomain([] as [[Set<SwiftTLA.TLAValue.IntegerLiteralType>]])
+        static let _domain_reuse_2: [LassoRegion] = SwiftTLA._authoredDomain([] as [LassoRegion])
+        static let _domain_reuse_3: [[SwiftTLA.TLAValue.IntegerLiteralType]] = SwiftTLA._authoredDomain([] as [[SwiftTLA.TLAValue.IntegerLiteralType]])
+        static let _domain_reuse_4: [[SwiftTLA.TLAValue.IntegerLiteralType]] = SwiftTLA._authoredDomain([] as [[SwiftTLA.TLAValue.IntegerLiteralType]])
+        static let _domain_reuse_5: [[SwiftTLA.TLAValue.IntegerLiteralType]] = SwiftTLA._authoredDomain([] as [[SwiftTLA.TLAValue.IntegerLiteralType]])
+        static let _domain_reuse_6: [[SwiftTLA.TLAValue.IntegerLiteralType]] = SwiftTLA._authoredDomain([] as [[SwiftTLA.TLAValue.IntegerLiteralType]])
         private static func _nativeFormalValue0(_ value: Phase) throws -> SwiftTLA.TLAValue {
             return try { () throws -> SwiftTLA.TLAValue in
                 switch value {
                 case .`cycle`:
                     return SwiftTLA._nativeFormalString("cycle")
+                case .`distance`:
+                    return SwiftTLA._nativeFormalString("distance")
                 case .`first`:
                     return SwiftTLA._nativeFormalString("first")
                 case .`group`:
                     return SwiftTLA._nativeFormalString("group")
                 case .`idle`:
                     return SwiftTLA._nativeFormalString("idle")
+                case .`layer`:
+                    return SwiftTLA._nativeFormalString("layer")
                 case .`prefix`:
                     return SwiftTLA._nativeFormalString("prefix")
                 case .`root`:
@@ -1726,30 +1883,33 @@ struct LassoSearch {
                 }
             }
         }
-        private static let _nativeFormalRecord13: SwiftTLA._NativeProjectionRecord = SwiftTLA._NativeProjectionRecord(["strong", "takes", "enabled"])
-        private static func _nativeFormalVisit14<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.BooleanLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
+        private static func _nativeFormalVisit13<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: Set<SwiftTLA.TLAValue.IntegerLiteralType>, _ out: inout __SwiftTLAProjectionSink) throws {
+            try out.members(value, LassoSearch.OwnMachine._nativeFormalVisit9)
+        }
+        private static let _nativeFormalRecord14: SwiftTLA._NativeProjectionRecord = SwiftTLA._NativeProjectionRecord(["strong", "takes", "enabled"])
+        private static func _nativeFormalVisit15<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.BooleanLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
             try out.boolean(value)
         }
-        private static func _nativeFormalVisit15<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: [SwiftTLA.TLAValue.BooleanLiteralType], _ out: inout __SwiftTLAProjectionSink) throws {
-            try out.sequence(value, LassoSearch.OwnMachine._nativeFormalVisit14)
+        private static func _nativeFormalVisit16<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: [SwiftTLA.TLAValue.BooleanLiteralType], _ out: inout __SwiftTLAProjectionSink) throws {
+            try out.sequence(value, LassoSearch.OwnMachine._nativeFormalVisit15)
         }
-        private static func _nativeFormalVisit16<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: Fairness, _ out: inout __SwiftTLAProjectionSink) throws {
-            try out.record(LassoSearch.OwnMachine._nativeFormalRecord13) { ordinal, child in
+        private static func _nativeFormalVisit17<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: Fairness, _ out: inout __SwiftTLAProjectionSink) throws {
+            try out.record(LassoSearch.OwnMachine._nativeFormalRecord14) { ordinal, child in
                 switch ordinal {
                 case 0:
-                    try LassoSearch.OwnMachine._nativeFormalVisit15(value.`strong`, &child)
+                    try LassoSearch.OwnMachine._nativeFormalVisit16(value.`strong`, &child)
                 case 1:
-                    try LassoSearch.OwnMachine._nativeFormalVisit15(value.`takes`, &child)
+                    try LassoSearch.OwnMachine._nativeFormalVisit16(value.`takes`, &child)
                 case 2:
-                    try LassoSearch.OwnMachine._nativeFormalVisit15(value.`enabled`, &child)
+                    try LassoSearch.OwnMachine._nativeFormalVisit16(value.`enabled`, &child)
                 default:
                     throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "record field ordinal")
                 }
             }
         }
-        private static let _nativeFormalRecord17: SwiftTLA._NativeProjectionRecord = SwiftTLA._NativeProjectionRecord(["count", "offsets", "targets", "initial"])
-        private static func _nativeFormalVisit18<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: StateGraph, _ out: inout __SwiftTLAProjectionSink) throws {
-            try out.record(LassoSearch.OwnMachine._nativeFormalRecord17) { ordinal, child in
+        private static let _nativeFormalRecord18: SwiftTLA._NativeProjectionRecord = SwiftTLA._NativeProjectionRecord(["count", "offsets", "targets", "initial"])
+        private static func _nativeFormalVisit19<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: StateGraph, _ out: inout __SwiftTLAProjectionSink) throws {
+            try out.record(LassoSearch.OwnMachine._nativeFormalRecord18) { ordinal, child in
                 switch ordinal {
                 case 0:
                     try LassoSearch.OwnMachine._nativeFormalVisit9(value.`count`, &child)
@@ -1764,79 +1924,86 @@ struct LassoSearch {
                 }
             }
         }
-        private static func _nativeFormalVisit19<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: Set<SwiftTLA.TLAValue.IntegerLiteralType>, _ out: inout __SwiftTLAProjectionSink) throws {
-            try out.members(value, LassoSearch.OwnMachine._nativeFormalVisit9)
-        }
         private static func _nativeFormalVisit20<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: [Set<SwiftTLA.TLAValue.IntegerLiteralType>], _ out: inout __SwiftTLAProjectionSink) throws {
-            try out.sequence(value, LassoSearch.OwnMachine._nativeFormalVisit19)
+            try out.sequence(value, LassoSearch.OwnMachine._nativeFormalVisit13)
         }
         private static let _nativeFormalLiteral21: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("cycle"))
-        private static let _nativeFormalLiteral22: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("first"))
-        private static let _nativeFormalLiteral23: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("group"))
-        private static let _nativeFormalLiteral24: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("idle"))
-        private static let _nativeFormalLiteral25: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("prefix"))
-        private static let _nativeFormalLiteral26: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("root"))
-        private static let _nativeFormalLiteral27: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("row"))
-        private static let _nativeFormalLiteral28: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("second"))
-        private static func _nativeFormalVisit29<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: Phase, _ out: inout __SwiftTLAProjectionSink) throws {
+        private static let _nativeFormalLiteral22: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("distance"))
+        private static let _nativeFormalLiteral23: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("first"))
+        private static let _nativeFormalLiteral24: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("group"))
+        private static let _nativeFormalLiteral25: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("idle"))
+        private static let _nativeFormalLiteral26: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("layer"))
+        private static let _nativeFormalLiteral27: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("prefix"))
+        private static let _nativeFormalLiteral28: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("root"))
+        private static let _nativeFormalLiteral29: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("row"))
+        private static let _nativeFormalLiteral30: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("second"))
+        private static func _nativeFormalVisit31<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: Phase, _ out: inout __SwiftTLAProjectionSink) throws {
             switch value {
             case .`cycle`:
                 try out.literal(LassoSearch.OwnMachine._nativeFormalLiteral21)
-            case .`first`:
+            case .`distance`:
                 try out.literal(LassoSearch.OwnMachine._nativeFormalLiteral22)
-            case .`group`:
+            case .`first`:
                 try out.literal(LassoSearch.OwnMachine._nativeFormalLiteral23)
-            case .`idle`:
+            case .`group`:
                 try out.literal(LassoSearch.OwnMachine._nativeFormalLiteral24)
-            case .`prefix`:
+            case .`idle`:
                 try out.literal(LassoSearch.OwnMachine._nativeFormalLiteral25)
-            case .`root`:
+            case .`layer`:
                 try out.literal(LassoSearch.OwnMachine._nativeFormalLiteral26)
-            case .`row`:
+            case .`prefix`:
                 try out.literal(LassoSearch.OwnMachine._nativeFormalLiteral27)
-            case .`second`:
+            case .`root`:
                 try out.literal(LassoSearch.OwnMachine._nativeFormalLiteral28)
+            case .`row`:
+                try out.literal(LassoSearch.OwnMachine._nativeFormalLiteral29)
+            case .`second`:
+                try out.literal(LassoSearch.OwnMachine._nativeFormalLiteral30)
             }
         }
-        private static let _nativeFormalRecord30: SwiftTLA._NativeProjectionRecord = SwiftTLA._NativeProjectionRecord(["first", "via", "second", "visit", "allowed", "stutter"])
-        private static func _nativeFormalVisit31<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: LassoRegion, _ out: inout __SwiftTLAProjectionSink) throws {
-            try out.record(LassoSearch.OwnMachine._nativeFormalRecord30) { ordinal, child in
+        private static let _nativeFormalRecord32: SwiftTLA._NativeProjectionRecord = SwiftTLA._NativeProjectionRecord(["first", "via", "second", "visit", "allowed", "stutter"])
+        private static func _nativeFormalVisit33<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: LassoRegion, _ out: inout __SwiftTLAProjectionSink) throws {
+            try out.record(LassoSearch.OwnMachine._nativeFormalRecord32) { ordinal, child in
                 switch ordinal {
                 case 0:
-                    try LassoSearch.OwnMachine._nativeFormalVisit15(value.`first`, &child)
+                    try LassoSearch.OwnMachine._nativeFormalVisit16(value.`first`, &child)
                 case 1:
-                    try LassoSearch.OwnMachine._nativeFormalVisit15(value.`via`, &child)
+                    try LassoSearch.OwnMachine._nativeFormalVisit16(value.`via`, &child)
                 case 2:
-                    try LassoSearch.OwnMachine._nativeFormalVisit15(value.`second`, &child)
+                    try LassoSearch.OwnMachine._nativeFormalVisit16(value.`second`, &child)
                 case 3:
-                    try LassoSearch.OwnMachine._nativeFormalVisit15(value.`visit`, &child)
+                    try LassoSearch.OwnMachine._nativeFormalVisit16(value.`visit`, &child)
                 case 4:
-                    try LassoSearch.OwnMachine._nativeFormalVisit15(value.`allowed`, &child)
+                    try LassoSearch.OwnMachine._nativeFormalVisit16(value.`allowed`, &child)
                 case 5:
-                    try LassoSearch.OwnMachine._nativeFormalVisit15(value.`stutter`, &child)
+                    try LassoSearch.OwnMachine._nativeFormalVisit16(value.`stutter`, &child)
                 default:
                     throw SwiftTLA.TLAStateProjectionDiagnostic.invalidValue(path: "record field ordinal")
                 }
             }
         }
-        private static func _nativeValueRank32(_ value: Phase) -> SwiftTLA.TLAValue.IntegerLiteralType {
+        private static func _nativeValueRank34(_ value: Phase) -> SwiftTLA.TLAValue.IntegerLiteralType {
             switch value {
             case .`cycle`:
                 return 0
-            case .`first`:
+            case .`distance`:
                 return 1
-            case .`group`:
+            case .`first`:
                 return 2
-            case .`idle`:
+            case .`group`:
                 return 3
-            case .`prefix`:
+            case .`idle`:
                 return 4
-            case .`root`:
+            case .`layer`:
                 return 5
-            case .`row`:
+            case .`prefix`:
                 return 6
-            case .`second`:
+            case .`root`:
                 return 7
+            case .`row`:
+                return 8
+            case .`second`:
+                return 9
             }
         }
         private static func _nativePrecedes0(_ lhs: [SwiftTLA.TLAValue.IntegerLiteralType], _ rhs: [SwiftTLA.TLAValue.IntegerLiteralType]) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -2041,19 +2208,22 @@ struct LassoSearch {
                     return false
                 })(lhs, rhs)
         }
-        private static func _nativeFormalValue39(_ value: TemporalGraph) throws -> SwiftTLA.TLAValue {
+        private static func _nativeFormalValue41(_ value: TemporalGraph) throws -> SwiftTLA.TLAValue {
             return SwiftTLA.TLAValue.record(TLARecord([.init("graph", try LassoSearch.OwnMachine._nativeFormalValue2(value.`graph`)), .init("fairness", try LassoSearch.OwnMachine._nativeFormalValue4(value.`fairness`)), .init("stateRanks", try LassoSearch.OwnMachine._nativeFormalValue1(value.`stateRanks`)), .init("actionRanks", try LassoSearch.OwnMachine._nativeFormalValue1(value.`actionRanks`))]))
         }
     }
 
     public enum StepInput: Sendable {
         case find(input: TemporalGraph, groups: [Set<SwiftTLA.TLAValue.IntegerLiteralType>], region: LassoRegion)
+        case reuse(input: TemporalGraph, groups: [Set<SwiftTLA.TLAValue.IntegerLiteralType>], region: LassoRegion, queue: [SwiftTLA.TLAValue.IntegerLiteralType], ends: [SwiftTLA.TLAValue.IntegerLiteralType], parent: [SwiftTLA.TLAValue.IntegerLiteralType], via: [SwiftTLA.TLAValue.IntegerLiteralType])
     }
 
     fileprivate static func _stepInput(_ _action: OwnMachine.Action) -> StepInput? {
         switch _action {
         case .find(let _v0, let _v1, let _v2):
             return .find(input: _v0, groups: _v1, region: _v2)
+        case .reuse(let _v0, let _v1, let _v2, let _v3, let _v4, let _v5, let _v6):
+            return .reuse(input: _v0, groups: _v1, region: _v2, queue: _v3, ends: _v4, parent: _v5, via: _v6)
         default:
             return nil
         }
@@ -2061,6 +2231,7 @@ struct LassoSearch {
 
     public enum StepReply: Sendable {
         case find
+        case reuse
     }
 
     @discardableResult
@@ -2074,8 +2245,15 @@ struct LassoSearch {
     mutating func _performStep(_ input: StepInput) throws -> StepReply {
         switch input {
         case .find(let _v0, let _v1, let _v2):
-            try SwiftTLA._authoredStep(self.`find`(input: _v0, groups: _v1, region: _v2))
+            try SwiftTLA._pickInPlace(when: Self._inputCanChoose) {
+                try SwiftTLA._authoredStep(self.`find`(input: _v0, groups: _v1, region: _v2))
+            }
             return .find
+        case .reuse(let _v0, let _v1, let _v2, let _v3, let _v4, let _v5, let _v6):
+            try SwiftTLA._pickInPlace(when: Self._inputCanChoose) {
+                try SwiftTLA._authoredStep(self.`reuse`(input: _v0, groups: _v1, region: _v2, queue: _v3, ends: _v4, parent: _v5, via: _v6))
+            }
+            return .reuse
         }
     }
 
@@ -2213,7 +2391,7 @@ struct LassoSearch {
         }
         public typealias _OwnedState = LassoSearch.OwnedState
         public static func _ownedState(_ _model: Model) -> _OwnedState {
-            _OwnedState(own: LassoSearch.State(phase: _model.phase, graph: _model.graph, fairness: _model.fairness, stateRanks: _model.stateRanks, actionRanks: _model.actionRanks, region: _model.region, groups: _model.groups, group: _model.group, roots: _model.roots, oneMove: _model.oneMove, required: _model.required, offsets: _model.offsets, targets: _model.targets, moves: _model.moves, takes: _model.takes, root: _model.root, starts: _model.starts, start: _model.start, triggers: _model.triggers, trigger: _model.trigger, first: _model.first, loop: _model.loop, loopMoves: _model.loopMoves, best: _model.best), cycles: FairCycleSearch.Machine._ownedState(_model._cycles), paths: PathSearch.Machine._ownedState(_model._paths))
+            _OwnedState(own: LassoSearch.State(phase: _model.phase, graph: _model.graph, fairness: _model.fairness, stateRanks: _model.stateRanks, actionRanks: _model.actionRanks, region: _model.region, groups: _model.groups, group: _model.group, roots: _model.roots, eligible: _model.eligible, layer: _model.layer, nearest: _model.nearest, required: _model.required, offsets: _model.offsets, targets: _model.targets, moves: _model.moves, takes: _model.takes, root: _model.root, starts: _model.starts, start: _model.start, triggers: _model.triggers, trigger: _model.trigger, first: _model.first, loop: _model.loop, loopMoves: _model.loopMoves, best: _model.best), cycles: FairCycleSearch.Machine._ownedState(_model._cycles), paths: PathSearch.Machine._ownedState(_model._paths))
         }
 
         public typealias _Invariant = LassoSearch.MachineInvariant
@@ -2242,13 +2420,17 @@ struct LassoSearch {
                 private init() {
                 }
                 public static let `find` = SwiftTLA._systemOutput(Effect(), LassoSearch.OwnMachine.SystemActions().`find`)
+                public static let `reuse` = SwiftTLA._systemOutput(Effect(), LassoSearch.OwnMachine.SystemActions().`reuse`)
                 public static let `answer` = SwiftTLA._systemOutput(Effect(), LassoSearch.OwnMachine.SystemActions().`answer`)
             }
 
             public enum _Probe_0_find: SwiftTLA._SystemOutputProbe {
                 public static let value = Effect.`find`
             }
-            public enum _Probe_1_answer: SwiftTLA._SystemOutputProbe {
+            public enum _Probe_1_reuse: SwiftTLA._SystemOutputProbe {
+                public static let value = Effect.`reuse`
+            }
+            public enum _Probe_2_answer: SwiftTLA._SystemOutputProbe {
                 public static let value = Effect.`answer`
             }
 
@@ -2256,7 +2438,8 @@ struct LassoSearch {
             /// passed-through action has a default, a passed-through effect none that a model holding it can use.
             public protocol _EveryEffect {
                 associatedtype `find`: SwiftTLA.SystemNameMark = _Probe_0_find.Kind._Unnamed
-                associatedtype `answer`: SwiftTLA.SystemNameMark = _Probe_1_answer.Kind._Unnamed
+                associatedtype `reuse`: SwiftTLA.SystemNameMark = _Probe_1_reuse.Kind._Unnamed
+                associatedtype `answer`: SwiftTLA.SystemNameMark = _Probe_2_answer.Kind._Unnamed
             }
 
             /// The values each passed-through effect carries, as the member's own family gives them.
@@ -2265,6 +2448,7 @@ struct LassoSearch {
                 public init() {
                 }
                 public let `find` = LassoSearch.OwnMachine.SystemEffects._Payload().`find`
+                public let `reuse` = LassoSearch.OwnMachine.SystemEffects._Payload().`reuse`
                 public let `answer` = LassoSearch.OwnMachine.SystemEffects._Payload().`answer`
                 public subscript(dynamicMember _: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.SystemNoPayload {
                     SwiftTLA.SystemNoPayload()
@@ -2277,6 +2461,10 @@ struct LassoSearch {
         }
 
         nonisolated public enum _OutputPayload_1: SwiftTLA._SystemOutputPayloadProbe {
+            public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`reuse`)
+        }
+
+        nonisolated public enum _OutputPayload_2: SwiftTLA._SystemOutputPayloadProbe {
             public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`answer`)
         }
 
@@ -2298,6 +2486,8 @@ struct LassoSearch {
             case `_inside_paths`(PathSearch.Machine.Action)
             case `_input_find`(LassoSearch.OwnMachine.Action)
             public static let `find` = SystemActions().`find`._value
+            case `_input_reuse`(LassoSearch.OwnMachine.Action)
+            public static let `reuse` = SystemActions().`reuse`._value
             case `_input_answer`(LassoSearch.OwnMachine.Action)
             public static let `answer` = SystemActions().`answer`._value
 
@@ -2312,6 +2502,8 @@ struct LassoSearch {
                     "_inside_paths(\(action))"
                 case .`_input_find`(let action):
                     SwiftTLA._systemPassthroughDescription("find", action)
+                case .`_input_reuse`(let action):
+                    SwiftTLA._systemPassthroughDescription("reuse", action)
                 case .`_input_answer`(let action):
                     SwiftTLA._systemPassthroughDescription("answer", action)
                 }
@@ -2331,6 +2523,14 @@ struct LassoSearch {
                     }
                 })
             public static let `find` = SwiftTLA._systemActionName(Self(), LassoSearch.OwnMachine.SystemActions().`find`)
+            public let `reuse` = LassoSearch.OwnMachine.SystemActions().`reuse`._lifted(Action.`_input_reuse`, {
+                    if case .`_input_reuse`(let action) = $0 {
+                        action
+                    } else {
+                        nil
+                    }
+                })
+            public static let `reuse` = SwiftTLA._systemActionName(Self(), LassoSearch.OwnMachine.SystemActions().`reuse`)
             public let `answer` = LassoSearch.OwnMachine.SystemActions().`answer`._lifted(Action.`_input_answer`, {
                     if case .`_input_answer`(let action) = $0 {
                         action
@@ -2411,12 +2611,12 @@ struct LassoSearch {
         public static var _outputSites: [SwiftTLA.SystemOutputSite<Self>] {
             [
                 SwiftTLA.SystemOutputSite(from: 1, FairCycleSearch.Machine.self,
-                    method: "answered", location: .init(file: "LassoSearch.swift", line: 170, column: 5, endLine: 186, endColumn: 6, fileID: "SwiftTLA/LassoSearch.swift"),
+                    method: "answered", location: .init(file: "LassoSearch.swift", line: 196, column: 5, endLine: 212, endColumn: 6, fileID: "SwiftTLA/LassoSearch.swift"),
                     handler: { _model, _output in
                         try SwiftTLA._authoredStep(_model.`answered`(_output))
                     }),
                 SwiftTLA.SystemOutputSite(from: 2, PathSearch.Machine.self,
-                    method: "received", location: .init(file: "LassoSearch.swift", line: 201, column: 5, endLine: 222, endColumn: 6, fileID: "SwiftTLA/LassoSearch.swift"),
+                    method: "received", location: .init(file: "LassoSearch.swift", line: 227, column: 5, endLine: 248, endColumn: 6, fileID: "SwiftTLA/LassoSearch.swift"),
                     handler: { _model, _output in
                         try SwiftTLA._authoredStep(_model.`received`(_output))
                     })
@@ -2447,7 +2647,7 @@ struct LassoSearch {
                 handler: { _model, _output in
                     try SwiftTLA._authoredStep(_model.`received`(_output))
                 },
-                dropping: ["reached"])
+                dropping: [])
         ]
         public static var ownedOutputGraph: SwiftTLA.OwnedOutputGraph {
             LassoSearch._swiftTLAOutputGraph
@@ -2461,6 +2661,15 @@ struct LassoSearch {
                 written: "find", name: "find",
                 action: Action.`_input_find`, memberAction: {
                     if case .`_input_find`(let action) = $0 {
+                        action
+                    } else {
+                        nil
+                    }
+                }),
+            SwiftTLA.SystemPassthrough(member: 0, LassoSearch.OwnMachine.self, LassoSearch.OwnMachine.SystemActions().`reuse`,
+                written: "reuse", name: "reuse",
+                action: Action.`_input_reuse`, memberAction: {
+                    if case .`_input_reuse`(let action) = $0 {
                         action
                     } else {
                         nil
@@ -2480,6 +2689,7 @@ struct LassoSearch {
         /// Every effect of `self` is taken: by a method that handles its outputs, or as an output of the model's own.
     private enum `_EveryEffectOf_self`: LassoSearch.OwnMachine.SystemEffects._EveryEffect {
         typealias `find` = SwiftTLA.SystemNamed
+        typealias `reuse` = SwiftTLA.SystemNamed
         typealias `answer` = SwiftTLA.SystemNamed
         }
 
@@ -2644,6 +2854,9 @@ struct LassoSearch {
         if case .`_input_find` = _input {
             return SwiftTLA.LinkSlots([0])
         }
+        if case .`_input_reuse` = _input {
+            return SwiftTLA.LinkSlots([0])
+        }
         return SwiftTLA.LinkSlots([SwiftTLA._unboundedSaid])
     }
 
@@ -2651,6 +2864,8 @@ struct LassoSearch {
     public static func _mostSaid(byAction _name: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.TLAValue.IntegerLiteralType? {
         switch _name {
         case "find":
+            0
+        case "reuse":
             0
         default:
             nil
@@ -2758,7 +2973,7 @@ struct LassoSearch {
     @_documentation(visibility: internal)
     public mutating func _apply(_ _input: _Input, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch _input {
-        case .`_input_find`(let _own):
+        case .`_input_find`(let _own), .`_input_reuse`(let _own):
             guard _admitted || OwnMachine._admits(_own, on: self),
                   let _request = Self._stepInput(_own) else {
             return false
@@ -2829,6 +3044,9 @@ struct LassoSearch {
         if case .`find` = _own {
             _visit(Self._linkedInput(.`_input_find`(_own)))
         }
+        if case .`reuse` = _own {
+            _visit(Self._linkedInput(.`_input_reuse`(_own)))
+        }
         }
     }
 
@@ -2853,6 +3071,11 @@ struct LassoSearch {
     }
 
     @_documentation(visibility: internal)
+    public static var _swiftTLAMostOutputs_reuse: SwiftTLA.TLAValue.IntegerLiteralType {
+        0
+    }
+
+    @_documentation(visibility: internal)
     public static func _heldFields<_Visitor: SwiftTLA._HeldFieldVisitor>(
         _ _left: Self, _ _right: Self, into _visitor: inout _Visitor
     ) throws {
@@ -2864,7 +3087,7 @@ struct LassoSearch {
     init() {
     }
 
-    init(cycles: FairCycleSearch, paths: PathSearch, phase: Phase, graph: StateGraph, fairness: Fairness, stateRanks: [Int], actionRanks: [Int], region: LassoRegion, groups: [Set<Int>], group: SwiftTLA.TLAValue.IntegerLiteralType, roots: [Int], oneMove: Set<Int>, required: [Bool], offsets: [Int], targets: [Int], moves: [Int], takes: [Bool], root: SwiftTLA.TLAValue.IntegerLiteralType, starts: [Int], start: SwiftTLA.TLAValue.IntegerLiteralType, triggers: [Int], trigger: SwiftTLA.TLAValue.IntegerLiteralType, first: Trace, loop: [Int], loopMoves: [Int], best: Trace) {
+    init(cycles: FairCycleSearch, paths: PathSearch, phase: Phase, graph: StateGraph, fairness: Fairness, stateRanks: [Int], actionRanks: [Int], region: LassoRegion, groups: [Set<Int>], group: SwiftTLA.TLAValue.IntegerLiteralType, roots: [Int], eligible: Set<Int>, layer: SwiftTLA.TLAValue.IntegerLiteralType, nearest: Set<Int>, required: [Bool], offsets: [Int], targets: [Int], moves: [Int], takes: [Bool], root: SwiftTLA.TLAValue.IntegerLiteralType, starts: [Int], start: SwiftTLA.TLAValue.IntegerLiteralType, triggers: [Int], trigger: SwiftTLA.TLAValue.IntegerLiteralType, first: Trace, loop: [Int], loopMoves: [Int], best: Trace) {
         self._cycles = cycles
         self._paths = paths
         self.phase = phase
@@ -2876,7 +3099,9 @@ struct LassoSearch {
         self.groups = groups
         self.group = group
         self.roots = roots
-        self.oneMove = oneMove
+        self.eligible = eligible
+        self.layer = layer
+        self.nearest = nearest
         self.required = required
         self.offsets = offsets
         self.targets = targets
@@ -2895,7 +3120,7 @@ struct LassoSearch {
 
     @_documentation(visibility: internal)
     public static var _swiftTLASentByHolder: SwiftTLA.TLAValue.StringLiteralType? {
-        "LassoSearch takes values only its holder sends (`find`'s `input`, `find`'s `groups` and `find`'s `region`), so it is checked inside the model that holds it: check that model. To check LassoSearch alone, give each such parameter the values to try with `@In(...)`."
+        "LassoSearch takes values only its holder sends (`find`'s `input`, `find`'s `groups`, `find`'s `region`, `reuse`'s `input`, `reuse`'s `groups`, `reuse`'s `region`, `reuse`'s `queue`, `reuse`'s `ends`, `reuse`'s `parent` and `reuse`'s `via`), so it is checked inside the model that holds it: check that model. To check LassoSearch alone, give each such parameter the values to try with `@In(...)`."
     }
 
     @_documentation(visibility: internal)
@@ -2906,7 +3131,7 @@ struct LassoSearch {
         #else
         let _build = "release"
         #endif
-        return ("a8a658ea197cca8dd3af05abbcf50d4972b9def52984df1291effb56a6296dd0", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
+        return ("7149fbff80dfbd003a4749b2a223fedca8356ccb1348053ac9a83c93b6501fb2", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -2915,8 +3140,8 @@ struct LassoSearch {
         SwiftTLA.OwnedOutputGraph(
             model: "LassoSearch",
             outputs: ["answer"],
-            actions: ["find": .init(emits: [], calls: [])],
-            handlers: [.init(member: "cycles", method: "answered", arms: [.init(cases: ["answer"], reach: .init(emits: [], calls: []), file: "SwiftTLA/LassoSearch.swift", line: 173)]), .init(member: "paths", method: "received", arms: [.init(cases: ["reached"], reach: .init(emits: [], calls: []), file: "SwiftTLA/LassoSearch.swift", line: 204), .init(cases: ["unreachable"], reach: .init(emits: [], calls: []), file: "SwiftTLA/LassoSearch.swift", line: 205), .init(cases: ["path"], reach: .init(emits: [], calls: [.init(member: "paths", action: "find")]), file: "SwiftTLA/LassoSearch.swift", line: 206)])],
+            actions: ["find": .init(emits: [], calls: [.init(member: "paths", action: "nearest")]), "reuse": .init(emits: [], calls: [.init(member: "paths", action: "reuse")])],
+            handlers: [.init(member: "cycles", method: "answered", arms: [.init(cases: ["answer"], reach: .init(emits: [], calls: []), file: "SwiftTLA/LassoSearch.swift", line: 199)]), .init(member: "paths", method: "received", arms: [.init(cases: ["reached"], reach: .init(emits: [], calls: []), file: "SwiftTLA/LassoSearch.swift", line: 230), .init(cases: ["unreachable"], reach: .init(emits: [], calls: []), file: "SwiftTLA/LassoSearch.swift", line: 231), .init(cases: ["path"], reach: .init(emits: [], calls: [.init(member: "paths", action: "find")]), file: "SwiftTLA/LassoSearch.swift", line: 232)])],
             members: ["cycles": {
                         FairCycleSearch._swiftTLAOutputGraph
                     }, "paths": {
@@ -2927,18 +3152,18 @@ struct LassoSearch {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("LassoSearch.swift:LassoSearch:93e71de8fc3a8485")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("LassoSearch.swift:LassoSearch:368929484686596f")
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
         let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
-        return records["LassoSearch.swift:LassoSearch:93e71de8fc3a8485"]
+        return records["LassoSearch.swift:LassoSearch:368929484686596f"]
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
-        ("LassoSearch", "93e71de8fc3a8485")
+        ("LassoSearch", "368929484686596f")
     }
 }
 
@@ -2968,7 +3193,9 @@ extension LassoSearch {
         self.`groups` = _swiftTLAState.`groups`
         self.`group` = _swiftTLAState.`group`
         self.`roots` = _swiftTLAState.`roots`
-        self.`oneMove` = _swiftTLAState.`oneMove`
+        self.`eligible` = _swiftTLAState.`eligible`
+        self.`layer` = _swiftTLAState.`layer`
+        self.`nearest` = _swiftTLAState.`nearest`
         self.`required` = _swiftTLAState.`required`
         self.`offsets` = _swiftTLAState.`offsets`
         self.`targets` = _swiftTLAState.`targets`
