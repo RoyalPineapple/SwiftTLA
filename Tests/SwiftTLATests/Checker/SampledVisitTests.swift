@@ -51,7 +51,8 @@ private struct SampledOrder: StateMachine {
             log.append(action)
             return log.count
         }
-        levels.withLock { $0.append(context.level) }
+        let level = context.level
+        levels.withLock { $0.append(level) }
         guard action == .advance else { throw Fault.rejected }
         var next = self
         switch schedule {
