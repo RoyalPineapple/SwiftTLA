@@ -941,7 +941,7 @@ extension CheckerRun {
                                                               requested: checking.stateComparison)
         let searchIdentity: NativeSearchIdentity = identityKind ?? (usesView ? .view : .fullSnapshot)
         var seen = SeenIdentities<Identity>(compareValues: stateComparison == .exact)
-        var evidence: CheckedGraph<Machine>? = retaining ? .init() : nil
+        let evidence: CheckedGraph<Machine>? = retaining ? .init() : nil
         var waiting: [Machine?] = []
         var released = 0
         var initialCount = 0

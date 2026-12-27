@@ -574,10 +574,10 @@ public enum NativeCheckResult<Machine: StateMachine>: Sendable {
 
 /// The retained output of this conversation. Explore supplies the numbering and every row.
 /// The concrete final observation can precede admission, including on an interrupted row.
-package struct CheckedGraph<Machine: StateMachine> {
+package final class CheckedGraph<Machine: StateMachine> {
     package private(set) var topology = StateGraph(count: 0, offsets: [0], targets: [], initial: [])
     var columns = CheckedColumns<Machine.Snapshot, Machine.Action>()
-    mutating func seal(_ graph: StateGraph, redirects: Set<Int>) throws {
+    func seal(_ graph: StateGraph, redirects: Set<Int>) throws {
         try columns.verify(graph)
         guard columns.redirects.count == redirects.count, redirects.allSatisfy({ columns.redirects[$0] != nil }) else {
             throw ExplorationError.configurationMismatch
@@ -594,11 +594,11 @@ package struct CheckedGraph<Machine: StateMachine> {
     fileprivate var finiteReceipts: [Machine.Property: FiniteSafetyReceipt] = [:]
     private var rejected: [(property: Machine.Property, leaf: Int, move: Bool)] = []
 
-    mutating func reject(_ property: Machine.Property, leaf: Int, move: Bool) {
+    func reject(_ property: Machine.Property, leaf: Int, move: Bool) {
         rejected.append((property, leaf, move))
     }
 
-    private mutating func bindFinite(state: Int, slot: Int?) {
+    private func bindFinite(state: Int, slot: Int?) {
         for failure in rejected {
             finiteReceipts[failure.property, default: .init()].record(
                 leaf: failure.leaf, state: state, move: failure.move ? slot : nil)
@@ -619,7 +619,7 @@ package struct CheckedGraph<Machine: StateMachine> {
         return probe.snapshot
     }
 
-    mutating func confirmExcludedStart(_ property: Machine.Property) throws {
+    func confirmExcludedStart(_ property: Machine.Property) throws {
         guard let probe = temporalProbeWitnesses[property],
               confirmedStarts.insert(property).inserted else { throw ExplorationError.configurationMismatch }
         if lastViolation == nil {
@@ -652,20 +652,20 @@ package struct CheckedGraph<Machine: StateMachine> {
     }
 
     /// The successful callback's concrete ordinal counts even a constraint exclusion.
-    mutating func beginArrival(_ ordinal: Int, host: Int) {
+    func beginArrival(_ ordinal: Int, host: Int) {
         rejected.removeAll(keepingCapacity: true)
         currentVisit = host
         pendingMove = ordinal
         currentArrival = nil
     }
 
-    mutating func admit(_ snapshot: Machine.Snapshot, id: Int, predecessor: Int?) throws {
+    func admit(_ snapshot: Machine.Snapshot, id: Int, predecessor: Int?) throws {
         try columns.admit(snapshot, as: .init(number: id + 1))
         discovery.append(predecessor.map { ($0, columns.moves.count + 1) })
         if predecessor == nil { bindFinite(state: id + 1, slot: nil) }
     }
 
-    mutating func retain(_ action: Machine.Action, snapshot: Machine.Snapshot, redirected: Bool, local: Int, target: Int) throws {
+    func retain(_ action: Machine.Action, snapshot: Machine.Snapshot, redirected: Bool, local: Int, target: Int) throws {
         try columns.append(action, actual: snapshot, redirected: redirected, visit: pendingMove, keptInRow: local)
         if !redirected { bindFinite(state: target + 1, slot: columns.moves.count) }
     }
@@ -689,7 +689,7 @@ package struct CheckedGraph<Machine: StateMachine> {
     /// The arrival whose invariant failures arrive now, and whether it is the first at its state.
     private var currentArrival: (snapshot: Machine.Snapshot, arrival: Arrival, recorded: Bool)?
     /// Claims bind while the candidate is live, before admission or a decisive reply.
-    mutating func record(_ event: MachineValidationEvent<Machine>) {
+    func record(_ event: MachineValidationEvent<Machine>) {
         switch event {
         case .state, .edge: break
         case .invariantFailure(let property, let snapshot, let predecessor, let action):
