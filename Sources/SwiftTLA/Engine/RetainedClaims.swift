@@ -645,7 +645,9 @@ struct RetainedClaims {
             return []
         }
         private static func _authoredModel(_ state: Snapshot, configuration: Configuration) throws -> RetainedClaims {
-            var model = RetainedClaims(_swiftTLALoading: state.state, configuration: configuration)
+            var model = SwiftTLA._buildAuthoredModel {
+                RetainedClaims(_swiftTLALoading: state.state, configuration: configuration)
+            }
             model._swiftTLAArriving = state._value__swiftTLA_effects_1
             return model
         }
@@ -2324,7 +2326,7 @@ struct RetainedClaims {
         #else
         let _build = "release"
         #endif
-        return ("85ad9e4730a3b2548eaed00b08d21f214dc71da313a64bfdad1fdd9d4552037d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
+        return ("d611f8b08d65c22a099d90ff2bd7078b52d1e8112a1687c3683c03c4710d9c54", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -3,6 +3,27 @@ import Testing
 @testable import SwiftTLACompiler
 
 struct LivenessTraversalTests {
+    @Test("An equal-length path to one lasso root keeps the first discovery")
+    func diamondKeepsFirstArrivalAtOneRoot() throws {
+        // The action order reaches 3 before 2. State ranking never gets a second prefix for root 4.
+        let checker = TemporalGraphAdapter<Int, Int, Int>(states: [1, 2, 3, 4], transitions: [
+            1: [.init(source: 1, action: 1, target: 3), .init(source: 1, action: 2, target: 2)],
+            2: [.init(source: 2, action: 3, target: 4)],
+            3: [.init(source: 3, action: 4, target: 4)],
+            4: [],
+        ], fairness: [], matches: { $0 == $1 },
+            actionOrder: { $0 < $1 }, stateOrder: { $0 < $1 })
+
+        let result = try checker.analyze(.eventuallyAlways { state, _ in state != 4 },
+            initialStates: [1], renderScope: String.init)
+        #expect(result.status == .violated)
+        #expect(result.reason == .violatingFairLasso)
+        let witness = try #require(result.witness)
+        #expect(witness.prefix == [1, 3, 4])
+        #expect(witness.prefixActions == [1, 4])
+        #expect(witness.cycle == [4, 4])
+        #expect(witness.cycleActions == [nil])
+    }
     @Test("A lasso prefix follows sorted first discovery and keeps the selected edge")
     func prefixUsesFirstOrderedEdge() throws {
         let checker = TemporalGraphAdapter<Int, Int, Int>(states: [0, 1, 2, 4, 5], transitions: [
