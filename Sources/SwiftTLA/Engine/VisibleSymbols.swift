@@ -2081,7 +2081,6 @@ package struct VisibleSymbols {
         public static func _heldApply(_ _input: Action, on _model: inout VisibleSymbols, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
             false
         }
-
         @_documentation(visibility: internal)
         public static func _systemRequesting(_ _model: VisibleSymbols, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> VisibleSymbols {
             return _model

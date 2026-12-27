@@ -1817,11 +1817,10 @@ package struct ReplayControl {
                 return false
             }
             return SwiftTLA._stepInPlace {
-                _ = try _model.step(_request)
+                _ = try _model._performStep(_request)
                 return true
             } == true
         }
-
         @_documentation(visibility: internal)
         public static func _systemRequesting(_ _model: ReplayControl, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> ReplayControl {
             return _model
@@ -2355,7 +2354,7 @@ package struct ReplayControl {
         #else
         let _build = "release"
         #endif
-        return ("80f44b5f1b971d7e0f463320c1940af665e739af057e8bae9570baab144020d5", _build, [])
+        return ("42ca86812b2ac96fa0d44f0d78e55615c4bba6a381e67ace6c5cc3dc6f520b79", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

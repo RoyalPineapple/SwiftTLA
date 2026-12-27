@@ -1956,7 +1956,6 @@ package struct DependencyOrder {
         public static func _heldApply(_ _input: Action, on _model: inout DependencyOrder, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
             false
         }
-
         @_documentation(visibility: internal)
         public static func _systemRequesting(_ _model: DependencyOrder, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> DependencyOrder {
             return _model

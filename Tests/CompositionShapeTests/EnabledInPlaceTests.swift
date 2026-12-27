@@ -39,4 +39,16 @@ struct EnabledInPlaceTests {
         try machine.send(.step)
         #expect(machine.state.count == 1)
     }
+
+    @Test("An own-only input queries admission on the holder and preserves the member")
+    func holderQueriesItsOwnInput() throws {
+        var holder = OpeningHolder()
+        try holder.child.open()
+        #expect(!holder._apply(.cancel))
+        #expect(!holder.cancelled && holder.child.opened)
+        #expect(holder._apply(.begin))
+        #expect(holder._apply(.cancel))
+        #expect(holder.started && holder.cancelled && holder.child.opened)
+        #expect(!holder._apply(.cancel))
+    }
 }

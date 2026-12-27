@@ -2512,11 +2512,10 @@ struct Checker {
                 return false
             }
             return SwiftTLA._stepInPlace {
-                _ = try _model.step(_request)
+                _ = try _model._performStep(_request)
                 return true
             } == true
         }
-
         @_documentation(visibility: internal)
         public static func _systemRequesting(_ _model: Checker, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> Checker {
             var _model = _model
@@ -4546,7 +4545,7 @@ struct Checker {
             guard let _request = Checker._stepInput(_action) else {
                 throw SwiftTLA.SystemMachineError.memberMismatch
             }
-            try _model.step(_request)
+            _ = try _model._performStep(_request)
         }
 
         public static func store(_ _model: Checker, into _models: SwiftTLA.SystemModels) throws
@@ -4826,13 +4825,14 @@ struct Checker {
     public mutating func _apply(_ _input: _Input, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch _input {
         case .`_input_start`(let _own), .`_input_arrive`(let _own), .`_input_constraint`(let _own), .`_input_identity`(let _own), .`_input_probed`(let _own), .`_input_observedGoals`(let _own), .`_input_safety`(let _own), .`_input_evaluationFailed`(let _own), .`_input_checkedStop`(let _own), .`_input_initialsDone`(let _own), .`_input_expanded`(let _own), .`_input_stepped`(let _own), .`_input_judged`(let _own):
-            guard _admitted || OwnMachine._admits(_own, on: self), let _request = Self._stepInput(_own) else {
-                return false
-            }
+            guard _admitted || OwnMachine._admits(_own, on: self),
+                  let _request = Self._stepInput(_own) else {
+            return false
+        }
             return SwiftTLA._stepInPlace {
-                    _ = try self.step(_request)
-                    return true
-                } == true
+                _ = try self._performStep(_request)
+                return true
+            } == true
         default:
             return false
         }
@@ -5179,7 +5179,7 @@ struct Checker {
         #else
         let _build = "release"
         #endif
-        return ("794794f3484f11dd20d355de506014275c1f7d6f61e083b15e20129c57830cb3", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self])
+        return ("f480c46c6bff8b5043d3f553fa3593cebbf4ceb3a57733b3c499b5c989136c8d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

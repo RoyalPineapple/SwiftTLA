@@ -1313,11 +1313,10 @@ struct Scheduler {
                 return false
             }
             return SwiftTLA._stepInPlace {
-                _ = try _model.step(_request)
+                _ = try _model._performStep(_request)
                 return true
             } == true
         }
-
         @_documentation(visibility: internal)
         public static func _systemRequesting(_ _model: Scheduler, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> Scheduler {
             return _model
@@ -1695,7 +1694,7 @@ struct Scheduler {
         #else
         let _build = "release"
         #endif
-        return ("923040704630af95fdb096be2859f28018778519d450132e3ae390910252304d", _build, [])
+        return ("d2f56cb3a0d68d97a63b453365828465eafb736bf68fa2fcc70e542c4e236dcf", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

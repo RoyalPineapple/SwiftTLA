@@ -107,11 +107,11 @@ package enum ModelSourceCompiler {
         try validateActionNamePlacement(in: memberList, registeredAction: header.actions)
         let declarations = try model.generatedDeclarations()
         let withGenerated = MemberBlockItemListSyntax(Array(memberList) + declarations.map { MemberBlockItemSyntax(decl: $0) })
+        var input = try ModelParser.ParseInput(name: moduleName, structModel: model)
         let shared = try linked.sharedDeclarations(namedIn: declaration, typeParameters: typeParameters,
-            actionNamespace: header.actions)
+            actionNamespace: header.actions, fieldTypes: input.fieldTypes)
         let sourceMetadata = try SourceDeclarationTypes.metadata(in: withGenerated, actionNamespace: header.actions,
             typeParameters: typeParameters, linked: shared, structOwner: declaration.name.sourceIdentifierName)
-        var input = ModelParser.ParseInput(name: moduleName, structModel: model)
         input.sourceTypes = sourceMetadata
         input.linked = linked
         input.invariantLocation = invariantLocation
@@ -159,7 +159,7 @@ package enum ModelSourceCompiler {
             Gate.check(declaration: model)
         }
         // The attached macro stops at the same refusals.
-        if let issue = checked.undeclared.first { throw SourceParseDiagnostic(message: issue.message, source: issue.node) }
+        if let issue = checked.bodyErrors.first { throw SourceParseDiagnostic(message: issue.message, source: issue.node) }
         // The gate reads a typed `throws(SomeError)`, but the generated machine takes only the library's refusal so far.
         if let typed = Self.typedThrows(in: model) {
             throw SourceParseDiagnostic(message: Self.typedThrowsMessage, source: typed)

@@ -76,53 +76,61 @@ struct GuardedStepExecutionTests {
     // Frames.tla, independently cross-checked against frames.json. Only the two
     // positions and the shared value are needed to enumerate the control graph.
     // FramesRight determines both stacks and both argument cells at each vertex.
-    static func frameReference() throws -> CanonicalGraph {
+    static func frameReference(position: PositionProjection? = nil) throws -> CanonicalGraph {
         enum Phase: String {
             case enter, prepare, body, finish, done = "Done"
             var active: Bool { self == .prepare || self == .body }
         }
-        let frame = CanonicalValue.record(["procedure": .string("choose"), "pc": .string("finish"), "parameter0": .integer(0)])
+        let frame = TLAValue.record(TLARecord([
+            .init("procedure", .string("choose")), .init("pc", .string("finish")), .init("parameter0", .int(0))
+        ]))
         var initial: [CanonicalState] = []
         var states: [CanonicalState] = []
         var edges: [CanonicalEdge] = []
         for entry in 0...1 {
             for ready in 0...1 {
-                func point(_ a: Phase, _ b: Phase, _ value: Int) -> CanonicalState {
-                    CanonicalState(bindings: [
-                        "entryReady": .integer(entry), "bodyReady": .integer(ready), "value": .integer(value),
-                        "pc": .record(["first": .string(a.rawValue), "second": .string(b.rawValue)]),
-                        "stack": .record(["first": .tuple(a.active ? [frame] : []), "second": .tuple(b.active ? [frame] : [])]),
-                        "parameter0": .record(["first": .integer(a.active ? 1 : 0), "second": .integer(b.active ? 1 : 0)])
-                    ])
+                func point(_ a: Phase, _ b: Phase, _ value: Int) throws -> CanonicalState {
+                    func perNode(_ field: (Phase) -> TLAValue) -> TLAValue {
+                        .function([.string("first"): field(a), .string("second"): field(b)])
+                    }
+                    var fields: [String: TLAValue] = [
+                        "entryReady": .int(entry), "bodyReady": .int(ready), "value": .int(value),
+                        "pc": perNode { .string($0.rawValue) },
+                        "stack": perNode { .tuple($0.active ? [frame] : []) },
+                        "parameter0": perNode { .int($0.active ? 1 : 0) }
+                    ]
+                    // Validate both frames before restoring the emitted control labels.
+                    try position?.restore(in: &fields)
+                    return try CanonicalState(bindings: fields.mapValues(CanonicalValue.init))
                 }
-                initial.append(point(.enter, .enter, 0))
+                initial.append(try point(.enter, .enter, 0))
                 var pending: [(Phase, Phase, Int)] = [(.enter, .enter, 0)]
                 var seen = Set<CanonicalStateKey>()
                 while let (first, second, value) = pending.popLast() {
-                    let source = point(first, second, value)
+                    let source = try point(first, second, value)
                     guard seen.insert(source.key).inserted else { continue }
                     states.append(source)
                     for left in [true, false] {
                         let site = left ? first : second
-                        func emit(_ to: Phase, _ next: Int) {
+                        func emit(_ to: Phase, _ next: Int) throws {
                             let a = left ? to : first
                             let b = left ? second : to
                             let call = FormalActionCall(name: site.rawValue, arguments: [.string(left ? "first" : "second")])
-                            edges.append(.init(source: source.key, action: call.description, target: point(a, b, next).key))
+                            edges.append(.init(source: source.key, action: call.description, target: try point(a, b, next).key))
                             pending.append((a, b, next))
                         }
                         switch site {
                         case .enter:
-                            if entry == 1 { emit(.prepare, 1) }
+                            if entry == 1 { try emit(.prepare, 1) }
                         case .prepare:
-                            if ready == 1 && value == 1 { emit(.prepare, 3) }
-                            else { emit(.body, value) }
+                            if ready == 1 && value == 1 { try emit(.prepare, 3) }
+                            else { try emit(.body, value) }
                         case .body:
                             if ready == 1 {
-                                emit(.finish, 1)
-                                emit(.finish, 2)
+                                try emit(.finish, 1)
+                                try emit(.finish, 2)
                             }
-                        case .finish: emit(.done, value)
+                        case .finish: try emit(.done, value)
                         case .done: break
                         }
                     }

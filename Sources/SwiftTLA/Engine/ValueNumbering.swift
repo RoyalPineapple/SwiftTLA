@@ -2438,7 +2438,6 @@ package struct ValueNumbering {
         public static func _heldApply(_ _input: Action, on _model: inout ValueNumbering, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
             false
         }
-
         @_documentation(visibility: internal)
         public static func _systemRequesting(_ _model: ValueNumbering, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> ValueNumbering {
             return _model

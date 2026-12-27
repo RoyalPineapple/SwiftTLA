@@ -35,25 +35,12 @@ extension SwiftBackend {
     ) throws -> [DeclSyntax] {
         let queries = SystemQueries(system, host: host, model: model, own: own)
         let calls = own?.calledOperations ?? [:]
-        // An own action that asks `isEnabled` gets its answer from the machine for now: a holder's struct has no
-        // in-place answer yet.
-        let asking = own.map { own in
-            Set(own.methods.compactMap { id, method in
-                own.program.behavior.enabledActionDependencies[id]?.isEmpty == false ? method.name : nil
-            })
-        } ?? []
-        // An action that reaches a member reads as choosing nothing in the own part's view, which empties it, but the
-        // member, a helper or an `@Outputs(of:)` method it reaches may make a choice: it runs through `_pickInPlace`.
         let reaching = system.own?.memberActions ?? []
-        let ownInPlace = own?.surface.authoredStruct?.inPlaceSteps ?? []
-        let inPlace = ownInPlace.subtracting(reaching).subtracting(asking)
-        let picking = (own?.surface.authoredStruct?.pickingSteps ?? []).union(ownInPlace.intersection(reaching))
-            .subtracting(asking)
         // Use the same authored processes as the held turn's parameter type.
         let hasTurnBindings = own.map { SwiftEmitter(model: $0).hasTurnBindings } ?? false
         let source = try systemSource(system, declaration: host, sites: sites, queries: queries, calls: calls,
-                                      inPlace: inPlace, picking: picking, compiled: own, hasTurnBindings: hasTurnBindings)
-            + linkedModelSource(system, host: host, own: own, inPlace: inPlace, picking: picking, hasTurnBindings: hasTurnBindings)
+                                      compiled: own, hasTurnBindings: hasTurnBindings)
+            + linkedModelSource(system, host: host, own: own, hasTurnBindings: hasTurnBindings)
             + linkedHolderSource(system, host: host, own: own)
             + mostOutputsSource(system, host: host)
             + "\n@_documentation(visibility: internal)\n" + holderFields(system)
@@ -138,7 +125,7 @@ extension SwiftBackend {
         if system.holdsOnlyOwned {
             return """
                 guard let _request = \(owner)._stepInput(_action) else { throw SwiftTLA.SystemMachineError.memberMismatch }
-                try _model.step(_request)
+                _ = try _model._performStep(_request)
                 """
         }
         func name(_ identifier: String) -> String { "`" + identifier + "`" }
@@ -202,7 +189,7 @@ extension SwiftBackend {
 
     private static func systemSource(_ system: WiredSystemSyntax.System, declaration: StructDeclSyntax,
                                      sites: [String: String], queries: SystemQueries, calls: [String: Set<String>],
-                                     inPlace: Set<String>, picking: Set<String>, compiled: MacroCompilation?,
+                                     compiled: MacroCompilation?,
                                      hasTurnBindings: Bool) throws -> String {
         let host = declaration.name
         let typeName = host.text
@@ -994,8 +981,7 @@ extension SwiftBackend {
 extension SwiftBackend {
     /// Member access runs the synchronous output handler in the same turn. The own part already
     /// knows how to take a process turn with saved locals and a choice, in the author's struct.
-    static func inPlaceStepSource(_ system: WiredSystemSyntax.System, inPlace: Set<String>,
-                                  picking: Set<String>, hasTurnBindings: Bool) -> (take: [String], apply: String) {
+    static func inPlaceStepSource(_ system: WiredSystemSyntax.System, hasTurnBindings: Bool) -> (take: [String], apply: String) {
         func name(_ identifier: String) -> String { "`" + identifier + "`" }
         let first = system.own == nil ? 0 : 1
         let owned = system.members.enumerated().filter { !$0.element.isLinked }
@@ -1026,25 +1012,20 @@ extension SwiftBackend {
         // The own part's machine models such actions as empty, so never route them through it.
         let actions = system.own?.actions ?? []
         guard !actions.isEmpty else { return (take, "return false") }
-        var groups: [String] = []
-        func group(_ names: [String], _ body: String) {
-            guard !names.isEmpty else { return }
-            let matches = names.map { ".\(name(WiredSystemSyntax.inputCaseName($0)))(let _own)" }
-            groups.append("case " + matches.joined(separator: ", ") + ":\n" + body)
-        }
-        let admitted = "guard _admitted || OwnMachine._admits(_own, on: self), let _request = Self._stepInput(_own) else { return false }\n"
-        // Value dispatch owns the choice scope, including direct calls and replies.
-        // Keep the own-machine adapter only for slow actions that never reach a member.
-        let reaching = system.own?.memberActions ?? []
-        group(actions.filter { inPlace.contains($0) || picking.contains($0) || reaching.contains($0) }, admitted + """
-            return SwiftTLA._stepInPlace {
-                    _ = try self.step(_request)
+        let matches = actions.map { ".\(name(WiredSystemSyntax.inputCaseName($0)))(let _own)" }
+        let apply = """
+            switch _input {
+            case \(matches.joined(separator: ", ")):
+                guard _admitted || OwnMachine._admits(_own, on: self),
+                      let _request = Self._stepInput(_own) else { return false }
+                return SwiftTLA._stepInPlace {
+                    _ = try self._performStep(_request)
                     return true
                 } == true
-            """)
-        group(actions.filter { !inPlace.contains($0) && !picking.contains($0) && !reaching.contains($0) },
-              "return OwnMachine._heldApply(_own, on: &self, admitted: _admitted)")
-        return (take, "switch _input {\n" + groups.joined(separator: "\n") + "\ndefault: return false\n}")
+            default: return false
+            }
+            """
+        return (take, apply)
     }
 
     /// One scheduling site can have several bindings. Keep the concrete action
@@ -1378,13 +1359,13 @@ extension SwiftBackend {
     /// inside steps, what it says is its own `@Outputs` enum. Each step runs on the value.
     /// A model with owned members sends its outputs to its holder on link 0.
     static func linkedModelSource(_ system: WiredSystemSyntax.System, host: StructDeclSyntax, own compiled: MacroCompilation?,
-                                  inPlace: Set<String>, picking: Set<String> = [], hasTurnBindings: Bool) -> String {
+                                  hasTurnBindings: Bool) -> String {
         guard system.holdsOnlyOwned else { return "" }
         let claims = ownedHolderAnswers(
             of: host, own: system.own?.view, members: system.members.map { ($0.handle, $0.typeName) })
         let fairness = ownedHolderFairness(system, own: compiled)
         let unbounded = "SwiftTLA.LinkSlots([SwiftTLA._unboundedSaid])"
-        let cases = inPlaceStepSource(system, inPlace: inPlace, picking: picking, hasTurnBindings: hasTurnBindings)
+        let cases = inPlaceStepSource(system, hasTurnBindings: hasTurnBindings)
         // Member declarations may live in other modules. Their generated facts
         // compose across that boundary without rerunning the gate or an action.
         let mayChoose = system.own?.chooses == true ? "true"

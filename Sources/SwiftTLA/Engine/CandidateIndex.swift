@@ -1549,11 +1549,10 @@ package struct CandidateIndex {
                 return false
             }
             return SwiftTLA._stepInPlace {
-                _ = try _model.step(_request)
+                _ = try _model._performStep(_request)
                 return true
             } == true
         }
-
         @_documentation(visibility: internal)
         public static func _systemRequesting(_ _model: CandidateIndex, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> CandidateIndex {
             return _model
@@ -2012,7 +2011,7 @@ package struct CandidateIndex {
         #else
         let _build = "release"
         #endif
-        return ("16bf7c3950fbccbdfae6865978548c674ef8982fc3c58afbea641324c254d898", _build, [])
+        return ("67995571bacdc44963a4d90757a9b501b067edfa7af967ce6a7d92309bf00420", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

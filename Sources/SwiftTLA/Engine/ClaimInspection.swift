@@ -1432,11 +1432,10 @@ struct ClaimInspection {
                 return false
             }
             return SwiftTLA._stepInPlace {
-                _ = try _model.step(_request)
+                _ = try _model._performStep(_request)
                 return true
             } == true
         }
-
         @_documentation(visibility: internal)
         public static func _systemRequesting(_ _model: ClaimInspection, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> ClaimInspection {
             var _model = _model
@@ -1819,7 +1818,7 @@ struct ClaimInspection {
         #else
         let _build = "release"
         #endif
-        return ("b828347cfb45be4c45fe0aa8440c724be68284a79ddc3772b164ed8803e983f3", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("7c0b73395930a05b2a32db7aad83def74c168a2e0851a8e87c48e57387ab08c0", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

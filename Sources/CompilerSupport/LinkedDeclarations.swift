@@ -95,14 +95,15 @@ package struct LinkedDeclarations: Sendable {
     /// Only a type position links a declaration (`FormalSet<Node>`, `var cache: [Node: CacheState]`): a local value
     /// with the same name, as `let Node = config.nodes`, does not.
     package func sharedDeclarations(
-        namedIn declaration: some DeclGroupSyntax, typeParameters: [String], actionNamespace: String?
+        namedIn declaration: some DeclGroupSyntax, typeParameters: [String], actionNamespace: String?,
+        fieldTypes: [TokenSyntax] = []
     ) throws -> [DeclSyntax] {
         guard !sharedSources.isEmpty else { return [] }
         let localNames = Self.localTypeNames(in: declaration.memberBlock.members).union(typeParameters)
         let action = declaration.memberBlock.members.compactMap { $0.decl.as(EnumDeclSyntax.self) }
             .first { $0.name.sourceIdentifierName == actionNamespace }
         let actionNames = action.map { Self.localTypeNames(in: $0.memberBlock.members) } ?? []
-        let uses = Self.typeNames(in: Syntax(declaration)).filter { use in
+        let uses = (Self.typeNames(in: Syntax(declaration)) + fieldTypes).filter { use in
             let name = use.sourceIdentifierName
             guard !localNames.contains(name), sharedSources[name] != nil else { return false }
             if let action, actionNames.contains(name) {

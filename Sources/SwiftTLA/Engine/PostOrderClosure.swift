@@ -1987,7 +1987,6 @@ package struct PostOrderClosure {
         public static func _heldApply(_ _input: Action, on _model: inout PostOrderClosure, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
             false
         }
-
         @_documentation(visibility: internal)
         public static func _systemRequesting(_ _model: PostOrderClosure, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> PostOrderClosure {
             return _model

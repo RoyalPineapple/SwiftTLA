@@ -1150,11 +1150,10 @@ struct ClaimReview {
                 return false
             }
             return SwiftTLA._stepInPlace {
-                _ = try _model.step(_request)
+                _ = try _model._performStep(_request)
                 return true
             } == true
         }
-
         @_documentation(visibility: internal)
         public static func _systemRequesting(_ _model: ClaimReview, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> ClaimReview {
             var _model = _model
@@ -1905,7 +1904,7 @@ struct ClaimReview {
             guard let _request = ClaimReview._stepInput(_action) else {
                 throw SwiftTLA.SystemMachineError.memberMismatch
             }
-            try _model.step(_request)
+            _ = try _model._performStep(_request)
         }
 
         public static func store(_ _model: ClaimReview, into _models: SwiftTLA.SystemModels) throws
@@ -2119,13 +2118,14 @@ struct ClaimReview {
     public mutating func _apply(_ _input: _Input, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch _input {
         case .`_input_begin`(let _own), .`_input_observedGoal`(let _own), .`_input_safety`(let _own), .`_input_probed`(let _own):
-            guard _admitted || OwnMachine._admits(_own, on: self), let _request = Self._stepInput(_own) else {
-                return false
-            }
+            guard _admitted || OwnMachine._admits(_own, on: self),
+                  let _request = Self._stepInput(_own) else {
+            return false
+        }
             return SwiftTLA._stepInPlace {
-                    _ = try self.step(_request)
-                    return true
-                } == true
+                _ = try self._performStep(_request)
+                return true
+            } == true
         default:
             return false
         }
@@ -2300,7 +2300,7 @@ struct ClaimReview {
         #else
         let _build = "release"
         #endif
-        return ("8397de5b5f607e6fb6dcae6795ab545d6acb06a739c56f0a76e49732a45c20a2", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self, ClaimResolution.self])
+        return ("8edb7cffe90a89a3a7839eaef8e2893b3bb9825341f033cb084a299e9590bbd5", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self, ClaimResolution.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

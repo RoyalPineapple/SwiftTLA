@@ -111,8 +111,14 @@ struct OwnedFamilyPortTests {
         let initial = try #require(try GuardedProcesses.Machine.initialMachines().first)
         let spec = try CheckedGraphSpecification(result: result, declaration: "GuardedProcesses", deadlock: false,
             nativeStart: { try initial.formalProjection(of: initial.snapshot) })
-        let actual = try observe(spec.tlaBundle, labels: spec.actions)
-        let reference = try GuardedStepExecutionTests.frameReference()
+        // This capture reads the emitted module. A procedure's source label
+        // includes its scope, while the callback identifies the exported operator.
+        let labels = spec.actions.map {
+            RenderedAction(sourceName: $0.emittedBaseName, arguments: $0.arguments, renderedName: $0.renderedName)
+        }
+        let actual = try observe(spec.tlaBundle, labels: labels, callbacks: 118)
+        let position = try #require(spec.positionProjection)
+        let reference = try GuardedStepExecutionTests.frameReference(position: position)
         let comparison = compareFiniteGraphs(tlc: actual, swift: try run(reference))
         try #require(comparison.matches, "\(comparison.differences)")
     }

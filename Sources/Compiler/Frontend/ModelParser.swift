@@ -3698,9 +3698,22 @@ package enum ModelParser {
         /// The authored declaration range of an invariant, written into the generated machine.
         package var invariantLocation: ((Syntax) -> String?)?
 
-        package init(name: String, structModel: StructModelSyntax) {
+        let configurationFields: [AuthoredStateField]
+        let stateFields: [AuthoredStateField]
+
+        /// A constructor can name a shared field type without an explicit annotation.
+        var fieldTypes: [TokenSyntax] {
+            (configurationFields + stateFields).compactMap { $0.annotatedType?.as(IdentifierTypeSyntax.self)?.name }
+        }
+
+        package init(name: String, structModel: StructModelSyntax) throws {
             self.name = name
             self.structModel = structModel
+            configurationFields = try AuthoredStateField.read(members: structModel.configurationFields,
+                ownerName: structModel.typeName, source: Syntax(structModel.model), configuration: true)
+            stateFields = try AuthoredStateField.read(members: structModel.stateFields + structModel.preferredStart,
+                ownerName: structModel.typeName, source: Syntax(structModel.model),
+                initialType: StructModelSyntax.stateTypeName, model: structModel)
         }
     }
 

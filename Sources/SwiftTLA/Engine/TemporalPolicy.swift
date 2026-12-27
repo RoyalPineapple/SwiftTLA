@@ -1753,11 +1753,10 @@ package struct TemporalPolicy {
                 return false
             }
             return SwiftTLA._stepInPlace {
-                _ = try _model.step(_request)
+                _ = try _model._performStep(_request)
                 return true
             } == true
         }
-
         @_documentation(visibility: internal)
         public static func _systemRequesting(_ _model: TemporalPolicy, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> TemporalPolicy {
             return _model
@@ -2438,7 +2437,7 @@ package struct TemporalPolicy {
         #else
         let _build = "release"
         #endif
-        return ("2ef7d371e9566725af400998f3b1b22a2698b13982fc9a98091d7f83adc4cdef", _build, [])
+        return ("5a1425730099381f6a1c0980abd8960c5042fdee77d5040054e8707b95b54c91", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

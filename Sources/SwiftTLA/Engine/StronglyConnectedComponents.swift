@@ -1999,7 +1999,6 @@ package struct StronglyConnectedComponents {
         public static func _heldApply(_ _input: Action, on _model: inout StronglyConnectedComponents, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
             false
         }
-
         @_documentation(visibility: internal)
         public static func _systemRequesting(_ _model: StronglyConnectedComponents, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> StronglyConnectedComponents {
             return _model

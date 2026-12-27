@@ -1526,11 +1526,10 @@ package struct FiniteDomainOperations {
                 return false
             }
             return SwiftTLA._stepInPlace {
-                _ = try _model.step(_request)
+                _ = try _model._performStep(_request)
                 return true
             } == true
         }
-
         @_documentation(visibility: internal)
         public static func _systemRequesting(_ _model: FiniteDomainOperations, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> FiniteDomainOperations {
             return _model
@@ -1968,7 +1967,7 @@ package struct FiniteDomainOperations {
         #else
         let _build = "release"
         #endif
-        return ("3adb649c698a6d4fa7a6d1b9f37cda6a62d82c53ed173b288c278ba45dbf023f", _build, [])
+        return ("13e3b0f9dd0c0d6b7bf555f2f6139eae2fe2c299752741e20662960938bfaece", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

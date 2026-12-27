@@ -2077,7 +2077,6 @@ struct BipartiteMatching {
         public static func _heldApply(_ _input: Action, on _model: inout BipartiteMatching, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
             false
         }
-
         @_documentation(visibility: internal)
         public static func _systemRequesting(_ _model: BipartiteMatching, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> BipartiteMatching {
             return _model

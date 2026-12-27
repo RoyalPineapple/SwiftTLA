@@ -1636,7 +1636,7 @@ struct ModelReader {
                         }
                         let read = bound + (try statements.read(method.body.statements, &handlerScope))
                         // A refusal leaves the output in the outbox, so it comes before the method's first write.
-                        var progress = StmtReader.Progress()
+                        var progress = StmtReader.Progress(helpers: statements.helpers)
                         if let late = StmtReader.lateWhen(read, &progress, choices: false) { throw late }
                         return read
                     }

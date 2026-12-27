@@ -1150,11 +1150,10 @@ package struct PublicActionVerdict {
                 return false
             }
             return SwiftTLA._stepInPlace {
-                _ = try _model.step(_request)
+                _ = try _model._performStep(_request)
                 return true
             } == true
         }
-
         @_documentation(visibility: internal)
         public static func _systemRequesting(_ _model: PublicActionVerdict, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> PublicActionVerdict {
             return _model
@@ -1543,7 +1542,7 @@ package struct PublicActionVerdict {
         #else
         let _build = "release"
         #endif
-        return ("9b1bb119a9fb47df6bebadf5c529019f054068501f61ad14226a1e2e26b178ce", _build, [])
+        return ("c345a6d6318210f95c0103c9550d00b41fa93f73b42368852039bf1620c3ad60", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

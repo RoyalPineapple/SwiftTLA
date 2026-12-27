@@ -1425,11 +1425,10 @@ package struct LiveExecution {
                 return false
             }
             return SwiftTLA._stepInPlace {
-                _ = try _model.step(_request)
+                _ = try _model._performStep(_request)
                 return true
             } == true
         }
-
         @_documentation(visibility: internal)
         public static func _systemRequesting(_ _model: LiveExecution, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> LiveExecution {
             return _model
@@ -1824,7 +1823,7 @@ package struct LiveExecution {
         #else
         let _build = "release"
         #endif
-        return ("69731cf6b3c7b4db5e39abf81088342c11ff418668d01622ad04ee98db0f1751", _build, [])
+        return ("bbc48f21a5b0fb23566d244dcfcf6c608b34bf4d460ebdd239ce3b7256a001bc", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -51,6 +51,17 @@ struct EngineSourceLayoutTests {
                 let targets: [Int]
             }
             """)
+        let helper = Parser.parse(source: """
+            @TLALibrary
+            enum EngineGraphs {
+                static func firstEdge(of node: Int, in graph: NumberedGraph) -> Int {
+                    graph.offsets[node - 1] + 1
+                }
+            }
+            """)
+        let current = BasicMacroExpansionContext()
+        _ = try MacroExpansionHost.expandEngineSource(model, target: [model, schema, helper], in: current)
+        try #require(current.diagnostics.isEmpty, "\(current.diagnostics)")
         let replacement = Parser.parse(source: """
             @TLALibrary
             enum EngineGraphs {

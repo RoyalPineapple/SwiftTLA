@@ -170,6 +170,54 @@ private struct MachineFunctions {
 /// Each step has one body in the generated machine, the author's own method, which one function runs and which the
 /// checker, `step` and `send` all reach; no other function holds its update.
 struct OneStepBodyTests {
+    @Test("An async service model takes its input and its continuation on the authored value")
+    func heldAsyncGateway() async throws {
+        let source = """
+            import SwiftTLA
+            import SwiftTLAMacros
+
+            @TLAModel
+            struct Checkout {
+                protocol Payments: Sendable { func charge() async -> Bool }
+                @Service @Fair var payments: any Payments
+                private(set) var paying = false
+                private(set) var paid = false
+
+                @Action mutating func pay() throws {
+                    try #when(!paying)
+                    paying = true
+                }
+
+                @Process private mutating func settle() async throws {
+                    try await started()
+                    let receipt = await payments.charge()
+                    try await finish(receipt)
+                }
+
+                @Step private func started() throws { try #when(paying) }
+                @Step private mutating func finish(_ receipt: Bool) {
+                    paid = receipt
+                    paying = false
+                }
+            }
+            """
+        let expanded = try await onGeneratorStack {
+            Result {
+                let file = Parser.parse(source: source)
+                let context = BasicMacroExpansionContext(
+                    sourceFiles: [file: .init(moduleName: "GeneratedConsumer", fullFilePath: "Checkout.swift")])
+                return try MacroExpansionHost.expandEngineModel(file, in: context)
+            }
+        }.get()
+        let machine = try await MachineFunctions(file: expanded)
+        let apply = try #require(machine.functions["_heldApply"])
+        let turn = try #require(machine.functions["_authoredTurn"])
+        #expect(MachineFunctions.count(apply, "_stepInput", on: "Checkout") == 1)
+        #expect(MachineFunctions.count(turn, "_pickInPlace", on: "SwiftTLA") > 0)
+        #expect(MachineFunctions.count(turn, "_systemInsideSteps", on: nil) == 0)
+        #expect(machine.functions["_heldStep"] == nil)
+    }
+
     @Test("A held guard asks the machine about the input and runs the process method once")
     func heldEnabledness() async throws {
         let source = """
@@ -255,6 +303,73 @@ struct OneStepBodyTests {
         #expect(MachineFunctions.count(turn, "`record`", on: "_model") == 1)
         #expect(MachineFunctions.count(turn, "`write`", on: "_model") == (framed ? 1 : 0))
         #expect(machine.functions["_heldStep"] == nil)
+    }
+
+    @Test("An imported helper resolves before a held input can publish and then refuse")
+    func heldInputWriteOrder() async throws {
+        let rules = "@TLALibrary enum Rules { static func permits(_ n: Int) -> Bool { n == 1 } }"
+        func source(_ body: String) -> String {
+            """
+            import Limits
+            @TLAModel struct Selection {
+                @Outputs enum Output: Hashable, Sendable { case selected(value: Int) }
+                private(set) var value = 0
+
+                @Action mutating func clear() throws {
+                    try #when(value > 0)
+                    value = 0
+                }
+
+                @Action mutating func select() throws {
+                    let picked = try #oneOf(1...2)
+                    let permitted = Rules.permits(picked)
+                    let clearing = isEnabled(.action(.clear))
+                    \(body)
+                    value = picked
+                }
+            }
+            """
+        }
+        let guardLine = "try #when(permitted && !clearing)"
+        let output = "outputs.selected(value: picked)"
+        let early = source("\(guardLine); \(output)")
+        let late = source("\(output); \(guardLine)")
+        for input in [early, late] {
+            let declaration = try #require(Parser.parse(source: input).statements.compactMap {
+                $0.item.as(StructDeclSyntax.self)
+            }.first)
+            // A local with inferred type needs the actual result type of Rules.permits.
+            let isolated = Gate.check(declaration: declaration)
+            #expect(isolated.model == nil)
+            #expect(isolated.choosingInputs == nil)
+        }
+        func check(_ input: String) -> Gate.Result {
+            Gate.check(sources: [("Selection.swift", input)], libraries: ["Limits": [("Rules.swift", rules)]])
+        }
+        let accepted = check(early)
+        try #require(accepted.diagnostics.isEmpty, "\(accepted.diagnostics)")
+        #expect(accepted.models.count == 1)
+        let rejected = check(late)
+        let reason = "`try #when` comes before the first assignment"
+        #expect(rejected.models.isEmpty)
+        #expect(rejected.diagnostics.contains { $0.message.hasPrefix(reason) })
+
+        let library = Parser.parse(source: rules)
+        func expand(_ input: String, in context: BasicMacroExpansionContext) throws -> String {
+            let model = Parser.parse(source: input)
+            return try MacroExpansionHost.expandEngineSource(model, target: [library, model], in: context)
+        }
+
+        let valid = BasicMacroExpansionContext()
+        let expanded = try expand(early, in: valid)
+        try #require(valid.diagnostics.isEmpty, "\(valid.diagnostics.map(\.message))")
+        let machine = try await MachineFunctions(file: expanded)
+        #expect(machine.functions["_heldApply"] != nil)
+
+        let invalid = BasicMacroExpansionContext()
+        let refused = try? expand(late, in: invalid)
+        #expect(invalid.diagnostics.contains { $0.message.contains(reason) })
+        #expect(refused?.contains("func _heldApply(") != true)
     }
 
     @Test("A claim using a linked helper preserves in-place turns and rejects a refusal after a write")

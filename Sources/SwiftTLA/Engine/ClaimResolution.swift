@@ -1027,11 +1027,10 @@ struct ClaimResolution {
                 return false
             }
             return SwiftTLA._stepInPlace {
-                _ = try _model.step(_request)
+                _ = try _model._performStep(_request)
                 return true
             } == true
         }
-
         @_documentation(visibility: internal)
         public static func _systemRequesting(_ _model: ClaimResolution, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> ClaimResolution {
             var _model = _model
@@ -1294,7 +1293,7 @@ struct ClaimResolution {
         #else
         let _build = "release"
         #endif
-        return ("a0b14f176dcf870f4e0e258c9d7e1b8586b4188f5ead3a63800c2025bd7e7513", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("6a15da5a34d1ab1be0c0376e5d874b0644a65813d350c43981fbe943f2dcfc9e", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

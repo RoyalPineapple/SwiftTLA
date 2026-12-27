@@ -256,8 +256,11 @@ extension SwiftEmitter {
                 ? "case \(index + 1): return try _systemTurnSteps(of: .\(action.swiftIdentifier), failed: failed)"
                 : "case \(index + 1): return try _systemTurnSteps(failed: failed) { if case .\(action.swiftIdentifier) = $0 { true } else { false } }"
         }
-        let held = heldStored().map {
-            heldSource(fields: fields, stored: $0, turns: turns.count, inPlace: !authoredTurn.source.isEmpty, complete: authoredTurn.complete)
+        let held = try heldStored().map {
+            guard turns.isEmpty || authoredTurn.complete else {
+                throw unsupported("a process turn without a held call")
+            }
+            return heldSource(fields: fields, stored: $0, turns: turns.count)
         } ?? ""
         let inside = turns.isEmpty ? "" : """
             @_documentation(visibility: internal)

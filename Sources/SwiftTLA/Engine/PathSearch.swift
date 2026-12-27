@@ -1939,11 +1939,10 @@ struct PathSearch {
                 return false
             }
             return SwiftTLA._stepInPlace {
-                _ = try _model.step(_request)
+                _ = try _model._performStep(_request)
                 return true
             } == true
         }
-
         @_documentation(visibility: internal)
         public static func _systemRequesting(_ _model: PathSearch, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> PathSearch {
             var _model = _model
@@ -2405,7 +2404,7 @@ struct PathSearch {
         #else
         let _build = "release"
         #endif
-        return ("58553422b9f61ccb9d11e99855b88571f86b87974325daf34c06cea96af8e5de", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("c5b2441dcb1c0f501b9341ca3e84fff471e47676ebdea939c65d53b85e345960", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

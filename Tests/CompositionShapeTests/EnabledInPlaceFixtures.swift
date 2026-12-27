@@ -37,3 +37,20 @@ struct WaitsForOpening {
         count += 1
     }
 }
+
+@TLAModel
+struct OpeningHolder {
+    @Owned var child = AsksAboutOpening()
+    private(set) var started = false
+    private(set) var cancelled = false
+
+    @Action mutating func begin() throws {
+        try #when(!started)
+        started = true
+    }
+
+    @Action mutating func cancel() throws {
+        try #when(!isEnabled(.action(.begin)) && !cancelled)
+        cancelled = true
+    }
+}

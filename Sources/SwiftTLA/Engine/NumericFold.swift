@@ -1487,7 +1487,6 @@ package struct NumericFold {
         public static func _heldApply(_ _input: Action, on _model: inout NumericFold, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
             false
         }
-
         @_documentation(visibility: internal)
         public static func _systemRequesting(_ _model: NumericFold, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> NumericFold {
             return _model

@@ -979,11 +979,10 @@ package struct GlobalFreezePolicy {
                 return false
             }
             return SwiftTLA._stepInPlace {
-                _ = try _model.step(_request)
+                _ = try _model._performStep(_request)
                 return true
             } == true
         }
-
         @_documentation(visibility: internal)
         public static func _systemRequesting(_ _model: GlobalFreezePolicy, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> GlobalFreezePolicy {
             return _model
@@ -1304,7 +1303,7 @@ package struct GlobalFreezePolicy {
         #else
         let _build = "release"
         #endif
-        return ("337c4d1b3f38e900106f85f896cdea9b4259e8af303b0120dfd463e45a466c3a", _build, [])
+        return ("52c71ae13c0e74e789474eef1241e7544da6d3fa25cb76ae397a7b928a92ada5", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

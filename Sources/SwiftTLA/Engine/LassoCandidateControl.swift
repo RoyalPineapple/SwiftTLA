@@ -1848,11 +1848,10 @@ package struct LassoCandidateControl {
                 return false
             }
             return SwiftTLA._stepInPlace {
-                _ = try _model.step(_request)
+                _ = try _model._performStep(_request)
                 return true
             } == true
         }
-
         @_documentation(visibility: internal)
         public static func _systemRequesting(_ _model: LassoCandidateControl, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> LassoCandidateControl {
             return _model
@@ -2350,7 +2349,7 @@ package struct LassoCandidateControl {
         #else
         let _build = "release"
         #endif
-        return ("2c26964505082a3bd00662102a9dec05cbef19d325f99cc895e845a056894fcf", _build, [])
+        return ("6dcb87024a99388e9ab0bee8b0dd8e533fbae57d63d63d456d6c2369b4dbd9bd", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

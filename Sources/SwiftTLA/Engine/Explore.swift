@@ -2506,11 +2506,10 @@ struct Explore {
                 return false
             }
             return SwiftTLA._stepInPlace {
-                _ = try _model.step(_request)
+                _ = try _model._performStep(_request)
                 return true
             } == true
         }
-
         @_documentation(visibility: internal)
         public static func _systemRequesting(_ _model: Explore, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> Explore {
             var _model = _model
@@ -4024,7 +4023,7 @@ struct Explore {
             guard let _request = Explore._stepInput(_action) else {
                 throw SwiftTLA.SystemMachineError.memberMismatch
             }
-            try _model.step(_request)
+            _ = try _model._performStep(_request)
         }
 
         public static func store(_ _model: Explore, into _models: SwiftTLA.SystemModels) throws
@@ -4279,13 +4278,14 @@ struct Explore {
     public mutating func _apply(_ _input: _Input, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch _input {
         case .`_input_start`(let _own), .`_input_arrive`(let _own), .`_input_constraint`(let _own), .`_input_identity`(let _own), .`_input_probed`(let _own), .`_input_observedGoals`(let _own), .`_input_safety`(let _own), .`_input_checkedStop`(let _own), .`_input_evaluationFailed`(let _own), .`_input_initialsDone`(let _own), .`_input_expanded`(let _own):
-            guard _admitted || OwnMachine._admits(_own, on: self), let _request = Self._stepInput(_own) else {
-                return false
-            }
+            guard _admitted || OwnMachine._admits(_own, on: self),
+                  let _request = Self._stepInput(_own) else {
+            return false
+        }
             return SwiftTLA._stepInPlace {
-                    _ = try self.step(_request)
-                    return true
-                } == true
+                _ = try self._performStep(_request)
+                return true
+            } == true
         default:
             return false
         }
@@ -4588,7 +4588,7 @@ struct Explore {
         #else
         let _build = "release"
         #endif
-        return ("63d04f0547f0ddb553532b1558eceeaadff0391983b3ea4727b68c8342009187", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
+        return ("8a7d4030090d6092fbd146728046abf9ce324292dfe1c5a610480e8b89a51339", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

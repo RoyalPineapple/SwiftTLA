@@ -34,6 +34,44 @@ struct TurnReadingTests {
         #expect(!late.inPlaceSteps.contains("move"))
     }
 
+    @Test(arguments: [
+        "opened = true; return isEnabled(.action(.open))",
+        "opened = true; return available",
+        "if !opened { opened = true }; return canOpen",
+        "opened = true; asked = available; return asked",
+        "opened = true; let value = try #oneOf(buffer); return value == 0"
+    ])
+    func queryOrderIncludesRepliesAndHelpers(_ late: String) throws {
+        func check(_ body: String, expecting message: String?) throws {
+            let source = """
+                @TLAModel struct Window {
+                    private(set) var opened = false
+                    private(set) var asked = false
+                    private(set) var buffer: [Int] = []
+                    var available: Bool { isEnabled(.action(.open)) }
+                    var canOpen: Bool { available }
+                    @Action mutating func open() throws { try #when(!opened); opened = true }
+                    @Action mutating func ask() throws -> Bool { \(body) }
+                }
+                """
+            let model = try #require(Parser.parse(source: source).statements.first?.item.as(StructDeclSyntax.self))
+            let declaration = Gate.check(declaration: model)
+            let target = Gate.check(source: source, file: "Window.swift")
+            if let message {
+                #expect(declaration.diagnostics.contains { $0.message.contains(message) })
+                #expect(target.diagnostics.contains { $0.message.contains(message) })
+                #expect(target.models.isEmpty)
+            } else {
+                #expect(declaration.diagnostics.isEmpty)
+                #expect(target.diagnostics.isEmpty)
+                #expect(target.models.count == 1)
+            }
+        }
+        try check("let allowed = canOpen; opened = true; return allowed", expecting: nil)
+        try check("if !opened { opened = true } else { asked = available }; return asked", expecting: nil)
+        try check(late, expecting: late.contains("#oneOf") ? "nothing to pick" : "half-made state")
+    }
+
     private func check(_ members: String) -> Gate.Result {
         Gate.check(source: """
             @TLAModel struct M {

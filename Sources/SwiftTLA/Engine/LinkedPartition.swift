@@ -1138,11 +1138,10 @@ package struct LinkedPartition {
                 return false
             }
             return SwiftTLA._stepInPlace {
-                _ = try _model.step(_request)
+                _ = try _model._performStep(_request)
                 return true
             } == true
         }
-
         @_documentation(visibility: internal)
         public static func _systemRequesting(_ _model: LinkedPartition, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> LinkedPartition {
             return _model
@@ -1630,7 +1629,7 @@ package struct LinkedPartition {
         #else
         let _build = "release"
         #endif
-        return ("e280d6ffe95cfdf1f3b5d74581646f7530575384182937a6726a9aacbc114323", _build, [])
+        return ("a667ef51044c2921b1c5ea60403301d4fd331e299066c9316f49e30f9a4eeceb", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -1779,11 +1779,10 @@ struct ArrivalReview {
                 return false
             }
             return SwiftTLA._stepInPlace {
-                _ = try _model.step(_request)
+                _ = try _model._performStep(_request)
                 return true
             } == true
         }
-
         @_documentation(visibility: internal)
         public static func _systemRequesting(_ _model: ArrivalReview, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> ArrivalReview {
             var _model = _model
@@ -2913,7 +2912,7 @@ struct ArrivalReview {
             guard let _request = ArrivalReview._stepInput(_action) else {
                 throw SwiftTLA.SystemMachineError.memberMismatch
             }
-            try _model.step(_request)
+            _ = try _model._performStep(_request)
         }
 
         public static func store(_ _model: ArrivalReview, into _models: SwiftTLA.SystemModels) throws
@@ -3133,13 +3132,14 @@ struct ArrivalReview {
     public mutating func _apply(_ _input: _Input, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch _input {
         case .`_input_beginInitial`(let _own), .`_input_arrive`(let _own), .`_input_constraint`(let _own), .`_input_identity`(let _own), .`_input_probed`(let _own), .`_input_observedGoal`(let _own), .`_input_safety`(let _own):
-            guard _admitted || OwnMachine._admits(_own, on: self), let _request = Self._stepInput(_own) else {
-                return false
-            }
+            guard _admitted || OwnMachine._admits(_own, on: self),
+                  let _request = Self._stepInput(_own) else {
+            return false
+        }
             return SwiftTLA._stepInPlace {
-                    _ = try self.step(_request)
-                    return true
-                } == true
+                _ = try self._performStep(_request)
+                return true
+            } == true
         default:
             return false
         }
@@ -3345,7 +3345,7 @@ struct ArrivalReview {
         #else
         let _build = "release"
         #endif
-        return ("0fa019044935a31dd9e06eed702b0ce64926f30ad2f4a2f81cf3ca2a4cdde6a3", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
+        return ("40e324e10f3a4e5b03823cc49620096b1b5fd8176de78f9261a441b42a5ca9ea", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

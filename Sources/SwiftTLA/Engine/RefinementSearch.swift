@@ -2169,11 +2169,10 @@ package struct RefinementSearch {
                 return false
             }
             return SwiftTLA._stepInPlace {
-                _ = try _model.step(_request)
+                _ = try _model._performStep(_request)
                 return true
             } == true
         }
-
         @_documentation(visibility: internal)
         public static func _systemRequesting(_ _model: RefinementSearch, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> RefinementSearch {
             return _model
@@ -2857,7 +2856,7 @@ package struct RefinementSearch {
         #else
         let _build = "release"
         #endif
-        return ("0547675bc88f6f60262227da50b9f5c3aee1c02cd6a34c6035608ba1edaaad42", _build, [])
+        return ("1abf43271c58212627a4350dc3a3ea85059dc1a937b448e861de4a7e6b370f3e", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

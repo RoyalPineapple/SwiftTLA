@@ -965,11 +965,10 @@ package struct OrderedSelection {
                 return false
             }
             return SwiftTLA._stepInPlace {
-                _ = try _model.step(_request)
+                _ = try _model._performStep(_request)
                 return true
             } == true
         }
-
         @_documentation(visibility: internal)
         public static func _systemRequesting(_ _model: OrderedSelection, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> OrderedSelection {
             return _model
@@ -1242,7 +1241,7 @@ package struct OrderedSelection {
         #else
         let _build = "release"
         #endif
-        return ("27f0375024b06198ffc5db161739d1fe57bedf96563a0a141e8a6498c16e3e75", _build, [])
+        return ("d6319eade6e3963547edf6d51cf9256277baf42dc72b9b71a661c102b4af15b2", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

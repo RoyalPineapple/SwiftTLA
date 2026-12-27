@@ -1139,11 +1139,10 @@ package struct WitnessSelection {
                 return false
             }
             return SwiftTLA._stepInPlace {
-                _ = try _model.step(_request)
+                _ = try _model._performStep(_request)
                 return true
             } == true
         }
-
         @_documentation(visibility: internal)
         public static func _systemRequesting(_ _model: WitnessSelection, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> WitnessSelection {
             return _model
@@ -1470,7 +1469,7 @@ package struct WitnessSelection {
         #else
         let _build = "release"
         #endif
-        return ("c9f50b7a37bf861e740d86af1d702420a6d7f5b7bbfa3c4d9b94b39d38f2222d", _build, [])
+        return ("1da171dee4d2f1ff9300b8f359f2be95884455bbd1ab32ac7651e5f5aaca089d", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

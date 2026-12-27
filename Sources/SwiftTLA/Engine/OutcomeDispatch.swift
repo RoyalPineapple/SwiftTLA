@@ -1354,11 +1354,10 @@ package struct OutcomeDispatch {
                 return false
             }
             return SwiftTLA._stepInPlace {
-                _ = try _model.step(_request)
+                _ = try _model._performStep(_request)
                 return true
             } == true
         }
-
         @_documentation(visibility: internal)
         public static func _systemRequesting(_ _model: OutcomeDispatch, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> OutcomeDispatch {
             return _model
@@ -1772,7 +1771,7 @@ package struct OutcomeDispatch {
         #else
         let _build = "release"
         #endif
-        return ("d09a98ead78e0fefe4ef7634f4e32eaf5fa4cac0924e9bbc78c1aef9b1979c10", _build, [])
+        return ("62b7f1ad0152c0f8bda83056a4cee4b44b944edcfc58c228e296df367d019fb1", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

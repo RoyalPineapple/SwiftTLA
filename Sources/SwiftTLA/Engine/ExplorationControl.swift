@@ -2377,11 +2377,10 @@ struct ExplorationControl {
                 return false
             }
             return SwiftTLA._stepInPlace {
-                _ = try _model.step(_request)
+                _ = try _model._performStep(_request)
                 return true
             } == true
         }
-
         @_documentation(visibility: internal)
         public static func _systemRequesting(_ _model: ExplorationControl, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> ExplorationControl {
             return _model
@@ -3102,7 +3101,7 @@ struct ExplorationControl {
         #else
         let _build = "release"
         #endif
-        return ("c92cf3a10e67e1007b118fc1874c3104bc845863b4b1359245605f85c72ec6ba", _build, [])
+        return ("d30b7da05a95dec19cea572f9f2e3e32cc869851e991a3320747fb48773e7a24", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

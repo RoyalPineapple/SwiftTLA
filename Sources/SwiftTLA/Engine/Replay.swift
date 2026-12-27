@@ -1171,11 +1171,10 @@ struct Replay {
                 return false
             }
             return SwiftTLA._stepInPlace {
-                _ = try _model.step(_request)
+                _ = try _model._performStep(_request)
                 return true
             } == true
         }
-
         @_documentation(visibility: internal)
         public static func _systemRequesting(_ _model: Replay, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> Replay {
             var _model = _model
@@ -1529,7 +1528,7 @@ struct Replay {
         #else
         let _build = "release"
         #endif
-        return ("a427e59018e80b27d51cb1c43949cd088c457930457d7737c7d14c8e58c0464f", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("3e3bcc7bd2a78b414d7cb5a8dd98cde7a9f177b1f09dc5586b43f02ba2bdb489", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

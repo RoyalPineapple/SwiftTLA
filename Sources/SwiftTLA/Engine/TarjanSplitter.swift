@@ -1948,11 +1948,10 @@ struct TarjanSplitter {
                 return false
             }
             return SwiftTLA._stepInPlace {
-                _ = try _model.step(_request)
+                _ = try _model._performStep(_request)
                 return true
             } == true
         }
-
         @_documentation(visibility: internal)
         public static func _systemRequesting(_ _model: TarjanSplitter, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> TarjanSplitter {
             var _model = _model
@@ -2407,7 +2406,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("2cf029ee736798af5a3b08aeb72bdd0e473f97e9e7ee9440ff06f996a366dd8c", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("ed489c97d2744e08e321cf14c7efb1861a8f1c6980f27c6ccbdf10abcea7fbec", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

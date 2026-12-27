@@ -10,8 +10,7 @@ extension ModelParser {
     static func parseStructModel(
         _ model: StructModelSyntax, input: ParseInput, libraries: [String: ParserSession.LinkedLibrary]
     ) throws -> ParsedSource {
-        let configurationFields = try AuthoredStateField.read(members: model.configurationFields,
-            ownerName: model.typeName, source: Syntax(model.model), configuration: true)
+        let configurationFields = input.configurationFields
         func session(_ authoredState: ParserSession.AuthoredStateBinding = .init()) -> ParserSession {
             ParserSession(sourceTypes: input.sourceTypes, linked: input.linked,
                 linkedLibraries: libraries, modelTypeName: model.typeName, effectBinding: input.effectBinding,
@@ -22,7 +21,7 @@ extension ModelParser {
         let authoredState: ParserSession.AuthoredStateBinding
         do {
             let reader = session()
-            authoredState = try reader.structStateBinding(model)
+            authoredState = try reader.structStateBinding(model, fields: input.stateFields)
             if let diagnostic = reader.linkedLibraryDiagnostic { throw diagnostic }
         }
         let parser = session(authoredState)
@@ -89,12 +88,10 @@ extension ParserSession {
 
     /// The struct's stored `var`s as State fields. Each starts at its written value, or at every member of `s` when
     /// written `#anyOf(s)`.
-    func structStateBinding(_ model: StructModelSyntax) throws -> AuthoredStateBinding {
+    func structStateBinding(_ model: StructModelSyntax, fields: [AuthoredStateField]) throws -> AuthoredStateBinding {
         var binding = AuthoredStateBinding()
         binding.namesFieldsBare = true
         binding.typeName = StructModelSyntax.stateTypeName
-        let fields = try AuthoredStateField.read(members: model.stateFields + model.preferredStart, ownerName: model.typeName,
-            source: Syntax(model.model), initialType: StructModelSyntax.stateTypeName, model: model)
         binding.fields = try fields.map { field in
             let set = model.initialValues[field.name]
             if set != nil, field.initial != nil {

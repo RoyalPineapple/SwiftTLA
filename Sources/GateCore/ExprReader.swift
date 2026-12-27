@@ -164,7 +164,9 @@ struct ExprReader {
                 }
                 var refusal = refuse(node, "`\(name)` is not a property, parameter or `let` of this model.")
                 // A sibling can declare the type before a dot, but no file gives a model a bare name.
-                refusal.definite = reference.parent?.as(MemberAccessExprSyntax.self)?.base?.id != reference.id
+                if reference.parent?.as(MemberAccessExprSyntax.self)?.base?.id != reference.id {
+                    refusal.evidence = .missingName
+                }
                 throw refusal
             }
             return value

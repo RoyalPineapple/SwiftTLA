@@ -1296,11 +1296,10 @@ package struct ChoiceEnumeration {
                 return false
             }
             return SwiftTLA._stepInPlace {
-                _ = try _model.step(_request)
+                _ = try _model._performStep(_request)
                 return true
             } == true
         }
-
         @_documentation(visibility: internal)
         public static func _systemRequesting(_ _model: ChoiceEnumeration, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> ChoiceEnumeration {
             return _model
@@ -1652,7 +1651,7 @@ package struct ChoiceEnumeration {
         #else
         let _build = "release"
         #endif
-        return ("73da7bc059ca4346bab186f01bbf1082c2cd708885261966f8419965d32878ed", _build, [])
+        return ("aaeb757d06e1031174a81a387cd8a61f9f6c7e6bc9f600e3a45a53d8042775d4", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

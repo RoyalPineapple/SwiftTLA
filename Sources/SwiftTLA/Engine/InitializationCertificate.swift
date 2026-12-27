@@ -1868,7 +1868,6 @@ package struct InitializationCertificate {
         public static func _heldApply(_ _input: Action, on _model: inout InitializationCertificate, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
             false
         }
-
         @_documentation(visibility: internal)
         public static func _systemRequesting(_ _model: InitializationCertificate, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> InitializationCertificate {
             return _model

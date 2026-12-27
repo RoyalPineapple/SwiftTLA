@@ -1023,11 +1023,10 @@ struct GroupJudge {
                 return false
             }
             return SwiftTLA._stepInPlace {
-                _ = try _model.step(_request)
+                _ = try _model._performStep(_request)
                 return true
             } == true
         }
-
         @_documentation(visibility: internal)
         public static func _systemRequesting(_ _model: GroupJudge, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> GroupJudge {
             var _model = _model
@@ -1439,7 +1438,7 @@ struct GroupJudge {
         #else
         let _build = "release"
         #endif
-        return ("7c66e77548aa573a3739e632fb8c49b5c721cdad8ad9159e926edef9a22f29e2", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("665fe5cc56cd923245b564d27ec3ad9da970d58b733a3f38403812f9debd8cef", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

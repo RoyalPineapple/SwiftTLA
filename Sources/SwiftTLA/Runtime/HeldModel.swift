@@ -143,7 +143,7 @@ struct _ModelRun<Model: _LinkedModel> {
         func taking(_ step: (inout Model) throws -> Bool) throws -> Bool {
             if let attempts { return try attempts.take { try step(&model) } }
             guard let ambiguity else { return false }
-            // Such a step leaves the struct as it was (`_heldPick`), so the run stops at the state before it.
+            // Such a step leaves the struct as it was, so the run stops at the state before it.
             let ran = try _PickWithoutPicker.$ambiguous.withValue(ambiguity) { try step(&model) }
             if ambiguity.withLock({ $0 }) {
                 try settled()
@@ -218,7 +218,7 @@ struct _ModelRun<Model: _LinkedModel> {
     }
 }
 
-/// Whether a step with several outcomes was taken by a run without a picker (`_heldPick`), which must stop before it.
+/// Whether a step with several outcomes was taken by a run without a picker, which must stop before it.
 enum _PickWithoutPicker {
     @TaskLocal static var ambiguous: Locked<Bool>?
 }
@@ -228,23 +228,6 @@ enum _PickWithoutPicker {
 
 /// Records that a step with several outcomes was refused in a run that takes only steps with one.
 @usableFromInline func _noteAmbiguousPick() { _PickWithoutPicker.ambiguous?.withLock { $0 = true } }
-
-/// Which of `count` outcomes a step that runs on a machine takes. Inside a check's script (the composer's `everyPick`),
-/// a choice of the script, so the check sees every outcome; in an application's run, the run's random pick
-/// (`ChoicePicker`). In a run without a picker that takes only steps with one outcome (`_ModelRun`), nil for several:
-/// the step is not taken, and the run stops before it. Anywhere else a step with several outcomes stops the program: it
-/// never takes the first silently.
-@_documentation(visibility: internal)
-public func _heldPick(below count: Int) -> Int? {
-    if let script = ChoiceScript.current, let index = try? script.choose(among: count) { return index }
-    if let picker = ChoicePicker.picking { return picker.index(below: count) }
-    if count > 1, let ambiguous = _PickWithoutPicker.ambiguous {
-        ambiguous.withLock { $0 = true }
-        return nil
-    }
-    precondition(count == 1, "A step with several outcomes ran with neither an application's picker nor a check's script.")
-    return 0
-}
 
 /// Whether a turn that ran is a step (`SystemScheduling.isMove`): it changed the state or said something.
 @_documentation(visibility: internal)

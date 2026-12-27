@@ -23,7 +23,8 @@ struct ServicePickerCommitTests {
         mutating func _take(_ turn: Turn) -> Bool {
             // A missing answer refuses after the draw. A supplied answer
             // leaves the same local value and is the only external effect.
-            guard _heldPick(below: 2) != nil else { return false }
+            guard let picker = ChoicePicker.picking else { return false }
+            _ = picker.index(below: 2)
             try? _serviceReturn(site: "reply") { _ in }
             return false
         }

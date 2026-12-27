@@ -610,7 +610,10 @@ extension SwiftEmitter {
         let direct: [(number: Int, step: InPlaceTurn)] = framed == nil ? turns.enumerated().compactMap { index, action in
             memberInPlaceTurn(action, index: index, quiet: false).map { (number: index + 1, step: $0) }
         } : []
-        guard !direct.isEmpty || framed != nil else { return ("", false) }
+        guard !turns.isEmpty else { return ("", false) }
+        guard framed != nil || direct.count == turns.count else {
+            throw unsupported("a held turn without a complete checked continuation")
+        }
         let cases = try framed ?? direct.map { number, step in
             let entry = try location(ofTurn: .init(process: 0, index: number - 1))
             let take = try inPlaceTake(step, authored: true) { "guard try SwiftTLA._takeMemberTurnInPlace({ \($0) }) else { return false }" }
@@ -636,6 +639,6 @@ extension SwiftEmitter {
             }
         }
         """
-        return (source, framed != nil || direct.count == turns.count)
+        return (source, true)
     }
 }

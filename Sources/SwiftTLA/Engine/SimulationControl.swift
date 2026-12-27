@@ -2892,11 +2892,10 @@ struct SimulationControl {
                 return false
             }
             return SwiftTLA._stepInPlace {
-                _ = try _model.step(_request)
+                _ = try _model._performStep(_request)
                 return true
             } == true
         }
-
         @_documentation(visibility: internal)
         public static func _systemRequesting(_ _model: SimulationControl, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> SimulationControl {
             return _model
@@ -3813,7 +3812,7 @@ struct SimulationControl {
         #else
         let _build = "release"
         #endif
-        return ("bec635ec19cddb8cb5516412017fe4eeac228bc6d960f60e7ad46a782297c5a6", _build, [])
+        return ("f767d49425395d32d45691bc3e6310d123e0d96a8a5525eeb7e4c45aca4d8b1d", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
