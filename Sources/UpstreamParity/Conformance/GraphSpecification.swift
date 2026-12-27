@@ -4,7 +4,7 @@ import SwiftTLACheckedModel
 import SwiftTLAExport
 import SwiftTLAGateCore
 
-typealias CheckedModel = SwiftTLACheckedModel.Model
+package typealias CheckedModel = SwiftTLACheckedModel.Model
 
 /// What a graph comparison uses from its TLA+ input. The native graph and
 /// observed property results are computed independently of this description.
