@@ -1808,6 +1808,13 @@ extension SwiftBackend {
                 case _action(Machine.Action)
                 \(inputCases.joined(separator: "\n"))
             }
+            \(inputCases.isEmpty || owned.isEmpty ? "" : """
+            @_documentation(visibility: internal)
+            public static func _isRequest(_ _input: _Input) -> SwiftTLA.TLAValue.BooleanLiteralType {
+                if case ._action = _input { return true }
+                return false
+            }
+            """)
             @_documentation(visibility: internal)
             public enum _Said: Sendable {
                 \(saidCases.joined(separator: "\n"))

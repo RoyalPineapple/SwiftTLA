@@ -54,8 +54,10 @@ public protocol _LinkedModel: Sendable {
     /// turns: they run to idle between its actions, as the export's quiet rule says. Its own process's turns hold
     /// nothing back, and neither does a turn of a model without owned members. Whoever runs the model keeps to it, so
     /// `_apply` does not look: the composer explores no action while such a turn can run, and an actor runs such a
-    /// turn before it delivers anything.
+    /// turn before it delivers a request.
     static func _holdsActions(_ turn: _Turn) -> Bool
+    /// Only an incoming action can be held by a busy owned member. Replies and outputs can still arrive.
+    static func _isRequest(_ input: _Input) -> Bool
     /// Takes `input` in place as a request a caller awaits: the answer, or nil when `#when` refused it before any
     /// write, and nothing was written. The answer goes back to the caller through the model's outbox, which counts it
     /// as one more message on port 0.
@@ -65,6 +67,9 @@ public protocol _LinkedModel: Sendable {
 extension _LinkedModel {
     /// A model takes its actions between any of its turns unless it says otherwise.
     @inlinable public static func _holdsActions(_ turn: _Turn) -> Bool { false }
+
+    /// Models without linked members have no returning messages.
+    @inlinable public static func _isRequest(_ input: _Input) -> Bool { true }
 
     // swiftlint:disable unavailable_function
     /// A model whose actions return nothing is never awaited: the gate refuses `await` on such an action.
