@@ -1,8 +1,5 @@
-/// A step said no: a `#when` found its condition false, or a `#oneOf` had no value to choose.
-///
-/// Every model's steps say no with this one type, written `throws(Refusal)`. A throw of it builds nothing while the
-/// program runs: `reason` is text the macro wrote into the program, the check as the author wrote it. The step's
-/// writes went to a copy, so the state is unchanged.
+/// A disabled step carries its authored guard or empty choice reason.
+/// A modeled business denial is a normal reply from an enabled step.
 public struct Refusal: Error, Sendable, Equatable, CustomStringConvertible {
     /// Why the step said no: the check that failed, such as `count < 2 does not hold`.
     public let reason: StaticString
@@ -13,4 +10,18 @@ public struct Refusal: Error, Sendable, Equatable, CustomStringConvertible {
     public var description: String { "\(reason)" }
 
     public static func == (lhs: Self, rhs: Self) -> Bool { lhs.description == rhs.description }
+}
+
+/// Generated dispatch also accepts existing actions written with plain `throws`.
+/// Preserve their refusal verbatim. An unexpected error stops the in-place step.
+@_documentation(visibility: internal)
+@inlinable
+public func _refusing<Result>(_ body: () throws -> Result) throws(Refusal) -> Result {
+    do {
+        return try body()
+    } catch let refusal as Refusal {
+        throw refusal
+    } catch {
+        _failInPlaceStep(error)
+    }
 }

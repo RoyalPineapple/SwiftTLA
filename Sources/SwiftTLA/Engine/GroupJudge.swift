@@ -982,12 +982,13 @@ struct GroupJudge {
             Self(execution: Snapshot(state: State(graph: _model.graph, fairness: _model.fairness), _value__swiftTLA_effects_2: []))
         }
         @_documentation(visibility: internal)
-        public mutating func _liveRunOnModel(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+        public mutating func _liveRunOnModel(_ _action: Action?, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
+                                             everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                              guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                              committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                              deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _loaded = try _systemModel()
-            return try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, guarded: _guarded,
+            return try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
                                      committed: &_committed, loaded: _loaded, store: {
                     Self._heldMachine($0)
                 },
@@ -1012,27 +1013,17 @@ struct GroupJudge {
             false
         }
         @_documentation(visibility: internal)
-        public static func _heldApply(_ _input: Action, on _model: inout GroupJudge) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard _admits(_input, on: _model) else {
+        public static func _heldApply(_ _input: Action, on _model: inout GroupJudge, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            guard _admitted || _admits(_input, on: _model) else {
                 return false
             }
-            let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
-                if case .load(let _0, let _1) = _input {
-                try SwiftTLA._authoredStep(_model.`load`(graph: _0, fairness: _1))
+            guard let _request = GroupJudge._stepInput(_input) else {
+                return false
+            }
+            return SwiftTLA._stepInPlace {
+                _ = try _model.step(_request)
                 return true
-            }
-            if case .judge(let _0) = _input {
-                try SwiftTLA._authoredStep(_model.`judge`(_0))
-                return true
-            }
-                return nil
-            }
-            if let _ran {
-                return _ran
-            }
-            return _heldStep(&_model) {
-                try $0._systemSteps(for: _input)
-            }
+            } == true
         }
         private static func _heldStep(
             _ _model: inout GroupJudge,
@@ -1252,6 +1243,35 @@ struct GroupJudge {
         }
     }
 
+    public typealias StepInput = Machine.Action
+
+    fileprivate static func _stepInput(_ _action: Machine.Action) -> StepInput? {
+        _action
+    }
+
+    public enum StepReply: Sendable {
+        case load
+        case judge
+    }
+
+    @discardableResult
+    public mutating func step(_ input: StepInput) throws(SwiftTLA.Refusal) -> StepReply {
+        try SwiftTLA._refusing {
+            switch input {
+            case .load(let _v0, let _v1):
+                try SwiftTLA._authoredStep(self.`load`(graph: _v0, fairness: _v1))
+                return .load
+            case .judge(let _v0):
+                try SwiftTLA._authoredStep(self.`judge`(_v0))
+                return .judge
+            }
+        }
+    }
+
+    public static var _inputCanChoose: SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
     public typealias Effects = OutputRequests.Declaration
 
     public static var _swiftTLAMostOutputs_load: SwiftTLA.TLAValue.IntegerLiteralType {
@@ -1328,11 +1348,21 @@ struct GroupJudge {
     }
 
     public mutating func _apply(_ _input: _Input) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        Machine._heldApply(_input, on: &self)
+        _apply(_input, admitted: false)
+    }
+
+    public mutating func _apply(_ _input: _Input, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        Machine._heldApply(_input, on: &self, admitted: _admitted)
+    }
+
+    public static func _heldFields<_Visitor: SwiftTLA._HeldFieldVisitor>(
+        _ _left: Self, _ _right: Self, into _visitor: inout _Visitor
+    ) throws {
+        try Machine._heldFields(_left, _right, into: &_visitor)
     }
 
     public var _linkedKey: SwiftTLA._LinkedKey {
-        SwiftTLA._LinkedKey(SwiftTLA._HeldKey<Machine>(self))
+        SwiftTLA._LinkedKey(self.structuralIdentity)
     }
 
     public var _linkedFormal: SwiftTLA.TLAValue {
@@ -1419,7 +1449,7 @@ struct GroupJudge {
         #else
         let _build = "release"
         #endif
-        return ("a3238cce39dea7f70ccdc042aab62f38e0c2bc3bff10b6cb0ed54cdcaa75027f", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("46068f0230b5144567e7102db5b942ffc862ac017dbaff1e2ef5a83139092828", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1465,6 +1495,9 @@ extension GroupJudge {
 }
 
 extension GroupJudge: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
+}
+
+extension GroupJudge: SwiftTLA.Model, SwiftTLA._HeldFields {
 }
 
 extension GroupJudge: SwiftTLA._SaysOutputs {

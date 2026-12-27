@@ -59,7 +59,7 @@ struct TemporalTraceEdgeTests {
             budget: 3, goals: 1, invariants: 1, usesView: false, frozenFields: 0, shorterStops: false,
             stopOnViolation: false, stopOnReachability: false, retainGraph: true, temporalClaims: 1))
         let empty = FieldSet(members: [])
-        for reply in [Checker.Action.start, .arrive(changed: empty, containsGoal: empty, permitted: true),
+        for reply in [Checker.StepInput.start, .arrive(changed: empty, containsGoal: empty, permitted: true),
                       .constraint(holds: true), .observedGoals(found: .init(members: [false])),
                       .safety(broken: .init(members: [false])), .identity(seen: 0, moved: false), .initialsDone] {
             _ = try engine.send(reply)

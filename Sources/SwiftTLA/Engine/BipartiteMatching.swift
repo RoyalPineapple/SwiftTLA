@@ -2032,7 +2032,8 @@ struct BipartiteMatching {
             Self(execution: Snapshot(state: State(partner: _model.partner, owner: _model.owner, seen: _model.seen, from: _model.from, via: _model.via, cursor: _model.cursor, root: _model.root, current: _model.current, candidate: _model.candidate, walker: _model.walker, gift: _model.gift, failed: _model.failed), _value_pc_12: Self._authoredLocation(_model._swiftTLAPosition)), configuration: configuration)
         }
         @_documentation(visibility: internal)
-        public mutating func _liveRunOnModel(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+        public mutating func _liveRunOnModel(_ _action: Action?, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
+                                             everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                              guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                              committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                              deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -2045,7 +2046,7 @@ struct BipartiteMatching {
             _released.via = []
             _released.cursor = []
             self = Self._heldMachine(_released)
-            return try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, guarded: _guarded,
+            return try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
                                          committed: &_committed, loaded: _loaded, store: {
                     Self._heldMachine($0)
                 },
@@ -2077,7 +2078,7 @@ struct BipartiteMatching {
             }
         }
         @_documentation(visibility: internal)
-        public static func _heldApply(_ _input: Action, on _model: inout BipartiteMatching) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        public static func _heldApply(_ _input: Action, on _model: inout BipartiteMatching, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
             guard _isInput(_input) else {
                 return false
             }
@@ -2149,6 +2150,19 @@ struct BipartiteMatching {
                 try out.literal(BipartiteMatching.Machine._nativeFormalLiteral8)
             }
         }
+    }
+
+    public enum StepInput: Sendable {
+    }
+
+    public enum StepReply: Sendable {
+    }
+
+    public mutating func step(_ input: StepInput) throws(SwiftTLA.Refusal) -> StepReply {
+    }
+
+    public static var _inputCanChoose: SwiftTLA.TLAValue.BooleanLiteralType {
+        false
     }
 
     public struct Invariant: Sendable {
@@ -2298,11 +2312,21 @@ struct BipartiteMatching {
     }
 
     public mutating func _apply(_ _input: _Input) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        Machine._heldApply(_input, on: &self)
+        _apply(_input, admitted: false)
+    }
+
+    public mutating func _apply(_ _input: _Input, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        Machine._heldApply(_input, on: &self, admitted: _admitted)
+    }
+
+    public static func _heldFields<_Visitor: SwiftTLA._HeldFieldVisitor>(
+        _ _left: Self, _ _right: Self, into _visitor: inout _Visitor
+    ) throws {
+        try Machine._heldFields(_left, _right, into: &_visitor)
     }
 
     public var _linkedKey: SwiftTLA._LinkedKey {
-        SwiftTLA._LinkedKey(SwiftTLA._HeldKey<Machine>(self))
+        SwiftTLA._LinkedKey(self.structuralIdentity)
     }
 
     public var _linkedFormal: SwiftTLA.TLAValue {
@@ -2434,7 +2458,7 @@ struct BipartiteMatching {
         #else
         let _build = "release"
         #endif
-        return ("f7fca3a359519287333ce3d68215f083b55e990ca4e74b1dd3bafddd63bca500", _build, [])
+        return ("0f57ddae75f1b70dacd7c999bdc1002897ac1ba7c267294155ce1e0eec0f3b03", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -2516,4 +2540,7 @@ extension BipartiteMatching {
 }
 
 extension BipartiteMatching: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
+}
+
+extension BipartiteMatching: SwiftTLA.Model, SwiftTLA._HeldFields {
 }

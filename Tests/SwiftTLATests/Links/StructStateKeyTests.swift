@@ -6,6 +6,14 @@ import Testing
 struct StructStateKeyTests {
     typealias Model = HalfComparedLamps
 
+    @Test func structuralIdentityIncludesFieldsIgnoredByAuthoredEquality() throws {
+        let before = Model()
+        var after = before
+        try after.step(.flipPorch)
+        #expect(before == after)
+        #expect(Set([before.structuralIdentity, after.structuralIdentity]).count == 2)
+    }
+
     @Test("a model whose == ignores a field still has every state")
     func everyStoredFieldTellsStatesApart() throws {
         let composition = try #require(LinkedComposition(composing: Model(), inputs: [.flipHall, .flipPorch]))

@@ -2535,7 +2535,8 @@ package struct FairCycleSearch {
             Self(execution: Snapshot(state: State(node: _model.node, visited: _model.visited, status: _model.status, level: _model.level, parent: _model.parent, parentEdge: _model.parentEdge, numbered: _model.numbered, head: _model.head, current: _model.current, edge: _model.edge, bestParent: _model.bestParent, bestEdge: _model.bestEdge, found: _model.found, walker: _model.walker, cycle: _model.cycle, cycleEdges: _model.cycleEdges), _value_pc_16: Self._authoredLocation(_model._swiftTLAPosition)), configuration: configuration)
         }
         @_documentation(visibility: internal)
-        public mutating func _liveRunOnModel(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+        public mutating func _liveRunOnModel(_ _action: Action?, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
+                                             everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                              guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                              committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                              deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -2551,7 +2552,7 @@ package struct FairCycleSearch {
             _released.cycle = []
             _released.cycleEdges = []
             self = Self._heldMachine(_released)
-            return try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, guarded: _guarded,
+            return try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
                                          committed: &_committed, loaded: _loaded, store: {
                     Self._heldMachine($0)
                 },
@@ -2583,7 +2584,7 @@ package struct FairCycleSearch {
             }
         }
         @_documentation(visibility: internal)
-        public static func _heldApply(_ _input: Action, on _model: inout FairCycleSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        public static func _heldApply(_ _input: Action, on _model: inout FairCycleSearch, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
             guard _isInput(_input) else {
                 return false
             }
@@ -2678,6 +2679,19 @@ package struct FairCycleSearch {
         private static func _nativeFormalVisit14<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: [SwiftTLA.TLAValue.BooleanLiteralType], _ out: inout __SwiftTLAProjectionSink) throws {
             try out.sequence(value, FairCycleSearch.Machine._nativeFormalVisit5)
         }
+    }
+
+    public enum StepInput: Sendable {
+    }
+
+    public enum StepReply: Sendable {
+    }
+
+    public mutating func step(_ input: StepInput) throws(SwiftTLA.Refusal) -> StepReply {
+    }
+
+    public static var _inputCanChoose: SwiftTLA.TLAValue.BooleanLiteralType {
+        false
     }
 
     public struct Invariant: Sendable {
@@ -2884,11 +2898,21 @@ package struct FairCycleSearch {
     }
 
     public mutating func _apply(_ _input: _Input) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        Machine._heldApply(_input, on: &self)
+        _apply(_input, admitted: false)
+    }
+
+    public mutating func _apply(_ _input: _Input, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        Machine._heldApply(_input, on: &self, admitted: _admitted)
+    }
+
+    public static func _heldFields<_Visitor: SwiftTLA._HeldFieldVisitor>(
+        _ _left: Self, _ _right: Self, into _visitor: inout _Visitor
+    ) throws {
+        try Machine._heldFields(_left, _right, into: &_visitor)
     }
 
     public var _linkedKey: SwiftTLA._LinkedKey {
-        SwiftTLA._LinkedKey(SwiftTLA._HeldKey<Machine>(self))
+        SwiftTLA._LinkedKey(self.structuralIdentity)
     }
 
     public var _linkedFormal: SwiftTLA.TLAValue {
@@ -3056,7 +3080,7 @@ package struct FairCycleSearch {
         #else
         let _build = "release"
         #endif
-        return ("b26646ec3e5f965b0be82e41b967487e861086b6e5dfec8da8ccc8e14d49bf3f", _build, [])
+        return ("2ff7212464838535268ff630fba56879de27cf6f316e28a1f948f82e65d61d21", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -3217,4 +3241,7 @@ extension FairCycleSearch {
 }
 
 extension FairCycleSearch: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
+}
+
+extension FairCycleSearch: SwiftTLA.Model, SwiftTLA._HeldFields {
 }

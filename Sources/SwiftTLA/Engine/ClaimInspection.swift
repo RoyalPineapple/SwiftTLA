@@ -796,13 +796,26 @@ struct ClaimInspection {
         @_documentation(visibility: internal)
         public static func _admits(_ _input: Action, on _model: ClaimInspection) -> SwiftTLA.TLAValue.BooleanLiteralType {
             if case .begin(excluded: let _excluded_1, redirected: let _redirected_3) = _input {
-                return _model._swiftTLADomain_begin_0(contains: _excluded_1) && _model._swiftTLADomain_begin_1(contains: _redirected_3)
+                guard _model._swiftTLADomain_begin_0(contains: _excluded_1) else {
+                    SwiftTLA._noteRefusal("excluded is not one of its @In values")
+                    return false
+                }
+                guard _model._swiftTLADomain_begin_1(contains: _redirected_3) else {
+                    SwiftTLA._noteRefusal("redirected is not one of its @In values")
+                    return false
+                }
             }
             if case .goal(found: let _found_12) = _input {
-                return _model._swiftTLADomain_goal_0(contains: _found_12)
+                guard _model._swiftTLADomain_goal_0(contains: _found_12) else {
+                    SwiftTLA._noteRefusal("found is not one of its @In values")
+                    return false
+                }
             }
             if case .safety(violation: let _violation_18) = _input {
-                return _model._swiftTLADomain_safety_0(contains: _violation_18)
+                guard _model._swiftTLADomain_safety_0(contains: _violation_18) else {
+                    SwiftTLA._noteRefusal("violation is not one of its @In values")
+                    return false
+                }
             }
             return true
         }
@@ -1330,12 +1343,13 @@ struct ClaimInspection {
             Self(execution: Snapshot(state: State(phase: _model.phase, probe: _model.probe, reached: _model.reached, failed: _model.failed, probeRan: _model.probeRan), _value__swiftTLA_effects_5: []))
         }
         @_documentation(visibility: internal)
-        public mutating func _liveRunOnModel(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+        public mutating func _liveRunOnModel(_ _action: Action?, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
+                                             everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                              guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                              committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                              deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _loaded = try _systemModel()
-            return try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, guarded: _guarded,
+            return try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
                                      committed: &_committed, loaded: _loaded, store: {
                     Self._heldMachine($0)
                 },
@@ -1360,8 +1374,8 @@ struct ClaimInspection {
             false
         }
         @_documentation(visibility: internal)
-        public static func _heldApply(_ _input: Action, on _model: inout ClaimInspection) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard _admits(_input, on: _model) else {
+        public static func _heldApply(_ _input: Action, on _model: inout ClaimInspection, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            guard _admitted || _admits(_input, on: _model) else {
                 return false
             }
             let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
@@ -1474,6 +1488,10 @@ struct ClaimInspection {
         }
     }
 
+    public static var _inputCanChoose: SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
     public typealias Effects = OutputRequests.Declaration
 
     public struct MachineInvariant: Sendable {
@@ -1561,7 +1579,7 @@ struct ClaimInspection {
         #else
         let _build = "release"
         #endif
-        return ("d9f5561df841b21b2749746e46a385fa29802a0a9e6b50eae0083afcf147edc6", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("d19c1af2489226abf2d6b84df85a7c9b36404e7674d9b81cfe7c7993c468deb9", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

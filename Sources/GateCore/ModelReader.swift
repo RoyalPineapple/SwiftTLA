@@ -1925,11 +1925,13 @@ struct ModelReader {
             // Every link the model's own steps can send on, by its property's name (`svc` for `@Linked var svc`), and
             // the most each action sends there, zero included: a machine that finds no count stops (`_gateMostSends`).
             let links = rooms.filter(\.path.isEmpty).compactMap { room in room.link.map { (room.field, String($0.drop { $0 == "$" })) } }
+            var routes = Dictionary(links.map { (MessageDestination.queue($0.0, path: []), $0.1) },
+                uniquingKeysWith: { first, _ in first })
+            for link in holding.requiredLinks.keys { routes[.requirement(link)] = link }
+            let empty = Dictionary(routes.values.map { ($0, 0) }, uniquingKeysWith: max)
             func sends(_ action: Model.Action) -> (String, [String: Int]) {
-                let most = Stmt.mostMessages(in: action.body, throughCopies: true)
-                var counts = Dictionary(links.map { ($0.1, most[.queue($0.0, path: [])] ?? 0) }, uniquingKeysWith: max)
-                for link in holding.requiredLinks.keys { counts[link] = most[.requirement(link)] ?? 0 }
-                return (action.name.unescapedSwift, counts)
+                let most = action.mostMessages(throughCopies: true) { target, _ in routes[target] }
+                return (action.name.unescapedSwift, empty.merging(most, uniquingKeysWith: max))
             }
             let mostSends: [String: [String: Int]] = links.isEmpty && holding.requiredLinks.isEmpty ? [:]
                 : Dictionary(actions.map(sends), uniquingKeysWith: { $0.merging($1, uniquingKeysWith: max) })

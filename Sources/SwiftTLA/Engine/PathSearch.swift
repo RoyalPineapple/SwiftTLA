@@ -1883,7 +1883,8 @@ struct PathSearch {
             Self(execution: Snapshot(state: State(phase: _model.phase, graph: _model.graph, from: _model.from, to: _model.to, within: _model.within, keeping: _model.keeping, parent: _model.parent, via: _model.via, queue: _model.queue, started: _model.started, head: _model.head, current: _model.current, edge: _model.edge, found: _model.found, walker: _model.walker, path: _model.path), _value__swiftTLA_effects_16: [], _value_pc_17: Self._authoredLocation(_model._swiftTLAPosition)))
         }
         @_documentation(visibility: internal)
-        public mutating func _liveRunOnModel(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+        public mutating func _liveRunOnModel(_ _action: Action?, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
+                                             everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                              guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                              committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                              deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1898,7 +1899,7 @@ struct PathSearch {
             _released.queue = []
             _released.path = []
             self = Self._heldMachine(_released)
-            return try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, guarded: _guarded,
+            return try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
                                          committed: &_committed, loaded: _loaded, store: {
                     Self._heldMachine($0)
                 },
@@ -1934,26 +1935,17 @@ struct PathSearch {
             }
         }
         @_documentation(visibility: internal)
-        public static func _heldApply(_ _input: Action, on _model: inout PathSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard _isInput(_input) else {
+        public static func _heldApply(_ _input: Action, on _model: inout PathSearch, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            guard _admitted || _admits(_input, on: _model) else {
                 return false
             }
-            guard _admits(_input, on: _model) else {
+            guard let _request = PathSearch._stepInput(_input) else {
                 return false
             }
-            let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
-                if case .find(let _0, let _1, let _2, let _3, let _4) = _input {
-                try SwiftTLA._authoredStep(_model.`find`(graph: _0, from: _1, to: _2, within: _3, keeping: _4))
+            return SwiftTLA._stepInPlace {
+                _ = try _model.step(_request)
                 return true
-            }
-                return nil
-            }
-            if let _ran {
-                return _ran
-            }
-            return _heldStep(&_model) {
-                try $0._systemSteps(for: _input)
-            }
+            } == true
         }
         private static func _heldStep(
             _ _model: inout PathSearch,
@@ -2169,6 +2161,38 @@ struct PathSearch {
         }
     }
 
+    public enum StepInput: Sendable {
+        case find(graph: StateGraph, from: StateSet, to: StateSet, within: StateSet, keeping: [SwiftTLA.TLAValue.BooleanLiteralType])
+    }
+
+    fileprivate static func _stepInput(_ _action: Machine.Action) -> StepInput? {
+        switch _action {
+        case .find(let _v0, let _v1, let _v2, let _v3, let _v4):
+            return .find(graph: _v0, from: _v1, to: _v2, within: _v3, keeping: _v4)
+        default:
+            return nil
+        }
+    }
+
+    public enum StepReply: Sendable {
+        case find
+    }
+
+    @discardableResult
+    public mutating func step(_ input: StepInput) throws(SwiftTLA.Refusal) -> StepReply {
+        try SwiftTLA._refusing {
+            switch input {
+            case .find(let _v0, let _v1, let _v2, let _v3, let _v4):
+                try SwiftTLA._authoredStep(self.`find`(graph: _v0, from: _v1, to: _v2, within: _v3, keeping: _v4))
+                return .find
+            }
+        }
+    }
+
+    public static var _inputCanChoose: SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
     public typealias Effects = OutputRequests.Declaration
 
     public struct Invariant: Sendable {
@@ -2272,11 +2296,21 @@ struct PathSearch {
     }
 
     public mutating func _apply(_ _input: _Input) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        Machine._heldApply(_input, on: &self)
+        _apply(_input, admitted: false)
+    }
+
+    public mutating func _apply(_ _input: _Input, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        Machine._heldApply(_input, on: &self, admitted: _admitted)
+    }
+
+    public static func _heldFields<_Visitor: SwiftTLA._HeldFieldVisitor>(
+        _ _left: Self, _ _right: Self, into _visitor: inout _Visitor
+    ) throws {
+        try Machine._heldFields(_left, _right, into: &_visitor)
     }
 
     public var _linkedKey: SwiftTLA._LinkedKey {
-        SwiftTLA._LinkedKey(SwiftTLA._HeldKey<Machine>(self))
+        SwiftTLA._LinkedKey(self.structuralIdentity)
     }
 
     public var _linkedFormal: SwiftTLA.TLAValue {
@@ -2379,7 +2413,7 @@ struct PathSearch {
         #else
         let _build = "release"
         #endif
-        return ("a634df32f47d864ccdd6c78e8daa50630635cedc0eb3c135b1f751d1ef6c7f9c", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("fc12e4fda77312af0f658e24184ab3445037ce63b6a3df395685315a5c607424", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -2445,6 +2479,9 @@ extension PathSearch {
 }
 
 extension PathSearch: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
+}
+
+extension PathSearch: SwiftTLA.Model, SwiftTLA._HeldFields {
 }
 
 extension PathSearch: SwiftTLA._SaysOutputs {

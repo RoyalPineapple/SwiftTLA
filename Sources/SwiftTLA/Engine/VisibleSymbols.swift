@@ -2038,7 +2038,8 @@ package struct VisibleSymbols {
             Self(execution: Snapshot(state: State(start: _model.start, members: _model.members, pairAtoms: _model.pairAtoms, pairSymbols: _model.pairSymbols, module: _model.module, local: _model.local, edge: _model.edge, member: _model.member, fromEdge: _model.fromEdge, value: _model.value, high: _model.high, low: _model.low, clash: _model.clash), _value_pc_13: Self._authoredLocation(_model._swiftTLAPosition)), configuration: configuration)
         }
         @_documentation(visibility: internal)
-        public mutating func _liveRunOnModel(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+        public mutating func _liveRunOnModel(_ _action: Action?, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
+                                             everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                              guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                              committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                              deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -2049,7 +2050,7 @@ package struct VisibleSymbols {
             _released.pairAtoms = []
             _released.pairSymbols = []
             self = Self._heldMachine(_released)
-            return try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, guarded: _guarded,
+            return try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
                                          committed: &_committed, loaded: _loaded, store: {
                     Self._heldMachine($0)
                 },
@@ -2081,7 +2082,7 @@ package struct VisibleSymbols {
             }
         }
         @_documentation(visibility: internal)
-        public static func _heldApply(_ _input: Action, on _model: inout VisibleSymbols) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        public static func _heldApply(_ _input: Action, on _model: inout VisibleSymbols, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
             guard _isInput(_input) else {
                 return false
             }
@@ -2153,6 +2154,19 @@ package struct VisibleSymbols {
                 try out.literal(VisibleSymbols.Machine._nativeFormalLiteral8)
             }
         }
+    }
+
+    public enum StepInput: Sendable {
+    }
+
+    public enum StepReply: Sendable {
+    }
+
+    public mutating func step(_ input: StepInput) throws(SwiftTLA.Refusal) -> StepReply {
+    }
+
+    public static var _inputCanChoose: SwiftTLA.TLAValue.BooleanLiteralType {
+        false
     }
 
     public struct Invariant: Sendable {
@@ -2292,11 +2306,21 @@ package struct VisibleSymbols {
     }
 
     public mutating func _apply(_ _input: _Input) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        Machine._heldApply(_input, on: &self)
+        _apply(_input, admitted: false)
+    }
+
+    public mutating func _apply(_ _input: _Input, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        Machine._heldApply(_input, on: &self, admitted: _admitted)
+    }
+
+    public static func _heldFields<_Visitor: SwiftTLA._HeldFieldVisitor>(
+        _ _left: Self, _ _right: Self, into _visitor: inout _Visitor
+    ) throws {
+        try Machine._heldFields(_left, _right, into: &_visitor)
     }
 
     public var _linkedKey: SwiftTLA._LinkedKey {
-        SwiftTLA._LinkedKey(SwiftTLA._HeldKey<Machine>(self))
+        SwiftTLA._LinkedKey(self.structuralIdentity)
     }
 
     public var _linkedFormal: SwiftTLA.TLAValue {
@@ -2431,7 +2455,7 @@ package struct VisibleSymbols {
         #else
         let _build = "release"
         #endif
-        return ("4d651382205d55239ceeee396d9df0c35bc146f3a20aa40737c5e918720b551f", _build, [])
+        return ("f1a78a53452084edf32c2150e71c83fe5230440d30e51ce083703a0777679a7a", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -2545,4 +2569,7 @@ extension VisibleSymbols {
 }
 
 extension VisibleSymbols: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
+}
+
+extension VisibleSymbols: SwiftTLA.Model, SwiftTLA._HeldFields {
 }

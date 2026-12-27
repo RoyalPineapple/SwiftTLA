@@ -1404,7 +1404,8 @@ package struct AdmissionPolicy {
             Self(execution: Snapshot(state: State(viewFirst: _model.viewFirst, checkInitial: _model.checkInitial, beforeIdentity: _model.beforeIdentity, afterIdentity: _model.afterIdentity, claims: _model.claims, finding: _model.finding, sampled: _model.sampled, fingerprint: _model.fingerprint, finished: _model.finished)), configuration: configuration)
         }
         @_documentation(visibility: internal)
-        public mutating func _liveRunOnModel(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+        public mutating func _liveRunOnModel(_ _action: Action?, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
+                                             everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                              guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                              committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                              deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1412,7 +1413,7 @@ package struct AdmissionPolicy {
             var _released = _loaded
             _released.claims = []
             self = Self._heldMachine(_released)
-            return try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, guarded: _guarded,
+            return try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
                                          committed: &_committed, loaded: _loaded, store: {
                     Self._heldMachine($0)
                 },
@@ -1433,8 +1434,8 @@ package struct AdmissionPolicy {
             false
         }
         @_documentation(visibility: internal)
-        public static func _heldApply(_ _input: Action, on _model: inout AdmissionPolicy) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard _admits(_input, on: _model) else {
+        public static func _heldApply(_ _input: Action, on _model: inout AdmissionPolicy, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            guard _admitted || _admits(_input, on: _model) else {
                 return false
             }
             let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
@@ -1684,6 +1685,10 @@ package struct AdmissionPolicy {
         }
     }
 
+    public static var _inputCanChoose: SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
     public struct MachineInvariant: Sendable {
         fileprivate let _property: Machine.Property
 
@@ -1779,7 +1784,7 @@ package struct AdmissionPolicy {
         #else
         let _build = "release"
         #endif
-        return ("75834c0195c2f916335cad45d3e88f7a010cff2a2496eb97149636b41a5bbe5f", _build, [])
+        return ("7d396a60865b75c40cd5b8d82d4b0896cd4081e2b77f8b95ddb012b28e69b9a8", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -213,7 +213,7 @@ final class ServiceCalls: Sendable {
             if state.asked.insert(site).inserted {
                 state.questions.append(Question(site: site) { await call($0) })
             }
-            throw Refused(reason: "The process waits for the service's reply")
+            throw Refusal(reason: "The process waits for the service's reply")
         }
     }
 

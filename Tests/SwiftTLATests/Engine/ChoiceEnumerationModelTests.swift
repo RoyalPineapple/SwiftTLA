@@ -60,7 +60,7 @@ struct ChoiceEnumerationModelTests {
         #expect(seen.count == 6)
         script = ChoiceScript()
         script.start([])
-        #expect(throws: Refused.self) { try script.choose(among: 0) }
+        #expect(throws: Refusal(reason: "A #oneOf has no value to choose")) { try script.choose(among: 0) }
         #expect(!script.advance())
     }
 

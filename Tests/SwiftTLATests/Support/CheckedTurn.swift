@@ -1,6 +1,7 @@
 import Foundation
 import SwiftTLA
 import SwiftTLACheckedModel
+import struct SwiftTLACheckedModel.Model
 import SwiftTLACompilerSupport
 import SwiftTLAExport
 import SwiftTLAGateCore

@@ -2380,7 +2380,8 @@ package struct ShortestTraceSearch {
             Self(execution: Snapshot(state: State(level: _model.level, parent: _model.parent, parentEdge: _model.parentEdge, queue: _model.queue, admitted: _model.admitted, head: _model.head, current: _model.current, edge: _model.edge, candidate: _model.candidate, found: _model.found, walker: _model.walker, trace: _model.trace, traceEdges: _model.traceEdges), _value_pc_13: Self._authoredLocation(_model._swiftTLAPosition)), configuration: configuration)
         }
         @_documentation(visibility: internal)
-        public mutating func _liveRunOnModel(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+        public mutating func _liveRunOnModel(_ _action: Action?, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
+                                             everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                              guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                              committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                              deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -2393,7 +2394,7 @@ package struct ShortestTraceSearch {
             _released.trace = []
             _released.traceEdges = []
             self = Self._heldMachine(_released)
-            return try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, guarded: _guarded,
+            return try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
                                          committed: &_committed, loaded: _loaded, store: {
                     Self._heldMachine($0)
                 },
@@ -2425,7 +2426,7 @@ package struct ShortestTraceSearch {
             }
         }
         @_documentation(visibility: internal)
-        public static func _heldApply(_ _input: Action, on _model: inout ShortestTraceSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        public static func _heldApply(_ _input: Action, on _model: inout ShortestTraceSearch, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
             guard _isInput(_input) else {
                 return false
             }
@@ -2500,6 +2501,19 @@ package struct ShortestTraceSearch {
                 try out.literal(ShortestTraceSearch.Machine._nativeFormalLiteral9)
             }
         }
+    }
+
+    public enum StepInput: Sendable {
+    }
+
+    public enum StepReply: Sendable {
+    }
+
+    public mutating func step(_ input: StepInput) throws(SwiftTLA.Refusal) -> StepReply {
+    }
+
+    public static var _inputCanChoose: SwiftTLA.TLAValue.BooleanLiteralType {
+        false
     }
 
     public struct Invariant: Sendable {
@@ -2726,11 +2740,21 @@ package struct ShortestTraceSearch {
     }
 
     public mutating func _apply(_ _input: _Input) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        Machine._heldApply(_input, on: &self)
+        _apply(_input, admitted: false)
+    }
+
+    public mutating func _apply(_ _input: _Input, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        Machine._heldApply(_input, on: &self, admitted: _admitted)
+    }
+
+    public static func _heldFields<_Visitor: SwiftTLA._HeldFieldVisitor>(
+        _ _left: Self, _ _right: Self, into _visitor: inout _Visitor
+    ) throws {
+        try Machine._heldFields(_left, _right, into: &_visitor)
     }
 
     public var _linkedKey: SwiftTLA._LinkedKey {
-        SwiftTLA._LinkedKey(SwiftTLA._HeldKey<Machine>(self))
+        SwiftTLA._LinkedKey(self.structuralIdentity)
     }
 
     public var _linkedFormal: SwiftTLA.TLAValue {
@@ -2890,7 +2914,7 @@ package struct ShortestTraceSearch {
         #else
         let _build = "release"
         #endif
-        return ("207a7c1271b9666ffa0515f2ac1a3b55e9082534951c695779100db40914dc8d", _build, [])
+        return ("46335e4c23b0f3abb7c70eaa705a7d818f9d042096cf8301e192857147af5f4e", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -2965,4 +2989,7 @@ extension ShortestTraceSearch {
 }
 
 extension ShortestTraceSearch: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
+}
+
+extension ShortestTraceSearch: SwiftTLA.Model, SwiftTLA._HeldFields {
 }

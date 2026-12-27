@@ -577,10 +577,24 @@ struct ClaimResolution {
         @_documentation(visibility: internal)
         public static func _admits(_ _input: Action, on _model: ClaimResolution) -> SwiftTLA.TLAValue.BooleanLiteralType {
             if case .start(violations: let _violations_1, goals: let _goals_3) = _input {
-                return _model._swiftTLADomain_start_0(contains: _violations_1) && _model._swiftTLADomain_start_1(contains: _goals_3)
+                guard _model._swiftTLADomain_start_0(contains: _violations_1) else {
+                    SwiftTLA._noteRefusal("violations is not one of its @In values")
+                    return false
+                }
+                guard _model._swiftTLADomain_start_1(contains: _goals_3) else {
+                    SwiftTLA._noteRefusal("goals is not one of its @In values")
+                    return false
+                }
             }
             if case .resolve(reached: let _reached_9, failed: let _failed_11) = _input {
-                return _model._swiftTLADomain_resolve_0(contains: _reached_9) && _model._swiftTLADomain_resolve_1(contains: _failed_11)
+                guard _model._swiftTLADomain_resolve_0(contains: _reached_9) else {
+                    SwiftTLA._noteRefusal("reached is not one of its @In values")
+                    return false
+                }
+                guard _model._swiftTLADomain_resolve_1(contains: _failed_11) else {
+                    SwiftTLA._noteRefusal("failed is not one of its @In values")
+                    return false
+                }
             }
             return true
         }
@@ -970,12 +984,13 @@ struct ClaimResolution {
             Self(execution: Snapshot(state: State(stopOnViolation: _model.stopOnViolation, stopOnReachability: _model.stopOnReachability, pending: _model.pending), _value__swiftTLA_effects_3: []))
         }
         @_documentation(visibility: internal)
-        public mutating func _liveRunOnModel(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+        public mutating func _liveRunOnModel(_ _action: Action?, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
+                                             everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                              guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                              committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                              deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _loaded = try _systemModel()
-            return try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, guarded: _guarded,
+            return try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
                                      committed: &_committed, loaded: _loaded, store: {
                     Self._heldMachine($0)
                 },
@@ -1000,8 +1015,8 @@ struct ClaimResolution {
             false
         }
         @_documentation(visibility: internal)
-        public static func _heldApply(_ _input: Action, on _model: inout ClaimResolution) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard _admits(_input, on: _model) else {
+        public static func _heldApply(_ _input: Action, on _model: inout ClaimResolution, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            guard _admitted || _admits(_input, on: _model) else {
                 return false
             }
             let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
@@ -1062,6 +1077,10 @@ struct ClaimResolution {
         private static func _nativeFormalVisit0<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.BooleanLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
             try out.boolean(value)
         }
+    }
+
+    public static var _inputCanChoose: SwiftTLA.TLAValue.BooleanLiteralType {
+        false
     }
 
     public typealias Effects = OutputRequests.Declaration
@@ -1125,7 +1144,7 @@ struct ClaimResolution {
         #else
         let _build = "release"
         #endif
-        return ("e3ee855192a477bce714403a274036f69a4b8ffcd8ac4763f4d6cbf83a8d7b5f", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("933408edd12b306878c1921e9b6f9fbd6c3884846c95fbef61ecf0d77e6a7ec4", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

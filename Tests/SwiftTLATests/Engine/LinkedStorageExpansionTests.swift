@@ -219,13 +219,30 @@ extension LinkedStorageExpansionTests {
         let specification = try #require(enums.first { $0.name.text == "_SwiftTLASystem" })
         let functions = specification.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }
         let entry = try #require(functions.first { $0.name.text == "perform" })
-        let methods = owner.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }
-        let dispatch = try #require(methods.first { $0.name.text == "_perform" })
-        #expect(entry.trimmedDescription.contains("Owner._perform(_action, on: &_model)"))
-        let body = try #require(dispatch.body)
+        let body = try #require(entry.body)
         let tokens = body.tokens(viewMode: .sourceAccurate).map(\.text).joined()
         #expect(tokens.contains("case.`poke`:trySwiftTLA._authoredStep(_model.`poke`())"))
         #expect(tokens.contains("default:throwSwiftTLA.SystemMachineError.memberMismatch"),
                 "Only inputs may enter the dispatch. The process turn must be rejected.\n\(body)")
+    }
+
+    @Test("An input that writes before it picks still runs with a choice script")
+    func choiceAfterWrite() throws {
+        let model = try expand("""
+            @TLAModel
+            struct LateChoice {
+                private(set) var value = 0
+
+                @Action mutating func roll() throws {
+                    value += 1
+                    let next = try #oneOf(1...3)
+                    value += next
+                }
+            }
+            """)
+        let method = try #require(model.memberBlock.members.compactMap {
+            $0.decl.as(FunctionDeclSyntax.self)
+        }.first { $0.name.text == "step" })
+        #expect(method.trimmedDescription.contains("_pickInPlace"))
     }
 }

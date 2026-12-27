@@ -5,6 +5,28 @@ import Testing
 /// A running model takes a step that makes a choice on its own struct, in place: a refused run wrote nothing, so the run
 /// tries the next value. Every step it takes is one the check took.
 struct InPlacePickTests {
+    @Test("An owned input sees a choice through two members and commits just the accepted binding")
+    func typedInputPicksInItsGrandchild() throws {
+        #expect(DiceTray._inputCanChoose)
+        #expect(PickingHall._inputCanChoose)
+        #expect(BellCounter._inputCanChoose)
+        #expect(!CheckFixtures.Outer._inputCanChoose)
+        var hall = PickingHall()
+        try hall.step(.enter)
+        #expect(hall.doors.opened == 2)
+        #expect(throws: Refusal.self) { try hall.step(.enter) }
+        #expect(hall.doors.opened == 2)
+        var tray = DiceTray()
+        for round in 1...2 {
+            try tray.step(.serve)
+            #expect(tray.served == round && tray.cup.rounds == round)
+            #expect(tray.cup.dice.face != 2)
+        }
+        let last = tray.cup.dice.face
+        #expect(throws: Refusal.self) { try tray.step(.serve) }
+        #expect(tray.served == 2 && tray.cup.rounds == 2 && tray.cup.dice.face == last)
+    }
+
     @Test("a refused value is skipped and every allowed value is reached, each a step the check took")
     func refusedValueIsSkipped() throws {
         let start = try BlockedRoll.Machine.makeMachine()

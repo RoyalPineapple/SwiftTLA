@@ -1,7 +1,7 @@
 import SwiftTLA
 import SwiftTLACheckedModel
 
-extension Model {
+extension CheckedModel {
     /// Conditional properties need a separate start for each configured input.
     /// Use the same domains as action labels, including mapped record sets.
     func temporalBindings() throws -> [Int: [[Literal]]] {
@@ -37,7 +37,7 @@ extension Model {
 /// Only configuration expressions are inputs. A state-dependent expression cannot
 /// supply a fixed list of calls for the trace reader.
 private struct ActionDomain {
-    let model: Model
+    let model: CheckedModel
     let name: String
     var parameters: [TLAValue]
     var locals: [Int: TLAValue] = [:]

@@ -9,6 +9,14 @@ import Testing
 /// A running model takes `#oneOf` as `randomElement()` would, skipping a value a later `#when` refuses. The check tries
 /// every value, so each pick is a step the check took.
 struct RandomChoiceTests {
+    @Test("An isolated value picks an allowed binding and publishes only the chosen output")
+    func valuePicks() throws {
+        var value = RandomStop()
+        try value.step(.drive)
+        #expect([1, 2, 4, 5].contains(value.stop))
+        #expect(value._said == [.arrived(stop: value.stop)])
+    }
+
     @Test("send picks among the allowed values and never takes a refused one")
     func picksAllowedValues() throws {
         let start = try RandomStop.Machine.makeMachine()

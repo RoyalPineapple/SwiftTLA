@@ -6,7 +6,10 @@ public func _stepInPlace(_ step: () throws -> Bool?) -> Bool? {
     do {
         return try step()
     } catch let error {
-        if _isRefusal(error) { return false }
+        if _isRefusal(error) {
+            RefusalReasons.noteIfCollecting(error)
+            return false
+        }
         _failInPlaceStep(error)
     }
 }
@@ -14,7 +17,7 @@ public func _stepInPlace(_ step: () throws -> Bool?) -> Bool? {
 /// Whether `error` is a refusal. It compares the error's type rather than casting it: a refused step is the common
 /// case of a run that tries every turn, and a dynamic cast costs more than the step's own work.
 @inlinable
-func _isRefusal(_ error: any Error) -> Bool { type(of: error) == Refused.self }
+func _isRefusal(_ error: any Error) -> Bool { type(of: error) == Refusal.self }
 
 /// A step the struct took in place threw an error that is not a refusal: an author's `throw`, or a failed `@Outputs`
 /// method. `_LinkedModel`'s steps cannot throw yet, and the struct may be half written, so the run stops here.
@@ -219,28 +222,6 @@ public func _takeOwnedCopyTurn<Member>(_ turn: _OwnedTurn, on copies: inout [Mem
     guard copies[id] != nil else { return false }
     return try take(&copies[id]!)
 }
-
-/// The state of the owned member `member`, as it tells its states apart (`_LinkedComposable._linkedKey`): read from
-/// its struct.
-@_documentation(visibility: internal)
-@inlinable
-public func _ownedKey<Member: _LinkedComposable>(_ member: Member) -> AnyHashable { member._linkedKey }
-
-/// The state of a dictionary of owned copies: each copy's (`_ownedKey`), by its id.
-@_documentation(visibility: internal)
-@inlinable
-public func _ownedKey<Member: _LinkedComposable>(_ copies: [MemberID<Member>: Member]) -> AnyHashable {
-    AnyHashable(Dictionary(uniqueKeysWithValues: copies.map { ($0.key.number, $0.value._linkedKey) }))
-}
-
-// swiftlint:disable unavailable_function
-/// An owned member the composer cannot read: its holder is never composed (`_LinkWiring.owned`). Generated holders
-/// call it, so it cannot be unavailable.
-@_documentation(visibility: internal)
-public func _ownedKey<Member>(_: Member) -> AnyHashable {
-    preconditionFailure("The composer never composes a member it cannot read.")
-}
-// swiftlint:enable unavailable_function
 
 /// The count of a step that says more than any mailbox holds: no bound is known.
 public let _unboundedSaid = Int(Int32.max)

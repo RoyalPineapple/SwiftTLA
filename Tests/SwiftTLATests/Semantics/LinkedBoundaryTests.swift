@@ -1,6 +1,7 @@
 import Foundation
 @_spi(Checking) @testable import SwiftTLA
 import SwiftTLACheckedModel
+import struct SwiftTLACheckedModel.Model
 import SwiftTLAExport
 import SwiftTLAGateCore
 import UpstreamParity

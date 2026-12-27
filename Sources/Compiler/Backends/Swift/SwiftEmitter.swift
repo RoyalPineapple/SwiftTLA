@@ -170,8 +170,12 @@ struct SwiftEmitter {
     private var nextMembershipPredicate = 0
     var sourceNominalPrefix: String?
 
-    init(model: MacroCompilation, sharedTypes: NativeTypeDeclarations? = nil) {
+    /// The host macro emits step only for the same leaves that receive the generated model conformance.
+    let emitsValueStep: Bool
+
+    init(model: MacroCompilation, sharedTypes: NativeTypeDeclarations? = nil, emitsValueStep: Bool = false) {
         self.model = model
+        self.emitsValueStep = emitsValueStep
         let program = model.program
         let properties = program.layout.properties
         let identifiers = GeneratedMachineAPI.generatedIdentifiers(

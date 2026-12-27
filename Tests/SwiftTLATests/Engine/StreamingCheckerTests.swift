@@ -32,6 +32,11 @@ struct StreamingCheckerTests {
         guard case .admitted = admission.first else { Issue.record("Expected an admission"); return }
     }
 
+    @Test("The deterministic Checker and every synchronous descendant need no choice script")
+    func deterministicReplyPath() {
+        #expect(!Checker._inputCanChoose)
+    }
+
     @Test("Streaming may omit internal turns only while all of them belong to path search")
     func onlyPathSearchHasTurns() throws {
         let checker = try started()
@@ -49,7 +54,7 @@ struct StreamingCheckerTests {
             stopOnViolation: true, stopOnReachability: false, retainGraph: false, temporalClaims: 0)
         var machine = try Checker.Machine.makeMachine(configuration: configuration)
         var held = CheckerRun(configuration: configuration)
-        func compare(_ input: Checker.Machine.Action, _ reply: Checker.Action) throws {
+        func compare(_ input: Checker.Machine.Action, _ reply: Checker.StepInput) throws {
             let expected = try machine.sendTakingOnlyOutcome(input)
             let actual = try held.send(reply)
             #expect(actual == expected)

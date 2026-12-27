@@ -323,7 +323,7 @@ extension SystemSpecification {
             try _checkingAssertions(_AuthoredAssertions(sites: [])) { result = try take(&model) }
         }
         guard let moved = result else { throw SystemMachineError.memberMismatch }
-        if !moved { throw Refused(reason: "The process cannot take this turn") }
+        if !moved { throw Refusal(reason: "The process cannot take this turn") }
     }
 
     public static var _takesMemberTurns: Bool { false }

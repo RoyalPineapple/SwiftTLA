@@ -10,7 +10,7 @@ import SwiftTLAMacros
 @attached(member, names: arbitrary)
 @attached(memberAttribute)
 @attached(extension, conformances: ModelDefinition, StateMachine, ConfiguredGeneratedModel, SystemMemberModel, _SaysOutputs,
-          _LinkedModel, _LinkedComposable, names: named(init))
+          _LinkedModel, _LinkedComposable, SwiftTLA.Model, _HeldFields, names: named(init))
 macro PortModel() = #externalMacro(module: "AccessoryModelPlugin", type: "AccessoryModelPlugin.ModelMacro")
 
 /// A hub and an accessory, checked together: one model that holds both as members.

@@ -77,28 +77,24 @@ extension SwiftEmitter {
 
     /// Every field of the author's struct, listed once (`_HeldFields`): each field the export writes, at its formal
     /// name, read from the struct, then each setting. The library builds the state's identity, its hash and its export
-    /// from this one list, so the struct is the state. Only a model whose struct holds every field (`heldStored`) has
-    /// one.
+    /// from this one list. A machine-only frame is absent from the value and
+    /// remains part of the full snapshot used for execution and checking.
     private func heldFieldsDeclaration(
         _ fields: [(formalName: String, id: VariableID, type: CompiledValueType)]
     ) throws -> [DeclSyntax] {
-        guard model.isSystemMember, heldStored() != nil else { return [] }
-        let counter = authoredProcesses.count == 1 ? counter(of: 0)?.id : nil
-        func read(_ id: VariableID, _ model: String) throws -> String {
-            if let field = stateMemberNames[id] { return try nativeStateValue(id, from: "\(model).\(field)") }
-            if id == counter { return "Self._authoredLocation(\(model)._swiftTLAPosition)" }
-            // A value the process keeps between turns is a stored property of the struct (`keptFields`).
-            if let kept = keptFields()?.first(where: { $0.variable == id }) { return "\(model).\(kept.property)" }
-            return self.model.effectsType == nil ? "[SwiftTLA.TransitionEffectObservation]()"
-                : "SwiftTLA._heldOutputs(\(model)._swiftTLAOutputs)"
+        guard model.isSystemMember else { return [] }
+        func read(_ id: VariableID, _ value: String) throws -> String? {
+            if let field = stateMemberNames[id] { return try nativeStateValue(id, from: "\(value).\(field)") }
+            return heldControl(program.layout.variables[id.ordinal], on: value)
         }
         let order = fields.indices.sorted { fields[$0].formalName.utf8.lexicographicallyPrecedes(fields[$1].formalName.utf8) }
-        let visits = try order.map { index in
+        let visits = try order.compactMap { index -> String? in
             let field = fields[index]
+            guard let left = try read(field.id, "left"), let right = try read(field.id, "right") else { return nil }
             let token = "SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: \(index))"
             let write = program.layout.variables[field.id.ordinal].declaration.name == TransitionEffectCall.root
                 ? "{ try $1.projected(.tuple(try $0.map { try $0.formalValue })) }" : try formalVisit(field.type)
-            return "try visitor.field(\(token), \(try read(field.id, "left")), \(try read(field.id, "right")), \(write))"
+            return "try visitor.field(\(token), \(left), \(right), \(write))"
         } + program.layout.parameters.map {
             "try visitor.setting(left.`\($0.reference.name)`, right.`\($0.reference.name)`)"
         }

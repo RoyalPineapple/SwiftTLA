@@ -654,7 +654,10 @@ struct Replay {
         @_documentation(visibility: internal)
         public static func _admits(_ _input: Action, on _model: Replay) -> SwiftTLA.TLAValue.BooleanLiteralType {
             if case .stepped(taken: let _taken_14) = _input {
-                return _model._swiftTLADomain_stepped_0(contains: _taken_14)
+                guard _model._swiftTLADomain_stepped_0(contains: _taken_14) else {
+                    SwiftTLA._noteRefusal("taken is not one of its @In values")
+                    return false
+                }
             }
             return true
         }
@@ -1124,7 +1127,8 @@ struct Replay {
             Self(execution: Snapshot(state: State(trace: _model.trace, path: _model.path, step: _model.step, replaying: _model.replaying), _value__swiftTLA_effects_4: []))
         }
         @_documentation(visibility: internal)
-        public mutating func _liveRunOnModel(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+        public mutating func _liveRunOnModel(_ _action: Action?, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
+                                             everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                              guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                              committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                              deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1132,7 +1136,7 @@ struct Replay {
             var _released = _loaded
             _released.path = []
             self = Self._heldMachine(_released)
-            return try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, guarded: _guarded,
+            return try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
                                          committed: &_committed, loaded: _loaded, store: {
                     Self._heldMachine($0)
                 },
@@ -1157,27 +1161,17 @@ struct Replay {
             false
         }
         @_documentation(visibility: internal)
-        public static func _heldApply(_ _input: Action, on _model: inout Replay) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard _admits(_input, on: _model) else {
+        public static func _heldApply(_ _input: Action, on _model: inout Replay, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            guard _admitted || _admits(_input, on: _model) else {
                 return false
             }
-            let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
-                if case .replay(let _0) = _input {
-                try SwiftTLA._authoredStep(_model.`replay`(trace: _0))
+            guard let _request = Replay._stepInput(_input) else {
+                return false
+            }
+            return SwiftTLA._stepInPlace {
+                _ = try _model.step(_request)
                 return true
-            }
-            if case .stepped(let _0) = _input {
-                try SwiftTLA._authoredStep(_model.`stepped`(taken: _0))
-                return true
-            }
-                return nil
-            }
-            if let _ran {
-                return _ran
-            }
-            return _heldStep(&_model) {
-                try $0._systemSteps(for: _input)
-            }
+            } == true
         }
         private static func _heldStep(
             _ _model: inout Replay,
@@ -1301,6 +1295,35 @@ struct Replay {
         }
     }
 
+    public typealias StepInput = Machine.Action
+
+    fileprivate static func _stepInput(_ _action: Machine.Action) -> StepInput? {
+        _action
+    }
+
+    public enum StepReply: Sendable {
+        case replay
+        case stepped
+    }
+
+    @discardableResult
+    public mutating func step(_ input: StepInput) throws(SwiftTLA.Refusal) -> StepReply {
+        try SwiftTLA._refusing {
+            switch input {
+            case .replay(let _v0):
+                try SwiftTLA._authoredStep(self.`replay`(trace: _v0))
+                return .replay
+            case .stepped(let _v0):
+                try SwiftTLA._authoredStep(self.`stepped`(taken: _v0))
+                return .stepped
+            }
+        }
+    }
+
+    public static var _inputCanChoose: SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
     public typealias Effects = OutputRequests.Declaration
 
     public struct Invariant: Sendable {
@@ -1405,11 +1428,21 @@ struct Replay {
     }
 
     public mutating func _apply(_ _input: _Input) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        Machine._heldApply(_input, on: &self)
+        _apply(_input, admitted: false)
+    }
+
+    public mutating func _apply(_ _input: _Input, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        Machine._heldApply(_input, on: &self, admitted: _admitted)
+    }
+
+    public static func _heldFields<_Visitor: SwiftTLA._HeldFieldVisitor>(
+        _ _left: Self, _ _right: Self, into _visitor: inout _Visitor
+    ) throws {
+        try Machine._heldFields(_left, _right, into: &_visitor)
     }
 
     public var _linkedKey: SwiftTLA._LinkedKey {
-        SwiftTLA._LinkedKey(SwiftTLA._HeldKey<Machine>(self))
+        SwiftTLA._LinkedKey(self.structuralIdentity)
     }
 
     public var _linkedFormal: SwiftTLA.TLAValue {
@@ -1506,7 +1539,7 @@ struct Replay {
         #else
         let _build = "release"
         #endif
-        return ("d0185b047f47999bc4a2da6dcdceb07291a126e3f25af9ca1ea92bf3e42a133d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("4ed5b438f684826201a930ae156b8fb1688e089961e924357c5485de7eacf1d3", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1554,6 +1587,9 @@ extension Replay {
 }
 
 extension Replay: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
+}
+
+extension Replay: SwiftTLA.Model, SwiftTLA._HeldFields {
 }
 
 extension Replay: SwiftTLA._SaysOutputs {

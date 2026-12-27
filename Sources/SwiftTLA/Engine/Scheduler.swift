@@ -781,16 +781,28 @@ struct Scheduler {
         @_documentation(visibility: internal)
         public static func _admits(_ _input: Action, on _model: Scheduler) -> SwiftTLA.TLAValue.BooleanLiteralType {
             if case .join(turn: let _turn_3) = _input {
-                return _model._swiftTLADomain_join_0(contains: _turn_3)
+                guard _model._swiftTLADomain_join_0(contains: _turn_3) else {
+                    SwiftTLA._noteRefusal("turn is not one of its @In values")
+                    return false
+                }
             }
             if case .leave(turn: let _turn_5) = _input {
-                return _model._swiftTLADomain_leave_0(contains: _turn_5)
+                guard _model._swiftTLADomain_leave_0(contains: _turn_5) else {
+                    SwiftTLA._noteRefusal("turn is not one of its @In values")
+                    return false
+                }
             }
             if case .offer(turn: let _turn_8) = _input {
-                return _model._swiftTLADomain_offer_0(contains: _turn_8)
+                guard _model._swiftTLADomain_offer_0(contains: _turn_8) else {
+                    SwiftTLA._noteRefusal("turn is not one of its @In values")
+                    return false
+                }
             }
             if case .withdraw(turn: let _turn_10) = _input {
-                return _model._swiftTLADomain_withdraw_0(contains: _turn_10)
+                guard _model._swiftTLADomain_withdraw_0(contains: _turn_10) else {
+                    SwiftTLA._noteRefusal("turn is not one of its @In values")
+                    return false
+                }
             }
             return true
         }
@@ -1258,7 +1270,8 @@ struct Scheduler {
             Self(execution: Snapshot(state: State(order: _model.order, present: _model.present, ready: _model.ready, ran: _model.ran, overtaken: _model.overtaken)), configuration: configuration)
         }
         @_documentation(visibility: internal)
-        public mutating func _liveRunOnModel(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+        public mutating func _liveRunOnModel(_ _action: Action?, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
+                                             everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                              guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                              committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                              deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1269,7 +1282,7 @@ struct Scheduler {
             _released.ready = []
             _released.overtaken = []
             self = Self._heldMachine(_released)
-            return try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, guarded: _guarded,
+            return try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
                                          committed: &_committed, loaded: _loaded, store: {
                     Self._heldMachine($0)
                 },
@@ -1290,39 +1303,17 @@ struct Scheduler {
             false
         }
         @_documentation(visibility: internal)
-        public static func _heldApply(_ _input: Action, on _model: inout Scheduler) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard _admits(_input, on: _model) else {
+        public static func _heldApply(_ _input: Action, on _model: inout Scheduler, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            guard _admitted || _admits(_input, on: _model) else {
                 return false
             }
-            let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
-                if case .join(let _0) = _input {
-                try SwiftTLA._authoredStep(_model.`join`(turn: _0))
+            guard let _request = Scheduler._stepInput(_input) else {
+                return false
+            }
+            return SwiftTLA._stepInPlace {
+                _ = try _model.step(_request)
                 return true
-            }
-            if case .leave(let _0) = _input {
-                try SwiftTLA._authoredStep(_model.`leave`(turn: _0))
-                return true
-            }
-            if case .offer(let _0) = _input {
-                try SwiftTLA._authoredStep(_model.`offer`(turn: _0))
-                return true
-            }
-            if case .withdraw(let _0) = _input {
-                try SwiftTLA._authoredStep(_model.`withdraw`(turn: _0))
-                return true
-            }
-            if case .pick = _input {
-                try SwiftTLA._authoredStep(_model.`pick`())
-                return true
-            }
-                return nil
-            }
-            if let _ran {
-                return _ran
-            }
-            return _heldStep(&_model) {
-                try $0._systemSteps(for: _input)
-            }
+            } == true
         }
         private static func _heldStep(
             _ _model: inout Scheduler,
@@ -1374,6 +1365,47 @@ struct Scheduler {
         private static func _nativeFormalVisit4<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: Set<SwiftTLA.TLAValue.IntegerLiteralType>, _ out: inout __SwiftTLAProjectionSink) throws {
             try out.members(value, Scheduler.Machine._nativeFormalVisit2)
         }
+    }
+
+    public typealias StepInput = Machine.Action
+
+    fileprivate static func _stepInput(_ _action: Machine.Action) -> StepInput? {
+        _action
+    }
+
+    public enum StepReply: Sendable {
+        case join
+        case leave
+        case offer
+        case withdraw
+        case pick
+    }
+
+    @discardableResult
+    public mutating func step(_ input: StepInput) throws(SwiftTLA.Refusal) -> StepReply {
+        try SwiftTLA._refusing {
+            switch input {
+            case .join(let _v0):
+                try SwiftTLA._authoredStep(self.`join`(turn: _v0))
+                return .join
+            case .leave(let _v0):
+                try SwiftTLA._authoredStep(self.`leave`(turn: _v0))
+                return .leave
+            case .offer(let _v0):
+                try SwiftTLA._authoredStep(self.`offer`(turn: _v0))
+                return .offer
+            case .withdraw(let _v0):
+                try SwiftTLA._authoredStep(self.`withdraw`(turn: _v0))
+                return .withdraw
+            case .pick:
+                try SwiftTLA._authoredStep(self.`pick`())
+                return .pick
+            }
+        }
+    }
+
+    public static var _inputCanChoose: SwiftTLA.TLAValue.BooleanLiteralType {
+        false
     }
 
     public struct Invariant: Sendable {
@@ -1520,11 +1552,21 @@ struct Scheduler {
     }
 
     public mutating func _apply(_ _input: _Input) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        Machine._heldApply(_input, on: &self)
+        _apply(_input, admitted: false)
+    }
+
+    public mutating func _apply(_ _input: _Input, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        Machine._heldApply(_input, on: &self, admitted: _admitted)
+    }
+
+    public static func _heldFields<_Visitor: SwiftTLA._HeldFieldVisitor>(
+        _ _left: Self, _ _right: Self, into _visitor: inout _Visitor
+    ) throws {
+        try Machine._heldFields(_left, _right, into: &_visitor)
     }
 
     public var _linkedKey: SwiftTLA._LinkedKey {
-        SwiftTLA._LinkedKey(SwiftTLA._HeldKey<Machine>(self))
+        SwiftTLA._LinkedKey(self.structuralIdentity)
     }
 
     public var _linkedFormal: SwiftTLA.TLAValue {
@@ -1659,7 +1701,7 @@ struct Scheduler {
         #else
         let _build = "release"
         #endif
-        return ("7dbc51658d3d7e91ac5e994457bd83f670091ef7ad70f7ed69514b4ad4d4b256", _build, [])
+        return ("aedef2f083ff5e1ac73715ad3f6d34002b0ece5459632b3d0c0adad092e0c2ac", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1712,4 +1754,7 @@ extension Scheduler {
 }
 
 extension Scheduler: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
+}
+
+extension Scheduler: SwiftTLA.Model, SwiftTLA._HeldFields {
 }

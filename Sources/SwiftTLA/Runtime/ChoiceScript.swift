@@ -287,10 +287,6 @@ final class _ChoiceOrder<Element: Sendable>: _AnyChoiceOrder {
     init(_ values: [Element]) { self.values = values }
 }
 
-/// The refusal the machine catches: the one public `Refusal`.
-@usableFromInline
-typealias Refused = Refusal
-
 /// The reasons the refused runs gave while one application step was being worked out. A check installs none, so
 /// its runs only pay for reading the task local when a `#when` with a reason says no.
 @usableFromInline
@@ -304,6 +300,13 @@ final class RefusalReasons: Sendable {
     @usableFromInline
     static func note(_ reason: StaticString) {
         current?.given.withLock { _ = $0.insert("\(reason)") }
+    }
+
+    /// An inside turn can refuse on every scheduling pass. Only an input
+    /// collecting a diagnostic needs to open the error and read its reason.
+    @usableFromInline
+    static func noteIfCollecting(_ error: any Error) {
+        if current != nil, let refusal = error as? Refusal { note(refusal.reason) }
     }
 
     /// Runs `body` and gives its result with every distinct reason a run inside it gave, sorted and joined by "; ".

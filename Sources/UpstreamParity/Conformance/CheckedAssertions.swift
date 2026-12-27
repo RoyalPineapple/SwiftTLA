@@ -2,7 +2,7 @@ import SwiftTLA
 import SwiftTLACheckedModel
 import SwiftTLAExport
 
-extension Model {
+extension CheckedModel {
     /// Native machines name each assert. Export checks the entire step for every choice,
     /// even if no user-defined property was selected. Only expose names with such a check.
     func assertionOperators(in module: ExportedModule) throws -> [String: TLAName] {

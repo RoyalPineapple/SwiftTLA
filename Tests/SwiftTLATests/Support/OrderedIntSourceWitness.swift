@@ -3,6 +3,7 @@ import SwiftParser
 import SwiftSyntax
 import SwiftTLACompilerSupport
 import SwiftTLACheckedModel
+import struct SwiftTLACheckedModel.Model
 import SwiftTLAGateCore
 @testable import SwiftTLA
 @testable import SwiftTLACompiler

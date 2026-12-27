@@ -68,10 +68,10 @@ public protocol LiveMachine: StateMachine {
     @_documentation(visibility: internal)
     mutating func _liveTakeInPlace(_ number: Int) throws -> Bool?
     /// Runs the input `action`, if any, and the inside steps after it on the author's struct, through the one model
-    /// protocol (`_runOnModel`). False, with nothing changed, when the model does not run that way or the input does not
-    /// run in place.
+    /// protocol (`_runOnModel`). Only the actor has already checked the external domain. False, with
+    /// nothing changed, when the machine cannot run on its struct. A refused input throws.
     @_documentation(visibility: internal)
-    mutating func _liveRunOnModel(_ action: Action?, everyStep: Bool, guarded: Bool, committed: inout Int,
+    mutating func _liveRunOnModel(_ action: Action?, admitted: Bool, everyStep: Bool, guarded: Bool, committed: inout Int,
                                   deliver: ([Output], Self) throws -> Void) throws -> Bool
     /// One request that left the model, as the application receives it.
     @_documentation(visibility: internal)
@@ -257,7 +257,7 @@ struct MachineRun<Machine: LiveMachine> {
     static func run(_ machine: inout Machine, input: Machine.Action?, committed: inout Int, holding held: Set<Int> = [],
                     picking picker: ChoicePicker? = nil, guarded: Bool = true,
                     deliver: ([Machine.Output], Machine) throws -> Void) throws {
-        // A run inside another (`_ModelRun`'s fallback) keeps that run's service calls, with the answers they hold.
+        // Preserve the service answers supplied to this run.
         var run = MachineRun<Machine>(holding: held, picking: picker, services: ServiceCalls.current ?? ServiceCalls(),
                                       guarded: guarded)
         var step: Taken?
@@ -270,7 +270,7 @@ struct MachineRun<Machine: LiveMachine> {
         // step with several outcomes.
         if held.isEmpty,
            try ChoicePicker.$current.withValue(picker, operation: {
-               try machine._liveRunOnModel(input, everyStep: false, guarded: guarded, committed: &committed, deliver: deliver)
+               try machine._liveRunOnModel(input, admitted: false, everyStep: false, guarded: guarded, committed: &committed, deliver: deliver)
            }) { return }
         if let input {
             step = try run.inputWhenQuiet(input, to: &machine, committed: &committed, deliver: deliver)
@@ -363,7 +363,7 @@ extension LiveMachine {
 
     /// A machine that runs every step through its machine.
     @_documentation(visibility: internal)
-    public mutating func _liveRunOnModel(_: Action?, everyStep _: Bool, guarded _: Bool, committed _: inout Int,
+    public mutating func _liveRunOnModel(_: Action?, admitted _: Bool = false, everyStep _: Bool, guarded _: Bool, committed _: inout Int,
                                          deliver _: ([Output], Self) throws -> Void) throws -> Bool {
         false
     }

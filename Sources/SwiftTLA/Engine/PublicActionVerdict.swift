@@ -698,7 +698,22 @@ package struct PublicActionVerdict {
         @_documentation(visibility: internal)
         public static func _admits(_ _input: Action, on _model: PublicActionVerdict) -> SwiftTLA.TLAValue.BooleanLiteralType {
             if case .inspect(expected: let _expected_0, observed: let _observed_1, matches: let _matches_2, unchanged: let _unchanged_3) = _input {
-                return Self._domain_inspect_0.contains(_expected_0) && Self._domain_inspect_1.contains(_observed_1) && Self._domain_inspect_2.contains(_matches_2) && Self._domain_inspect_3.contains(_unchanged_3)
+                guard Self._domain_inspect_0.contains(_expected_0) else {
+                    SwiftTLA._noteRefusal("expected is not one of its @In values")
+                    return false
+                }
+                guard Self._domain_inspect_1.contains(_observed_1) else {
+                    SwiftTLA._noteRefusal("observed is not one of its @In values")
+                    return false
+                }
+                guard Self._domain_inspect_2.contains(_matches_2) else {
+                    SwiftTLA._noteRefusal("matches is not one of its @In values")
+                    return false
+                }
+                guard Self._domain_inspect_3.contains(_unchanged_3) else {
+                    SwiftTLA._noteRefusal("unchanged is not one of its @In values")
+                    return false
+                }
             }
             return true
         }
@@ -1098,12 +1113,13 @@ package struct PublicActionVerdict {
             Self(execution: Snapshot(state: State(expectedKind: _model.expectedKind, observedKind: _model.observedKind, payloadMatches: _model.payloadMatches, snapshotUnchanged: _model.snapshotUnchanged, evaluated: _model.evaluated, verdict: _model.verdict)))
         }
         @_documentation(visibility: internal)
-        public mutating func _liveRunOnModel(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+        public mutating func _liveRunOnModel(_ _action: Action?, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
+                                             everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                              guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                              committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                              deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _loaded = try _systemModel()
-            return try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, guarded: _guarded,
+            return try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
                                      committed: &_committed, loaded: _loaded, store: {
                     Self._heldMachine($0)
                 },
@@ -1124,27 +1140,17 @@ package struct PublicActionVerdict {
             false
         }
         @_documentation(visibility: internal)
-        public static func _heldApply(_ _input: Action, on _model: inout PublicActionVerdict) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard _admits(_input, on: _model) else {
+        public static func _heldApply(_ _input: Action, on _model: inout PublicActionVerdict, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            guard _admitted || _admits(_input, on: _model) else {
                 return false
             }
-            let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
-                if case .inspect(let _0, let _1, let _2, let _3) = _input {
-                try SwiftTLA._authoredStep(_model.`inspect`(expected: _0, observed: _1, matches: _2, unchanged: _3))
+            guard let _request = PublicActionVerdict._stepInput(_input) else {
+                return false
+            }
+            return SwiftTLA._stepInPlace {
+                _ = try _model.step(_request)
                 return true
-            }
-            if case .Terminating = _input {
-                try SwiftTLA._authoredStep(_model.`Terminating`())
-                return true
-            }
-                return nil
-            }
-            if let _ran {
-                return _ran
-            }
-            return _heldStep(&_model) {
-                try $0._systemSteps(for: _input)
-            }
+            } == true
         }
         private static func _heldStep(
             _ _model: inout PublicActionVerdict,
@@ -1283,6 +1289,35 @@ package struct PublicActionVerdict {
         }
     }
 
+    public typealias StepInput = Machine.Action
+
+    fileprivate static func _stepInput(_ _action: Machine.Action) -> StepInput? {
+        _action
+    }
+
+    public enum StepReply: Sendable {
+        case inspect
+        case Terminating
+    }
+
+    @discardableResult
+    public mutating func step(_ input: StepInput) throws(SwiftTLA.Refusal) -> StepReply {
+        try SwiftTLA._refusing {
+            switch input {
+            case .inspect(let _v0, let _v1, let _v2, let _v3):
+                try SwiftTLA._authoredStep(self.`inspect`(expected: _v0, observed: _v1, matches: _v2, unchanged: _v3))
+                return .inspect
+            case .Terminating:
+                try SwiftTLA._authoredStep(self.`Terminating`())
+                return .Terminating
+            }
+        }
+    }
+
+    public static var _inputCanChoose: SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
     public struct Invariant: Sendable {
         fileprivate let _property: Machine.Property
         fileprivate let _read: @Sendable (PublicActionVerdict) -> SwiftTLA.TLAValue.BooleanLiteralType
@@ -1400,11 +1435,21 @@ package struct PublicActionVerdict {
     }
 
     public mutating func _apply(_ _input: _Input) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        Machine._heldApply(_input, on: &self)
+        _apply(_input, admitted: false)
+    }
+
+    public mutating func _apply(_ _input: _Input, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        Machine._heldApply(_input, on: &self, admitted: _admitted)
+    }
+
+    public static func _heldFields<_Visitor: SwiftTLA._HeldFieldVisitor>(
+        _ _left: Self, _ _right: Self, into _visitor: inout _Visitor
+    ) throws {
+        try Machine._heldFields(_left, _right, into: &_visitor)
     }
 
     public var _linkedKey: SwiftTLA._LinkedKey {
-        SwiftTLA._LinkedKey(SwiftTLA._HeldKey<Machine>(self))
+        SwiftTLA._LinkedKey(self.structuralIdentity)
     }
 
     public var _linkedFormal: SwiftTLA.TLAValue {
@@ -1504,7 +1549,7 @@ package struct PublicActionVerdict {
         #else
         let _build = "release"
         #endif
-        return ("400a5cc8da178a5ffa2111edd4471e4bc2808f6f3d3919d51e7f36fb1402d8ef", _build, [])
+        return ("c9d562e5cf63cd98b794d3654cef650061b868a65a6036069616c2135b343b80", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1560,4 +1605,7 @@ extension PublicActionVerdict {
 }
 
 extension PublicActionVerdict: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
+}
+
+extension PublicActionVerdict: SwiftTLA.Model, SwiftTLA._HeldFields {
 }

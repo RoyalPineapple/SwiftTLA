@@ -1891,7 +1891,8 @@ struct TarjanSplitter {
             Self(execution: Snapshot(state: State(graph: _model.graph, asked: _model.asked, nodes: _model.nodes, index: _model.index, lowlink: _model.lowlink, next: _model.next, slot: _model.slot, reached: _model.reached, base: _model.base, order: _model.order, tried: _model.tried, stack: _model.stack, height: _model.height, path: _model.path, groups: _model.groups), _value__swiftTLA_effects_15: [], _value_pc_16: Self._authoredLocation(_model._swiftTLAPosition)))
         }
         @_documentation(visibility: internal)
-        public mutating func _liveRunOnModel(_ _action: Action?, everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
+        public mutating func _liveRunOnModel(_ _action: Action?, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
+                                             everyStep _everyStep: SwiftTLA.TLAValue.BooleanLiteralType,
                                              guarded _guarded: SwiftTLA.TLAValue.BooleanLiteralType,
                                              committed _committed: inout SwiftTLA.TLAValue.IntegerLiteralType,
                                              deliver _deliver: ([Output], Self) throws -> Void) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1907,7 +1908,7 @@ struct TarjanSplitter {
             _released.path = []
             _released.groups = []
             self = Self._heldMachine(_released)
-            return try SwiftTLA._runOnModel(&self, input: _action, everyStep: _everyStep, guarded: _guarded,
+            return try SwiftTLA._runOnModel(&self, input: _action, admitted: _admitted, everyStep: _everyStep, guarded: _guarded,
                                          committed: &_committed, loaded: _loaded, store: {
                     Self._heldMachine($0)
                 },
@@ -1943,26 +1944,17 @@ struct TarjanSplitter {
             }
         }
         @_documentation(visibility: internal)
-        public static func _heldApply(_ _input: Action, on _model: inout TarjanSplitter) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard _isInput(_input) else {
+        public static func _heldApply(_ _input: Action, on _model: inout TarjanSplitter, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            guard _admitted || _admits(_input, on: _model) else {
                 return false
             }
-            guard _admits(_input, on: _model) else {
+            guard let _request = TarjanSplitter._stepInput(_input) else {
                 return false
             }
-            let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
-                if case .split(let _0, let _1) = _input {
-                try SwiftTLA._authoredStep(_model.`split`(graph: _0, _1))
+            return SwiftTLA._stepInPlace {
+                _ = try _model.step(_request)
                 return true
-            }
-                return nil
-            }
-            if let _ran {
-                return _ran
-            }
-            return _heldStep(&_model) {
-                try $0._systemSteps(for: _input)
-            }
+            } == true
         }
         private static func _heldStep(
             _ _model: inout TarjanSplitter,
@@ -2138,6 +2130,38 @@ struct TarjanSplitter {
         }
     }
 
+    public enum StepInput: Sendable {
+        case split(graph: StateGraph, nodes: Set<SwiftTLA.TLAValue.IntegerLiteralType>)
+    }
+
+    fileprivate static func _stepInput(_ _action: Machine.Action) -> StepInput? {
+        switch _action {
+        case .split(let _v0, let _v1):
+            return .split(graph: _v0, nodes: _v1)
+        default:
+            return nil
+        }
+    }
+
+    public enum StepReply: Sendable {
+        case split
+    }
+
+    @discardableResult
+    public mutating func step(_ input: StepInput) throws(SwiftTLA.Refusal) -> StepReply {
+        try SwiftTLA._refusing {
+            switch input {
+            case .split(let _v0, let _v1):
+                try SwiftTLA._authoredStep(self.`split`(graph: _v0, _v1))
+                return .split
+            }
+        }
+    }
+
+    public static var _inputCanChoose: SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
     public typealias Effects = OutputRequests.Declaration
 
     public struct Invariant: Sendable {
@@ -2265,11 +2289,21 @@ struct TarjanSplitter {
     }
 
     public mutating func _apply(_ _input: _Input) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        Machine._heldApply(_input, on: &self)
+        _apply(_input, admitted: false)
+    }
+
+    public mutating func _apply(_ _input: _Input, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        Machine._heldApply(_input, on: &self, admitted: _admitted)
+    }
+
+    public static func _heldFields<_Visitor: SwiftTLA._HeldFieldVisitor>(
+        _ _left: Self, _ _right: Self, into _visitor: inout _Visitor
+    ) throws {
+        try Machine._heldFields(_left, _right, into: &_visitor)
     }
 
     public var _linkedKey: SwiftTLA._LinkedKey {
-        SwiftTLA._LinkedKey(SwiftTLA._HeldKey<Machine>(self))
+        SwiftTLA._LinkedKey(self.structuralIdentity)
     }
 
     public var _linkedFormal: SwiftTLA.TLAValue {
@@ -2381,7 +2415,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("fac15dc594d58ebfb924c3f52c711d052215230ab36eb939b38aa19dbe3585f4", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("29528f146fb208daa644c0d0e26340806438eb63cb14b503a897eec996b41e45", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -2443,6 +2477,9 @@ extension TarjanSplitter {
 }
 
 extension TarjanSplitter: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
+}
+
+extension TarjanSplitter: SwiftTLA.Model, SwiftTLA._HeldFields {
 }
 
 extension TarjanSplitter: SwiftTLA._SaysOutputs {
