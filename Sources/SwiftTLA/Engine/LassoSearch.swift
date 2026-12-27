@@ -207,9 +207,19 @@ struct LassoSearch {
         }
     }
 
-    /// Only the judge supplies a completed reach, for precisely the same prefix question.
+    /// TemporalJudge owns the completed reach for this same unrestricted prefix.
+    /// The judge binds the graph and discovery order. Check the single root and
+    /// layer boundaries here so missing boundaries cannot certify absence.
     mutating func reuse(input: TemporalGraph, groups: [Set<Int>], region: LassoRegion,
-                                queue: [Int], ends: [Int], parent: [Int], via: [Int]) {
+                                queue: [Int], ends: [Int], parent: [Int], via: [Int]) throws {
+        try SwiftTLA._when(input.graph.initial.count == 1 && !queue.isEmpty && queue.count <= input.graph.count, "input.graph.initial.count == 1 && !queue.isEmpty && queue.count <= input.graph.count does not hold")
+        try SwiftTLA._when(queue[0] == input.graph.initial[0] && queue[0] > 0 && queue[0] <= input.graph.count, "queue[0] == input.graph.initial[0] && queue[0] > 0 && queue[0] <= input.graph.count does not hold")
+        try SwiftTLA._when(parent.count == input.graph.count && via.count == input.graph.count, "parent.count == input.graph.count && via.count == input.graph.count does not hold")
+        try SwiftTLA._when(parent[queue[0] - 1] == 0 && via[queue[0] - 1] == 0, "parent[queue[0] - 1] == 0 && via[queue[0] - 1] == 0 does not hold")
+        try SwiftTLA._when(!ends.isEmpty && ends[0] == 1 && ends[ends.count - 1] == queue.count, "!ends.isEmpty && ends[0] == 1 && ends[ends.count - 1] == queue.count does not hold")
+        try SwiftTLA._when((1 ..< ends.count).allSatisfy { index in
+                ends[index - 1] < ends[index]
+            }, "(1..<ends.count).allSatisfy { index in ends[index - 1] < ends[index] } does not hold")
         prepare(input: input, groups: groups, region: region)
         if phase == .layer {
             paths.reuse(graph: graph, source: starts[0], queue: queue, ends: ends, parent: parent, via: via)
@@ -738,9 +748,9 @@ struct LassoSearch {
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 20), left.triggers, right.triggers, LassoSearch.OwnMachine._nativeFormalVisit10)
         }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
-            ["advance": .init(file: "LassoSearch.swift", line: 127, column: 5, endLine: 171, endColumn: 6, fileID: "SwiftTLA/LassoSearch.swift"),
+            ["advance": .init(file: "LassoSearch.swift", line: 135, column: 5, endLine: 179, endColumn: 6, fileID: "SwiftTLA/LassoSearch.swift"),
                 "find": .init(file: "LassoSearch.swift", line: 55, column: 5, endLine: 61, endColumn: 6, fileID: "SwiftTLA/LassoSearch.swift"),
-                "reuse": .init(file: "LassoSearch.swift", line: 64, column: 5, endLine: 70, endColumn: 6, fileID: "SwiftTLA/LassoSearch.swift")]
+                "reuse": .init(file: "LassoSearch.swift", line: 66, column: 5, endLine: 78, endColumn: 6, fileID: "SwiftTLA/LassoSearch.swift")]
         }
         private static func _initialStates(_selectedInitial: State? = nil) throws -> SwiftTLA.InitialEvaluationOutcomes<Snapshot> {
             var result: [Snapshot] = []
@@ -2611,12 +2621,12 @@ struct LassoSearch {
         public static var _outputSites: [SwiftTLA.SystemOutputSite<Self>] {
             [
                 SwiftTLA.SystemOutputSite(from: 1, FairCycleSearch.Machine.self,
-                    method: "answered", location: .init(file: "LassoSearch.swift", line: 196, column: 5, endLine: 212, endColumn: 6, fileID: "SwiftTLA/LassoSearch.swift"),
+                    method: "answered", location: .init(file: "LassoSearch.swift", line: 204, column: 5, endLine: 220, endColumn: 6, fileID: "SwiftTLA/LassoSearch.swift"),
                     handler: { _model, _output in
                         try SwiftTLA._authoredStep(_model.`answered`(_output))
                     }),
                 SwiftTLA.SystemOutputSite(from: 2, PathSearch.Machine.self,
-                    method: "received", location: .init(file: "LassoSearch.swift", line: 227, column: 5, endLine: 248, endColumn: 6, fileID: "SwiftTLA/LassoSearch.swift"),
+                    method: "received", location: .init(file: "LassoSearch.swift", line: 235, column: 5, endLine: 256, endColumn: 6, fileID: "SwiftTLA/LassoSearch.swift"),
                     handler: { _model, _output in
                         try SwiftTLA._authoredStep(_model.`received`(_output))
                     })
@@ -3131,7 +3141,7 @@ struct LassoSearch {
         #else
         let _build = "release"
         #endif
-        return ("7149fbff80dfbd003a4749b2a223fedca8356ccb1348053ac9a83c93b6501fb2", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
+        return ("db74c70e42830abb665f21c8b41153b57f2fab2887575f660cd18a3a2be4600f", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -3141,7 +3151,7 @@ struct LassoSearch {
             model: "LassoSearch",
             outputs: ["answer"],
             actions: ["find": .init(emits: [], calls: [.init(member: "paths", action: "nearest")]), "reuse": .init(emits: [], calls: [.init(member: "paths", action: "reuse")])],
-            handlers: [.init(member: "cycles", method: "answered", arms: [.init(cases: ["answer"], reach: .init(emits: [], calls: []), file: "SwiftTLA/LassoSearch.swift", line: 199)]), .init(member: "paths", method: "received", arms: [.init(cases: ["reached"], reach: .init(emits: [], calls: []), file: "SwiftTLA/LassoSearch.swift", line: 230), .init(cases: ["unreachable"], reach: .init(emits: [], calls: []), file: "SwiftTLA/LassoSearch.swift", line: 231), .init(cases: ["path"], reach: .init(emits: [], calls: [.init(member: "paths", action: "find")]), file: "SwiftTLA/LassoSearch.swift", line: 232)])],
+            handlers: [.init(member: "cycles", method: "answered", arms: [.init(cases: ["answer"], reach: .init(emits: [], calls: []), file: "SwiftTLA/LassoSearch.swift", line: 207)]), .init(member: "paths", method: "received", arms: [.init(cases: ["reached"], reach: .init(emits: [], calls: []), file: "SwiftTLA/LassoSearch.swift", line: 238), .init(cases: ["unreachable"], reach: .init(emits: [], calls: []), file: "SwiftTLA/LassoSearch.swift", line: 239), .init(cases: ["path"], reach: .init(emits: [], calls: [.init(member: "paths", action: "find")]), file: "SwiftTLA/LassoSearch.swift", line: 240)])],
             members: ["cycles": {
                         FairCycleSearch._swiftTLAOutputGraph
                     }, "paths": {
@@ -3152,18 +3162,18 @@ struct LassoSearch {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("LassoSearch.swift:LassoSearch:368929484686596f")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("LassoSearch.swift:LassoSearch:1c5e6bd971611002")
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
         let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
-        return records["LassoSearch.swift:LassoSearch:368929484686596f"]
+        return records["LassoSearch.swift:LassoSearch:1c5e6bd971611002"]
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
-        ("LassoSearch", "368929484686596f")
+        ("LassoSearch", "1c5e6bd971611002")
     }
 }
 

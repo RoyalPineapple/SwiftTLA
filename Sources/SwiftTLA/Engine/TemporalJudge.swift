@@ -281,7 +281,6 @@ struct TemporalJudge {
     private mutating func advance() throws {
         try SwiftTLA._when(asking || phase == .enter || phase == .returning || phase == .skipping || phase == .nextMove || phase == .filtering, "asking || phase == .enter || phase == .returning || phase == .skipping || phase == .nextMove || phase == .filtering does not hold")
         if asking {
-            asking = false
             if phase == .reachable {
                 paths.reach(graph: input.graph, from: StateSet(members: (1..<input.graph.count + 1).map { state in roots.contains(state) }),
                             within: StateSet(members: allStates))
@@ -313,12 +312,13 @@ struct TemporalJudge {
                 if phase == .searching && node.kind == .alwaysEventually && graph.initial.count == 1
                     && paths.from == graph.initial && paths.graph == input.graph && paths.collecting
                     && !paths.within.contains(false) && !paths.keeping.contains(false) {
-                    lassos.reuse(input: question, groups: fair, region: region(),
-                                 queue: paths.queue, ends: paths.ends, parent: paths.parent, via: paths.via)
+                    try lassos.reuse(input: question, groups: fair, region: region(),
+                                     queue: paths.queue, ends: paths.ends, parent: paths.parent, via: paths.via)
                 } else {
                     lassos.find(input: question, groups: fair, region: region())
                 }
             }
+            asking = false
         } else if phase == .enter {
             current = cursor
             cursor += 1
@@ -4166,7 +4166,7 @@ struct TemporalJudge {
         #else
         let _build = "release"
         #endif
-        return ("00ff766cb3caf88f76fdf1de3b049a69ac901205e1518ce4e9411d63684f3754", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
+        return ("ddce87ca63935cd22cbf82d8bbcb4182d45dd9a139684e0f00b47fe03c517f1d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -4189,18 +4189,18 @@ struct TemporalJudge {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("TemporalJudge.swift:TemporalJudge:de43f59d821df2f6")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("TemporalJudge.swift:TemporalJudge:d1b3943a8750826f")
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
         let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
-        return records["TemporalJudge.swift:TemporalJudge:de43f59d821df2f6"]
+        return records["TemporalJudge.swift:TemporalJudge:d1b3943a8750826f"]
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
-        ("TemporalJudge", "de43f59d821df2f6")
+        ("TemporalJudge", "d1b3943a8750826f")
     }
 }
 
