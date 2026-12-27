@@ -25,6 +25,8 @@ struct CheckerSelfCheck {
     /// A state with no move is a deadlock.
     let deadlock: Bool
     let budget: Int
+    /// Negative control. Leave Replay waiting for the edge it asked us to confirm.
+    let withholdConfirmation: Bool
 
     @Owned private(set) var checker: Checker
     private(set) var started = false
@@ -38,6 +40,16 @@ struct CheckerSelfCheck {
     private(set) var current = 0
     /// The author's state behind each of the Checker's state numbers.
     private(set) var stored: [Int] = []
+    /// Record the caller's observations independently of the Checker's findings and graph.
+    /// The first bad source is -1 before any failure and 0 for an initial violation.
+    private(set) var badSource = -1
+    private(set) var firstStop = 0
+    private(set) var stopFirst = false
+    private(set) var edgeSources: [Int] = []
+    private(set) var edgeTargets: [Int] = []
+    private(set) var summaries = 0
+    private(set) var reportedFindings: [Int] = []
+    private(set) var reportedStops: [Int] = []
     /// The author's state of each finding's arrival, and what the Checker said it found.
     private(set) var findingStates: [Int] = []
     /// What the Checker said it found: how many findings, the lead finding's number and the lead stop's state.
@@ -52,7 +64,8 @@ struct CheckerSelfCheck {
     private(set) var noInitialStates = false
     private(set) var bug = false
 
-    init(size: Int, edges: Int, initial: Int, bad: Int, goal: Int, deadlock: Bool, budget: Int) {
+    init(size: Int, edges: Int, initial: Int, bad: Int, goal: Int, deadlock: Bool, budget: Int,
+         withholdConfirmation: Bool) {
         self.size = size
         self.edges = edges
         self.initial = initial
@@ -60,6 +73,7 @@ struct CheckerSelfCheck {
         self.goal = goal
         self.deadlock = deadlock
         self.budget = budget
+        self.withholdConfirmation = withholdConfirmation
         checker = Checker(budget: budget, goals: 1, invariants: 1, usesView: false, frozenFields: 0,
                                                shorterStops: false, stopOnViolation: false,
                                                stopOnReachability: false, retainGraph: true, temporalClaims: 0)
@@ -86,6 +100,10 @@ struct CheckerSelfCheck {
             try checker.initialsDone()
         } else {
             try checker.expanded(stoppedWithMoves: false, stoppedWithout: deadlock)
+            if deadlock && firstStop == 0 && !movesFrom(expanding) {
+                firstStop = expanding
+                stopFirst = badSource == -1
+            }
         }
         choosing = false
     }
@@ -93,7 +111,7 @@ struct CheckerSelfCheck {
     /// The Checker's questions the edge answers, as the edge keeps them.
     enum Question: Hashable, Sendable {
         case initialStates, expand(state: Int), checkConstraint, lookUpIdentity, probe, reachability, invariants
-        case admitted, nextArrival, confirm(from: Int, to: Int)
+        case admitted, nextArrival, confirm(from: Int, to: Int, edge: Int)
     }
 
     /// Answer the oldest question.
@@ -113,19 +131,40 @@ struct CheckerSelfCheck {
         case .lookUpIdentity: try checker.identity(seen: seenNumber, moved: false)
         case .probe: try checker.probed()
         case .reachability: try checker.observedGoals(found: GoalSet(members: [isGoal(current)]))
-        case .invariants: try checker.safety(broken: InvariantSet(members: [isBad(current)]))
+        case .invariants:
+            try checker.safety(broken: InvariantSet(members: [isBad(current)]))
+            if badSource == -1 && isBad(current) { badSource = expanding }
         case .admitted:
             stored.append(current)
             choosing = true
         case .nextArrival: choosing = true
-        case .confirm(let from, let to): try checker.stepped(taken: hasEdge(stored[from - 1], stored[to - 1]))
+        case .confirm(let from, let to, let edge):
+            try #when(!withholdConfirmation)
+            try checker.stepped(taken: matchesMove(from, to, edge))
         }
         questions.removeFirst()
+    }
+
+    /// Each retained move has a global one-based position in arrival order.
+    func matchesMove(_ from: Int, _ to: Int, _ edge: Int) -> Bool {
+        from > 0 && from <= stored.count && to > 0 && to <= stored.count
+            && edge > 0 && edge <= edgeSources.count && edge <= edgeTargets.count
+            && edgeSources[edge - 1] == stored[from - 1] && edgeTargets[edge - 1] == stored[to - 1]
+            && hasEdge(stored[from - 1], stored[to - 1])
+    }
+
+    private mutating func recordMove() {
+        if expanding > 0 {
+            edgeSources.append(expanding)
+            edgeTargets.append(current)
+        }
     }
 
     /// Questions join the queue; what the Checker reports is kept as the edge reads it.
     @Outputs(of: \Self.checker)
     private mutating func asked(_ output: Checker.Output) {
+        // An answer is final, even if the next message repeats exactly the same answer.
+        if noInitialStates || verdict != 0 { bug = true }
         switch output {
         case .probeStop, .finished: bug = true
         case .initialStates: questions.append(.initialStates)
@@ -135,16 +174,27 @@ struct CheckerSelfCheck {
         case .probeTemporal, .temporal: questions.append(.probe)
         case .reachability: questions.append(.reachability)
         case .invariants: questions.append(.invariants)
-        case .admitted: questions.append(.admitted)
-        case .retained, .skipped: questions.append(.nextArrival)
-        case .confirm(let from, let to, _): questions.append(.confirm(from: from.number, to: to.number))
+        case .admitted:
+            recordMove()
+            questions.append(.admitted)
+        case .retained:
+            recordMove()
+            questions.append(.nextArrival)
+        case .skipped: questions.append(.nextArrival)
+        case .confirm(let from, let to, let edge):
+            questions.append(.confirm(from: from.number, to: to.number, edge: edge))
         case .found: findingStates.append(current)
         case .findings(let found):
+            summaries += 1
             findingCount = found.sources.count
             lead = found.lead
             leadStop = found.leadStop
-        // Each finding's trace is confirmed by Replay; the claims read the verdict's lead.
-        case .finding, .stopped: break
+        case .finding(let number, let path):
+            reportedFindings.append(number)
+            if !reportEndsAt(path.path, badSource) { bug = true }
+        case .stopped(let state, let path):
+            reportedStops.append(state.number)
+            if path.path.isEmpty || path.path[path.path.count - 1] != state.number { bug = true }
         case .verdict(let said, let goals):
             reached = goals.reached.members[0]
             searchedAll = goals.searchedAll
@@ -200,17 +250,49 @@ struct CheckerSelfCheck {
     /// A reachable state breaks the claim, or stops with deadlock checked.
     func fails(_ state: Int) -> Bool { reachable(state) && (isBad(state) || deadlock && !movesFrom(state)) }
 
+    func reportEndsAt(_ path: [Int], _ state: Int) -> Bool {
+        !path.isEmpty && path[path.count - 1] > 0 && path[path.count - 1] <= stored.count
+            && stored[path[path.count - 1] - 1] == state
+    }
+
     // MARK: Claims
 
     /// The Checker never contradicts itself on a graph the edge plays faithfully.
     @Invariant var neverABug: Bool { !bug }
 
-    /// It says there are no initial states exactly when there are none.
-    @Invariant var noInitialStatesRight: Bool { !noInitialStates || initial == 0 }
+    /// Once the Checker answers, an empty start and an ordinary verdict are mutually exclusive.
+    @Invariant var noInitialStatesRight: Bool {
+        (!noInitialStates && verdict == 0) || (initial == 0 ? noInitialStates && verdict == 0
+            : !noInitialStates && (1...3).contains(verdict))
+    }
 
-    /// "Holds" only after storing every reachable state, within the budget, when no reachable state fails.
+    /// No stop-on-finding, filters or views in this fixture. A complete search must retain
+    /// exactly the reachable states. Compute completeness independently of the reported flag.
+    @Invariant var coverageRight: Bool {
+        verdict == 0 || searchedAll == (reachableCount <= budget)
+            && stored.count == (searchedAll ? reachableCount : budget)
+            && stored.count == (1...size).filter { stored.contains($0) && reachable($0) }.count
+    }
+
+    /// A witnessed failure wins even when the arrival exceeded the state budget.
+    @Invariant var knownFailureWins: Bool {
+        verdict == 0 || (verdict == 2) == (badSource >= 0 || firstStop > 0)
+    }
+
+    /// An initial violation has no predecessor trace. Every other finding and the first
+    /// deadlock have one report each, whether or not they supply the verdict's trace.
+    @Invariant var reportsRight: Bool {
+        verdict == 0 || summaries == 1 && findingStates.count == (badSource >= 0 ? 1 : 0)
+            && reportedFindings.count == (badSource > 0 ? 1 : 0)
+            && reportedFindings.allSatisfy { $0 == 1 }
+            && reportedStops.count == (firstStop > 0 ? 1 : 0)
+            && reportedStops.allSatisfy { $0 > 0 && $0 <= stored.count && stored[$0 - 1] == firstStop }
+            && lead == (stopFirst || badSource < 0 ? 0 : 1)
+            && (stopFirst ? leadStop > 0 && leadStop <= stored.count && stored[leadStop - 1] == firstStop : leadStop == 0)
+    }
+
     @Invariant var holdsRight: Bool {
-        verdict != 1 || !(1...size).contains { fails($0) } && stored.count == reachableCount && reachableCount <= budget
+        verdict != 1 || searchedAll && !(1...size).contains { fails($0) }
     }
 
     /// "Undecided" only when the reachable states don't fit the budget.
@@ -218,17 +300,18 @@ struct CheckerSelfCheck {
 
     /// "Broken" only with a trace that is a real path from an initial state. For a finding, the path ends next to the
     /// bad arrival and is a shortest one to it, and without deadlock checking no bad state is nearer. For a stop, it
-    /// ends at the stopped state, with deadlock checked.
+    /// is a shortest path to the stopped state, with deadlock checked.
     @Invariant var brokenRight: Bool {
         verdict != 2 || realPath && (lead > 0 ? leadFindingRight : leadStopRight)
     }
 
     var realPath: Bool {
-        trace.isEmpty || isInitial(trace[0]) && (0..<trace.count - 1).allSatisfy { hasEdge(trace[$0], trace[$0 + 1]) }
+        trace.isEmpty || trace.allSatisfy { $0 >= 1 && $0 <= size } && isInitial(trace[0])
+            && (0..<trace.count - 1).allSatisfy { hasEdge(trace[$0], trace[$0 + 1]) }
     }
 
     var leadFindingRight: Bool {
-        isBad(findingStates[lead - 1])
+        lead <= findingStates.count && isBad(findingStates[lead - 1])
             && (trace.isEmpty ? isInitial(findingStates[lead - 1])
                 : hasEdge(trace[trace.count - 1], findingStates[lead - 1]))
             && distance(findingStates[lead - 1]) == trace.count
@@ -236,13 +319,17 @@ struct CheckerSelfCheck {
     }
 
     var leadStopRight: Bool {
-        deadlock && leadStop > 0 && !trace.isEmpty && trace[trace.count - 1] == stored[leadStop - 1]
+        deadlock && leadStop > 0 && leadStop <= stored.count && !trace.isEmpty
+            && trace[trace.count - 1] == stored[leadStop - 1]
+            && trace.count == distance(trace[trace.count - 1]) + 1
             && !movesFrom(trace[trace.count - 1])
     }
 
     /// Every finding is an arrival that breaks the claim, and the Checker counts them as the edge saw them.
     @Invariant var findingsRight: Bool {
-        findingStates.allSatisfy { isBad($0) } && (verdict == 0 || findingCount == findingStates.count)
+        findingStates.count <= 1 && findingStates.allSatisfy { $0 >= 1 && $0 <= size && isBad($0) && reachable($0) }
+            && (verdict == 0 || findingCount == findingStates.count
+                && (!searchedAll || !findingStates.isEmpty == (1...size).contains { isBad($0) && reachable($0) }))
     }
 
     /// The goal counts as reached only when a reachable state meets it, and as unreached after a full search only
@@ -254,6 +341,6 @@ struct CheckerSelfCheck {
 
     /// Every check ends with an answer.
     @Temporal var answers: TemporalProperty {
-        .eventually(verdict > 0 || noInitialStates || bug)
+        .eventually(verdict > 0 || noInitialStates)
     }
 }

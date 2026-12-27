@@ -191,6 +191,11 @@ to find the broken result and refused message in the mutated services.
   runs SwiftTLATests and SwiftTLAGateTests with the pinned TLC installed.
   After the parallel tests it runs LinkedRunTests and the four scheduling model
   comparisons separately, one case at a time, from the same build.
+  - Whole Checker termination. `CheckerTerminationTLCTests` compares the
+    composed Checker's graph and both progress claims with pinned TLC. It also
+    removes fairness and withholds a replay confirmation in separate runs.
+    `CheckerSelfCheckTests` checks all 4,128 configurations natively and
+    compares batch totals with TLC when the pinned tools are installed.
   - Wide arithmetic and process scheduling: `WideIntegerArithmeticTests` compares its graph with pinned TLC.
     Overflow itself is a Swift trap now and has no probe. `SystemSchedulingModelTests` checks the exported scheduling
     model with pinned TLC.
