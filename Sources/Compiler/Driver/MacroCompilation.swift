@@ -35,6 +35,7 @@ package struct GeneratedSurface: Sendable {
     /// The resolved types of local declarations with a possible authored `==` or `hash(into:)` witness.
     package var customEqualityTypes: Set<CompiledValueType> = []
     package var isParameterlessRefinementTarget = false
+    package var emitsValueStep = false
     /// The source location of each choice arm, keyed by the arm's ordinal among the model's arms.
     package var branchLocations: [Int: String] = [:]
     /// The source location of each process assertion's call, its opening parenthesis, as the model's `assert` reports it.
@@ -628,9 +629,10 @@ package final class MacroCompilation: Sendable {
 
     /// The same model as the own part of a model with members (`isOwnPart`).
     package func ownPart(owning members: [String], memberSteps: [String], memberActions: Set<String>,
-                         hasKey: Bool) throws -> MacroCompilation {
+                         hasKey: Bool, valueStep: Bool) throws -> MacroCompilation {
         var surface = surface
         surface.isOwnPart = true
+        surface.emitsValueStep = valueStep
         surface.ownedMembers = members
         surface.memberSteps = Set(memberSteps)
         surface.memberActions = memberActions
@@ -705,21 +707,21 @@ package enum SwiftBackend {
         return try SwiftEmitter(model: compilation).linkedRequestMembers().map { DeclSyntax(stringLiteral: $0) } + types
     }
 
-    package static func members(for compilation: MacroCompilation, valueStep: Bool = false) throws -> [DeclSyntax] {
+    package static func members(for compilation: MacroCompilation) throws -> [DeclSyntax] {
         // Emission also parses generated declarations. A caller on a cooperative worker
         // can have less stack than the parser needs for a nested action.
-        try AuthoredSwiftSource.withCompilerStack { try emitMembers(for: compilation, valueStep: valueStep) }
+        try AuthoredSwiftSource.withCompilerStack { try emitMembers(for: compilation) }
     }
 
-    private static func emitMembers(for compilation: MacroCompilation, valueStep: Bool) throws -> [DeclSyntax] {
-        var emitter = SwiftEmitter(model: compilation, emitsValueStep: valueStep)
+    private static func emitMembers(for compilation: MacroCompilation) throws -> [DeclSyntax] {
+        var emitter = SwiftEmitter(model: compilation)
         if !compilation.hasMachine {
             return try emitter.assumptionMembers()
         }
         var members = try emitter.machineMembers()
         if compilation.isParameterlessRefinementTarget { members += try emitter.parameterlessRefinementTarget() }
         guard compilation.namespace else { return members }
-        var declarations = valueStep ? try emitter.valueStepMembers() : []
+        var declarations = compilation.surface.emitsValueStep ? try emitter.valueStepMembers() : []
         // A holder calls its child's authored actions even when the child needs
         // a machine to run its own process. Reuse the same facts as value dispatch.
         if compilation.isSystemMember, !compilation.surface.isOwnPart {

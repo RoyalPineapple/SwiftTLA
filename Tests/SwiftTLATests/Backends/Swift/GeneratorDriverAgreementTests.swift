@@ -68,13 +68,34 @@ struct GeneratorDriverAgreementTests {
         #expect(!generator.contains("__macro_local_"))
         #expect(compiler == generator)
 
+        try Self.compareMembers(source, named: "SourceLayoutModel", generator: generator)
+    }
+
+    @Test("CompiledModel emits the same public step and machine bridge as both macro hosts")
+    func inputStep() throws {
+        let source = """
+        import SwiftTLA
+        import SwiftTLAMacros
+        @TLAModel
+        struct SwitchInput {
+            private(set) var on = false
+            @Action mutating func set(_ value: Bool) { on = value }
+        }
+        """
+        let (generator, compiler) = try Self.expansions(source)
+        #expect(compiler == generator)
+        try Self.compareMembers(source, named: "SwitchInput", generator: generator)
+    }
+
+    private static func compareMembers(_ source: String, named name: String, generator: String) throws {
         // CompiledModel writes Machine and its adjacent aliases. Locate that block by name so
         // the macro can add initializers and other members after it.
-        let members = try CompiledModel(fixtureSource: source, declarationNamed: "SourceLayoutModel", fileName: Self.absolutePath,
+        let members = try CompiledModel(fixtureSource: source, declarationNamed: name, fileName: Self.absolutePath,
             fileID: "Model/\(Self.fixture.lastPathComponent)")
             .nativeMembers()
+        #expect(members.contains { $0.as(FunctionDeclSyntax.self)?.name.text == "step" })
         let expanded = try #require(Parser.parse(source: generator).statements.lazy
-            .compactMap { $0.item.as(StructDeclSyntax.self) }.first { $0.name.text == "SourceLayoutModel" })
+            .compactMap { $0.item.as(StructDeclSyntax.self) }.first { $0.name.text == name })
         let declarations = expanded.memberBlock.members
         let start = try #require(declarations.firstIndex { $0.decl.as(StructDeclSyntax.self)?.name.text == "Machine" })
         let inserted = declarations[start...].prefix(members.count).map { Self.tokens($0.decl) }

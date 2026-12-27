@@ -343,10 +343,10 @@ extension ModelExpansion {
         return try compiledMembers(model: declaration, declaration: declaration, includeSurface: includeSurface, checked: checked,
             in: context) { compiled in
             // The one model protocol's members, when the extension macro gives the conformance for the same answer.
-            let linked = checked.flatMap { singleLinkedMembers(of: declaration, checked: $0) }?.map { DeclSyntax(stringLiteral: $0) }
+            let linked = compiled.surface.emitsValueStep ? checked.flatMap { singleLinkedMembers(of: declaration, checked: $0) } : nil
             // A holder that owns the model counts its actions' outputs, whether or not the model is a `_LinkedModel`.
             let counts = linked == nil ? (checked.map { mostOutputs(of: declaration, checked: $0) } ?? []) : []
-            return try SwiftBackend.members(for: compiled, valueStep: linked != nil) + (linked ?? []) + counts.map { DeclSyntax(stringLiteral: $0) }
+            return try SwiftBackend.members(for: compiled) + (linked ?? counts).map { DeclSyntax(stringLiteral: $0) }
         }
     }
 
@@ -786,7 +786,7 @@ extension ModelExpansion {
         guard storage.hasMachine else { return try assumptionExtensions(of: model, type: type, conforming: assumptionModel) }
         var extensions = [try loadingExtension(of: type, members: [loadingInitializer(storage)])]
         // The member macro writes the protocol's members for the same answer (`singleLinkedMembers`).
-        if linkedModel || executable, singleLinkedMembers(of: model, checked: checked) != nil {
+        if linkedModel || executable, ModelSourceCompiler.supportsValueStep(model, checked: checked) {
             if linkedModel {
                 extensions.append(try ExtensionDeclSyntax("extension \(type): SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {}"))
             }
@@ -823,11 +823,7 @@ extension ModelExpansion {
     /// runtime takes it (`_heldTake`, `_heldApply`). The most each step says is the gate's count of its sends
     /// (`Stmt.mostMessages`). An awaiting caller receives an action's result through `_answer`.
     static func singleLinkedMembers(of model: some DeclGroupSyntax, checked: Gate.DeclarationResult) -> [String]? {
-        // A refinement target's machine is no system member (`MacroCompilation.isSystemMember`): it has no `_held*`.
-        guard !Gate.hasMembers(model), !ModelSourceCompiler.isParameterlessRefinementTarget(model), checked.loadsFromStruct,
-              !WiredSystemSyntax.declaresProcedures(model),
-              let formal = checked.model
-        else { return nil }
+        guard let formal = checked.model else { return nil }
         func most(_ action: Model.Action) -> Int { Stmt.mostMessages(in: action.body).values.reduce(0, +) }
         // The machine keeps its process's position as `pc`; the export names it as the gate does.
         let positionName = formal.processes.first.map { process in
@@ -837,8 +833,6 @@ extension ModelExpansion {
         let turns = checked.processes.flatMap(\.steps).map { formal.actions[$0] }
         let stepNames = Set(turns.map(\.name.unescapedSwift))
         let inputs = formal.actions.filter { !stepNames.contains($0.name.unescapedSwift) }
-        // A model with no step at all, such as one of assumptions only, has no machine to run.
-        guard !formal.actions.isEmpty else { return nil }
         let inputSends = inputs.map { "if case .`\($0.name.unescapedSwift)` = _input { return SwiftTLA.LinkSlots([\(most($0))]) }" }
         let mostOutputs = Self.mostOutputs(of: model, checked: checked)
         let saidByAction = inputs.map { "case \(String(reflecting: $0.name.unescapedSwift)): \(most($0))" }

@@ -153,7 +153,7 @@ extension SwiftEmitter {
         let apply: String
         if model.api.actions.isEmpty {
             apply = uninhabited ? "" : "false"
-        } else if emitsValueStep, model.authoredHeader?.awaitsServices != true {
+        } else if model.surface.emitsValueStep, model.authoredHeader?.awaitsServices != true {
             let authored = model.surface.authoredStruct
             let eligible = (authored?.inPlaceSteps ?? []).union(authored?.pickingSteps ?? [])
             let direct = model.inputActions.filter { eligible.contains($0.method.name) }

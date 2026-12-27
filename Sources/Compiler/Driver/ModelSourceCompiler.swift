@@ -25,6 +25,14 @@ package enum ModelSourceCompiler {
         return parents?.contains { $0.type.trimmedDescription.split(separator: ".").last == "ParameterlessGeneratedModel" } == true
     }
 
+    /// One eligibility decision for the member emitter, the extension macro and CompiledModel.
+    /// A refinement target has no held operations. Composed models supply their own dispatch.
+    package static func supportsValueStep(_ model: some DeclGroupSyntax, checked: Gate.DeclarationResult) -> Bool {
+        checked.loadsFromStruct && checked.model?.actions.isEmpty == false
+            && !Gate.hasMembers(model) && !isParameterlessRefinementTarget(model)
+            && !WiredSystemSyntax.declaresProcedures(model)
+    }
+
     /// Identify the authoring form before checking its members so malformed clauses get their own diagnostic.
     package static func isStructModel(_ declaration: some DeclGroupSyntax) -> Bool {
         Gate.isStructModel(declaration)
@@ -343,6 +351,7 @@ package enum ModelSourceCompiler {
             }
         }
         surface.isParameterlessRefinementTarget = isParameterlessRefinementTarget(declaration)
+        surface.emitsValueStep = supportsValueStep(declaration, checked: checked)
         surface.branchLocations = arms
         surface.assertionLocations = assertions
         surface.invariantLocations = facts.invariantLocations

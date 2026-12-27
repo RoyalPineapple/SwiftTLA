@@ -64,14 +64,14 @@ extension SwiftBackend {
         let ownedHandles = system.members.filter { !$0.isLinked }.map(\.handle)
         let steps = system.own?.memberSteps ?? []
         let part = try own.ownPart(owning: ownedHandles, memberSteps: steps, memberActions: reaching,
-                                   hasKey: system.holdsOnlyOwned || system.holdsOnlyLinked)
+                                   hasKey: system.holdsOnlyOwned || system.holdsOnlyLinked, valueStep: system.holdsOnlyOwned)
         if !steps.isEmpty, let stuck = SwiftEmitter(model: part).turnsNotInPlace().first {
             throw SourceParseDiagnostic(message: "The process of a model whose steps use a member runs each turn on the "
                 + "model's struct, and the turn of '\(stuck)' cannot run that way yet, such as a turn that takes a value "
                 + "an earlier turn kept or that follows a branch on a step's answer. Such a model cannot be built yet.",
                 source: host.name)
         }
-        return try members(for: part, valueStep: system.holdsOnlyOwned) + nativeDeclarations(source)
+        return try members(for: part) + nativeDeclarations(source)
     }
 
     /// The system's checked entry receives an own action. Pure holders run the
