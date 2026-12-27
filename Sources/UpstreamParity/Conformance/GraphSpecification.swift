@@ -123,7 +123,7 @@ struct CheckedGraphSpecification: GraphSpecification {
             selection: selection, deadlock: scenario.checking.checkDeadlock, behavior: scenario.behavior,
             validation: (scenario.name, identity), settings: settings, nativeStart: {
                 guard let first = try scenario.initialOutcomes().states.first else { return nil }
-                return try first.formalProjection(of: first.snapshot)
+                return try first.exportedProjection(of: first.snapshot)
             },
             interactions: scenario.formalInteractions(), symmetry: scenario.selectedSymmetry, view: scenario.selectedViewName,
             profile: scenario.selectedFairnessProfileName, freeze: scenario.checking.globalFreeze)
@@ -209,7 +209,8 @@ struct CheckedGraphSpecification: GraphSpecification {
         module = exported
         positionProjection = try PositionProjection(model: model, names: exported.identifiers, nativeStart: nativeStart)
         var labels = try Self.actions(model, exported)
-        if positionProjection?.storesPosition == true, let end = exported.identifiers.terminating {
+        let heldPosition = model.processes.contains { !$0.path.isEmpty }
+        if heldPosition || positionProjection?.storesPosition == true, let end = exported.identifiers.terminating {
             labels.append(RenderedAction(sourceName: end.text, arguments: [], renderedName: end.text))
         }
         actions = labels

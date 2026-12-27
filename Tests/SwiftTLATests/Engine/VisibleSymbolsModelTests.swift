@@ -152,4 +152,20 @@ struct VisibleSymbolsModelTests {
             #expect(throws: ExplorationError.assumptionViolated) { try scenario.checkReport(maximumStates: 64) }
         }
     }
+
+    @Test("relationship offsets that go back down fail the assumption instead of reading past the targets")
+    func refusesOffsetsThatGoBack() throws {
+        let configuration = VisibleSymbols.Configuration(atomCount: 0, chainOffsets: [0], chainAtoms: [],
+            moduleCount: 2, localOffsets: [0, 0, 0], locals: [], edgeOffsets: [0, 5, 0], edgeTargets: [], edgeChains: [])
+        #expect(try !VisibleSymbols.Machine.makeMachine(configuration: configuration).assumptionsHold())
+    }
+
+    @Test("the step bound stops at Int.max when doubled relationships show more symbols than an Int counts")
+    func stepBoundSaturates() {
+        let modules = 70
+        let configuration = VisibleSymbols.Configuration(atomCount: 1, chains: [[1]],
+            locals: [[1]] + Array(repeating: [], count: modules - 1),
+            edges: [[]] + (2...modules).map { module in [(module: module - 1, chain: 1), (module: module - 1, chain: 1)] })
+        #expect(configuration.stepBound == .max)
+    }
 }

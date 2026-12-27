@@ -13,7 +13,7 @@ struct CopiesBreakTests {
         let start = try #require(try SystemMachine<Spec>.initialMachines(copies: ["ms": 2]).first)
         let composition = try #require(LinkedComposition(composing: try start._systemModel(),
                                                          inputs: inputs.map(Spec.Model._linkedInput)))
-        return composition.explore()
+        return try composition.explore()
     }
 
     /// A send to a full copy waits: TLC 81 states, 198 edges.

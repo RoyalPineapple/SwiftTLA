@@ -194,11 +194,20 @@ public struct Model: Hashable, Sendable {
         }
     }
 
+    /// An action takes a value only its holder sends (`Domain.sentByHolder`), so the model has no check or module of
+    /// its own: it is checked and written out inside the model that holds it.
+    public var checkedOnlyInHolder: Bool {
+        actions.contains { $0.parameters.contains { $0.domain == .sentByHolder } }
+    }
+
     public enum Domain: Hashable, Sendable {
         /// Every value of the type, for a type with finitely many (`Bool`).
         case wholeType
         /// The members of a collection.
         case members(Expr)
+        /// No `@In`: only the model's holder calls the action, and inside the holder the parameter takes the values the
+        /// holder sends. The model alone has no inputs to try here, so it is checked only inside a holder.
+        case sentByHolder
     }
 
     /// `weakEach` and `strongEach` make one promise for each value of the parameters, as a

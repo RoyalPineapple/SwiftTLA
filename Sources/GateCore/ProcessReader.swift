@@ -627,7 +627,7 @@ struct ProcessReader {
             return try built(at) { () throws(Expr.Malformed) in
                 try .setLiteral([.bool(false, at: at), .bool(true, at: at)], of: .bool, at: at)
             }
-        case (.wholeType, _):
+        case (.wholeType, _), (.sentByHolder, _):
             // A check supplies a pool for action inputs. The running machine needs
             // to create the process positions before any such input can arrive.
             throw Refusal(message: "A process family needs a fixed population. Give it a domain with `@In(...)`.", span: at)
@@ -911,6 +911,8 @@ struct ProcessReader {
             }
             var sites = TurnSites(helpers: helpers, methods: methods, expressions: expressions)
             sites.read(site.region ?? Array(code.statements))
+            scope.carriedAssertions = []
+            defer { scope.carriedAssertions = nil }
             var bindings: [Stmt] = []
             var inputs: [Model.Process.Plan.Input] = []
             var frame: Model.Process.Plan.Frame?
@@ -1022,7 +1024,10 @@ struct ProcessReader {
             // A turn that reads a service's answer holds that answer as it starts: the app keeps the answer until a
             // turn takes it, so a turn that said no would say no to the same answer on every try, where the check
             // would try the other answers. Past the turn's own position test, reading the answer counts as a write.
-            let answers = Set(shape.sites.compactMap { $0.service ? $0.local.map { kept($0).field.index } : nil })
+            // A typed error the service threw and the process caught is an answer too.
+            let answers = Set(shape.sites.flatMap { site in
+                site.service ? [site.local, site.caughtLocal].compactMap { $0.map { kept($0).field.index } } : []
+            })
             let readsAnswer = !answers.isEmpty && body.contains { statement in
                 statement.expressions.contains { !$0.readFields.isDisjoint(with: answers) }
             }
@@ -1034,7 +1039,10 @@ struct ProcessReader {
             }
             // The machine checks the sites read from syntax; the export checks the resolved statements. Both ask
             // `Gate.runsAsStatement` and `Gate.Assertion`. A turn the sites refuse is reported by the authoring pass.
-            guard sites.refused != nil || Set(body.flatMap(\.assertionSites)) == sites.assertions else {
+            // The syntax walk sees the caller. A member call also carries assertions from the called action
+            // and its handlers, already checked at their own declarations.
+            let expected = sites.assertions.union(scope.carriedAssertions ?? [])
+            guard sites.refused != nil || Set(body.flatMap(\.assertionSites)) == expected else {
                 throw expressions.refuse(step.name, "SwiftTLA read this turn's assertions two ways and they disagree. Please report it.")
             }
             let position = shape.positions.cases[index].text

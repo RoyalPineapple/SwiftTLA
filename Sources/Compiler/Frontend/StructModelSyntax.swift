@@ -97,11 +97,13 @@ package struct StructModelSyntax {
     var generatedMachineFacts: GeneratedSurface.AuthoredStruct {
         let methods = actions.compactMap { action -> (String, GeneratedSurface.AuthoredStruct.Method)? in
             guard let input = action.input else { return nil }
+            let checked = checkedModel?.actions.first { $0.name.unescapedSwift == input.name.unescapedSwift }
+            let sent = Set(checked?.parameters.indices.filter { checked?.parameters[$0].domain == .sentByHolder } ?? [])
             return (input.name.unescapedSwift, GeneratedSurface.AuthoredStruct.Method(labels: action.parameters.map(\.callLabel),
                 domains: action.parameters.indices.map {
                     action.parameters[$0].domain == nil && !action.parameters[$0].isMemberID ? nil
                         : Self.domainFunctionName(method: action.swiftName, parameter: $0)
-                }, resultType: input.result?.trimmedDescription, presentType: input.present?.trimmedDescription))
+                }, sentByHolder: sent, resultType: input.result?.trimmedDescription, presentType: input.present?.trimmedDescription))
         }
         var facts = GeneratedSurface.AuthoredStruct(
             actions: Dictionary(methods) { first, _ in first }, processes: processes.map(\.checked))

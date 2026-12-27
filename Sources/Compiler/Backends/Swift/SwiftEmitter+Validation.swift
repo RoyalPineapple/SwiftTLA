@@ -132,8 +132,7 @@ extension SwiftEmitter {
         let projectionSlots = Dictionary(uniqueKeysWithValues: program.layout.variables.sorted {
             $0.formalName.utf8.lexicographicallyPrecedes($1.formalName.utf8)
         }.enumerated().map { ($0.element.id, $0.offset) })
-        var viewRuns: [String] = []
-        var captures: [String] = []
+        var viewVisits: [String] = []
         var viewProjections: [String] = []
         var viewDeclarations: [String] = []
         var needsViewAdmission = false
@@ -200,19 +199,9 @@ extension SwiftEmitter {
                 let value = usesFormalTupleKey ? "identity.formal.value" : "identity"
                 project = "{ identity in .evaluated(__SwiftTLAViewValue\(index)(value: \(value))) }"
             }
-            captures.append("""
+            viewVisits.append("""
             case \(index):
-                return try SwiftTLA.MachineValidator.capture(initialMachines: initialMachines, maximumStates: maximumStates,
-                    checking: checking, stopOnViolation: stopOnViolation, stopOnReachability: stopOnReachability,
-                    fairness: fairness, identity: { machine, level in \(identity) }, _generatedView: true,
-                    project: \(project), observe: observe)
-            """)
-            viewRuns.append("""
-            case \(index):
-                return try SwiftTLA.MachineValidator.run(initialOutcomes: initialOutcomes, maximumStates: maximumStates,
-                    checking: checking, stopOnViolation: stopOnViolation,
-                    stopOnReachability: stopOnReachability, fairness: fairness,
-                    identity: { machine, level in \(identity) }, _generatedView: true, emit: emit)
+                try visitor.visit(identity: { machine, level in \(identity) }, project: \(project))
             """)
             viewProjections.append("""
             case \(index):
@@ -250,29 +239,16 @@ extension SwiftEmitter {
             }
             """)
         }
-        if !viewRuns.isEmpty {
+        if !viewVisits.isEmpty {
             let operators = program.behavior.namedViews.map(\.name)
             if operators != viewNames {
                 hooks.append("public static var _formalViewNames: [\(nativeStringType)] { \(operators) }")
             }
             hooks.append("""
             public static var _viewNames: [\(nativeStringType)] { \(viewNames) }
-            public static func _search(view: \(nativeIntType), initialOutcomes: SwiftTLA.InitialEvaluationOutcomes<Self>,
-                maximumStates: \(nativeIntType),
-                checking: SwiftTLA.ModelChecks<Property>, stopOnViolation: \(nativeBoolType), stopOnReachability: \(nativeBoolType),
-                fairness: [SwiftTLA.MachineFairnessCondition<Snapshot, Action>],
-                emit: (SwiftTLA.MachineValidationEvent<Self>) throws -> Void) throws -> SwiftTLA.MachineValidationSummary<Property> {
+            public static func _visitView(_ view: \(nativeIntType), _ visitor: some SwiftTLA._ViewVisitor<Self>) throws {
                 switch view {
-                \(viewRuns.joined(separator: "\n"))
-                default: throw SwiftTLA.ExplorationError.configurationMismatch
-                }
-            }
-            public static func _capture(view: \(nativeIntType), initialMachines: [Self], maximumStates: \(nativeIntType),
-                checking: SwiftTLA.ModelChecks<Property>, stopOnViolation: \(nativeBoolType), stopOnReachability: \(nativeBoolType),
-                fairness: [SwiftTLA.MachineFairnessCondition<Snapshot, Action>],
-                observe: (SwiftTLA.MachineValidationObservation<Self>) throws -> Void) throws -> SwiftTLA.MachineValidationSummary<Property> {
-                switch view {
-                \(captures.joined(separator: "\n"))
+                \(viewVisits.joined(separator: "\n"))
                 default: throw SwiftTLA.ExplorationError.configurationMismatch
                 }
             }
@@ -292,17 +268,18 @@ extension SwiftEmitter {
                                             type: program.variableTypes[field.id]!)
                 return ".init(token: SwiftTLA._nativeFormalProjectionToken(validating: \(String(reflecting: name)))!, value: \(value))"
             }.joined(separator: ",\n")
-            let make = "try Self.makeMachine($0\(hasConfiguration ? ", configuration: configuration" : ""))"
             hooks.append("""
             private static func __swifttlaInteractionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
                 try SwiftTLA._nativeFormalProjection([\(publicFields)])
             }
-            public static func _formalInteractions(_ interactions: [Expect]) throws -> [SwiftTLA.FormalPublicActionContract] {
-                try Expect._formalContracts(interactions, project: Self.__swifttlaInteractionProjection, call: Self._formalCall(for:))
+            public static func _interactionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
+                try Self.__swifttlaInteractionProjection(state)
             }
-            public static func _checkInteractions(_ interactions: [Expect], configuration: \(configurationType))
-                throws -> [SwiftTLA.PublicActionResult] {
-                Expect._checkAll(interactions) { \(make) }
+            public static func _interactionCall(for action: Action) throws -> SwiftTLA.FormalActionCall {
+                try Self._formalCall(for: action)
+            }
+            public static func _interactionMachine(_ state: State, configuration: \(configurationType)) throws -> Self {
+                try Self.makeMachine(state\(hasConfiguration ? ", configuration: configuration" : ""))
             }
             """)
         }

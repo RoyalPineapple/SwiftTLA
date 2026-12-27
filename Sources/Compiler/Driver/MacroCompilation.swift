@@ -51,6 +51,9 @@ package struct GeneratedSurface: Sendable {
     /// The own part's `@Owned` members, by property name. Its machine's state does not hold them, so a step it takes
     /// on the struct keeps them as they were (`SwiftEmitter.heldSource`).
     package var ownedMembers: [String] = []
+    /// The steps blanked in the own view and whether the whole holder supplies a state key for stutter checks.
+    package var memberSteps: Set<String> = []
+    package var hasHolderKey = false
     /// The author's struct, when the model is one: what the generated machine needs to build it and call its methods.
     package var authoredStruct: AuthoredStruct?
 
@@ -78,6 +81,9 @@ package struct GeneratedSurface: Sendable {
             /// For each parameter with `@In(values)`, the name of the methods of the author's struct the macro declares for
             /// the values and their membership (`StructModelSyntax.domainFunctions`); `nil` for a parameter without one.
             package var domains: [String?] = []
+            /// The parameters without `@In` that take what the model's holder sends: none is tried alone, and the holder's
+            /// value is never refused for not being one.
+            package var sentByHolder: Set<Int> = []
             package var resultType: String?
             package var presentType: String?
         }
@@ -88,6 +94,9 @@ package struct GeneratedSurface: Sendable {
         /// Actions that make a choice and otherwise run in place (`Gate.DeclarationResult.pickingSteps`): a running
         /// model takes one in place, trying the next value when a run is refused.
         package var pickingSteps: Set<String> = []
+        /// Each parameter that takes what the model's holder sends, as "`action`'s `parameter`", in declaration order.
+        /// The model has no check of its own, and its machine takes no such action from outside a holder.
+        package var sentByHolder: [String] = []
         /// Methods that make no request: they call no `outputs`, directly or through the struct's other methods, and the
         /// struct holds no member. A model holding this one takes such a turn of its process in place, since nothing it
         /// routes can refuse the step after the method writes.
@@ -614,10 +623,12 @@ package final class MacroCompilation: Sendable {
     }
 
     /// The same model as the own part of a model with members (`isOwnPart`).
-    package func ownPart(owning members: [String]) throws -> MacroCompilation {
+    package func ownPart(owning members: [String], memberSteps: [String], hasKey: Bool) throws -> MacroCompilation {
         var surface = surface
         surface.isOwnPart = true
         surface.ownedMembers = members
+        surface.memberSteps = Set(memberSteps)
+        surface.hasHolderKey = hasKey
         return try MacroCompilation(program: program, surface: surface)
     }
     package func containsSourceNominal(_ type: CompiledValueType) -> Bool {

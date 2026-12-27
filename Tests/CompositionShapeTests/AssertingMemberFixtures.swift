@@ -89,3 +89,27 @@ struct AssertInAction {
         assert(n < 3)
     }
 }
+
+@TLAModel
+struct AssertInWholeTurn {
+    @Owned private(set) var child = AssertInAction()
+
+    @Action mutating func nudge() throws { try child.up() }
+
+    @Process private static func run() async throws {
+        try await advance()
+    }
+
+    @Step private mutating func advance() throws {
+        try child.up()
+        assert(child.n == 0)
+    }
+}
+
+@TLAModel
+struct HoldsFailingTurn {
+    @Owned private(set) var worker = AssertInWholeTurn()
+    private(set) var checked = false
+
+    @Action mutating func inspect() { checked = true }
+}

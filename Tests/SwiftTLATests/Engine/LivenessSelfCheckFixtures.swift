@@ -30,9 +30,9 @@ struct LivenessSelfCheck {
     /// The behavior can move from each state: it has an edge, to a goal or not.
     let moves: [Bool]
     @Owned private(set) var reach: SwiftTLAEngineModels.ShortestTraceSearch
-    @Owned private(set) var groups: SwiftTLAEngineModels.FairGroupSearch
+    @Owned private(set) var groups: SwiftTLAEngineModels.FairLoopSearch
     private(set) var answered = false
-    private(set) var fair: [Set<Int>] = []
+    private(set) var fair: [[Bool]] = []
 
     init(edges: Int, goal: Int, offsets: [Int], targets: [Int], initial: [Int], takes: [Bool], moves: [Bool]) {
         self.edges = edges
@@ -43,25 +43,27 @@ struct LivenessSelfCheck {
         self.takes = takes
         self.moves = moves
         reach = SwiftTLAEngineModels.ShortestTraceSearch(stateCount: 3, offsets: offsets, targets: targets, initial: initial, goal: 0)
-        groups = SwiftTLAEngineModels.FairGroupSearch(nodeCount: 3, offsets: offsets, targets: targets, conditionCount: 1, strong: [false],
-                                 takes: takes, enabled: moves)
+        groups = SwiftTLAEngineModels.FairLoopSearch()
     }
 
     /// Ask the fair-group search, then keep calling it until it answers.
     @Fair @Action mutating func search() throws {
         try #when(!answered)
-        if groups.phase == .ready {
-            try groups.findFairGroups()
+        if !groups.searching {
+            let all = SwiftTLAEngineModels.StateSet(members: [true, true, true])
+            groups.search(graph: SwiftTLAEngineModels.StateGraph(count: 3, offsets: offsets, targets: targets, initial: initial),
+                          fairness: SwiftTLAEngineModels.Fairness(strong: [false], takes: takes, enabled: moves),
+                          within: all, meeting: all)
         } else {
             try groups.judgeNext()
         }
     }
 
     @Outputs(of: \Self.groups)
-    private mutating func groupsSaid(_ output: SwiftTLAEngineModels.FairGroupSearch.Output) {
+    private mutating func groupsSaid(_ output: SwiftTLAEngineModels.FairLoopSearch.Output) {
         switch output {
-        case .found(let found, _):
-            fair = found
+        case .found(let found):
+            fair = found.map { $0.members }
             answered = true
         }
     }
@@ -128,7 +130,7 @@ struct LivenessSelfCheck {
 
     /// A fair group holds a state the walk reached from state 1.
     var missesGoal: Bool {
-        fair.contains { group in group.contains { state in reach.level[state - 1] > 0 } }
+        fair.contains { group in (1...3).contains { state in group[state - 1] && reach.level[state - 1] > 0 } }
     }
 
     /// Once both searches are done, they say the goal can be missed exactly when the brute-force answer does.

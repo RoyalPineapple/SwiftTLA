@@ -24,4 +24,27 @@ struct AuthoredChoiceRuntimeTests {
         #expect(count == 0)
     }
 
+    @Test("A failure in the visitor or an execution limit escapes the choice loop immediately")
+    func preservesVisitorThrows() throws {
+        var callbacks = 0
+        for reason in [NativeMachineEvaluationError.divisionByZero, .checkingContextRequired] {
+            #expect(throws: reason) {
+                try _forEachAuthoredSuccessor(of: 0, onEvaluationFailure: { _ in callbacks += 1 }, { value in
+                    value = try _oneOf([1, 2])
+                    if !reason.isModelEvaluationFailure { throw reason }
+                }, { _ in throw reason })
+            }
+        }
+        #expect(callbacks == 0)
+    }
+
+    @Test("An output-bearing run can report a failed choice and continue with a clean copy")
+    func continuesWithOutputs() throws {
+        var outcomes: [Result<Int, NativeMachineEvaluationError>] = []
+        try _forEachAuthoredSuccessor(of: 0, onEvaluationFailure: { outcomes.append(.failure($0)) }, { value in
+            value += try _oneOf([1, 2, 3])
+            if value == 2 { throw NativeMachineEvaluationError.emptySequence }
+        }, said: { _ in [] }, effects: { value, _ in outcomes.append(.success(value)) })
+        #expect(outcomes == [.success(1), .failure(.emptySequence), .success(3)])
+    }
 }

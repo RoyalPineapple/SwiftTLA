@@ -16,6 +16,14 @@ public protocol SharedTypeExpansion: MemberMacro, ExtensionMacro {}
 private struct SharedRecord: RecordValueExpansion {}
 private struct SharedFiniteEnum: FiniteEnumExpansion {}
 private struct SharedValueEnum: ValueEnumExpansion {}
+private struct SharedVariant: VariantValueExpansion {}
+
+/// An enum with a payload case that does not say how it is a value: it is one as the same enum nested in a model is.
+private func isVariant(_ declaration: some DeclGroupSyntax) -> Bool {
+    guard let variant = declaration.as(EnumDeclSyntax.self), variant.genericParameterClause == nil,
+          SourceDeclarationTypes.isPayloadEnum(variant) else { return false }
+    return !SourceDeclarationTypes.inheritedTypeNames(in: variant.inheritanceClause).contains("TLAValueType")
+}
 
 /// The formal value macro a model attaches to a nested declaration, chosen from the declaration alone.
 package enum NestedValueMacro: Equatable {
@@ -61,6 +69,9 @@ extension SharedTypeExpansion {
         }
         let source = StringLiteralExprSyntax(content: sharedSource(of: declaration))
         var members: [DeclSyntax] = ["\(raw: sharedAccess(of: declaration))static let _tlaSource: Swift.String = \(source)"]
+        if isVariant(declaration) {
+            members += try SharedVariant.expansion(of: node, providingMembersOf: declaration, conformingTo: protocols, in: context)
+        }
         switch NestedValueMacro(declaration) {
         case .record: members += try SharedRecord.expansion(of: node, providingMembersOf: declaration, conformingTo: protocols, in: context)
         case .finiteEnum: members += try SharedFiniteEnum.expansion(of: node, providingMembersOf: declaration, conformingTo: protocols, in: context)
@@ -77,6 +88,10 @@ extension SharedTypeExpansion {
     ) throws -> [ExtensionDeclSyntax] {
         guard let named = declaration.asProtocol(NamedDeclSyntax.self) else { return [] }
         var extensions: [ExtensionDeclSyntax] = []
+        if isVariant(declaration) {
+            extensions += try SharedVariant.expansion(
+                of: node, attachedTo: declaration, providingExtensionsOf: type, conformingTo: protocols, in: context)
+        }
         switch NestedValueMacro(declaration) {
         case .record:
             extensions += try SharedRecord.expansion(
@@ -85,6 +100,12 @@ extension SharedTypeExpansion {
             extensions += try SharedFiniteEnum.expansion(
                 of: node, attachedTo: declaration, providingExtensionsOf: type, conformingTo: protocols, in: context)
         case .valueEnum, nil: break
+        }
+        // Swift leaves a conformance the macro lists to the macro, even one the declaration implies by naming a protocol
+        // that refines it (`FiniteTLAValueDomain`), so the macro states it whenever Swift asks.
+        if !isVariant(declaration),
+           protocols.contains(where: { $0.trimmedDescription.split(separator: ".").last == "TLAValueType" }) {
+            extensions.append(try ExtensionDeclSyntax("extension \(type.trimmed): SwiftTLA.TLAValueType {}"))
         }
         let access = sharedAccess(of: declaration)
         extensions.append(try ExtensionDeclSyntax("""
@@ -99,7 +120,7 @@ extension SharedTypeExpansion {
 
 /// The declaration as a model plugin reads it: without its `@TLAShared` attribute, its access modifiers and its
 /// trivia (comments and layout), so the text depends on the declaration's syntax alone.
-func sharedSource(of declaration: some DeclGroupSyntax, dropping attributeName: String = "TLAShared") -> String {
+package func sharedSource(of declaration: some DeclGroupSyntax, dropping attributeName: String = "TLAShared") -> String {
     let attributes = declaration.attributes.filter {
         $0.as(AttributeSyntax.self)?.attributeName.trimmedDescription.split(separator: ".").last?.description != attributeName
     }

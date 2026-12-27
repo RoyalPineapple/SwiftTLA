@@ -57,5 +57,5 @@ private struct PluginMessage: DiagnosticMessage {
 
 @main
 struct SwiftTLAModelPluginMacro: SwiftCompilerPlugin.CompilerPlugin {
-    let providingMacros: [any Macro.Type] = [ModelPluginMacro.self, CheckMacro.self]
+    let providingMacros: [any Macro.Type] = [ModelPluginMacro.self, CheckMacro.self, AssumptionCheckMacro.self]
 }

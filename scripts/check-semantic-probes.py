@@ -15,7 +15,7 @@ def cases():
         for engine in engines:
             yield (f"AdmissionAndReplayTLCTests/{method}", f"Semantic probe · {engine} · TLC=completed")
     for suite, method, engines in (("TemporalEnginePolicyTests", "checksPoliciesWithTLC", ("temporal-policy", "temporal-evidence")),
-                                  ("LivenessOrchestrationTests", "checksSearchControlsWithTLC", ("component-pruning", "lasso-candidate-control"))):
+                                  ("LivenessOrchestrationTests", "checksSearchControlsWithTLC", ("loop-retry", "lasso-candidate-control"))):
         for engine in engines:
             yield (f"{suite}/{method}", f"Semantic probe · {engine} · TLC=completed")
     for suite, method, engines in (("LiveExecutionTLCTests", "checksCommitment", ("live-execution",)),
@@ -41,7 +41,7 @@ def cases():
                            ("checksVisibleSymbols", "visible-symbols")):
         yield (f"CompilerEngineTLCTests/{method}", f"Semantic probe · {engine} · TLC=completed")
     for method, engine in (("bipartiteMatching", "engine-bipartite-matching"),
-                           ("fairComponentVerdict", "engine-fair-component-verdict"),
+                           ("strongFairnessReduction", "engine-strong-reduction"),
                            ("fairCycleSearch", "engine-fair-cycle-search"),
                            ("refinementSearch", "engine-refinement-search"),
                            ("shortestTraceSearch", "engine-shortest-trace-search"),

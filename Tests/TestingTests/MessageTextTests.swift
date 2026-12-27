@@ -7,7 +7,7 @@ import Testing
 struct MessageTextTests {
     @Test("a request and an output show labels, numbers, strings, Bools and collections")
     func values() async throws {
-        let report = try await #check(PostOffice.self, failing: \.nothingSorted)
+        let report = try await #check(PostOffice.self, claims: \.nothingSorted, failing: \.nothingSorted)
         let text = report.description
         let request = #"take(number: 3, note: "fragile", urgent: true)"#
         let output = #"sorted(number: 3, note: "fragile", urgent: true, seen: [1, 2], order: [2, 1])"#
@@ -23,7 +23,7 @@ struct MessageTextTests {
 
     @Test("the answer to an awaited call says which call returned and what")
     func answer() async throws {
-        let text = try await #check(SingleCheckout.self, failing: \.nothingReserved).description
+        let text = try await #check(SingleCheckout.self, claims: \.nothingReserved, failing: \.nothingReserved).description
         #expect(text.contains("queued inventory.reserve returned true → self"), "\(text)")
         #expect(text.contains("inventory.outputs waiting: [] → [reserve returned true]"), "\(text)")
         #expect(!text.contains("_return_") && !text.contains("TRUE"), "\(text)")

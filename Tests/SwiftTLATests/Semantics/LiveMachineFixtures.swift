@@ -104,6 +104,25 @@ struct Kettle {
     }
 }
 
+/// After the first signal every subsequent one leaves the complete snapshot unchanged.
+@TLAModel
+struct RepeatingSignal {
+    @Outputs enum Output: Hashable, Sendable { case pulse }
+
+    private(set) var started = false
+
+    @Action mutating func start() { started = true }
+
+    @Process private static func run() async throws {
+        while true { try await signal() }
+    }
+
+    @Step private mutating func signal() throws {
+        try #when(started)
+        outputs.pulse()
+    }
+}
+
 /// A process that never stops: it is never idle.
 @TLAModel
 struct Spinner {
@@ -480,5 +499,32 @@ struct SlowHost {
         try #when(pokes == 0)
         pokes = 1
         try waiter.arm()
+    }
+}
+
+/// The second inside action has the same target as the first. Both processes must take a turn in the fair cycle.
+@TLAModel
+struct ParallelTurns {
+    private(set) var started = false
+    private(set) var flip = false
+
+    @Action mutating func start() { started = true }
+
+    @Process private static func left() async throws {
+        while true { try await flipLeft() }
+    }
+
+    @Step private mutating func flipLeft() throws {
+        try #when(started)
+        flip = !flip
+    }
+
+    @Process private static func right() async throws {
+        while true { try await flipRight() }
+    }
+
+    @Step private mutating func flipRight() throws {
+        try #when(started)
+        flip = !flip
     }
 }

@@ -133,6 +133,8 @@ for (model, identity) in result.declarations {
     let path = folder.appendingPathComponent(name).path
     if let earlier = seen[path] { fail("two models are named \(name): \(earlier) and \(source.path)") }
     seen[path] = source.path
+    // A model whose action takes what its holder sends is written out inside its holder only.
+    if model.checkedOnlyInHolder { continue }
     let exported: ExportedModule
     do { exported = try model.exported() } catch {
         // The gate accepted what the export cannot write: a defect in this tool.

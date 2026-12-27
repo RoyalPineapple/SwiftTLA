@@ -11,18 +11,7 @@ struct TarjanSplitter {
     @Outputs enum Output: Hashable, Sendable {
         case split(into: [Set<Int>])
     }
-    let nodeCount: Int
-    let offsets: [Int]
-    let targets: [Int]
-
-    var everySet: Set<Set<Int>> { Set<Int>.all(subsetsOf: 1..<nodeCount + 1) }
-
-    init(nodeCount: Int, offsets: [Int], targets: [Int]) {
-        self.nodeCount = nodeCount
-        self.offsets = offsets
-        self.targets = targets
-    }
-
+    private(set) var graph = StateGraph(count: 0, offsets: [0], targets: [], initial: [])
     private(set) var asked = false
     private(set) var nodes: Set<Int> = []
     /// Per state, the order the walk reached it in, counted over every request; reached in this request when above
@@ -47,9 +36,15 @@ struct TarjanSplitter {
     private(set) var path: [Int] = []
     private(set) var groups: [Set<Int>] = []
 
-    /// Asks for the groups of `nodes`. One request at a time: the next waits for the answer.
-    @Action mutating func split(@In(\Self.everySet) _ nodes: Set<Int>) throws {
-        try #when(!asked)
+    /// Asks for the groups of `nodes` in `graph`; edges to states outside `nodes` are not walked. Only the holder
+    /// asks, one request at a time; a new request starts over, so it never refuses. The tables are kept while the
+    /// graph is the same.
+    @Action mutating func split(graph: StateGraph, _ nodes: Set<Int>) {
+        if graph != self.graph {
+            self.graph = graph
+            index = []
+            reached = 0
+        }
         asked = true
         self.nodes = nodes
         if index.count != nodeCount {
@@ -116,6 +111,10 @@ struct TarjanSplitter {
         return !path.isEmpty
     }
 
+    var nodeCount: Int { graph.count }
+    var offsets: [Int] { graph.offsets }
+    var targets: [Int] { graph.targets }
+
     @Step private mutating func answer() {
         asked = false
         outputs.split(into: groups)
@@ -175,8 +174,9 @@ struct TarjanSplitter {
         (0..<path.count).allSatisfy { at in at == 0 || index[path[at - 1] - 1] < index[path[at] - 1] }
     }
 
-    /// When the splitter is waiting for a request, its last answer covers the last request.
+    /// When the splitter is waiting for a request, its last answer covers the last request, each state once.
     @Invariant var answerCoversTheRequest: Bool {
-        asked || Set((1..<nodeCount + 1).filter { state in groups.contains { group in group.contains(state) } }) == nodes
+        asked || (Set((1..<nodeCount + 1).filter { state in groups.contains { group in group.contains(state) } }) == nodes
+            && groups.reduce(0) { total, group in total + group.count } == nodes.count)
     }
 }

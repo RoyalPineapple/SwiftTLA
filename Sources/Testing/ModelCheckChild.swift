@@ -26,39 +26,9 @@ public func _runCheckInChild<Machine: StateMachine>(
     recovering: Bool = false, named model: String, claims selection: [String], failing: [String], fairness: String?,
     maximumStates: Int, _ initialMachines: @escaping @Sendable () throws -> [Machine]
 ) -> Never {
-    if let refusal = composerOnlyRefusal(Machine.self, model: model) { finishChild(.failed, message: refusal) }
     do {
-        let claims = try ClaimSelection<Machine>(model: model, selection: selection, failing: failing)
-        try PropertySelectionError.check(fairness, of: model, kind: "@Fairness group", among: Machine._fairnessGroupNames)
-        // A stop is a finding only for a model with a process: a state where a process has not finished and no step is
-        // possible. A state where every process has finished steps to itself, so it is never a stop.
-        func request(_ claims: ClaimSelection<Machine>, stopping: Bool) -> CheckRequest<Machine> {
-            CheckRequest<Machine>(model, checking: claims.checked, expectingViolations: claims.failing,
-                deadlock: stopping && Machine._checksStopping ? .satisfied : nil, fairness: fairness,
-                starts: { _ in .init(states: try initialMachines(), failures: []) })
-        }
-        let whole = request(claims, stopping: true)
-        let initial = try whole.initialMachines()
-        var report: CheckReport
-        if !recovering,
-           var swapped = try SwappedCheck(initial: initial, claims: claims, maximumStates: maximumStates,
-                                          request: request) {
-            report = try swapped.report()
-                ?? linkedReport(whole, initial: initial, claims: claims, maximumStates: maximumStates, recovering: false)
-            report.swapsUnavailable = swapped.unavailable
-        } else {
-            report = try linkedReport(whole, initial: initial, claims: claims, maximumStates: maximumStates,
-                                      recovering: recovering)
-        }
-        if report.outcome == .held, let running = Machine.self as? any ActorMachine.Type {
-            report = try settling(report, running, starts: initial, maximumStates: maximumStates)
-        }
-        if let replying = Machine.self as? any ServiceMachine.Type {
-            let temporal = try initial.first.map {
-                Set(try $0.temporalProperties(checking: Set(Machine.Property.allCases)).keys.map(ClaimSelection<Machine>.name))
-            } ?? []
-            report = try serviceReplies(report, replying, starts: initial, temporal: temporal, maximumStates: maximumStates)
-        }
+        let report = try checkReport(recovering: recovering, named: model, claims: selection, failing: failing,
+                                     fairness: fairness, maximumStates: maximumStates, initialMachines)
         try writeUnbuffered(ReportOutput.text(report), to: 1)
         finishChild(.reported)
     } catch let error as ClaimSelectionError {
@@ -70,18 +40,61 @@ public func _runCheckInChild<Machine: StateMachine>(
     }
 }
 
+/// Today's checker's report of a model, with `#check`'s arguments: swaps when the compiler proved some values alike,
+/// otherwise the linked search.
+package func checkReport<Machine: StateMachine>(
+    recovering: Bool = false, named model: String, claims selection: [String], failing: [String], fairness: String?,
+    maximumStates: Int, _ initialMachines: @escaping @Sendable () throws -> [Machine]
+) throws -> CheckReport {
+    let claims = try ClaimSelection<Machine>(model: model, selection: selection, failing: failing)
+    try PropertySelectionError.check(fairness, of: model, kind: "@Fairness group", among: Machine._fairnessGroupNames)
+    // A stop is a finding only for a model with a process: a state where a process has not finished and no step is
+    // possible. A state where every process has finished steps to itself, so it is never a stop.
+    func request(_ claims: ClaimSelection<Machine>, stopping: Bool) -> CheckRequest<Machine> {
+        CheckRequest<Machine>(model, checking: claims.checked, expectingViolations: claims.failing,
+            deadlock: stopping && Machine._checksStopping ? .satisfied : nil, fairness: fairness,
+            starts: { _ in .init(states: try initialMachines(), failures: []) })
+    }
+    var whole = request(claims, stopping: true)
+    if Machine.self is any ServiceMachine.Type { whole.serviceReplies = .init() }
+    let initial = try whole.initialMachines()
+    var report: CheckReport
+    if !recovering,
+       var swapped = try SwappedCheck(initial: initial, claims: claims, maximumStates: maximumStates,
+                                      request: request) {
+        report = try swapped.report()
+            ?? linkedReport(whole, initial: initial, claims: claims, maximumStates: maximumStates, recovering: false)
+        report.swapsUnavailable = swapped.unavailable
+    } else {
+        report = try linkedReport(whole, initial: initial, claims: claims, maximumStates: maximumStates,
+                                  recovering: recovering)
+    }
+    if report.outcome == .held, let running = Machine.self as? any ActorMachine.Type {
+        report = try settling(report, running, starts: initial, maximumStates: maximumStates)
+    }
+    if let replying = Machine.self as? any ServiceMachine.Type {
+        let temporal = try initial.first.map {
+            Set(try $0.temporalProperties(checking: Set(Machine.Property.allCases)).keys.map(ClaimSelection<Machine>.name))
+        } ?? []
+        report = try serviceReplies(report, replying, starts: initial, temporal: temporal,
+                                    observed: whole.serviceReplies?.answer, maximumStates: maximumStates)
+    }
+    return report
+}
+
 /// A temporal claim of a model whose service may answer with a reply that changes nothing is not judged: the
 /// checker's weak fairness counts only a step that changes something, so it assumes the service sooner or later gives
 /// a reply that does, which `@Service @Fair` does not promise (it promises a reply, not a good one).
 private func serviceReplies<Running: ServiceMachine>(_ report: CheckReport, _: Running.Type, starts: [some StateMachine],
-                                                     temporal: Set<String>, maximumStates: Int) throws -> CheckReport {
-    let machines = starts.compactMap { $0 as? Running }
-    guard machines.count == starts.count,
-          try Running._serviceAnswerMayChangeNothing(from: machines, maximumStates: maximumStates) != false
-    else { return report }
-    var report = report
+                                                     temporal: Set<String>, observed: Bool?,
+                                                     maximumStates: Int) throws -> CheckReport {
     let affected = report.claims.filter { temporal.contains($0.key) && $0.value == .held }.keys.sorted()
     guard !affected.isEmpty else { return report }
+    let machines = starts.compactMap { $0 as? Running }
+    guard machines.count == starts.count else { return report }
+    let stutters = try observed ?? Running._serviceAnswerMayChangeNothing(from: machines, maximumStates: maximumStates)
+    guard stutters != false else { return report }
+    var report = report
     for name in affected { report.claims[name] = .undetermined }
     if report.outcome == .held { report.outcome = .undetermined(affected[0]) }
     report.claimsNotJudged = "a service's reply may change nothing, and the check would assume a reply that does: "
@@ -139,6 +152,13 @@ private func linkedReport<Machine: StateMachine>(
     var exhausted = false
     func run(_ plan: LinkedSearch, recording: LinkedCapture<Machine>? = nil, unavailable: String? = nil) throws -> CheckReport {
         let search = try request.checkReport(initial: initial, maximumStates: maximumStates, plan: plan, capture: recording)
+        if let observed = request.serviceReplies, case .exhausted = search.outcome,
+           let coverage = search.context.traversal, coverage.identity == .fullSnapshot,
+           coverage.stateComparison == .exact || coverage.fingerprintOmittedSnapshots == false,
+           coverage.exclusions.initialStateCandidates == 0, coverage.exclusions.successorStateCandidates == 0,
+           coverage.exclusions.actionCandidates == 0, coverage.exclusions.frozenCandidates == 0, !plan.reduced {
+            observed.complete()
+        }
         var report = try CheckReport(model: request.name, search: search, describedBy: first, claims: claims)
         if !plan.roles.isEmpty { report.linkedRoles = plan.roles }
         if case .exhausted = search.outcome, recording != nil { exhausted = true }
@@ -246,7 +266,6 @@ public func _runTracedCheckInChild<Machine: StateMachine>(
     named model: String, claims selection: [String], failing: [String], fairness: String?,
     maximumStates: Int, _ initialMachines: @escaping @Sendable () throws -> [Machine]
 ) -> Never {
-    if let refusal = composerOnlyRefusal(Machine.self, model: model) { finishChild(.failed, message: refusal) }
     do {
         let claims = try ClaimSelection<Machine>(model: model, selection: selection, failing: failing)
         try tracedSearch(claims: claims, maximumStates: maximumStates, initialMachines)
@@ -456,6 +475,12 @@ struct SearchTraces<Machine: StateMachine> {
     }
 
     func trace(_ path: Path, cycleStart: Int? = nil, untaken: UntakenCycleActions? = nil) throws -> CheckReport.Trace {
+        try Self.trace(path, cycleStart: cycleStart, untaken: untaken, describedBy: machine)
+    }
+
+    /// The steps of `path`, each state described by `machine`.
+    static func trace(_ path: Path, cycleStart: Int? = nil, untaken: UntakenCycleActions? = nil,
+                      describedBy machine: Machine) throws -> CheckReport.Trace {
         var previous: Machine.Snapshot?
         let steps = try path.map { entry in
             defer { previous = entry.state }
@@ -574,6 +599,35 @@ private func tracedSearch<Machine: StateMachine>(
     }
 }
 
+/// Runs the author's `@Assumption` getters of an assumption-only model, writes the `CheckReport` on standard output and
+/// ends the process. Before each getter runs it writes which one, so a trap in it is reported as a crash in that
+/// assumption. `#check` calls it inside the child.
+@_documentation(visibility: internal)
+public func _runAssumptionsInChild(
+    named model: String, assumptions names: [String], _ evaluate: @escaping @Sendable () throws -> AssumptionEvaluation
+) -> Never {
+    do {
+        try TraceEvent.setup(CheckSetup(claims: names, claimsLeftOut: [], constraints: [], fairness: nil).json()).write()
+        let evaluation = try AssumptionPrints.$willEvaluate.withValue({ TraceEvent.assumption($0).write() }) {
+            try evaluate()
+        }
+        // The assumptions run in order until one is false; the ones after it did not run.
+        let ran = evaluation.assumptionsEvaluated
+        let failed = evaluation.satisfied ? nil : ran - 1
+        let claims = Dictionary(uniqueKeysWithValues: names.enumerated().map { index, name in
+            (name, index >= ran ? CheckReport.ClaimResult.undetermined : index == failed ? .violated : .held)
+        })
+        let outcome: CheckReport.Outcome = failed.map { .violated(names[$0]) } ?? .held
+        let report = CheckReport(model: model, outcome: outcome, claims: claims, claimsLeftOut: [], constraintsApplied: [],
+                                 fairnessAssumed: [], maximumStates: 0, distinctStates: 0, transitions: 0, depth: 0,
+                                 trace: nil, witnesses: [:])
+        try writeUnbuffered(ReportOutput.text(report), to: 1)
+        finishChild(.reported)
+    } catch {
+        finishChild(.failed, message: "\(model) could not be checked: \(error)")
+    }
+}
+
 /// What the traced child knows of the check before it searches: the claims it checks and leaves out, the constraints,
 /// and the fairness once the starting states are built.
 struct CheckSetup: Codable, Equatable {
@@ -587,7 +641,7 @@ struct CheckSetup: Codable, Equatable {
 
 /// Writes the message for the parent and ends the child. The bytes go straight to the file descriptor, unbuffered, so
 /// nothing is lost when `exit` runs.
-private func finishChild(_ outcome: CheckChildExit, message: String? = nil) -> Never {
+func finishChild(_ outcome: CheckChildExit, message: String? = nil) -> Never {
     if let message { writeToStandardError(ChildOutput.begin + "\n" + message + "\n" + ChildOutput.end + "\n") }
     exit(outcome.rawValue)
 }
@@ -598,7 +652,7 @@ func writeToStandardError(_ text: String) {
 }
 
 /// Writes all of `text` to a file descriptor, unbuffered, so nothing waits in a buffer when the process ends.
-private func writeUnbuffered(_ text: String, to descriptor: CInt) {
+func writeUnbuffered(_ text: String, to descriptor: CInt) {
     var bytes = Array(text.utf8)[...]
     while !bytes.isEmpty {
         let written = bytes.withUnsafeBytes { write(descriptor, $0.baseAddress, $0.count) }

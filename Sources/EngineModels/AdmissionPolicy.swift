@@ -15,8 +15,8 @@ import SwiftTLAMacros
 ///
 /// ## Inputs and decisions
 ///
-/// The driver in `MachineValidation.swift` supplies observations about the candidate. They include identity, constraints, and claim results.
-/// This model makes the decisions through static helpers that the driver calls. `decide` applies the same helpers to a configuration for model checks.
+/// `ArrivalReview` owns the exhaustive admission protocol. The driver in `MachineValidation.swift` supplies the observations
+/// and calls this model’s identity and evaluation helpers. `decide` checks the full policy for one set of observations.
 /// `MachineSimulation.swift` also uses the helper for the order of its sampled claims and to decide whether to test the state constraint.
 ///
 /// A VIEW defines a search identity that can combine different complete snapshots into one representative state.

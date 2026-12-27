@@ -7,7 +7,7 @@ struct CounterexampleReplayProbe: StateMachine {
     enum Action: String, Hashable, Sendable { case fork, advance, escape }
     enum Property: Hashable, CaseIterable, Sendable { case unused }
     enum Failure: Error, Equatable { case outsideFrontier, unexpectedEvaluation, rowFailure }
-    enum Mode: Equatable, Sendable { case deadlock, outsideSuccessor, failingRow }
+    enum Mode: Equatable, Sendable { case deadlock, outsideSuccessor, failingRow, constrained }
 
     let snapshot: Snapshot
     let mode: Mode
@@ -25,13 +25,21 @@ struct CounterexampleReplayProbe: StateMachine {
         if snapshot == .outside { throw Failure.outsideFrontier }
         return true
     }
+    static var hasActionConstraint: Bool { true }
+    func satisfiesActionConstraint(to successor: Self, checking context: inout CheckingContext<Int>) throws -> Bool {
+        guard mode == .constrained else { return true }
+        if successor.snapshot == .side {
+            context.registers = context.level
+            return false
+        }
+        return successor.snapshot != .outside
+    }
     func initialCheckingRegisters() throws -> Int { 0 }
     func violatedInvariants(checking: Set<Property>, atLevel level: Int) throws -> [Property] { [] }
     func matchedReachabilityProperties(checking: Set<Property>) throws -> [Property] { [] }
     func fairnessConditions() throws -> [MachineFairnessCondition<Snapshot, Action>] { [] }
     func temporalProperties(checking: Set<Property>) throws -> [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> Bool>] { [:] }
-    func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property>) throws
-        -> [Property: RefinementFailure<Snapshot, Action>] { [:] }
+    func _visitRefinements(checking: Set<Property>, _ visitor: some _RefinementVisitor<Self>) throws {}
 
     func formalProjection(of snapshot: Snapshot) throws -> TLAStateProjection {
         guard let token = TLAStateProjection.Token(validating: "node") else { throw Failure.unexpectedEvaluation }
@@ -42,25 +50,27 @@ struct CounterexampleReplayProbe: StateMachine {
     func actionCandidates() throws -> [Action] { throw Failure.unexpectedEvaluation }
     func successors() throws -> [(action: Action, machine: Self)] { throw Failure.unexpectedEvaluation }
 
-    func visitSuccessors(checking context: inout CheckingContext<Int>,
-                         _ visit: (Action, Self) throws -> Bool) throws -> Bool {
+    func visitValidationOutcomes(checking context: inout CheckingContext<Int>,
+        _ visit: (Action, Self) throws -> Bool,
+        onEvaluationFailure: (Action, NativeMachineEvaluationError) throws -> Bool) throws -> Bool {
         func candidate(_ action: Action, _ target: Snapshot) throws -> Bool {
             try visit(action, .init(snapshot: target, mode: mode))
         }
         switch (snapshot, context.level) {
         case (.root, 1):
             guard try candidate(.fork, .side) else { return true }
+            if mode == .constrained && context.registers != 0 { throw Failure.unexpectedEvaluation }
             if mode == .failingRow { throw Failure.rowFailure }
             _ = try candidate(.fork, .witness)
             return true
         case (.side, 2):
             context.registers = context.level
             return false
-        case (.witness, 2) where context.registers == 2:
+        case (.witness, 2) where context.registers == (mode == .constrained ? 1 : 2):
             _ = try candidate(.advance, .final)
             return true
         case (.final, 3):
-            guard mode == .outsideSuccessor else { return false }
+            guard mode == .outsideSuccessor || mode == .constrained else { return false }
             _ = try candidate(.escape, .outside)
             return true
         default:

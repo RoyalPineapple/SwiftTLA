@@ -12,6 +12,7 @@ package struct OwnedSaidCount {
     /// A count: a number, or what an owned member says, combined.
     indirect enum Count {
         case number(Int)
+        case unbounded
         case sum([Count])
         case largest([Count])
         case times(Count, Count)
@@ -23,6 +24,7 @@ package struct OwnedSaidCount {
         var source: String {
             switch self {
             case .number(let count): String(count)
+            case .unbounded: "SwiftTLA._unboundedSaid"
             case .sum(let counts): "SwiftTLA._saidSum(" + counts.map(\.source).joined(separator: ", ") + ")"
             case .largest(let counts): "SwiftTLA._saidLargest(" + counts.map(\.source).joined(separator: ", ") + ")"
             case .times(let left, let right): "SwiftTLA._saidTimes(\(left.source), \(right.source))"
@@ -78,31 +80,52 @@ package struct OwnedSaidCount {
 
     /// The most the method `function` says, as a Swift expression.
     package func most(in function: FunctionDeclSyntax) -> String {
-        most(in: function.body?.statements, depth: 0).source
+        var path = Path()
+        return most(in: function, path: &path).source
     }
 
     /// The most a turn `_turn` of the member `handle` says through the member's `@Outputs(of:)` method, as a Swift
     /// expression.
     package func mostOfTurn(of handle: String) -> String {
-        guard let member = members[handle] else { return "0" }
-        return Count.multiplying(.turn(type: member.type), perOutput(of: handle, depth: 0)).source
+        guard let member = members[handle], let handler = member.handler else { return "0" }
+        var path = Path()
+        return Count.multiplying(.turn(type: member.type), most(in: handler, path: &path)).source
     }
 
-    /// The most the member's `@Outputs(of:)` method says for one output of the member: nothing without one.
-    private func perOutput(of handle: String, depth: Int) -> Count {
-        guard let handler = members[handle]?.handler, depth < 16 else { return .number(0) }
-        return most(in: handler.body?.statements, depth: depth + 1)
+    private struct Path {
+        var active: Set<SyntaxIdentifier> = []
+        var repeated: Set<SyntaxIdentifier> = []
+        var limits: [SyntaxIdentifier: Count] = [:]
     }
 
-    private func most(in statements: CodeBlockItemListSyntax?, depth: Int) -> Count {
+    /// First cut a loop of handlers and helpers at zero. If it can say anything, count again with an unbounded
+    /// number of repetitions at the recursive call. Keep every action's multiplier: a member that says nothing until
+    /// a later turn breaks the loop in this step. A loop with no output has zero to repeat.
+    private func most(in method: FunctionDeclSyntax, path: inout Path) -> Count {
+        guard path.active.insert(method.id).inserted else {
+            if let limit = path.limits[method.id] { return limit }
+            path.repeated.insert(method.id)
+            return .number(0)
+        }
+        var count = most(in: method.body?.statements, path: &path)
+        if path.repeated.remove(method.id) != nil {
+            path.limits[method.id] = Count.multiplying(.unbounded, count)
+            count = most(in: method.body?.statements, path: &path)
+            path.limits.removeValue(forKey: method.id)
+        }
+        path.active.remove(method.id)
+        return count
+    }
+
+    private func most(in statements: CodeBlockItemListSyntax?, path: inout Path) -> Count {
         var total = Count.number(0)
         for item in statements ?? [] {
             if item.item.is(GuardStmtSyntax.self) { continue }
             let counted: Count
             if let expression = Self.expression(of: item) {
-                counted = most(in: expression, depth: depth)
+                counted = most(in: expression, path: &path)
             } else if let variable = item.item.as(VariableDeclSyntax.self) {
-                counted = variable.bindings.compactMap(\.initializer).map { most(in: $0.value, depth: depth) }
+                counted = variable.bindings.compactMap(\.initializer).map { most(in: $0.value, path: &path) }
                     .reduce(.number(0), Count.adding)
             } else {
                 counted = .number(0)
@@ -112,7 +135,7 @@ package struct OwnedSaidCount {
         return total
     }
 
-    private func most(in expression: ExprSyntax, depth: Int) -> Count {
+    private func most(in expression: ExprSyntax, path: inout Path) -> Count {
         var expression = expression
         while true {
             if let attempt = expression.as(TryExprSyntax.self) { expression = attempt.expression; continue }
@@ -122,34 +145,33 @@ package struct OwnedSaidCount {
         }
         if let branch = expression.as(IfExprSyntax.self) {
             let otherwise: Count = switch branch.elseBody {
-            case .ifExpr(let next): most(in: ExprSyntax(next), depth: depth)
-            case .codeBlock(let block): most(in: block.statements, depth: depth)
+            case .ifExpr(let next): most(in: ExprSyntax(next), path: &path)
+            case .codeBlock(let block): most(in: block.statements, path: &path)
             case nil: .number(0)
             }
-            return Count.larger(most(in: branch.body.statements, depth: depth), otherwise)
+            return Count.larger(most(in: branch.body.statements, path: &path), otherwise)
         }
         if let choice = expression.as(SwitchExprSyntax.self) {
             return choice.cases.compactMap { $0.as(SwitchCaseSyntax.self) }
-                .map { most(in: $0.statements, depth: depth) }.reduce(.number(0), Count.larger)
+                .map { most(in: $0.statements, path: &path) }.reduce(.number(0), Count.larger)
         }
         guard let call = expression.as(FunctionCallExprSyntax.self) else { return .number(0) }
         if let access = call.calledExpression.as(MemberAccessExprSyntax.self), let base = access.base {
             let name = access.declName.baseName.text
             if let target = base.as(DeclReferenceExprSyntax.self)?.baseName.text {
                 if target == "outputs" { return .number(1) }
-                if target == "self", let helper = helpers[name], depth < 16 {
-                    return most(in: helper.body?.statements, depth: depth + 1)
+                if target == "self", let helper = helpers[name] {
+                    return most(in: helper, path: &path)
                 }
             }
             // A call of an owned member's action: `inner.ring()`, `self.inner.ring()`, `ms[id]?.ring()`.
-            if let handle = Self.member(base), let member = members[handle] {
-                return Count.multiplying(.action(type: member.type, name: name), perOutput(of: handle, depth: depth))
+            if let handle = Self.member(base), let member = members[handle], let handler = member.handler {
+                return Count.multiplying(.action(type: member.type, name: name), most(in: handler, path: &path))
             }
             return .number(0)
         }
-        if let name = call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text,
-           let helper = helpers[name], depth < 16 {
-            return most(in: helper.body?.statements, depth: depth + 1)
+        if let name = call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text, let helper = helpers[name] {
+            return most(in: helper, path: &path)
         }
         return .number(0)
     }

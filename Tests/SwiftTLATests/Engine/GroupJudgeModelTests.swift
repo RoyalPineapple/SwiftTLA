@@ -1,4 +1,5 @@
 @_spi(Checking) @testable import SwiftTLA
+@testable import SwiftTLAEngineModels
 import Testing
 
 /// One component for the verdict: nodes numbered from one, the edges inside it, and fairness conditions.
@@ -11,12 +12,11 @@ private struct ComponentProblem: CustomStringConvertible {
         "edges \(edges.map { $0.map { "\($0.target)/\($0.takes)" } }) strong \(strong) enabled \(enabled)"
     }
 
-    var configuration: FairComponentVerdict.Configuration {
+    var configuration: FairLoopSearchSelfCheck.Configuration {
         let flat = edges.joined()
         return .init(
-            nodeCount: edges.count,
             offsets: edges.reduce(into: [0]) { $0.append($0[$0.count - 1] + $1.count) },
-            targets: flat.map(\.target), conditionCount: strong.count, strong: strong,
+            targets: flat.map(\.target), strong: strong,
             takes: Array(flat.map(\.takes).joined()), enabled: Array(enabled.joined()))
     }
 
@@ -41,16 +41,28 @@ private enum Decision: Equatable {
 }
 
 private func generatedDecision(_ problem: ComponentProblem) throws -> Decision {
-    let state = try FairComponentVerdict.run(problem.configuration)
-    switch state.verdict {
-    case .fair: return .fair
-    case .unfair: return .unfair
-    case .reducible: return .reducible(state.remaining)
-    case .undecided: Issue.record("undecided: \(problem)"); return .unfair
+    let input = problem.configuration
+    let all = Set(1...problem.edges.count)
+    var judge = SwiftTLAEngineModels.GroupJudge()
+    judge.load(graph: .init(count: all.count, offsets: input.offsets, targets: input.targets, initial: []),
+               fairness: .init(strong: input.strong, takes: input.takes, enabled: input.enabled))
+    judge.judge(all)
+    let reply = try #require(judge._said.first)
+    #expect(judge._said.count == 1)
+    switch reply {
+    case .fair(let group):
+        #expect(group == all)
+        return .fair
+    case .unfair(let group):
+        #expect(group == all)
+        return .unfair
+    case .retry(let group, let part):
+        #expect(group == all)
+        return .reducible(part)
     }
 }
 
-struct FairComponentVerdictModelTests {
+struct GroupJudgeModelTests {
     @Test("the first strong condition that fails decides, and its enabled states are removed")
     func firstFailingStrongConditionDecides() throws {
         // Condition 1 is weak and fails; condition 2 is strong, enabled in node 2 and never taken.
@@ -97,40 +109,24 @@ struct FairComponentVerdictModelTests {
         }
     }
 
-    @Test("claims reject a false fair verdict, a wrong blocking weak condition, and a reduction that keeps enabled nodes")
-    func rejectsCorruptedVerdict() throws {
-        let blocked = ComponentProblem(edges: [[(1, [false, false])]], strong: [true, false],
-                                       enabled: [[false, true]]).configuration
-        var machine = try FairComponentVerdict.Machine.makeMachine(configuration: blocked)
-        _ = try machine.runToCompletion(maximumSteps: blocked.stepBound)
-        #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
-        #expect(machine.state.verdict == .unfair)
+    @Test("The first failing strong promise determines the reduction even if another promise would remove different states")
+    func preservesConditionOrder() throws {
+        let problem = ComponentProblem(edges: [[(2, [false, false])], [(1, [false, false])]],
+            strong: [true, true], enabled: [[true, false], [false, true]])
+        #expect(try generatedDecision(problem) == .reducible([2]))
+    }
 
-        var falseFair = machine.state
-        falseFair.verdict = .fair
-        let wrongFairness = try FairComponentVerdict.Machine._machineForRefinement(
-            falseFair, carrying: machine.snapshot._swiftTLACarried, configuration: blocked)
-        #expect(try wrongFairness.violatedInvariants(checking: [.fairHasEveryConditionWitness], atLevel: 1)
-            == [.fairHasEveryConditionWitness])
-
-        var wrongCondition = machine.state
-        wrongCondition.condition = 1
-        let invalidBlocker = try FairComponentVerdict.Machine._machineForRefinement(
-            wrongCondition, carrying: machine.snapshot._swiftTLACarried, configuration: blocked)
-        #expect(try invalidBlocker.violatedInvariants(checking: [.unfairHasBlockingWeakCondition], atLevel: 1)
-            == [.unfairHasBlockingWeakCondition])
-
-        let reducible = ComponentProblem(edges: [[(2, [false])], [(1, [false])]], strong: [true],
-                                         enabled: [[true], [false]]).configuration
-        var reduced = try FairComponentVerdict.Machine.makeMachine(configuration: reducible)
-        _ = try reduced.runToCompletion(maximumSteps: reducible.stepBound)
-        #expect(try reduced.violatedInvariants(atLevel: 1).isEmpty)
-        var notReduced = reduced.state
-        notReduced.remaining = [1]
-        let invalidReduction = try FairComponentVerdict.Machine._machineForRefinement(
-            notReduced, carrying: reduced.snapshot._swiftTLACarried, configuration: reducible)
-        #expect(try invalidReduction.violatedInvariants(checking: [.reductionShrinksTheComponent], atLevel: 1)
-            == [.reductionShrinksTheComponent])
+    @Test("Fairness rejects a missing weak move and a retry that keeps the whole group")
+    func rejectsCorruptedVerdict() {
+        typealias Search = SwiftTLAEngineModels.FairLoopSearch
+        let graph = SwiftTLAEngineModels.StateGraph(count: 1, offsets: [0, 1], targets: [1], initial: [])
+        let promises = SwiftTLAEngineModels.Fairness(strong: [true, false], takes: [false, false], enabled: [false, true])
+        let forged = Search(_swiftTLALoading: .init(graph: graph, fairness: promises, fair: [[1]]))
+        #expect(!forged.fairGroupsAreFair)
+        #expect(forged.keeps(1, in: [1]))
+        #expect(!forged.keeps(2, in: [1]))
+        let wrongPart = Search(_swiftTLALoading: .init(retry: [3], rejected: [[1, 2]]))
+        #expect(!wrongPart.retriesShrink)
     }
 
     @Test("the model keeps its invariants and always ends on small components")
@@ -138,14 +134,14 @@ struct FairComponentVerdictModelTests {
         var generator = SeededGenerator(state: 0xC0_3D1C8)
         for _ in 0..<60 {
             let problem = ComponentProblem.random(using: &generator)
-            let report = try CheckRequest<FairComponentVerdict.Machine>(
+            let report = try CheckRequest<FairLoopSearchSelfCheck.Machine>(
                 "verdict", configuration: problem.configuration,
-                checking: Set(FairComponentVerdict.Machine.Property.allCases)).checkReport(maximumStates: 10_000)
+                checking: Set(FairLoopSearchSelfCheck.Machine.Property.allCases), deadlock: nil).checkReport(maximumStates: 10_000)
             guard case .exhausted(let reached) = report.outcome else {
                 Issue.record("\(problem): \(report.description)")
                 continue
             }
-            #expect(reached.temporalResults[.terminates]?.status == .satisfied, "\(problem)")
+            #expect(reached.temporalResults[.receivesAnswer]?.status == .satisfied, "\(problem)")
         }
     }
 }

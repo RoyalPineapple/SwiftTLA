@@ -34,7 +34,7 @@ struct LinkedShapeRunTests {
     @discardableResult
     private func observedRunsArePaths(_ name: String, shape: ShapeSystem, runs: Int) async throws -> Set<LinkedState> {
         let names = shape.names
-        let graph = shape.composition.explore()
+        let graph = try shape.composition.explore()
         var visited: Set<LinkedState> = []
         for _ in 0..<runs {
             let log = StepLog()
@@ -57,7 +57,7 @@ struct LinkedShapeRunTests {
     @Test(arguments: [1, 2, 3])
     func answersToTwoCallersShareTheServicesOutbox(capacity: Int) async throws {
         let shape = LinkedShapes.twoCallers(capacity: capacity)
-        let graph = shape.composition.explore()
+        let graph = try shape.composition.explore()
         #expect(graph.unaccepted.isEmpty && graph.stuck.isEmpty)
         let both = graph.states.contains { state in Set(state.queues[1].map(\.receiver)).count == 2 }
         #expect(both == (capacity > 1), "the service's outbox holds answers for both callers only with room for two")
@@ -75,7 +75,7 @@ struct LinkedShapeRunTests {
 
     private func runsEndWhereTheComposerHasNoStep(_ name: String, shape: ShapeSystem, runs: Int) async throws {
         let names = shape.names
-        let graph = shape.composition.explore()
+        let graph = try shape.composition.explore()
         let stepping = Set(graph.edges.map(\.from))
         var ends: Set<Int> = []
         for _ in 0..<runs {

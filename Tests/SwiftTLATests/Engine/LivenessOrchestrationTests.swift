@@ -3,44 +3,6 @@
 import Testing
 
 struct LivenessOrchestrationTests {
-    @Test("The pruning controller visits reduced components before the remaining siblings")
-    func visitsReducedComponentsDepthFirst() throws {
-        typealias Pruning = SwiftTLA.ComponentPruning
-        var machine = try Pruning.Machine.makeMachine(configuration: .init(nodeCount: 3))
-        try machine.step(.partitioned(count: 2))
-        try machine.step(.advance)
-        #expect(machine.state.position == [0])
-        try machine.step(.classify(size: 2, verdict: .reducible, remaining: 1))
-        #expect(machine.state.phase == .partition)
-        #expect(machine.state.requested == 1)
-        #expect(!machine.state.accepted)
-        try machine.step(.partitioned(count: 1))
-        try machine.step(.advance)
-        #expect(machine.state.position == [1, 0])
-        try machine.step(.classify(size: 1, verdict: .fair, remaining: 0))
-        #expect(machine.state.accepted)
-        try machine.step(.advance)
-        try machine.step(.advance)
-        #expect(machine.state.position == [1])
-        try machine.step(.classify(size: 1, verdict: .unfair, remaining: 0))
-        try machine.step(.advance)
-        try machine.step(.advance)
-        #expect(machine.state.phase == .done)
-        #expect(machine.state.fairCount == 1)
-        #expect(machine.state.rejectedCount == 2)
-        #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
-    }
-
-    @Test("Every small abstract partition and strict reduction terminates within its node budget")
-    func checksPruningClaims() throws {
-        typealias Pruning = SwiftTLA.ComponentPruning
-        let config = Pruning.Configuration(nodeCount: 3)
-        let report = try CheckRequest<Pruning.Machine>("pruning", configuration: config,
-            checking: Set(Pruning.Machine.Property.allCases)).checkReport(maximumStates: 20_000)
-        guard case .exhausted(let reached) = report.outcome else { Issue.record("\(report)"); return }
-        #expect(reached.temporalResults[.terminates]?.status == .satisfied)
-    }
-
     @Test("The lasso control skips a root only when no prefix reaches it or its shortest prefix is longer than the best")
     func skipsOnlyRootsThatCannotWin() throws {
         typealias Control = SwiftTLA.LassoCandidateControl
@@ -124,13 +86,15 @@ struct LivenessOrchestrationTests {
         }
     }
 
-    @Test("TLC agrees on the SCC and lasso orchestration graphs", .enabled(if: pinnedTLCIsInstalled))
+    @Test("TLC agrees on recursive reduction and lasso orchestration", .enabled(if: pinnedTLCIsInstalled))
     func checksSearchControlsWithTLC() throws {
-        typealias Pruning = SwiftTLAEngineModels.ComponentPruning
+        typealias Search = SwiftTLAEngineModels.FairLoopSearchSelfCheck
         typealias Control = SwiftTLAEngineModels.LassoCandidateControl
-        let pruning = CheckRequest<Pruning.Machine>("componentPruning", configuration: .init(nodeCount: 2),
-            checking: Set(Pruning.Machine.Property.allCases), deadlock: nil)
-        try compareEngineWithTLC(pruning, declaration: "ComponentPruning", id: "component-pruning")
+        let search = CheckRequest<Search.Machine>("loopRetry", configuration: .init(
+            offsets: [0, 1, 2, 2], targets: [2, 1], strong: [true], takes: [false, false],
+            enabled: [false, true, false]), checking: Set(Search.Machine.Property.allCases), deadlock: nil)
+        try compareEngineWithTLC(search, declaration: "SelfChecks/FairLoopSearchSelfCheck", id: "loop-retry",
+            importing: ["EngineGraphs", "TarjanSplitter", "GroupJudge", "FairLoopSearch"])
         let candidates = CheckRequest<Control.Machine>("lassoCandidates", configuration: .init(componentSizes: [1], stateCount: 2,
             initialCount: 1, requiresPrefix: true, requiredPrefixCount: 1),
             checking: Set(Control.Machine.Property.allCases), deadlock: nil)

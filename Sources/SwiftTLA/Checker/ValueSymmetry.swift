@@ -193,7 +193,11 @@ package struct ValueSymmetryGroup: Sendable, Equatable {
     /// between swaps whose hashes tie. Swaps that agree on the cases the state holds give the same image, so each is
     /// tried once.
     package func canonical(_ projection: TLAStateProjection) -> [TLAValue] {
-        let values = projection.entries.map(\.value)
+        canonical(projection.entries.map(\.value))
+    }
+
+    /// The same ordering for the composer, whose formal state is one record.
+    func canonical(_ values: [TLAValue]) -> [TLAValue] {
         var held: Set<TLAValue> = []
         for value in values { Self.collect(value, of: moved, into: &held) }
         guard !held.isEmpty else { return values }

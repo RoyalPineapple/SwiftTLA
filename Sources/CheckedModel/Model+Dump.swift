@@ -26,6 +26,7 @@ extension Model {
             let parameters = action.parameters.enumerated().map { index, parameter in
                 switch parameter.domain {
                 case .wholeType: "\(parameter.name.swift): \(parameter.type)"
+                case .sentByHolder: "\(parameter.name.swift): \(parameter.type) sent by holder"
                 case .members(let members):
                     "\(parameter.name.swift): \(parameter.type) in \(text(members, action.parameters.prefix(index).map(\.name)))"
                 }

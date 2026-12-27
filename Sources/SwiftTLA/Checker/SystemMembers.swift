@@ -56,7 +56,7 @@ public protocol SystemMemberMachine: StateMachine {
     func _systemSteps(for action: Action) throws -> [(member: Self, requests: [TransitionEffectObservation])]
     /// The member's steps for its inside step `number`: each with its action, the member after it and its requests.
     @_documentation(visibility: internal)
-    func _systemInsideSteps(_ number: Int) throws
+    func _systemInsideSteps(_ number: Int, failed: (Action, NativeMachineEvaluationError) throws -> Void) throws
         -> [(action: Action, member: Self, requests: [TransitionEffectObservation])]
     /// Takes the inside step `number` in place, when the step is a turn of the process that the compiler lets run in
     /// place: it makes no request, and it refuses or throws only before it writes. True when the turn ran, false when it
@@ -96,6 +96,9 @@ public protocol SystemMemberMachine: StateMachine {
     /// The author's struct at this state, for the claims of a system.
     @_documentation(visibility: internal)
     func _systemModel() throws -> SystemModel
+    /// The author's struct for a step. Loading a member here must not evaluate the member's other turns.
+    @_documentation(visibility: internal)
+    func _systemModelForStep() throws -> SystemModel
     /// The machine at the state that `model` holds, without requests. What the struct does not hold, such as the
     /// queues of a wired model, stays as it is here. A step of an own action of a model holding this one stores the
     /// member back this way.
@@ -135,6 +138,8 @@ public protocol SystemMemberMachine: StateMachine {
 /// A model of `@Action` steps: no inside step, each step through its own generated step, one part in a report.
 extension SystemMemberMachine {
     public static var _systemInsideStepCount: Int { 0 }
+
+    public func _systemModelForStep() throws -> SystemModel { try _systemModel() }
 
     /// The action `action` as a wire's delivery names it. A model whose actions a holding model cannot name has none.
     @_documentation(visibility: internal)
@@ -181,7 +186,14 @@ extension SystemMemberMachine {
         return steps
     }
 
-    public func _systemInsideSteps(_: Int) throws
+    /// A live send stops at the first failed argument. A check can record it and try the next one.
+    @_documentation(visibility: internal)
+    public func _systemInsideSteps(_ number: Int) throws
+        -> [(action: Action, member: Self, requests: [TransitionEffectObservation])] {
+        try _systemInsideSteps(number) { _, reason in throw reason }
+    }
+
+    public func _systemInsideSteps(_: Int, failed _: (Action, NativeMachineEvaluationError) throws -> Void) throws
         -> [(action: Action, member: Self, requests: [TransitionEffectObservation])] { [] }
 
     public mutating func _systemTakeInPlace(_: Int) throws -> Bool? { nil }
@@ -203,12 +215,17 @@ extension SystemMemberMachine {
     /// The steps of one turn of the model's process: each of the machine's candidates that `isTurn` selects, taken
     /// where the process stands at that turn. A model with a process declares its inside steps with it.
     @_documentation(visibility: internal)
-    public func _systemTurnSteps(_ isTurn: (Action) -> Bool) throws
+    public func _systemTurnSteps(failed: (Action, NativeMachineEvaluationError) throws -> Void = { _, reason in throw reason },
+                                 _ isTurn: (Action) -> Bool) throws
         -> [(action: Action, member: Self, requests: [TransitionEffectObservation])] {
         var steps: [(action: Action, member: Self, requests: [TransitionEffectObservation])] = []
         for candidate in try actionCandidates() where isTurn(candidate) {
-            for step in try _systemSteps(for: candidate) {
-                steps.append((action: candidate, member: step.member, requests: step.requests))
+            do {
+                for step in try _systemSteps(for: candidate) {
+                    steps.append((action: candidate, member: step.member, requests: step.requests))
+                }
+            } catch let reason as NativeMachineEvaluationError where reason.isModelEvaluationFailure {
+                try failed(candidate, reason)
             }
         }
         return steps
@@ -216,9 +233,15 @@ extension SystemMemberMachine {
 
     /// The steps of one turn that takes no parameters: the turn is its own one candidate.
     @_documentation(visibility: internal)
-    public func _systemTurnSteps(of turn: Action) throws
+    public func _systemTurnSteps(of turn: Action,
+                                 failed: (Action, NativeMachineEvaluationError) throws -> Void = { _, reason in throw reason }) throws
         -> [(action: Action, member: Self, requests: [TransitionEffectObservation])] {
-        try _systemSteps(for: turn).map { (action: turn, member: $0.member, requests: $0.requests) }
+        do {
+            return try _systemSteps(for: turn).map { (action: turn, member: $0.member, requests: $0.requests) }
+        } catch let reason as NativeMachineEvaluationError where reason.isModelEvaluationFailure {
+            try failed(turn, reason)
+            return []
+        }
     }
 
     public func _systemDescription(at path: String) throws -> [String] {
@@ -271,8 +294,8 @@ public protocol SystemSpecification: Sendable {
     /// Source information used only when explaining a counterexample.
     static var _bindings: [SystemLinkReference] { get }
     static var _requirements: [String] { get }
-    /// The process steps, here and in members at any depth, that call or read an owned member (`_StepsCallingMembers`).
-    static var _stepsCallingMembers: [String] { get }
+    /// The action and the existing in-place body for each turn of a process that uses a member.
+    static var _wholeTurns: [(Action, @Sendable (inout Model) throws -> Bool?)] { get }
     static var _links: [SystemLink] { get }
     static var _outputSites: [SystemOutputSite<Self>] { get }
     static func _insideAction(_ action: Action) -> (Int, any Hashable & Sendable)?
@@ -331,6 +354,22 @@ extension SystemSpecification {
     public static func _mostSends(_: Action) -> [String: Int]? { nil }
     /// An own part without an `@Outputs` enum says nothing.
     public static func _said(_ model: inout Model) -> (requester: Int, said: [TransitionEffectObservation]) { (0, []) }
+    public static var _wholeTurns: [(Action, @Sendable (inout Model) throws -> Bool?)] { [] }
+
+    static func takeWholeTurn(_ index: Int, on model: inout Model) throws {
+        let take = _wholeTurns[index].1
+        var result: Bool?
+        if _AuthoredAssertions.live {
+            result = try take(&model)
+        } else {
+            // The own box has an empty body for a step that uses a member, so it has no assertion sites.
+            // Report the first failing assertion at its authored line, including during handler replay.
+            try _checkingAssertions(_AuthoredAssertions(sites: [])) { result = try take(&model) }
+        }
+        guard let moved = result else { throw SystemMachineError.memberMismatch }
+        if !moved { throw Refused(reason: "The process cannot take this turn") }
+    }
+
     public static func _authoredTurn(_: Int, on _: inout Model) -> Bool? { nil }
     public static func _ownedTurns(of _: Model) -> [_OwnedTurn]? { nil }
     public static var _fixedOwnedTurns: [_OwnedTurn]? { nil }
@@ -355,13 +394,35 @@ extension SystemSpecification {
         return nil
     }
 
-    /// The outside inputs of the system at `states`: each step of each passed-through action, at each of the
-    /// member's arguments, with the box it steps.
-    static func inputs(at states: [SystemMemberState], configuration: SystemConfiguration) throws -> [(action: Action, step: SystemBoxStep)] {
-        var result: [(action: Action, step: SystemBoxStep)] = []
+    /// The public order is passthrough order, then argument order within each passthrough.
+    static func mapInputs<Value>(at states: [SystemMemberState],
+                                 _ value: (SystemPassthrough<Self>.Input, Action) -> Value) throws -> [Value] {
+        var result: [Value] = []
         for passthrough in passthroughs {
             guard let input = passthrough.input else { continue }
-            result += try input.steps(states, configuration)
+            for action in try input.candidates(states[passthrough.member]) { result.append(value(input, action)) }
+        }
+        return result
+    }
+
+    static func inputTurns(at states: [SystemMemberState]) throws -> [SystemPassthrough<Self>.Turn] {
+        try mapInputs(at: states) { .init(action: $1, send: $0.sent) }
+    }
+
+    /// The outside inputs of the system at `states`: each step of each passed-through action, at each of the
+    /// member's arguments, with the box it steps.
+    static func inputs(at states: [SystemMemberState], configuration: SystemConfiguration,
+                       turns: [SystemPassthrough<Self>.Turn]? = nil,
+                       failed: (Action, NativeMachineEvaluationError) throws -> Void = { _, reason in throw reason }) throws
+        -> [(action: Action, step: SystemBoxStep)] {
+        var result: [(action: Action, step: SystemBoxStep)] = []
+        for turn in try turns ?? inputTurns(at: states) {
+            do {
+                guard let steps = try turn.send(states, configuration, turn.action) else { throw SystemMachineError.memberMismatch }
+                for step in steps { result.append((action: turn.action, step: step)) }
+            } catch let reason as NativeMachineEvaluationError where reason.isModelEvaluationFailure {
+                try failed(turn.action, reason)
+            }
         }
         return result
     }
@@ -758,10 +819,15 @@ public struct SystemModels: Sendable {
         }
     }
 
+    private func load<Machine: SystemMemberMachine>(_ machine: Machine) throws -> Machine.SystemModel {
+        if observed == nil { return try machine._systemModelForStep() }
+        return try machine._systemModel()
+    }
+
     /// The author's struct of the box at `index`, whose machine is `Machine`.
     public func model<Machine: SystemMemberMachine>(_ index: Int, as _: Machine.Type) throws -> Machine.SystemModel {
         guard members.indices.contains(index) else { throw SystemMachineError.memberMismatch }
-        return try members[index].machine(as: Machine.self)._systemModel()
+        return try load(members[index].machine(as: Machine.self))
     }
 
     /// The configured owner loads its own state and its members together, without rerunning its initializer.
@@ -794,7 +860,7 @@ extension SystemModels {
         guard members.indices.contains(index) else { throw SystemMachineError.memberMismatch }
         var models: [MemberID<Machine.SystemModel>: Machine.SystemModel] = [:]
         for copy in try members[index].copies(as: Machine.self) {
-            models[MemberID(number: copy.number)] = try copy.machine._systemModel()
+            models[MemberID(number: copy.number)] = try load(copy.machine)
         }
         return models
     }
@@ -946,7 +1012,7 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
     /// The ids of the member's claims made once for each id, as a report shows them.
     let temporalIds: @Sendable (SystemMemberState, Set<Spec.Property>) throws -> [Spec.Property: [String]]
     let fairness: @Sendable (SystemMemberState, Int) throws -> [MachineFairnessCondition<SystemSnapshot, Spec.Action>]
-    let projection: @Sendable (SystemMemberState) throws -> [TLAStateProjection.Entry]
+    let projection: @Sendable (SystemMemberState, SystemProjection) throws -> [TLAStateProjection.Entry]
     /// What the compiler proved about swapping the member's values, with its claims as the system names them.
     let valueSymmetry: @Sendable (SystemMemberState) throws -> ValueSymmetryModelFacts<Spec.Property>
     /// The member's parts of a report, under `prefix` (the path of the system from the top model, with its dot).
@@ -956,7 +1022,16 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
     /// The number of the member's inside steps: the steps it takes with no outside input.
     let insideStepCount: Int
     /// The member's steps for its inside step `number`, each with the system's action for it.
-    let inside: @Sendable (SystemMemberState, Int) throws -> [(action: Spec.Action, step: SystemMemberStep)]
+    private let takeInside: @Sendable (
+        SystemMemberState, Int, (Spec.Action, NativeMachineEvaluationError) throws -> Void
+    ) throws -> [(action: Spec.Action, step: SystemMemberStep)]
+
+    func inside(_ state: SystemMemberState, _ number: Int,
+                failed: (Spec.Action, NativeMachineEvaluationError) throws -> Void = { _, reason in throw reason }) throws
+        -> [(action: Spec.Action, step: SystemMemberStep)] {
+        try takeInside(state, number, failed)
+    }
+
     /// Takes the member's inside step `number` in place (`SystemMemberMachine._systemTakeInPlace`). Nil for a member
     /// whose step does not run in place, such as a dictionary of copies.
     let takeInPlace: @Sendable (inout SystemMemberState, Int) throws -> Bool?
@@ -1121,8 +1196,16 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         }
         // A swap would have to move whole copies with their ids: not proved, so nothing is swapped.
         valueSymmetry = { _ in .unknown }
-        projection = { state in
+        projection = { state, layout in
             let copies = try state.copies(as: Machine.self)
+            if layout == .exported {
+                var values: [TLAValue: TLAValue] = [:]
+                for copy in copies {
+                    let key = MemberID<Machine.SystemModel>(number: copy.number).tlaValue
+                    values[key] = try copy.machine.exportedRecord()
+                }
+                return [try layout.entry(role, value: .function(values))]
+            }
             let template = try copies.first?.machine ?? starts().first
             let fieldOrder = try template.map { try $0.formalProjection(of: $0.snapshot).entries.map(\.token.description) } ?? []
             var fields: [String: [TLAValue: TLAValue]] = [:]
@@ -1154,13 +1237,16 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
             }
         }
         takeInPlace = { _, _ in nil }
-        inside = { state, number in
+        takeInside = { state, number, failed in
             let count = Machine._systemInsideStepCount
             guard count > 0, number > 0 else { return [] }
             let index = (number - 1) / count
             guard state.copies.indices.contains(index), let machine = state.copies[index].machine as? Machine else { return [] }
             let id = MemberID<Machine.SystemModel>(number: state.copies[index].number)
-            return try machine._systemInsideSteps((number - 1) % count + 1).map { step in
+            let moves = try machine._systemInsideSteps((number - 1) % count + 1) { turn, reason in
+                try failed(action(id, turn), reason)
+            }
+            return moves.map { step in
                 (action: action(id, step.action), step: state.replacing(index, with: step.member, requests: step.requests))
             }
         }
@@ -1336,8 +1422,12 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         valueSymmetry = { state in
             try state.machine(as: Machine.self)._valueSymmetryFacts().mapProperties(property)
         }
-        projection = { state in
+        projection = { state, layout in
             let machine = try state.machine(as: Machine.self)
+            if layout == .exported {
+                if role == "self" { return try machine.exportedProjection(of: machine.snapshot).entries }
+                return [try layout.entry(role, value: machine.exportedRecord())]
+            }
             return try machine.formalProjection(of: machine.snapshot).entries.map { entry in
                 let name = SystemFormalNames.variableName(role: role, field: entry.token.description)
                 guard let token = TLAStateProjection.Token(validating: name) else {
@@ -1356,8 +1446,12 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         takeInPlace = { state, number in
             try state.withMachine(as: Machine.self) { try $0._systemTakeInPlace(number) }
         }
-        inside = { state, number in
-            try state.machine(as: Machine.self)._systemInsideSteps(number).map { step in
+        takeInside = { state, number, failed in
+            let machine = try state.machine(as: Machine.self)
+            let moves = try machine._systemInsideSteps(number) { turn, reason in
+                try failed(action(turn), reason)
+            }
+            return moves.map { step in
                 (action: action(step.action),
                  step: SystemMemberStep(member: SystemMemberState(step.member), requests: step.requests))
             }
@@ -1515,10 +1609,13 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
 /// One `Passthrough` line of a system: an action of a member that is an outside input of the system, or an effect of
 /// a member that leaves the system. Neither waits in a queue.
 public struct SystemPassthrough<Spec: SystemSpecification>: Sendable {
-    /// A passed-through action: the system's actions for it at a state of the boxes, each with its step, and the
-    /// member's action in one of them.
+    /// Reuse the declaring line's send operation for every argument, including when two lines lift the same action.
+    struct Turn: Sendable {
+        let action: Spec.Action
+        let send: @Sendable ([SystemMemberState], SystemConfiguration, Spec.Action) throws -> [SystemBoxStep]?
+    }
+
     struct Input: Sendable {
-        let steps: @Sendable ([SystemMemberState], SystemConfiguration) throws -> [(action: Spec.Action, step: SystemBoxStep)]
         /// The steps of one system action, when it is this passthrough's: what an app sends, also with an argument no
         /// check's domain lists, such as a `MemberID` the app made. Nil for another action.
         let sent: @Sendable ([SystemMemberState], SystemConfiguration, Spec.Action) throws -> [SystemBoxStep]?
@@ -1554,9 +1651,7 @@ public struct SystemPassthrough<Spec: SystemSpecification>: Sendable {
         effect = nil
         let own = entry.action, system = action(own)
         let selected: @Sendable (Spec.Action) -> Machine.Action? = { memberAction($0) == own ? own : nil }
-        input = Input(steps: { states, configuration in
-            try boxSteps(Spec.self, states, configuration, box: member, Machine.self, for: own).map { (action: system, step: $0) }
-        }, sent: { states, configuration, action in
+        input = Input(sent: { states, configuration, action in
             guard selected(action) != nil else { return nil }
             return try boxSteps(Spec.self, states, configuration, box: member, Machine.self, for: own)
         }, candidates: { _ in [system] }, memberAction: selected, arguments: Self.arguments(Machine.self, selected),
@@ -1580,11 +1675,7 @@ public struct SystemPassthrough<Spec: SystemSpecification>: Sendable {
             try machine.actionCandidates().filter(matches)
         }
         let selected: @Sendable (Spec.Action) -> Machine.Action? = { memberAction($0).flatMap { matches($0) ? $0 : nil } }
-        input = Input(steps: { states, configuration in
-            try candidates(states[member].machine(as: Machine.self)).flatMap { own in
-                try boxSteps(Spec.self, states, configuration, box: member, Machine.self, for: own).map { (action: action(own), step: $0) }
-            }
-        }, sent: { states, configuration, sent in
+        input = Input(sent: { states, configuration, sent in
             guard let own = selected(sent) else { return nil }
             return try boxSteps(Spec.self, states, configuration, box: member, Machine.self, for: own)
         }, candidates: { state in
@@ -1626,8 +1717,7 @@ public struct SystemClaim<Spec: SystemSpecification>: Sendable {
         case temporal(@Sendable (Spec.Model) throws -> TemporalProperty)
         /// One formula for each id. The model gives the ids, as a report shows them, and they never change.
         case temporalPerId(@Sendable (Spec.Model) throws -> [(id: String, formula: @Sendable (Spec.Model) throws -> TemporalProperty)])
-        case refinement(swiftName: String, @Sendable (SystemMachine<Spec>, inout ReachabilityGraph<SystemMachine<Spec>>) throws
-            -> RefinementFailure<SystemSnapshot, Spec.Action>?)
+        case refinement(swiftName: String, @Sendable (SystemMachine<Spec>, any _RefinementVisitor<SystemMachine<Spec>>) throws -> Void)
     }
 
     let property: Spec.Property

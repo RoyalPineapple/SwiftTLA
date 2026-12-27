@@ -39,7 +39,7 @@ struct CheckingContextProbe: GeneratedModelMachine {
     static var reachabilityProperties: [Property] { Machine.reachabilityProperties }
     static var refinementProperties: [Property] { Machine.refinementProperties }
     func matchedReachabilityProperties(checking: Set<Property>) throws -> [Property] { try machine.matchedReachabilityProperties(checking: checking) }
-    func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property>) throws -> [Property: RefinementFailure<Snapshot, Action>] { [:] }
+    func _visitRefinements(checking: Set<Property>, _ visitor: some _RefinementVisitor<Self>) throws {}
     func initialCheckingRegisters() throws -> CheckingRegisters { CheckingRegisters() }
     func successors() throws -> [(action: Action, machine: Self)] { throw Failure.bypassedContext }
     func actionCandidates() throws -> [Action] { try machine.actionCandidates() }

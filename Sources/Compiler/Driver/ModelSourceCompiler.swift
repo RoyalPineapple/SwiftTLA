@@ -305,6 +305,11 @@ package enum ModelSourceCompiler {
             surface.actionLocations[action.swiftName] = locate?(function, function)
         }
         surface.authoredStruct = authored.generatedMachineFacts
+        for action in authored.actions {
+            guard let input = action.input, let sent = read.parsed.declarationLocations.sentByHolder[action.swiftName] else { continue }
+            surface.authoredStruct?.actions[input.name.unescapedSwift]?.sentByHolder = Set(sent)
+            surface.authoredStruct?.sentByHolder += sent.map { "`\(action.swiftName)`'s `\(action.parameters[$0].name)`" }
+        }
         // Which of the author's steps run in place on the struct, as the gate read them.
         let (inPlaceSteps, pickingSteps, stillSteps) = (checked.inPlaceSteps, checked.pickingSteps, checked.stillSteps)
         surface.authoredStruct?.inPlaceSteps = inPlaceSteps.intersection(authored.actions.map(\.function.name.sourceIdentifierName))

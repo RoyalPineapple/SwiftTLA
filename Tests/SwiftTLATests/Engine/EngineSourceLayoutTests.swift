@@ -7,6 +7,27 @@ import Testing
 /// What swifttla-generate accepts beside the engine models.
 @Suite("swifttla-generate expands a file of shared types and libraries")
 struct EngineSourceLayoutTests {
+    @Test("An engine generation uses the new fields of an existing shared type")
+    func changedSharedType() throws {
+        let shared = Parser.parse(source: """
+            @TLAShared
+            struct Trace: Hashable, Sendable {
+                let count: Int
+            }
+            """)
+        let model = Parser.parse(source: """
+            @TLAModel
+            struct Changed {
+                private(set) var value: Trace = Trace(count: 0)
+                @Action mutating func clear() { value = Trace(count: 0) }
+            }
+            """)
+        let context = BasicMacroExpansionContext()
+        let generated = try MacroExpansionHost.expandEngineSource(model, target: [shared, model], in: context)
+        #expect(context.diagnostics.isEmpty, "\(context.diagnostics.map(\.message))")
+        #expect(generated.contains("Trace(count: 0)"))
+    }
+
     private static func expand(_ source: String) throws -> String {
         let context = BasicMacroExpansionContext()
         let expanded = try MacroExpansionHost.expandEngineSource(Parser.parse(source: source), in: context)

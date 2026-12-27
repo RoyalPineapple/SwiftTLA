@@ -28,17 +28,28 @@ package struct PositionProjection: Sendable, Equatable {
         if model.processes.isEmpty { return nil }
         let failure = EvidenceFormatError.invalidField(record: model.name.swift, field: "ambiguous process position")
         guard let start = try nativeStart?() else { throw failure }
-        let several = model.processes.count > 1
-        let exported = try model.processes.map { process -> String in
-            guard process.path.isEmpty,
-                  let name = names.variables.first(where: { $0.value == model.fields[process.position.index].name.swift })?.key
+        // A held process keeps its position inside the member's exported record. Both graphs already
+        // carry the full path, including any copy IDs, so compare those fields unchanged. Only counters
+        // of the holder itself need a top-level rename or an omitted-position check.
+        let roots = model.processes.filter { $0.path.isEmpty }
+        for process in model.processes where !process.path.isEmpty {
+            let field = model.fields[process.position.index]
+            guard let label = names.variables.first(where: { $0.value == field.name.swift })?.key,
+                  let token = TLAStateProjection.Token(validating: label.text),
+                  let value = start.value(for: token),
+                  Self.hasPosition(process, in: value, type: field.type, at: process.path[...]) else { throw failure }
+        }
+        if roots.isEmpty { return nil }
+        let several = roots.count > 1
+        let exported = try roots.map { process -> String in
+            guard let name = names.variables.first(where: { $0.value == model.fields[process.position.index].name.swift })?.key
             else { throw failure }
             return name.text
         }
         let fields = Set(start.entries.map { $0.token.description })
         var rest = Set(names.variables.keys.map(\.text)).subtracting(exported)
         var saved: [[String: ProcessSlot]] = []
-        for process in model.processes {
+        for process in roots {
             var slots: [String: ProcessSlot] = [:]
             for local in process.plan?.locals ?? [] {
                 let swift = model.fields[local.field.index].name.swift
@@ -54,8 +65,8 @@ package struct PositionProjection: Sendable, Equatable {
             // Each counter is named like its position field. No other control field, such as a procedure stack, is read.
             guard controls.isSubset(of: exported) else { throw failure }
         }
-        processes = try model.processes.indices.map { index in
-            let process = model.processes[index]
+        processes = try roots.indices.map { index in
+            let process = roots[index]
             let procedure = several ? nil : try ProcedureProjection(process: process, controls: controls, start: start)
             let counters = several ? controls.intersection([exported[index]])
                 : controls.subtracting(procedure.map { Set($0.idle.keys) } ?? [])
@@ -63,6 +74,29 @@ package struct PositionProjection: Sendable, Equatable {
             return try Process(process, exported: exported[index], native: counters.first, procedure: procedure,
                 slots: saved[index], names: names, start: start, failure: failure)
         }
+    }
+
+    /// Follow the gate's checked record offsets. A family stores one counter per process ID,
+    /// while a member dictionary stores one whole record per copy ID.
+    private static func hasPosition(_ process: Model.Process, in value: TLAValue, type: ModelType, at path: ArraySlice<Int>) -> Bool {
+        if case .dictionary(_, let element) = type {
+            let values: [TLAValue]
+            switch value {
+            case .function(let entries): values = Array(entries.values)
+            case .tuple(let entries): values = entries
+            default: return false
+            }
+            return values.allSatisfy { hasPosition(process, in: $0, type: element, at: path) }
+        }
+        guard let index = path.first else {
+            guard case .string(let label) = value else { return false }
+            return process.positions.cases.contains { $0.text == label }
+        }
+        guard case .record(let schema) = type, schema.fields.indices.contains(index),
+              case .record(let fields) = value else { return false }
+        let field = schema.fields[index]
+        guard let member = fields.value(named: field.name) else { return false }
+        return hasPosition(process, in: member, type: field.type, at: path.dropFirst())
     }
 
     /// Generated states keep each process's position under its exported name. Convert them to the generated machine's spelling.

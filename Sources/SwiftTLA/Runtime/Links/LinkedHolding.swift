@@ -35,6 +35,9 @@ public enum _LinkedHolding {
         }
     }
 
+    /// Messages sent through doors during this step, before the holder puts them in its outbox.
+    public static var sentCount: Int { _AuthoredEffectLog.current?.count ?? 0 }
+
     /// Inside a step of a holder that owns this model, a message the model sent on a link the holder gives it is the
     /// holder's: it joins the holder's step, as if the holder had sent it. False outside such a step.
     public static func forward(_ sent: Sent) -> Bool {

@@ -204,18 +204,30 @@ extension Gate {
         }
     }
 
+    /// The source of every linked `@TLAShared` declaration, set by the model macro for its expansion. Without them a
+    /// model whose fields, inputs or outputs carry a shared record could not be read here: it would get no in-place
+    /// steps and escape the checks-before-writes rule.
+    @TaskLocal package static var linkedShared: [String] = []
+
     /// Keep the original syntax for Fix-Its. Only the expression reader needs folded operators.
     package static func check(declaration: StructDeclSyntax, nestedInModel: Bool = false) -> DeclarationResult {
-        CompilerStack.run { read(declaration: declaration, nestedInModel: nestedInModel, linksGiven: false) }
+        // The compiler stack runs on its own thread, which does not inherit task-local values.
+        let shared = linkedShared
+        return CompilerStack.run {
+            read(declaration: declaration, nestedInModel: nestedInModel, linksGiven: false, sharedSources: shared)
+        }
     }
 
     /// `check(declaration:)` of a model's own part that keeps the links its holder gives it and its process awaits:
     /// the linked models' declarations are out of sight, so the gate takes the links as given (its holder checks them).
     package static func check(ownPartAwaitingGivenLinks declaration: StructDeclSyntax) -> DeclarationResult {
-        CompilerStack.run { read(declaration: declaration, nestedInModel: false, linksGiven: true) }
+        let shared = linkedShared
+        return CompilerStack.run { read(declaration: declaration, nestedInModel: false, linksGiven: true, sharedSources: shared) }
     }
 
-    private static func read(declaration: StructDeclSyntax, nestedInModel: Bool, linksGiven: Bool) -> DeclarationResult {
+    private static func read(
+        declaration: StructDeclSyntax, nestedInModel: Bool, linksGiven: Bool, sharedSources: [String]
+    ) -> DeclarationResult {
         let header: ModelHeader
         do { header = try modelHeader(declaration) } catch {
             let issue = SwiftDiagnostics.Diagnostic(node: error.source, message: error)
@@ -234,6 +246,8 @@ extension Gate {
         var reader = ModelReader(file: declaration.name.text)
         reader.declarationOnly = true
         reader.linksGiven = linksGiven
+        let shared = sharedSources.compactMap { parse($0).statements.first?.item.as(DeclSyntax.self) }
+        if !shared.isEmpty, let types = SharedTypes(module: "SwiftTLALinked", declarations: shared) { reader.imports = [types] }
         let result = readNested(folded, header: header, into: &reader)
         let unresolved = reader.refusals.map { refusal in diagnostic(refusal, in: declaration) }
         // A step body is not lowered, so nothing after the macro reads its names. A field whose type a sibling declares
@@ -252,6 +266,8 @@ extension Gate {
         if result?.model == nil, !reader.refusals.isEmpty, reader.refusals.allSatisfy({ !$0.definite }) {
             var shape = ModelReader(file: declaration.name.text)
             shape.declarationOnly = true
+            shape.linksGiven = reader.linksGiven
+            shape.imports = reader.imports
             shape.opaqueTypeCalls = true
             if let read = readNested(folded, header: header, into: &shape), shape.refusals.isEmpty { checked.shapeModel = read.model }
         }
@@ -309,6 +325,7 @@ extension Gate {
                   let header = try? modelHeader(nested) else { continue }
             var child = ModelReader(file: reader.file)
             child.declarationOnly = reader.declarationOnly
+            child.imports = reader.imports
             child.opaqueTypeCalls = reader.opaqueTypeCalls
             guard let result = readNested(nested, header: header, into: &child) else { continue }
             reader.members[nested.name.text] = result.member

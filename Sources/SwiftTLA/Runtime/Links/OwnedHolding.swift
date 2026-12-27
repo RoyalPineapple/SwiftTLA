@@ -82,7 +82,7 @@ public enum _OwnedHolding<Spec: SystemSpecification> {
         guard !found.isEmpty else { return nil }
         guard let pick = _heldPick(below: found.count) else { return nil }
         let (after, requests) = found[pick]
-        guard let next = try? after._systemModel(), let said = try? requests.map(Spec.output) else { return nil }
+        guard let next = try? after._systemModelForStep(), let said = try? requests.map(Spec.output) else { return nil }
         model = next
         return said
     }

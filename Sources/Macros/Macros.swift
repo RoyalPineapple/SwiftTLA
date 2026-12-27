@@ -10,7 +10,7 @@ import SwiftTLA
 /// A model with outputs declares them on one `@Outputs` enum inside its struct.
 @attached(member, names: arbitrary)
 @attached(memberAttribute)
-@attached(extension, conformances: ModelDefinition, StateMachine, ConfiguredGeneratedModel, SystemMemberModel, _SaysOutputs,
+@attached(extension, conformances: ModelDefinition, StateMachine, ConfiguredGeneratedModel, SystemMemberModel, AssumptionModel, _SaysOutputs,
           _LinkedModel, _LinkedComposable, names: named(init))
 public macro TLAModel(refinementTarget: Bool = false) =
     #externalMacro(module: "SwiftTLAModelPlugin", type: "ModelMacro")
@@ -19,7 +19,7 @@ public macro TLAModel(refinementTarget: Bool = false) =
 @available(*, unavailable, message: "Write @TLAName(\"Name\") @TLAModel to give the module another TLA+ name.")
 @attached(member, names: arbitrary)
 @attached(memberAttribute)
-@attached(extension, conformances: ModelDefinition, StateMachine, ConfiguredGeneratedModel, SystemMemberModel, _SaysOutputs,
+@attached(extension, conformances: ModelDefinition, StateMachine, ConfiguredGeneratedModel, SystemMemberModel, AssumptionModel, _SaysOutputs,
           _LinkedModel, _LinkedComposable, names: named(init))
 public macro TLAModel(refinementTarget: Bool = false, named: StaticString?) =
     #externalMacro(module: "SwiftTLAModelPlugin", type: "ModelMacro")
@@ -28,7 +28,7 @@ public macro TLAModel(refinementTarget: Bool = false, named: StaticString?) =
 @available(*, unavailable, message: "Move the @Outputs enum inside the @TLAModel struct and remove outputs:.")
 @attached(member, names: arbitrary)
 @attached(memberAttribute)
-@attached(extension, conformances: ModelDefinition, StateMachine, ConfiguredGeneratedModel, SystemMemberModel, _SaysOutputs,
+@attached(extension, conformances: ModelDefinition, StateMachine, ConfiguredGeneratedModel, SystemMemberModel, AssumptionModel, _SaysOutputs,
           _LinkedModel, _LinkedComposable, names: named(init))
 public macro TLAModel(refinementTarget: Bool = false, outputs: Any.Type?) =
     #externalMacro(module: "SwiftTLAModelPlugin", type: "ModelMacro")

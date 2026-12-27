@@ -14,7 +14,7 @@ import SwiftTLAMacros
 ///
 /// ## Inputs and decisions
 ///
-/// `FreezeTraversal` in `GlobalFreeze.swift` owns the dictionary values, the goal value and the observed first-hit levels.
+/// `FreezeTraversal` reads the selected fields. `Explore` keeps first-hit levels for a check and replay keeps its own.
 /// This model receives numbers and Booleans for the selected fields. All field arrays use the same zero-based indexes.
 ///
 /// - `firstHits[field]` holds the recorded level, and zero means that the goal has not appeared in the field.
@@ -22,11 +22,11 @@ import SwiftTLAMacros
 /// - `changed[field]` tells whether the destination field differs from the source field.
 /// - `containsGoal[field]` tells whether the destination field contains the requested value.
 ///
-/// `frozenBefore` determines whether a field's first hit predates the candidate level. Only then must the field stay equal to its source value.
-/// `permits` applies that rule to every field. The adapter compares every required frozen field before it evaluates new first hits.
-/// A rejected candidate cannot cause another field to freeze. If the candidate passes, `recordedHits` records the new levels of fields that first contain the goal.
+/// `FreezeRules.frozenBefore` determines whether a field's first hit predates the candidate level. Only then must the field stay
+/// equal to its source value. `FreezeRules.permits` applies that rule to every field. The adapter compares every required frozen field before it evaluates new first hits.
+/// A rejected candidate cannot cause another field to freeze. If the candidate passes, `FreezeRules.recordedHits` records the new levels of fields that first contain the goal.
 ///
-/// The product calls these generated helpers directly. The stateful `decide` action applies them to the same observations and produces `admitted` and `result`.
+/// The product, and the composed Checker's `Explore`, call these rules directly. The stateful `decide` action applies them to the same observations and produces `admitted` and `result`.
 ///
 /// ## What the invariants check
 ///
@@ -51,28 +51,10 @@ package struct GlobalFreezePolicy {
             && firstHits.allSatisfy { hit in hit >= 0 && hit <= successorLevel }
     }
 
-    static func frozenBefore(hit: Int, level: Int) -> Bool {
-        hit != 0 && hit < level
-    }
-
-    static func needsGoalObservation(hit: Int) -> Bool { hit == 0 }
-
-    static func permits(firstHits: [Int], changed: [Bool], level: Int) -> Bool {
-        (0..<firstHits.count).allSatisfy { field in
-            !Self.frozenBefore(hit: firstHits[field], level: level) || !changed[field]
-        }
-    }
-
-    static func recordedHits(firstHits: [Int], containsGoal: [Bool], level: Int) -> [Int] {
-        (0..<firstHits.count).map { field in
-            Self.needsGoalObservation(hit: firstHits[field]) && containsGoal[field] ? level : firstHits[field]
-        }
-    }
-
     @Action mutating func decide() throws {
         try #when(!finished)
-        admitted = Self.permits(firstHits: firstHits, changed: changed, level: successorLevel)
-        result = admitted ? Self.recordedHits(firstHits: firstHits, containsGoal: containsGoal, level: successorLevel) : firstHits
+        admitted = FreezeRules.permits(firstHits: firstHits, changed: changed, level: successorLevel)
+        result = admitted ? FreezeRules.recordedHits(firstHits: firstHits, containsGoal: containsGoal, level: successorLevel) : firstHits
         finished = true
     }
 

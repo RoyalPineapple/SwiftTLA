@@ -32,7 +32,7 @@ struct LinkedReductionTests {
 
     @Test("Identical requests and destinations retain both replies through queues")
     func identicalReplies() async throws {
-        let report = try await #check(RejectSecond.self, failing: \.acceptsOnlyOne)
+        let report = try await #check(RejectSecond.self, claims: \.acceptsOnlyOne, failing: \.acceptsOnlyOne)
         #expect(report.linkedRoles?.first?.classes == 1)
         #expect(report.replayedLinkedWitnesses == true)
         let steps = try #require(report.trace).steps

@@ -62,8 +62,15 @@ struct SwappedValuesTests {
 
     @Test("a check with a claim over whole runs stops at the first violation, and searches once")
     func stopsAtTheFirstViolation() async throws {
-        let report = try await #check(SwapShortRackTill.self, configuration: .init(menu: [.blt, .grilledCheese]),
-                                      claims: \.windowClears, failing: \.rackNeverEmpty)
+        var checked: SwiftTLATesting.CheckReport?
+        // windowClears is left undecided by the stop, so the check records that as an issue.
+        try await withKnownIssue {
+            checked = try await #check(SwapShortRackTill.self, configuration: .init(menu: [.blt, .grilledCheese]),
+                                       claims: \.windowClears, failing: \.rackNeverEmpty)
+        } matching: { issue in
+            issue.comments.contains { $0.rawValue.contains("Not decided, and not named in `failing:`: windowClears.") }
+        }
+        let report = try #require(checked)
         #expect(report.outcome == .violated("rackNeverEmpty"))
         // Three orders empty the rack. Before, a search with swaps found that, and then a second search without swaps
         // for windowClears visited every state of the till.

@@ -15,9 +15,6 @@ package func exactNameDiagnostic(_ declaration: String, _ request: String) -> Co
         nextSafeAction: "Choose an available TLA+ identifier or omit tlaName for automatic allocation.")
 }
 
-// Record fields allow keywords, unlike declarations; lexer restrictions still apply.
-package func isTLARecordFieldName(_ name: String) -> Bool { DeclarationNames.isTLARecordFieldName(name) }
-
 package func tlaDeclarationStem(_ name: String) -> String { DeclarationNames.tlaDeclarationStem(name) }
 
 package func behaviorOperatorName(

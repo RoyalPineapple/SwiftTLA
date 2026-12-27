@@ -4,6 +4,7 @@ import SwiftTLACheckedModel
 import SwiftTLAExport
 import SwiftTLAGateCore
 import Testing
+@testable import UpstreamParity
 
 /// The Swift checker's graph of a composed model is the graph TLC finds for its export: every
 /// state and every labeled edge, using the export's declared names. TLC's graph is
@@ -105,6 +106,21 @@ struct ComposedGraphComparisonTests {
         try compare(CallRouting.Machine.self, "CallRouting", result: Gate.check(sources: sources), copies: [:])
     }
 
+    /// TLC can print a member's record in declaration order. Match the checker's field order without
+    /// rearranging any sequence inside a field. The held graphs separate each endpoint and label by spaces.
+    private func orderMemberFields(_ line: String) throws -> String {
+        try line.components(separatedBy: " ").map { part in
+            guard part.contains("=[") else { return part }
+            return try TLCValueParser.components(part).map { binding in
+                guard let equal = binding.firstIndex(of: "=") else { return binding }
+                let value = binding[binding.index(after: equal)...]
+                guard value.first == "[", value.last == "]" else { return binding }
+                let fields = try TLCValueParser.components(String(value.dropFirst().dropLast()))
+                return String(binding[...equal]) + "[" + fields.sorted().joined(separator: ",") + "]"
+            }.joined(separator: ",")
+        }.joined(separator: " ")
+    }
+
     func compare<Spec: SystemSpecification>(
         _ machine: SystemMachine<Spec>.Type, _ name: String, in fixture: String, copies: [String: Int] = [:]
     ) throws
@@ -145,6 +161,7 @@ struct ComposedGraphComparisonTests {
         // TLC writes a stutter at a state where every process has finished; the checker records no step there.
         let held = try String(contentsOf: expected, encoding: .utf8).split(separator: "\n").map(String.init)
             .filter { !$0.contains(" -Terminating-> ") }
+            .map(orderMemberFields)
         #expect(lines == Set(held), "Swift's graph:\n\(lines.sorted().joined(separator: "\n"))")
     }
 }

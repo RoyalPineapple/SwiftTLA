@@ -132,9 +132,18 @@ struct LinkedMember {
     /// Every outcome of the input on the value, one for each pick of its `#oneOf`s; empty when it is refused.
     let apply: (AnyHashable, AnyHashable) -> [Outcome]
     let sendsOfInput: (AnyHashable) -> LinkSlots
+    /// The fairness conditions a step of the member falls under, given the member's number. Nil: the member's fairness
+    /// can't be read yet (`_LinkedComposable._linkedFairness`).
+    var fairnessOf: ((LinkedStep, Int) -> [LinkedFairnessCondition])?
     let formal: (AnyHashable) -> TLAValue
     let inputFormal: (AnyHashable) -> TLAValue
     let inputName: (AnyHashable) -> String
+    /// The member's type, which names the top model's claims (`LinkedComposition.claims`).
+    var typeName = ""
+    /// The member's own claims, in declaration order (`_LinkedComposable._linkedClaims`).
+    var claims: [LinkedMemberClaim] = []
+    /// Whether every process of a value of the member has finished (`_LinkedComposable._finished`).
+    var finished: (AnyHashable) -> Bool = { _ in true }
 
     init<Model: _LinkedModel & Hashable & TLAValueConvertible>(
         _ model: Model, role: String?, holder: Int?, within: [String] = [], capacity: Int, outputsHandler: String?,
@@ -157,7 +166,8 @@ struct LinkedMember {
         turns = { value in
             guard let model = value.base as? Model else { preconditionFailure("A member's value is of its own type.") }
             return model._turnList.map { turn in
-                LinkedTurn(name: "\(turn)", sends: Model._sends(turn), holdsActions: Model._holdsActions(turn)) {
+                LinkedTurn(name: "\(turn)", sends: Model._sends(turn), fairness: .turn(turn),
+                           holdsActions: Model._holdsActions(turn)) {
                     everyPick { () -> Outcome? in
                         var model = model
                         let (took, failure) = _firstFailedAssert { model._take(turn) }
@@ -196,14 +206,32 @@ struct LinkedTurn {
     let name: String
     /// The most the turn sends on each of the member's links.
     let sends: LinkSlots
+    /// The turn, as the member's fairness reads it.
+    let fairness: LinkedStep
     /// Whether the member takes no action while the turn can run (`_LinkedModel._holdsActions`).
     let holdsActions: Bool
     /// Takes the turn on a copy of the value, once for each pick of its `#oneOf`s. Empty: the turn can't run.
     let take: () -> [LinkedMember.Outcome]
 }
 
+/// A step of a member, with its types erased: a turn, or a stored input; or, for its fairness, every step (the whole
+/// next step, `@Fair` on the model).
+enum LinkedStep {
+    case turn(Any)
+    case input(AnyHashable)
+    case whole
+}
+
+/// A step of a composition: its name as the export writes it, where it leads, and the fairness conditions it falls
+/// under.
+package struct LinkedMove: Hashable {
+    package let step: String
+    package let to: LinkedState
+    package let fairness: [LinkedFairnessCondition]
+}
+
 /// A state of a composition: each member's value, and each mailbox's messages, oldest first.
-struct LinkedState: Hashable {
+package struct LinkedState: Hashable {
     var values: [AnyHashable]
     var queues: [[LinkedMessage]]
 }
@@ -231,12 +259,45 @@ struct LinkedCompositionGraph {
     var stuck: [Int] = []
     /// A step stopped at a false `assert`: the state, the step, and where the assert is.
     var failedAsserts: [(state: Int, step: String, reason: NativeMachineEvaluationError)] = []
+}
 
-    mutating func add(_ state: LinkedState) -> (index: Int, inserted: Bool) {
-        if let known = index[state] { return (known, false) }
-        index[state] = states.count
-        states.append(state)
-        return (states.count - 1, true)
+/// A raw graph observation for comparing the composer's steps to TLC and to recorded runs.
+/// Include every start and move, even at a claim failure or outside a check's constraints.
+private struct LinkedGraphObservation: ComposedSide {
+    let composition: LinkedComposition
+    var graph = LinkedCompositionGraph()
+    var expanded = 0
+
+    var starts: [LinkedState] { [composition.initial] }
+    func key(of state: LinkedState, atLevel level: Int) -> LinkedState { state }
+    func same(_ one: LinkedState, _ other: LinkedState) -> Bool { one == other }
+    func constraintHolds(at state: LinkedState) -> Bool { true }
+    func permitted(from source: LinkedState, to target: LinkedState) -> Bool { true }
+    func stopped(_ state: LinkedState, hasMove: Bool) -> Bool { false }
+    var invariants: [Never] { [] }
+    var goals: [Never] { [] }
+    func broken(at state: LinkedState, atLevel level: Int) -> [Never] { [] }
+    func met(at state: LinkedState) -> Set<Never> { [] }
+
+    func moves(from state: LinkedState) -> [(move: String, to: LinkedState)] {
+        var refused: [Int] = []
+        return composition.successors(of: state, refused: &refused).map { ($0.step, $0.to) }
+    }
+
+    mutating func expand(from state: LinkedState) -> [(move: String, to: LinkedState)] {
+        // The retained graph has one row per expansion, in the order the Checker asked for them.
+        let source = expanded
+        expanded += 1
+        var refused: [Int] = []
+        var uncountable: [String] = []
+        var failed: [(step: String, reason: NativeMachineEvaluationError)] = []
+        let next = composition.successors(of: state, refused: &refused, uncountable: &uncountable, failed: &failed)
+        for box in refused { graph.unaccepted.append((source, box)) }
+        for step in uncountable { graph.uncountable.append((source, step)) }
+        for (step, reason) in failed { graph.failedAsserts.append((source, step, reason)) }
+        if composition.overfilled(state) { graph.overfilled.append(source) }
+        if next.isEmpty && failed.isEmpty && state.queues.contains(where: { !$0.isEmpty }) { graph.stuck.append(source) }
+        return next.map { ($0.step, $0.to) }
     }
 }
 
@@ -254,6 +315,9 @@ struct LinkedComposition {
     /// The holders' copies links, numbered in the order declared, and the copies met so far.
     var families: [LinkedCopyFamily] = []
     let copies = LinkedCopyNumbering()
+
+    /// Whether every member's fairness marks can be read: without them, no temporal claim is judged.
+    var fairnessReadable: Bool { members.allSatisfy { $0.fairnessOf != nil } }
 
     init(members: [LinkedMember], inputs: [AnyHashable]) {
         self.members = members
@@ -280,8 +344,11 @@ struct LinkedComposition {
         return members.count - 1
     }
 
-    var initial: LinkedState {
-        var state = LinkedState(values: members.map(\.initial), queues: Array(repeating: [], count: (members.count - 1) * 2))
+    var initial: LinkedState { initial(values: members.map(\.initial)) }
+
+    /// Every start numbers its copies in this composition's shared address space.
+    func initial(values: [AnyHashable]) -> LinkedState {
+        var state = LinkedState(values: values, queues: Array(repeating: [], count: (members.count - 1) * 2))
         for holder in members.indices { startCopies(of: holder, in: &state) }
         return state
     }
@@ -292,6 +359,10 @@ struct LinkedComposition {
     }
 
     private func capacity(of box: Int) -> Int { member(box / 2 + 1).capacity }
+
+    func overfilled(_ state: LinkedState) -> Bool {
+        state.queues.enumerated().contains { $0.element.count > capacity(of: $0.offset) }
+    }
 
     // MARK: Steps
 
@@ -323,7 +394,23 @@ struct LinkedComposition {
         of state: LinkedState, refused: inout [Int], uncountable: inout [String],
         failed: inout [(step: String, reason: NativeMachineEvaluationError)]
     ) -> [(step: String, to: LinkedState)] {
-        var result: [(String, LinkedState)] = []
+        moves(of: state, refused: &refused, uncountable: &uncountable, failed: &failed).map { ($0.step, $0.to) }
+    }
+
+    /// `successors(of:refused:)`, each step with the member that takes it and the fairness conditions it falls under,
+    /// as the TLA+ export promises them: the top model's whole next step covers every step; a turn falls under its
+    /// member's marks, an input from outside under the top model's; a delivery under its mailbox's own condition only,
+    /// since the export promises each mailbox's delivery and not the receiver's mark on the action it takes. A
+    /// member's own whole next step promises nothing in its holder's composition.
+    func moves(
+        of state: LinkedState, refused: inout [Int], uncountable: inout [String],
+        failed: inout [(step: String, reason: NativeMachineEvaluationError)]
+    ) -> [LinkedMove] {
+        var result: [LinkedMove] = []
+        let whole = member(0).fairnessOf?(.whole, 0) ?? []
+        func fairness(_ step: LinkedStep, of number: Int) -> [LinkedFairnessCondition] {
+            (member(number).fairnessOf?(step, number) ?? []) + whole
+        }
         // The members with a turn that holds back their actions (an owned member's) that can run: they take no action
         // in this state. A message for the holder's `@Outputs(of:)` method or an awaited answer still arrives.
         var busy = Set<Int>()
@@ -344,7 +431,7 @@ struct LinkedComposition {
                     case .failed(let reason): failed.append((step, reason))
                     case .took(let taken):
                         guard let next = after(state, member: number, taken, popping: nil) else { continue }
-                        result.append((step, next))
+                        result.append(LinkedMove(step: step, to: next, fairness: fairness(turn.fairness, of: number)))
                     }
                 }
                 if turn.holdsActions { busy.insert(number) }
@@ -364,7 +451,7 @@ struct LinkedComposition {
                 case .failed(let reason): failed.append((top.inputName(input), reason))
                 case .took(let taken):
                     guard let next = after(state, member: 0, taken, popping: nil) else { continue }
-                    result.append((top.inputName(input), next))
+                    result.append(LinkedMove(step: top.inputName(input), to: next, fairness: fairness(.input(input), of: 0)))
                 }
             }
         }
@@ -375,7 +462,8 @@ struct LinkedComposition {
             if let answer = front.input.base as? LinkedAnswer, answer.retired {
                 var next = state
                 next.queues[box].removeFirst()
-                result.append((label(path(of: box / 2 + 1), "drop"), next))
+                let step = label(path(of: box / 2 + 1), "drop")
+                result.append(LinkedMove(step: step, to: next, fairness: [.delivery(box: box, name: step)] + whole))
                 continue
             }
             let receiver = member(front.receiver)
@@ -400,7 +488,7 @@ struct LinkedComposition {
                 case .failed(let reason): failed.append((step, reason))
                 case .took(let taken):
                     guard let next = after(state, member: front.receiver, taken, popping: box) else { continue }
-                    result.append((step, next))
+                    result.append(LinkedMove(step: step, to: next, fairness: [.delivery(box: box, name: step)] + whole))
                 }
             }
         }
@@ -508,31 +596,25 @@ struct LinkedComposition {
 
     // MARK: Search
 
-    /// Every state reachable from the start, breadth first, with the findings.
-    func explore(maximumStates: Int = 1_000_000) -> LinkedCompositionGraph {
-        var graph = LinkedCompositionGraph()
-        var frontier = [graph.add(initial).index]
-        graph.starts = frontier
-        var head = 0
-        while head < frontier.count, graph.states.count <= maximumStates {
-            let from = frontier[head]
-            head += 1
-            let state = graph.states[from]
-            var refused: [Int] = []
-            var uncountable: [String] = []
-            var failed: [(step: String, reason: NativeMachineEvaluationError)] = []
-            let next = successors(of: state, refused: &refused, uncountable: &uncountable, failed: &failed)
-            for box in refused { graph.unaccepted.append((from, box)) }
-            for step in uncountable { graph.uncountable.append((from, step)) }
-            for (step, reason) in failed { graph.failedAsserts.append((from, step, reason)) }
-            if state.queues.enumerated().contains(where: { $0.element.count > capacity(of: $0.offset) }) {
-                graph.overfilled.append(from)
-            }
-            if next.isEmpty && failed.isEmpty && state.queues.contains(where: { !$0.isEmpty }) { graph.stuck.append(from) }
-            for (step, to) in next {
-                let (index, inserted) = graph.add(to)
-                graph.edges.append(.init(from: from, step: step, to: index))
-                if inserted { frontier.append(index) }
+    /// The composer's complete labelled graph. A partial search cannot serve as a comparison or replay oracle.
+    func explore(maximumStates: Int = 1_000_000) throws -> LinkedCompositionGraph {
+        guard maximumStates > 0 else { throw ExplorationError.invalidStateLimit(maximumStates) }
+        let run = try ComposedCheck(LinkedGraphObservation(composition: self), budget: maximumStates)
+        guard let report = run.goals else { throw ComposedRefusal(action: "incomplete linked graph") }
+        guard report.searchedAll else { throw ExplorationError.stateLimitExceeded(maximumStates) }
+        let retained = run.exploredGraph
+        guard retained.count == run.stored.count, retained.count == run.side.expanded,
+              retained.targets.count == run.moves.count else {
+            throw ComposedRefusal(action: "misaligned linked graph")
+        }
+        // Checker numbers states from one. The graph fixtures address states by array index.
+        var graph = run.side.graph
+        graph.states = run.stored
+        graph.index = run.keys.mapValues { $0 - 1 }
+        graph.starts = retained.initial.map { $0 - 1 }
+        for source in 0..<retained.count {
+            for edge in retained.offsets[source]..<retained.offsets[source + 1] {
+                graph.edges.append(.init(from: source, step: run.moves[edge], to: retained.targets[edge] - 1))
             }
         }
         return graph

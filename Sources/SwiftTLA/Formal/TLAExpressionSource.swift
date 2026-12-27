@@ -1,3 +1,4 @@
+import SwiftTLAFormalStrings
 import TLAPlusParser
 import TLAPlusSyntax
 import TLAPlusSyntaxBuilder
@@ -39,7 +40,7 @@ package enum TLAExpressionSource: CustomStringConvertible, Equatable, Sendable {
     /// rejects. Check the whole ordered list before choosing
     /// between a record and the equivalent function over string keys.
     package static func record(_ kind: RecordKind, names: [String], values: [ExprSyntax]) -> ExprSyntax? {
-        guard names.count == values.count, !names.isEmpty, names.allSatisfy(isTLARecordFieldName) else { return nil }
+        guard names.count == values.count, DeclarationNames.canSpellRecord(names, literal: kind == .literal) else { return nil }
         var template: TLASourceTemplate = "["
         for (index, (name, value)) in zip(names, values).enumerated() {
             template.append(index == 0 ? "" : ", ")

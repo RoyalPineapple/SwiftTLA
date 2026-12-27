@@ -9,12 +9,3 @@ struct InvalidActionDomainShape {
         selected = person
     }
 }
-
-@TLAModel
-struct UnboundedActionDomain {
-    private(set) var selected = 0
-
-    @Action mutating func select(person: Int) {
-        selected = person
-    }
-}

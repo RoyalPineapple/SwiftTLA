@@ -153,6 +153,9 @@ package struct AuthoredStateField {
                 type = .inferred(.int)
             } else if initial?.is(BooleanLiteralExprSyntax.self) == true {
                 type = .inferred(.bool)
+            } else if let initial, let named = Self.namedType(of: initial) {
+                // `var graph = StateGraph(count: 0, ...)`, `var verdict = Verdict.holds`: the type the value names.
+                type = .annotated(TypeSyntax(IdentifierTypeSyntax(name: named)))
             } else if let call = initial?.as(FunctionCallExprSyntax.self), call.arguments.isEmpty {
                 // `var phone = Phone()` holds another model: a member, which only the wiring can hold.
                 throw SourceParseDiagnostic(message: "Give the field a type or an initializer with an inferred type. "
@@ -222,4 +225,20 @@ package struct SpecTypeHeader {
     package var servicesAnswerInPlace = false
     /// Whether a process of the model awaits a service's reply: its steps then run on a machine, which waits for it.
     package var awaitsServices: Bool { !serviceNeeds.isEmpty && !servicesAnswerInPlace }
+}
+
+extension AuthoredStateField {
+    /// The type a field's initial value names: `StateGraph(count: 0, ...)`, `Verdict.holds` or
+    /// `Verdict.broken(trace: t)`. A call without arguments may hold a model, so it names none here.
+    static func namedType(of value: ExprSyntax) -> TokenSyntax? {
+        var expression = value
+        if let call = expression.as(FunctionCallExprSyntax.self) {
+            if call.calledExpression.is(DeclReferenceExprSyntax.self), call.arguments.isEmpty { return nil }
+            expression = call.calledExpression
+        }
+        if let member = expression.as(MemberAccessExprSyntax.self), let base = member.base { expression = base }
+        guard let reference = expression.as(DeclReferenceExprSyntax.self), reference.argumentNames == nil,
+              reference.baseName.text != "Self", reference.baseName.text.first?.isUppercase == true else { return nil }
+        return reference.baseName.trimmed
+    }
 }

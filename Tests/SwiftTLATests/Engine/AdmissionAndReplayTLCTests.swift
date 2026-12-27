@@ -20,7 +20,8 @@ struct AdmissionAndReplayTLCTests {
         let scenario = CheckRequest<SwiftTLAEngineModels.GlobalFreezePolicy.Machine>("freeze", configuration: .init(
             firstHits: [0, rejected ? 1 : 2], successorLevel: 2, changed: [true, true], containsGoal: [true, false]),
             checking: Set(SwiftTLAEngineModels.GlobalFreezePolicy.Machine.Property.allCases), deadlock: nil)
-        try compareEngineWithTLC(scenario, declaration: "GlobalFreezePolicy", id: rejected ? "freeze-rejected" : "freeze-first-hit")
+        try compareEngineWithTLC(scenario, declaration: "GlobalFreezePolicy", id: rejected ? "freeze-rejected" : "freeze-first-hit",
+                                 importing: ["FreezeRules"])
     }
 
     @Test("TLC agrees on replay ordering and all early failure points", .enabled(if: pinnedTLCIsInstalled))

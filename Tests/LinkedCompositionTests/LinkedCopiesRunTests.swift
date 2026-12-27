@@ -9,7 +9,7 @@ struct LinkedCopiesRunTests {
     @Test(arguments: ["T_LC_NNN", "WO_LC_NNN", "T_LC_Reopen"])
     func runsEndWhereTheComposerHasNoStep(_ name: String) async throws {
         let composition = LinkedShapes.copiesComposition(name)
-        let graph = composition.explore()
+        let graph = try composition.explore()
         let stepping = Set(graph.edges.map(\.from))
         let ends = Dictionary(graph.states.indices.filter { !stepping.contains($0) }.map {
             (TLAValue.record(composition.formal(graph.states[$0])), $0)
@@ -40,7 +40,7 @@ struct LinkedCopiesRunTests {
     @Test(arguments: ["T_LC_NNN", "WO_LC_NNN", "T_LC_Reopen"])
     func observedRunIsAPathOfTheComposersGraph(_ name: String) async throws {
         let composition = LinkedShapes.copiesComposition(name)
-        _ = composition.explore()
+        _ = try composition.explore()
         for _ in 0..<100 {
             let log = StepLog()
             let run = await LinkedShapes.copiesRun(name, observer: log.observer)

@@ -229,6 +229,9 @@ extension Model {
                 case .wholeType: domain = .init(tla: try translate.values(of: parameter.type), defined: nil)
                 case .members(let members):
                     domain = try translate.members(members, .init(parameters: parameters.prefix(position).map { .name($0) }))
+                case .sentByHolder:
+                    throw ExportDefect("\(self.name.swift).\(action.name.swift) takes `\(parameter.name.swift)` from its holder: "
+                        + "export the model that holds it")
                 }
                 domains.insert(domain.tla, at: 0)
                 step = .quantified(.exists, parameters[position], in: domain.tla, step)
@@ -411,6 +414,7 @@ extension Model {
                 case .wholeType: domain = .init(tla: try translate.values(of: parameter.type), defined: nil)
                 case .members(let members):
                     domain = try translate.members(members, .init(parameters: parameters.prefix(position).map { .name($0) }))
+                case .sentByHolder: throw ExportDefect("a claim's parameter needs its values")
                 }
                 formula = .quantified(.forAll, parameters[position], in: domain.tla, formula)
                 defined = Defined.all([domain.defined, Defined.forEach(parameters[position], in: domain.tla, defined)])

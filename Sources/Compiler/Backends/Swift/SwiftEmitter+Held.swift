@@ -113,14 +113,13 @@ extension SwiftEmitter {
             // A step that makes a choice tries the next value when a run is refused (`_pickInPlace`).
             let take = inPlace.contains(method.name) ? call
                 : "try SwiftTLA._pickInPlace({ \(call) })"
-            let admits = values.isEmpty ? "" : "guard _admits(_input, on: _model) else { return false }\n"
             var step = take
             // It asks before its first write (`inPlaceSteps`), so the struct it asks about holds the state it started in.
             if asksEnabledness(action.compiledAction) {
                 step = "try SwiftTLA._withAuthoredEnablednessInPlace({ (_action: Action, _start: \(model.typeName)) in "
                     + "try _heldMachine(_start).isEnabled(_action) }) { \(step) }"
             }
-            return "if case .\(action.swiftIdentifier)\(pattern) = _input {\n" + admits + "\(step)\nreturn true\n}"
+            return "if case .\(action.swiftIdentifier)\(pattern) = _input {\n\(step)\nreturn true\n}"
         }
     }
 
@@ -151,7 +150,9 @@ extension SwiftEmitter {
         let admits = model.inputActions.count == model.api.actions.count ? "" : "guard _isInput(_input) else { return false }\n"
         let slowApply = "_heldStep(&_model) { try $0._systemSteps(for: _input) }"
         let direct = inPlaceInputs()
-        let apply = !model.api.actions.isEmpty ? admits + (direct.isEmpty ? "return " + slowApply : """
+        // Checked before the step's closure: read there, the captured `_model` is copied whole.
+        let admitsDirect = "guard _admits(_input, on: _model) else { return false }\n"
+        let apply = !model.api.actions.isEmpty ? admits + (direct.isEmpty ? "return " + slowApply : admitsDirect + """
             let _ran = SwiftTLA._stepInPlace { () throws -> SwiftTLA.TLAValue.BooleanLiteralType? in
                 \(direct.joined(separator: "\n"))
                 return nil

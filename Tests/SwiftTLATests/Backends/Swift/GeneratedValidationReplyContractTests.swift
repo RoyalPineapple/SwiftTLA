@@ -19,6 +19,7 @@ struct GeneratedValidationReplyContractTests {
         #expect(borrow.expression.trimmedDescription == "&context")
         #expect(recorder.position < borrow.position)
 
+        #expect(outcome.arguments.contains { $0.label?.text == "onAlternativeFailure" })
         let closure = try #require(outcome.trailingClosure)
         let body = Inventory(in: closure)
         let notifications = try #require(body.calls["_recordReply?"])
@@ -38,6 +39,7 @@ struct GeneratedValidationReplyContractTests {
         #expect(inventory.calls["_visitOutcomes"] == nil)
         #expect(inventory.bindings["_recordReply"] == nil)
         let successor = try #require(successors.first)
+        #expect(successor.arguments.contains { $0.label?.text == "onAlternativeFailure" })
         let closure = try #require(successor.trailingClosure)
         #expect(Inventory(in: closure).calls["visit"]?.count == 1)
     }

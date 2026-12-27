@@ -34,7 +34,7 @@ struct ComposedCounterexampleTests {
 
     @Test("An array keeps its order through a linked action and its reply")
     func checkedPayload() async throws {
-        let report = try await #check(BatchRoundTrip.self, failing: \.noReply)
+        let report = try await #check(BatchRoundTrip.self, claims: \.noReply, failing: \.noReply)
         let events = try #require(report.trace).steps.compactMap { $0.turn?.events }
         #expect(events.map { $0.pending.map(\.effect) } == [[], ["echo"], ["echoed"], []])
         let queued = events.flatMap(\.queued)
@@ -58,7 +58,7 @@ struct ComposedCounterexampleTests {
 
     @Test("A trace stops at a linked process step before startup can finish")
     func startup() async throws {
-        let report = try await #check(InterruptedVisit.self, failing: \.noVisitors)
+        let report = try await #check(InterruptedVisit.self, claims: \.noVisitors, failing: \.noVisitors)
         let steps = try #require(report.trace).steps
         #expect(steps.count == 2)
         let events = try #require(steps.last?.turn?.events)
@@ -70,7 +70,7 @@ struct ComposedCounterexampleTests {
 
     @Test("A parent with only handlers can relay a linked output to another member")
     func relay() async throws {
-        let report = try await #check(VisitRelay.self, failing: \.noLease)
+        let report = try await #check(VisitRelay.self, claims: \.noLease, failing: \.noLease)
         let steps = try #require(report.trace).steps
         #expect(steps.compactMap { $0.turn?.events.moves.first?.action } == ["arrive", "visitSaid", "grant", "peerSaid"])
         #expect(steps.compactMap { $0.turn?.events.delivered.first?.sender } == ["visit", "self", "peer"])
@@ -79,7 +79,7 @@ struct ComposedCounterexampleTests {
 
     @Test("A nested delivery retains both member paths")
     func nested() async throws {
-        let report = try await #check(Entrance.self, failing: \.door.oneChimePerRing)
+        let report = try await #check(Entrance.self, claims: \.door.oneChimePerRing, failing: \.door.oneChimePerRing)
         let steps = try #require(report.trace).steps
         #expect(steps.compactMap { $0.turn?.events.moves.first?.path } == ["self", "door.chime", "door"])
         let handlers = steps.flatMap { $0.turn?.events.moves.filter { $0.kind == .handler } ?? [] }
@@ -117,7 +117,7 @@ struct ComposedCounterexampleTests {
 
     @Test("Handling one of two identical messages leaves the other in flight")
     func identicalMessage() async throws {
-        let report = try await #check(EchoLink.self, failing: \.noEcho)
+        let report = try await #check(EchoLink.self, claims: \.noEcho, failing: \.noEcho)
         let steps = try #require(report.trace).steps
         let events = try #require(steps.last?.turn?.events)
         #expect(events.delivered.map(\.effect) == ["ping"])
@@ -128,7 +128,7 @@ struct ComposedCounterexampleTests {
 
     @Test("Two grants are in flight at once and exchanging the deliveries changes the trace")
     func twoPeers() async throws {
-        let report = try await #check(SplitLease.self, failing: \.exclusive)
+        let report = try await #check(SplitLease.self, claims: \.exclusive, failing: \.exclusive)
         let steps = try #require(report.trace).steps
         let moves = steps.compactMap { $0.turn?.events.moves.first }
         #expect(steps.count == 6)

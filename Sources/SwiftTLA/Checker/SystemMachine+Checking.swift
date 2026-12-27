@@ -118,7 +118,7 @@ extension SystemMachine {
 
     public func isEnabled(_ action: Action) throws -> Bool {
         var context = CheckingContext(registers: CheckingRegisters())
-        return try withSentIDs(action) { try steps(checking: &context).contains { $0.action == action } }
+        return try withSentIDs(action) { try !selectedSteps(for: action, checking: &context).isEmpty }
     }
 
     // MARK: Successors
@@ -154,8 +154,15 @@ extension SystemMachine {
 
     public func visitSuccessors(for action: Action, checking context: inout CheckingContext<CheckingRegisters>,
                                 _ visit: (Self) throws -> Bool) throws -> Bool {
-        let selected = try steps(checking: &context).filter { $0.action == action }
+        let selected = try selectedSteps(for: action, checking: &context)
         return try visitSteps(selected, checking: &context) { try visit($0.machine) }
+    }
+
+    func selectedSteps(for action: Action, checking context: inout CheckingContext<CheckingRegisters>) throws -> [Step] {
+        let inputs = try inputTurns().filter { $0.action == action }
+        return try steps(checking: &context, inputs: inputs, forInput: !inputs.isEmpty) { candidate, reason in
+            if candidate == action { throw reason }
+        }.filter { $0.action == action }
     }
 
     /// The system scheduler already computes every enabled turn together.
@@ -166,11 +173,17 @@ extension SystemMachine {
         _ visit: (Action, Self) throws -> Bool,
         onEvaluationFailure: (Action, NativeMachineEvaluationError) throws -> Bool
     ) throws -> Bool {
-        let candidates = try actionCandidates()
+        let inputs = try inputTurns()
+        let candidates = try inputs.map(\.action) + insideCandidates()
         guard !candidates.isEmpty else { return false }
-        let groups = Result { Dictionary(grouping: try steps(checking: &context), by: \.action) }
+        var failures: [Action: NativeMachineEvaluationError] = [:]
+        let row = try steps(checking: &context, inputs: inputs) { action, reason in
+            if failures[action] == nil { failures[action] = reason }
+        }
+        let groups = Dictionary(grouping: row, by: \.action)
         return try visitValidationCandidates(candidates, visit, onEvaluationFailure: onEvaluationFailure) { action, yield in
-            guard let selected = try groups.get()[action] else { return false }
+            if let reason = failures[action] { throw reason }
+            guard let selected = groups[action] else { return false }
             return try visitSteps(selected, checking: &context) { try yield($0.machine) }
         }
     }
@@ -180,18 +193,22 @@ extension SystemMachine {
         return try successors(checking: &context)
     }
 
+    private func inputTurns() throws -> [SystemPassthrough<Spec>.Turn] {
+        try withIDPools { try Spec.inputTurns(at: snapshot.members) }
+    }
+
     func inputCandidates() throws -> [Action] {
-        var result: [Action] = []
-        for passthrough in Spec.passthroughs {
-            result += try withIDPools { try passthrough.input?.candidates(snapshot.members[passthrough.member]) ?? [] }
-        }
-        return result
+        try withIDPools { try Spec.mapInputs(at: snapshot.members) { _, action in action } }
     }
 
     /// Each passed-through action, at each of the member's arguments, then each delivery, then the actions
     /// of each member's inside steps.
     public func actionCandidates() throws -> [Action] {
-        var result = try inputCandidates()
+        try inputCandidates() + insideCandidates()
+    }
+
+    private func insideCandidates() throws -> [Action] {
+        var result: [Action] = []
         for wire in wires {
             result.append(wire.delivery)
         }
@@ -420,15 +437,12 @@ extension SystemMachine {
         return conditions
     }
 
-    public func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property>)
-        throws -> [Property: RefinementFailure<SystemSnapshot, Action>] {
-        var failures: [Property: RefinementFailure<SystemSnapshot, Action>] = [:]
+    public func _visitRefinements(checking: Set<Property>, _ visitor: some _RefinementVisitor<Self>) throws {
         for claim in Spec.claims where checking.contains(claim.property) {
             if case .refinement(_, let check) = claim.kind {
-                failures[claim.property] = try check(self, &graph)
+                try check(self, visitor)
             }
         }
-        return failures
     }
 
     public func assumptionsHold() throws -> Bool { true }
@@ -472,10 +486,14 @@ extension SystemMachine {
 
     /// Each box's fields under its role, and each queue as `_queue_role_effect`.
     public func formalProjection(of snapshot: SystemSnapshot) throws -> TLAStateProjection {
+        try projection(of: snapshot, layout: .flat)
+    }
+
+    func projection(of snapshot: SystemSnapshot, layout: SystemProjection) throws -> TLAStateProjection {
         let members = Spec.members
         var entries: [TLAStateProjection.Entry] = []
         for (index, member) in members.enumerated() {
-            entries += try member.projection(snapshot.members[index])
+            entries += try member.projection(snapshot.members[index], layout)
         }
         let bound = Self.wires(for: snapshot.members)
         for (position, wire) in Spec.wires.enumerated() {
@@ -605,14 +623,22 @@ extension SystemMachine: SystemMemberMachine {
         Spec.members.flatMap(\.copyRoles)
     }
 
-    public func _systemInsideSteps(_ number: Int) throws
+    public func _systemInsideSteps(_ number: Int, failed: (Action, NativeMachineEvaluationError) throws -> Void) throws
         -> [(action: Action, member: Self, requests: [TransitionEffectObservation])] {
         var context = CheckingContext(registers: CheckingRegisters())
-        return try insideStep(number, checking: &context).map { (action: $0.action, member: $0.machine, requests: $0.outputs) }
+        return try insideStep(number, checking: &context, failed: failed).map {
+            (action: $0.action, member: $0.machine, requests: $0.outputs)
+        }
     }
 
     public func _systemModel() throws -> Spec.Model {
         try Self.model(at: snapshot)
+    }
+
+    /// Only a claim reads `isIdle`. Probing it here would take the member's turns again and
+    /// attribute a failed turn to whichever input loaded the holder.
+    public func _systemModelForStep() throws -> Spec.Model {
+        try Spec.load(SystemModels(members: snapshot.members, configuration: snapshot.configuration))
     }
 
     /// Each box stored back from the struct; the queues stay. An own action of a model holding this one may change
@@ -649,54 +675,35 @@ extension SystemMachine: SystemMemberMachine {
     }
 }
 
-/// A model whose process steps call or read owned members runs those steps in place on its struct, which the system
-/// machine does not do: it would check something other than what runs. `#check` refuses such a model until it explores
-/// through the composer.
-@_documentation(visibility: internal)
-public protocol _StepsCallingMembers {
-    /// The steps, by their Swift names, in the model and in its members at any depth.
-    static var _stepsCallingMembers: [String] { get }
-}
+/// A report names flattened fields. The exported TLA+ instead declares one record per role
+/// and a function from copy IDs to records for a family.
+enum SystemProjection {
+    case flat, exported
 
-extension SystemSpecification {
-    public static var _stepsCallingMembers: [String] { [] }
-}
-
-extension SystemMachine: _StepsCallingMembers {
-    public static var _stepsCallingMembers: [String] { Spec._stepsCallingMembers }
-}
-
-/// The steps of `model`, and of its members at any depth, that call or read an owned member.
-@_documentation(visibility: internal)
-public func _stepsCallingMembers(of model: Any.Type) -> [String] {
-    guard let model = model as? any CheckableModel.Type else { return [] }
-    func steps<Model: CheckableModel>(_: Model.Type) -> [String] {
-        (Model.Machine.self as? any _StepsCallingMembers.Type)?._stepsCallingMembers ?? []
-    }
-    return steps(model)
-}
-
-/// Why `#check` refuses a model of `Machine`, if it does: some process step calls or reads an owned member.
-package func composerOnlyRefusal<Machine>(_: Machine.Type, model: String) -> String? {
-    guard let steps = (Machine.self as? any _StepsCallingMembers.Type)?._stepsCallingMembers, !steps.isEmpty else {
-        return nil
-    }
-    return """
-        \(model) cannot be checked yet: its process steps \(steps.joined(separator: ", ")) call or read an @Owned \
-        member. Such a step runs in place on the model's struct, and #check does not explore that way until it runs \
-        through the composer, so a check now would claim results for steps it never ran.
-        """
-}
-
-/// A check refused because the model's process steps call or read an owned member (`composerOnlyRefusal`). Every
-/// check path throws it before exploring, so none reports on steps it never ran.
-public struct StepsCallingMembersRefusal: Error, CustomStringConvertible {
-    public let description: String
-
-    /// Throws for a model of `Machine` that the system machine cannot explore faithfully.
-    package static func check<Machine>(_: Machine.Type) throws(Self) {
-        if let refusal = composerOnlyRefusal(Machine.self, model: String(describing: Machine.self)) {
-            throw Self(description: refusal)
+    func entry(_ role: String, value: TLAValue) throws -> TLAStateProjection.Entry {
+        guard let token = TLAStateProjection.Token(validating: role) else {
+            throw TLAStateProjectionDiagnostic.invalidKey(path: role)
         }
+        return .init(token: token, value: value)
+    }
+}
+
+extension StateMachine {
+    package func exportedProjection(of snapshot: Snapshot) throws -> TLAStateProjection {
+        if let system = self as? any ScheduledSystem, let state = snapshot as? SystemSnapshot {
+            return try system.projection(of: state, layout: .exported)
+        }
+        return try formalProjection(of: snapshot)
+    }
+}
+
+extension SystemMemberMachine {
+    /// An embedded state uses the gate's record names. The generated member knows the spelling of
+    /// its own control fields and locals. Keep a system's queues and their nested role paths intact.
+    func exportedRecord() throws -> TLAValue {
+        if !(self is any ScheduledSystem), let member = try _systemModel() as? any _LinkedComposable {
+            return member._linkedFormal
+        }
+        return _LinkedFormal.record(try exportedProjection(of: snapshot))
     }
 }

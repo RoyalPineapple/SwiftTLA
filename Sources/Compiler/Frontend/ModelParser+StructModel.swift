@@ -245,13 +245,13 @@ extension ParserSession {
         let offset = property.declaration.positionAfterSkippingLeadingTrivia.utf8Offset
         let name = property.name
         func predicateBody() throws(SourceParseDiagnostic) -> PredicateBody<StateExpr> {
-            if property.claimIndex != nil, model.checkedModel != nil, model.hasMachine || property.role != .assumption {
+            if property.claimIndex != nil, model.checkedModel != nil {
                 let swift = property.check.name.unescapedSwift
                 let identity = GeneratedSwiftDigest.hash(type: swift, declaration: property.body, members: [], dependencies: [:])
                 return .getter(swift: swift, formal: name, identity: identity)
             }
-            // The declaration may still need a sibling. A stateless assumption
-            // also needs its expression to capture printed values in order.
+            // The declaration may still need a sibling. Its expression then gives only the claim's dependencies, and an
+            // unresolved stateless assumption may still print through `TLCComparison`.
             recordsEvaluations = property.role == .assumption && !model.hasMachine
             defer { recordsEvaluations = false }
             guard property.role == .actionConstraint else {
@@ -449,7 +449,7 @@ extension ParserSession {
         return (domain, element)
     }
 
-    func parameterDomain(_ parameter: StructModelSyntax.Parameter, model: String)
+    func parameterDomain(_ parameter: StructModelSyntax.Parameter, model: String, holderSends: Bool = false)
         throws(SourceParseDiagnostic) -> (domain: StateExpr, element: CompiledValueType) {
         let type = try? sourceTypeResolver.resolve(parameter.type)
         if let written = parameter.domain {
@@ -465,6 +465,9 @@ extension ParserSession {
         // A `MemberID` ranges over the ids the check's bound allows: TLA+'s `CONSTANT` set of them.
         if parameter.isMemberID, let type, case .parameter(let name) = type { return (.typeParameterValues(name), type) }
         if let type, let domain = wholeTypeDomain(type) { return (domain, type) }
+        // Only the holder calls the action and runs the author's method with the value it computed. The model alone
+        // has no value to try, and `#check` of it alone is refused (`_swiftTLASentByHolder`).
+        if holderSends, let type { return (.value(.set([])), type) }
         throw SourceParseDiagnostic(message: "'\(parameter.name)' has infinitely many values: write its domain "
             + "on the parameter, as in `@In(0...2) \(parameter.name): Int`.", source: parameter.syntax)
     }
@@ -478,11 +481,15 @@ extension ParserSession {
         algorithmSourceDiagnostic = nil
         var bindings: [ActionBinding] = []
         var bodyScope = sourceScope
-        for parameter in action.parameters {
+        for (index, parameter) in action.parameters.enumerated() {
             let domain: StateExpr
             let element: CompiledValueType
+            if parameter.domain == nil, !parameter.isMemberID,
+               (try? sourceTypeResolver.resolve(parameter.type)).flatMap(wholeTypeDomain) == nil {
+                declarationLocations.sentByHolder[action.swiftName, default: []].append(index)
+            }
             do {
-                (domain, element) = try parameterDomain(parameter, model: model)
+                (domain, element) = try parameterDomain(parameter, model: model, holderSends: true)
             } catch {
                 components.diagnostics.append(error)
                 return nil

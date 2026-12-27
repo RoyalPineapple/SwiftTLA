@@ -2,6 +2,8 @@ import SwiftSyntax
 import SwiftTLA
 
 extension SwiftEmitter {
+    /// A model with only settings and assumptions. Its check runs the author's own `@Assumption` getters on the
+    /// author's struct, loaded from the configuration, so a Swift trap in them stops the check as it stops the app.
     mutating func assumptionMembers() throws -> [DeclSyntax] {
         guard program.layout.variables.isEmpty, program.behavior.actions.isEmpty,
               program.behavior.invariants.isEmpty, program.behavior.reachabilityProperties.isEmpty,
@@ -11,12 +13,9 @@ extension SwiftEmitter {
               !program.behavior.assumptions.isEmpty else {
             throw unsupported("assumption-only module with no state, actions, or selected state checks")
         }
-        let terms = try program.behavior.assumptions.map { clause in
-            guard let query = clause.loweredQuery else { throw unsupported("missing assumption expression") }
-            return query.expression
-        }
-        let assumption = terms.dropFirst().reduce(terms[0]) {
-            .init(operation: .and, resultType: .bool, children: [$0, $1])
+        let assumptions = model.surface.authoredStruct?.assumptions ?? []
+        guard program.behavior.assumptions.elementsEqual(assumptions, by: { $0.body.matches(swift: $1) }) else {
+            throw unsupported("the checked assumptions do not match the model's declarations")
         }
         var declarations = try configurationDeclarations(includeStoredConfiguration: false)
         declarations += try valueTypeDeclarations()
@@ -25,30 +24,18 @@ extension SwiftEmitter {
         defer { expressionFragments = nil }
         let configured = !program.layout.parameters.isEmpty
         let parameterArgument = configured ? "configuration: Configuration" : ""
-        let substitutions = Dictionary(uniqueKeysWithValues: try program.layout.parameters.map { parameter in
-            let field = parameter.reference.name
-            return (parameter.binder, try nativeConfigurationValue("configuration.`\(field)`",
-                field: field, type: program.bindingTypes[parameter.binder]!))
-        })
-        printTOutputName = "_evaluatedValues"
-        defer { printTOutputName = nil }
-        let assumptionExpression = try expression(assumption, state: "", substitutions: substitutions)
-        var pending = [assumption]
-        var recordsOutput = false
-        while let candidate = pending.popLast() {
-            if candidate.operation == .printT || candidate.operation == .printReturning { recordsOutput = true; break }
-            pending.append(contentsOf: candidate.children)
-        }
+        // The loading initializer the macro declares in an extension takes each setting as the author's struct
+        // stores it, by the overload of `_assumedSetting` that the stored type selects.
+        let load = configured ? "try Self(_swiftTLAAssuming: configuration)" : "Self(_swiftTLAAssuming: ())"
+        let read = assumptions.map { "(\(String(reflecting: $0)), { _model.`\($0)` })" }.joined(separator: ", ")
+        let names = assumptions.map { String(reflecting: $0) }.joined(separator: ", ")
         declarations += try fragments.declarations("""
         public static func evaluateAssumptions(\(parameterArgument)) throws -> AssumptionEvaluation {
-            \(recordsOutput ? "var" : "let") _evaluatedValues: [SwiftTLA.AssumptionPrint<SwiftTLA.TLAValue>] = []
-            let satisfied = \(assumptionExpression)
-            return AssumptionEvaluation(
-                satisfied: satisfied,
-                prints: _evaluatedValues)
+            let _model = \(load)
+            return SwiftTLA._authoredAssumptions([\(read)])
         }
-        """)
-        declarations += try fragments.declarations("""
+        @_documentation(visibility: internal)
+        public static var _assumptionNames: [\(nativeStringType)] { [\(names)] }
         public static var _modelDeclarationName: String { \(String(reflecting: model.typeName)) }
         public static var _compilationIdentity: String { \(String(reflecting: program.identity.value)) }
         """)

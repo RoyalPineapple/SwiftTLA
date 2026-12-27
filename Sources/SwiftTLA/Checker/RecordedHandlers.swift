@@ -110,6 +110,9 @@ extension SystemMachine: RecordedSystem {
             queues[delivery].removeFirst()
             return try [site.move(output)] + inlineHandlers(action, queues, after) { try site.run(&$0, output, wire.copyNumber) }
         }
+        if let position = Spec._wholeTurns.firstIndex(where: { $0.0 == action }) {
+            return try inlineHandlers(action, snapshot.queues, after) { try Spec.takeWholeTurn(position, on: &$0) }
+        }
         guard let (index, input) = selected else { return [] }
         if let own = input as? Spec.OwnAction, Spec._insideAction(action) == nil {
             return try inlineHandlers(action, snapshot.queues, after) {
