@@ -53,14 +53,17 @@ extension SystemMachine {
             return moves
         }
 
-        if !inputsOnly {
+        // Candidate inputs do not depend on scheduling. Enabled inputs still
+        // wait for any moving turn that holds priority, even when we omit
+        // those internal turns from the returned row.
+        if !inputsOnly || (quiet && !candidatesOnly) {
             try root._turns { turn in
                 guard let site = turn as? _OwnedTurn, let action = Root._ownedAction(turn) as? Action else {
                     throw SystemMachineError.memberMismatch
                 }
                 if let inside, inside != site.number { return }
-                internalActions.append(action)
-                let requested = selected == nil || selected == action
+                if !inputsOnly { internalActions.append(action) }
+                let requested = !inputsOnly && (selected == nil || selected == action)
                 if selected == action { selectedTurn = true }
                 let holds = Root._holdsActions(turn)
                 guard !candidatesOnly && (requested || (quiet && holds)) else { return }
