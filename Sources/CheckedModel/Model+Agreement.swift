@@ -214,6 +214,8 @@ extension Model {
             }
             func checkSteps(_ shape: Temporal.Shape) throws(Expr.Malformed) {
                 switch shape {
+                case .all(let children):
+                    for child in children { try checkSteps(child) }
                 case .conditional(_, let yes, let no):
                     try checkSteps(yes)
                     try checkSteps(no)

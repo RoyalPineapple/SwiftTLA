@@ -325,7 +325,7 @@ import Testing
             "An `@Assumption` reads constants and settings only; a claim about state is an `@Invariant`.", "a == 0"),
         ("private(set) var s: Set<Int> = []\n    @Action mutating func f() { s.removeAll() }", "`.removeAll` as a statement is not in the subset.", "s.removeAll()"),
         ("private(set) var a = 0\n    @Temporal var t: TemporalProperty { .sometimes(a == 0) }",
-            "A temporal claim is `.always(p)`, `.eventually(p)`, `.alwaysEventually(p)`, `.eventuallyAlways(p)` or `.leadsTo(p, q)`.",
+            "Use a temporal operator such as `.eventually(p)`, `.eventuallyIfEver(p, q)` or `.all([first, second])`.",
             ".sometimes(a == 0)"),
         ("let n: Int\n    private(set) var a: Int\n    init(n: Int) { self.n = n + 1; a = 0 }", "`n` takes the parameter of the same name, unchanged.", "n + 1"),
         ("let n: Int\n    private(set) var a: Int\n    init(n: Int) { self.n = n }", "Give the property its starting value here or in `init`.", "private(set) var a: Int"),
