@@ -21,7 +21,7 @@ struct ArrivalReview {
     }
 
     enum Phase: String, CaseIterable, Sendable {
-        case idle, boundary, identity, probing, admission, claims
+        case idle, boundary, identity, probing, admission, claims, move
     }
 
     enum Decision: String, CaseIterable, Sendable {
@@ -126,6 +126,15 @@ struct ArrivalReview {
         }
     }
 
+    /// The state has already answered its own claims. Its new incoming edge has not.
+    @Action mutating func reviewMove(@In(1...3) state: Int) throws {
+        try #when(phase == .identity && !initial && stopOnViolation && state > 0)
+        seenState = state
+        known = true
+        phase = .move
+        outputs.invariants()
+    }
+
     /// The temporal safety probe asked by a moved identity, or by the claim review.
     @Action mutating func probed() throws {
         try #when(phase == .probing || phase == .claims)
@@ -142,8 +151,12 @@ struct ArrivalReview {
     }
 
     @Action mutating func safety(@In([false, true]) violation: Bool) throws {
-        try #when(phase == .claims)
-        try review.safety(violation: violation)
+        try #when(phase == .claims || phase == .move)
+        if phase == .move {
+            decide(violation ? .violation : .retain)
+        } else {
+            try review.safety(violation: violation)
+        }
     }
 
     /// Asks the claim review to start. It is called before this model writes anything in the step, because the

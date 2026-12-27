@@ -8,6 +8,9 @@ private struct SafetyOccurrence: StateMachine {
     let snapshot: Int
     let claim: TemporalCondition<@Sendable (Int, Int) throws -> Bool>
 
+    enum Tail { case excluded, overBudget, fault }
+    var tail: Tail = .excluded
+
     static var formalPropertyNames: [Property: String] {
         Dictionary(uniqueKeysWithValues: Property.allCases.map { ($0, $0.rawValue) })
     }
@@ -19,7 +22,7 @@ private struct SafetyOccurrence: StateMachine {
 
     func hasSameConfiguration(as other: Self) -> Bool { true }
     func assumptionsHold() throws -> Bool { true }
-    func satisfiesStateConstraint() throws -> Bool { snapshot != 2 }
+    func satisfiesStateConstraint() throws -> Bool { tail != .excluded || snapshot != 2 }
     func initialCheckingRegisters() throws {}
     func fairnessConditions() throws -> [MachineFairnessCondition<Snapshot, Action>] { [] }
     func temporalProperties(checking: Set<Property>) throws -> [Property: TemporalCondition<@Sendable (Int, Int) throws -> Bool>] {
@@ -32,6 +35,15 @@ private struct SafetyOccurrence: StateMachine {
     func successors() throws -> [(action: Action, machine: Self)] { throw ProbeFault.replayed }
     func visitSuccessors(checking context: inout CheckingContext<Void>,
                          _ visit: (Action, Self) throws -> Bool) throws -> Bool {
+        if tail != .excluded {
+            if snapshot == 0 {
+                _ = try visit(.stay, .init(snapshot: 1, claim: claim, tail: tail))
+            } else if snapshot == 1, try visit(.stay, .init(snapshot: 0, claim: claim, tail: tail)) {
+                if tail == .fault { throw ProbeFault.unselected }
+                _ = try visit(.stay, .init(snapshot: 2, claim: claim, tail: tail))
+            }
+            return snapshot < 2
+        }
         // Two equal explicit arrivals, a boundary, a move back to the root and a
         // physical self-loop, which is not the implicit state observation.
         for value in (snapshot == 0 ? [1, 1, 2] : [0, 1]) {
@@ -56,6 +68,32 @@ struct FiniteSafetyObservationTests {
     private func retained(_ claim: Claim) throws -> Graph {
         try Graph(initialMachines: [.init(snapshot: 0, claim: claim)], maximumStates: 2,
                   checking: .init(properties: [.finite], checkDeadlock: false))
+    }
+
+    @Test("A failing edge to the root precedes a later state limit or fault")
+    func backEdge() {
+        for tail in [SafetyOccurrence.Tail.overBudget, .fault] {
+            #expect(throws: Never.self) {
+                let start = SafetyOccurrence(snapshot: 0, claim: .always { $0 != 1 || $1 != 0 }, tail: tail)
+                let result = try Graph.check(initialMachines: [start], maximumStates: 2,
+                                             checking: .init(properties: [.finite], checkDeadlock: false))
+                guard case .counterexample(let violation) = result else {
+                    Issue.record("Lost the first conclusive transition")
+                    return
+                }
+                #expect(violation.trace.map { $0.state } == [0, 1, 0])
+                #expect(violation.trace.compactMap { $0.action } == [.stay, .stay])
+            }
+        }
+    }
+
+    @Test("An exhaustive traversal still observes a fault after a failing back edge")
+    func faultAfterRepeat() {
+        let start = SafetyOccurrence(snapshot: 0, claim: .always { $0 != 1 || $1 != 0 }, tail: .fault)
+        #expect(throws: ProbeFault.unselected) {
+            _ = try Graph(initialMachines: [start], maximumStates: 2,
+                          checking: .init(properties: [.finite], checkDeadlock: false))
+        }
     }
 
     @Test("The same physical row serves arrival, all-only temporal judgment and reporting")
