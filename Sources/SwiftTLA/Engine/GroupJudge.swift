@@ -213,10 +213,6 @@ struct GroupJudge {
 
     var _swiftTLAArriving: [SwiftTLA.TransitionEffectObservation]?
 
-    /// Which box of a model holding this one the model is: 0 except while the holder takes one of its own
-    /// actions (`_systemRequesting`). A trace names the holder's method that took each output by it.
-    var _swiftTLARequester: SwiftTLA.TLAValue.IntegerLiteralType = 0
-
     public struct Machine: SwiftTLA.PublicDispatchMachine, SwiftTLA.UnconfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.UnconfiguredSystemMemberMachine, SwiftTLA._HeldFields, SwiftTLA._HeldMachine {
         public typealias State = GroupJudge.State
         public typealias Action = GroupJudge.Action
@@ -691,6 +687,10 @@ struct GroupJudge {
         @_documentation(visibility: internal)
         public typealias _OwnedState = State
         @_documentation(visibility: internal)
+        public static func _ownedState(_ machine: Self) -> State {
+            machine.state
+        }
+        @_documentation(visibility: internal)
         public static func _ownedState(_ _model: SystemModel) -> State {
             State(graph: _model.graph, fairness: _model.fairness)
         }
@@ -838,12 +838,6 @@ struct GroupJudge {
                 _ = try _model._performStep(_request)
                 return true
             } == true
-        }
-        @_documentation(visibility: internal)
-        public static func _systemRequesting(_ _model: GroupJudge, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> GroupJudge {
-            var _model = _model
-            _model._swiftTLARequester = _requester
-            return _model
         }
         private static func _nativeFormalValue0(_ value: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
             return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
@@ -1137,7 +1131,7 @@ struct GroupJudge {
         #else
         let _build = "release"
         #endif
-        return ("ec9ba76aac195d3b4c7b65f4a8e012925bb8b27d9c2c68db258fc982d224bd3b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("0a64328ddd55da6cd44f823e12ae915eefc005da390c50ce19bd2510116f15ee", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

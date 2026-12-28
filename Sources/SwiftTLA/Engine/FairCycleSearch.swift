@@ -696,10 +696,6 @@ struct FairCycleSearch {
 
     var _swiftTLAArriving: [SwiftTLA.TransitionEffectObservation]?
 
-    /// Which box of a model holding this one the model is: 0 except while the holder takes one of its own
-    /// actions (`_systemRequesting`). A trace names the holder's method that took each output by it.
-    var _swiftTLARequester: SwiftTLA.TLAValue.IntegerLiteralType = 0
-
     private static func start() async throws {
         SwiftTLA._unavailableProcessCall()
     }
@@ -2014,6 +2010,10 @@ struct FairCycleSearch {
         @_documentation(visibility: internal)
         public typealias _OwnedState = State
         @_documentation(visibility: internal)
+        public static func _ownedState(_ machine: Self) -> State {
+            machine.state
+        }
+        @_documentation(visibility: internal)
         public static func _ownedState(_ _model: SystemModel) -> State {
             State(searching: _model.searching, graph: _model.graph, ranks: _model.ranks, fairness: _model.fairness, required: _model.required, root: _model.root, node: _model.node, visited: _model.visited, status: _model.status, level: _model.level, parent: _model.parent, parentEdge: _model.parentEdge, numbered: _model.numbered, head: _model.head, current: _model.current, edge: _model.edge, bestParent: _model.bestParent, bestEdge: _model.bestEdge, found: _model.found, walker: _model.walker, cycle: _model.cycle, cycleEdges: _model.cycleEdges)
         }
@@ -2336,12 +2336,6 @@ struct FairCycleSearch {
                 _ = try _model._performStep(_request)
                 return true
             } == true
-        }
-        @_documentation(visibility: internal)
-        public static func _systemRequesting(_ _model: FairCycleSearch, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> FairCycleSearch {
-            var _model = _model
-            _model._swiftTLARequester = _requester
-            return _model
         }
         private static func _nativeFormalValue0(_ value: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
             return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
@@ -2909,7 +2903,7 @@ struct FairCycleSearch {
         #else
         let _build = "release"
         #endif
-        return ("b558d4252204fdf48016267fbf7dd4015619714c008012cec8f5c4f17d5e0f05", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("acf03aed7224bd932d5926ed379f0367b8984bbb199736a156fc026913090f2c", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

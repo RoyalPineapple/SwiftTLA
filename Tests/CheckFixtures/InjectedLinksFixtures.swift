@@ -40,3 +40,30 @@ struct ChimeOwner {
 
     @Reachable var both: Bool { confirmed == 2 }
 }
+
+/// Sparse ids distinguish a bound client from its place in dictionary order.
+@TLAModel
+struct ChimeCopies {
+    @Linked(capacity: 2) var chime = FiniteChime()
+    @Owned private(set) var callers: [MemberID<ChimeShop>: ChimeShop] = [:]
+    private(set) var confirmed = 0
+
+    @Action mutating func add(_ id: MemberID<ChimeShop>) throws {
+        try #when(callers[id] == nil)
+        callers[id] = ChimeShop(supplied: \Self.$chime)
+    }
+
+    @Action mutating func ring(_ id: MemberID<ChimeShop>) throws {
+        try #when(callers[id] != nil)
+        try callers[id]?.ring()
+    }
+
+    @Outputs(of: \Self.$chime)
+    private mutating func receive(_ reply: FiniteChime.Output) {
+        switch reply {
+        case .counted(let value): confirmed = value
+        }
+    }
+
+    @Reachable var both: Bool { confirmed == 2 }
+}

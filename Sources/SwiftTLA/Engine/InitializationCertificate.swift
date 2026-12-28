@@ -1340,6 +1340,10 @@ package struct InitializationCertificate {
         @_documentation(visibility: internal)
         public typealias _OwnedState = State
         @_documentation(visibility: internal)
+        public static func _ownedState(_ machine: Self) -> State {
+            machine.state
+        }
+        @_documentation(visibility: internal)
         public static func _ownedState(_ _model: SystemModel) -> State {
             State(initializedBy: _model.initializedBy, admitted: _model.admitted, cursor: _model.cursor, reason: _model.reason, offendingEntry: _model.offendingEntry, offender: _model.offender)
         }
@@ -1586,10 +1590,6 @@ package struct InitializationCertificate {
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout InitializationCertificate, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
             false
-        }
-        @_documentation(visibility: internal)
-        public static func _systemRequesting(_ _model: InitializationCertificate, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> InitializationCertificate {
-            return _model
         }
         private static func _nativeFormalValue0(_ value: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
             return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
@@ -1920,7 +1920,7 @@ package struct InitializationCertificate {
         #else
         let _build = "release"
         #endif
-        return ("8f8d9dce6257d7f0081abe7036d03386f105329dfe2484f8254c10ca7d5ab29c", _build, [])
+        return ("1aa70921749b5e25b303bfccf3d7e5b185f7b9802b33c6076da2c72bc5fcc4b0", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

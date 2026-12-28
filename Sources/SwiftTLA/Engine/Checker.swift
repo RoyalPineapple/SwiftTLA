@@ -417,7 +417,13 @@ struct Checker {
             _explore = newValue
         }
         _modify {
-            yield &_explore
+            do {
+                SwiftTLA._enterOwned("explore")
+                defer {
+                    SwiftTLA._leaveOwned()
+                }
+                yield &_explore
+            }
             _swiftTLATakeOutputs_explore()
         }
     }
@@ -434,7 +440,13 @@ struct Checker {
             _paths = newValue
         }
         _modify {
-            yield &_paths
+            do {
+                SwiftTLA._enterOwned("paths")
+                defer {
+                    SwiftTLA._leaveOwned()
+                }
+                yield &_paths
+            }
             _swiftTLATakeOutputs_paths()
         }
     }
@@ -451,7 +463,13 @@ struct Checker {
             _replay = newValue
         }
         _modify {
-            yield &_replay
+            do {
+                SwiftTLA._enterOwned("replay")
+                defer {
+                    SwiftTLA._leaveOwned()
+                }
+                yield &_replay
+            }
             _swiftTLATakeOutputs_replay()
         }
     }
@@ -948,10 +966,6 @@ struct Checker {
     }
 
     var _swiftTLAArriving: [SwiftTLA.TransitionEffectObservation]?
-
-    /// Which box of a model holding this one the model is: 0 except while the holder takes one of its own
-    /// actions (`_systemRequesting`). A trace names the holder's method that took each output by it.
-    var _swiftTLARequester: SwiftTLA.TLAValue.IntegerLiteralType = 0
 
     private static func _swiftTLAMembersMakeNoServiceCalls() {
         _ = Explore._SwiftTLAHoldable.self
@@ -2214,12 +2228,6 @@ struct Checker {
                 return true
             } == true
         }
-        @_documentation(visibility: internal)
-        public static func _systemRequesting(_ _model: Checker, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> Checker {
-            var _model = _model
-            _model._swiftTLARequester = _requester
-            return _model
-        }
     }
 
     public typealias StepInput = Action
@@ -2815,7 +2823,8 @@ struct Checker {
         }
         if _explore._swiftTLAOutputs._said.count == 1 {
             let _output = _explore._swiftTLAOutputs._said.removeLast()
-            SwiftTLA._observeTakenOutput(_output, of: _explore._swiftTLAOutputs, requester: _explore._swiftTLARequester)
+            SwiftTLA._observeTakenOutput(_output, of: _explore._swiftTLAOutputs, from: "explore",
+        handler: "explored", location: .init(file: "Checker.swift", line: 227, column: 5, endLine: 249, endColumn: 6, fileID: "SwiftTLA/Checker.swift"))
             do {
                 try SwiftTLA._authoredStep(`explored`(_output))
             } catch {
@@ -2826,7 +2835,8 @@ struct Checker {
         var _said = _explore._swiftTLAOutputs._said
         _explore._swiftTLAOutputs._said = []
         for _output in _said {
-            SwiftTLA._observeTakenOutput(_output, of: _explore._swiftTLAOutputs, requester: _explore._swiftTLARequester)
+            SwiftTLA._observeTakenOutput(_output, of: _explore._swiftTLAOutputs, from: "explore",
+        handler: "explored", location: .init(file: "Checker.swift", line: 227, column: 5, endLine: 249, endColumn: 6, fileID: "SwiftTLA/Checker.swift"))
             do {
                 try SwiftTLA._authoredStep(`explored`(_output))
             } catch {
@@ -2848,7 +2858,8 @@ struct Checker {
         }
         if _paths._swiftTLAOutputs._said.count == 1 {
             let _output = _paths._swiftTLAOutputs._said.removeLast()
-            SwiftTLA._observeTakenOutput(_output, of: _paths._swiftTLAOutputs, requester: _paths._swiftTLARequester)
+            SwiftTLA._observeTakenOutput(_output, of: _paths._swiftTLAOutputs, from: "paths",
+        handler: "found", location: .init(file: "Checker.swift", line: 371, column: 5, endLine: 378, endColumn: 6, fileID: "SwiftTLA/Checker.swift"))
             do {
                 try SwiftTLA._authoredStep(`found`(_output))
             } catch {
@@ -2859,7 +2870,8 @@ struct Checker {
         var _said = _paths._swiftTLAOutputs._said
         _paths._swiftTLAOutputs._said = []
         for _output in _said {
-            SwiftTLA._observeTakenOutput(_output, of: _paths._swiftTLAOutputs, requester: _paths._swiftTLARequester)
+            SwiftTLA._observeTakenOutput(_output, of: _paths._swiftTLAOutputs, from: "paths",
+        handler: "found", location: .init(file: "Checker.swift", line: 371, column: 5, endLine: 378, endColumn: 6, fileID: "SwiftTLA/Checker.swift"))
             do {
                 try SwiftTLA._authoredStep(`found`(_output))
             } catch {
@@ -2881,7 +2893,8 @@ struct Checker {
         }
         if _replay._swiftTLAOutputs._said.count == 1 {
             let _output = _replay._swiftTLAOutputs._said.removeLast()
-            SwiftTLA._observeTakenOutput(_output, of: _replay._swiftTLAOutputs, requester: _replay._swiftTLARequester)
+            SwiftTLA._observeTakenOutput(_output, of: _replay._swiftTLAOutputs, from: "replay",
+        handler: "replayed", location: .init(file: "Checker.swift", line: 380, column: 5, endLine: 400, endColumn: 6, fileID: "SwiftTLA/Checker.swift"))
             do {
                 try SwiftTLA._authoredStep(`replayed`(_output))
             } catch {
@@ -2892,7 +2905,8 @@ struct Checker {
         var _said = _replay._swiftTLAOutputs._said
         _replay._swiftTLAOutputs._said = []
         for _output in _said {
-            SwiftTLA._observeTakenOutput(_output, of: _replay._swiftTLAOutputs, requester: _replay._swiftTLARequester)
+            SwiftTLA._observeTakenOutput(_output, of: _replay._swiftTLAOutputs, from: "replay",
+        handler: "replayed", location: .init(file: "Checker.swift", line: 380, column: 5, endLine: 400, endColumn: 6, fileID: "SwiftTLA/Checker.swift"))
             do {
                 try SwiftTLA._authoredStep(`replayed`(_output))
             } catch {
@@ -2994,6 +3008,9 @@ struct Checker {
         public typealias _OwnedState = Checker.OwnedState
         public static func _ownedState(_ _model: Model) -> _OwnedState {
             _OwnedState(own: Checker.State(claim: _model.claim, acceptsFinite: _model.acceptsFinite, checksMoves: _model.checksMoves, boundaryVisit: _model.boundaryVisit, boundarySource: _model.boundarySource, visits: _model.visits, projected: _model.projected, graph: _model.graph, tracing: _model.tracing, leadTrace: _model.leadTrace, temporalStatus: _model.temporalStatus, temporalTrace: _model.temporalTrace), explore: Explore.Machine._ownedState(_model._explore), paths: PathSearch.Machine._ownedState(_model._paths), replay: Replay.Machine._ownedState(_model._replay))
+        }
+        public static func _ownedState(_ parts: SwiftTLA.SystemModels) throws -> _OwnedState {
+            _OwnedState(own: try parts._ownMachine(as: Checker.OwnMachine.self).state, explore: try parts._project(1, as: Explore.Machine.self, Explore.Machine._ownedState), paths: try parts._project(2, as: PathSearch.Machine.self, PathSearch.Machine._ownedState), replay: try parts._project(3, as: Replay.Machine.self, Replay.Machine._ownedState))
         }
 
         public typealias _Invariant = Checker.Invariant
@@ -4086,21 +4103,12 @@ struct Checker {
         }
         public static var _outputSites: [SwiftTLA.SystemOutputSite<Self>] {
             [
-                SwiftTLA.SystemOutputSite(from: 1, Explore.Machine.self,
-                    method: "explored", location: .init(file: "Checker.swift", line: 227, column: 5, endLine: 249, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
-                    handler: { _model, _output in
-                        try SwiftTLA._authoredStep(_model.`explored`(_output))
-                    }),
-                SwiftTLA.SystemOutputSite(from: 2, PathSearch.Machine.self,
-                    method: "found", location: .init(file: "Checker.swift", line: 371, column: 5, endLine: 378, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
-                    handler: { _model, _output in
-                        try SwiftTLA._authoredStep(_model.`found`(_output))
-                    }),
-                SwiftTLA.SystemOutputSite(from: 3, Replay.Machine.self,
-                    method: "replayed", location: .init(file: "Checker.swift", line: 380, column: 5, endLine: 400, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
-                    handler: { _model, _output in
-                        try SwiftTLA._authoredStep(_model.`replayed`(_output))
-                    })
+                SwiftTLA.SystemOutputSite(from: 1,
+                    method: "explored", location: .init(file: "Checker.swift", line: 227, column: 5, endLine: 249, endColumn: 6, fileID: "SwiftTLA/Checker.swift")),
+                SwiftTLA.SystemOutputSite(from: 2,
+                    method: "found", location: .init(file: "Checker.swift", line: 371, column: 5, endLine: 378, endColumn: 6, fileID: "SwiftTLA/Checker.swift")),
+                SwiftTLA.SystemOutputSite(from: 3,
+                    method: "replayed", location: .init(file: "Checker.swift", line: 380, column: 5, endLine: 400, endColumn: 6, fileID: "SwiftTLA/Checker.swift"))
             ]
         }
 
@@ -4123,16 +4131,19 @@ struct Checker {
         public static let wires: [SwiftTLA.SystemWire<_SwiftTLASystem>] = []
         public static let handlers: [SwiftTLA.SystemHandler<_SwiftTLASystem>] = [
             SwiftTLA.SystemHandler(from: 1, Explore.Machine.self,
+                method: "explored", location: .init(file: "Checker.swift", line: 227, column: 5, endLine: 249, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
                 handler: { _model, _output in
                     try SwiftTLA._authoredStep(_model.`explored`(_output))
                 },
                 dropping: []),
             SwiftTLA.SystemHandler(from: 2, PathSearch.Machine.self,
+                method: "found", location: .init(file: "Checker.swift", line: 371, column: 5, endLine: 378, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
                 handler: { _model, _output in
                     try SwiftTLA._authoredStep(_model.`found`(_output))
                 },
                 dropping: []),
             SwiftTLA.SystemHandler(from: 3, Replay.Machine.self,
+                method: "replayed", location: .init(file: "Checker.swift", line: 380, column: 5, endLine: 400, endColumn: 6, fileID: "SwiftTLA/Checker.swift"),
                 handler: { _model, _output in
                     try SwiftTLA._authoredStep(_model.`replayed`(_output))
                 },
@@ -4609,21 +4620,12 @@ struct Checker {
             }
         }
 
-        public static func requesting(_ _model: Checker, base _base: SwiftTLA.TLAValue.IntegerLiteralType) -> Checker {
-            var _system = _model
-            _system = Checker.OwnMachine._systemRequesting(_system, as: SwiftTLA.SystemRequestMarks.mark(_base, box: 0))
-            _system.`_explore` = Explore.Machine._systemRequesting(_system.`_explore`, as: SwiftTLA.SystemRequestMarks.mark(_base, box: 1))
-            _system.`_paths` = PathSearch.Machine._systemRequesting(_system.`_paths`, as: SwiftTLA.SystemRequestMarks.mark(_base, box: 2))
-            _system.`_replay` = Replay.Machine._systemRequesting(_system.`_replay`, as: SwiftTLA.SystemRequestMarks.mark(_base, box: 3))
-            return _system
-        }
 
-        public static func _said(_ _model: inout Checker) -> (requester: Int, said: [SwiftTLA.TransitionEffectObservation]) {
+        public static func _said(_ _model: inout Checker) -> [SwiftTLA.TransitionEffectObservation] {
         defer {
             _model._swiftTLAOutputs._said.removeAll()
         }
-        return (_model._swiftTLARequester,
-                SwiftTLA._heldOutputs(_model._swiftTLAOutputs))
+        return SwiftTLA._heldOutputs(_model._swiftTLAOutputs)
         }
 
         public static func perform(_ _action: OwnAction, on _model: inout Checker) throws {
@@ -5224,7 +5226,7 @@ struct Checker {
         #else
         let _build = "release"
         #endif
-        return ("5ed578c852bebbff6c71d93b36fecb2ee1baee0c570d01778d6a6fd5592332ac", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self])
+        return ("35370518a14ea2b6de8d5aa25d5d4a145f596d95408488d86122d4061a272cc0", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

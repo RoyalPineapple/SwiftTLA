@@ -1461,6 +1461,10 @@ package struct StronglyConnectedComponents {
         @_documentation(visibility: internal)
         public typealias _OwnedState = State
         @_documentation(visibility: internal)
+        public static func _ownedState(_ machine: Self) -> State {
+            machine.state
+        }
+        @_documentation(visibility: internal)
         public static func _ownedState(_ _model: SystemModel) -> State {
             State(index: _model.index, lowlink: _model.lowlink, component: _model.component, parent: _model.parent, cursor: _model.cursor, stack: _model.stack, top: _model.top, discovered: _model.discovered, components: _model.components, root: _model.root, current: _model.current, candidate: _model.candidate)
         }
@@ -1634,10 +1638,6 @@ package struct StronglyConnectedComponents {
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout StronglyConnectedComponents, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
             false
-        }
-        @_documentation(visibility: internal)
-        public static func _systemRequesting(_ _model: StronglyConnectedComponents, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> StronglyConnectedComponents {
-            return _model
         }
         private static func _nativeFormalValue0(_ value: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
             return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
@@ -2023,7 +2023,7 @@ package struct StronglyConnectedComponents {
         #else
         let _build = "release"
         #endif
-        return ("5ce428d86d658b8ed170669b72abe6cb95c3fbddae3cbac1597574fa06cdf86d", _build, [])
+        return ("7f4f356f7bdc416da4accb96fafe0d6ff730d3c83445ec0c9da9d50a1a201d28", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

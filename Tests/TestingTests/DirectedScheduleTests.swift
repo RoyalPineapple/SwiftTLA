@@ -51,7 +51,7 @@ struct DirectedScheduleTests {
             }
             states.insert(current.snapshot)
             let before = try observe(current._systemModel())
-            let steps = try current.steps()
+            let steps = try current.observedTurns()
             if steps.isEmpty {
                 try #require(depth == 8 && accepted.count == 2 && resumed.count == 2)
                 #expect(returned == accepted)
@@ -65,7 +65,8 @@ struct DirectedScheduleTests {
             }
             for step in steps {
                 edges.insert(Edge(start: current.snapshot, label: step.action, end: step.machine.snapshot))
-                let recorded = try step.machine._recordedTurn(step.action, from: current.snapshot, to: step.machine.snapshot)
+                let recorded = try step.machine._recordedTurn(step.action, from: current.snapshot, to: step.machine.snapshot,
+                    receipt: step.receipt)
                 let turn = try #require(recorded)
                 var requests = accepted, answers = returned, completions = resumed
                 var inbox = pending.filter { $0.receiver == "inventory" }

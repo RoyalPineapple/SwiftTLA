@@ -1767,6 +1767,10 @@ package struct ShortestTraceSearch {
         @_documentation(visibility: internal)
         public typealias _OwnedState = State
         @_documentation(visibility: internal)
+        public static func _ownedState(_ machine: Self) -> State {
+            machine.state
+        }
+        @_documentation(visibility: internal)
         public static func _ownedState(_ _model: SystemModel) -> State {
             State(level: _model.level, parent: _model.parent, parentEdge: _model.parentEdge, queue: _model.queue, admitted: _model.admitted, head: _model.head, current: _model.current, edge: _model.edge, candidate: _model.candidate, found: _model.found, walker: _model.walker, trace: _model.trace, traceEdges: _model.traceEdges)
         }
@@ -2036,10 +2040,6 @@ package struct ShortestTraceSearch {
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout ShortestTraceSearch, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
             false
-        }
-        @_documentation(visibility: internal)
-        public static func _systemRequesting(_ _model: ShortestTraceSearch, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> ShortestTraceSearch {
-            return _model
         }
         private static func _nativeFormalValue0(_ value: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
             return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
@@ -2474,7 +2474,7 @@ package struct ShortestTraceSearch {
         #else
         let _build = "release"
         #endif
-        return ("166a3537c2059c674948456fd738e118c99cdd063d983f138816a13ee050cc1a", _build, [])
+        return ("462f6425eb2a7373ba4fbabe7fe3510c0928b06f34f8775dbfd73e2eee0502ba", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

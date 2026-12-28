@@ -102,9 +102,11 @@ struct LinkedBudgetTests {
         #expect(cached.handle == handle && cached.behavior == built.behavior)
         #expect(cached.loaded && !cached.built && !cached.partitioned)
 
-        let concrete = try request.checkReport(initial: starts, maximumStates: 1_000)
-        let reduced = try request.checkReport(initial: starts, maximumStates: 1_000, plan: cold)
-        let reused = try request.checkReport(initial: starts, maximumStates: 1_000, plan: warm)
+        let (concrete, reduced, reused) = try TurnReceipt.recording(for: Machine.self) {
+            (try request.checkReport(initial: starts, maximumStates: 1_000),
+             try request.checkReport(initial: starts, maximumStates: 1_000, plan: cold),
+             try request.checkReport(initial: starts, maximumStates: 1_000, plan: warm))
+        }
         guard case .exhausted(let full) = concrete.outcome,
               case .exhausted(let projected) = reduced.outcome,
               case .exhausted(let loaded) = reused.outcome else {
@@ -127,6 +129,7 @@ struct LinkedBudgetTests {
             #expect(report.claims["completed"] == .reached)
             let witness = try #require(report.witnesses["completed"])
             let turns = witness.steps.compactMap(\.turn)
+            try #require(turns.count == witness.steps.count)
             let replies = turns.flatMap(\.events.delivered).filter { $0.sender == "service" }
             #expect(replies.count == 1)
             #expect(replies.map(\.receiver) == ["client"])

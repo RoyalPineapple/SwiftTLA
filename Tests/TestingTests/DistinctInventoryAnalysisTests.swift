@@ -60,7 +60,7 @@ struct DistinctInventoryAnalysisTests {
             let enqueued = try #require(starts.first { step in
                 step.machine.snapshot.queues.flatMap { $0 }.contains { $0.address?.caller == caller }
             })
-            let alternatives = try enqueued.machine.steps()
+            let alternatives = try enqueued.machine.observedTurns()
             var outcomes: [Machine] = []
             for step in alternatives {
                 let stock = try inventory(step.machine, role: role)
@@ -68,7 +68,8 @@ struct DistinctInventoryAnalysisTests {
                 #expect(untouched.state.available && untouched.state.debug == 0)
                 if !stock.state.available {
                     outcomes.append(step.machine)
-                    let recorded = try step.machine._recordedTurn(step.action, from: enqueued.machine.snapshot, to: step.machine.snapshot)
+                    let recorded = try step.machine._recordedTurn(step.action, from: enqueued.machine.snapshot, to: step.machine.snapshot,
+                    receipt: step.receipt)
                     let turn = try #require(recorded)
                     #expect(turn.events.delivered.first?.sender == caller)
                     #expect(turn.events.delivered.first?.receiver == role)

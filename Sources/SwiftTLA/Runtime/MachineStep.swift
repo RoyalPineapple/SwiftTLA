@@ -8,6 +8,7 @@ public struct MachineStep<M: StateMachine>: Sendable {
     public let reply: TransitionEffectObservation?
     public let branch: NativeBranchYield?
     let visible: Bool
+    package internal(set) var receipt: TurnReceipt?
     public init(action: M.Action, successor: M, inside: Int? = nil,
                 outputs: [TransitionEffectObservation] = [], reply: TransitionEffectObservation? = nil,
                 branch: NativeBranchYield? = nil, visible: Bool = true) {

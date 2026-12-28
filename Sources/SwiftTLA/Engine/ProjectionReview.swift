@@ -1622,6 +1622,10 @@ package struct ProjectionReview {
         @_documentation(visibility: internal)
         public typealias _OwnedState = State
         @_documentation(visibility: internal)
+        public static func _ownedState(_ machine: Self) -> State {
+            machine.state
+        }
+        @_documentation(visibility: internal)
         public static func _ownedState(_ _model: SystemModel) -> State {
             State(phase: _model.phase, verdict: _model.verdict, initial: _model.initial, source: _model.source, edge: _model.edge, condition: _model.condition, approvedEdges: _model.approvedEdges, approvedConditions: _model.approvedConditions, approvedProbes: _model.approvedProbes, rejectedEdge: _model.rejectedEdge, rejectedCondition: _model.rejectedCondition, behaviorAnswer: _model.behaviorAnswer)
         }
@@ -1824,10 +1828,6 @@ package struct ProjectionReview {
                 _ = try _model._performStep(_request)
                 return true
             } == true
-        }
-        @_documentation(visibility: internal)
-        public static func _systemRequesting(_ _model: ProjectionReview, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> ProjectionReview {
-            return _model
         }
         private static func _nativeFormalValue0(_ value: [SwiftTLA.TLAValue.BooleanLiteralType]) throws -> SwiftTLA.TLAValue {
             return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
@@ -2439,7 +2439,7 @@ package struct ProjectionReview {
         #else
         let _build = "release"
         #endif
-        return ("3f8725eee5b3a3c29c1e73d7b16a505563f0e2b633194d4e92038081ab7cd7b0", _build, [])
+        return ("f8b6b6ff2e191b16eab3bacd037f1ed94657ff135887033f888c9e6730388f5b", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

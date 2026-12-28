@@ -261,7 +261,9 @@ struct LinkedPreparationBenchmarkTests {
         let root = try #require(initial.first)
         let request = CheckRequest<Machine>(name, checking: selected, deadlock: nil)
         let limit = 1_000_000
-        let concrete = try request.checkReport(initial: initial, maximumStates: limit)
+        let concrete = try TurnReceipt.recording(for: Machine.self) {
+            try request.checkReport(initial: initial, maximumStates: limit)
+        }
         guard case .exhausted(let full) = concrete.outcome else { throw LinkedPlanError.incomplete }
         let referenceEdges = full.transitions.values.reduce(0) { $0 + $1.count }
         let claims = try ClaimSelection<Machine>(model: name, selection: selected.map(ClaimSelection<Machine>.name))
@@ -277,7 +279,9 @@ struct LinkedPreparationBenchmarkTests {
                     let plan = try request.linkedSearch(initial: initial, maximumStates: limit, storage: storage, workers: workers)
                     let preparationMs = Self.milliseconds(since: before)
                     let rootStart = DispatchTime.now().uptimeNanoseconds
-                    let checked = try request.checkReport(initial: initial, maximumStates: limit, plan: plan)
+                    let checked = try TurnReceipt.recording(for: Machine.self) {
+                        try request.checkReport(initial: initial, maximumStates: limit, plan: plan)
+                    }
                     let rootMs = Self.milliseconds(since: rootStart)
                     let validationStart = DispatchTime.now().uptimeNanoseconds
                     guard case .exhausted(let reduced) = checked.outcome else { throw LinkedPlanError.incomplete }

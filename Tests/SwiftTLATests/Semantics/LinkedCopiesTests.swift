@@ -73,13 +73,22 @@ extension LinkedCopiesTests {
         #expect(try !machine.refusesAFront())
     }
 
-    @Test("A dictionary of doors carried to another role keeps the sender its owner marked")
+    @Test("A reassigned dictionary keeps the sending owner separate from the destination copy")
     func reassignedSender() throws {
         let id = MemberID<HubLight>(number: 1)
-        var copies = LinkedCopies([id: HubLight()], role: "lights")
-        copies._mark(3)
+        let copies = LinkedCopies([id: HubLight()], role: "lights")
         let door = try #require(copies._assigned(to: "lamps")[id])
         #expect(door.role == "lamps")
-        #expect(door.sender == 3)
+        let log = _AuthoredEffectLog()
+        try _AuthoredEffectLog.$current.withValue(log) {
+            _enterOwned("hub")
+            defer { _leaveOwned() }
+            try door.send(.toggle)
+        }
+        let requests = log.takeRequests()
+        #expect(requests.map { Array($0.owner) } == [["hub"]])
+        #expect(requests.map(\.output.baseName) == ["_send_lamps"])
+        #expect(requests.map(\.output.copyNumber) == [1])
+        #expect(requests.allSatisfy { $0.callerCopy == nil })
     }
 }

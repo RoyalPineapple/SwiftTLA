@@ -1216,6 +1216,10 @@ package struct ReplayControl {
         @_documentation(visibility: internal)
         public typealias _OwnedState = State
         @_documentation(visibility: internal)
+        public static func _ownedState(_ machine: Self) -> State {
+            machine.state
+        }
+        @_documentation(visibility: internal)
         public static func _ownedState(_ _model: SystemModel) -> State {
             State(phase: _model.phase, verdict: _model.verdict, step: _model.step, dispatched: _model.dispatched, matched: _model.matched, shapesAccepted: _model.shapesAccepted, branchesAccepted: _model.branchesAccepted, configurationsAccepted: _model.configurationsAccepted, observedAction: _model.observedAction, observedBranchEvidence: _model.observedBranchEvidence, observedBranchMatch: _model.observedBranchMatch, observedDispatch: _model.observedDispatch, observedConfiguration: _model.observedConfiguration, observedSnapshot: _model.observedSnapshot)
         }
@@ -1461,10 +1465,6 @@ package struct ReplayControl {
                 _ = try _model._performStep(_request)
                 return true
             } == true
-        }
-        @_documentation(visibility: internal)
-        public static func _systemRequesting(_ _model: ReplayControl, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> ReplayControl {
-            return _model
         }
         private static func _nativeFormalValue0(_ value: Phase) throws -> SwiftTLA.TLAValue {
             return try { () throws -> SwiftTLA.TLAValue in
@@ -1963,7 +1963,7 @@ package struct ReplayControl {
         #else
         let _build = "release"
         #endif
-        return ("e8fb6b4647eb2ebadd8bd2dacc7f6fbb599c5e16d93b5ce286006c5606086786", _build, [])
+        return ("4c8c54ac95142d4cb1967ffb66f0d54f1414e1b53bcb9f498d032573ab40a6c9", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -1308,6 +1308,10 @@ package struct CheckVerdict {
         @_documentation(visibility: internal)
         public typealias _OwnedState = State
         @_documentation(visibility: internal)
+        public static func _ownedState(_ machine: Self) -> State {
+            machine.state
+        }
+        @_documentation(visibility: internal)
         public static func _ownedState(_ _model: SystemModel) -> State {
             State(recorded: _model.recorded, selectedRequirements: _model.selectedRequirements, lastObservation: _model.lastObservation, lastExplicit: _model.lastExplicit, lastWasGoal: _model.lastWasGoal, lastExpectation: _model.lastExpectation, lastClaim: _model.lastClaim, firstViolation: _model.firstViolation, firstUndetermined: _model.firstUndetermined, mismatches: _model.mismatches, unknown: _model.unknown, summary: _model.summary, report: _model.report)
         }
@@ -1464,10 +1468,6 @@ package struct CheckVerdict {
                 _ = try _model._performStep(_request)
                 return true
             } == true
-        }
-        @_documentation(visibility: internal)
-        public static func _systemRequesting(_ _model: CheckVerdict, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> CheckVerdict {
-            return _model
         }
         private static func _nativeFormalValue0(_ value: Claim) throws -> SwiftTLA.TLAValue {
             return try { () throws -> SwiftTLA.TLAValue in
@@ -1978,7 +1978,7 @@ package struct CheckVerdict {
         #else
         let _build = "release"
         #endif
-        return ("ce20d21984e558d5f56acd99f39283d9967365d895afd03aa3d655b02482359c", _build, [])
+        return ("b075f40daa68775b0bf09dcb76de0c47afca8a9b568079687e31f4ac8c2d1432", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

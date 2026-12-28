@@ -1496,6 +1496,10 @@ package struct VisibleSymbols {
         @_documentation(visibility: internal)
         public typealias _OwnedState = State
         @_documentation(visibility: internal)
+        public static func _ownedState(_ machine: Self) -> State {
+            machine.state
+        }
+        @_documentation(visibility: internal)
         public static func _ownedState(_ _model: SystemModel) -> State {
             State(start: _model.start, members: _model.members, pairAtoms: _model.pairAtoms, pairSymbols: _model.pairSymbols, module: _model.module, local: _model.local, edge: _model.edge, member: _model.member, fromEdge: _model.fromEdge, value: _model.value, high: _model.high, low: _model.low, clash: _model.clash)
         }
@@ -1731,10 +1735,6 @@ package struct VisibleSymbols {
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout VisibleSymbols, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
             false
-        }
-        @_documentation(visibility: internal)
-        public static func _systemRequesting(_ _model: VisibleSymbols, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> VisibleSymbols {
-            return _model
         }
         private static func _nativeFormalValue0(_ value: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
             return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
@@ -2077,7 +2077,7 @@ package struct VisibleSymbols {
         #else
         let _build = "release"
         #endif
-        return ("c40b6868566b8edce57fe4d3412fd3eff15d3b78de4b39304a8761386992c4a2", _build, [])
+        return ("2d02d40248cdf56fcc13b74b296e8d1a06d33795e21e5e322cafdca066e25175", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -466,10 +466,6 @@ struct PathSearch {
 
     var _swiftTLAArriving: [SwiftTLA.TransitionEffectObservation]?
 
-    /// Which box of a model holding this one the model is: 0 except while the holder takes one of its own
-    /// actions (`_systemRequesting`). A trace names the holder's method that took each output by it.
-    var _swiftTLARequester: SwiftTLA.TLAValue.IntegerLiteralType = 0
-
     private static func start() async throws -> Bool {
         SwiftTLA._unavailableProcessCall()
     }
@@ -1765,6 +1761,10 @@ struct PathSearch {
         @_documentation(visibility: internal)
         public typealias _OwnedState = State
         @_documentation(visibility: internal)
+        public static func _ownedState(_ machine: Self) -> State {
+            machine.state
+        }
+        @_documentation(visibility: internal)
         public static func _ownedState(_ _model: SystemModel) -> State {
             State(phase: _model.phase, graph: _model.graph, from: _model.from, collecting: _model.collecting, to: _model.to, within: _model.within, keeping: _model.keeping, parent: _model.parent, via: _model.via, queue: _model.queue, ends: _model.ends, started: _model.started, head: _model.head, current: _model.current, edge: _model.edge, found: _model.found, walker: _model.walker, path: _model.path)
         }
@@ -2116,12 +2116,6 @@ struct PathSearch {
                 _ = try _model._performStep(_request)
                 return true
             } == true
-        }
-        @_documentation(visibility: internal)
-        public static func _systemRequesting(_ _model: PathSearch, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> PathSearch {
-            var _model = _model
-            _model._swiftTLARequester = _requester
-            return _model
         }
         private static func _nativeFormalValue0(_ value: Phase) throws -> SwiftTLA.TLAValue {
             return try { () throws -> SwiftTLA.TLAValue in
@@ -2646,7 +2640,7 @@ struct PathSearch {
         #else
         let _build = "release"
         #endif
-        return ("ebd778caa814eeeb000b4e661b3b65609bc684efd1873889db146831a2fdd21b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("a074f76ed269d7d27f8eabdb8c040b3b01551a08d2e9f376404e857e3faf63e3", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

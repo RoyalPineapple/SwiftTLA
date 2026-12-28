@@ -781,6 +781,10 @@ package struct PublicActionVerdict {
         @_documentation(visibility: internal)
         public typealias _OwnedState = State
         @_documentation(visibility: internal)
+        public static func _ownedState(_ machine: Self) -> State {
+            machine.state
+        }
+        @_documentation(visibility: internal)
         public static func _ownedState(_ _model: SystemModel) -> State {
             State(expectedKind: _model.expectedKind, observedKind: _model.observedKind, payloadMatches: _model.payloadMatches, snapshotUnchanged: _model.snapshotUnchanged, evaluated: _model.evaluated, verdict: _model.verdict)
         }
@@ -916,10 +920,6 @@ package struct PublicActionVerdict {
                 _ = try _model._performStep(_request)
                 return true
             } == true
-        }
-        @_documentation(visibility: internal)
-        public static func _systemRequesting(_ _model: PublicActionVerdict, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> PublicActionVerdict {
-            return _model
         }
         private static func _nativeFormalValue0(_ value: Kind) throws -> SwiftTLA.TLAValue {
             return try { () throws -> SwiftTLA.TLAValue in
@@ -1288,7 +1288,7 @@ package struct PublicActionVerdict {
         #else
         let _build = "release"
         #endif
-        return ("c12f639d7a7403f0d755c60509ca4a24b8e734246bd44efc0f6c071a10e4e655", _build, [])
+        return ("b31387b222bbf35df05481e7e5704e297c9d68d7bb42c3c757e070f210428bec", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
