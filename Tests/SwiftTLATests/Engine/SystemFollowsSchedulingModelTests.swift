@@ -18,10 +18,10 @@ struct SystemFollowsSchedulingModelTests {
     /// holds. A refused message waits, and `NoUnacceptedMessage` fails.
     private static func configuration<Spec: SystemSpecification>(_: Spec.Type) -> Model.Configuration {
         let wires = Spec.wires
-        // A handler can send and receive even when the parent has no stored state or actions.
-        let members = Spec.members
-        let parent = members.firstIndex { $0.role == "self" } ?? members.count
-        let boxes = wires.isEmpty ? members.count : max(members.count, parent + 1)
+        // A handler runs on the owner. Its wire address follows all the
+        // declared members, and the reference numbers boxes from one.
+        let parent = Spec.members.count
+        let boxes = parent + 1
         let receivers = wires.map { ($0.carried == nil ? parent : $0.linkedMember) + 1 }
         return .init(boxes: boxes, senders: wires.map { $0.sender + 1 }, receivers: receivers,
                      processes: SystemMachine<Spec>._systemInsideStepCount - wires.count,
@@ -132,10 +132,10 @@ struct SystemFollowsSchedulingModelTests {
 
     // MARK: Running
 
-    /// Runs `script` on the system and on the model side by side: each outside input of the box at its index, then
+    /// Runs `script` on the system and on the model side by side: each outside input of the owner, then
     /// each inside step the system's scheduler picks, until the system is quiet. Returns the system's outputs and the
     /// picks, one list for each input.
-    private func runSideBySide<Spec: SystemSpecification>(_: Spec.Type, _ script: [(box: Int, action: Spec.Action)])
+    private func runSideBySide<Spec: SystemSpecification>(_: Spec.Type, _ script: [Spec.Action])
         throws -> (outputs: [[TransitionEffectObservation]], picks: [[Int]]) where Spec.Configuration == EmptyModelConfiguration {
         var system = try SystemMachine<Spec>.makeMachine()
         var model = try Model.Machine.makeMachine(configuration: Self.configuration(Spec.self))
@@ -145,14 +145,14 @@ struct SystemFollowsSchedulingModelTests {
         var outputs: [[TransitionEffectObservation]] = [], picks: [[Int]] = []
         for input in script {
             let before = system.snapshot.queues.map(\.count)
-            let taken = try run.input(input.action, to: system)
+            let taken = try run.input(input, to: system)
             system = taken.machine
             var made = taken.requests
             let sentOn = before.indices.flatMap { wire in
                 Array(repeating: wire + 1, count: system.snapshot.queues[wire].count - before[wire])
             }
             try #require(sentOn.count <= 2, "an input sends at most two messages")
-            try model.step(.input(box: input.box + 1, first: sentOn.first ?? 0, second: sentOn.count > 1 ? sentOn[1] : 0))
+            try model.step(.input(box: Spec.members.count + 1, first: sentOn.first ?? 0, second: sentOn.count > 1 ? sentOn[1] : 0))
             var picked: [Int] = []
             while true {
                 try Self.tell(&model, about: system)
@@ -180,7 +180,7 @@ struct SystemFollowsSchedulingModelTests {
     @Test("A running system picks the model's step at every turn, round robin, until it is quiet")
     func runningSystemPicksTheModelsSteps() throws {
         let split = try runSideBySide(SplitAndEcho._SwiftTLASystem.self,
-                                      [(0, .split), (0, .split)])
+                                      [.split, .split])
         // The split sends through both echoes' doors (wires 3 and 4) inside the input's step. Round robin from wire 1:
         // the left echo hears (3), then the right (4), then the left answer (1), then the right (2).
         #expect(split.picks == [[3, 4, 1, 2], [3, 4, 1, 2]])
@@ -188,22 +188,22 @@ struct SystemFollowsSchedulingModelTests {
         #expect(split.outputs.map(\.count) == [1, 0])
 
         let pairing = try runSideBySide(Pairing._SwiftTLASystem.self,
-                                        [(0, .block), (0, .tapPair), (0, .tapPair)])
+                                        [.block, .tapPair, .tapPair])
         // Every member is owned: the request, the check, the denial and the refusal are all inside the tap's step.
         #expect(pairing.picks == [[], [], []])
 
-        let bell = try runSideBySide(StuckBell._SwiftTLASystem.self, [(0, .press), (0, .press)])
+        let bell = try runSideBySide(StuckBell._SwiftTLASystem.self, [.press, .press])
         // The lamp takes the first ring and refuses the second, which waits: no step is picked after the second press.
         #expect(bell.picks == [[1], []])
 
         // The tap waits at the pair's door, wire 2. Its delivery presses the button two walls in, and the echo's answer
         // leaves the pair inside that step, onto wire 1, under the same capacity rule as an input; then wire 1 delivers.
-        let echo = try runSideBySide(EchoLamp._SwiftTLASystem.self, [(0, .tap), (0, .tap)])
+        let echo = try runSideBySide(EchoLamp._SwiftTLASystem.self, [.tap, .tap])
         #expect(echo.picks == [[2, 1], [2, 1]])
 
         // The job is the worker's inside the post's step; then the worker's two process turns run, inside steps 1 and
         // 2. The second job is held and nothing more runs: the process has finished.
-        let office = try runSideBySide(Office._SwiftTLASystem.self, [(0, .post), (0, .post)])
+        let office = try runSideBySide(Office._SwiftTLASystem.self, [.post, .post])
         #expect(office.picks == [[1, 2], []])
     }
 

@@ -71,7 +71,7 @@ struct LinkedStorageExpansionTests {
 
     @Test("An injected link starts with its required role")
     func requiredDoor() throws {
-        let client = try expand("""
+        let source = """
             @TLAModel
             struct Client {
                 @Linked var inventory: Inventory
@@ -80,9 +80,35 @@ struct LinkedStorageExpansionTests {
                     try $inventory.send(.refresh)
                 }
             }
-            """, with: [
-                "@TLAModel struct Inventory { private(set) var count = 0; @Action mutating func refresh() { count += 1 } }",
-            ])
+            """
+        let inventory = "@TLAModel struct Inventory { private(set) var count = 0; @Action mutating func refresh() { count += 1 } }"
+        // A client with a required link is checked inside its holder. It is registered as a
+        // member, but has no standalone engine root. Its own door comes from the attached expansion.
+        let checked = Gate.check(sources: [
+            ("Inventory.swift", inventory), ("Client.swift", source),
+            ("Store.swift", """
+            @TLAModel struct Store {
+                @Linked var stock = Inventory()
+                @Owned private(set) var client = Client(inventory: \\Self.$stock)
+                @Action mutating func refresh() throws { try client.refresh() }
+            }
+            """),
+        ])
+        try #require(checked.diagnostics.isEmpty, "\(checked.diagnostics)")
+        #expect(checked.models.contains { $0.name.swift == "Store" })
+        let record = try #require(checked.memberRecords.first { $0.name == "Client" })
+        let demand = record.demandName(module: "Fixtures", operation: "refresh", link: "inventory")
+        #expect(checked.demandDeclarations(module: "Fixtures").contains("var \(demand): Swift.Int { 1 }"))
+        let file = Parser.parse(source: source)
+        let context = BasicMacroExpansionContext(sourceFiles: [
+            file: .init(moduleName: "Fixtures", fullFilePath: "Client.swift")
+        ])
+        let expanded = try MacroExpansionHost.expandEngineSource(file, in: context)
+        try #require(context.diagnostics.isEmpty, "\(context.diagnostics.map(\.message))")
+        #expect(expanded.contains("SwiftTLAGateRecord.\(demand)"))
+        let generated = Parser.parse(source: expanded)
+        try #require(!generated.hasError)
+        let client = try #require(generated.statements.first?.item.as(StructDeclSyntax.self))
         let backing = try storage("inventory", type: "Inventory", in: client)
         let call = try #require(backing.initializer?.value.as(FunctionCallExprSyntax.self))
         #expect(call.calledExpression.trimmedDescription == ".init")
@@ -116,9 +142,10 @@ struct LinkedStorageExpansionTests {
             struct BellOwner {
                 @Linked var chime = Chime()
                 @Linked var silent = Chime()
+                private(set) var note = ""
 
                 @Action mutating func ring() throws {
-                    _ = "$silent"
+                    note = "$silent"
                     try $chime.send(.ring)
                 }
             }
