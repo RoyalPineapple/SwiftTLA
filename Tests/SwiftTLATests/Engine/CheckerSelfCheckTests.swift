@@ -35,7 +35,7 @@ struct CheckerSelfCheckTests {
 
     // Keep only four native searches in flight. One TLC instance checks the same batch.
     private static func checkBatch(_ inputs: [CheckerSelfCheck.Configuration]) async throws -> Int {
-        try await withThrowingTaskGroup(of: Int.self, returning: Int.self) { group in
+        try await withThrowingTaskGroup(of: [(Int, Int)].self, returning: Int.self) { group in
             for lane in 0..<4 {
                 group.addTask {
                     var completed: [(Int, Int)] = []
