@@ -63,22 +63,22 @@ extension ModelParser {
 }
 
 private extension SwiftTLACheckedModel.Model {
-    /// Explicit inputs precede deliveries and internal turns. Queries resolve
-    /// only against those inputs, even when a procedure reuses a step method.
+    /// Register the owner's checked inputs and process turns by their original
+    /// action IDs. Member turns have their own selector on the complete holder.
     func nativeActionInputs(of declaration: StructModelSyntax) -> [String: Set<String>] {
-        let names = actions.prefix(declaration.actions.compactMap(\.input).count).map {
-            $0.name.tla ?? $0.name.unescapedSwift
+        var names: [Int: String] = [:]
+        for (index, method) in declaration.actions.compactMap(\.input).enumerated() {
+            names[index] = method.name.tla ?? method.name.unescapedSwift
+        }
+        for process in declaration.processes {
+            for (turn, index) in zip(process.plan.turns, process.checked.steps) {
+                names[index] = turn.action
+            }
         }
         let dependencies = Self.actionQueries(actions, queries: Self.helperQueries(helpers))
         var result: [String: Set<String>] = [:]
-        func register(_ name: String, _ index: Int) {
-            result[name] = Set(dependencies[index].map { names[$0] })
-        }
-        for index in names.indices { register(names[index], index) }
-        for process in declaration.processes {
-            for (turn, index) in zip(process.plan.turns, process.checked.steps) {
-                register(turn.action, index)
-            }
+        for (index, name) in names {
+            result[name] = Set(dependencies[index].compactMap { names[$0] })
         }
         return result
     }
@@ -153,7 +153,7 @@ extension ParserSession {
             }
         }
         let helpers = StructActionHelpers(scope: sourceScope, methods: methods, primitives: .init(model: model.model))
-        if let checked = model.checkedModel {
+        if let checked = model.actionOwner {
             components.checkedActionInputs = checked.nativeActionInputs(of: model)
         }
         let captures: StructHelperCaptures?

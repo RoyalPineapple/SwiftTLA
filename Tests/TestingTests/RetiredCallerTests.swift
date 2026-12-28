@@ -98,15 +98,14 @@ struct RetiredCallerTests {
             $0.carried == nil && $0.senderRole(in: RetiredCallerStore._SwiftTLASystem.members) == "inventory"
         })
         let originalHop = try #require(oldReply.address?.hops.first)
-        let validRetirement = try outbox.receiverBindings(machine.snapshot.members, configuration: machine.snapshot.configuration,
-                                                       front: oldReply)
+        let validRetirement = try outbox.receiverBindings(machine.snapshot.models, front: oldReply)
         try #require(validRetirement.count == 1)
         var forged = oldReply
         forged.address?.hops[0] = .init(role: originalHop.role, requirement: "unknownLink", copy: originalHop.copy)
         #expect(forged.address?.retired == true)
         #expect(forged.baseName == oldReply.baseName)
         #expect(throws: SystemMachineError.memberMismatch) {
-            _ = try outbox.receiverBindings(machine.snapshot.members, configuration: machine.snapshot.configuration, front: forged)
+            _ = try outbox.receiverBindings(machine.snapshot.models, front: forged)
         }
 
         try takeInside(&machine, recording: &turns) {

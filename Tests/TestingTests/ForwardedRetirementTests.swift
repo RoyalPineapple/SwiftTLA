@@ -48,7 +48,7 @@ struct ForwardedRetirementTests {
         })
         let address = try #require(reply.address)
         try #require(address.retired && address.hops.count == 2)
-        let valid = try outbox.receiverBindings(machine.snapshot.members, configuration: machine.snapshot.configuration, front: reply)
+        let valid = try outbox.receiverBindings(machine.snapshot.models, front: reply)
         let retirement = try #require(valid.first)
         #expect(valid.count == 1)
         #expect(retirement.members.isEmpty && retirement.requests.isEmpty)
@@ -62,7 +62,7 @@ struct ForwardedRetirementTests {
         #expect(forged.address?.retired == true)
         #expect(forged.baseName == reply.baseName)
         #expect(throws: SystemMachineError.memberMismatch) {
-            _ = try outbox.receiverBindings(machine.snapshot.members, configuration: machine.snapshot.configuration, front: forged)
+            _ = try outbox.receiverBindings(machine.snapshot.models, front: forged)
         }
     }
 
