@@ -1020,6 +1020,7 @@ package enum WiredSystemSyntax {
 
         override func visit(_ node: DeclReferenceExprSyntax) -> SyntaxVisitorContinueKind {
             let access = node.parent?.as(MemberAccessExprSyntax.self)
+            if node.parent?.is(KeyPathPropertyComponentSyntax.self) == true { return .visitChildren }
             if access?.declName.id == node.id { return .visitChildren }
             switch node.baseName.tokenKind {
             case .keyword(.self):

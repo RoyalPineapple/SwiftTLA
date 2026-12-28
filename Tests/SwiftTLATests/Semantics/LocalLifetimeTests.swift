@@ -5,7 +5,7 @@ import Testing
 
 struct LocalLifetimeTests {
     private func caller(_ key: Int, lifetime: Int = 1, process: Int = 1, site: Int = 1) -> LeasePool.Caller {
-        .init([7, 1], key: key, lifetime: lifetime, process: process, site: site)
+        LeasePool.caller(path: [7, 1], key: key, lifetime: lifetime, process: process, site: site)
     }
 
     @Test func aliasesShareOnePoolButDistinctEndpointsCanUseTheSameTicket() throws {
@@ -17,7 +17,10 @@ struct LocalLifetimeTests {
         let eastCall = try east.reserve(0, for: first)
         #expect(westCall.address != eastCall.address)
         #expect(west.route(eastCall) == .invalid)
-        #expect(west.route(.init(westCall.address, caller: second)) == .invalid)
+        var unrelated = LeasePool(endpoint: 1, tickets: [0], callers: [second])
+        let forged = try unrelated.reserve(0, for: second)
+        #expect(forged.address == westCall.address)
+        #expect(west.route(forged) == .invalid)
         #expect(throws: Refusal(reason: "ticket unavailable")) { try west.reserve(0, for: second) }
         #expect(throws: Refusal(reason: "already waiting")) { try west.reserve(1, for: first) }
         let other = try west.reserve(1, for: second)
@@ -118,7 +121,7 @@ struct LocalLifetimeTests {
         let x = try service.reserve(11, for: broker)
         let y = try service.reserve(12, for: otherSite)
         var frames = Continuations<Answer>(capacity: 2)
-        var inbox = Mailbox<LeasePool.Call>(capacity: 2)
+        var inbox = SwiftTLADelivery.Mailbox<LeasePool.Call>(capacity: 2)
         inbox.append(a)
         inbox.append(b)
         try frames.suspend(inbox.current(), awaiting: x)
@@ -139,7 +142,7 @@ struct LocalLifetimeTests {
         #expect(service.outstanding.isEmpty)
         #expect(frames.ready.map(\.request) == [b, a])
 
-        var outbox = Mailbox<Continuations<Answer>.Completion>(capacity: 1)
+        var outbox = SwiftTLADelivery.Mailbox<Continuations<Answer>.Completion>(capacity: 1)
         outbox.append(try frames.resume(b))
         #expect(!outbox.hasRoom(for: 1))
         #expect(frames.ready.map(\.request) == [a])
@@ -163,7 +166,7 @@ struct LocalLifetimeTests {
         let first = caller(7, process: 1)
         let second = caller(7, process: 2)
         var server = LeasePool(endpoint: 3, tickets: [1, 2, 3], callers: [first, second])
-        var requests = Mailbox<LeasePool.Call>(capacity: 2)
+        var requests = SwiftTLADelivery.Mailbox<LeasePool.Call>(capacity: 2)
         let a = try server.reserve(1, for: first)
         let b = try server.reserve(2, for: second)
         requests.append(a)
@@ -174,7 +177,7 @@ struct LocalLifetimeTests {
         #expect(throws: Refusal(reason: "receiver closed")) { try server.reserve(3, for: first) }
         #expect(held == a)
         #expect(requests.pending == [a, b])
-        var replies = Mailbox<LeasePool.Call>(capacity: 1)
+        var replies = SwiftTLADelivery.Mailbox<LeasePool.Call>(capacity: 1)
         for expected in [a, b] {
             let admitted = try requests.current()
             #expect(admitted == expected)
@@ -188,5 +191,11 @@ struct LocalLifetimeTests {
         }
         #expect(server.pending.isEmpty)
         #expect(requests.pending.isEmpty && replies.pending.isEmpty)
+    }
+}
+
+private extension LeasePool {
+    mutating func consume(_ call: Call) throws(Refusal) -> Disposition {
+        try consume(endpoint: call.address.endpoint, ticket: call.address.ticket, caller: call.caller)
     }
 }

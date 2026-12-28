@@ -30,7 +30,7 @@ struct RenamedHolderExportTests {
         }
         """
 
-    @Test func siblingClientOverloadsDoNotOpenTheLibraryScope() {
+    @Test func rejectExtensionsInAnImportedLibrary() {
         let sibling = """
             @TLAModel
             public struct Client {
@@ -39,22 +39,17 @@ struct RenamedHolderExportTests {
                 @Action public mutating func select(@In(1...2) id: Int) { chosen = id }
             }
             """
-        let extensions = """
-            public extension Client.Token {
-                init(_ id: Int) { self.init(id: id) }
-            }
-            public extension Client {
-                mutating func select(_ token: Token) { select(id: token.id) }
-            }
-            """
         func client(_ addition: String) -> Gate.Result {
             Gate.check(sources: [("Client.swift", local + "\ntypealias Door = Forwarder<Bell>")],
                 libraries: ["RelayKit": [("Forwarder.swift", library), ("Sibling.swift", sibling + "\n" + addition)]])
         }
-        let checked = client(extensions)
+        let checked = client("")
         #expect(checked.diagnostics.isEmpty, "\(checked.diagnostics)")
         #expect(checked.models.map(\.name.swift) == ["Bell", "Door"])
         for invalid in [
+            "public extension Client.Token { init(_ id: Int) { self.init(id: 99) } }",
+            "public extension Client { mutating func select(_ id: Int) { chosen = 99 } }",
+            "public extension Client { mutating func select(id: Bool = false) { chosen = 99 } }",
             "public extension Int { func select() {} }",
             "public extension Client.Token { typealias Int = Bool }",
             "public extension Client { static func select() {} }",
@@ -63,7 +58,7 @@ struct RenamedHolderExportTests {
             "public extension Unknown { init(_ n: Int) { self.init() } }",
             "public extension Client { func hidden() {} }"
         ] {
-            let refused = client(extensions + "\n" + invalid)
+            let refused = client(invalid)
             #expect(!refused.diagnostics.isEmpty, "\(invalid)")
             #expect(refused.bindings.isEmpty)
         }
@@ -379,6 +374,24 @@ struct RenamedHolderExportTests {
         let root = try #require(accepted.models.first { $0.name.swift == "Author" })
         #expect(!root.checkedOnlyInHolder)
         #expect(try root.exported().tla.contains("submit"))
+    }
+
+    @Test func aHolderCannotHideAnUnmarkedConcreteRootParameter() {
+        let template = inbox.replacingOccurrences(of: "func put(_ payload: Payload)",
+            with: "func put(_ payload: Payload, key: Int)")
+        let client = """
+            import RelayKit
+            typealias Inbox = SendableInbox<Bool>
+            @TLAModel struct Author {
+                @Owned private(set) var slot = Inbox()
+                @Action mutating func submit() throws(Refusal) {
+                    try slot.put(true, key: 7)
+                }
+            }
+            """
+        let rejected = Gate.check(sources: [("Client.swift", client)], libraries: ["RelayKit": [("Posts.swift", template)]])
+        #expect(rejected.diagnostics.contains { $0.message.contains("finite external inputs") })
+        #expect(rejected.bindings.isEmpty)
     }
 
     @Test func payloadsRequireAccessibleAliasesAndAFiniteExternalDomain() {

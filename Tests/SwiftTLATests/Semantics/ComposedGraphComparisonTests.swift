@@ -151,7 +151,7 @@ struct ComposedGraphComparisonTests {
         for (source, edges) in graph.transitions {
             let from = try rendering.state(graph.formalProjection(of: source))
             if graph.initialStates.contains(source) { lines.insert(from) }
-            let current = M(members: source.members, queues: source.queues, configuration: source.configuration)
+            let current = M(snapshot: source)
             for edge in edges {
                 let label = try rendering.action(current.formalCall(for: edge.action).name)
                 lines.insert("\(from) -\(label)-> \(try rendering.state(graph.formalProjection(of: edge.target)))")

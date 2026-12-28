@@ -134,35 +134,6 @@ public enum Gate {
         }
     }
 
-    /// Swift clients can construct a checked sibling's records and forward
-    /// calls to it without changing its authored operation set. The entire
-    /// extension still goes through ClosedWorld, including operator checks.
-    /// No conformance, type declaration or extension of a foreign type qualifies.
-    private static func clientOverloads(_ node: ExtensionDeclSyntax, models: [StructDeclSyntax]) -> Bool {
-        guard node.inheritanceClause == nil, node.genericWhereClause == nil, node.attributes.isEmpty,
-              node.modifiers.contains(where: { $0.name.text == "public" }) else { return false }
-        let receiver = node.extendedType.as(MemberTypeSyntax.self)
-        guard let root = (receiver?.baseType ?? node.extendedType).as(IdentifierTypeSyntax.self),
-              root.genericArgumentClause == nil,
-              let owner = models.first(where: { $0.name.text == root.name.text }),
-              owner.genericParameterClause == nil else { return false }
-        if let receiver {
-            guard receiver.genericArgumentClause == nil, owner.memberBlock.members.contains(where: {
-                $0.decl.as(StructDeclSyntax.self)?.name.text == receiver.name.text
-            }) else { return false }
-        }
-        return node.memberBlock.members.allSatisfy { member in
-            if let initializer = member.decl.as(InitializerDeclSyntax.self) {
-                return receiver != nil && initializer.attributes.isEmpty
-            }
-            guard receiver == nil, let method = member.decl.as(FunctionDeclSyntax.self), method.attributes.isEmpty,
-                  !method.modifiers.contains(where: { $0.name.text == "static" }) else { return false }
-            return owner.memberBlock.members.contains { item in
-                item.decl.as(FunctionDeclSyntax.self)?.name.text == method.name.text
-            }
-        }
-    }
-
     private static func read(
         trees inputs: [(file: String, tree: SourceFileSyntax)], values: [String: String],
         copies: [String: Int], libraries: [String: [(file: String, source: String)]], unread: Set<String>,
@@ -210,8 +181,6 @@ public enum Gate {
                 if !world.refusals.isEmpty || tree.hasError { valid = false }
                 for statement in tree.statements {
                     if statement.item.is(ImportDeclSyntax.self) { continue }
-                    if let overloads = statement.item.as(ExtensionDeclSyntax.self),
-                       clientOverloads(overloads, models: models) { continue }
                     if let item = statement.item.as(StructDeclSyntax.self), modelAttribute(in: item) != nil {
                         let name = item.name.text
                         guard let header = try? modelHeader(item) else {
@@ -604,7 +573,8 @@ public enum Gate {
                 if let result = reader.read(holder, header: header), reader.refusals.isEmpty {
                     // A payload sent by an owner has the owner's concrete call
                     // sites as its domain. It still cannot be a standalone alias.
-                    let heldPayload = !payloads.isEmpty && held.contains(alias.id)
+                    let heldPayload = held.contains(alias.id)
+                        && header.hasPayloadRefusal(for: result.model)
                     if result.member.requirements.isEmpty && (!result.model.checkedOnlyInHolder || heldPayload) {
                         let record = Record(alias, file: file, enclosing: [])
                         members[alias.id] = result.member

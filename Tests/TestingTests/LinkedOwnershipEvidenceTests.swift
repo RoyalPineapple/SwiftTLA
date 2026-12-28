@@ -83,12 +83,10 @@ extension LinkedOwnershipEvidenceTests {
         let parent = try #require(nodes.first)
         let leaf = try #require(parent.children.first)
         let relay = try root.snapshot.members[parent.index].machine(as: CountRelay.Machine.self)
-        var stale = relay.snapshot.members
-        stale[leaf.index] = SystemMemberState(try LastUnit.Machine.makeMachine())
-        let replaced = CountRelay.Machine(members: stale, queues: relay.snapshot.queues, configuration: relay.snapshot.configuration)
-        var members = root.snapshot.members
-        members[parent.index] = SystemMemberState(replaced)
-        let changed = SystemSnapshot(members: members, queues: root.snapshot.queues, configuration: root.snapshot.configuration)
+        var replaced = relay
+        replaced.snapshot.members[leaf.index] = SystemMemberState(try LastUnit.Machine.makeMachine())
+        var changed = root.snapshot
+        changed.members[parent.index] = SystemMemberState(replaced)
         #expect(throws: LinkedPlanError.outsideDomain) { try plan.key(changed) }
     }
 }

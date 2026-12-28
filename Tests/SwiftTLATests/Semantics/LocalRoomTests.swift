@@ -4,8 +4,17 @@ import SwiftTLADelivery
 import Testing
 
 struct LocalRoomTests {
+    @Test func theConcreteQueueStillNeedsItsHolderAtTheRoot() throws {
+        #expect(DeliveryQueue._swiftTLASentByHolder?.contains("element") == true)
+        #expect(DeliveryQueue._sentByHolder(.append(element: 7)))
+        #expect(!DeliveryQueue._sentByHolder(.removeFirst))
+        let starts = try DeliveryQueue.Machine.initialMachines(configuration: .init(capacity: 1))
+        let initial = try #require(starts.first)
+        #expect(try !initial.successors().contains { $0.action == .append(element: 7) })
+    }
+
     @Test func outstandingSlotsUsePreStateRoom() {
-        var box = Mailbox<Int>(capacity: 2)
+        var box = SwiftTLADelivery.Mailbox<Int>(capacity: 2)
         #expect(box.admits(1, reserving: 1))
         #expect(!box.admits(2, reserving: 1))
         box.append(9)
