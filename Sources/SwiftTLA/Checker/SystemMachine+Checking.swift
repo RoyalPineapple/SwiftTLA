@@ -545,6 +545,11 @@ extension SystemMachine {
                 let value = _LinkedFormal.record(own, position: position?.field, locals: Spec._ownerLocals)
                 guard case .record(let record) = try embeddedPosition(value, position) else { throw SystemMachineError.memberMismatch }
                 entries = try record.fields.map { try layout.entry($0.name, value: $0.value) }
+            } else if layout == .flat {
+                entries = try own.entries.map {
+                    let name = SystemFormalNames.variableName(role: "self", field: $0.token.description)
+                    return try layout.entry(name, value: $0.value)
+                }
             } else {
                 entries = own.entries
             }

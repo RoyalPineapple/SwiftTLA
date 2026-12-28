@@ -750,7 +750,7 @@ extension ModelExpansion {
                     "fileprivate init(\(parameters.joined(separator: ", "))) {\n\(assignments.joined(separator: "\n"))\n}"
                 ]))
             }
-            if let system, let own = system.own {
+            if let system, !system.holdsOnlyOwned, let own = system.own {
                 // The own machine loads its state and settings for its turns and its input domains. The members it
                 // does not hold keep stand-ins until the system loads the whole model.
                 let storage = Gate.NativeStorage(own.view, checked: own.storage)
