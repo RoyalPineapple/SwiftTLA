@@ -1215,12 +1215,7 @@ package struct PublicActionVerdict {
     }
 
     public static func _sends(_ _input: _Input) -> SwiftTLA.LinkSlots {
-        if case .`inspect` = _input {
-            return SwiftTLA.LinkSlots.none
-        }
-        if case .`Terminating` = _input {
-            return SwiftTLA.LinkSlots.none
-        }
+
         return SwiftTLA.LinkSlots([0])
     }
 
@@ -1388,18 +1383,18 @@ package struct PublicActionVerdict {
         #else
         let _build = "release"
         #endif
-        return ("b531efbeae268ebbd80ca5a97e078b9713d289a8183d4e0273060ef2005c8817", _build, [])
+        return ("42e46bba9cf9a7b49696d585c591afdc58307aa99de2b7b2b00fb3a38d3b33bd", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
     /// outputs answer each other without end.
     static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
         SwiftTLA.OwnedOutputGraph(
-            model: "PublicActionVerdict",
-            outputs: [],
-            actions: ["inspect": .init(emits: [], calls: []), "Terminating": .init(emits: [], calls: [])],
-            handlers: [],
-            members: [:]
+        model: "PublicActionVerdict",
+        outputs: [],
+        actions: ["inspect": .init(emits: [], calls: []), "Terminating": .init(emits: [], calls: [])],
+        handlers: [],
+        members: [:]
         )
     }
 
@@ -1444,4 +1439,10 @@ extension PublicActionVerdict: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable
 }
 
 extension PublicActionVerdict: SwiftTLA.Model, SwiftTLA._HeldFields {
+}
+
+extension PublicActionVerdict: SwiftTLA._AuthoredStepAssertions {
+}
+
+extension PublicActionVerdict: SwiftTLA._SaysOutputs {
 }

@@ -25,6 +25,7 @@ struct SwiftEmitter {
     let stateMemberNames: [VariableID: String]
     let zeroBasedStateFields: Set<VariableID>
 
+    let ownerQueries: Bool
     let enabledActionIDs: Set<ActionID>
     let propertyCases: [PropertyID: String]
     private let variableNames: [VariableID: String]
@@ -180,7 +181,8 @@ struct SwiftEmitter {
     private var nextMembershipPredicate = 0
     var sourceNominalPrefix: String?
 
-    init(model: MacroCompilation, sharedTypes: NativeTypeDeclarations? = nil) {
+    init(model: MacroCompilation, sharedTypes: NativeTypeDeclarations? = nil, ownerQueries: Bool = false) {
+        self.ownerQueries = ownerQueries
         self.model = model
         let program = model.program
         let properties = program.layout.properties

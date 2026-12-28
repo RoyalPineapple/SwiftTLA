@@ -1569,24 +1569,7 @@ package struct FiniteDomainOperations {
     }
 
     public static func _sends(_ _input: _Input) -> SwiftTLA.LinkSlots {
-        if case .`begin` = _input {
-            return SwiftTLA.LinkSlots.none
-        }
-        if case .`enumerate` = _input {
-            return SwiftTLA.LinkSlots.none
-        }
-        if case .`finishEnumeration` = _input {
-            return SwiftTLA.LinkSlots.none
-        }
-        if case .`draw` = _input {
-            return SwiftTLA.LinkSlots.none
-        }
-        if case .`finishSample` = _input {
-            return SwiftTLA.LinkSlots.none
-        }
-        if case .`Terminating` = _input {
-            return SwiftTLA.LinkSlots.none
-        }
+
         return SwiftTLA.LinkSlots([0])
     }
 
@@ -1744,18 +1727,18 @@ package struct FiniteDomainOperations {
         #else
         let _build = "release"
         #endif
-        return ("63d67fec58e5cc35a99f3d85248258ede4c205ab9b1a4db63dc32c904862f636", _build, [])
+        return ("2af52e1bcb9c9aee5cb283b301068709f109fd2313babe4a6c18a0b43d7eff64", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
     /// outputs answer each other without end.
     static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
         SwiftTLA.OwnedOutputGraph(
-            model: "FiniteDomainOperations",
-            outputs: [],
-            actions: ["begin": .init(emits: [], calls: []), "enumerate": .init(emits: [], calls: []), "finishEnumeration": .init(emits: [], calls: []), "draw": .init(emits: [], calls: []), "finishSample": .init(emits: [], calls: []), "Terminating": .init(emits: [], calls: [])],
-            handlers: [],
-            members: [:]
+        model: "FiniteDomainOperations",
+        outputs: [],
+        actions: ["begin": .init(emits: [], calls: []), "enumerate": .init(emits: [], calls: []), "finishEnumeration": .init(emits: [], calls: []), "draw": .init(emits: [], calls: []), "finishSample": .init(emits: [], calls: []), "Terminating": .init(emits: [], calls: [])],
+        handlers: [],
+        members: [:]
         )
     }
 
@@ -1809,4 +1792,10 @@ extension FiniteDomainOperations: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposa
 }
 
 extension FiniteDomainOperations: SwiftTLA.Model, SwiftTLA._HeldFields {
+}
+
+extension FiniteDomainOperations: SwiftTLA._AuthoredStepAssertions {
+}
+
+extension FiniteDomainOperations: SwiftTLA._SaysOutputs {
 }

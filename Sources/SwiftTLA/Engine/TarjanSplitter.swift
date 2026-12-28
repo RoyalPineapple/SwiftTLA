@@ -1931,6 +1931,13 @@ struct TarjanSplitter {
         return _all
     }
 
+    public static func plan(of input: StepInput) -> SwiftTLA.StepPlan {
+        switch input {
+        case .`split`:
+            return .init(toHolder: 0)
+        }
+    }
+
     public typealias _Input = Machine.Action
 
     public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
@@ -1979,8 +1986,8 @@ struct TarjanSplitter {
     }
 
     public static func _sends(_ _input: _Input) -> SwiftTLA.LinkSlots {
-        if case .`split` = _input {
-            return SwiftTLA.LinkSlots([0])
+        if let _request = Self._stepInput(_input) {
+        return SwiftTLA.LinkSlots([Self.plan(of: _request).toHolder])
         }
         return SwiftTLA.LinkSlots([0])
     }
@@ -2233,18 +2240,18 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("4375d4f36275b4dc0528197f656bed12a0b529ca4cfa96624a87b2b7cbf858a4", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("c45b1f2ce7b756dad16780b5c7e87c950a42d25d8fce3c0ad91c8e3cd2215707", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
     /// outputs answer each other without end.
     static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
         SwiftTLA.OwnedOutputGraph(
-            model: "TarjanSplitter",
-            outputs: ["split"],
-            actions: ["split": .init(emits: [], calls: [])],
-            handlers: [],
-            members: [:]
+        model: "TarjanSplitter",
+        outputs: ["split"],
+        actions: ["split": .init(emits: [], calls: [])],
+        handlers: [],
+        members: [:]
         )
     }
 
@@ -2295,6 +2302,9 @@ extension TarjanSplitter: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }
 
 extension TarjanSplitter: SwiftTLA.Model, SwiftTLA._HeldFields {
+}
+
+extension TarjanSplitter: SwiftTLA._AuthoredStepAssertions {
 }
 
 extension TarjanSplitter: SwiftTLA._SaysOutputs {

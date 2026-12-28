@@ -2114,11 +2114,11 @@ package struct StronglyConnectedComponents {
     /// outputs answer each other without end.
     static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
         SwiftTLA.OwnedOutputGraph(
-            model: "StronglyConnectedComponents",
-            outputs: [],
-            actions: [:],
-            handlers: [],
-            members: [:]
+        model: "StronglyConnectedComponents",
+        outputs: [],
+        actions: [:],
+        handlers: [],
+        members: [:]
         )
     }
 
@@ -2187,4 +2187,10 @@ extension StronglyConnectedComponents: SwiftTLA._LinkedModel, SwiftTLA._LinkedCo
 }
 
 extension StronglyConnectedComponents: SwiftTLA.Model, SwiftTLA._HeldFields {
+}
+
+extension StronglyConnectedComponents: SwiftTLA._AuthoredStepAssertions {
+}
+
+extension StronglyConnectedComponents: SwiftTLA._SaysOutputs {
 }

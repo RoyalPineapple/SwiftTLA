@@ -1380,6 +1380,19 @@ struct ClaimInspection {
         return _all
     }
 
+    public static func plan(of input: StepInput) -> SwiftTLA.StepPlan {
+        switch input {
+        case .`begin`:
+            return .init(toHolder: 1)
+        case .`goal`:
+            return .init(toHolder: 1)
+        case .`safety`:
+            return .init(toHolder: 1)
+        case .`probed`:
+            return .init(toHolder: 1)
+        }
+    }
+
     public typealias _Input = Machine.Action
 
     public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
@@ -1416,17 +1429,8 @@ struct ClaimInspection {
     }
 
     public static func _sends(_ _input: _Input) -> SwiftTLA.LinkSlots {
-        if case .`begin` = _input {
-            return SwiftTLA.LinkSlots([1])
-        }
-        if case .`goal` = _input {
-            return SwiftTLA.LinkSlots([1])
-        }
-        if case .`safety` = _input {
-            return SwiftTLA.LinkSlots([1])
-        }
-        if case .`probed` = _input {
-            return SwiftTLA.LinkSlots([1])
+        if let _request = Self._stepInput(_input) {
+        return SwiftTLA.LinkSlots([Self.plan(of: _request).toHolder])
         }
         return SwiftTLA.LinkSlots([0])
     }
@@ -1614,18 +1618,18 @@ struct ClaimInspection {
         #else
         let _build = "release"
         #endif
-        return ("3ba3b6110d5e0c67492287e34096606d5e58b64b579b5fe073f95688428ae07b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("58d048df2093870198ebcef1891a92e58ead5002da659fb02112b062cd50ffec", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
     /// outputs answer each other without end.
     static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
         SwiftTLA.OwnedOutputGraph(
-            model: "ClaimInspection",
-            outputs: ["complete", "invariants", "reachability", "temporal"],
-            actions: ["begin": .init(emits: ["reachability"], calls: []), "goal": .init(emits: ["invariants"], calls: []), "safety": .init(emits: ["complete", "temporal"], calls: []), "probed": .init(emits: ["complete"], calls: [])],
-            handlers: [],
-            members: [:]
+        model: "ClaimInspection",
+        outputs: ["complete", "invariants", "reachability", "temporal"],
+        actions: ["begin": .init(emits: ["reachability"], calls: []), "goal": .init(emits: ["invariants"], calls: []), "safety": .init(emits: ["complete", "temporal"], calls: []), "probed": .init(emits: ["complete"], calls: [])],
+        handlers: [],
+        members: [:]
         )
     }
 
@@ -1666,6 +1670,9 @@ extension ClaimInspection: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }
 
 extension ClaimInspection: SwiftTLA.Model, SwiftTLA._HeldFields {
+}
+
+extension ClaimInspection: SwiftTLA._AuthoredStepAssertions {
 }
 
 extension ClaimInspection: SwiftTLA._SaysOutputs {

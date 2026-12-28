@@ -1950,15 +1950,7 @@ package struct CheckVerdict {
     }
 
     public static func _sends(_ _input: _Input) -> SwiftTLA.LinkSlots {
-        if case .`record` = _input {
-            return SwiftTLA.LinkSlots.none
-        }
-        if case .`finish` = _input {
-            return SwiftTLA.LinkSlots.none
-        }
-        if case .`Terminating` = _input {
-            return SwiftTLA.LinkSlots.none
-        }
+
         return SwiftTLA.LinkSlots([0])
     }
 
@@ -2190,18 +2182,18 @@ package struct CheckVerdict {
         #else
         let _build = "release"
         #endif
-        return ("7a83803f9626c79822d98abbd83fed9eb64a8203fec1b84437dae3f470607d46", _build, [])
+        return ("84b37914699a6d0e331fb852f89d797c75005bb55a33caee6fc6b0eb5a975821", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
     /// outputs answer each other without end.
     static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
         SwiftTLA.OwnedOutputGraph(
-            model: "CheckVerdict",
-            outputs: [],
-            actions: ["record": .init(emits: [], calls: []), "finish": .init(emits: [], calls: []), "Terminating": .init(emits: [], calls: [])],
-            handlers: [],
-            members: [:]
+        model: "CheckVerdict",
+        outputs: [],
+        actions: ["record": .init(emits: [], calls: []), "finish": .init(emits: [], calls: []), "Terminating": .init(emits: [], calls: [])],
+        handlers: [],
+        members: [:]
         )
     }
 
@@ -2269,4 +2261,10 @@ extension CheckVerdict: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }
 
 extension CheckVerdict: SwiftTLA.Model, SwiftTLA._HeldFields {
+}
+
+extension CheckVerdict: SwiftTLA._AuthoredStepAssertions {
+}
+
+extension CheckVerdict: SwiftTLA._SaysOutputs {
 }

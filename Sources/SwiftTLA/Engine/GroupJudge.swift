@@ -991,6 +991,15 @@ struct GroupJudge {
 
     public typealias Effects = OutputRequests.Declaration
 
+    public static func plan(of input: StepInput) -> SwiftTLA.StepPlan {
+        switch input {
+        case .`load`:
+            return .init(toHolder: 0)
+        case .`judge`:
+            return .init(toHolder: 1)
+        }
+    }
+
     public typealias _Input = Machine.Action
 
     public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
@@ -1027,11 +1036,8 @@ struct GroupJudge {
     }
 
     public static func _sends(_ _input: _Input) -> SwiftTLA.LinkSlots {
-        if case .`load` = _input {
-            return SwiftTLA.LinkSlots([0])
-        }
-        if case .`judge` = _input {
-            return SwiftTLA.LinkSlots([1])
+        if let _request = Self._stepInput(_input) {
+        return SwiftTLA.LinkSlots([Self.plan(of: _request).toHolder])
         }
         return SwiftTLA.LinkSlots([0])
     }
@@ -1171,18 +1177,18 @@ struct GroupJudge {
         #else
         let _build = "release"
         #endif
-        return ("236c37f60bb4e714b2ebcca5abd4dca3d63923976a5ea5c619e8bc4218d8dc6c", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("6f1488501c358467ceeacd6bb5d09379906e63d4ae2d8f4816d728d2f920759e", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
     /// outputs answer each other without end.
     static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
         SwiftTLA.OwnedOutputGraph(
-            model: "GroupJudge",
-            outputs: ["fair", "retry", "unfair"],
-            actions: ["load": .init(emits: [], calls: []), "judge": .init(emits: ["fair", "retry", "unfair"], calls: [])],
-            handlers: [],
-            members: [:]
+        model: "GroupJudge",
+        outputs: ["fair", "retry", "unfair"],
+        actions: ["load": .init(emits: [], calls: []), "judge": .init(emits: ["fair", "retry", "unfair"], calls: [])],
+        handlers: [],
+        members: [:]
         )
     }
 
@@ -1217,6 +1223,9 @@ extension GroupJudge: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }
 
 extension GroupJudge: SwiftTLA.Model, SwiftTLA._HeldFields {
+}
+
+extension GroupJudge: SwiftTLA._AuthoredStepAssertions {
 }
 
 extension GroupJudge: SwiftTLA._SaysOutputs {

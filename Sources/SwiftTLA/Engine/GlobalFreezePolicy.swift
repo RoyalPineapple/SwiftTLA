@@ -1022,9 +1022,7 @@ package struct GlobalFreezePolicy {
     }
 
     public static func _sends(_ _input: _Input) -> SwiftTLA.LinkSlots {
-        if case .`decide` = _input {
-            return SwiftTLA.LinkSlots.none
-        }
+
         return SwiftTLA.LinkSlots([0])
     }
 
@@ -1176,18 +1174,18 @@ package struct GlobalFreezePolicy {
         #else
         let _build = "release"
         #endif
-        return ("69911c37acd02025d3ce62ebcc42554fb66a255362e72f93bad8bfea4dc45119", _build, [])
+        return ("cbbc3cd0b2434204550750c11a2886a6a3c7677c8d52212c4e5a3807c5fb1ac4", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
     /// outputs answer each other without end.
     static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
         SwiftTLA.OwnedOutputGraph(
-            model: "GlobalFreezePolicy",
-            outputs: [],
-            actions: ["decide": .init(emits: [], calls: [])],
-            handlers: [],
-            members: [:]
+        model: "GlobalFreezePolicy",
+        outputs: [],
+        actions: ["decide": .init(emits: [], calls: [])],
+        handlers: [],
+        members: [:]
         )
     }
 
@@ -1230,4 +1228,10 @@ extension GlobalFreezePolicy: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable 
 }
 
 extension GlobalFreezePolicy: SwiftTLA.Model, SwiftTLA._HeldFields {
+}
+
+extension GlobalFreezePolicy: SwiftTLA._AuthoredStepAssertions {
+}
+
+extension GlobalFreezePolicy: SwiftTLA._SaysOutputs {
 }

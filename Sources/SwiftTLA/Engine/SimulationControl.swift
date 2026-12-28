@@ -3025,63 +3025,7 @@ struct SimulationControl {
     }
 
     public static func _sends(_ _input: _Input) -> SwiftTLA.LinkSlots {
-        if case .`admitInitial` = _input {
-            return SwiftTLA.LinkSlots.none
-        }
-        if case .`initialViolation` = _input {
-            return SwiftTLA.LinkSlots.none
-        }
-        if case .`initialFailure` = _input {
-            return SwiftTLA.LinkSlots.none
-        }
-        if case .`finishAdmission` = _input {
-            return SwiftTLA.LinkSlots.none
-        }
-        if case .`noInitialStates` = _input {
-            return SwiftTLA.LinkSlots.none
-        }
-        if case .`startTrace` = _input {
-            return SwiftTLA.LinkSlots.none
-        }
-        if case .`inspectAction` = _input {
-            return SwiftTLA.LinkSlots.none
-        }
-        if case .`step` = _input {
-            return SwiftTLA.LinkSlots.none
-        }
-        if case .`successorViolation` = _input {
-            return SwiftTLA.LinkSlots.none
-        }
-        if case .`deadlock` = _input {
-            return SwiftTLA.LinkSlots.none
-        }
-        if case .`deadEnd` = _input {
-            return SwiftTLA.LinkSlots.none
-        }
-        if case .`reachMaximumDepth` = _input {
-            return SwiftTLA.LinkSlots.none
-        }
-        if case .`walkFailure` = _input {
-            return SwiftTLA.LinkSlots.none
-        }
-        if case .`finishInconclusive` = _input {
-            return SwiftTLA.LinkSlots.none
-        }
-        if case .`temporalViolation` = _input {
-            return SwiftTLA.LinkSlots.none
-        }
-        if case .`finishFailure` = _input {
-            return SwiftTLA.LinkSlots.none
-        }
-        if case .`reportFailure` = _input {
-            return SwiftTLA.LinkSlots.none
-        }
-        if case .`continueRun` = _input {
-            return SwiftTLA.LinkSlots.none
-        }
-        if case .`returnResult` = _input {
-            return SwiftTLA.LinkSlots.none
-        }
+
         return SwiftTLA.LinkSlots([0])
     }
 
@@ -3263,18 +3207,18 @@ struct SimulationControl {
         #else
         let _build = "release"
         #endif
-        return ("4b6639e78182f3b8cc5174376ab4f86bdf235309cc5a4c807ae6334e9482cbc6", _build, [])
+        return ("2161ac3fd7603bc7cf14ae14bac068016e84ad42b332a99df8e14c5502ab6bb3", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
     /// outputs answer each other without end.
     static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
         SwiftTLA.OwnedOutputGraph(
-            model: "SimulationControl",
-            outputs: [],
-            actions: ["admitInitial": .init(emits: [], calls: []), "initialViolation": .init(emits: [], calls: []), "initialFailure": .init(emits: [], calls: []), "finishAdmission": .init(emits: [], calls: []), "noInitialStates": .init(emits: [], calls: []), "startTrace": .init(emits: [], calls: []), "inspectAction": .init(emits: [], calls: []), "step": .init(emits: [], calls: []), "successorViolation": .init(emits: [], calls: []), "deadlock": .init(emits: [], calls: []), "deadEnd": .init(emits: [], calls: []), "reachMaximumDepth": .init(emits: [], calls: []), "walkFailure": .init(emits: [], calls: []), "finishInconclusive": .init(emits: [], calls: []), "temporalViolation": .init(emits: [], calls: []), "finishFailure": .init(emits: [], calls: []), "reportFailure": .init(emits: [], calls: []), "continueRun": .init(emits: [], calls: []), "returnResult": .init(emits: [], calls: [])],
-            handlers: [],
-            members: [:]
+        model: "SimulationControl",
+        outputs: [],
+        actions: ["admitInitial": .init(emits: [], calls: []), "initialViolation": .init(emits: [], calls: []), "initialFailure": .init(emits: [], calls: []), "finishAdmission": .init(emits: [], calls: []), "noInitialStates": .init(emits: [], calls: []), "startTrace": .init(emits: [], calls: []), "inspectAction": .init(emits: [], calls: []), "step": .init(emits: [], calls: []), "successorViolation": .init(emits: [], calls: []), "deadlock": .init(emits: [], calls: []), "deadEnd": .init(emits: [], calls: []), "reachMaximumDepth": .init(emits: [], calls: []), "walkFailure": .init(emits: [], calls: []), "finishInconclusive": .init(emits: [], calls: []), "temporalViolation": .init(emits: [], calls: []), "finishFailure": .init(emits: [], calls: []), "reportFailure": .init(emits: [], calls: []), "continueRun": .init(emits: [], calls: []), "returnResult": .init(emits: [], calls: [])],
+        handlers: [],
+        members: [:]
         )
     }
 
@@ -3336,4 +3280,10 @@ extension SimulationControl: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }
 
 extension SimulationControl: SwiftTLA.Model, SwiftTLA._HeldFields {
+}
+
+extension SimulationControl: SwiftTLA._AuthoredStepAssertions {
+}
+
+extension SimulationControl: SwiftTLA._SaysOutputs {
 }
