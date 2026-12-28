@@ -88,8 +88,12 @@ extension SystemMachine {
         var carried = SystemConfiguration(value: configuration)
         carried.pools = pools
         var result: [Self] = []
-        ChoiceEnumeration.forEachCombination(sizes: sizes) { taken in
-            result.append(Self(members: zip(starts, taken).map { $0[$1] }, queues: queues, configuration: carried))
+        try ChoiceEnumeration.forEachCombination(sizes: sizes) { taken in
+            let members = zip(starts, taken).map { $0[$1] }
+            let parts = SystemModels(members: members, configuration: carried)
+            for model in try Spec._networkRoots(parts) {
+                result.append(Self(members: members, queues: queues, configuration: carried, owner: NetworkOwner(model)))
+            }
         }
         try checking?.checkHolder(Spec.self, starts: result) { try $0._systemModelForStep() }
         return result
@@ -161,11 +165,20 @@ extension SystemMachine {
         if let root = snapshot.owned {
             return try ownedCandidates(root.value, inputsOnly: true)
         }
-        return try withIDPools { try Spec.mapInputs(at: snapshot.members) { _, action in action } }
+        return try withIDPools {
+            var result: [Action] = []
+            if !Spec._ownerInputs.isEmpty {
+                try Spec._visitOwnerInputs(Spec.load(snapshot.models)) { result.append($0) }
+            }
+            for entry in Spec.passthroughs {
+                guard let input = entry.input else { continue }
+                result += try input.candidates(snapshot.members[entry.member])
+            }
+            return result
+        }
     }
 
-    /// Each passed-through action, at each of the member's arguments, then each delivery, then the actions
-    /// of each member's inside steps.
+    /// The owner's inputs, then the members' passed-through inputs, deliveries, owner turns and member turns.
     public func actionCandidates() throws -> [Action] {
         if let root = snapshot.owned { return try ownedCandidates(root.value, inputsOnly: false) }
         return try inputCandidates() + insideCandidates()
@@ -175,6 +188,9 @@ extension SystemMachine {
         var result: [Action] = []
         for wire in wires {
             result.append(wire.delivery)
+        }
+        if Spec._ownerTurnCount > 0, let turns = Spec._wholeTurns {
+            result += try withIDPools { try turns(Spec.load(snapshot.models)).map { $0.binding.action } }
         }
         for (index, member) in Spec.members.enumerated() {
             result += try member.candidates(snapshot.members[index])
@@ -277,6 +293,7 @@ extension SystemMachine {
     public var _hasUnfinishedProcess: Bool {
         get throws {
             if let root = snapshot.owned { return !root.value._finished }
+            if Spec._ownerTurnCount > 0, try !Spec._ownerFinished(Spec.load(snapshot.models)) { return true }
             return try snapshot.members.contains { try $0.machines.contains { try $0._hasUnfinishedProcess } }
         }
     }
@@ -310,9 +327,8 @@ extension SystemMachine {
             guard let model = value as? Spec.Model else { throw SystemMachineError.memberMismatch }
             return model
         }
-        let idle = try SystemMachine(members: snapshot.members, queues: snapshot.queues,
-            configuration: snapshot.configuration).isIdle
-        return try Spec.load(SystemModels(members: snapshot.members, configuration: snapshot.configuration,
+        let idle = try Self(snapshot: snapshot).isIdle
+        return try Spec.load(SystemModels(members: snapshot.members, configuration: snapshot.configuration, owner: snapshot.owner,
             queues: snapshot.queues, wires: wires(for: snapshot.members).map {
                 ($0.linkedMember, $0.carried == nil, $0.copyValue)
             }, isIdle: idle))
@@ -371,19 +387,26 @@ extension SystemMachine {
         return matched
     }
 
-    /// A temporal claim of the system is read from the author's struct: its shape at this state, and the truth value of
-    /// each of its leaves at each state the checker asks about, as a single model's machine reads one.
     public func temporalProperties(checking: Set<Property>)
         throws -> [Property: TemporalCondition<@Sendable (SystemSnapshot, SystemSnapshot) throws -> Bool>] {
-        var result: [Property: TemporalCondition<@Sendable (SystemSnapshot, SystemSnapshot) throws -> Bool>] = [:]
+        try _temporalBindings(checking: checking).mapValues { $0._predicates() }
+    }
+
+    @_documentation(visibility: internal)
+    public func _temporalBindings(checking: Set<Property>)
+        throws -> [Property: TemporalCondition<_TemporalPredicate<SystemSnapshot>>] {
+        var result: [Property: TemporalCondition<_TemporalPredicate<SystemSnapshot>>] = [:]
         for claim in Spec.claims where checking.contains(claim.property) {
             switch claim.kind {
-            case .move(_, let holds): result[claim.property] = .always(holds)
-            case .temporal(let formula):
-                result[claim.property] = try condition(formula, observing: claim.observesSystem)
-            case .temporalPerId(let ids):
+            case .move(_, let holds):
+                result[claim.property] = _TemporalPredicate.bind(.always(.move)) { .always(try holds($0, $1)) }
+            case .temporal(let shape, let selected, let formula):
+                result[claim.property] = Self.condition(shape, formula, selections: selected, observing: claim.observesSystem)
+            case .temporalPerId(let shape, let ids):
                 let model = try Self.model(at: snapshot, observing: claim.observesSystem)
-                result[claim.property] = .all(try ids(model).map { try condition($0.formula, observing: claim.observesSystem) })
+                result[claim.property] = .all(try ids(model).map {
+                    Self.condition(shape, $0.formula, observing: claim.observesSystem)
+                })
             case .invariant, .reachable, .refinement: continue
             }
         }
@@ -393,18 +416,22 @@ extension SystemMachine {
         return result
     }
 
-    private func condition(_ formula: @escaping @Sendable (Spec.Model) throws -> TemporalProperty, observing: Bool)
-        throws -> TemporalCondition<@Sendable (SystemSnapshot, SystemSnapshot) throws -> Bool> {
-        let read: @Sendable (SystemSnapshot, SystemSnapshot) throws -> TemporalCondition<Bool> = { state, nextState in
-            try _authoredTemporal(in: state, nextState: nextState) { try formula(Self.model(at: $0, observing: observing)) }
+    private static func condition(
+        _ shape: TemporalCondition<_TemporalScope>, _ formula: @escaping @Sendable (Spec.Model) throws -> TemporalProperty,
+        selections: (@Sendable (Spec.Model) -> [any Sendable])? = nil, observing: Bool
+    ) -> TemporalCondition<_TemporalPredicate<SystemSnapshot>> {
+        _TemporalPredicate.bind(shape) { state, nextState in
+            let model = try Self.model(at: state, observing: observing)
+            guard let selections, nextState != state else { return try formula(model) }
+            let next = try Self.model(at: nextState, observing: observing)
+            return try _withTemporalSelections(selections(next)) { try formula(model) }
         }
-        return _authoredTemporalCondition(try read(snapshot, snapshot), read)
     }
 
     public func temporalPropertyIds(checking: Set<Property>) throws -> [Property: [String]] {
         var result: [Property: [String]] = [:]
         for claim in Spec.claims where checking.contains(claim.property) {
-            guard case .temporalPerId(let ids) = claim.kind else { continue }
+            guard case .temporalPerId(_, let ids) = claim.kind else { continue }
             result[claim.property] = try ids(Self.model(at: snapshot, observing: claim.observesSystem)).map(\.id)
         }
         for (index, member) in Spec.members.enumerated() {
@@ -431,10 +458,7 @@ extension SystemMachine {
                 + (wire.carried != nil ? wire.copyValue.map { "[\($0)]" } ?? "" : "")
             return (name: name, isStrong: false, matches: { $0 == delivery }, changes: nil)
         }
-        if let root = snapshot.owned {
-            guard let model = root.value as? Spec.Model else { throw SystemMachineError.memberMismatch }
-            conditions += try withIDPools { try Spec._ownerFairness(model) }
-        }
+        conditions += try withIDPools { try Spec._ownerFairness(_systemModelForStep()) }
         let states = snapshot.members
         for (index, member) in members.enumerated() {
             conditions += try withIDPools { try member.fairness(states[index], index) }
@@ -537,23 +561,22 @@ extension SystemMachine {
 
     func projection(of snapshot: SystemSnapshot, layout: SystemProjection) throws -> TLAStateProjection {
         let members = Spec.members
-        var entries: [TLAStateProjection.Entry] = []
-        if let root = snapshot.owned {
-            guard let model = root.value as? Spec.Model else { throw SystemMachineError.memberMismatch }
-            let own = try Spec._ownerProjection(model, exported: layout != .flat)
-            if layout == .embedded {
-                let position = Spec._ownerPosition
-                let value = _LinkedFormal.record(own, position: position?.field, locals: Spec._ownerLocals)
-                guard case .record(let record) = try embeddedPosition(value, position) else { throw SystemMachineError.memberMismatch }
-                entries = try record.fields.map { try layout.entry($0.name, value: $0.value) }
-            } else if layout == .flat {
-                entries = try own.entries.map {
-                    let name = SystemFormalNames.variableName(role: "self", field: $0.token.description)
-                    return try layout.entry(name, value: $0.value)
-                }
-            } else {
-                entries = own.entries
+        let model = try Self.modelForStep(at: snapshot)
+        let own = try Spec._ownerProjection(model, exported: layout != .flat)
+        var entries: [TLAStateProjection.Entry]
+        switch layout {
+        case .embedded:
+            let position = Spec._ownerPosition
+            let value = _LinkedFormal.record(own, position: position?.field, locals: Spec._ownerLocals)
+            guard case .record(let record) = try embeddedPosition(value, position) else { throw SystemMachineError.memberMismatch }
+            entries = try record.fields.map { try layout.entry($0.name, value: $0.value) }
+        case .flat:
+            entries = try own.entries.map {
+                let name = SystemFormalNames.variableName(role: "self", field: $0.token.description)
+                return try layout.entry(name, value: $0.value)
             }
+        case .exported:
+            entries = own.entries
         }
         let states = snapshot.members
         for (index, member) in members.enumerated() {
@@ -584,7 +607,9 @@ extension SystemMachine {
     /// (`phone.pairRequest waiting`), as an empty list when none waits.
     public func describeFieldsForReport(_ snapshot: SystemSnapshot) throws -> [(name: String, value: String)] {
         let members = Spec.members
-        var fields = (snapshot.owned?.value as? Spec.Model).map(Spec._ownerFields)?.map { (name: "self." + $0.name, value: $0.value) } ?? []
+        var fields = try Spec._ownerFields(Self.modelForStep(at: snapshot)).map {
+            (name: "self." + $0.name, value: $0.value)
+        }
         let states = snapshot.members
         fields += try members.indices.flatMap { try members[$0].fields(states[$0]) }
         for (position, wire) in Self.wires(for: states).enumerated() {
@@ -600,11 +625,9 @@ extension SystemMachine {
     static func describe(_ snapshot: SystemSnapshot, prefix: String) throws -> [String] {
         let members = Spec.members
         var parts: [String] = []
-        if let model = snapshot.owned?.value as? Spec.Model {
-            let fields = Spec._ownerFields(model)
-            if !fields.isEmpty {
-                parts.append(prefix + "self: " + fields.map { "\($0.name): \($0.value)" }.joined(separator: ", "))
-            }
+        let fields = try Spec._ownerFields(modelForStep(at: snapshot))
+        if !fields.isEmpty {
+            parts.append(prefix + "self: " + fields.map { "\($0.name): \($0.value)" }.joined(separator: ", "))
         }
         let states = snapshot.members
         parts += try members.indices.flatMap { try members[$0].describe(states[$0], prefix) }
@@ -715,7 +738,7 @@ extension SystemMachine: SystemMemberMachine {
             guard let model = root.value as? Spec.Model else { throw SystemMachineError.memberMismatch }
             return model
         }
-        return try Spec.load(SystemModels(members: snapshot.members, configuration: snapshot.configuration))
+        return try Spec.load(snapshot.models)
     }
 
     /// Each box stored back from the struct; the queues stay. An own action of a model holding this one may change
@@ -725,8 +748,9 @@ extension SystemMachine: SystemMemberMachine {
             guard let value = model as? any _LinkedComposable else { throw SystemMachineError.memberMismatch }
             return Self(owned: value, configuration: snapshot.configuration)
         }
-        let members = try Spec.store(model, into: SystemModels(members: snapshot.members, configuration: snapshot.configuration))
-        return Self(members: members, queues: aligned(snapshot.queues, to: Self.wires(for: members)), configuration: snapshot.configuration)
+        let members = try Spec.store(model, into: snapshot.models)
+        return Self(members: members, queues: aligned(snapshot.queues, to: Self.wires(for: members)),
+                    configuration: snapshot.configuration, owner: NetworkOwner(model))
     }
 
     public static func _bindCaller<Caller>(_ model: inout Spec.Model, id: MemberID<Caller>) {
@@ -740,7 +764,7 @@ extension SystemMachine: SystemMemberMachine {
                                  _ visit: (Self?, [TransitionEffectObservation]) throws -> Void) throws {
         try Spec.absorb(made, into: snapshot.members) { step in
             guard let step else { return try visit(nil, []) }
-            try Spec.settle(step, from: snapshot.members, configuration: snapshot.configuration) { event in
+            try Spec.settle(step, from: snapshot.models) { event in
                 switch event {
                 case .attempt: break
                 case .capacityRejected: try visit(nil, [])

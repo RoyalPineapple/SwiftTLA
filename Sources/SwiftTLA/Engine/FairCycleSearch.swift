@@ -2142,8 +2142,15 @@ struct FairCycleSearch {
         public func matchedReachabilityProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property] {
             return []
         }
-        public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] {
+        @_documentation(visibility: internal)
+        public func _temporalBindings(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<SwiftTLA._TemporalPredicate<Snapshot>>] {
             return [:]
+        }
+
+        public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] {
+            try _temporalBindings(checking: checking).mapValues {
+                $0._predicates()
+            }
         }
         public func fairnessConditions() throws -> [MachineFairnessCondition<Snapshot, Action>] {
             let _fairness: [MachineFairnessCondition<Snapshot, Action>] = [(name: "start or take or scan or startCycle or extendCycle or answer", isStrong: false, matches: { action in
@@ -3276,7 +3283,7 @@ struct FairCycleSearch {
         #else
         let _build = "release"
         #endif
-        return ("a0a57661ea32ce4a2dc126dd9d9bfc14adcb8956fc28bc02fbb2512f1ba0c2b0", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("39993399d5320f1d3d5c037f1f7f32a18d4bba9c85d3c18559e37feed10357c7", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

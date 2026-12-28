@@ -200,6 +200,7 @@ extension SwiftEmitter {
         if let positions = try authoredProcessDeclarations() {
             declarations += try nativeDeclarations(positions)
         }
+        declarations += try processReceivingDeclarations()
         let fields = keptDeclarations()
         if !fields.isEmpty { declarations += try nativeDeclarations(fields) }
         let turns = try checkedMemberTurns()
@@ -514,8 +515,8 @@ extension SwiftEmitter {
         return declarations
     }
 
-    mutating func ownerDeclarations() throws -> [DeclSyntax] {
-        var declarations = try valueStepMembers()
+    mutating func ownerDeclarations(for system: WiredSystemSyntax.System) throws -> [DeclSyntax] {
+        var declarations = try valueStepMembers(holder: system)
         if model.authoredHeader?.actions == nil { declarations += try actionDeclarations() }
         if let effects = model.effectsType {
             declarations += try nativeDeclarations("public typealias Effects = \(effects).Declaration")
@@ -1835,7 +1836,7 @@ extension SwiftEmitter {
                 && onStruct ? """
 
                     private static func _authoredLocation\(suffix)(_ position: \(model.surface.typeName).\(process.positions.name))
-                        -> \(try writerType(.controlLocation)) {
+                        -> \(try swiftType(.controlLocation)) {
                         switch position {
                         \(positions.map { "case \($0.1): return .location\($0.0.ordinal)" }.joined(separator: "\n"))
                         \(positions.count < process.positions.cases.count
@@ -1848,10 +1849,10 @@ extension SwiftEmitter {
                let map = program.variableTypes[pc.id], let action = model.processTurnActions[ordinal].first,
                let binding = action.bindings.first?.binder, let type = nativeBinderTypes[binding] ?? program.bindingTypes[binding],
                let key = try processKey(binding, for: pc.id) {
-                let storage = try writerType(map)
+                let storage = try swiftType(map)
                 family = """
                     private static func _storedPositions\(suffix)(
-                        _ places: [\(try writerType(type)): \(model.surface.typeName).\(process.positions.name)]
+                        _ places: [\(try swiftType(type)): \(model.surface.typeName).\(process.positions.name)]
                     ) -> \(storage) {
                         SwiftTLA._nativeDictionary(places.map { \(binder(binding)), position in
                             (\(key), Self._authoredLocation\(suffix)(position))
@@ -1861,7 +1862,7 @@ extension SwiftEmitter {
             }
             let stored = back + (family.isEmpty ? "" : "\n" + family)
             return """
-            private static func _authoredPosition\(suffix)(_ location: \(try writerType(.controlLocation))) -> \
+            private static func _authoredPosition\(suffix)(_ location: \(try swiftType(.controlLocation))) -> \
             \(model.surface.typeName).\(process.positions.name) {
                 switch location {
                 \(arms.joined(separator: "\n"))
@@ -2597,12 +2598,18 @@ extension SwiftEmitter {
             temporalProperties.append(check)
             if let ids { temporalIds.append(ids) }
         }
-        let conditionType = "TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> \(nativeBoolType)>"
+        let conditionType = "TemporalCondition<SwiftTLA._TemporalPredicate<Snapshot>>"
         let propertyBody = temporalProperties.isEmpty ? "return [:]" :
             "var result: [Property: \(conditionType)] = [:]\n" + temporalProperties.joined(separator: "\n") + "\nreturn result"
+        let callable = "TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> \(nativeBoolType)>"
         declarations += try fragments.declarations("""
-        public func temporalProperties(\(checking)) throws -> [Property: \(conditionType)] {
+        @_documentation(visibility: internal)
+        public func _temporalBindings(\(checking)) throws -> [Property: \(conditionType)] {
             \(propertyBody)
+        }
+
+        public func temporalProperties(\(checking)) throws -> [Property: \(callable)] {
+            try _temporalBindings(checking: checking).mapValues { $0._predicates() }
         }
         """)
         if !temporalIds.isEmpty {

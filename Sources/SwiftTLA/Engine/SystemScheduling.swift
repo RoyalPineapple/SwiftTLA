@@ -2006,15 +2006,14 @@ struct SystemScheduling {
             return []
         }
         private static func _temporal17(in state: Snapshot, nextState: Snapshot, configuration: Configuration, ___binder_4_1_84_0_4_0_1_0_s0_109: SwiftTLA.TLAValue.IntegerLiteralType, ___binder_4_1_84_0_4_0_1_1_s0_110: SwiftTLA.TLAValue.BooleanLiteralType) throws -> TemporalCondition<SwiftTLA.TLAValue.BooleanLiteralType> {
-            try SwiftTLA._authoredTemporal(in: state, nextState: nextState) { state in
-                let _model = try Self._authoredModel(state, configuration: configuration)
-                return _model.`enabledStepRuns`(step: ___binder_4_1_84_0_4_0_1_0_s0_109, phase: ___binder_4_1_84_0_4_0_1_1_s0_110)
-            }
+            let _model = try Self._authoredModel(state, configuration: configuration)
+            return _model.`enabledStepRuns`(step: ___binder_4_1_84_0_4_0_1_0_s0_109, phase: ___binder_4_1_84_0_4_0_1_1_s0_110)
         }
-        public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] {
-            var result: [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] = [:]
+        @_documentation(visibility: internal)
+        public func _temporalBindings(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<SwiftTLA._TemporalPredicate<Snapshot>>] {
+            var result: [Property: TemporalCondition<SwiftTLA._TemporalPredicate<Snapshot>>] = [:]
             if SwiftTLA._nativeSetContains(checking, .enabledStepRuns) {
-                var _temporalMembers17: [TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] = []
+                var _temporalMembers17: [TemporalCondition<SwiftTLA._TemporalPredicate<Snapshot>>] = []
                 for ___binder_4_1_84_0_4_0_1_0_s0_109 in SwiftTLA._claimIds((try SwiftTLA._nativeIntegerRange(1, (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
                     let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = SwiftTLA._nativeCount(configuration.`senders`)
                                     let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = configuration.`processes`
@@ -2022,7 +2021,7 @@ struct SystemScheduling {
                     return _arithmetic2
                                 }())))) {
                     for ___binder_4_1_84_0_4_0_1_1_s0_110 in SwiftTLA._claimIds([false, true]) {
-                        _temporalMembers17.append(SwiftTLA._authoredTemporalCondition(.leadsTo(false, false)) { [configuration, ___binder_4_1_84_0_4_0_1_0_s0_109, ___binder_4_1_84_0_4_0_1_1_s0_110] state, nextState in
+                        _temporalMembers17.append(SwiftTLA._TemporalPredicate<Snapshot>.bind(.leadsTo(.state, .state)) { [configuration, ___binder_4_1_84_0_4_0_1_0_s0_109, ___binder_4_1_84_0_4_0_1_1_s0_110] state, nextState in
                                 try Self._temporal17(in: state, nextState: nextState, configuration: configuration, ___binder_4_1_84_0_4_0_1_0_s0_109: ___binder_4_1_84_0_4_0_1_0_s0_109, ___binder_4_1_84_0_4_0_1_1_s0_110: ___binder_4_1_84_0_4_0_1_1_s0_110)
                             })
                     }
@@ -2031,6 +2030,12 @@ struct SystemScheduling {
                 result[.enabledStepRuns] = .all(_temporalMembers17)
             }
             return result
+        }
+
+        public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] {
+            try _temporalBindings(checking: checking).mapValues {
+                $0._predicates()
+            }
         }
         public func temporalPropertyIds(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: [SwiftTLA.TLAValue.StringLiteralType]] {
             var result: [Property: [SwiftTLA.TLAValue.StringLiteralType]] = [:]
@@ -3297,7 +3302,7 @@ struct SystemScheduling {
         #else
         let _build = "release"
         #endif
-        return ("5d664ec7e8196de2ee1f7291830ea1c5054a4dd2494ea9d4f2d7891519d2bcd9", _build, [])
+        return ("a0c5a252943b6fdeacdedc6721a5626110bcda3e02c27db924c8acf536c4bd31", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

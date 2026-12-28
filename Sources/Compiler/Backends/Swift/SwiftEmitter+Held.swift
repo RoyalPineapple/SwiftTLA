@@ -128,7 +128,7 @@ extension SwiftEmitter {
     /// The kept fields live on the authored value. Their synthetic frame type and
     /// family initializer live alongside the operation that resumes the process.
     private var keptOwner: String {
-        model.surface.isOwnPart && model.surface.emitsValueStep ? model.typeName : model.machineName
+        model.directOwner ? model.typeName : model.machineName
     }
 
     /// The struct's stored kept values (`keptFields`).
@@ -200,6 +200,13 @@ extension SwiftEmitter {
         }
     }
 
+    /// A step can leave the holder unchanged while sending through a linked door
+    /// or publishing an output. Count both before the holder routes its messages.
+    func holderSends(_ value: String) -> String {
+        let messages = "SwiftTLA._LinkedHolding.sentCount"
+        return model.effectsType == nil ? messages : "\(value)._swiftTLAOutputs._said.count + " + messages
+    }
+
     /// Reuse the checked call, saved reads and destination of the native step.
     /// Action bindings select the same member's counter and locals.
     func checkedHeldTurnCases() throws -> [String]? {
@@ -236,10 +243,10 @@ extension SwiftEmitter {
                 writes[field.variable].map { "\(target).\(field.property) = \($0)" }
             }.joined(separator: "\n")
             // Compare the actual continuation as well as the visible fields on self-loops.
-            let holder = model.surface.hasHolderKey
+            let holder = model.directOwner
             let identity = "SwiftTLA._HeldKey<\(model.surface.isOwnPart ? model.typeName : "Self")>"
             func effects(_ root: String) -> String? {
-                if holder { return "\(root)._said.count + SwiftTLA._LinkedHolding.sentCount" }
+                if holder { return holderSends(root) }
                 return model.effectsType == nil ? nil : "\(root)._swiftTLAOutputs._said.count"
             }
             let reported = effects("_model").map { "let _count = \($0)\n" } ?? ""
@@ -310,7 +317,7 @@ extension SwiftEmitter {
         let type = onHeldMachine ? "Action" : "\(model.machineName).Action"
         let receiver = onHeldMachine ? model.typeName : "Self"
         let target = onHeldMachine ? "" : model.machineName + "."
-        let probe = model.surface.isOwnPart && model.surface.emitsValueStep
+        let probe = model.directOwner
             ? "\(model.typeName)._swiftTLAEnabled(_action, on: _start)"
             : "\(target)_heldMachine(_start).isEnabled(_action)"
         return "try SwiftTLA._withAuthoredEnablednessInPlace({ (_action: \(type), _start: \(receiver)) in "

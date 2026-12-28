@@ -566,6 +566,36 @@ struct RetainedClaims {
         }
     }
 
+    fileprivate static func _networkRoots(_ _parts: SwiftTLA.SystemModels) throws -> [Self] {
+        let _members = _SwiftTLAInitialMembers(_review: try _parts.model(0, as: ProjectionReview.Machine.self))
+        return try _holderStarts(configuration: try _parts._configuration(as: Configuration.self)) { _ in
+            _members
+        }
+    }
+
+    private static func _holderStarts(configuration _configuration: Configuration,
+        selecting _select: (SwiftTLA._InitialChoices) throws -> _SwiftTLAInitialMembers?) throws -> [Self] {
+        var result: [Self] = []
+        let _choices = SwiftTLA._InitialChoices(checking: true)
+        repeat {
+            _choices.begin()
+            let configuration = _configuration
+
+            guard let _members = try _select(_choices) else {
+                continue
+            }
+            let _model = SwiftTLA._withInitialBindings([], members: _members) {
+                RetainedClaims(initialAllowed: configuration.`initialAllowed`, offsets: configuration.`offsets`, targets: configuration.`targets`, redirects: configuration.`redirects`, projections: configuration.`projections`, fairnessCount: configuration.`fairnessCount`, scope: configuration.`scope`, fairnessUnavailable: configuration.`fairnessUnavailable`)
+            }
+            let _value__swiftTLA_effects_1: [SwiftTLA.TransitionEffectObservation] = []
+            var _root = _model
+            _root._swiftTLAArriving = _value__swiftTLA_effects_1
+            result.append(_root)
+
+        } while _choices.advance()
+        return result
+    }
+
     @_documentation(visibility: internal)
     public static var _hasLinkedMembers: SwiftTLA.TLAValue.BooleanLiteralType {
         ProjectionReview._hasLinkedMembers
@@ -589,26 +619,13 @@ struct RetainedClaims {
             _part0 = _values
             return _values
         }
-        var result: [Self] = []
-        let _choices = SwiftTLA._InitialChoices(checking: true)
-        repeat {
-            _choices.begin()
-            let configuration = _configuration
-
+        let result = try _holderStarts(configuration: _configuration) { _choices in
             guard let _chosen0 = try _choices.next(_offers0) else {
-                continue
+                return nil
             }
-            let _members = _SwiftTLAInitialMembers(_review: _chosen0)
+            return _SwiftTLAInitialMembers(_review: _chosen0)
 
-            let _model = SwiftTLA._withInitialBindings([], members: _members) {
-                RetainedClaims(initialAllowed: configuration.`initialAllowed`, offsets: configuration.`offsets`, targets: configuration.`targets`, redirects: configuration.`redirects`, projections: configuration.`projections`, fairnessCount: configuration.`fairnessCount`, scope: configuration.`scope`, fairnessUnavailable: configuration.`fairnessUnavailable`)
-            }
-            let _value__swiftTLA_effects_1: [SwiftTLA.TransitionEffectObservation] = []
-            var _root = _model
-            _root._swiftTLAArriving = _value__swiftTLA_effects_1
-            result.append(_root)
-
-        } while _choices.advance()
+        }
         // An empty domain must not hide a disjoint fixed assumption.
         if _part0 == nil {
             _ = try _offers0()
@@ -667,13 +684,13 @@ struct RetainedClaims {
         }
         var _at = _ControlLocation.location0
         let _wasHolder = SwiftTLA._HeldKey<RetainedClaims>(_model)
-        let _sent = _model._said.count + SwiftTLA._LinkedHolding.sentCount
+        let _sent = _model._swiftTLAOutputs._said.count + SwiftTLA._LinkedHolding.sentCount
         guard try SwiftTLA._takeMemberTurnInPlace({ try SwiftTLA._authoredStep(_model.`advance`())
             }) else {
             return false
         }
         _at = _ControlLocation.location0
-        if !_includeStutters, case .location0 = _at, SwiftTLA._HeldKey<RetainedClaims>(_model) == _wasHolder, _model._said.count + SwiftTLA._LinkedHolding.sentCount == _sent {
+        if !_includeStutters, case .location0 = _at, SwiftTLA._HeldKey<RetainedClaims>(_model) == _wasHolder, _model._swiftTLAOutputs._said.count + SwiftTLA._LinkedHolding.sentCount == _sent {
             return false
         }
         _model._swiftTLAPosition = RetainedClaims._authoredPosition(_at)
@@ -821,9 +838,6 @@ struct RetainedClaims {
         public static func _ownedState(_ _model: Model) -> _OwnedState {
             _OwnedState(own: RetainedClaims.State(published: _model.published), review: ProjectionReview.Machine._ownedState(_model._review))
         }
-        public static func _ownedState(_ parts: SwiftTLA.SystemModels) throws -> _OwnedState {
-            throw SwiftTLA.SystemMachineError.memberMismatch
-        }
 
         public typealias _Invariant = RetainedClaims.Invariant
         public static func _property(_ invariant: _Invariant) -> Property {
@@ -843,8 +857,28 @@ struct RetainedClaims {
                                            checking: inout SwiftTLA._FixedConfiguration?) throws -> [Model] {
         try Model._initialValues(configuration: configuration, checking: &checking)
         }
+        public static func _networkRoots(_ _parts: SwiftTLA.SystemModels) throws -> [Model] {
+        try Model._networkRoots(_parts)
+        }
+
         public typealias OwnAction = RetainedClaims.Action
         public typealias OwnEffect = RetainedClaims.SystemEffects.Effect
+        public static func _visitOwnerInputs(_ model: Model, _ _visit: (Action) throws -> Void) throws {
+        try Model._visitActionCandidates(model: .success(model)) { _own in
+            if case .answerTransition = _own {
+                try _visit(.`_input_answerTransition`(_own))
+            }
+            if case .answerCondition = _own {
+                try _visit(.`_input_answerCondition`(_own))
+            }
+            if case .answerBehavior = _own {
+                try _visit(.`_input_answerBehavior`(_own))
+            }
+        }
+        }
+        public static func _ownerFinished(_ model: Model) -> Bool {
+            model._swiftTLAPosition == .finished
+        }
         public static var _ownerInputs: [String: String] {
             ["answerTransition": "answerTransition", "answerCondition": "answerCondition", "answerBehavior": "answerBehavior"]
         }
@@ -904,101 +938,7 @@ struct RetainedClaims {
             try SwiftTLA._heldFormal(Model.self, _model, omittingHolderOutputs: exported)
         }
 
-        /// The system's effects, as a model holding it wires, passes through or ignores them: its passed-through
-        /// effects, by their public names.
-        public enum SystemEffects: SwiftTLA.WiredEffects {
-            public struct Effect: Sendable, SwiftTLA.SystemOutputKind {
-                public typealias _Unnamed = SwiftTLA.SystemUnnamedEffect
-                private init() {
-                }
-                public static let `answerTransition` = SwiftTLA._systemOutput(Effect(), RetainedClaims.SystemActions().`answerTransition`)
-                public static let `answerCondition` = SwiftTLA._systemOutput(Effect(), RetainedClaims.SystemActions().`answerCondition`)
-                public static let `answerBehavior` = SwiftTLA._systemOutput(Effect(), RetainedClaims.SystemActions().`answerBehavior`)
-                public static let `transition` = SwiftTLA._systemOutput(Effect(), RetainedClaims.SystemActions().`transition`)
-                public static let `condition` = SwiftTLA._systemOutput(Effect(), RetainedClaims.SystemActions().`condition`)
-                public static let `behavior` = SwiftTLA._systemOutput(Effect(), RetainedClaims.SystemActions().`behavior`)
-                public static let `finished` = SwiftTLA._systemOutput(Effect(), RetainedClaims.SystemActions().`finished`)
-            }
-
-            public enum _Probe_0_answerTransition: SwiftTLA._SystemOutputProbe {
-                public static let value = Effect.`answerTransition`
-            }
-            public enum _Probe_1_answerCondition: SwiftTLA._SystemOutputProbe {
-                public static let value = Effect.`answerCondition`
-            }
-            public enum _Probe_2_answerBehavior: SwiftTLA._SystemOutputProbe {
-                public static let value = Effect.`answerBehavior`
-            }
-            public enum _Probe_3_transition: SwiftTLA._SystemOutputProbe {
-                public static let value = Effect.`transition`
-            }
-            public enum _Probe_4_condition: SwiftTLA._SystemOutputProbe {
-                public static let value = Effect.`condition`
-            }
-            public enum _Probe_5_behavior: SwiftTLA._SystemOutputProbe {
-                public static let value = Effect.`behavior`
-            }
-            public enum _Probe_6_finished: SwiftTLA._SystemOutputProbe {
-                public static let value = Effect.`finished`
-            }
-
-            /// Every passthrough of the system, for the check that a model holding it names each effect: a
-            /// passed-through action has a default, a passed-through effect none that a model holding it can use.
-            public protocol _EveryEffect {
-                associatedtype `answerTransition`: SwiftTLA.SystemNameMark = _Probe_0_answerTransition.Kind._Unnamed
-                associatedtype `answerCondition`: SwiftTLA.SystemNameMark = _Probe_1_answerCondition.Kind._Unnamed
-                associatedtype `answerBehavior`: SwiftTLA.SystemNameMark = _Probe_2_answerBehavior.Kind._Unnamed
-                associatedtype `transition`: SwiftTLA.SystemNameMark = _Probe_3_transition.Kind._Unnamed
-                associatedtype `condition`: SwiftTLA.SystemNameMark = _Probe_4_condition.Kind._Unnamed
-                associatedtype `behavior`: SwiftTLA.SystemNameMark = _Probe_5_behavior.Kind._Unnamed
-                associatedtype `finished`: SwiftTLA.SystemNameMark = _Probe_6_finished.Kind._Unnamed
-            }
-
-            /// The values each passed-through effect carries, as the member's own family gives them.
-            @dynamicMemberLookup
-            nonisolated public struct _Payload {
-                public init() {
-                }
-                public let `answerTransition` = RetainedClaims.SystemEffects._Payload().`answerTransition`
-                public let `answerCondition` = RetainedClaims.SystemEffects._Payload().`answerCondition`
-                public let `answerBehavior` = RetainedClaims.SystemEffects._Payload().`answerBehavior`
-                public let `transition` = RetainedClaims.SystemEffects._Payload().`transition`
-                public let `condition` = RetainedClaims.SystemEffects._Payload().`condition`
-                public let `behavior` = RetainedClaims.SystemEffects._Payload().`behavior`
-                public let `finished` = RetainedClaims.SystemEffects._Payload().`finished`
-                public subscript(dynamicMember _: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.SystemNoPayload {
-                    SwiftTLA.SystemNoPayload()
-                }
-            }
-        }
-
-        nonisolated public enum _OutputPayload_0: SwiftTLA._SystemOutputPayloadProbe {
-        public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`answerTransition`)
-        }
-
-        nonisolated public enum _OutputPayload_1: SwiftTLA._SystemOutputPayloadProbe {
-            public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`answerCondition`)
-        }
-
-        nonisolated public enum _OutputPayload_2: SwiftTLA._SystemOutputPayloadProbe {
-            public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`answerBehavior`)
-        }
-
-        nonisolated public enum _OutputPayload_3: SwiftTLA._SystemOutputPayloadProbe {
-            public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`transition`)
-        }
-
-        nonisolated public enum _OutputPayload_4: SwiftTLA._SystemOutputPayloadProbe {
-            public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`condition`)
-        }
-
-        nonisolated public enum _OutputPayload_5: SwiftTLA._SystemOutputPayloadProbe {
-            public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`behavior`)
-        }
-
-        nonisolated public enum _OutputPayload_6: SwiftTLA._SystemOutputPayloadProbe {
-            public static let payload = SwiftTLA._systemOutputPayload(SystemEffects._Payload().`finished`)
-        }
+        public typealias SystemEffects = Model.SystemEffects
 
         /// What leaves the model, as an application receives it: one case for each own output and each
         /// passed-through output, by its public name, with the output's values (one value is itself, more are a
@@ -1015,11 +955,17 @@ struct RetainedClaims {
             case `_inside_self`(RetainedClaims.Action)
             case `_inside_review`(ProjectionReview.Machine.Action)
             case `_input_answerTransition`(RetainedClaims.Action)
-            public static let `answerTransition` = SystemActions().`answerTransition`._value
+            public static var `answerTransition`: RetainedClaims._SystemCall_answerTransition<Action> {
+                SystemActions().`answerTransition`._value
+            }
             case `_input_answerCondition`(RetainedClaims.Action)
-            public static let `answerCondition` = SystemActions().`answerCondition`._value
+            public static var `answerCondition`: RetainedClaims._SystemCall_answerCondition<Action> {
+                SystemActions().`answerCondition`._value
+            }
             case `_input_answerBehavior`(RetainedClaims.Action)
-            public static let `answerBehavior` = SystemActions().`answerBehavior`._value
+            public static var `answerBehavior`: RetainedClaims._SystemCall_answerBehavior<Action> {
+                SystemActions().`answerBehavior`._value
+            }
             case `_input_transition`(RetainedClaims.Action)
             public static let `transition` = SystemActions().`transition`._value
             case `_input_condition`(RetainedClaims.Action)
@@ -1066,7 +1012,9 @@ struct RetainedClaims {
                         nil
                     }
                 })
-            public static let `answerTransition` = SwiftTLA._systemActionName(Self(), RetainedClaims.SystemActions().`answerTransition`)
+            public static var `answerTransition`: Self {
+                Self()
+            }
             public let `answerCondition` = RetainedClaims.SystemActions().`answerCondition`._lifted(Action.`_input_answerCondition`, {
                     if case .`_input_answerCondition`(let action) = $0 {
                         action
@@ -1074,7 +1022,9 @@ struct RetainedClaims {
                         nil
                     }
                 })
-            public static let `answerCondition` = SwiftTLA._systemActionName(Self(), RetainedClaims.SystemActions().`answerCondition`)
+            public static var `answerCondition`: Self {
+                Self()
+            }
             public let `answerBehavior` = RetainedClaims.SystemActions().`answerBehavior`._lifted(Action.`_input_answerBehavior`, {
                     if case .`_input_answerBehavior`(let action) = $0 {
                         action
@@ -1082,7 +1032,9 @@ struct RetainedClaims {
                         nil
                     }
                 })
-            public static let `answerBehavior` = SwiftTLA._systemActionName(Self(), RetainedClaims.SystemActions().`answerBehavior`)
+            public static var `answerBehavior`: Self {
+                Self()
+            }
             public let `transition` = RetainedClaims.SystemActions().`transition`._lifted(Action.`_input_transition`, {
                     if case .`_input_transition`(let action) = $0 {
                         action
@@ -1130,21 +1082,23 @@ struct RetainedClaims {
             }
         }
 
-        public static let name = "RetainedClaims"
+        public static var name: Swift.String {
+            "RetainedClaims"
+        }
 
         public static let members: [SwiftTLA.SystemMember<_SwiftTLASystem>] = [
             SwiftTLA.SystemMember(ProjectionReview.Machine.self, role: "review",
-        configuration: { _configuration in
+                configuration: { _configuration in
                     ProjectionReview.Configuration(initialAllowed: _configuration.`initialAllowed`, offsets: _configuration.`offsets`, targets: _configuration.`targets`, redirects: _configuration.`redirects`, projections: _configuration.`projections`, fairnessCount: _configuration.`fairnessCount`, scope: _configuration.`scope`, fairnessUnavailable: _configuration.`fairnessUnavailable`)
                 },
-        action: Action.`_inside_review`,
-        memberAction: { action in
-            guard case .`_inside_review`(let memberAction) = action else {
+                action: Action.`_inside_review`,
+                memberAction: { action in
+                    guard case .`_inside_review`(let memberAction) = action else {
                             return nil
                         }
-            return memberAction
-        },
-        property: Property.`review`)
+                    return memberAction
+                },
+                property: Property.`review`)
         ]
 
 
@@ -1216,7 +1170,7 @@ struct RetainedClaims {
             .invariant(.`publishedOnlyAtAQuestionOrVerdict`, name: "publishedOnlyAtAQuestionOrVerdict", swiftName: "publishedOnlyAtAQuestionOrVerdict", observesSystem: false) {
                 Self._readInvariant0($0)
             },
-            .temporal(.`answers`, name: "answers", observesSystem: false) {
+            .temporal(.`answers`, name: "answers", observesSystem: false, shape: .eventually(.state)) {
                 $0.`answers`
             }
         ]
@@ -1232,7 +1186,12 @@ struct RetainedClaims {
         }
 
         public static func load(_ _models: SwiftTLA.SystemModels) throws -> RetainedClaims {
-        throw SwiftTLA.SystemMachineError.memberMismatch
+        var _system = try _models._root(as: Model.self)
+        _system.`_review` = try _models.model(0, as: ProjectionReview.Machine.self)
+        if let _idle = _models._isIdle {
+            _system._swiftTLAIsIdle = _idle
+        }
+        return _system
         }
 
 
@@ -1288,8 +1247,7 @@ struct RetainedClaims {
     }
 
     @_documentation(visibility: internal)
-    public static let _holdsTurnState: SwiftTLA.TLAValue.BooleanLiteralType =
-        SwiftTLA._holdsOwnedTurnState(ProjectionReview.self)
+    public static let _holdsTurnState: SwiftTLA.TLAValue.BooleanLiteralType = SwiftTLA._holdsOwnedTurnState(ProjectionReview.self)
 
     @_documentation(visibility: internal)
     public typealias _Turn = SwiftTLA._OwnedTurn
@@ -1553,7 +1511,7 @@ struct RetainedClaims {
         #else
         let _build = "release"
         #endif
-        return ("9628c91ea755ed8dc3fe30025aefb6b35c856fb32cb907f88dd04c0dba51c7ce", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
+        return ("140d9b17057248144ec08afeb1dffe6432029c0142abc93b4a5d8193e4cd507b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1594,21 +1552,6 @@ extension RetainedClaims: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }
 
 extension RetainedClaims: SwiftTLA.Model, SwiftTLA._HeldFields {
-}
-
-extension RetainedClaims {
-    fileprivate init(_swiftTLASystemLoading _swiftTLAConfiguration: Configuration, _state _swiftTLAState: State, review _swiftTLAMember0: ProjectionReview) {
-        self.`_swiftTLAState_published` = _swiftTLAState.`published`
-        self.`initialAllowed` = _swiftTLAConfiguration.`initialAllowed`
-        self.`offsets` = _swiftTLAConfiguration.`offsets`
-        self.`targets` = _swiftTLAConfiguration.`targets`
-        self.`redirects` = _swiftTLAConfiguration.`redirects`
-        self.`projections` = _swiftTLAConfiguration.`projections`
-        self.`fairnessCount` = _swiftTLAConfiguration.`fairnessCount`
-        self.`scope` = _swiftTLAConfiguration.`scope`
-        self.`fairnessUnavailable` = _swiftTLAConfiguration.`fairnessUnavailable`
-        self.`_review` = _swiftTLAMember0
-    }
 }
 
 extension RetainedClaims: SwiftTLA._SaysOutputs {

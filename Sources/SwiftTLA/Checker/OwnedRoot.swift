@@ -13,7 +13,7 @@ extension SystemSnapshot {
     /// A projected fairness condition reads the two actual roots of a system edge.
     @_documentation(visibility: internal)
     public func _model<Model>(as _: Model.Type) throws -> Model {
-        guard let model = owned?.value as? Model else { throw SystemMachineError.memberMismatch }
+        guard let model = (owned?.value as? Model) ?? (owner?.value as? Model) else { throw SystemMachineError.memberMismatch }
         return model
     }
 }

@@ -46,8 +46,7 @@ package struct GeneratedSurface: Sendable {
     package var invariantLocations: [String: String] = [:]
     package var effectsType: String?
     package var authoredHeader: SpecTypeHeader?
-    /// Set when the model is the own part of a model with members: its machine is `OwnMachine`, the box `self` of the
-    /// model's `Machine`.
+    /// The checked operations belong to the value that holds the children.
     package var isOwnPart = false
     /// The own part's `@Owned` members, by property name. Its machine's state does not hold them, so a step it takes
     /// on the struct keeps them as they were (`SwiftEmitter.heldSource`).
@@ -56,7 +55,6 @@ package struct GeneratedSurface: Sendable {
     package var memberSteps: Set<String> = []
     /// Own actions whose bodies are absent from this view because they use owned members.
     package var memberActions: Set<String> = []
-    package var hasHolderKey = false
     /// The author's struct, when the model is one: what the generated machine needs to build it and call its methods.
     package var authoredStruct: AuthoredStruct?
 
@@ -151,6 +149,9 @@ package struct GeneratedSurface: Sendable {
         package var claimSwiftNames: [String: String] = [:]
         /// The argument label of each parameter of each `@Temporal` method, `nil` for `_`, by formal name. A `@Temporal`
         /// property has no entry.
+        /// Typed successor selections for an authored step. The condition
+        /// itself always comes from the original Swift declaration.
+        package var temporalSelections: [String: String] = [:]
         package var temporalLabels: [String: [String?]] = [:]
         /// The claims marked with a temporal word, by formal name. The property is the formula's Bool leaf: the machine
         /// reads it as `.eventually(p)`, `.alwaysEventually(p)`, `.eventuallyAlways(p)` or `.leadsTo(source, p)`.
@@ -605,7 +606,7 @@ package final class MacroCompilation: Sendable {
     var effectsType: String? { surface.effectsType }
     var typeName: String { surface.typeName }
     var namespace: Bool { surface.namespace }
-    var directOwner: Bool { surface.isOwnPart && surface.emitsValueStep }
+    var directOwner: Bool { surface.isOwnPart }
     var machineTypeName: String {
         namespace && !directOwner && hasMachine ? typeName + "." + machineName : typeName
     }
@@ -623,10 +624,7 @@ package final class MacroCompilation: Sendable {
     package var hasMachine: Bool {
         !(program.layout.variables.isEmpty && program.behavior.actions.isEmpty) || effectsType != nil
     }
-    /// The own part of a model with members runs inside the model's `Machine`.
-    var machineName: String {
-        surface.isOwnPart ? SwiftBackend.ownMachineName : "Machine"
-    }
+    var machineName: String { "Machine" }
 
     /// Use the registered type of the authored actions. A holder's Machine.Action
     /// also carries deliveries and member turns.
@@ -636,15 +634,13 @@ package final class MacroCompilation: Sendable {
     }
 
     /// The same model as the own part of a model with members (`isOwnPart`).
-    package func ownPart(owning members: [String], memberSteps: [String], memberActions: Set<String>,
-                         hasKey: Bool, valueStep: Bool) throws -> MacroCompilation {
+    package func ownPart(owning members: [String], memberSteps: [String], memberActions: Set<String>) throws -> MacroCompilation {
         var surface = surface
         surface.isOwnPart = true
-        surface.emitsValueStep = valueStep
+        surface.emitsValueStep = true
         surface.ownedMembers = members
         surface.memberSteps = Set(memberSteps)
         surface.memberActions = memberActions
-        surface.hasHolderKey = hasKey
         return try MacroCompilation(program: program, surface: surface)
     }
     package func containsSourceNominal(_ type: CompiledValueType) -> Bool {

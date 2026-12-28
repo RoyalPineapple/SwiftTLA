@@ -16,6 +16,27 @@ struct InitialValueTests {
         #expect(selected == Array(0...5))
     }
 
+    @Test func networkHolderKeepsItsSelectedValueAcrossAnInputAndDelivery() throws {
+        for var machine in try RestoredBox.Machine.initialMachines() {
+            let start = try machine.ownedState
+            let inputs = try machine.actionCandidates()
+            #expect(inputs.filter { $0 == .clear }.count == 1)
+            try machine.step(.clear)
+            let waiting = try machine.ownedState
+            #expect(waiting.own.mark == start.own.mark)
+            #expect(waiting.leaf.value == 0)
+            let deliveries = try machine.actionCandidates().filter { $0 != .clear }
+            try #require(deliveries.count == 1)
+            let delivery = deliveries[0]
+            try machine.step(delivery)
+            let delivered = try machine._systemModelForStep()
+            #expect(delivered.mark == start.own.mark)
+            #expect(delivered.leaf.value == 0)
+            let fields = try machine.describeFieldsForReport(machine.snapshot)
+            #expect(fields.contains { $0.name == "bell.rang" && $0.value == "true" })
+        }
+    }
+
     @Test func eachNestedChoiceKeepsItsOwnConfigurationAndOrder() throws {
         let values = try ChosenStore._initialValues(configuration: .init())
         #expect(!ChosenStore._hasLinkedMembers)

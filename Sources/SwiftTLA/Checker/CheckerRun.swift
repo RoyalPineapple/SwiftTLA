@@ -1062,7 +1062,7 @@ extension CheckerRun {
         }
         let temporalProbeSelection = retainsGraph ? checking.properties : checking.boundaryTemporalProperties
         let temporalProbeConditions = try temporalProbeSelection.isEmpty
-            ? [:] : first.temporalProperties(checking: temporalProbeSelection)
+            ? [:] : first._temporalBindings(checking: temporalProbeSelection)
         let claims: [Machine.Property] = retaining ? temporalProbeConditions.keys.sorted {
             (Machine.formalPropertyNames[$0] ?? String(reflecting: $0)) <
                 (Machine.formalPropertyNames[$1] ?? String(reflecting: $1))
@@ -1071,7 +1071,7 @@ extension CheckerRun {
         evidence?.conditions = temporalProbeConditions
         // Bind once. An all-only safety leaf has an arrival question. A conditional
         // belongs to the judge and cannot create an early finite counterexample.
-        let bindings = temporalProbeConditions.mapValues { FiniteSafety<Machine.Snapshot>($0) }
+        let bindings = temporalProbeConditions.mapValues { FiniteSafety<Machine.Snapshot>(bound: $0) }
         evidence?.finiteBindings = bindings
         let ordered = bindings.keys.filter { !(bindings[$0]?.predicates.isEmpty ?? true) }.sorted {
             (Machine.formalPropertyNames[$0] ?? String(reflecting: $0)) <
@@ -1195,7 +1195,10 @@ extension CheckerRun {
                 guard let binding = bindings[property] else { throw ExplorationError.configurationMismatch }
                 if !retaining && reported.contains(property) { continue }
                 breadcrumbs?.temporal(property, at: predecessor)
-                guard let failure = try binding.firstFailure(from: source?.snapshot, to: target.snapshot) else { continue }
+                let failure = try binding.firstFailure(from: source?.snapshot, to: target.snapshot) {
+                    evidence?.retainSiblings($0, of: property)
+                }
+                guard let failure else { continue }
                 evidence?.reject(property, leaf: failure.leaf, move: failure.move)
                 let broken = deciding && decisive.contains(property)
                 guard broken || (boundary && reported.insert(property).inserted) else { continue }
