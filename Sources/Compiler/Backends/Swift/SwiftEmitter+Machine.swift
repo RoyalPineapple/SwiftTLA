@@ -1403,13 +1403,13 @@ extension SwiftEmitter {
 
     /// Supply the selected roles and the owner's own checked offers to one
     /// construction of the complete value. Child choices follow their owner.
-    mutating func ownedInitialDeclarations(for system: WiredSystemSyntax.System) throws -> [DeclSyntax] {
+    mutating func ownedInitialDeclarations(for system: WiredSystemSyntax.System, memberSettings: [String: String]) throws -> [DeclSyntax] {
         let fragments = NativeExpressionFragments()
         expressionFragments = fragments
         defer { expressionFragments = nil }
         let configuration = system.configuration.isEmpty ? "" : "let configuration = _configuration"
         let sampling = hasRandomSubsetInitializer ? "let _sampleRandomSubset = false" : ""
-        let source = try SwiftBackend.initialValuesSource(system) { roles in
+        let source = try SwiftBackend.initialValuesSource(system, memberSettings: memberSettings) { roles in
             let initial = try initialStateSource(fragments: fragments, roles: roles)
             return configuration + "\n" + sampling + "\n" + initial
         }
