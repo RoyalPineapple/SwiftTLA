@@ -131,12 +131,71 @@ struct GeneratorDriverAgreementTests {
             // Written once, in one generated domain that guarding a sent action, guarding it in place (`_admits`) and
             // enumerating action candidates all read.
             #expect(generated.components(separatedBy: expected).count == 2)
-            #expect(generated.components(separatedBy: "Self._domain_inferred_0").count == 4)
+            #expect(generated.components(separatedBy: "Self._domain_inferred_0").count == 3)
+            #expect(generated.components(separatedBy: "_swiftTLADomain_explicitArray_0(contains:").count == 2)
+            #expect(generated.components(separatedBy: "_swiftTLADomain_explicitSet_0(contains:").count == 2)
+            #expect(generated.contains("guard try Self._admits(action,"))
             #expect(generated.contains("SwiftTLA._authoredDomain(Signal.allCases)"))
             #expect(generated.contains("SwiftTLA._authoredDomain(Set(Signal.allCases))"))
             expansions.append(generated)
         }
         #expect(Set(expansions).count == 1)
+    }
+
+    @Test("A holder checks its arguments on the declared model and uses the same domains for enumeration")
+    func holderAdmission() throws {
+        let owner = #"""
+            @TLAModel struct Parent<Key: TLAKey> {
+                let keys: Set<Key>
+                @Owned private(set) var child = Child()
+                @Action mutating func begin(@In(\Self.keys) key: Key, flag: Bool) throws {
+                    try child.begin()
+                }
+            }
+            """#
+        let child = """
+            @TLAModel struct Child {
+                private(set) var entered = false
+                @Action mutating func begin() throws {
+                    try #when(!entered)
+                    entered = true
+                }
+            }
+            """
+        let target = try MacroExpansionHost.EngineTarget(names: ["Parent.swift", "Child.swift"]) { name in
+            try MacroExpansionHost.parseEngineSource(name == "Parent.swift" ? owner : child)
+        }
+        let source = try #require(target.expand(only: "Parent.swift").first?.source)
+        let parent = try #require(Parser.parse(source: source).statements.compactMap {
+            $0.item.as(StructDeclSyntax.self)
+        }.first { $0.name.text == "Parent" })
+        let members = parent.memberBlock.members.map(\.decl)
+        let machine = try #require(members.compactMap { $0.as(StructDeclSyntax.self) }.first { $0.name.text == "OwnMachine" })
+        let fields = try #require(members.compactMap { $0.as(FunctionDeclSyntax.self) }.first {
+            $0.name.text == "_heldFields"
+        })
+        #expect(!machine.description.contains("func _heldFields"))
+        #expect(!source.contains("OwnMachine._heldFields"))
+        #expect(!source.contains("_heldFormal(OwnMachine.self"))
+        #expect(source.contains("_heldFormal(Self.self, self)"))
+        #expect(fields.description.contains("visitor.setting(left.`keys`, right.`keys`)"))
+        #expect(fields.description.contains("SwiftTLA._ownedIdentity(left.`child`)"))
+        #expect(!machine.description.contains("func _admits("))
+        #expect(members.compactMap { $0.as(FunctionDeclSyntax.self) }.filter { $0.name.text == "_admits" }.count == 1)
+        let candidates = try #require(members.compactMap { $0.as(FunctionDeclSyntax.self) }.first {
+            $0.name.text == "_visitActionCandidates"
+        })
+        #expect(candidates.description.contains("_ visit: (Action) throws -> Void"))
+        #expect(!machine.description.contains("func _visitActionCandidates("))
+        #expect(!source.contains("OwnMachine._visitActionCandidates"))
+        #expect(source.contains("Self._visitActionCandidates(model: .success(self))"))
+        #expect(machine.description.contains("Parent._visitActionCandidates(model: _loaded, _visitAction)"))
+        #expect(source.contains("typealias StepInput = Action"))
+        #expect(source.contains("Self._admits(_own, on: self)"))
+        #expect(source.contains("Parent._admits(action, on: _loaded.get())"))
+        #expect(source.components(separatedBy: "Parent._domain_begin_1.contains(").count == 2)
+        #expect(source.components(separatedBy: "_swiftTLADomain_begin_0(contains:").count == 2)
+        #expect(source.contains("static var _domain_begin_1"))
     }
 
     @Test("The generator retains an authored name that resembles a generated-member marker")

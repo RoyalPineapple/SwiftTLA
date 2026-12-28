@@ -2,6 +2,7 @@
 @testable import GateRecordFixtures
 import ParityModels
 import SwiftTLA
+import SwiftTLAGateCore
 import SwiftTLAMacros
 import SwiftTLATesting
 import Testing
@@ -31,9 +32,10 @@ private struct PrivateCounter {
 }
 
 extension GateRecordTests {
-    @Test func aTestableImportCannotSupplyTheCurrentModulesRecord() {
+    @Test func aTestableImportCannotSupplyTheCurrentModulesRecord() async {
         #expect(!PrivateCounter._swiftTLAGateRecorded)
         #expect(privateCounterIsRecorded)
+        await Self.expectRefused("PrivateCounter") { _ = try await #check(PrivateCounter.self) }
     }
 }
 
@@ -83,12 +85,6 @@ struct UnrecordedDoor: CheckableModel {
 }
 
 @TLAModel
-struct UnrecordedLinkedHolder {
-    @Linked var lamp = UnrecordedLamp()
-    @Action mutating func press() throws { try $lamp.send(.toggle) }
-}
-
-@TLAModel
 struct UnrecordedCopiesHolder {
     @Owned private(set) var lamps: [MemberID<UnrecordedLamp>: UnrecordedLamp] = [:]
     @Action mutating func add(_ id: MemberID<UnrecordedLamp>) throws {
@@ -97,39 +93,53 @@ struct UnrecordedCopiesHolder {
     }
 }
 
-/// A bypass from the soundness review of PR 600 (soundness/review-600b, case C2): the claim reads the generated
-/// `_swiftTLAArriving`, which the macro leaves to Swift. Truth: violated, since `press` makes the holder say `.heard`.
-/// Without the record the check used to report it held; now it must not report at all.
-@TLAModel
-struct UnrecordedArrivingHolder {
-    @Outputs enum Output: Hashable, Sendable { case heard }
-    @Owned private(set) var lamp = UnrecordedSignalLamp()
-    private(set) var heard = 0
-    @Action mutating func press() throws {
-        try #when(heard == 0)
-        try lamp.turnOn()
-    }
-    @Outputs(of: \Self.lamp) private mutating func lampSaid(_ output: UnrecordedSignalLamp.Output) {
-        heard += 1
-        outputs.heard()
-    }
-    @Invariant var viaArriving: Bool { (_swiftTLAArriving ?? []).isEmpty }
-}
-
-@TLAModel
-struct UnrecordedSignalLamp {
-    @Outputs enum Output: Hashable, Sendable { case lit }
-    private(set) var on = false
-    @Action mutating func turnOn() throws {
-        try #when(!on)
-        on = true
-        outputs.lit()
-    }
-}
-
 extension GateRecordTests {
-    @Test func aReviewBypassEndsInAFailedCheck() async {
-        await Self.expectRefused("UnrecordedArrivingHolder") { _ = try await #check(UnrecordedArrivingHolder.self) }
+    /// Sending on a link and emitting a holder output require the target's typed demand record
+    /// at compile time. Exercise the review case as authored input to the whole-module gate.
+    @Test func aReviewBypassReceivesNoRecord() throws {
+        let source = #"""
+            @TLAModel struct UnrecordedLamp {
+                private(set) var on = false
+                @Action mutating func toggle() { on = !on }
+            }
+            @TLAModel
+            struct UnrecordedLinkedHolder {
+                @Linked var lamp = UnrecordedLamp()
+                @Action mutating func press() throws { try $lamp.send(.toggle) }
+            }
+
+            @TLAModel
+            struct UnrecordedArrivingHolder {
+                @Outputs enum Output: Hashable, Sendable { case heard }
+                @Owned private(set) var lamp = UnrecordedSignalLamp()
+                private(set) var heard = 0
+                @Action mutating func press() throws {
+                    try #when(heard == 0)
+                    try lamp.turnOn()
+                }
+                @Outputs(of: \Self.lamp) private mutating func lampSaid(_ output: UnrecordedSignalLamp.Output) {
+                    heard += 1
+                    outputs.heard()
+                }
+                @Invariant var viaArriving: Bool { (_swiftTLAArriving ?? []).isEmpty }
+            }
+
+            @TLAModel
+            struct UnrecordedSignalLamp {
+                @Outputs enum Output: Hashable, Sendable { case lit }
+                private(set) var on = false
+                @Action mutating func turnOn() throws {
+                    try #when(!on)
+                    on = true
+                    outputs.lit()
+                }
+            }
+            """#
+        let checked = Gate.check(source: source, file: #fileID)
+        let linked = try #require(checked.memberRecords.first { $0.name == "UnrecordedLinkedHolder" })
+        #expect(!SwiftTLAGateRecord()._record_SwiftTLATestingTests.contains(linked.key))
+        #expect(checked.diagnostics.contains { $0.message.contains("_swiftTLAArriving") })
+        #expect(!checked.memberRecords.contains { $0.name == "UnrecordedArrivingHolder" })
     }
 
     /// From the review of PR 647 (soundness/review-647, Door.swift): a hand-written type that names a holder's machine
@@ -142,7 +152,6 @@ extension GateRecordTests {
     @Test func aModelWithMembersIsNotCheckedWithoutItsRecord() async throws {
         #expect(!UnrecordedHolder._swiftTLAGateRecorded)
         await Self.expectRefused("UnrecordedHolder") { _ = try await #check(UnrecordedHolder.self) }
-        await Self.expectRefused("UnrecordedLinkedHolder") { _ = try await #check(UnrecordedLinkedHolder.self) }
         await Self.expectRefused("UnrecordedCopiesHolder") {
             _ = try await #check(UnrecordedCopiesHolder.self, copies: [\.lamps: 2])
         }

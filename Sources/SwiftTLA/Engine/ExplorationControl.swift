@@ -447,7 +447,7 @@ struct ExplorationControl {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldMachine {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldFields, SwiftTLA._HeldMachine {
         public typealias State = ExplorationControl.State
         public typealias Action = ExplorationControl.Action
         public typealias Configuration = ExplorationControl.Configuration
@@ -717,7 +717,8 @@ struct ExplorationControl {
         }
         @_documentation(visibility: internal)
         public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
-            _ left: ExplorationControl, _ right: ExplorationControl, into visitor: inout Visitor) throws {
+            _ left: ExplorationControl, _ right: ExplorationControl, into visitor: inout Visitor
+        ) throws {
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), left.discovered, right.discovered, ExplorationControl.Machine._nativeFormalVisit2)
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), left.failureRecorded, right.failureRecorded, ExplorationControl.Machine._nativeFormalVisit3)
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), left.head, right.head, ExplorationControl.Machine._nativeFormalVisit2)
@@ -1603,106 +1604,74 @@ struct ExplorationControl {
                 throw $0
             },
                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
-            switch action {
+            guard try Self._admits(action, on: _loaded.get()) else {
+                return []
+            }
+                    switch action {
                 case .admitInitial:
-
             return try Self._visitSuccessors0(from: _execution, configuration: configuration, model: _loaded, checking: &context,
                 onAlternativeFailure: onAlternativeFailure, visit)
             case .initialOverBudget:
-
                 return try Self._visitSuccessors1(from: _execution, configuration: configuration, model: _loaded, checking: &context,
                     onAlternativeFailure: onAlternativeFailure, visit)
             case .initialViolation:
-
                 return try Self._visitSuccessors2(from: _execution, configuration: configuration, model: _loaded, checking: &context,
                     onAlternativeFailure: onAlternativeFailure, visit)
             case .initialReachability:
-
                 return try Self._visitSuccessors3(from: _execution, configuration: configuration, model: _loaded, checking: &context,
                     onAlternativeFailure: onAlternativeFailure, visit)
             case .initialEvaluationFailure:
-
                 return try Self._visitSuccessors4(from: _execution, configuration: configuration, model: _loaded, checking: &context,
                     onAlternativeFailure: onAlternativeFailure, visit)
             case .finishAdmission:
-
                 return try Self._visitSuccessors5(from: _execution, configuration: configuration, model: _loaded, checking: &context,
                     onAlternativeFailure: onAlternativeFailure, visit)
             case .noInitialStates:
-
                 return try Self._visitSuccessors6(from: _execution, configuration: configuration, model: _loaded, checking: &context,
                     onAlternativeFailure: onAlternativeFailure, visit)
             case .startLayer:
-
                 return try Self._visitSuccessors7(from: _execution, configuration: configuration, model: _loaded, checking: &context,
                     onAlternativeFailure: onAlternativeFailure, visit)
             case .takeSource:
-
                 return try Self._visitSuccessors8(from: _execution, configuration: configuration, model: _loaded, checking: &context,
                     onAlternativeFailure: onAlternativeFailure, visit)
             case .discoverSuccessor:
-
                 return try Self._visitSuccessors9(from: _execution, configuration: configuration, model: _loaded, checking: &context,
                     onAlternativeFailure: onAlternativeFailure, visit)
             case .successorOverBudget:
-
                 return try Self._visitSuccessors10(from: _execution, configuration: configuration, model: _loaded, checking: &context,
                     onAlternativeFailure: onAlternativeFailure, visit)
             case .successorViolation:
-
                 return try Self._visitSuccessors11(from: _execution, configuration: configuration, model: _loaded, checking: &context,
                     onAlternativeFailure: onAlternativeFailure, visit)
             case .arrivalViolation(lookForShorterStop: let _lookForShorterStop_26):
-                let _model = try _loaded.get()
-            guard _model._swiftTLADomain_arrivalViolation_0(contains: _lookForShorterStop_26) else {
-                SwiftTLA._noteRefusal("lookForShorterStop is not one of its @In values")
-                return []
-            }
                 return try Self._visitSuccessors12(from: _execution, _lookForShorterStop_26: _lookForShorterStop_26, configuration: configuration, model: _loaded, checking: &context,
                     onAlternativeFailure: onAlternativeFailure, visit)
             case .noStop:
-
                 return try Self._visitSuccessors13(from: _execution, configuration: configuration, model: _loaded, checking: &context,
                     onAlternativeFailure: onAlternativeFailure, visit)
             case .successorReachability:
-
                 return try Self._visitSuccessors14(from: _execution, configuration: configuration, model: _loaded, checking: &context,
                     onAlternativeFailure: onAlternativeFailure, visit)
             case .successorEvaluationFailure:
-
                 return try Self._visitSuccessors15(from: _execution, configuration: configuration, model: _loaded, checking: &context,
                     onAlternativeFailure: onAlternativeFailure, visit)
             case .recordEvaluationFailure:
-
                 return try Self._visitSuccessors16(from: _execution, configuration: configuration, model: _loaded, checking: &context,
                     onAlternativeFailure: onAlternativeFailure, visit)
             case .finishSource:
-
                 return try Self._visitSuccessors17(from: _execution, configuration: configuration, model: _loaded, checking: &context,
                     onAlternativeFailure: onAlternativeFailure, visit)
             case .exhaust:
-
                 return try Self._visitSuccessors18(from: _execution, configuration: configuration, model: _loaded, checking: &context,
                     onAlternativeFailure: onAlternativeFailure, visit)
             case .exhaustAfterFailure:
-
                 return try Self._visitSuccessors19(from: _execution, configuration: configuration, model: _loaded, checking: &context,
                     onAlternativeFailure: onAlternativeFailure, visit)
             }
         }
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
-        }
-        /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
-        @_documentation(visibility: internal)
-        public static func _admits(_ _input: Action, on _model: ExplorationControl) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            if case .arrivalViolation(lookForShorterStop: let _lookForShorterStop_26) = _input {
-                guard _model._swiftTLADomain_arrivalViolation_0(contains: _lookForShorterStop_26) else {
-                    SwiftTLA._noteRefusal("lookForShorterStop is not one of its @In values")
-                    return false
-                }
-            }
-            return true
         }
         public func successors(for action: Action) throws -> [Self] {
             try SwiftTLA._nativeMap(_successors(for: action)) { execution in
@@ -1726,91 +1695,6 @@ struct ExplorationControl {
                 return match
             }
             return nil
-        }
-        fileprivate static func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<ExplorationControl>, _ visit: (Action) throws -> Void) throws {
-            let _model = try _loaded.get()
-            do {
-                try visit(.admitInitial)
-            }
-
-            do {
-                try visit(.initialOverBudget)
-            }
-
-            do {
-                try visit(.initialViolation)
-            }
-
-            do {
-                try visit(.initialReachability)
-            }
-
-            do {
-                try visit(.initialEvaluationFailure)
-            }
-
-            do {
-                try visit(.finishAdmission)
-            }
-
-            do {
-                try visit(.noInitialStates)
-            }
-
-            do {
-                try visit(.startLayer)
-            }
-
-            do {
-                try visit(.takeSource)
-            }
-
-            do {
-                try visit(.discoverSuccessor)
-            }
-
-            do {
-                try visit(.successorOverBudget)
-            }
-
-            do {
-                try visit(.successorViolation)
-            }
-
-            do {
-                for _lookForShorterStop_26 in _model._swiftTLADomain_arrivalViolation_0() {
-                    try visit(.arrivalViolation(lookForShorterStop: _lookForShorterStop_26))
-                }
-            }
-
-            do {
-                try visit(.noStop)
-            }
-
-            do {
-                try visit(.successorReachability)
-            }
-
-            do {
-                try visit(.successorEvaluationFailure)
-            }
-
-            do {
-                try visit(.recordEvaluationFailure)
-            }
-
-            do {
-                try visit(.finishSource)
-            }
-
-            do {
-                try visit(.exhaust)
-            }
-
-            do {
-                try visit(.exhaustAfterFailure)
-            }
-
         }
         public func actionCandidates() throws -> [Action] {
             var result: [Action] = []
@@ -2372,7 +2256,7 @@ struct ExplorationControl {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout ExplorationControl, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard _admitted || _admits(_input, on: _model) else {
+            guard _admitted || Self._admits(_input, on: _model) else {
                 return false
             }
             guard let _request = ExplorationControl._stepInput(_input) else {
@@ -2490,6 +2374,107 @@ struct ExplorationControl {
             case .`violation`:
                 return 6
             }
+        }
+        /// The checker supplies a lazy projection. Live calls supply the actual value.
+        @_documentation(visibility: internal)
+        public static func _admits(_ _input: Action,
+                                    on _load: @autoclosure () throws -> ExplorationControl) rethrows -> SwiftTLA.TLAValue.BooleanLiteralType {
+            switch _input {
+            case .arrivalViolation(lookForShorterStop: let _lookForShorterStop_26):
+                let _model = try _load()
+                guard _model._swiftTLADomain_arrivalViolation_0(contains: _lookForShorterStop_26) else {
+                    SwiftTLA._noteRefusal("lookForShorterStop is not one of its @In values")
+                    return false
+                }
+                return true
+            default:
+                return true
+            }
+        }
+        fileprivate static func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<ExplorationControl>, _ visit: (Action) throws -> Void) throws {
+            let _model = try _loaded.get()
+            do {
+                try visit(.admitInitial)
+            }
+
+            do {
+                try visit(.initialOverBudget)
+            }
+
+            do {
+                try visit(.initialViolation)
+            }
+
+            do {
+                try visit(.initialReachability)
+            }
+
+            do {
+                try visit(.initialEvaluationFailure)
+            }
+
+            do {
+                try visit(.finishAdmission)
+            }
+
+            do {
+                try visit(.noInitialStates)
+            }
+
+            do {
+                try visit(.startLayer)
+            }
+
+            do {
+                try visit(.takeSource)
+            }
+
+            do {
+                try visit(.discoverSuccessor)
+            }
+
+            do {
+                try visit(.successorOverBudget)
+            }
+
+            do {
+                try visit(.successorViolation)
+            }
+
+            do {
+                for _lookForShorterStop_26 in _model._swiftTLADomain_arrivalViolation_0() {
+                    try visit(.arrivalViolation(lookForShorterStop: _lookForShorterStop_26))
+                }
+            }
+
+            do {
+                try visit(.noStop)
+            }
+
+            do {
+                try visit(.successorReachability)
+            }
+
+            do {
+                try visit(.successorEvaluationFailure)
+            }
+
+            do {
+                try visit(.recordEvaluationFailure)
+            }
+
+            do {
+                try visit(.finishSource)
+            }
+
+            do {
+                try visit(.exhaust)
+            }
+
+            do {
+                try visit(.exhaustAfterFailure)
+            }
+
         }
     }
 
@@ -2715,86 +2700,6 @@ struct ExplorationControl {
         return _all
     }
 
-    public static var _swiftTLAMostOutputs_admitInitial: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
-    public static var _swiftTLAMostOutputs_initialOverBudget: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
-    public static var _swiftTLAMostOutputs_initialViolation: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
-    public static var _swiftTLAMostOutputs_initialReachability: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
-    public static var _swiftTLAMostOutputs_initialEvaluationFailure: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
-    public static var _swiftTLAMostOutputs_finishAdmission: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
-    public static var _swiftTLAMostOutputs_noInitialStates: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
-    public static var _swiftTLAMostOutputs_startLayer: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
-    public static var _swiftTLAMostOutputs_takeSource: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
-    public static var _swiftTLAMostOutputs_discoverSuccessor: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
-    public static var _swiftTLAMostOutputs_successorOverBudget: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
-    public static var _swiftTLAMostOutputs_successorViolation: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
-    public static var _swiftTLAMostOutputs_arrivalViolation: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
-    public static var _swiftTLAMostOutputs_noStop: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
-    public static var _swiftTLAMostOutputs_successorReachability: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
-    public static var _swiftTLAMostOutputs_successorEvaluationFailure: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
-    public static var _swiftTLAMostOutputs_recordEvaluationFailure: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
-    public static var _swiftTLAMostOutputs_finishSource: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
-    public static var _swiftTLAMostOutputs_exhaust: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
-    public static var _swiftTLAMostOutputs_exhaustAfterFailure: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
     public typealias _Input = Machine.Action
 
     public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
@@ -2825,124 +2730,74 @@ struct ExplorationControl {
     }
 
     public static func _sends(_ _turn: _Turn) -> SwiftTLA.LinkSlots {
-        switch _turn {
-        default:
-            SwiftTLA.LinkSlots([0])
-        }
+        SwiftTLA.LinkSlots.none
     }
 
     public static func _sends(_ _input: _Input) -> SwiftTLA.LinkSlots {
         if case .`admitInitial` = _input {
-            return SwiftTLA.LinkSlots([0])
+            return SwiftTLA.LinkSlots.none
         }
         if case .`initialOverBudget` = _input {
-            return SwiftTLA.LinkSlots([0])
+            return SwiftTLA.LinkSlots.none
         }
         if case .`initialViolation` = _input {
-            return SwiftTLA.LinkSlots([0])
+            return SwiftTLA.LinkSlots.none
         }
         if case .`initialReachability` = _input {
-            return SwiftTLA.LinkSlots([0])
+            return SwiftTLA.LinkSlots.none
         }
         if case .`initialEvaluationFailure` = _input {
-            return SwiftTLA.LinkSlots([0])
+            return SwiftTLA.LinkSlots.none
         }
         if case .`finishAdmission` = _input {
-            return SwiftTLA.LinkSlots([0])
+            return SwiftTLA.LinkSlots.none
         }
         if case .`noInitialStates` = _input {
-            return SwiftTLA.LinkSlots([0])
+            return SwiftTLA.LinkSlots.none
         }
         if case .`startLayer` = _input {
-            return SwiftTLA.LinkSlots([0])
+            return SwiftTLA.LinkSlots.none
         }
         if case .`takeSource` = _input {
-            return SwiftTLA.LinkSlots([0])
+            return SwiftTLA.LinkSlots.none
         }
         if case .`discoverSuccessor` = _input {
-            return SwiftTLA.LinkSlots([0])
+            return SwiftTLA.LinkSlots.none
         }
         if case .`successorOverBudget` = _input {
-            return SwiftTLA.LinkSlots([0])
+            return SwiftTLA.LinkSlots.none
         }
         if case .`successorViolation` = _input {
-            return SwiftTLA.LinkSlots([0])
+            return SwiftTLA.LinkSlots.none
         }
         if case .`arrivalViolation` = _input {
-            return SwiftTLA.LinkSlots([0])
+            return SwiftTLA.LinkSlots.none
         }
         if case .`noStop` = _input {
-            return SwiftTLA.LinkSlots([0])
+            return SwiftTLA.LinkSlots.none
         }
         if case .`successorReachability` = _input {
-            return SwiftTLA.LinkSlots([0])
+            return SwiftTLA.LinkSlots.none
         }
         if case .`successorEvaluationFailure` = _input {
-            return SwiftTLA.LinkSlots([0])
+            return SwiftTLA.LinkSlots.none
         }
         if case .`recordEvaluationFailure` = _input {
-            return SwiftTLA.LinkSlots([0])
+            return SwiftTLA.LinkSlots.none
         }
         if case .`finishSource` = _input {
-            return SwiftTLA.LinkSlots([0])
+            return SwiftTLA.LinkSlots.none
         }
         if case .`exhaust` = _input {
-            return SwiftTLA.LinkSlots([0])
+            return SwiftTLA.LinkSlots.none
         }
         if case .`exhaustAfterFailure` = _input {
-            return SwiftTLA.LinkSlots([0])
+            return SwiftTLA.LinkSlots.none
         }
         return SwiftTLA.LinkSlots([0])
     }
 
     public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType {
-    }
-
-    public static func _mostSaid(byAction _name: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.TLAValue.IntegerLiteralType? {
-        switch _name {
-        case "admitInitial":
-            0
-        case "initialOverBudget":
-            0
-        case "initialViolation":
-            0
-        case "initialReachability":
-            0
-        case "initialEvaluationFailure":
-            0
-        case "finishAdmission":
-            0
-        case "noInitialStates":
-            0
-        case "startLayer":
-            0
-        case "takeSource":
-            0
-        case "discoverSuccessor":
-            0
-        case "successorOverBudget":
-            0
-        case "successorViolation":
-            0
-        case "arrivalViolation":
-            0
-        case "noStop":
-            0
-        case "successorReachability":
-            0
-        case "successorEvaluationFailure":
-            0
-        case "recordEvaluationFailure":
-            0
-        case "finishSource":
-            0
-        case "exhaust":
-            0
-        case "exhaustAfterFailure":
-            0
-        default:
-            nil
-        }
     }
 
     public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -3103,7 +2958,7 @@ struct ExplorationControl {
         #else
         let _build = "release"
         #endif
-        return ("d30b7da05a95dec19cea572f9f2e3e32cc869851e991a3320747fb48773e7a24", _build, [])
+        return ("63c0b8222e188bdedcb18f75bee5c8d10eb7e1fb04e6435e6a13a6e67eff51b7", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

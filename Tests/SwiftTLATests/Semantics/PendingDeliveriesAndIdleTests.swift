@@ -1,3 +1,4 @@
+@testable import CheckFixtures
 @_spi(Checking) @testable import SwiftTLA
 @testable import SwiftTLACompiler
 import Testing
@@ -22,6 +23,35 @@ struct PendingDeliveriesAndIdleTests {
             Issue.record("four waiting messages were never found:\n\(failing)")
             return
         }
+    }
+
+    @Test("The second mute waits at a muted speaker independently of the four-message limit")
+    func refusedMuteAtTheSpeaker() throws {
+        let start = try QuietRoom.Interleaving.makeMachine()
+        let report = try start.checkReport(properties: [.NoUnacceptedMessage], checkDeadlock: false, maximumStates: 10_000)
+        guard case .counterexample(let witness) = report.outcome else {
+            Issue.record("the muted speaker accepted a second mute:\n\(report)")
+            return
+        }
+        #expect(witness.violations == [.invariant(.NoUnacceptedMessage)])
+        let trace = witness.transitions.compactMap(\.action)
+        #expect(trace == [.mute, .deliver_self__send_left, .mute])
+        #expect(witness.transitions.count == 3)
+        var room = start
+        for transition in witness.transitions {
+            #expect(room.snapshot == transition.before)
+            try room.step(try #require(transition.action))
+            #expect(room.snapshot == transition.after)
+        }
+        #expect(room.snapshot.queues.map(\.count) == [1, 0, 0, 1, 0, 0])
+        #expect(try room._systemModel().$left.member.isMuted)
+        #expect(try !room.isEnabled(.deliver_self__send_left))
+        #expect(try room.violatedInvariants(checking: [.neverFourWaiting], atLevel: 3).isEmpty)
+        // The output no longer takes any space. The second mute is still refused.
+        try room.step(.deliver_left_outputs)
+        #expect(room.snapshot.queues.map(\.count) == [0, 0, 0, 1, 0, 0])
+        #expect(try !room.isEnabled(.deliver_self__send_left))
+        #expect(try room.violatedInvariants(checking: [.NoUnacceptedMessage], atLevel: 4) == [.NoUnacceptedMessage])
     }
 
     @Test("A linked member's queue holds one message unless it says capacity:, in a check and in a running model alike")
@@ -83,6 +113,12 @@ struct PendingDeliveriesAndIdleTests {
             return
         }
         #expect(witness.transitions.compactMap(\.action) == [.press, .deliver_self__send_lamp, .press])
+        #expect(witness.violations == [.invariant(.NoUnacceptedMessage)])
+        #expect(witness.transitions.count == 3)
+        #expect(witness.transitions.last?.after == bell.snapshot)
+        #expect(try bell._systemModel().$lamp.member.lit)
+        #expect(try !bell.isEnabled(.deliver_self__send_lamp))
+        #expect(try bell.matchedReachabilityProperties(checking: [.waitsWhileLit]) == [.waitsWhileLit])
     }
 
     @Test("A message waiting inside a member keeps the model holding it from being idle")

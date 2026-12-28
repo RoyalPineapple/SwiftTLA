@@ -537,7 +537,7 @@ package struct ValueNumbering {
         try SwiftTLA._when(_swiftTLAPosition == .finished, "The process has not finished")
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldMachine {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldFields, SwiftTLA._HeldMachine {
         public typealias State = ValueNumbering.State
         public typealias Action = ValueNumbering.Action
         public typealias Configuration = ValueNumbering.Configuration
@@ -860,7 +860,8 @@ package struct ValueNumbering {
         }
         @_documentation(visibility: internal)
         public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
-            _ left: ValueNumbering, _ right: ValueNumbering, into visitor: inout Visitor) throws {
+            _ left: ValueNumbering, _ right: ValueNumbering, into visitor: inout Visitor
+        ) throws {
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), left.admitted, right.admitted, ValueNumbering.Machine._nativeFormalVisit3)
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), left.classes, right.classes, ValueNumbering.Machine._nativeFormalVisit5)
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), left.costs, right.costs, ValueNumbering.Machine._nativeFormalVisit4)
@@ -1461,43 +1462,30 @@ package struct ValueNumbering {
                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
             switch action {
                 case .nextRoot:
-
             return try Self._visitSuccessors0(from: _execution, configuration: configuration, model: _loaded, checking: &context,
                 onAlternativeFailure: onAlternativeFailure, visit)
             case .startWalk:
-
                 return try Self._visitSuccessors1(from: _execution, configuration: configuration, model: _loaded, checking: &context,
                     onAlternativeFailure: onAlternativeFailure, visit)
             case .descend:
-
                 return try Self._visitSuccessors2(from: _execution, configuration: configuration, model: _loaded, checking: &context,
                     onAlternativeFailure: onAlternativeFailure, visit)
             case .leave:
-
                 return try Self._visitSuccessors3(from: _execution, configuration: configuration, model: _loaded, checking: &context,
                     onAlternativeFailure: onAlternativeFailure, visit)
             case .numberNode:
-
                 return try Self._visitSuccessors4(from: _execution, configuration: configuration, model: _loaded, checking: &context,
                     onAlternativeFailure: onAlternativeFailure, visit)
             case .price:
-
                 return try Self._visitSuccessors5(from: _execution, configuration: configuration, model: _loaded, checking: &context,
                     onAlternativeFailure: onAlternativeFailure, visit)
             case .Terminating:
-
                 return try Self._visitSuccessors6(from: _execution, configuration: configuration, model: _loaded, checking: &context,
                     onAlternativeFailure: onAlternativeFailure, visit)
             }
         }
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
-        }
-        /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
-        @_documentation(visibility: internal)
-        public static func _admits(_ _input: Action, on _model: ValueNumbering) -> SwiftTLA.TLAValue.BooleanLiteralType {
-
-            return true
         }
         public func successors(for action: Action) throws -> [Self] {
             try SwiftTLA._nativeMap(_successors(for: action)) { execution in
@@ -1521,37 +1509,6 @@ package struct ValueNumbering {
                 return match
             }
             return nil
-        }
-        fileprivate static func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<ValueNumbering>, _ visit: (Action) throws -> Void) throws {
-
-            do {
-                try visit(.nextRoot)
-            }
-
-            do {
-                try visit(.startWalk)
-            }
-
-            do {
-                try visit(.descend)
-            }
-
-            do {
-                try visit(.leave)
-            }
-
-            do {
-                try visit(.numberNode)
-            }
-
-            do {
-                try visit(.price)
-            }
-
-            do {
-                try visit(.Terminating)
-            }
-
         }
         public func actionCandidates() throws -> [Action] {
             var result: [Action] = []
@@ -2506,6 +2463,43 @@ package struct ValueNumbering {
         private static func _nativeFormalVisit15<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: [SwiftTLA.TLAValue.BooleanLiteralType], _ out: inout __SwiftTLAProjectionSink) throws {
             try out.sequence(value, ValueNumbering.Machine._nativeFormalVisit14)
         }
+        /// The checker supplies a lazy projection. Live calls supply the actual value.
+        @_documentation(visibility: internal)
+        public static func _admits(_ _input: Action,
+                                    on _load: @autoclosure () throws -> ValueNumbering) rethrows -> SwiftTLA.TLAValue.BooleanLiteralType {
+            true
+        }
+        fileprivate static func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<ValueNumbering>, _ visit: (Action) throws -> Void) throws {
+
+            do {
+                try visit(.nextRoot)
+            }
+
+            do {
+                try visit(.startWalk)
+            }
+
+            do {
+                try visit(.descend)
+            }
+
+            do {
+                try visit(.leave)
+            }
+
+            do {
+                try visit(.numberNode)
+            }
+
+            do {
+                try visit(.price)
+            }
+
+            do {
+                try visit(.Terminating)
+            }
+
+        }
     }
 
     public enum StepInput: Sendable {
@@ -2654,22 +2648,7 @@ package struct ValueNumbering {
     }
 
     public static func _sends(_ _turn: _Turn) -> SwiftTLA.LinkSlots {
-        switch _turn {
-        case 1:
-            SwiftTLA.LinkSlots([0])
-        case 2:
-            SwiftTLA.LinkSlots([2])
-        case 3:
-            SwiftTLA.LinkSlots([1])
-        case 4:
-            SwiftTLA.LinkSlots([0])
-        case 5:
-            SwiftTLA.LinkSlots([3])
-        case 6:
-            SwiftTLA.LinkSlots([1])
-        default:
-            SwiftTLA.LinkSlots([0])
-        }
+        SwiftTLA.LinkSlots.none
     }
 
     public static func _sends(_ _input: _Input) -> SwiftTLA.LinkSlots {
@@ -2678,13 +2657,6 @@ package struct ValueNumbering {
     }
 
     public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType {
-    }
-
-    public static func _mostSaid(byAction _name: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.TLAValue.IntegerLiteralType? {
-        switch _name {
-        default:
-            nil
-        }
     }
 
     public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -2877,7 +2849,7 @@ package struct ValueNumbering {
         #else
         let _build = "release"
         #endif
-        return ("655212b42b0c5518db7d6006f586fe9f95664ae72129d7e03645565b499b8bb6", _build, [])
+        return ("921c694053a9064fe3c79fca0213699a35bc9572750dc6a959054682073cda5f", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

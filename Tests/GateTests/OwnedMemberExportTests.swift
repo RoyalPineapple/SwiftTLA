@@ -9,7 +9,7 @@ import Testing
 /// handled right after the call returns, in the same step. A model with members keeps no outputs.
 struct OwnedMemberExportTests {
     static let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-        .appendingPathComponent("SwiftTLATests/Semantics/OwnedMemberExportFixtures.swift")
+        .appendingPathComponent("CheckFixtures/OwnedMemberExportFixtures.swift")
 
     static func read(replacing original: String = "", with mutant: String = "", copies: [String: Int] = [:]) throws -> Gate.Result {
         let source = try String(contentsOf: file, encoding: .utf8)

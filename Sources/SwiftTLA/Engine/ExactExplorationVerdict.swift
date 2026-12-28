@@ -263,7 +263,7 @@ package struct ExactExplorationVerdict {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldMachine {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldFields, SwiftTLA._HeldMachine {
         public typealias State = ExactExplorationVerdict.State
         public typealias Action = ExactExplorationVerdict.Action
         public typealias Configuration = ExactExplorationVerdict.Configuration
@@ -445,7 +445,8 @@ package struct ExactExplorationVerdict {
         }
         @_documentation(visibility: internal)
         public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
-            _ left: ExactExplorationVerdict, _ right: ExactExplorationVerdict, into visitor: inout Visitor) throws {
+            _ left: ExactExplorationVerdict, _ right: ExactExplorationVerdict, into visitor: inout Visitor
+        ) throws {
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), left.applies, right.applies, ExactExplorationVerdict.Machine._nativeFormalVisit1)
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), left.finished, right.finished, ExactExplorationVerdict.Machine._nativeFormalVisit1)
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.limit, right.limit, ExactExplorationVerdict.Machine._nativeFormalVisit13)
@@ -677,33 +678,20 @@ package struct ExactExplorationVerdict {
                 throw $0
             },
                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
-            switch action {
-                case .assess(reason: let _reason_14):
-            guard Self._domain_assess_0.contains(_reason_14) else {
-            SwiftTLA._noteRefusal("reason is not one of its @In values")
-            return []
+            guard try Self._admits(action, on: _loaded.get()) else {
+                return []
             }
+                    switch action {
+                case .assess(reason: let _reason_14):
             return try Self._visitSuccessors0(from: _execution, _reason_14: _reason_14, configuration: configuration, model: _loaded, checking: &context,
                 onAlternativeFailure: onAlternativeFailure, visit)
             case .Terminating:
-
                 return try Self._visitSuccessors1(from: _execution, configuration: configuration, model: _loaded, checking: &context,
                     onAlternativeFailure: onAlternativeFailure, visit)
             }
         }
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
-        }
-        /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
-        @_documentation(visibility: internal)
-        public static func _admits(_ _input: Action, on _model: ExactExplorationVerdict) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            if case .assess(reason: let _reason_14) = _input {
-                guard Self._domain_assess_0.contains(_reason_14) else {
-                    SwiftTLA._noteRefusal("reason is not one of its @In values")
-                    return false
-                }
-            }
-            return true
         }
         public func successors(for action: Action) throws -> [Self] {
             try SwiftTLA._nativeMap(_successors(for: action)) { execution in
@@ -727,19 +715,6 @@ package struct ExactExplorationVerdict {
                 return match
             }
             return nil
-        }
-        fileprivate static func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<ExactExplorationVerdict>, _ visit: (Action) throws -> Void) throws {
-
-            do {
-                for _reason_14 in Self._domain_assess_0 {
-                    try visit(.assess(reason: _reason_14))
-                }
-            }
-
-            do {
-                try visit(.Terminating)
-            }
-
         }
         public func actionCandidates() throws -> [Action] {
             var result: [Action] = []
@@ -1094,7 +1069,7 @@ package struct ExactExplorationVerdict {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout ExactExplorationVerdict, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard _admitted || _admits(_input, on: _model) else {
+            guard _admitted || Self._admits(_input, on: _model) else {
                 return false
             }
             guard let _request = ExactExplorationVerdict._stepInput(_input) else {
@@ -1109,7 +1084,6 @@ package struct ExactExplorationVerdict {
         public static func _systemRequesting(_ _model: ExactExplorationVerdict, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> ExactExplorationVerdict {
             return _model
         }
-        static let _domain_assess_0: [Limit] = SwiftTLA._authoredDomain([Limit.`deadlockNotSelected`, Limit.`deadlockUndetermined`, Limit.`excluded`, Limit.`fingerprints`, Limit.`projected`, Limit.`propertiesNotSelected`, Limit.`propertiesUndetermined`, Limit.`starts`, Limit.`stopped`, Limit.`traversalDependent`, Limit.`unavailable`] as [Limit])
         private static func _nativeFormalValue0(_ value: Limit) throws -> SwiftTLA.TLAValue {
             return try { () throws -> SwiftTLA.TLAValue in
                 switch value {
@@ -1204,6 +1178,35 @@ package struct ExactExplorationVerdict {
                 return 10
             }
         }
+        /// The checker supplies a lazy projection. Live calls supply the actual value.
+        @_documentation(visibility: internal)
+        public static func _admits(_ _input: Action,
+                                    on _load: @autoclosure () throws -> ExactExplorationVerdict) rethrows -> SwiftTLA.TLAValue.BooleanLiteralType {
+            switch _input {
+            case .assess(reason: let _reason_14):
+                guard Self._domain_assess_0.contains(_reason_14) else {
+                    SwiftTLA._noteRefusal("reason is not one of its @In values")
+                    return false
+                }
+                return true
+            default:
+                return true
+            }
+        }
+        fileprivate static func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<ExactExplorationVerdict>, _ visit: (Action) throws -> Void) throws {
+
+            do {
+                for _reason_14 in Self._domain_assess_0 {
+                    try visit(.assess(reason: _reason_14))
+                }
+            }
+
+            do {
+                try visit(.Terminating)
+            }
+
+        }
+        static let _domain_assess_0: [Limit] = SwiftTLA._authoredDomain([Limit.`deadlockNotSelected`, Limit.`deadlockUndetermined`, Limit.`excluded`, Limit.`fingerprints`, Limit.`projected`, Limit.`propertiesNotSelected`, Limit.`propertiesUndetermined`, Limit.`starts`, Limit.`stopped`, Limit.`traversalDependent`, Limit.`unavailable`] as [Limit])
     }
 
     public typealias StepInput = Machine.Action
@@ -1268,14 +1271,6 @@ package struct ExactExplorationVerdict {
         return _all
     }
 
-    public static var _swiftTLAMostOutputs_assess: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
-    public static var _swiftTLAMostOutputs_Terminating: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
     public typealias _Input = Machine.Action
 
     public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
@@ -1306,34 +1301,20 @@ package struct ExactExplorationVerdict {
     }
 
     public static func _sends(_ _turn: _Turn) -> SwiftTLA.LinkSlots {
-        switch _turn {
-        default:
-            SwiftTLA.LinkSlots([0])
-        }
+        SwiftTLA.LinkSlots.none
     }
 
     public static func _sends(_ _input: _Input) -> SwiftTLA.LinkSlots {
         if case .`assess` = _input {
-            return SwiftTLA.LinkSlots([0])
+            return SwiftTLA.LinkSlots.none
         }
         if case .`Terminating` = _input {
-            return SwiftTLA.LinkSlots([0])
+            return SwiftTLA.LinkSlots.none
         }
         return SwiftTLA.LinkSlots([0])
     }
 
     public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType {
-    }
-
-    public static func _mostSaid(byAction _name: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.TLAValue.IntegerLiteralType? {
-        switch _name {
-        case "assess":
-            0
-        case "Terminating":
-            0
-        default:
-            nil
-        }
     }
 
     public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1487,7 +1468,7 @@ package struct ExactExplorationVerdict {
         #else
         let _build = "release"
         #endif
-        return ("b02a2edb104c6ff1ee753bb527f6e1bc91a784ebb94eb06c083fc1de0951bf49", _build, [])
+        return ("227d800cde7377b8d6846719da818fcd325b8fc740c17056471c197630f254fc", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -425,7 +425,7 @@ struct FairLoopSearch {
         public var snapshot: Snapshot {
             _execution
         }
-        private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "searching")!, SwiftTLA._nativeFormalProjectionToken(validating: "graph")!, SwiftTLA._nativeFormalProjectionToken(validating: "fairness")!, SwiftTLA._nativeFormalProjectionToken(validating: "meeting")!, SwiftTLA._nativeFormalProjectionToken(validating: "waiting")!, SwiftTLA._nativeFormalProjectionToken(validating: "retry")!, SwiftTLA._nativeFormalProjectionToken(validating: "fair")!, SwiftTLA._nativeFormalProjectionToken(validating: "rejected")!, SwiftTLA._nativeFormalProjectionToken(validating: "requestedEffects")!]
+        fileprivate static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "searching")!, SwiftTLA._nativeFormalProjectionToken(validating: "graph")!, SwiftTLA._nativeFormalProjectionToken(validating: "fairness")!, SwiftTLA._nativeFormalProjectionToken(validating: "meeting")!, SwiftTLA._nativeFormalProjectionToken(validating: "waiting")!, SwiftTLA._nativeFormalProjectionToken(validating: "retry")!, SwiftTLA._nativeFormalProjectionToken(validating: "fair")!, SwiftTLA._nativeFormalProjectionToken(validating: "rejected")!, SwiftTLA._nativeFormalProjectionToken(validating: "requestedEffects")!]
         public func formalProjection(of snapshot: Snapshot) throws -> SwiftTLA.TLAStateProjection {
             var sink = SwiftTLA._NativeProjectionCollector()
             _ = try _visitFormalProjection(of: snapshot, into: &sink)
@@ -447,23 +447,6 @@ struct FairLoopSearch {
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), snapshot.state.searching, FairLoopSearch.OwnMachine._nativeFormalVisit10)
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), snapshot.state.waiting, FairLoopSearch.OwnMachine._nativeFormalVisit8)
             return true
-        }
-        @_documentation(visibility: internal)
-        public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
-            _ left: FairLoopSearch, _ right: FairLoopSearch, into visitor: inout Visitor) throws {
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), left.fair, right.fair, FairLoopSearch.OwnMachine._nativeFormalVisit8)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), left.fairness, right.fairness, FairLoopSearch.OwnMachine._nativeFormalVisit12)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), left.graph, right.graph, FairLoopSearch.OwnMachine._nativeFormalVisit15)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), left.meeting, right.meeting, FairLoopSearch.OwnMachine._nativeFormalVisit11)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), left.rejected, right.rejected, FairLoopSearch.OwnMachine._nativeFormalVisit8)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), SwiftTLA._heldOutputs(left._swiftTLAOutputs), SwiftTLA._heldOutputs(right._swiftTLAOutputs), {
-                    try $1.projected(.tuple(try $0.map {
-                                try $0.formalValue
-                            }))
-                })
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), left.retry, right.retry, FairLoopSearch.OwnMachine._nativeFormalVisit7)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.searching, right.searching, FairLoopSearch.OwnMachine._nativeFormalVisit10)
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), left.waiting, right.waiting, FairLoopSearch.OwnMachine._nativeFormalVisit8)
         }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
             ["judgeNext": .init(file: "FairLoopSearch.swift", line: 54, column: 5, endLine: 68, endColumn: 6, fileID: "SwiftTLA/FairLoopSearch.swift"),
@@ -679,7 +662,7 @@ struct FairLoopSearch {
                 Swift.preconditionFailure("The process stands at a location that is no step of its function.")
             }
         }
-        private static func _authoredLocation(_ position: FairLoopSearch.Position)
+        fileprivate static func _authoredLocation(_ position: FairLoopSearch.Position)
             -> _ControlLocation {
             switch position {
             case .`judgeNext`:
@@ -768,23 +751,15 @@ struct FairLoopSearch {
                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
             switch action {
                 case .search(graph: let ___binder_4_1_9_0_4_0_1_0_s0_0, fairness: let ___binder_4_1_9_0_4_0_1_1_s0_1, within: let _within_2, meeting: let ___binder_4_1_9_0_4_0_1_3_s0_3):
-
             return try Self._visitSuccessors0(from: _execution, ___binder_4_1_9_0_4_0_1_0_s0_0: ___binder_4_1_9_0_4_0_1_0_s0_0, ___binder_4_1_9_0_4_0_1_1_s0_1: ___binder_4_1_9_0_4_0_1_1_s0_1, _within_2: _within_2, ___binder_4_1_9_0_4_0_1_3_s0_3: ___binder_4_1_9_0_4_0_1_3_s0_3, model: _loaded, checking: &context,
                 onAlternativeFailure: onAlternativeFailure, visit)
             case .judgeNext:
-
                 return try Self._visitSuccessors1(from: _execution, model: _loaded, checking: &context,
                     onAlternativeFailure: onAlternativeFailure, visit)
             }
         }
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
-        }
-        /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
-        @_documentation(visibility: internal)
-        public static func _admits(_ _input: Action, on _model: FairLoopSearch) -> SwiftTLA.TLAValue.BooleanLiteralType {
-
-            return true
         }
         public func successors(for action: Action) throws -> [Self] {
             try SwiftTLA._nativeMap(_successors(for: action)) { execution in
@@ -809,28 +784,9 @@ struct FairLoopSearch {
             }
             return nil
         }
-        fileprivate static func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<FairLoopSearch>, _ visit: (Action) throws -> Void) throws {
-
-            do {
-                for ___binder_4_1_9_0_4_0_1_0_s0_0 in ([] as [StateGraph]) {
-                    for ___binder_4_1_9_0_4_0_1_1_s0_1 in ([] as [Fairness]) {
-                        for _within_2 in ([] as [StateSet]) {
-                            for ___binder_4_1_9_0_4_0_1_3_s0_3 in ([] as [StateSet]) {
-                                try visit(.search(graph: ___binder_4_1_9_0_4_0_1_0_s0_0, fairness: ___binder_4_1_9_0_4_0_1_1_s0_1, within: _within_2, meeting: ___binder_4_1_9_0_4_0_1_3_s0_3))
-                            }
-                        }
-                    }
-                }
-            }
-
-            do {
-                try visit(.judgeNext)
-            }
-
-        }
         public func actionCandidates() throws -> [Action] {
             var result: [Action] = []
-            try Self._visitActionCandidates(model: _loadedModel()) {
+            try FairLoopSearch._visitActionCandidates(model: _loadedModel()) {
                 SwiftTLA._appendNativeOutcome(&result, $0)
             }
             return result
@@ -900,7 +856,7 @@ struct FairLoopSearch {
                         }
                     }
                 }
-                try Self._visitActionCandidates(model: _loaded, _visitAction)
+                try FairLoopSearch._visitActionCandidates(model: _loaded, _visitAction)
             } catch is _StopSuccessorTraversal {
             }
             return found
@@ -1244,7 +1200,7 @@ struct FairLoopSearch {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout FairLoopSearch, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard _admitted || _admits(_input, on: _model) else {
+            guard _admitted || FairLoopSearch._admits(_input, on: _model) else {
                 return false
             }
             guard let _request = FairLoopSearch._stepInput(_input) else {
@@ -1261,10 +1217,6 @@ struct FairLoopSearch {
             _model._swiftTLARequester = _requester
             return _model
         }
-        static let _domain_search_0: [StateGraph] = SwiftTLA._authoredDomain([] as [StateGraph])
-        static let _domain_search_1: [Fairness] = SwiftTLA._authoredDomain([] as [Fairness])
-        static let _domain_search_2: [StateSet] = SwiftTLA._authoredDomain([] as [StateSet])
-        static let _domain_search_3: [StateSet] = SwiftTLA._authoredDomain([] as [StateSet])
         private static func _nativeFormalValue0(_ value: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
             return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
                     SwiftTLA._nativeFormalInt(element)
@@ -1291,23 +1243,23 @@ struct FairLoopSearch {
                     try FairLoopSearch.OwnMachine._nativeFormalValue4(element)
                 })
         }
-        private static func _nativeFormalVisit6<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.IntegerLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
+        fileprivate static func _nativeFormalVisit6<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.IntegerLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
             try out.integer(value)
         }
-        private static func _nativeFormalVisit7<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: Set<SwiftTLA.TLAValue.IntegerLiteralType>, _ out: inout __SwiftTLAProjectionSink) throws {
+        fileprivate static func _nativeFormalVisit7<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: Set<SwiftTLA.TLAValue.IntegerLiteralType>, _ out: inout __SwiftTLAProjectionSink) throws {
             try out.members(value, FairLoopSearch.OwnMachine._nativeFormalVisit6)
         }
-        private static func _nativeFormalVisit8<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: [Set<SwiftTLA.TLAValue.IntegerLiteralType>], _ out: inout __SwiftTLAProjectionSink) throws {
+        fileprivate static func _nativeFormalVisit8<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: [Set<SwiftTLA.TLAValue.IntegerLiteralType>], _ out: inout __SwiftTLAProjectionSink) throws {
             try out.sequence(value, FairLoopSearch.OwnMachine._nativeFormalVisit7)
         }
         private static let _nativeFormalRecord9: SwiftTLA._NativeProjectionRecord = SwiftTLA._NativeProjectionRecord(["strong", "takes", "enabled"])
-        private static func _nativeFormalVisit10<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.BooleanLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
+        fileprivate static func _nativeFormalVisit10<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.BooleanLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
             try out.boolean(value)
         }
-        private static func _nativeFormalVisit11<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: [SwiftTLA.TLAValue.BooleanLiteralType], _ out: inout __SwiftTLAProjectionSink) throws {
+        fileprivate static func _nativeFormalVisit11<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: [SwiftTLA.TLAValue.BooleanLiteralType], _ out: inout __SwiftTLAProjectionSink) throws {
             try out.sequence(value, FairLoopSearch.OwnMachine._nativeFormalVisit10)
         }
-        private static func _nativeFormalVisit12<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: Fairness, _ out: inout __SwiftTLAProjectionSink) throws {
+        fileprivate static func _nativeFormalVisit12<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: Fairness, _ out: inout __SwiftTLAProjectionSink) throws {
             try out.record(FairLoopSearch.OwnMachine._nativeFormalRecord9) { ordinal, child in
                 switch ordinal {
                 case 0:
@@ -1322,10 +1274,10 @@ struct FairLoopSearch {
             }
         }
         private static let _nativeFormalRecord13: SwiftTLA._NativeProjectionRecord = SwiftTLA._NativeProjectionRecord(["count", "offsets", "targets", "initial"])
-        private static func _nativeFormalVisit14<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: [SwiftTLA.TLAValue.IntegerLiteralType], _ out: inout __SwiftTLAProjectionSink) throws {
+        fileprivate static func _nativeFormalVisit14<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: [SwiftTLA.TLAValue.IntegerLiteralType], _ out: inout __SwiftTLAProjectionSink) throws {
             try out.sequence(value, FairLoopSearch.OwnMachine._nativeFormalVisit6)
         }
-        private static func _nativeFormalVisit15<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: StateGraph, _ out: inout __SwiftTLAProjectionSink) throws {
+        fileprivate static func _nativeFormalVisit15<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: StateGraph, _ out: inout __SwiftTLAProjectionSink) throws {
             try out.record(FairLoopSearch.OwnMachine._nativeFormalRecord13) { ordinal, child in
                 switch ordinal {
                 case 0:
@@ -1461,7 +1413,7 @@ struct FairLoopSearch {
         case search(graph: StateGraph, fairness: Fairness, within: StateSet, meeting: StateSet)
     }
 
-    fileprivate static func _stepInput(_ _action: OwnMachine.Action) -> StepInput? {
+    fileprivate static func _stepInput(_ _action: Action) -> StepInput? {
         switch _action {
         case .search(let _v0, let _v1, let _v2, let _v3):
             return .search(graph: _v0, fairness: _v1, within: _v2, meeting: _v3)
@@ -1491,6 +1443,62 @@ struct FairLoopSearch {
             return .search
         }
     }
+
+    @_documentation(visibility: internal)
+    public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
+        _ left: FairLoopSearch, _ right: FairLoopSearch, into visitor: inout Visitor
+    ) throws {
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(OwnMachine.__swifttlaFormalProjectionTokens, at: 6), left.fair, right.fair, FairLoopSearch.OwnMachine._nativeFormalVisit8)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(OwnMachine.__swifttlaFormalProjectionTokens, at: 2), left.fairness, right.fairness, FairLoopSearch.OwnMachine._nativeFormalVisit12)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(OwnMachine.__swifttlaFormalProjectionTokens, at: 1), left.graph, right.graph, FairLoopSearch.OwnMachine._nativeFormalVisit15)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(OwnMachine.__swifttlaFormalProjectionTokens, at: 3), left.meeting, right.meeting, FairLoopSearch.OwnMachine._nativeFormalVisit11)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(OwnMachine.__swifttlaFormalProjectionTokens, at: 7), left.rejected, right.rejected, FairLoopSearch.OwnMachine._nativeFormalVisit8)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(OwnMachine.__swifttlaFormalProjectionTokens, at: 8), SwiftTLA._heldOutputs(left._swiftTLAOutputs), SwiftTLA._heldOutputs(right._swiftTLAOutputs), {
+                try $1.projected(.tuple(try $0.map {
+                            try $0.formalValue
+                        }))
+            })
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(OwnMachine.__swifttlaFormalProjectionTokens, at: 5), left.retry, right.retry, FairLoopSearch.OwnMachine._nativeFormalVisit7)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(OwnMachine.__swifttlaFormalProjectionTokens, at: 0), left.searching, right.searching, FairLoopSearch.OwnMachine._nativeFormalVisit10)
+        try visitor.field(SwiftTLA._nativeFormalProjectionToken(OwnMachine.__swifttlaFormalProjectionTokens, at: 4), left.waiting, right.waiting, FairLoopSearch.OwnMachine._nativeFormalVisit8)
+        try visitor.setting(SwiftTLA._ownedIdentity(left.`splitter`), SwiftTLA._ownedIdentity(right.`splitter`))
+        try visitor.setting(SwiftTLA._ownedIdentity(left.`judge`), SwiftTLA._ownedIdentity(right.`judge`))
+    }
+
+    /// The checker supplies a lazy projection. Live calls supply the actual value.
+    @_documentation(visibility: internal)
+    public static func _admits(_ _input: Action,
+                                on _load: @autoclosure () throws -> FairLoopSearch) rethrows -> SwiftTLA.TLAValue.BooleanLiteralType {
+        true
+    }
+
+    fileprivate static func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<FairLoopSearch>, _ visit: (Action) throws -> Void) throws {
+
+        do {
+            for ___binder_4_1_9_0_4_0_1_0_s0_0 in ([] as [StateGraph]) {
+                for ___binder_4_1_9_0_4_0_1_1_s0_1 in ([] as [Fairness]) {
+                    for _within_2 in ([] as [StateSet]) {
+                        for ___binder_4_1_9_0_4_0_1_3_s0_3 in ([] as [StateSet]) {
+                            try visit(.search(graph: ___binder_4_1_9_0_4_0_1_0_s0_0, fairness: ___binder_4_1_9_0_4_0_1_1_s0_1, within: _within_2, meeting: ___binder_4_1_9_0_4_0_1_3_s0_3))
+                        }
+                    }
+                }
+            }
+        }
+
+        do {
+            try visit(.judgeNext)
+        }
+
+    }
+
+    static let _domain_search_0: [StateGraph] = SwiftTLA._authoredDomain([] as [StateGraph])
+
+    static let _domain_search_1: [Fairness] = SwiftTLA._authoredDomain([] as [Fairness])
+
+    static let _domain_search_2: [StateSet] = SwiftTLA._authoredDomain([] as [StateSet])
+
+    static let _domain_search_3: [StateSet] = SwiftTLA._authoredDomain([] as [StateSet])
 
     public typealias Effects = OutputRequests.Declaration
 
@@ -1585,22 +1593,45 @@ struct FairLoopSearch {
             self.`splitter` = `splitter`
             self.`judge` = `judge`
         }
-
+        public func satisfies(_ invariant: FairLoopSearch.Invariant) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        FairLoopSearch._SwiftTLASystem._ownedModel(self).satisfies(invariant)
+        }
     }
 
-    public struct MachineInvariant: Sendable {
+    private init(_swiftTLAOwned _state: OwnedState) {
+        self.searching = _state.own.searching
+        self.graph = _state.own.graph
+        self.fairness = _state.own.fairness
+        self.meeting = _state.own.meeting
+        self.waiting = _state.own.waiting
+        self.retry = _state.own.retry
+        self.fair = _state.own.fair
+        self.rejected = _state.own.rejected
+        self._splitter = TarjanSplitter.Machine._ownedModel(_state.`splitter`)
+        self._judge = GroupJudge.Machine._ownedModel(_state.`judge`)
+    }
+
+    public struct Invariant: Sendable {
         fileprivate let _property: Machine.Property
-
-        private init(_ property: Machine.Property) {
+        fileprivate let _read: @Sendable (FairLoopSearch) -> SwiftTLA.TLAValue.BooleanLiteralType
+        private init(_ property: Machine.Property, read: @escaping @Sendable (FairLoopSearch) -> SwiftTLA.TLAValue.BooleanLiteralType) {
             self._property = property
-
+            self._read = read
         }
         static var `fairGroupsAreFair`: Self {
-            Self(.`fairGroupsAreFair`)
+            Self(.`fairGroupsAreFair`, read: {
+                    _SwiftTLASystem._readInvariant0($0)
+                })
         }
         static var `retriesShrink`: Self {
-            Self(.`retriesShrink`)
+            Self(.`retriesShrink`, read: {
+                    _SwiftTLASystem._readInvariant1($0)
+                })
         }
+    }
+
+    public func satisfies(_ invariant: Invariant) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        invariant._read(self)
     }
 
     @_documentation(visibility: internal)
@@ -1623,7 +1654,7 @@ struct FairLoopSearch {
         }
     }
 
-    public enum _SwiftTLASystem: SwiftTLA.SystemSpecification, SwiftTLA._OwnedSystemProjection, SwiftTLA._SystemInvariantQueries {
+    public enum _SwiftTLASystem: SwiftTLA.SystemSpecification, SwiftTLA._OwnedSystemLoading, SwiftTLA._SystemInvariantAggregate, SwiftTLA._SystemInvariantQueries {
         fileprivate static func _readInvariant0(_ model: Model) -> SwiftTLA.TLAValue.BooleanLiteralType {
         model.`fairGroupsAreFair`
         }
@@ -1634,8 +1665,12 @@ struct FairLoopSearch {
         public static func _ownedState(_ _model: Model) -> _OwnedState {
             _OwnedState(own: FairLoopSearch.State(searching: _model.searching, graph: _model.graph, fairness: _model.fairness, meeting: _model.meeting, waiting: _model.waiting, retry: _model.retry, fair: _model.fair, rejected: _model.rejected), splitter: TarjanSplitter.Machine._ownedState(_model._splitter), judge: GroupJudge.Machine._ownedState(_model._judge))
         }
-
-        public typealias _Invariant = FairLoopSearch.MachineInvariant
+        public static func _ownedModel(_ state: _OwnedState) -> Model {
+            SwiftTLA._buildAuthoredModel {
+            Model(_swiftTLAOwned: state)
+        }
+        }
+        public typealias _Invariant = FairLoopSearch.Invariant
         public static func _property(_ invariant: _Invariant) -> Property {
             invariant._property
         }
@@ -2048,21 +2083,24 @@ struct FairLoopSearch {
 
     @_documentation(visibility: internal)
     public static func _sends(_ _turn: _Turn) -> SwiftTLA.LinkSlots {
-        switch _turn.box {
-        case 0:
-            switch _turn.turn {
-            case 1:
-                SwiftTLA.LinkSlots([1])
-            default:
-                SwiftTLA.LinkSlots([SwiftTLA._unboundedSaid])
-            }
-        case 1:
-            SwiftTLA.LinkSlots([0])
-        case 2:
-            SwiftTLA.LinkSlots([0])
-        default:
-            SwiftTLA.LinkSlots([SwiftTLA._unboundedSaid])
-        }
+        SwiftTLA.LinkSlots([{ () -> Swift.Int in
+                    if _turn.box == 0, _turn.inner.isEmpty, _turn.turn == 1 {
+                        return 1
+                    }
+                    if _turn.box == 1, _turn.inner.isEmpty, _turn.turn == 1 {
+                        return 0
+                    }
+                    if _turn.box == 1, _turn.inner.isEmpty, _turn.turn == 2 {
+                        return 0
+                    }
+                    if _turn.box == 1, _turn.inner.isEmpty, _turn.turn == 3 {
+                        return 0
+                    }
+                    if _turn.box == 1, _turn.inner.isEmpty, _turn.turn == 4 {
+                        return 0
+                    }
+                    return SwiftTLA.LinkSlots.uncountable
+                }()])
     }
 
     @_documentation(visibility: internal)
@@ -2070,17 +2108,7 @@ struct FairLoopSearch {
         if case .`_input_search` = _input {
             return SwiftTLA.LinkSlots([0])
         }
-        return SwiftTLA.LinkSlots([SwiftTLA._unboundedSaid])
-    }
-
-    @_documentation(visibility: internal)
-    public static func _mostSaid(byAction _name: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.TLAValue.IntegerLiteralType? {
-        switch _name {
-        case "search":
-            0
-        default:
-            nil
-        }
+        return SwiftTLA.LinkSlots([SwiftTLA.LinkSlots.uncountable])
     }
 
     @_documentation(visibility: internal)
@@ -2185,7 +2213,7 @@ struct FairLoopSearch {
     public mutating func _apply(_ _input: _Input, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType) -> SwiftTLA.TLAValue.BooleanLiteralType {
         switch _input {
         case .`_input_search`(let _own):
-            guard _admitted || OwnMachine._admits(_own, on: self),
+            guard _admitted || Self._admits(_own, on: self),
                   let _request = Self._stepInput(_own) else {
             return false
         }
@@ -2205,7 +2233,7 @@ struct FairLoopSearch {
 
     @_documentation(visibility: internal)
     public var _linkedFormal: SwiftTLA.TLAValue {
-        var _formal = SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(OwnMachine.self, self), position: "position")
+        var _formal = SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(Self.self, self), position: "position")
         SwiftTLA._LinkedFormal.owned(self.`splitter`, role: "splitter", in: &_formal)
         SwiftTLA._LinkedFormal.owned(self.`judge`, role: "judge", in: &_formal)
         return _formal
@@ -2251,7 +2279,7 @@ struct FairLoopSearch {
 
     @_documentation(visibility: internal)
     public func _visitLinkedInputs(_ _visit: (_Input) -> ()) throws {
-        try OwnMachine._visitActionCandidates(model: .success(self)) { _own in
+        try Self._visitActionCandidates(model: .success(self)) { _own in
         if case .`search` = _own {
             _visit(Self._linkedInput(.`_input_search`(_own)))
         }
@@ -2271,20 +2299,6 @@ struct FairLoopSearch {
     @_documentation(visibility: internal)
     public static func _linkedOutputFormal(_ _output: _Said) -> SwiftTLA.TLAValue {
         SwiftTLA._LinkedFormal.message(_Outputs._observation(_output))
-    }
-
-    @_documentation(visibility: internal)
-    public static var _swiftTLAMostOutputs_search: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
-    @_documentation(visibility: internal)
-    public static func _heldFields<_Visitor: SwiftTLA._HeldFieldVisitor>(
-        _ _left: Self, _ _right: Self, into _visitor: inout _Visitor
-    ) throws {
-        try OwnMachine._heldFields(_left, _right, into: &_visitor)
-        try _visitor.setting(SwiftTLA._ownedIdentity(_left.`splitter`), SwiftTLA._ownedIdentity(_right.`splitter`))
-        try _visitor.setting(SwiftTLA._ownedIdentity(_left.`judge`), SwiftTLA._ownedIdentity(_right.`judge`))
     }
 
     init() {
@@ -2316,7 +2330,7 @@ struct FairLoopSearch {
         #else
         let _build = "release"
         #endif
-        return ("d7720fb55ea1011c34f1dc35a2b8a4c1159dbe28315ab6e4733dfa78968d91f6", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("a8d3589861b861359b264c8bbfca47f17d0e3ab80227c40437bfb25f8fa64d7e", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -2326,7 +2340,7 @@ struct FairLoopSearch {
             model: "FairLoopSearch",
             outputs: ["found"],
             actions: ["search": .init(emits: [], calls: [.init(member: "judge", action: "load"), .init(member: "splitter", action: "split")])],
-            handlers: [.init(member: "splitter", method: "splitterSaid", arms: [.init(cases: ["split"], reach: .init(emits: [], calls: []), file: "SwiftTLA/FairLoopSearch.swift", line: 73)]), .init(member: "judge", method: "judgeSaid", arms: [.init(cases: ["fair"], reach: .init(emits: [], calls: []), file: "SwiftTLA/FairLoopSearch.swift", line: 81), .init(cases: ["unfair"], reach: .init(emits: [], calls: []), file: "SwiftTLA/FairLoopSearch.swift", line: 82), .init(cases: ["retry"], reach: .init(emits: [], calls: []), file: "SwiftTLA/FairLoopSearch.swift", line: 83)])],
+            handlers: [.init(member: "splitter", method: "splitterSaid", arms: [.init(cases: ["split"], reach: .init(emits: [], calls: []), file: "", line: 0)]), .init(member: "judge", method: "judgeSaid", arms: [.init(cases: ["fair"], reach: .init(emits: [], calls: []), file: "", line: 0), .init(cases: ["unfair"], reach: .init(emits: [], calls: []), file: "", line: 0), .init(cases: ["retry"], reach: .init(emits: [], calls: []), file: "", line: 0)])],
             members: ["judge": {
                         GroupJudge._swiftTLAOutputGraph
                     }, "splitter": {

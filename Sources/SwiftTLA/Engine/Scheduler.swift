@@ -217,7 +217,7 @@ struct Scheduler {
         }
     }
 
-    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldMachine {
+    public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine, SwiftTLA.ConfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.SystemMemberMachine, SwiftTLA._HeldFields, SwiftTLA._HeldMachine {
         public typealias State = Scheduler.State
         public typealias Action = Scheduler.Action
         public typealias Configuration = Scheduler.Configuration
@@ -387,7 +387,8 @@ struct Scheduler {
         }
         @_documentation(visibility: internal)
         public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
-            _ left: Scheduler, _ right: Scheduler, into visitor: inout Visitor) throws {
+            _ left: Scheduler, _ right: Scheduler, into visitor: inout Visitor
+        ) throws {
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.order, right.order, Scheduler.Machine._nativeFormalVisit3)
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), left.overtaken, right.overtaken, Scheduler.Machine._nativeFormalVisit3)
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), left.present, right.present, Scheduler.Machine._nativeFormalVisit4)
@@ -735,76 +736,29 @@ struct Scheduler {
                 throw $0
             },
                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
-            switch action {
-                case .join(turn: let _turn_3):
-            let _model = try _loaded.get()
-            guard _model._swiftTLADomain_join_0(contains: _turn_3) else {
-                SwiftTLA._noteRefusal("turn is not one of its @In values")
+            guard try Self._admits(action, on: _loaded.get()) else {
                 return []
             }
+                    switch action {
+                case .join(turn: let _turn_3):
             return try Self._visitSuccessors0(from: _execution, _turn_3: _turn_3, configuration: configuration, model: _loaded, checking: &context,
                 onAlternativeFailure: onAlternativeFailure, visit)
             case .leave(turn: let _turn_5):
-                let _model = try _loaded.get()
-            guard _model._swiftTLADomain_leave_0(contains: _turn_5) else {
-                SwiftTLA._noteRefusal("turn is not one of its @In values")
-                return []
-            }
                 return try Self._visitSuccessors1(from: _execution, _turn_5: _turn_5, configuration: configuration, model: _loaded, checking: &context,
                     onAlternativeFailure: onAlternativeFailure, visit)
             case .offer(turn: let _turn_8):
-                let _model = try _loaded.get()
-            guard _model._swiftTLADomain_offer_0(contains: _turn_8) else {
-                SwiftTLA._noteRefusal("turn is not one of its @In values")
-                return []
-            }
                 return try Self._visitSuccessors2(from: _execution, _turn_8: _turn_8, configuration: configuration, model: _loaded, checking: &context,
                     onAlternativeFailure: onAlternativeFailure, visit)
             case .withdraw(turn: let _turn_10):
-                let _model = try _loaded.get()
-            guard _model._swiftTLADomain_withdraw_0(contains: _turn_10) else {
-                SwiftTLA._noteRefusal("turn is not one of its @In values")
-                return []
-            }
                 return try Self._visitSuccessors3(from: _execution, _turn_10: _turn_10, configuration: configuration, model: _loaded, checking: &context,
                     onAlternativeFailure: onAlternativeFailure, visit)
             case .pick:
-
                 return try Self._visitSuccessors4(from: _execution, configuration: configuration, model: _loaded, checking: &context,
                     onAlternativeFailure: onAlternativeFailure, visit)
             }
         }
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
-        }
-        /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
-        @_documentation(visibility: internal)
-        public static func _admits(_ _input: Action, on _model: Scheduler) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            if case .join(turn: let _turn_3) = _input {
-                guard _model._swiftTLADomain_join_0(contains: _turn_3) else {
-                    SwiftTLA._noteRefusal("turn is not one of its @In values")
-                    return false
-                }
-            }
-            if case .leave(turn: let _turn_5) = _input {
-                guard _model._swiftTLADomain_leave_0(contains: _turn_5) else {
-                    SwiftTLA._noteRefusal("turn is not one of its @In values")
-                    return false
-                }
-            }
-            if case .offer(turn: let _turn_8) = _input {
-                guard _model._swiftTLADomain_offer_0(contains: _turn_8) else {
-                    SwiftTLA._noteRefusal("turn is not one of its @In values")
-                    return false
-                }
-            }
-            if case .withdraw(turn: let _turn_10) = _input {
-                guard _model._swiftTLADomain_withdraw_0(contains: _turn_10) else {
-                    SwiftTLA._noteRefusal("turn is not one of its @In values")
-                    return false
-                }
-            }
-            return true
         }
         public func successors(for action: Action) throws -> [Self] {
             try SwiftTLA._nativeMap(_successors(for: action)) { execution in
@@ -828,37 +782,6 @@ struct Scheduler {
                 return match
             }
             return nil
-        }
-        fileprivate static func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<Scheduler>, _ visit: (Action) throws -> Void) throws {
-            let _model = try _loaded.get()
-            do {
-                for _turn_3 in _model._swiftTLADomain_join_0() {
-                    try visit(.join(turn: _turn_3))
-                }
-            }
-
-            do {
-                for _turn_5 in _model._swiftTLADomain_leave_0() {
-                    try visit(.leave(turn: _turn_5))
-                }
-            }
-
-            do {
-                for _turn_8 in _model._swiftTLADomain_offer_0() {
-                    try visit(.offer(turn: _turn_8))
-                }
-            }
-
-            do {
-                for _turn_10 in _model._swiftTLADomain_withdraw_0() {
-                    try visit(.withdraw(turn: _turn_10))
-                }
-            }
-
-            do {
-                try visit(.pick)
-            }
-
         }
         public func actionCandidates() throws -> [Action] {
             var result: [Action] = []
@@ -1308,7 +1231,7 @@ struct Scheduler {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout Scheduler, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard _admitted || _admits(_input, on: _model) else {
+            guard _admitted || Self._admits(_input, on: _model) else {
                 return false
             }
             guard let _request = Scheduler._stepInput(_input) else {
@@ -1341,6 +1264,74 @@ struct Scheduler {
         }
         private static func _nativeFormalVisit4<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: Set<SwiftTLA.TLAValue.IntegerLiteralType>, _ out: inout __SwiftTLAProjectionSink) throws {
             try out.members(value, Scheduler.Machine._nativeFormalVisit2)
+        }
+        /// The checker supplies a lazy projection. Live calls supply the actual value.
+        @_documentation(visibility: internal)
+        public static func _admits(_ _input: Action,
+                                    on _load: @autoclosure () throws -> Scheduler) rethrows -> SwiftTLA.TLAValue.BooleanLiteralType {
+            switch _input {
+            case .join(turn: let _turn_3):
+                let _model = try _load()
+                guard _model._swiftTLADomain_join_0(contains: _turn_3) else {
+                    SwiftTLA._noteRefusal("turn is not one of its @In values")
+                    return false
+                }
+                return true
+            case .leave(turn: let _turn_5):
+                let _model = try _load()
+                guard _model._swiftTLADomain_leave_0(contains: _turn_5) else {
+                    SwiftTLA._noteRefusal("turn is not one of its @In values")
+                    return false
+                }
+                return true
+            case .offer(turn: let _turn_8):
+                let _model = try _load()
+                guard _model._swiftTLADomain_offer_0(contains: _turn_8) else {
+                    SwiftTLA._noteRefusal("turn is not one of its @In values")
+                    return false
+                }
+                return true
+            case .withdraw(turn: let _turn_10):
+                let _model = try _load()
+                guard _model._swiftTLADomain_withdraw_0(contains: _turn_10) else {
+                    SwiftTLA._noteRefusal("turn is not one of its @In values")
+                    return false
+                }
+                return true
+            default:
+                return true
+            }
+        }
+        fileprivate static func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<Scheduler>, _ visit: (Action) throws -> Void) throws {
+            let _model = try _loaded.get()
+            do {
+                for _turn_3 in _model._swiftTLADomain_join_0() {
+                    try visit(.join(turn: _turn_3))
+                }
+            }
+
+            do {
+                for _turn_5 in _model._swiftTLADomain_leave_0() {
+                    try visit(.leave(turn: _turn_5))
+                }
+            }
+
+            do {
+                for _turn_8 in _model._swiftTLADomain_offer_0() {
+                    try visit(.offer(turn: _turn_8))
+                }
+            }
+
+            do {
+                for _turn_10 in _model._swiftTLADomain_withdraw_0() {
+                    try visit(.withdraw(turn: _turn_10))
+                }
+            }
+
+            do {
+                try visit(.pick)
+            }
+
         }
     }
 
@@ -1434,26 +1425,6 @@ struct Scheduler {
         return _all
     }
 
-    public static var _swiftTLAMostOutputs_join: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
-    public static var _swiftTLAMostOutputs_leave: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
-    public static var _swiftTLAMostOutputs_offer: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
-    public static var _swiftTLAMostOutputs_withdraw: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
-    public static var _swiftTLAMostOutputs_pick: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
     public typealias _Input = Machine.Action
 
     public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
@@ -1484,49 +1455,29 @@ struct Scheduler {
     }
 
     public static func _sends(_ _turn: _Turn) -> SwiftTLA.LinkSlots {
-        switch _turn {
-        default:
-            SwiftTLA.LinkSlots([0])
-        }
+        SwiftTLA.LinkSlots.none
     }
 
     public static func _sends(_ _input: _Input) -> SwiftTLA.LinkSlots {
         if case .`join` = _input {
-            return SwiftTLA.LinkSlots([0])
+            return SwiftTLA.LinkSlots.none
         }
         if case .`leave` = _input {
-            return SwiftTLA.LinkSlots([0])
+            return SwiftTLA.LinkSlots.none
         }
         if case .`offer` = _input {
-            return SwiftTLA.LinkSlots([0])
+            return SwiftTLA.LinkSlots.none
         }
         if case .`withdraw` = _input {
-            return SwiftTLA.LinkSlots([0])
+            return SwiftTLA.LinkSlots.none
         }
         if case .`pick` = _input {
-            return SwiftTLA.LinkSlots([0])
+            return SwiftTLA.LinkSlots.none
         }
         return SwiftTLA.LinkSlots([0])
     }
 
     public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType {
-    }
-
-    public static func _mostSaid(byAction _name: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.TLAValue.IntegerLiteralType? {
-        switch _name {
-        case "join":
-            0
-        case "leave":
-            0
-        case "offer":
-            0
-        case "withdraw":
-            0
-        case "pick":
-            0
-        default:
-            nil
-        }
     }
 
     public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1696,7 +1647,7 @@ struct Scheduler {
         #else
         let _build = "release"
         #endif
-        return ("d2f56cb3a0d68d97a63b453365828465eafb736bf68fa2fcc70e542c4e236dcf", _build, [])
+        return ("68458108817947b12a3c352143b7f93b48f52a9b60e593be7647673fb671c60d", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

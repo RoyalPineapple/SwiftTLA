@@ -1,4 +1,5 @@
-@_spi(Checking) import SwiftTLA
+@testable import CheckFixtures
+@_spi(Checking) @testable import SwiftTLA
 import Testing
 
 /// A linked member's capacity bounds its messages in flight, each way: a step that would overfill the queue is no step, and the
@@ -27,6 +28,63 @@ struct WireCapacityTests {
             try #require(report.coverage.propertyResults[property]?.observed == .violated)
             print("Semantic probe · wire-capacity-\(capacity) · three pushes · violated")
         }
+    }
+
+    @Test("The fourth push waits at the sender even after there is room for another output")
+    func refusedRequestAtBothSmallerCapacities() throws {
+        try refusedPush(WireCapacityOne.Interleaving.makeMachine(), capacity: 1,
+            claim: .NoUnacceptedMessage, push: .push, accept: .deliver_self__send_sender, deliver: .deliver_sender_outputs) { model in
+            #expect(model.$sender.member.pushes == 3)
+            #expect(model.receiver.deliveries == 2)
+        }
+
+        try refusedPush(WireCapacityTwo.Interleaving.makeMachine(), capacity: 2,
+            claim: .NoUnacceptedMessage, push: .push, accept: .deliver_self__send_sender, deliver: .deliver_sender_outputs) { model in
+            #expect(model.$sender.member.pushes == 3)
+            #expect(model.receiver.deliveries == 1)
+        }
+    }
+
+    private func refusedPush<Spec: SystemSpecification>(
+        _ start: SystemMachine<Spec>, capacity: Int, claim: Spec.Property,
+        push: Spec.Action, accept: Spec.Action, deliver: Spec.Action, verify: (Spec.Model) -> Void
+    ) throws {
+        // With identical queue lengths, waiting for outbox room alone admits the request.
+        var full = start
+        for _ in 0..<capacity {
+            try full.step(push)
+            try full.step(accept)
+        }
+        try full.step(push)
+        #expect(full.snapshot.queues.map(\.count) == [capacity, 1])
+        #expect(try !full.isEnabled(accept))
+        #expect(try full.violatedInvariants(checking: [claim], atLevel: 0).isEmpty)
+
+        let report = try start.checkReport(properties: [claim], checkDeadlock: false, maximumStates: 100)
+        guard case .counterexample(let violation) = report.outcome else {
+            Issue.record("Expected an unaccepted fourth push:\n\(report)")
+            return
+        }
+        #expect(violation.violations == [.invariant(claim)])
+        let actions = violation.transitions.compactMap(\.action)
+        #expect(actions.filter { $0 == push }.count == 4)
+        #expect(actions.filter { $0 == accept }.count == 3)
+        #expect(actions.filter { $0 == deliver }.count == 3 - capacity)
+        #expect(actions.count == 10 - capacity)
+        var replay = start
+        for transition in violation.transitions {
+            #expect(replay.snapshot == transition.before)
+            try replay.step(try #require(transition.action))
+            #expect(replay.snapshot == transition.after)
+        }
+        #expect(replay.snapshot.queues.map(\.count) == [capacity, 1])
+        #expect(try !replay.isEnabled(accept))
+        verify(try replay._systemModel())
+        // Free one output slot. The sender's three-push guard still refuses the front.
+        try replay.step(deliver)
+        #expect(replay.snapshot.queues.map(\.count) == [capacity - 1, 1])
+        #expect(try !replay.isEnabled(accept))
+        #expect(try replay.violatedInvariants(checking: [claim], atLevel: 0) == [claim])
     }
 
     @Test("The first violation needs three outputs in flight before any is taken")

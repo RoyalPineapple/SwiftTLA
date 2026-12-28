@@ -584,7 +584,7 @@ public struct CheckerRun {
                 // The Checker validates the graph-sized witness on every entry path.
                 break
             default:
-                guard Checker.OwnMachine._admits(reply, on: checker) else { return false }
+                guard Checker._admits(reply, on: checker) else { return false }
             }
             // Input steps have no enclosing member trial. Commit only after the assertion log closes.
             var next = checker
@@ -602,7 +602,7 @@ public struct CheckerRun {
         static var _strong: Bool { Checker._strong }
         static func _holdsActions(_ turn: _Turn) -> Bool { Checker._holdsActions(turn) }
         static func _sends(_ turn: _Turn) -> LinkSlots { Checker._sends(turn) }
-        static func _sends(_ input: _Input) -> LinkSlots { LinkSlots([_unboundedSaid]) }
+        static func _sends(_ input: _Input) -> LinkSlots { LinkSlots([LinkSlots.uncountable]) }
         static func _port(_ said: _Said) -> Int { Checker._port(said) }
         var _said: [_Said] {
             get { checker._said }

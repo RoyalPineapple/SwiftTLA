@@ -186,7 +186,7 @@ struct ClaimResolution {
     /// actions (`_systemRequesting`). A trace names the holder's method that took each output by it.
     var _swiftTLARequester: SwiftTLA.TLAValue.IntegerLiteralType = 0
 
-    public struct Machine: SwiftTLA.PublicDispatchMachine, SwiftTLA.UnconfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.UnconfiguredSystemMemberMachine, SwiftTLA._HeldMachine {
+    public struct Machine: SwiftTLA.PublicDispatchMachine, SwiftTLA.UnconfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.UnconfiguredSystemMemberMachine, SwiftTLA._HeldFields, SwiftTLA._HeldMachine {
         public typealias State = ClaimResolution.State
         public typealias Action = ClaimResolution.Action
         public typealias Effects = ClaimResolution.Effects
@@ -313,7 +313,8 @@ struct ClaimResolution {
         }
         @_documentation(visibility: internal)
         public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
-            _ left: ClaimResolution, _ right: ClaimResolution, into visitor: inout Visitor) throws {
+            _ left: ClaimResolution, _ right: ClaimResolution, into visitor: inout Visitor
+        ) throws {
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), left.pending, right.pending, ClaimResolution.Machine._nativeFormalVisit0)
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), SwiftTLA._heldOutputs(left._swiftTLAOutputs), SwiftTLA._heldOutputs(right._swiftTLAOutputs), {
                     try $1.projected(.tuple(try $0.map {
@@ -545,60 +546,20 @@ struct ClaimResolution {
                 throw $0
             },
                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
-            switch action {
+            guard try Self._admits(action, on: _loaded.get()) else {
+                return []
+            }
+                    switch action {
                 case .start(violations: let _violations_1, goals: let _goals_3):
-            let _model = try _loaded.get()
-            guard _model._swiftTLADomain_start_0(contains: _violations_1) else {
-                SwiftTLA._noteRefusal("violations is not one of its @In values")
-                return []
-            }
-            guard _model._swiftTLADomain_start_1(contains: _goals_3) else {
-                SwiftTLA._noteRefusal("goals is not one of its @In values")
-                return []
-            }
             return try Self._visitSuccessors0(from: _execution, _violations_1: _violations_1, _goals_3: _goals_3, model: _loaded, checking: &context,
                 onAlternativeFailure: onAlternativeFailure, visit)
             case .resolve(reached: let _reached_9, failed: let _failed_11):
-                let _model = try _loaded.get()
-            guard _model._swiftTLADomain_resolve_0(contains: _reached_9) else {
-                SwiftTLA._noteRefusal("reached is not one of its @In values")
-                return []
-            }
-            guard _model._swiftTLADomain_resolve_1(contains: _failed_11) else {
-                SwiftTLA._noteRefusal("failed is not one of its @In values")
-                return []
-            }
                 return try Self._visitSuccessors1(from: _execution, _reached_9: _reached_9, _failed_11: _failed_11, model: _loaded, checking: &context,
                     onAlternativeFailure: onAlternativeFailure, visit)
             }
         }
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
-        }
-        /// Whether each argument of `_input` is one of its `@In` values, read from the author's struct.
-        @_documentation(visibility: internal)
-        public static func _admits(_ _input: Action, on _model: ClaimResolution) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            if case .start(violations: let _violations_1, goals: let _goals_3) = _input {
-                guard _model._swiftTLADomain_start_0(contains: _violations_1) else {
-                    SwiftTLA._noteRefusal("violations is not one of its @In values")
-                    return false
-                }
-                guard _model._swiftTLADomain_start_1(contains: _goals_3) else {
-                    SwiftTLA._noteRefusal("goals is not one of its @In values")
-                    return false
-                }
-            }
-            if case .resolve(reached: let _reached_9, failed: let _failed_11) = _input {
-                guard _model._swiftTLADomain_resolve_0(contains: _reached_9) else {
-                    SwiftTLA._noteRefusal("reached is not one of its @In values")
-                    return false
-                }
-                guard _model._swiftTLADomain_resolve_1(contains: _failed_11) else {
-                    SwiftTLA._noteRefusal("failed is not one of its @In values")
-                    return false
-                }
-            }
-            return true
         }
         public func successors(for action: Action) throws -> [Self] {
             try SwiftTLA._nativeMap(_successors(for: action)) { execution in
@@ -622,25 +583,6 @@ struct ClaimResolution {
                 return match
             }
             return nil
-        }
-        fileprivate static func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<ClaimResolution>, _ visit: (Action) throws -> Void) throws {
-            let _model = try _loaded.get()
-            do {
-                for _violations_1 in _model._swiftTLADomain_start_0() {
-                    for _goals_3 in _model._swiftTLADomain_start_1() {
-                        try visit(.start(violations: _violations_1, goals: _goals_3))
-                    }
-                }
-            }
-
-            do {
-                for _reached_9 in _model._swiftTLADomain_resolve_0() {
-                    for _failed_11 in _model._swiftTLADomain_resolve_1() {
-                        try visit(.resolve(reached: _reached_9, failed: _failed_11))
-                    }
-                }
-            }
-
         }
         public func actionCandidates() throws -> [Action] {
             var result: [Action] = []
@@ -884,7 +826,8 @@ struct ClaimResolution {
         public static func _ownedState(_ _model: SystemModel) -> State {
             State(stopOnViolation: _model.stopOnViolation, stopOnReachability: _model.stopOnReachability, pending: _model.pending)
         }
-        fileprivate static func _ownedModel(_ state: State) -> SystemModel {
+        @_documentation(visibility: internal)
+        public static func _ownedModel(_ state: State) -> SystemModel {
             SwiftTLA._buildAuthoredModel {
                 SystemModel(_swiftTLALoading: state)
             }
@@ -1022,7 +965,7 @@ struct ClaimResolution {
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout ClaimResolution, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard _admitted || _admits(_input, on: _model) else {
+            guard _admitted || Self._admits(_input, on: _model) else {
                 return false
             }
             guard let _request = ClaimResolution._stepInput(_input) else {
@@ -1041,6 +984,54 @@ struct ClaimResolution {
         }
         private static func _nativeFormalVisit0<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.BooleanLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
             try out.boolean(value)
+        }
+        /// The checker supplies a lazy projection. Live calls supply the actual value.
+        @_documentation(visibility: internal)
+        public static func _admits(_ _input: Action,
+                                    on _load: @autoclosure () throws -> ClaimResolution) rethrows -> SwiftTLA.TLAValue.BooleanLiteralType {
+            switch _input {
+            case .start(violations: let _violations_1, goals: let _goals_3):
+                let _model = try _load()
+                guard _model._swiftTLADomain_start_0(contains: _violations_1) else {
+                    SwiftTLA._noteRefusal("violations is not one of its @In values")
+                    return false
+                }
+                guard _model._swiftTLADomain_start_1(contains: _goals_3) else {
+                    SwiftTLA._noteRefusal("goals is not one of its @In values")
+                    return false
+                }
+                return true
+            case .resolve(reached: let _reached_9, failed: let _failed_11):
+                let _model = try _load()
+                guard _model._swiftTLADomain_resolve_0(contains: _reached_9) else {
+                    SwiftTLA._noteRefusal("reached is not one of its @In values")
+                    return false
+                }
+                guard _model._swiftTLADomain_resolve_1(contains: _failed_11) else {
+                    SwiftTLA._noteRefusal("failed is not one of its @In values")
+                    return false
+                }
+                return true
+            }
+        }
+        fileprivate static func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<ClaimResolution>, _ visit: (Action) throws -> Void) throws {
+            let _model = try _loaded.get()
+            do {
+                for _violations_1 in _model._swiftTLADomain_start_0() {
+                    for _goals_3 in _model._swiftTLADomain_start_1() {
+                        try visit(.start(violations: _violations_1, goals: _goals_3))
+                    }
+                }
+            }
+
+            do {
+                for _reached_9 in _model._swiftTLADomain_resolve_0() {
+                    for _failed_11 in _model._swiftTLADomain_resolve_1() {
+                        try visit(.resolve(reached: _reached_9, failed: _failed_11))
+                    }
+                }
+            }
+
         }
     }
 
@@ -1080,14 +1071,6 @@ struct ClaimResolution {
 
     public typealias Effects = OutputRequests.Declaration
 
-    public static var _swiftTLAMostOutputs_start: SwiftTLA.TLAValue.IntegerLiteralType {
-        0
-    }
-
-    public static var _swiftTLAMostOutputs_resolve: SwiftTLA.TLAValue.IntegerLiteralType {
-        1
-    }
-
     public typealias _Input = Machine.Action
 
     public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
@@ -1118,10 +1101,9 @@ struct ClaimResolution {
     }
 
     public static func _sends(_ _turn: _Turn) -> SwiftTLA.LinkSlots {
-        switch _turn {
-        default:
-            SwiftTLA.LinkSlots([0])
-        }
+        SwiftTLA.LinkSlots([{ () -> Swift.Int in
+                    return SwiftTLA.LinkSlots.uncountable
+                }()])
     }
 
     public static func _sends(_ _input: _Input) -> SwiftTLA.LinkSlots {
@@ -1136,17 +1118,6 @@ struct ClaimResolution {
 
     public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType {
         0
-    }
-
-    public static func _mostSaid(byAction _name: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.TLAValue.IntegerLiteralType? {
-        switch _name {
-        case "start":
-            0
-        case "resolve":
-            1
-        default:
-            nil
-        }
     }
 
     public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1295,7 +1266,7 @@ struct ClaimResolution {
         #else
         let _build = "release"
         #endif
-        return ("6a15da5a34d1ab1be0c0376e5d874b0644a65813d350c43981fbe943f2dcfc9e", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("3d4adbb3a648e7a0ee7e503243f1b708bf876abcc83ae062ae29f2a89ae38300", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

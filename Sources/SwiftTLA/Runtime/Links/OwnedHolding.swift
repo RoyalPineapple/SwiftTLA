@@ -281,57 +281,11 @@ public func _takeOwnedCopyTurn<Member>(_ turn: _OwnedTurn, on copies: inout [Mem
     return try take(&copies[id]!)
 }
 
-/// The count of a step that says more than any mailbox holds: no bound is known.
-public let _unboundedSaid = Int(Int32.max)
-
-/// The most one call of the action written `action` says to the holder of the owned member `Member`
-/// (`_LinkedModel._mostSaid(byAction:)`): unbounded for a member that does not count it.
-@_documentation(visibility: internal)
-public func _ownedSaid<Member>(by _: Member.Type, action: String) -> Int {
-    (Member.self as? any _LinkedModel.Type)?._mostSaid(byAction: action) ?? _unboundedSaid
-}
-
-/// The most the turn `turn` of an owned member `Member` says to its holder: the member's own count of its turn
-/// (`_LinkedModel._sends(_:)`), unbounded for a member that is no `_LinkedModel`.
-@_documentation(visibility: internal)
-public func _ownedTurnSaid<Member: _LinkedModel>(_: Member.Type, _ turn: _OwnedTurn) -> Int where Member._Turn == Int {
-    Member._sends(turn.turn)[0]
-}
-
-@_documentation(visibility: internal)
-public func _ownedTurnSaid<Member: _LinkedModel>(_: Member.Type, _ turn: _OwnedTurn) -> Int where Member._Turn == _OwnedTurn {
-    guard let inner = turn.inner.first else { return _unboundedSaid }
-    return Member._sends(inner)[0]
-}
-
-@_documentation(visibility: internal)
-public func _ownedTurnSaid<Member: _LinkedModel>(_: Member.Type, _ turn: _OwnedTurn) -> Int {
-    guard let member = turn.member else { return _unboundedSaid }
-    return _memberSends(member, of: Member.self)[0]
-}
-
-@_documentation(visibility: internal)
-public func _ownedTurnSaid<Member>(_: Member.Type, _: _OwnedTurn) -> Int { _unboundedSaid }
-
-/// Counts added, no count past unbounded.
-@_documentation(visibility: internal)
-public func _saidSum(_ counts: Int...) -> Int { Swift.min(counts.reduce(0) { Swift.min($0 + $1, _unboundedSaid) }, _unboundedSaid) }
-
-/// The largest of counts.
-@_documentation(visibility: internal)
-public func _saidLargest(_ counts: Int...) -> Int { counts.max() ?? 0 }
-
-/// Counts multiplied, no count past unbounded.
-@_documentation(visibility: internal)
-public func _saidTimes(_ left: Int, _ right: Int) -> Int {
-    let (product, overflow) = left.multipliedReportingOverflow(by: right)
-    return overflow ? _unboundedSaid : Swift.min(product, _unboundedSaid)
-}
-
 /// A system member's machine that takes its turns on the author's struct (`SwiftEmitter.heldSource`): the own part's
 /// machine of a model with owned members takes its process's turns through it.
 @_documentation(visibility: internal)
-public protocol _HeldMachine: _HeldFields {
+public protocol _HeldMachine {
+    associatedtype HeldModel
     static func _heldMachine(_ model: HeldModel) -> Self
     /// A site can be bound to several members of a process family.
     static var _heldTurns: [Int] { get }

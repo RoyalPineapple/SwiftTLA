@@ -61,7 +61,7 @@ extension Gate {
             Self(invocation: AwaitedCall(replacing: invocation.call.with(\.arguments, arguments), of: invocation), serviceType: serviceType)
         }
 
-        private init(invocation: AwaitedCall, serviceType: TypeSyntax) {
+        init(invocation: AwaitedCall, serviceType: TypeSyntax) {
             self.invocation = invocation
             self.serviceType = serviceType
         }

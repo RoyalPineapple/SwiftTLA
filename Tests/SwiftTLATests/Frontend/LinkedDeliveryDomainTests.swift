@@ -2,11 +2,12 @@ import Foundation
 import SwiftTLACheckedModel
 import Testing
 import enum SwiftTLAGateCore.Gate
+@testable import CheckFixtures
 @testable import SwiftTLA
 
 struct LinkedDeliveryDomainTests {
     @Test func theQueuedArgumentIsRequiredToBelongToTheResolvedServiceDomain() throws {
-        let file = testSourceFile("LinkedDeliveryDomainFixtures.swift")
+        let file = testSourceFile("../CheckFixtures/LinkedDeliveryDomainFixtures.swift")
         let source = try String(contentsOf: file, encoding: .utf8)
         let checked = Gate.check(source: source, file: file.path)
         try #require(checked.diagnostics.isEmpty, "\(checked.diagnostics)")

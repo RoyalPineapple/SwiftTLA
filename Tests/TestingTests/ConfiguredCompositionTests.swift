@@ -74,11 +74,43 @@ struct ConfiguredCompositionTests {
     @Test("A process, its handler and its owned member read one setting", arguments: [1, 3])
     func ownStateAndHandler(factor: Int) throws {
         let settings = ConfiguredMeterProcess.Configuration(factor: factor)
+        var retained: Set<TLAValue> = []
         let size = try Self.explore(ConfiguredMeterProcess.Machine.initialMachines(configuration: settings)) { machine in
             let model = try machine._systemModel()
             #expect(model.factor == factor && model.eventComesFirst)
             #expect(machine.configuration == settings)
+
+            let snapshot = try _heldFormal(ConfiguredMeterProcess.self, model)
+            let fields = Dictionary(uniqueKeysWithValues: snapshot.entries.map { ($0.token.description, $0.value) })
+            #expect(fields["answer"] == .int(model.answer))
+            #expect(fields["hits"] == .int(model.hits))
+            #expect(fields["factor"] == nil && fields["lamp"] == nil && fields["service"] == nil)
+            guard case .record(let record) = model._linkedFormal else {
+                Issue.record("A holder projects to a record")
+                return
+            }
+            let exported = Dictionary(uniqueKeysWithValues: record.fields.map { ($0.name, $0.value) })
+            let position = try #require(fields["pc"])
+            #expect(exported["position"] == position)
+            #expect(exported["pc"] == nil)
+            #expect(exported["lamp"] == model.lamp._linkedFormal)
+            #expect(exported["service"] == nil && exported["factor"] == nil)
+            #expect(exported["answer"] == fields["answer"] && exported["hits"] == fields["hits"])
+            for (name, value) in fields where name.hasPrefix("process_") {
+                let key = String(name.dropFirst("process_".count))
+                guard case .tuple(let values) = value else { continue }
+                let expected = values.first ?? TLAValue.constant("None")
+                #expect(exported[key] == expected)
+                #expect(exported[name] == nil)
+                retained.insert(expected)
+            }
         }
+        let first = ConfiguredMeterProcess(factor: factor)
+        let other = ConfiguredMeterProcess(factor: factor + 1)
+        #expect(_ownedIdentity(first) != _ownedIdentity(other))
+        #expect(try _heldFormal(ConfiguredMeterProcess.self, first) == _heldFormal(ConfiguredMeterProcess.self, other))
+        #expect(retained.contains(.constant("None")))
+        #expect(retained.contains(.int(2 * factor)))
         // Send, serve, take the event, take the return, resume.
         #expect(size == (6, 5))
     }

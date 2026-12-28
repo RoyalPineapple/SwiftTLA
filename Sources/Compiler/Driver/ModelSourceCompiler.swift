@@ -166,10 +166,12 @@ package enum ModelSourceCompiler {
         }
         // This entry point returns one native program. The macro composes member
         // machines and the module gate resolves their declarations for export.
-        if let wired = try WiredSystemSyntax.read(model, checked: checked) {
+        // An own surface is already projected from the complete holder. Its checked
+        // process may retain required link types absent from its stored fields.
+        if !ownPart, let wired = try WiredSystemSyntax.read(model, checked: checked) {
             if let own = wired.own {
                 _ = try verifiedModel(own.view, linked: linked, armLocation: armLocation, invariantLocation: invariantLocation,
-                    ownPart: true, checked: checked.forOwnPart(own.view, memberSteps: own.memberSteps))
+                    ownPart: true, checked: own.storage)
             }
             throw SourceParseDiagnostic(message: "`CompiledModel` returns one native program. Check the composed system "
                 + "through its generated `\(model.name.text).Machine`. For TLA+ export, use the module gate through "

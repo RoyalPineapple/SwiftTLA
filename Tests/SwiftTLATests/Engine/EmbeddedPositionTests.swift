@@ -1,6 +1,7 @@
 import Foundation
 import UpstreamParity
 @_spi(Checking) @testable import SwiftTLA
+@testable import CheckFixtures
 @testable import SwiftTLAEngineModels
 import Testing
 
