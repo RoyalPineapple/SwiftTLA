@@ -1790,6 +1790,10 @@ package struct ValueNumbering {
         @_documentation(visibility: internal)
         public typealias _OwnedState = State
         @_documentation(visibility: internal)
+        public static func _ownedState(_ machine: Self) -> State {
+            machine.state
+        }
+        @_documentation(visibility: internal)
         public static func _ownedState(_ _model: SystemModel) -> State {
             State(visited: _model.visited, value: _model.value, frames: _model.frames, cursors: _model.cursors, admitted: _model.admitted, classes: _model.classes, counts: _model.counts, costs: _model.costs, order: _model.order, node: _model.node, number: _model.number, edge: _model.edge)
         }
@@ -2524,7 +2528,7 @@ package struct ValueNumbering {
         #else
         let _build = "release"
         #endif
-        return ("b28a626963b7e0c2f209026deb86014b0a4bd1a2960a2a782c207f8af610bb7b", _build, [])
+        return ("d05feb399f5a2c3c4e8af73ab866616377c5495eb5882d6191b149e3ca711e21", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

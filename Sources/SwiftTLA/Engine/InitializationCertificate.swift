@@ -1370,6 +1370,10 @@ package struct InitializationCertificate {
         @_documentation(visibility: internal)
         public typealias _OwnedState = State
         @_documentation(visibility: internal)
+        public static func _ownedState(_ machine: Self) -> State {
+            machine.state
+        }
+        @_documentation(visibility: internal)
         public static func _ownedState(_ _model: SystemModel) -> State {
             State(initializedBy: _model.initializedBy, admitted: _model.admitted, cursor: _model.cursor, reason: _model.reason, offendingEntry: _model.offendingEntry, offender: _model.offender)
         }
@@ -1957,7 +1961,7 @@ package struct InitializationCertificate {
         #else
         let _build = "release"
         #endif
-        return ("d6c2635fe9bb8ba2073a7c953ef1b7a48849279bd874ebfd8463c580a0570a8f", _build, [])
+        return ("5d231a1d253f80cd5fb753022c12aee20e4beccd8d78bf50412b05c52c2c73fb", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

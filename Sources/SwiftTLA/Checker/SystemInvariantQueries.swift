@@ -4,6 +4,7 @@
 public protocol _OwnedSystemProjection: SystemSpecification {
     associatedtype _OwnedState
     static func _ownedState(_ model: Model) -> _OwnedState
+    static func _ownedState(_ members: SystemModels) throws -> _OwnedState
 }
 
 /// Only a closed set of owned roles can reconstruct this owner from public state.
@@ -30,9 +31,18 @@ extension SystemMachine where Spec: _OwnedSystemProjection {
     @_documentation(visibility: internal)
     public static func _ownedState(_ model: Spec.Model) -> _OwnedState { Spec._ownedState(model) }
 
+    @_documentation(visibility: internal)
+    public static func _ownedState(_ machine: Self) throws -> Spec._OwnedState { try machine.ownedState }
+
     /// The parent's own fields and recursively owned state at this instant.
     public var ownedState: Spec._OwnedState {
-        get throws { try Spec._ownedState(_systemModel()) }
+        get throws {
+            if let root = snapshot.owned {
+                guard let model = root.value as? Spec.Model else { throw SystemMachineError.memberMismatch }
+                return Spec._ownedState(model)
+            }
+            return try Spec._ownedState(SystemModels(members: snapshot.members, configuration: snapshot.configuration))
+        }
     }
 }
 

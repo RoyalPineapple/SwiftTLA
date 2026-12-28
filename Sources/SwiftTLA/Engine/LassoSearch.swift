@@ -1790,6 +1790,9 @@ struct LassoSearch {
         public static func _ownedState(_ _model: Model) -> _OwnedState {
             _OwnedState(own: LassoSearch.State(phase: _model.phase, graph: _model.graph, fairness: _model.fairness, stateRanks: _model.stateRanks, actionRanks: _model.actionRanks, region: _model.region, groups: _model.groups, group: _model.group, roots: _model.roots, eligible: _model.eligible, layer: _model.layer, nearest: _model.nearest, required: _model.required, offsets: _model.offsets, targets: _model.targets, moves: _model.moves, takes: _model.takes, root: _model.root, starts: _model.starts, start: _model.start, triggers: _model.triggers, trigger: _model.trigger, first: _model.first, loop: _model.loop, loopMoves: _model.loopMoves, best: _model.best), cycles: FairCycleSearch.Machine._ownedState(_model._cycles), paths: PathSearch.Machine._ownedState(_model._paths))
         }
+        public static func _ownedState(_ parts: SwiftTLA.SystemModels) throws -> _OwnedState {
+            _OwnedState(own: try parts._ownMachine(as: LassoSearch.OwnMachine.self).state, cycles: try parts._project(1, as: FairCycleSearch.Machine.self, FairCycleSearch.Machine._ownedState), paths: try parts._project(2, as: PathSearch.Machine.self, PathSearch.Machine._ownedState))
+        }
 
         public typealias _Invariant = LassoSearch.MachineInvariant
         public static func _property(_ invariant: _Invariant) -> Property {
@@ -2516,7 +2519,7 @@ struct LassoSearch {
         #else
         let _build = "release"
         #endif
-        return ("c302f63448c456150ef775d181ac1e4d0e444e16dc50fad84e62984332ecbdc9", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
+        return ("76be23994b24deb64be221b8b75bbe591a62afc3de040a6844ee014e077f8436", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

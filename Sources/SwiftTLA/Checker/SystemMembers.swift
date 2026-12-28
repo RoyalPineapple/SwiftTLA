@@ -779,8 +779,15 @@ public struct SystemModels: Sendable {
 
     /// The author's struct of the box at `index`, whose machine is `Machine`.
     public func model<Machine: SystemMemberMachine>(_ index: Int, as _: Machine.Type) throws -> Machine.SystemModel {
+        try _project(index, as: Machine.self, load)
+    }
+
+    @_documentation(visibility: internal)
+    public func _project<Machine: SystemMemberMachine, Value>(
+        _ index: Int, as _: Machine.Type, _ read: (Machine) throws -> Value
+    ) throws -> Value {
         guard members.indices.contains(index) else { throw SystemMachineError.memberMismatch }
-        return try load(members[index].machine(as: Machine.self))
+        return try read(members[index].machine(as: Machine.self))
     }
 
     /// The configured owner loads its own state and its members together, without rerunning its initializer.
@@ -811,13 +818,28 @@ extension SystemModels {
     /// The author's structs of the copies at `index`, a dictionary member whose machine is `Machine`, by id.
     public func copies<Machine: SystemMemberMachine>(_ index: Int, as _: Machine.Type) throws
         -> [MemberID<Machine.SystemModel>: Machine.SystemModel] {
-        guard members.indices.contains(index) else { throw SystemMachineError.memberMismatch }
-        var models: [MemberID<Machine.SystemModel>: Machine.SystemModel] = [:]
-        for copy in try members[index].copies(as: Machine.self) {
-            var model = try load(copy.machine)
-            let id = MemberID<Machine.SystemModel>(number: copy.number)
+        try mapCopies(index, as: Machine.self) { id, machine in
+            var model = try load(machine)
             Machine._bindCaller(&model, id: id)
-            models[id] = model
+            return model
+        }
+    }
+
+    @_documentation(visibility: internal)
+    public func _projectCopies<Machine: SystemMemberMachine, Value>(
+        _ index: Int, as _: Machine.Type, _ read: (Machine) throws -> Value
+    ) throws -> [MemberID<Machine.SystemModel>: Value] {
+        try mapCopies(index, as: Machine.self) { _, machine in try read(machine) }
+    }
+
+    private func mapCopies<Machine: SystemMemberMachine, Value>(
+        _ index: Int, as _: Machine.Type, _ read: (MemberID<Machine.SystemModel>, Machine) throws -> Value
+    ) throws -> [MemberID<Machine.SystemModel>: Value] {
+        guard members.indices.contains(index) else { throw SystemMachineError.memberMismatch }
+        var models: [MemberID<Machine.SystemModel>: Value] = [:]
+        for copy in try members[index].copies(as: Machine.self) {
+            let id = MemberID<Machine.SystemModel>(number: copy.number)
+            models[id] = try read(id, copy.machine)
         }
         return models
     }

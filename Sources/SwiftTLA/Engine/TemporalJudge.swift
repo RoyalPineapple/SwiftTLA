@@ -2386,6 +2386,9 @@ struct TemporalJudge {
         public static func _ownedState(_ _model: Model) -> _OwnedState {
             _OwnedState(own: TemporalJudge.State(phase: _model.phase, asking: _model.asking, cycleRegion: _model.cycleRegion, input: _model.input, formula: _model.formula, safety: _model.safety, available: _model.available, stack: _model.stack, cursor: _model.cursor, skipping: _model.skipping, returning: _model.returning, current: _model.current, roots: _model.roots, reachable: _model.reachable, node: _model.node, negative: _model.negative, triggers: _model.triggers, inhabited: _model.inhabited, fair: _model.fair, rejected: _model.rejected, offsets: _model.offsets, targets: _model.targets, takes: _model.takes, source: _model.source, edge: _model.edge, start: _model.start, suffix: _model.suffix, best: _model.best, result: _model.result), paths: PathSearch.Machine._ownedState(_model._paths), loops: FairLoopSearch.Machine._ownedState(_model._loops), lassos: LassoSearch.Machine._ownedState(_model._lassos))
         }
+        public static func _ownedState(_ parts: SwiftTLA.SystemModels) throws -> _OwnedState {
+            _OwnedState(own: try parts._ownMachine(as: TemporalJudge.OwnMachine.self).state, paths: try parts._project(1, as: PathSearch.Machine.self, PathSearch.Machine._ownedState), loops: try parts._project(2, as: FairLoopSearch.Machine.self, FairLoopSearch.Machine._ownedState), lassos: try parts._project(3, as: LassoSearch.Machine.self, LassoSearch.Machine._ownedState))
+        }
 
         public typealias _Invariant = TemporalJudge.MachineInvariant
         public static func _property(_ invariant: _Invariant) -> Property {
@@ -3234,7 +3237,7 @@ struct TemporalJudge {
         #else
         let _build = "release"
         #endif
-        return ("057675684761cb519da36a4e111b716c4a2486a38144ff79ff5aab251254fb4f", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
+        return ("a05ee252363af13a330e45114eeffec13840784d92346e024c8408ad1dffeda6", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

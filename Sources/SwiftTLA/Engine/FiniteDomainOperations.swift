@@ -1169,6 +1169,10 @@ package struct FiniteDomainOperations {
         @_documentation(visibility: internal)
         public typealias _OwnedState = State
         @_documentation(visibility: internal)
+        public static func _ownedState(_ machine: Self) -> State {
+            machine.state
+        }
+        @_documentation(visibility: internal)
         public static func _ownedState(_ _model: SystemModel) -> State {
             State(phase: _model.phase, rank: _model.rank, points: _model.points, picked: _model.picked)
         }
@@ -1733,7 +1737,7 @@ package struct FiniteDomainOperations {
         #else
         let _build = "release"
         #endif
-        return ("1d466b7cba0ef1773cb28b0b5f5cb4c5929084bb215549a32cf4de7cc635813d", _build, [])
+        return ("566dcc084bab5327ac027a2fba611327d060ac7568e00b48d743f6d50c203c74", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -891,6 +891,10 @@ struct Scheduler {
         @_documentation(visibility: internal)
         public typealias _OwnedState = State
         @_documentation(visibility: internal)
+        public static func _ownedState(_ machine: Self) -> State {
+            machine.state
+        }
+        @_documentation(visibility: internal)
         public static func _ownedState(_ _model: SystemModel) -> State {
             State(order: _model.order, present: _model.present, ready: _model.ready, ran: _model.ran, overtaken: _model.overtaken)
         }
@@ -1469,7 +1473,7 @@ struct Scheduler {
         #else
         let _build = "release"
         #endif
-        return ("404ea8dbf3bcaff41ff64614e9942528ae83b08a429afbffaacaf31711d4e47a", _build, [])
+        return ("68226e83819f8485ec8dc5c559d421b20c7c584ea80daf6a3b86add826547912", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

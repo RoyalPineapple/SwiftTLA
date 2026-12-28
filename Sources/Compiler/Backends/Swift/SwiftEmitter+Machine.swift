@@ -191,6 +191,8 @@ extension SwiftEmitter {
             @_documentation(visibility: internal)
             public typealias _OwnedState = State
             @_documentation(visibility: internal)
+            public static func _ownedState(_ machine: Self) -> State { machine.state }
+            @_documentation(visibility: internal)
             public static func _ownedState(_ _model: SystemModel) -> State { State(\(fields)) }
             \(load)
             """

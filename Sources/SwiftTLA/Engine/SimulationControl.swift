@@ -2277,6 +2277,10 @@ struct SimulationControl {
         @_documentation(visibility: internal)
         public typealias _OwnedState = State
         @_documentation(visibility: internal)
+        public static func _ownedState(_ machine: Self) -> State {
+            machine.state
+        }
+        @_documentation(visibility: internal)
         public static func _ownedState(_ _model: SystemModel) -> State {
             State(phase: _model.phase, outcome: _model.outcome, result: _model.result, eligible: _model.eligible, tracesDone: _model.tracesDone, depth: _model.depth, inspection: _model.inspection, rawSuccessorSeen: _model.rawSuccessorSeen, observedRawSinceLastStep: _model.observedRawSinceLastStep)
         }
@@ -3328,7 +3332,7 @@ struct SimulationControl {
         #else
         let _build = "release"
         #endif
-        return ("537d6340fb376c5ddae0997c65cfb84848c709438ea691086d06ed0034dac608", _build, [])
+        return ("8904dc772ff2a5e9de90785fe71e00e06d3641440f86991ebf09066f31926b02", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

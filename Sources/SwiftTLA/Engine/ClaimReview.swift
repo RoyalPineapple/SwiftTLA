@@ -1134,6 +1134,9 @@ struct ClaimReview {
         public static func _ownedState(_ _model: Model) -> _OwnedState {
             _OwnedState(own: ClaimReview.State(stopOnViolation: _model.stopOnViolation, stopOnReachability: _model.stopOnReachability), inspection: ClaimInspection.Machine._ownedState(_model._inspection))
         }
+        public static func _ownedState(_ parts: SwiftTLA.SystemModels) throws -> _OwnedState {
+            _OwnedState(own: try parts._ownMachine(as: ClaimReview.OwnMachine.self).state, inspection: try parts._project(1, as: ClaimInspection.Machine.self, ClaimInspection.Machine._ownedState))
+        }
 
         public typealias _Invariant = ClaimReview.MachineInvariant
         public static func _property(_ invariant: _Invariant) -> Property {
@@ -2030,7 +2033,7 @@ struct ClaimReview {
         #else
         let _build = "release"
         #endif
-        return ("7ee2707c1e302b0b064232f359704c6bce54c718547e43a10fd6b0e9f1b70a85", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self])
+        return ("5ace7a5290cb221d779a7a5a6989286c5aac3e5aaebb08a8df696443afde9a48", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

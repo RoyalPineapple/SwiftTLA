@@ -868,6 +868,10 @@ struct Replay {
         @_documentation(visibility: internal)
         public typealias _OwnedState = State
         @_documentation(visibility: internal)
+        public static func _ownedState(_ machine: Self) -> State {
+            machine.state
+        }
+        @_documentation(visibility: internal)
         public static func _ownedState(_ _model: SystemModel) -> State {
             State(trace: _model.trace, step: _model.step, replaying: _model.replaying)
         }
@@ -1331,7 +1335,7 @@ struct Replay {
         #else
         let _build = "release"
         #endif
-        return ("3ed78667a6445760ae506f5bb48bdb7fa74b377884e8cbb32f25480582cdf4e9", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("6adb45c2807abcb49e1dc22943c15601de44016f06d36950f2daf757eb0aa114", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

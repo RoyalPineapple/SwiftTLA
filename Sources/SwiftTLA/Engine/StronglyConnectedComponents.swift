@@ -1481,6 +1481,10 @@ package struct StronglyConnectedComponents {
         @_documentation(visibility: internal)
         public typealias _OwnedState = State
         @_documentation(visibility: internal)
+        public static func _ownedState(_ machine: Self) -> State {
+            machine.state
+        }
+        @_documentation(visibility: internal)
         public static func _ownedState(_ _model: SystemModel) -> State {
             State(index: _model.index, lowlink: _model.lowlink, component: _model.component, parent: _model.parent, cursor: _model.cursor, stack: _model.stack, top: _model.top, discovered: _model.discovered, components: _model.components, root: _model.root, current: _model.current, candidate: _model.candidate)
         }
@@ -2078,7 +2082,7 @@ package struct StronglyConnectedComponents {
         #else
         let _build = "release"
         #endif
-        return ("19eb147edcae2a7a7bfc4adb2ee06a81b790aa88efd51ef289864cf1bcbb4575", _build, [])
+        return ("5432c564e5f2bd2eb4b76fcaa2076ab3d5833afa4db8b9048a77406271e8d0f4", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

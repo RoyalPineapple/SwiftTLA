@@ -845,6 +845,10 @@ package struct LinkedPartition {
         @_documentation(visibility: internal)
         public typealias _OwnedState = State
         @_documentation(visibility: internal)
+        public static func _ownedState(_ machine: Self) -> State {
+            machine.state
+        }
+        @_documentation(visibility: internal)
         public static func _ownedState(_ _model: SystemModel) -> State {
             State(blocks: _model.blocks, next: _model.next, representatives: _model.representatives, pc: _model.pc)
         }
@@ -1334,7 +1338,7 @@ package struct LinkedPartition {
         #else
         let _build = "release"
         #endif
-        return ("f364dd7aedeaed2e272c89e088365b87f34eda9456c5cfe9cbb5d84b65236064", _build, [])
+        return ("23a3ea52aafdff0f0a0a41013e03925626424c4d3f71d81f7e85ec5f792ef34b", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

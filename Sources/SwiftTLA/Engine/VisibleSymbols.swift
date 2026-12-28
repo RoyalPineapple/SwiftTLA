@@ -1526,6 +1526,10 @@ package struct VisibleSymbols {
         @_documentation(visibility: internal)
         public typealias _OwnedState = State
         @_documentation(visibility: internal)
+        public static func _ownedState(_ machine: Self) -> State {
+            machine.state
+        }
+        @_documentation(visibility: internal)
         public static func _ownedState(_ _model: SystemModel) -> State {
             State(start: _model.start, members: _model.members, pairAtoms: _model.pairAtoms, pairSymbols: _model.pairSymbols, module: _model.module, local: _model.local, edge: _model.edge, member: _model.member, fromEdge: _model.fromEdge, value: _model.value, high: _model.high, low: _model.low, clash: _model.clash)
         }
@@ -2117,7 +2121,7 @@ package struct VisibleSymbols {
         #else
         let _build = "release"
         #endif
-        return ("9c4c0668226b67ffe6808c006ef7573faedb31701bcb57dca15e6b3778e5c66b", _build, [])
+        return ("a23466623377c1c7871a4157d2392a5f1ae38fb8d2eb7ff7bd95920543c1e2ed", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

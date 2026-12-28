@@ -1307,6 +1307,10 @@ package struct ReplayControl {
         @_documentation(visibility: internal)
         public typealias _OwnedState = State
         @_documentation(visibility: internal)
+        public static func _ownedState(_ machine: Self) -> State {
+            machine.state
+        }
+        @_documentation(visibility: internal)
         public static func _ownedState(_ _model: SystemModel) -> State {
             State(phase: _model.phase, verdict: _model.verdict, step: _model.step, dispatched: _model.dispatched, matched: _model.matched, shapesAccepted: _model.shapesAccepted, branchesAccepted: _model.branchesAccepted, configurationsAccepted: _model.configurationsAccepted, observedAction: _model.observedAction, observedBranchEvidence: _model.observedBranchEvidence, observedBranchMatch: _model.observedBranchMatch, observedDispatch: _model.observedDispatch, observedConfiguration: _model.observedConfiguration, observedSnapshot: _model.observedSnapshot)
         }
@@ -2048,7 +2052,7 @@ package struct ReplayControl {
         #else
         let _build = "release"
         #endif
-        return ("e7eaae18f5e8ec14948bdd90d67c494aedcc95ff4d2cc51d520eaf43f2c92627", _build, [])
+        return ("a48ed96fe8bea4d1bdb41279cdf4d385a713590e7960c72a7941d38d5fc4eb47", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

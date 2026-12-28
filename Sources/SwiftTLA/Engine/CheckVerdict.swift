@@ -1355,6 +1355,10 @@ package struct CheckVerdict {
         @_documentation(visibility: internal)
         public typealias _OwnedState = State
         @_documentation(visibility: internal)
+        public static func _ownedState(_ machine: Self) -> State {
+            machine.state
+        }
+        @_documentation(visibility: internal)
         public static func _ownedState(_ _model: SystemModel) -> State {
             State(recorded: _model.recorded, selectedRequirements: _model.selectedRequirements, lastObservation: _model.lastObservation, lastExplicit: _model.lastExplicit, lastWasGoal: _model.lastWasGoal, lastExpectation: _model.lastExpectation, lastClaim: _model.lastClaim, firstViolation: _model.firstViolation, firstUndetermined: _model.firstUndetermined, mismatches: _model.mismatches, unknown: _model.unknown, summary: _model.summary, report: _model.report)
         }
@@ -2036,7 +2040,7 @@ package struct CheckVerdict {
         #else
         let _build = "release"
         #endif
-        return ("4fa9797f9228ffe16cd9e62570edbb33ea0d68ad1878a35aabc29be0043eb462", _build, [])
+        return ("225afb3e4b5687e00f11e670a9bdb7673af8ad61ab1cbaef2196e3aa308459cd", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

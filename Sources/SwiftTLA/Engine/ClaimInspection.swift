@@ -1023,6 +1023,10 @@ struct ClaimInspection {
         @_documentation(visibility: internal)
         public typealias _OwnedState = State
         @_documentation(visibility: internal)
+        public static func _ownedState(_ machine: Self) -> State {
+            machine.state
+        }
+        @_documentation(visibility: internal)
         public static func _ownedState(_ _model: SystemModel) -> State {
             State(phase: _model.phase, probe: _model.probe, reached: _model.reached, failed: _model.failed, probeRan: _model.probeRan)
         }
@@ -1569,7 +1573,7 @@ struct ClaimInspection {
         #else
         let _build = "release"
         #endif
-        return ("add08a03fe4bfb1e2e758d9d2187f5bfcb954149d76649a4a61d394269027c1d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("b91a942f64b3266f8e9afa3d542f2e496750b1cd674a211e087905a68be305ff", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

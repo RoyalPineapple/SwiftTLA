@@ -3053,6 +3053,9 @@ struct Checker {
         public static func _ownedState(_ _model: Model) -> _OwnedState {
             _OwnedState(own: Checker.State(claim: _model.claim, acceptsFinite: _model.acceptsFinite, checksMoves: _model.checksMoves, boundaryVisit: _model.boundaryVisit, boundarySource: _model.boundarySource, visits: _model.visits, projected: _model.projected, graph: _model.graph, tracing: _model.tracing, leadTrace: _model.leadTrace, temporalStatus: _model.temporalStatus, temporalTrace: _model.temporalTrace), explore: Explore.Machine._ownedState(_model._explore), paths: PathSearch.Machine._ownedState(_model._paths), replay: Replay.Machine._ownedState(_model._replay))
         }
+        public static func _ownedState(_ parts: SwiftTLA.SystemModels) throws -> _OwnedState {
+            _OwnedState(own: try parts._ownMachine(as: Checker.OwnMachine.self).state, explore: try parts._project(1, as: Explore.Machine.self, Explore.Machine._ownedState), paths: try parts._project(2, as: PathSearch.Machine.self, PathSearch.Machine._ownedState), replay: try parts._project(3, as: Replay.Machine.self, Replay.Machine._ownedState))
+        }
 
         public typealias _Invariant = Checker.MachineInvariant
         public static func _property(_ invariant: _Invariant) -> Property {
@@ -5410,7 +5413,7 @@ struct Checker {
         #else
         let _build = "release"
         #endif
-        return ("dae415d036a9d0f2fa83879d5b92c844d21e3841964d567153e0b1159a4b7f4e", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self])
+        return ("a78828d7d3a4bec1ae11603dbdba6332ec19b4e86d8ec3c248c024268a7c6910", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -1104,6 +1104,10 @@ package struct LiveExecution {
         @_documentation(visibility: internal)
         public typealias _OwnedState = State
         @_documentation(visibility: internal)
+        public static func _ownedState(_ machine: Self) -> State {
+            machine.state
+        }
+        @_documentation(visibility: internal)
         public static func _ownedState(_ _model: SystemModel) -> State {
             State(phase: _model.phase, committed: _model.committed, failed: _model.failed, everStopped: _model.everStopped)
         }
@@ -1617,7 +1621,7 @@ package struct LiveExecution {
         #else
         let _build = "release"
         #endif
-        return ("b8f8783205dc7890cae0257f3856435b148f06edd967f930386440be694c5bfd", _build, [])
+        return ("301ef90d13ec521b15e24f47f71d89a41d3097b1a66454187de3d560ed30f676", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -706,6 +706,10 @@ package struct OrderedSelection {
         @_documentation(visibility: internal)
         public typealias _OwnedState = State
         @_documentation(visibility: internal)
+        public static func _ownedState(_ machine: Self) -> State {
+            machine.state
+        }
+        @_documentation(visibility: internal)
         public static func _ownedState(_ _model: SystemModel) -> State {
             State(position: _model.position, selected: _model.selected, finished: _model.finished)
         }
@@ -1080,7 +1084,7 @@ package struct OrderedSelection {
         #else
         let _build = "release"
         #endif
-        return ("d3b8dacb6375cebfdd5de4223bec3d661576410bb5c791b05efa0f6199e971f0", _build, [])
+        return ("acc285a95a187e75d7fedd54a3279cde517f7fce1916dbba8c357e0dbb26c287", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -1852,6 +1852,10 @@ struct PathSearch {
         @_documentation(visibility: internal)
         public typealias _OwnedState = State
         @_documentation(visibility: internal)
+        public static func _ownedState(_ machine: Self) -> State {
+            machine.state
+        }
+        @_documentation(visibility: internal)
         public static func _ownedState(_ _model: SystemModel) -> State {
             State(phase: _model.phase, graph: _model.graph, from: _model.from, collecting: _model.collecting, to: _model.to, within: _model.within, keeping: _model.keeping, parent: _model.parent, via: _model.via, queue: _model.queue, ends: _model.ends, started: _model.started, head: _model.head, current: _model.current, edge: _model.edge, found: _model.found, walker: _model.walker, path: _model.path)
         }
@@ -2682,7 +2686,7 @@ struct PathSearch {
         #else
         let _build = "release"
         #endif
-        return ("d78bf2ee004a8de51436ceb072006185a636d27503008df177956bb11994718a", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("15751e0c78dccb47fc072786ef69684a9e508e37c17aa6638acbfb8995737081", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

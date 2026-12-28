@@ -1031,6 +1031,10 @@ package struct InsideRun {
         @_documentation(visibility: internal)
         public typealias _OwnedState = State
         @_documentation(visibility: internal)
+        public static func _ownedState(_ machine: Self) -> State {
+            machine.state
+        }
+        @_documentation(visibility: internal)
         public static func _ownedState(_ _model: SystemModel) -> State {
             State(decision: _model.decision, steps: _model.steps, origin: _model.origin, root: _model.root, current: _model.current, cursor: _model.cursor, parent: _model.parent, finished: _model.finished, length: _model.length)
         }
@@ -1491,7 +1495,7 @@ package struct InsideRun {
         #else
         let _build = "release"
         #endif
-        return ("34df4edf0a3d979cb91ee4d445e5f8731b81b007a13bb059f0c68842a2dea900", _build, [])
+        return ("476c7210a716ffa62064124a0b08cbccfb426173872ab0131a7f6fe190fc3ae9", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

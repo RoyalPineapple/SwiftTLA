@@ -2222,6 +2222,10 @@ struct SystemScheduling {
         @_documentation(visibility: internal)
         public typealias _OwnedState = State
         @_documentation(visibility: internal)
+        public static func _ownedState(_ machine: Self) -> State {
+            machine.state
+        }
+        @_documentation(visibility: internal)
         public static func _ownedState(_ _model: SystemModel) -> State {
             State(length: _model.length, sent: _model.sent, removed: _model.removed, queueIDs: _model.queueIDs, lastRemoved: _model.lastRemoved, accepting: _model.accepting, replies: _model.replies, ready: _model.ready, order: _model.order, ran: _model.ran, outcome: _model.outcome, ranAccepted: _model.ranAccepted, ranSent: _model.ranSent, ranAdmitted: _model.ranAdmitted, progress: _model.progress, overtaken: _model.overtaken)
         }
@@ -3321,7 +3325,7 @@ struct SystemScheduling {
         #else
         let _build = "release"
         #endif
-        return ("279851b8ce5e40cfa5d7debbd6d2b51c5a00ff2399f76b927cb0929f4ba40dce", _build, [])
+        return ("6cee8aed297f731a9d2f24e4931f374e810fa8c8cf0a128afac66718ee50385b", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

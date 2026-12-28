@@ -819,6 +819,10 @@ package struct ExactExplorationVerdict {
         @_documentation(visibility: internal)
         public typealias _OwnedState = State
         @_documentation(visibility: internal)
+        public static func _ownedState(_ machine: Self) -> State {
+            machine.state
+        }
+        @_documentation(visibility: internal)
         public static func _ownedState(_ _model: SystemModel) -> State {
             State(limit: _model.limit, applies: _model.applies, finished: _model.finished)
         }
@@ -1295,7 +1299,7 @@ package struct ExactExplorationVerdict {
         #else
         let _build = "release"
         #endif
-        return ("2d3625ef738b5810e134e0aa24f30b2362e1296aeeeb5581acff3d5bbc24cab7", _build, [])
+        return ("c702a9ff03c34df84f103ede13e610d9b0ba82c46d1cd27d8efe30707effc671", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

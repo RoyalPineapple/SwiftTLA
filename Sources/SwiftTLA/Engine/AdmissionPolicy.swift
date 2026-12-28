@@ -1238,6 +1238,10 @@ package struct AdmissionPolicy {
         @_documentation(visibility: internal)
         public typealias _OwnedState = State
         @_documentation(visibility: internal)
+        public static func _ownedState(_ machine: Self) -> State {
+            machine.state
+        }
+        @_documentation(visibility: internal)
         public static func _ownedState(_ _model: SystemModel) -> State {
             State(viewFirst: _model.viewFirst, checkInitial: _model.checkInitial, beforeIdentity: _model.beforeIdentity, afterIdentity: _model.afterIdentity, claims: _model.claims, finding: _model.finding, sampled: _model.sampled, fingerprint: _model.fingerprint, finished: _model.finished)
         }
@@ -1843,7 +1847,7 @@ package struct AdmissionPolicy {
         #else
         let _build = "release"
         #endif
-        return ("b6e1c697948a85a47f4ea754f326a0dddaccc2eefcf2130b44cfc317d3e4d8af", _build, [])
+        return ("eca9f3dd9cd1ad96d77687fa9b9980beffbe9f7abf1a8b869cbb8187aa586ca6", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

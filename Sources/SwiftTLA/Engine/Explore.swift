@@ -2432,6 +2432,9 @@ struct Explore {
         public static func _ownedState(_ _model: Model) -> _OwnedState {
             _OwnedState(own: Explore.State(phase: _model.phase, limited: _model.limited, roots: _model.roots, occurrences: _model.occurrences, redirects: _model.redirects, reached: _model.reached, firstHits: _model.firstHits, unfrozenMove: _model.unfrozenMove, moved: _model.moved, sources: _model.sources, firstBreaks: _model.firstBreaks, stop: _model.stop, stopLeads: _model.stopLeads, shorterStop: _model.shorterStop, window: _model.window, full: _model.full, overBudget: _model.overBudget), exploration: ExplorationControl.Machine._ownedState(_model._exploration), arrival: ArrivalReview.Machine._ownedState(_model._arrival))
         }
+        public static func _ownedState(_ parts: SwiftTLA.SystemModels) throws -> _OwnedState {
+            _OwnedState(own: try parts._ownMachine(as: Explore.OwnMachine.self).state, exploration: try parts._project(1, as: ExplorationControl.Machine.self, ExplorationControl.Machine._ownedState), arrival: try parts._project(2, as: ArrivalReview.Machine.self, ArrivalReview.Machine._ownedState))
+        }
 
         public typealias _Invariant = Explore.MachineInvariant
         public static func _property(_ invariant: _Invariant) -> Property {
@@ -4179,7 +4182,7 @@ struct Explore {
         #else
         let _build = "release"
         #endif
-        return ("915e86dce367d4b6cb324181a2c0b2413777f7f219feca99fa4f8ccc9d951ec5", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
+        return ("25d7005262e8ba6790655da3e71996d05fc5896ac6a7e54ecc0c1e913c8c745f", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -1469,6 +1469,10 @@ struct BipartiteMatching {
         @_documentation(visibility: internal)
         public typealias _OwnedState = State
         @_documentation(visibility: internal)
+        public static func _ownedState(_ machine: Self) -> State {
+            machine.state
+        }
+        @_documentation(visibility: internal)
         public static func _ownedState(_ _model: SystemModel) -> State {
             State(partner: _model.partner, owner: _model.owner, seen: _model.seen, from: _model.from, via: _model.via, cursor: _model.cursor, root: _model.root, current: _model.current, candidate: _model.candidate, walker: _model.walker, gift: _model.gift, failed: _model.failed)
         }
@@ -2069,7 +2073,7 @@ struct BipartiteMatching {
         #else
         let _build = "release"
         #endif
-        return ("75d210699352ea7bc70f6e3fa7dd8e3fb656f1b779d80576d7bcea3a1b38342f", _build, [])
+        return ("19636a2f04a0e21f5ff5f58c05734cbf2f5a34e3f24a419b9589e18fc791b5da", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

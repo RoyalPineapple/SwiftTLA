@@ -1176,6 +1176,10 @@ package struct CandidateIndex {
         @_documentation(visibility: internal)
         public typealias _OwnedState = State
         @_documentation(visibility: internal)
+        public static func _ownedState(_ machine: Self) -> State {
+            machine.state
+        }
+        @_documentation(visibility: internal)
         public static func _ownedState(_ _model: SystemModel) -> State {
             State(phase: _model.phase, consumed: _model.consumed, kept: _model.kept, slots: _model.slots, position: _model.position, rebuilding: _model.rebuilding)
         }
@@ -1746,7 +1750,7 @@ package struct CandidateIndex {
         #else
         let _build = "release"
         #endif
-        return ("734212b59bf4ac195766253701096ffca55abc72c0791f159c1523563ac4b47b", _build, [])
+        return ("608e0d9ea50c2a0c92825396750c2e90dd1ec92bcaba5f1bc43d4eade94120b0", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

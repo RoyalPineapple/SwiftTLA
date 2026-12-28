@@ -941,6 +941,10 @@ package struct OutcomeDispatch {
         @_documentation(visibility: internal)
         public typealias _OwnedState = State
         @_documentation(visibility: internal)
+        public static func _ownedState(_ machine: Self) -> State {
+            machine.state
+        }
+        @_documentation(visibility: internal)
         public static func _ownedState(_ _model: SystemModel) -> State {
             State(observations: _model.observations, successes: _model.successes, outcome: _model.outcome, phase: _model.phase)
         }
@@ -1452,7 +1456,7 @@ package struct OutcomeDispatch {
         #else
         let _build = "release"
         #endif
-        return ("b0ad45c2b4683a653fc2a57653c491cef7313101f4d1d8b7f41065bb16d214fb", _build, [])
+        return ("ee6151f38ceaef25de4e75cb2ca96e34835e29733b82951709467ebcf3ae994d", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

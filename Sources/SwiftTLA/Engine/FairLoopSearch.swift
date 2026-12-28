@@ -1308,6 +1308,9 @@ struct FairLoopSearch {
         public static func _ownedState(_ _model: Model) -> _OwnedState {
             _OwnedState(own: FairLoopSearch.State(searching: _model.searching, graph: _model.graph, fairness: _model.fairness, meeting: _model.meeting, waiting: _model.waiting, retry: _model.retry, fair: _model.fair, rejected: _model.rejected), splitter: TarjanSplitter.Machine._ownedState(_model._splitter), judge: GroupJudge.Machine._ownedState(_model._judge))
         }
+        public static func _ownedState(_ parts: SwiftTLA.SystemModels) throws -> _OwnedState {
+            _OwnedState(own: try parts._ownMachine(as: FairLoopSearch.OwnMachine.self).state, splitter: try parts._project(1, as: TarjanSplitter.Machine.self, TarjanSplitter.Machine._ownedState), judge: try parts._project(2, as: GroupJudge.Machine.self, GroupJudge.Machine._ownedState))
+        }
 
         public typealias _Invariant = FairLoopSearch.MachineInvariant
         public static func _property(_ invariant: _Invariant) -> Property {
@@ -1978,7 +1981,7 @@ struct FairLoopSearch {
         #else
         let _build = "release"
         #endif
-        return ("bc6bf8c41c337f7894b4fc69ee6d4dd21d3d25ebc6d28ede2940add8110b0570", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("3642ddf117af2255b417de2a63f2abd98928ca797358c12f27ff7f63b73b74c3", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

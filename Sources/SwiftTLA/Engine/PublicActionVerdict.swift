@@ -833,6 +833,10 @@ package struct PublicActionVerdict {
         @_documentation(visibility: internal)
         public typealias _OwnedState = State
         @_documentation(visibility: internal)
+        public static func _ownedState(_ machine: Self) -> State {
+            machine.state
+        }
+        @_documentation(visibility: internal)
         public static func _ownedState(_ _model: SystemModel) -> State {
             State(expectedKind: _model.expectedKind, observedKind: _model.observedKind, payloadMatches: _model.payloadMatches, snapshotUnchanged: _model.snapshotUnchanged, evaluated: _model.evaluated, verdict: _model.verdict)
         }
@@ -1324,7 +1328,7 @@ package struct PublicActionVerdict {
         #else
         let _build = "release"
         #endif
-        return ("c0c184260ee8531e2bfc0f5a082c42cd77c6a3df1d8d871540040f5ccdbcca37", _build, [])
+        return ("415df31ada220ffdceeccd8dba6e28f8545ab2b8a0cb8b89f4c0005c604c42ab", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

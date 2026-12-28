@@ -708,6 +708,10 @@ struct GroupJudge {
         @_documentation(visibility: internal)
         public typealias _OwnedState = State
         @_documentation(visibility: internal)
+        public static func _ownedState(_ machine: Self) -> State {
+            machine.state
+        }
+        @_documentation(visibility: internal)
         public static func _ownedState(_ _model: SystemModel) -> State {
             State(graph: _model.graph, fairness: _model.fairness)
         }
@@ -1149,7 +1153,7 @@ struct GroupJudge {
         #else
         let _build = "release"
         #endif
-        return ("4a30b4ef917c7d065bcd1cdf1ec55207fd3265a954c2fc6846c0e236415e00dd", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("fea5825180b5fd48146398457247838b0a7209a173c1387e99ec1a3828e2b462", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

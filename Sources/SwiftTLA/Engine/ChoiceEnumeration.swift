@@ -953,6 +953,10 @@ package struct ChoiceEnumeration {
         @_documentation(visibility: internal)
         public typealias _OwnedState = State
         @_documentation(visibility: internal)
+        public static func _ownedState(_ machine: Self) -> State {
+            machine.state
+        }
+        @_documentation(visibility: internal)
         public static func _ownedState(_ _model: SystemModel) -> State {
             State(script: _model.script, taken: _model.taken, sizes: _model.sizes, orderCount: _model.orderCount, orderNodes: _model.orderNodes, node: _model.node, ended: _model.ended, phase: _model.phase)
         }
@@ -1423,7 +1427,7 @@ package struct ChoiceEnumeration {
         #else
         let _build = "release"
         #endif
-        return ("f797aa87e7630f49f8b32d6240adb375905994d3f1cee3803f4491a0e88c8f71", _build, [])
+        return ("56b232d7dad5a1724b4ab4456a3143e854e223fffa4dc506a2454e94410be557", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

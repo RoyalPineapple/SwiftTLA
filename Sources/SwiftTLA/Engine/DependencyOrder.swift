@@ -1428,6 +1428,10 @@ package struct DependencyOrder {
         @_documentation(visibility: internal)
         public typealias _OwnedState = State
         @_documentation(visibility: internal)
+        public static func _ownedState(_ machine: Self) -> State {
+            machine.state
+        }
+        @_documentation(visibility: internal)
         public static func _ownedState(_ _model: SystemModel) -> State {
             State(rank: _model.rank, onPath: _model.onPath, order: _model.order, lowest: _model.lowest, candidate: _model.candidate, edge: _model.edge, path: _model.path, cursor: _model.cursor, cycle: _model.cycle)
         }
@@ -2033,7 +2037,7 @@ package struct DependencyOrder {
         #else
         let _build = "release"
         #endif
-        return ("7a4e7ed425ca7921a5a074720bd61270692817ae1074167fa573a14b8579916e", _build, [])
+        return ("ca87ba9e5c4f55a744554d2438d1c522ec9841d400a6dcd939ff2beb4c208156", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

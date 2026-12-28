@@ -1425,6 +1425,10 @@ package struct PostOrderClosure {
         @_documentation(visibility: internal)
         public typealias _OwnedState = State
         @_documentation(visibility: internal)
+        public static func _ownedState(_ machine: Self) -> State {
+            machine.state
+        }
+        @_documentation(visibility: internal)
         public static func _ownedState(_ _model: SystemModel) -> State {
             State(discovered: _model.discovered, onStack: _model.onStack, cursor: _model.cursor, foundBy: _model.foundBy, stack: _model.stack, depth: _model.depth, preorder: _model.preorder, order: _model.order, edges: _model.edges, rootsRead: _model.rootsRead, candidate: _model.candidate, copied: _model.copied, cycle: _model.cycle)
         }
@@ -1998,7 +2002,7 @@ package struct PostOrderClosure {
         #else
         let _build = "release"
         #endif
-        return ("5c1f7c84aec0c4a77717809d1dfc2c8a3b6b65d5d40247c4cf435134cf4d770d", _build, [])
+        return ("b2183310f646f91bc0e76bbd5279414185f3913938c8ed74e11fc278256d0564", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

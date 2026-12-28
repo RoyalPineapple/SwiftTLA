@@ -1352,6 +1352,10 @@ struct TarjanSplitter {
         @_documentation(visibility: internal)
         public typealias _OwnedState = State
         @_documentation(visibility: internal)
+        public static func _ownedState(_ machine: Self) -> State {
+            machine.state
+        }
+        @_documentation(visibility: internal)
         public static func _ownedState(_ _model: SystemModel) -> State {
             State(graph: _model.graph, asked: _model.asked, nodes: _model.nodes, index: _model.index, lowlink: _model.lowlink, next: _model.next, slot: _model.slot, reached: _model.reached, base: _model.base, order: _model.order, tried: _model.tried, stack: _model.stack, height: _model.height, path: _model.path, groups: _model.groups)
         }
@@ -1995,7 +1999,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("0a26646b6bc98833f8479934be2b67d13af681fd17f865afe24dafbe2596736a", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("b38ae4251424c9d98db10726bf44b469f5b2a806679a70a1a3213ebc1129a64a", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

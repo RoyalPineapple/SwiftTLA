@@ -1098,6 +1098,10 @@ package struct NumericFold {
         @_documentation(visibility: internal)
         public typealias _OwnedState = State
         @_documentation(visibility: internal)
+        public static func _ownedState(_ machine: Self) -> State {
+            machine.state
+        }
+        @_documentation(visibility: internal)
         public static func _ownedState(_ _model: SystemModel) -> State {
             State(negative: _model.negative, nonnegative: _model.nonnegative, total: _model.total, accumulated: _model.accumulated, overflow: _model.overflow)
         }
@@ -1598,7 +1602,7 @@ package struct NumericFold {
         #else
         let _build = "release"
         #endif
-        return ("5493a70d986e391e1c5877b3219732915b1e0b7d479ddda3dda8d52db5c03bf6", _build, [])
+        return ("ef166887fe3265544367b11f3aa1b8027de8cde667a277eaa7c7b1e81c882458", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

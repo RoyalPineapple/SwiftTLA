@@ -1626,6 +1626,10 @@ struct ExplorationControl {
         @_documentation(visibility: internal)
         public typealias _OwnedState = State
         @_documentation(visibility: internal)
+        public static func _ownedState(_ machine: Self) -> State {
+            machine.state
+        }
+        @_documentation(visibility: internal)
         public static func _ownedState(_ _model: SystemModel) -> State {
             State(phase: _model.phase, outcome: _model.outcome, discovered: _model.discovered, head: _model.head, layerStart: _model.layerStart, layerEnd: _model.layerEnd, level: _model.level, visiting: _model.visiting, violationHeld: _model.violationHeld)
         }
@@ -2462,7 +2466,7 @@ struct ExplorationControl {
         #else
         let _build = "release"
         #endif
-        return ("ec3d84474324b64677302af99a7af00a7676e3a9320c86f39fa8108a14ccc2c6", _build, [])
+        return ("9a7725916671a5bf3a408901016b7b24f4c4e1c30332debd67989d38a11cb38c", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

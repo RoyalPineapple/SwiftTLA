@@ -733,6 +733,10 @@ package struct GlobalFreezePolicy {
         @_documentation(visibility: internal)
         public typealias _OwnedState = State
         @_documentation(visibility: internal)
+        public static func _ownedState(_ machine: Self) -> State {
+            machine.state
+        }
+        @_documentation(visibility: internal)
         public static func _ownedState(_ _model: SystemModel) -> State {
             State(admitted: _model.admitted, result: _model.result, finished: _model.finished)
         }
@@ -1155,7 +1159,7 @@ package struct GlobalFreezePolicy {
         #else
         let _build = "release"
         #endif
-        return ("7b9d179e1ce601cbb3fec672758fc249bd9142cbe427b046caeab4a515dd2921", _build, [])
+        return ("861143ebd45197614f462bb7749b1415b08d5f528b38f64dbae09bd4e224155e", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

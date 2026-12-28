@@ -594,7 +594,9 @@ extension SwiftBackend {
         let callers = system.requirements.map { "_model._\($0.handle)._bindCaller(_id)" }
         let supplied = Set(system.requirements.map(\.handle))
         let forwardedCallers = system.members.compactMap { member -> String? in
-            guard member.bindings.contains(where: { supplied.contains($0.target) }) else { return nil }
+            // Only a scalar owned child acts for its enclosing caller. A copy binds its own ID.
+            guard !member.isLinked, !member.isCopies,
+                  member.bindings.contains(where: { supplied.contains($0.target) }) else { return nil }
             return "\(member.typeName).Machine._bindCaller(&_model.\(name(storage(member.handle))), id: _id)"
         }
         let requirements = system.requirements.map { String(reflecting: $0.handle) }

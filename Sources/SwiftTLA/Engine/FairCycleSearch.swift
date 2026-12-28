@@ -2065,6 +2065,10 @@ struct FairCycleSearch {
         @_documentation(visibility: internal)
         public typealias _OwnedState = State
         @_documentation(visibility: internal)
+        public static func _ownedState(_ machine: Self) -> State {
+            machine.state
+        }
+        @_documentation(visibility: internal)
         public static func _ownedState(_ _model: SystemModel) -> State {
             State(searching: _model.searching, graph: _model.graph, ranks: _model.ranks, fairness: _model.fairness, required: _model.required, root: _model.root, node: _model.node, visited: _model.visited, status: _model.status, level: _model.level, parent: _model.parent, parentEdge: _model.parentEdge, numbered: _model.numbered, head: _model.head, current: _model.current, edge: _model.edge, bestParent: _model.bestParent, bestEdge: _model.bestEdge, found: _model.found, walker: _model.walker, cycle: _model.cycle, cycleEdges: _model.cycleEdges)
         }
@@ -2959,7 +2963,7 @@ struct FairCycleSearch {
         #else
         let _build = "release"
         #endif
-        return ("9057531295a4614990fd9eb73e855a000d822a24957d6933d1a40dd74d47a8bb", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("4815ff3ac0a866479839dd99dd31571cec4fb0ae3891d028634c47a2afebb174", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
