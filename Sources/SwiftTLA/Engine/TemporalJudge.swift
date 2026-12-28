@@ -1065,7 +1065,7 @@ struct TemporalJudge {
                 "evaluated": .init(file: "TemporalJudge.swift", line: 227, column: 5, endLine: 253, endColumn: 6, fileID: "SwiftTLA/TemporalJudge.swift"),
                 "judge": .init(file: "TemporalJudge.swift", line: 65, column: 5, endLine: 75, endColumn: 6, fileID: "SwiftTLA/TemporalJudge.swift")]
         }
-        private static func _initialStates(_selectedInitial: State? = nil, _checking: SwiftTLA.TLAValue.BooleanLiteralType = false) throws -> [Snapshot] {
+        private static func _initialStates(_selectedInitial: State?, _checking: SwiftTLA.TLAValue.BooleanLiteralType) throws -> [Snapshot] {
             var result: [Snapshot] = []
             let _choices = SwiftTLA._InitialChoices(checking: _checking)
             repeat {
@@ -1096,13 +1096,13 @@ struct TemporalJudge {
         public static func makeMachine(using generator:
             inout some SwiftTLA._NativeRandomNumberGenerator) throws -> Self {
             let execution = try SwiftTLA._randomNativeOutcome(
-                Self._initialStates(_selectedInitial: nil as State?) as [Snapshot],
+                Self._initialStates(_selectedInitial: nil as State?, _checking: false) as [Snapshot],
             missing: .noInitialState, using: &generator)
             return Self(execution: execution)
         }
         public static func makeMachine(_ initial: State) throws -> Self {
             let execution = try SwiftTLA._singleNativeOutcome(
-                Self._initialStates(_selectedInitial: initial as State?) as [Snapshot],
+                Self._initialStates(_selectedInitial: initial as State?, _checking: false) as [Snapshot],
                 missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
             return Self(execution: execution)
         }
@@ -3235,7 +3235,7 @@ struct TemporalJudge {
         #else
         let _build = "release"
         #endif
-        return ("83d968e1f48d22163bc9c3132be612f92f3cacce72a09342a1dfa013f29ad46e", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
+        return ("9a63857d53bcc4814d1d77aad5b13d9271b4a38fd93126b530fbb84a73b9a59d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

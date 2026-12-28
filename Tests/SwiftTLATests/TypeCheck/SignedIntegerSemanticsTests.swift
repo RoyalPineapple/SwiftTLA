@@ -67,8 +67,6 @@ import Testing
                     private(set) var minimum: Int = \(value)
                 }
                 """, declarationNamed: "MinimumIntegerLiteral")
-                let authoredField = try #require(model.program.layout.testVariableID(named: "minimum"))
-                let slot = try #require(nativeVariableSlots(model.program.layout)[authoredField])
                 func initialStates(in node: Syntax) -> FunctionDeclSyntax? {
                     if let function = node.as(FunctionDeclSyntax.self), function.name.text == "_initialStates" {
                         return function
@@ -80,8 +78,11 @@ import Testing
                 }
                 let declaration = try #require(try model.nativeMembers().compactMap { initialStates(in: Syntax($0)) }.first)
                 try #require(!declaration.hasError)
-                let binding = "let \(slot): \(nativeIntType) = \(value)"
-                try #require(declaration.description.components(separatedBy: binding).count == 2)
+                // Swift evaluates the signed default once in the authored initializer.
+                let start = declaration.description.replacingOccurrences(of: "`", with: "")
+                #expect(start.components(separatedBy: "MinimumIntegerLiteral()").count == 2)
+                #expect(start.contains("minimum: _model.minimum"))
+                #expect(!start.contains(String(value)))
             }
         }
     }

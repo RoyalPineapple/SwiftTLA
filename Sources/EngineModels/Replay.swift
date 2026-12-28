@@ -14,9 +14,7 @@ struct Replay {
     }
 
     private(set) var trace = Trace(path: [], loop: [], edges: [])
-    /// The path followed by the loop, which already includes its return to the last state of the path.
-    private(set) var path: [Int] = []
-    /// Moves confirmed so far; the next question is about `path[step]` to `path[step + 1]`.
+    /// Number of confirmed moves across the prefix and loop.
     private(set) var step: Int = 0
     private(set) var replaying = false
 
@@ -24,7 +22,6 @@ struct Replay {
     /// Never refuses, for the same reason as `PathSearch.find`. A new trace starts over.
     @Action mutating func replay(trace: Trace) {
         self.trace = trace
-        path = trace.path + trace.loop
         step = 0
         replaying = true
         next()
@@ -36,7 +33,7 @@ struct Replay {
     }
 
     @Action mutating func stepped(@In([false, true]) taken: Bool) throws {
-        try #when(replaying && step + 1 < path.count)
+        try #when(replaying && step + 1 < trace.path.count + trace.loop.count)
         if taken {
             step += 1
             next()
@@ -47,14 +44,15 @@ struct Replay {
     }
 
     private mutating func next() {
-        if trace.path.isEmpty || trace.edges.count + 1 != path.count
-            || (!trace.loop.isEmpty && trace.path[trace.path.count - 1] != path[path.count - 1]) {
+        if trace.path.isEmpty || trace.edges.count + 1 != trace.path.count + trace.loop.count
+            || (!trace.loop.isEmpty && trace.path[trace.path.count - 1] != trace.loop[trace.loop.count - 1]) {
             replaying = false
             outputs.diverged(at: step + 1)
         } else {
             if step < trace.edges.count && trace.edges[step] == 0 {
                 let pending = (step..<trace.edges.count).filter { index in
-                    trace.edges[index] != 0 || path[index] != path[index + 1]
+                    trace.edges[index] != 0 || EngineGraphs.state(at: index, in: trace)
+                        != EngineGraphs.state(at: index + 1, in: trace)
                         || !EngineGraphs.implicitStep(at: index, pathCount: trace.path.count, loopCount: trace.loop.count)
                 }
                 step = pending.isEmpty ? trace.edges.count : pending[0]
@@ -66,7 +64,8 @@ struct Replay {
                 replaying = false
                 outputs.diverged(at: step + 1)
             } else {
-                outputs.confirm(from: StateID(number: path[step]), to: StateID(number: path[step + 1]),
+                outputs.confirm(from: StateID(number: EngineGraphs.state(at: step, in: trace)),
+                                to: StateID(number: EngineGraphs.state(at: step + 1, in: trace)),
                                 edge: trace.edges[step])
             }
         }
@@ -74,7 +73,8 @@ struct Replay {
 
     /// The edge number distinguishes an explicit self-loop from a stutter.
     @Invariant var asksOnlyMoves: Bool {
-        !replaying || (path == trace.path + trace.loop && path.count == trace.edges.count + 1
+        !replaying || (!trace.path.isEmpty && trace.path.count + trace.loop.count == trace.edges.count + 1
+            && (trace.loop.isEmpty || trace.loop[trace.loop.count - 1] == trace.path[trace.path.count - 1])
             && step >= 0 && step < trace.edges.count && trace.edges[step] > 0)
     }
 }

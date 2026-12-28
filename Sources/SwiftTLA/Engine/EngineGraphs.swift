@@ -352,6 +352,16 @@ package struct NumberedGraph: Hashable, Sendable {
 /// The operators the graph models share. Nodes and edge positions count from one. The bodies are ordinary Swift, so
 /// they index the arrays from zero.
 package enum EngineGraphs {
+    /// Goals absent from the stored prefix have not been reached.
+    package static func met(_ reached: GoalSet, goals: Int) -> GoalSet {
+        GoalSet(members: (0..<goals).map { goal in goal < reached.members.count && reached.members[goal] })
+    }
+
+    /// Index a confirmed prefix or its loop without materializing their concatenation.
+    package static func state(at index: Int, in trace: Trace) -> Int {
+        index < trace.path.count ? trace.path[index] : trace.loop[index - trace.path.count]
+    }
+
     /// Edge identities are physical, one-based slots. A target that occurs
     /// elsewhere in the graph does not validate this slot.
     package static func connects(_ edge: Int, from source: Int, to destination: Int, in graph: StateGraph) -> Bool {
@@ -391,7 +401,17 @@ package enum EngineGraphs {
         graph.targets[edge - 1]
     }
 
-    private static let _tlaSource: Swift.String = "enum EngineGraphs {\n    package static func connects(_ edge: Int, from source: Int, to destination: Int, in graph: StateGraph) -> Bool {\n        source > 0 && source <= graph.count && destination > 0 && destination <= graph.count && graph.offsets[source - 1] < edge && edge <= graph.offsets[source] && graph.targets[edge - 1] == destination\n    }\n    package static func implicitStep(at index: Int, pathCount: Int, loopCount: Int) -> Bool {\n        loopCount > 0 && (index + 1 < pathCount || (index + 1 == pathCount && loopCount == 1))\n    }\n    package static func isGraph(_ graph: NumberedGraph) -> Bool {\n        graph.count >= 0 && graph.offsets.count == graph.count + 1 && graph.offsets[0] == 0 && graph.offsets[graph.count] == graph.targets.count && (0 ..< graph.count).allSatisfy { node in\n            graph.offsets[node] <= graph.offsets[node + 1]\n        } && (0 ..< graph.targets.count).allSatisfy { edge in\n            graph.targets[edge] >= 1 && graph.targets[edge] <= graph.count\n        }\n    }\n    package static func firstEdge(of node: Int, in graph: NumberedGraph) -> Int {\n        graph.offsets[node - 1] + 1\n    }\n    package static func lastEdge(of node: Int, in graph: NumberedGraph) -> Int {\n        graph.offsets[node]\n    }\n    package static func target(of edge: Int, in graph: NumberedGraph) -> Int {\n        graph.targets[edge - 1]\n    }\n}"
+    private static let _tlaSource: Swift.String = "enum EngineGraphs {\n    package static func met(_ reached: GoalSet, goals: Int) -> GoalSet {\n        GoalSet(members: (0 ..< goals).map { goal in\n                goal < reached.members.count && reached.members[goal]\n            })\n    }\n    package static func state(at index: Int, in trace: Trace) -> Int {\n        index < trace.path.count ? trace.path[index] : trace.loop[index - trace.path.count]\n    }\n    package static func connects(_ edge: Int, from source: Int, to destination: Int, in graph: StateGraph) -> Bool {\n        source > 0 && source <= graph.count && destination > 0 && destination <= graph.count && graph.offsets[source - 1] < edge && edge <= graph.offsets[source] && graph.targets[edge - 1] == destination\n    }\n    package static func implicitStep(at index: Int, pathCount: Int, loopCount: Int) -> Bool {\n        loopCount > 0 && (index + 1 < pathCount || (index + 1 == pathCount && loopCount == 1))\n    }\n    package static func isGraph(_ graph: NumberedGraph) -> Bool {\n        graph.count >= 0 && graph.offsets.count == graph.count + 1 && graph.offsets[0] == 0 && graph.offsets[graph.count] == graph.targets.count && (0 ..< graph.count).allSatisfy { node in\n            graph.offsets[node] <= graph.offsets[node + 1]\n        } && (0 ..< graph.targets.count).allSatisfy { edge in\n            graph.targets[edge] >= 1 && graph.targets[edge] <= graph.count\n        }\n    }\n    package static func firstEdge(of node: Int, in graph: NumberedGraph) -> Int {\n        graph.offsets[node - 1] + 1\n    }\n    package static func lastEdge(of node: Int, in graph: NumberedGraph) -> Int {\n        graph.offsets[node]\n    }\n    package static func target(of edge: Int, in graph: NumberedGraph) -> Int {\n        graph.targets[edge - 1]\n    }\n}"
+
+    @_disfavoredOverload
+    package static func met(_ reached: some SwiftTLA.TypedExpression<GoalSet>, goals: some SwiftTLA.TypedExpression<Int>) -> SwiftTLA.Expr<GoalSet> {
+        SwiftTLA.Expr<GoalSet>(SwiftTLA.StateExpr.operatorApplication(.reference("EngineGraphs!met", arity: 2), [.value(reached.stateExpr), .value(goals.stateExpr)]))
+    }
+
+    @_disfavoredOverload
+    package static func state(at index: some SwiftTLA.TypedExpression<Int>, in trace: some SwiftTLA.TypedExpression<Trace>) -> SwiftTLA.Expr<Int> {
+        SwiftTLA.Expr<Int>(SwiftTLA.StateExpr.operatorApplication(.reference("EngineGraphs!state", arity: 2), [.value(index.stateExpr), .value(trace.stateExpr)]))
+    }
 
     @_disfavoredOverload
     package static func connects(_ edge: some SwiftTLA.TypedExpression<Int>, from source: some SwiftTLA.TypedExpression<Int>, to destination: some SwiftTLA.TypedExpression<Int>, in graph: some SwiftTLA.TypedExpression<StateGraph>) -> SwiftTLA.Expr<Bool> {

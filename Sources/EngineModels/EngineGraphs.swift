@@ -140,6 +140,16 @@ package struct NumberedGraph: Hashable, Sendable {
 /// they index the arrays from zero.
 @TLALibrary
 package enum EngineGraphs {
+    /// Goals absent from the stored prefix have not been reached.
+    package static func met(_ reached: GoalSet, goals: Int) -> GoalSet {
+        GoalSet(members: (0..<goals).map { goal in goal < reached.members.count && reached.members[goal] })
+    }
+
+    /// Index a confirmed prefix or its loop without materializing their concatenation.
+    package static func state(at index: Int, in trace: Trace) -> Int {
+        index < trace.path.count ? trace.path[index] : trace.loop[index - trace.path.count]
+    }
+
     /// Edge identities are physical, one-based slots. A target that occurs
     /// elsewhere in the graph does not validate this slot.
     package static func connects(_ edge: Int, from source: Int, to destination: Int, in graph: StateGraph) -> Bool {

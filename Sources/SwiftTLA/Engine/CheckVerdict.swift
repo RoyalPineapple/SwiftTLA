@@ -829,7 +829,7 @@ package struct CheckVerdict {
                 "finish": .init(file: "CheckVerdict.swift", line: 137, column: 5, endLine: 143, endColumn: 6, fileID: "SwiftTLA/CheckVerdict.swift"),
                 "record": .init(file: "CheckVerdict.swift", line: 121, column: 5, endLine: 135, endColumn: 6, fileID: "SwiftTLA/CheckVerdict.swift")]
         }
-        private static func _initialStates(_selectedInitial: State? = nil, _checking: SwiftTLA.TLAValue.BooleanLiteralType = false, configuration: Configuration) throws -> [Snapshot] {
+        private static func _initialStates(_selectedInitial: State?, _checking: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration) throws -> [Snapshot] {
             var result: [Snapshot] = []
             let _choices = SwiftTLA._InitialChoices(checking: _checking)
             repeat {
@@ -857,13 +857,13 @@ package struct CheckVerdict {
         public static func makeMachine(configuration: Configuration, using generator:
             inout some SwiftTLA._NativeRandomNumberGenerator) throws -> Self {
             let execution = try SwiftTLA._randomNativeOutcome(
-                Self._initialStates(_selectedInitial: nil as State?, configuration: configuration) as [Snapshot],
+                Self._initialStates(_selectedInitial: nil as State?, _checking: false, configuration: configuration) as [Snapshot],
             missing: .noInitialState, using: &generator)
             return Self(execution: execution, configuration: configuration)
         }
         public static func makeMachine(_ initial: State, configuration: Configuration) throws -> Self {
             let execution = try SwiftTLA._singleNativeOutcome(
-                Self._initialStates(_selectedInitial: initial as State?, configuration: configuration) as [Snapshot],
+                Self._initialStates(_selectedInitial: initial as State?, _checking: false, configuration: configuration) as [Snapshot],
                 missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
             return Self(execution: execution, configuration: configuration)
         }
@@ -2040,7 +2040,7 @@ package struct CheckVerdict {
         #else
         let _build = "release"
         #endif
-        return ("3ed29f6fe78e7ee6805c327a1ad85786345ee2235552b7dc0d123d35acdb4406", _build, [])
+        return ("a6f51d14375b4d179039171429b392898bc12f061b164215f9f06d31017d253c", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

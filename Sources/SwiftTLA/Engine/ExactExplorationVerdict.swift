@@ -445,7 +445,7 @@ package struct ExactExplorationVerdict {
             ["Terminating": .init(file: "ExactExplorationVerdict.swift", line: 90, column: 5, endLine: 90, endColumn: 71, fileID: "SwiftTLA/ExactExplorationVerdict.swift"),
                 "assess": .init(file: "ExactExplorationVerdict.swift", line: 78, column: 5, endLine: 87, endColumn: 6, fileID: "SwiftTLA/ExactExplorationVerdict.swift")]
         }
-        private static func _initialStates(_selectedInitial: State? = nil, _checking: SwiftTLA.TLAValue.BooleanLiteralType = false, configuration: Configuration) throws -> [Snapshot] {
+        private static func _initialStates(_selectedInitial: State?, _checking: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration) throws -> [Snapshot] {
             var result: [Snapshot] = []
             let _choices = SwiftTLA._InitialChoices(checking: _checking)
             repeat {
@@ -473,13 +473,13 @@ package struct ExactExplorationVerdict {
         public static func makeMachine(configuration: Configuration, using generator:
             inout some SwiftTLA._NativeRandomNumberGenerator) throws -> Self {
             let execution = try SwiftTLA._randomNativeOutcome(
-                Self._initialStates(_selectedInitial: nil as State?, configuration: configuration) as [Snapshot],
+                Self._initialStates(_selectedInitial: nil as State?, _checking: false, configuration: configuration) as [Snapshot],
             missing: .noInitialState, using: &generator)
             return Self(execution: execution, configuration: configuration)
         }
         public static func makeMachine(_ initial: State, configuration: Configuration) throws -> Self {
             let execution = try SwiftTLA._singleNativeOutcome(
-                Self._initialStates(_selectedInitial: initial as State?, configuration: configuration) as [Snapshot],
+                Self._initialStates(_selectedInitial: initial as State?, _checking: false, configuration: configuration) as [Snapshot],
                 missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
             return Self(execution: execution, configuration: configuration)
         }
@@ -1299,7 +1299,7 @@ package struct ExactExplorationVerdict {
         #else
         let _build = "release"
         #endif
-        return ("93453b7afb22d6187194a2a94ef93141d99cbf0563d8129beebb3ecbe8879de6", _build, [])
+        return ("577633d6247b5ac8f2062246b119dcd073f38b1bd00f081c6589b7e64d235a0b", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -76,15 +76,12 @@ struct StoredReplayCorruptionTests {
             shorterStops: original.shorterStops, stopOnViolation: original.stopOnViolation,
             stopOnReachability: original.stopOnReachability, retainGraph: original.retainGraph,
             temporalClaims: original.temporalClaims, explore: original.explore, paths: original.paths,
-            replay: mutated, pendingClaim: original.pendingClaim, acceptsFinite: original.acceptsFinite,
+            replay: mutated, claim: original.claim, acceptsFinite: original.acceptsFinite,
             checksMoves: original.checksMoves, boundaryVisit: original.boundaryVisit,
             boundarySource: original.boundarySource, visits: original.visits,
-            pendingBoundary: original.pendingBoundary, projected: original.projected,
-            temporalBroken: original.temporalBroken,
-            graph: original.graph,
-            tracing: original.tracing, leadTrace: original.leadTrace, temporalTrace: original.temporalTrace,
-            temporalBrokeAny: original.temporalBrokeAny, temporalOpen: original.temporalOpen,
-            temporalVacuous: original.temporalVacuous)
+            projected: original.projected, graph: original.graph,
+            tracing: original.tracing, leadTrace: original.leadTrace,
+            temporalStatus: original.temporalStatus, temporalTrace: original.temporalTrace)
     }
 
     /// Drive the real owner to the claim, so its completion status follows the explored rows.
@@ -139,7 +136,7 @@ struct StoredReplayCorruptionTests {
         var owner = try waiting(for: graph)
         let wrong = Trace(path: [2], loop: [2], edges: [loop])
         #expect(throws: Refusal.self) { try owner.judged(status: .violated, trace: wrong) }
-        #expect(owner.pendingClaim == 1 && !owner.replay.replaying && owner._said.isEmpty)
+        #expect(owner.claim == 1 && !owner.replay.replaying && owner._said.isEmpty)
         let right = Trace(path: [1, 2], loop: [2], edges: [1, loop])
         try owner.judged(status: .violated, trace: right)
         #expect(owner._said == [.confirm(from: .init(number: 1), to: .init(number: 2), edge: 1)])
@@ -152,7 +149,7 @@ struct StoredReplayCorruptionTests {
         try owner.judged(status: .violated, trace: trace)
         let expected = Checker.Output.confirm(from: .init(number: 1), to: .init(number: graph.count), edge: item.slot)
         try #require(owner._said == [expected])
-        try #require(owner.replay.replaying && owner.replay.step == 0)
+        try #require(owner.claim == -1 && owner.replay.replaying && owner.replay.step == 0)
         return owner
     }
 
@@ -178,11 +175,19 @@ struct StoredReplayCorruptionTests {
         let item = try #require(cases.first)
         let owner = try pending(item)
         var state = Replay.Machine._heldMachine(owner.replay).state
-        try #require(state.path == [1, 2, 2])
-        state.path[1] = 1
+        let trace = state.trace
+        try #require(trace == Trace(path: [1, 2], loop: [2], edges: [1, 0]))
+        // Change just the last prefix state. The requested head no longer names slot 1,
+        // and the loop does not close on the end of the prefix.
+        state.trace = Trace(path: [1, 1], loop: trace.loop, edges: trace.edges)
         let disconnected = Replay(_swiftTLALoading: state)
         #expect(!disconnected.asksOnlyMoves)
-        state.path = [1, 2, 2]
+        #expect(!replacingReplay(in: owner, with: disconnected).confirmationMatchesGraph)
+        state.trace = Trace(path: [1, 1], loop: [1], edges: trace.edges)
+        let forged = Replay(_swiftTLALoading: state)
+        #expect(forged.asksOnlyMoves)
+        #expect(!replacingReplay(in: owner, with: forged).confirmationMatchesGraph)
+        state.trace = trace
         state.step = 1
         let stutter = Replay(_swiftTLALoading: state)
         #expect(!stutter.asksOnlyMoves)

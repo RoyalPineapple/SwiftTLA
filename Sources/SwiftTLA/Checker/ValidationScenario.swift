@@ -311,8 +311,8 @@ extension ModelValidationScenario {
         recording: (retainGraph: Bool, projectIdentity: Bool),
         observe: (MachineValidationObservation<Machine>) throws -> Void
     ) throws -> (summary: MachineValidationSummary<Property>, graph: CheckedGraph<Machine>?) {
-        guard !usesView else { throw ExplorationError.viewRequiresStreamingValidation }
-        return try CheckerRun.validate(initialMachines: initialMachines, maximumStates: maximumStates,
+        // The default traversal uses concrete snapshots. A bound VIEW supplies its own identity in CheckRequest.
+        try CheckerRun.validate(initialMachines: initialMachines, maximumStates: maximumStates,
             checking: checking, stopOnViolation: stopOnViolation, stopOnReachability: stopOnReachability,
             fairness: fairness, fairnessFailure: fairnessFailure, retaining: recording.retainGraph, observe: observe)
     }

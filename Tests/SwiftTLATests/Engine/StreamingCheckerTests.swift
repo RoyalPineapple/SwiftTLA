@@ -163,20 +163,20 @@ struct StreamingCheckerTests {
         let questions = try checker.send(.sealed(graph: StateGraph(count: 1, offsets: [0, 0], targets: [], initial: [1]), projected: []))
         #expect(questions.last == .temporalClaim(number: ClaimID(number: 1)))
         let asking = try checker._liveState
-        #expect(asking.temporalOrder && asking.pendingClaim == 1)
+        #expect(asking.temporalOrder && asking.claim == 1 && asking.temporalStatus == .satisfied)
         let trace = Trace(path: [1], loop: [1], edges: [0])
         let first = try checker.send(.judged(status: .violated, trace: trace))
         #expect(first == [.temporalVerdict(claim: ClaimID(number: 1), status: .violated, trace: trace),
                           .temporalClaim(number: ClaimID(number: 2))])
         let next = try checker._liveState
-        #expect(next.temporalOrder && next.pendingClaim == 2 && next.temporalBroken == 0)
+        #expect(next.temporalOrder && next.claim == 2 && next.temporalStatus == .violated)
         let empty = Trace(path: [], loop: [], edges: [])
         let last = try checker.send(.judged(status: .satisfied, trace: empty))
         #expect(last.first == .temporalVerdict(claim: ClaimID(number: 2), status: .satisfied, trace: empty))
         guard case .verdict(.broken(let witness), _) = last.last else { Issue.record("Lost the first violation"); return }
         #expect(witness == trace)
         let done = try checker._liveState
-        #expect(done.temporalOrder && done.pendingClaim == 0 && done.temporalBroken == 0)
+        #expect(done.temporalOrder && done.claim == 0 && done.temporalStatus == .violated)
     }
 
     @Test("Only a full graph check asks for findings and replay")

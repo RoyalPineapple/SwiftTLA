@@ -432,7 +432,6 @@ public enum ExplorationError: Error, Equatable, Sendable {
     case refinementUnavailable(NativeRefinementUnavailableReason)
     case undeclaredReachabilityProperty(String)
     case unsupportedValidationProperty(String)
-    case viewRequiresStreamingValidation
     case unsupportedActionSampling
 }
 

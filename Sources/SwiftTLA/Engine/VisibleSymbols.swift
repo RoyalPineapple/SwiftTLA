@@ -785,7 +785,7 @@ package struct VisibleSymbols {
                 "nextSymbol": .init(file: "VisibleSymbols.swift", line: 194, column: 5, endLine: 217, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
                 "qualify": .init(file: "VisibleSymbols.swift", line: 221, column: 5, endLine: 233, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift")]
         }
-        private static func _initialStates(_selectedInitial: State? = nil, _checking: SwiftTLA.TLAValue.BooleanLiteralType = false, configuration: Configuration) throws -> [Snapshot] {
+        private static func _initialStates(_selectedInitial: State?, _checking: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration) throws -> [Snapshot] {
             var result: [Snapshot] = []
             let _choices = SwiftTLA._InitialChoices(checking: _checking)
             repeat {
@@ -818,13 +818,13 @@ package struct VisibleSymbols {
         public static func makeMachine(configuration: Configuration, using generator:
             inout some SwiftTLA._NativeRandomNumberGenerator) throws -> Self {
             let execution = try SwiftTLA._randomNativeOutcome(
-                Self._initialStates(_selectedInitial: nil as State?, configuration: configuration) as [Snapshot],
+                Self._initialStates(_selectedInitial: nil as State?, _checking: false, configuration: configuration) as [Snapshot],
             missing: .noInitialState, using: &generator)
             return Self(execution: execution, configuration: configuration)
         }
         public static func makeMachine(_ initial: State, configuration: Configuration) throws -> Self {
             let execution = try SwiftTLA._singleNativeOutcome(
-                Self._initialStates(_selectedInitial: initial as State?, configuration: configuration) as [Snapshot],
+                Self._initialStates(_selectedInitial: initial as State?, _checking: false, configuration: configuration) as [Snapshot],
                 missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
             return Self(execution: execution, configuration: configuration)
         }
@@ -2121,7 +2121,7 @@ package struct VisibleSymbols {
         #else
         let _build = "release"
         #endif
-        return ("13b5c6bea0d4d1f2845f9a376bf834add30f50dec07c4344a1e4fe50837242d7", _build, [])
+        return ("91568ee1c8ec0aec5adfca62bf195863d54f585dfa405516e48ce65edc790335", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

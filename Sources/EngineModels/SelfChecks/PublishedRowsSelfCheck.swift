@@ -100,7 +100,7 @@ struct PublishedRowsSelfCheck {
     @Invariant var expectedProtocol: Bool {
         !fault && requests == (turn < 16 ? 0 : 1)
             && (turn < 18 || (confirmation == forge && rejected == (!forge || (turn == 19 && !lie))
-            && verdict == (turn == 19 && lie) && checker.temporalBrokeAny == verdict
+            && verdict == (turn == 19 && lie) && checker.temporalStatus == (verdict ? .violated : .satisfied)
             && checker.replay.replaying == (turn == 18 && forge)))
     }
 
@@ -111,6 +111,6 @@ struct PublishedRowsSelfCheck {
     }
 
     @Invariant var noPublishedLie: Bool {
-        !checker.temporalBrokeAny || (checker.temporalTrace == request && committed == [1])
+        checker.temporalStatus != .violated || (checker.temporalTrace == request && committed == [1])
     }
 }

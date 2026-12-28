@@ -639,7 +639,7 @@ package struct InitializationCertificate {
                 "cover": .init(file: "InitializationCertificate.swift", line: 157, column: 5, endLine: 164, endColumn: 6, fileID: "SwiftTLA/InitializationCertificate.swift"),
                 "nextToAdmit": .init(file: "InitializationCertificate.swift", line: 132, column: 5, endLine: 134, endColumn: 6, fileID: "SwiftTLA/InitializationCertificate.swift")]
         }
-        private static func _initialStates(_selectedInitial: State? = nil, _checking: SwiftTLA.TLAValue.BooleanLiteralType = false, configuration: Configuration) throws -> [Snapshot] {
+        private static func _initialStates(_selectedInitial: State?, _checking: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration) throws -> [Snapshot] {
             var result: [Snapshot] = []
             let _choices = SwiftTLA._InitialChoices(checking: _checking)
             repeat {
@@ -672,13 +672,13 @@ package struct InitializationCertificate {
         public static func makeMachine(configuration: Configuration, using generator:
             inout some SwiftTLA._NativeRandomNumberGenerator) throws -> Self {
             let execution = try SwiftTLA._randomNativeOutcome(
-                Self._initialStates(_selectedInitial: nil as State?, configuration: configuration) as [Snapshot],
+                Self._initialStates(_selectedInitial: nil as State?, _checking: false, configuration: configuration) as [Snapshot],
             missing: .noInitialState, using: &generator)
             return Self(execution: execution, configuration: configuration)
         }
         public static func makeMachine(_ initial: State, configuration: Configuration) throws -> Self {
             let execution = try SwiftTLA._singleNativeOutcome(
-                Self._initialStates(_selectedInitial: initial as State?, configuration: configuration) as [Snapshot],
+                Self._initialStates(_selectedInitial: initial as State?, _checking: false, configuration: configuration) as [Snapshot],
                 missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
             return Self(execution: execution, configuration: configuration)
         }
@@ -1961,7 +1961,7 @@ package struct InitializationCertificate {
         #else
         let _build = "release"
         #endif
-        return ("3a6bb942a8f461d853ec972891c2785472432917a70f6726b27318158f493b83", _build, [])
+        return ("3fb30c269386d431a5204f7fe109e277a9951e5389e82bf8ee7306c5aa9395b1", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

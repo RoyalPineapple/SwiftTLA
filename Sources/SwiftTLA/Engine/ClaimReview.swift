@@ -145,29 +145,14 @@ struct ClaimReview {
     }
 
     private var _inspection: ClaimInspection
-    private(set) var resolution: ClaimResolution = ClaimResolution() {
-        @storageRestrictions(initializes: _resolution) init(initialValue) {
-            _resolution = initialValue
-        }
-        get {
-            _resolution
-        }
-        set {
-            _resolution = newValue
-        }
-        _modify {
-            yield &_resolution
-            _swiftTLATakeOutputs_resolution()
-        }
-    }
-
-    private var _resolution: ClaimResolution
+    private(set) var stopOnViolation = false
+    private(set) var stopOnReachability = false
 
     mutating func begin(@In([false, true]) excluded: Bool, @In([false, true]) redirected: Bool,
                                 @In([false, true]) violations: Bool, @In([false, true]) goals: Bool) throws {
-        try SwiftTLA._when(inspection.phase == .idle, "inspection.phase == .idle does not hold")
-        try resolution.start(violations: violations, goals: goals)
         try inspection.begin(excluded: excluded, redirected: redirected)
+        stopOnViolation = violations
+        stopOnReachability = goals
     }
 
     mutating func observedGoal(@In([false, true]) found: Bool) throws {
@@ -187,34 +172,39 @@ struct ClaimReview {
         case .invariants: outputs.invariants()
         case .temporal: outputs.temporal()
         case .complete(let reached, let failed):
-            if resolution.pending { resolution.resolve(reached: reached, failed: failed) }
-        }
-    }
-    private mutating func resolved(_ output: ClaimResolution.Output) {
-        switch output {
-        case .violation: outputs.violation()
-        case .goal: outputs.goal()
-        case .keepGoing: outputs.keepGoing()
+            if AdmissionRules.violation(failed: failed, stopping: stopOnViolation) {
+                outputs.violation()
+            } else if AdmissionRules.goal(reached: reached, stopping: stopOnReachability) {
+                outputs.goal()
+            } else {
+                outputs.keepGoing()
+            }
         }
     }
 
-    var exactlyOneReview: Bool { resolution.pending == (inspection.phase != .idle) }
+    /// The start request clears the previous candidate's replies before asking the caller.
+    var beginsWithoutAnswers: Bool {
+        inspection.phase != .reachability || (!inspection.reached && !inspection.failed && !inspection.probeRan)
+    }
 
     struct State {
+        var stopOnViolation = false
+        var stopOnReachability = false
 
-        public init() {
+        public init(stopOnViolation: SwiftTLA.TLAValue.BooleanLiteralType = false, stopOnReachability: SwiftTLA.TLAValue.BooleanLiteralType = false) {
+            self.stopOnViolation = stopOnViolation
+            self.stopOnReachability = stopOnReachability
         }
 
         public typealias Effects = OutputRequests
 
         public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
-            [:]
+            [\State.stopOnViolation: .init(swiftName: "stopOnViolation", formalName: "stopOnViolation"), \State.stopOnReachability: .init(swiftName: "stopOnReachability", formalName: "stopOnReachability")]
         }
 
         public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
-            [:]
+            [\State.stopOnViolation: "stopOnViolation", \State.stopOnReachability: "stopOnReachability"]
         }
-
     }
 
     enum Action: Hashable, Sendable {
@@ -266,12 +256,11 @@ struct ClaimReview {
 
     private static func _swiftTLAMembersMakeNoServiceCalls() {
         _ = ClaimInspection._SwiftTLAHoldable.self
-        _ = ClaimResolution._SwiftTLAHoldable.self
     }
 
     /// The services this model and its members send requests to. The app's gateway conforms to it, and Swift
     /// refuses a gateway that leaves out a request.
-    typealias Services = ClaimInspection.Services & ClaimResolution.Services & Sendable
+    typealias Services = ClaimInspection.Services & Sendable
 
     public struct OwnMachine: SwiftTLA.PublicDispatchMachine, SwiftTLA.UnconfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.UnconfiguredSystemMemberMachine, SwiftTLA._HeldMachine {
         public typealias State = ClaimReview.State
@@ -301,7 +290,7 @@ struct ClaimReview {
             "ClaimReview"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "3f79e5133f8a2b717d7f3018ed9146c942fda23f7d7adcce5a9e45c86cef31b4"
+            "b7f0147d8ca1e7969febfd5aea88dc96a011d14c0b3f3695a86f237a44f29cfb"
         }
         public static func _starts(configuration: SwiftTLA.EmptyModelConfiguration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> [Self] {
@@ -309,7 +298,8 @@ struct ClaimReview {
             return try Self.initialMachines()
         }
         private static func __swifttlaInteractionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
-            try SwiftTLA._nativeFormalProjection([])
+            try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "stopOnViolation")!, value: SwiftTLA.TLAValue.bool(state.stopOnViolation)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "stopOnReachability")!, value: SwiftTLA.TLAValue.bool(state.stopOnReachability))])
         }
         public static func _interactionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
             try Self.__swifttlaInteractionProjection(state)
@@ -322,7 +312,7 @@ struct ClaimReview {
         }
         public struct Snapshot: Hashable, Sendable {
             public let state: State
-            let _value__swiftTLA_effects_0: [SwiftTLA.TransitionEffectObservation]
+            let _value__swiftTLA_effects_2: [SwiftTLA.TransitionEffectObservation]
 
         }
         private var _execution: Snapshot
@@ -349,7 +339,7 @@ struct ClaimReview {
         public var snapshot: Snapshot {
             _execution
         }
-        private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "requestedEffects")!]
+        private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "stopOnViolation")!, SwiftTLA._nativeFormalProjectionToken(validating: "stopOnReachability")!, SwiftTLA._nativeFormalProjectionToken(validating: "requestedEffects")!]
         public func formalProjection(of snapshot: Snapshot) throws -> SwiftTLA.TLAStateProjection {
             var sink = SwiftTLA._NativeProjectionCollector()
             _ = try _visitFormalProjection(of: snapshot, into: &sink)
@@ -357,39 +347,46 @@ struct ClaimReview {
         }
         public func _visitFormalProjection<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
             of snapshot: Snapshot, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), snapshot._value__swiftTLA_effects_0) {
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), snapshot._value__swiftTLA_effects_2) {
                 try $1.projected(.tuple(try $0.map {
                             try $0.formalValue
                         }))
             }
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), snapshot.state.stopOnReachability, ClaimReview.OwnMachine._nativeFormalVisit0)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), snapshot.state.stopOnViolation, ClaimReview.OwnMachine._nativeFormalVisit0)
             return true
         }
         @_documentation(visibility: internal)
         public static func _heldFields<Visitor: SwiftTLA._HeldFieldVisitor>(
             _ left: ClaimReview, _ right: ClaimReview, into visitor: inout Visitor) throws {
-            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), SwiftTLA._heldOutputs(left._swiftTLAOutputs), SwiftTLA._heldOutputs(right._swiftTLAOutputs), {
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), SwiftTLA._heldOutputs(left._swiftTLAOutputs), SwiftTLA._heldOutputs(right._swiftTLAOutputs), {
                     try $1.projected(.tuple(try $0.map {
                                 try $0.formalValue
                             }))
                 })
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), left.stopOnReachability, right.stopOnReachability, ClaimReview.OwnMachine._nativeFormalVisit0)
+            try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), left.stopOnViolation, right.stopOnViolation, ClaimReview.OwnMachine._nativeFormalVisit0)
         }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
-            ["begin": .init(file: "ClaimReview.swift", line: 15, column: 5, endLine: 20, endColumn: 6, fileID: "SwiftTLA/ClaimReview.swift"),
-                "observedGoal": .init(file: "ClaimReview.swift", line: 22, column: 5, endLine: 24, endColumn: 6, fileID: "SwiftTLA/ClaimReview.swift"),
-                "probed": .init(file: "ClaimReview.swift", line: 30, column: 5, endLine: 32, endColumn: 6, fileID: "SwiftTLA/ClaimReview.swift"),
-                "safety": .init(file: "ClaimReview.swift", line: 26, column: 5, endLine: 28, endColumn: 6, fileID: "SwiftTLA/ClaimReview.swift")]
+            ["begin": .init(file: "ClaimReview.swift", line: 16, column: 5, endLine: 21, endColumn: 6, fileID: "SwiftTLA/ClaimReview.swift"),
+                "observedGoal": .init(file: "ClaimReview.swift", line: 23, column: 5, endLine: 25, endColumn: 6, fileID: "SwiftTLA/ClaimReview.swift"),
+                "probed": .init(file: "ClaimReview.swift", line: 31, column: 5, endLine: 33, endColumn: 6, fileID: "SwiftTLA/ClaimReview.swift"),
+                "safety": .init(file: "ClaimReview.swift", line: 27, column: 5, endLine: 29, endColumn: 6, fileID: "SwiftTLA/ClaimReview.swift")]
         }
-        private static func _initialStates(_selectedInitial: State? = nil, _checking: SwiftTLA.TLAValue.BooleanLiteralType = false) throws -> [Snapshot] {
+        private static func _initialStates(_selectedInitial: State?, _checking: SwiftTLA.TLAValue.BooleanLiteralType) throws -> [Snapshot] {
             var result: [Snapshot] = []
             let _choices = SwiftTLA._InitialChoices(checking: _checking)
             repeat {
                 _choices.begin()
-                let _start = State()
+                let _model = SwiftTLA._buildAuthoredModel {
+                    ClaimReview()
+                }
+                let _start = State(stopOnViolation: _model.stopOnViolation, stopOnReachability: _model.stopOnReachability)
                 guard SwiftTLA._nativeInitialMatches(_selectedInitial, _start) else {
                     continue
                 }
-                let _value__swiftTLA_effects_0: [SwiftTLA.TransitionEffectObservation] = []
-                SwiftTLA._appendNativeOutcome(&result, Snapshot(state: _start, _value__swiftTLA_effects_0: _value__swiftTLA_effects_0))
+                let _value__swiftTLA_effects_2: [SwiftTLA.TransitionEffectObservation] = []
+                SwiftTLA._appendNativeOutcome(&result, Snapshot(state: _start, _value__swiftTLA_effects_2: _value__swiftTLA_effects_2))
 
             } while _choices.advance()
             return result
@@ -407,13 +404,13 @@ struct ClaimReview {
         public static func makeMachine(using generator:
             inout some SwiftTLA._NativeRandomNumberGenerator) throws -> Self {
             let execution = try SwiftTLA._randomNativeOutcome(
-                Self._initialStates(_selectedInitial: nil as State?) as [Snapshot],
+                Self._initialStates(_selectedInitial: nil as State?, _checking: false) as [Snapshot],
             missing: .noInitialState, using: &generator)
             return Self(execution: execution)
         }
         public static func makeMachine(_ initial: State) throws -> Self {
             let execution = try SwiftTLA._singleNativeOutcome(
-                Self._initialStates(_selectedInitial: initial as State?) as [Snapshot],
+                Self._initialStates(_selectedInitial: initial as State?, _checking: false) as [Snapshot],
                 missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
             return Self(execution: execution)
         }
@@ -434,7 +431,7 @@ struct ClaimReview {
                     SwiftTLA._takeSaid(&$0)
                 }, effects: { _next, _effects in
 
-                let candidate = Snapshot(state: State(), _value__swiftTLA_effects_0: _effects)
+                let candidate = Snapshot(state: State(stopOnViolation: _next.stopOnViolation, stopOnReachability: _next.stopOnReachability), _value__swiftTLA_effects_2: _effects)
                 try visit(candidate, nil)
                 })
 
@@ -450,7 +447,7 @@ struct ClaimReview {
                     SwiftTLA._takeSaid(&$0)
                 }, effects: { _next, _effects in
 
-                let candidate = Snapshot(state: State(), _value__swiftTLA_effects_0: _effects)
+                let candidate = Snapshot(state: State(stopOnViolation: _next.stopOnViolation, stopOnReachability: _next.stopOnReachability), _value__swiftTLA_effects_2: _effects)
                 try visit(candidate, nil)
                 })
 
@@ -466,7 +463,7 @@ struct ClaimReview {
                     SwiftTLA._takeSaid(&$0)
                 }, effects: { _next, _effects in
 
-                let candidate = Snapshot(state: State(), _value__swiftTLA_effects_0: _effects)
+                let candidate = Snapshot(state: State(stopOnViolation: _next.stopOnViolation, stopOnReachability: _next.stopOnReachability), _value__swiftTLA_effects_2: _effects)
                 try visit(candidate, nil)
                 })
 
@@ -482,7 +479,7 @@ struct ClaimReview {
                     SwiftTLA._takeSaid(&$0)
                 }, effects: { _next, _effects in
 
-                let candidate = Snapshot(state: State(), _value__swiftTLA_effects_0: _effects)
+                let candidate = Snapshot(state: State(stopOnViolation: _next.stopOnViolation, stopOnReachability: _next.stopOnReachability), _value__swiftTLA_effects_2: _effects)
                 try visit(candidate, nil)
                 })
 
@@ -491,7 +488,7 @@ struct ClaimReview {
             var model = SwiftTLA._buildAuthoredModel {
                 ClaimReview(_swiftTLALoading: state.state)
             }
-            model._swiftTLAArriving = state._value__swiftTLA_effects_0
+            model._swiftTLAArriving = state._value__swiftTLA_effects_2
             return model
         }
         @_documentation(visibility: internal)
@@ -762,10 +759,10 @@ struct ClaimReview {
             }
         }
         public func describeEffects(arrivingAt snapshot: Snapshot) throws -> [SwiftTLA.TLAValue.StringLiteralType] {
-            try snapshot._value__swiftTLA_effects_0.map(OutputRequests.describe)
+            try snapshot._value__swiftTLA_effects_2.map(OutputRequests.describe)
         }
         private static func _effectObservations(in snapshot: Snapshot) -> [SwiftTLA.TransitionEffectObservation] {
-            snapshot._value__swiftTLA_effects_0
+            snapshot._value__swiftTLA_effects_2
         }
         public typealias Expect = SwiftTLA.PublicActionExpectation<State, Action>
         public static var checksDeadlock: SwiftTLA.TLAValue.BooleanLiteralType {
@@ -803,7 +800,7 @@ struct ClaimReview {
             }
         }
         public static func _moves(from before: Snapshot, to after: Snapshot) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            before != after && (before.state != after.state || !after._value__swiftTLA_effects_0.isEmpty)
+            before != after && (before.state != after.state || !after._value__swiftTLA_effects_2.isEmpty)
         }
         public func assumptionsHold() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             true
@@ -924,7 +921,7 @@ struct ClaimReview {
         }
         @_documentation(visibility: internal)
         public func _systemStep() throws -> (member: Self, requests: [SwiftTLA.TransitionEffectObservation]) {
-            (Self(execution: Snapshot(state: _execution.state, _value__swiftTLA_effects_0: [])), Self._effectObservations(in: _execution))
+            (Self(execution: Snapshot(state: _execution.state, _value__swiftTLA_effects_2: [])), Self._effectObservations(in: _execution))
         }
 
 
@@ -936,7 +933,7 @@ struct ClaimReview {
         }
         @_documentation(visibility: internal)
         public func _systemStored(_ _model: ClaimReview) throws -> Self {
-            Self(execution: Snapshot(state: State(), _value__swiftTLA_effects_0: []))
+            Self(execution: Snapshot(state: State(stopOnViolation: _model.stopOnViolation, stopOnReachability: _model.stopOnReachability), _value__swiftTLA_effects_2: []))
         }
         @_documentation(visibility: internal)
         public mutating func _liveRunOnModel(_ _action: Action?, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false,
@@ -954,7 +951,7 @@ struct ClaimReview {
                 }, deliver: _deliver)
         }
         private static func _heldUnmoved(_ _model: ClaimReview) -> Self {
-            Self(execution: Snapshot(state: State(), _value__swiftTLA_effects_0: _model._swiftTLAArriving ?? []))
+            Self(execution: Snapshot(state: State(stopOnViolation: _model.stopOnViolation, stopOnReachability: _model.stopOnReachability), _value__swiftTLA_effects_2: _model._swiftTLAArriving ?? []))
         }
         @_documentation(visibility: internal)
         public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] {
@@ -962,7 +959,7 @@ struct ClaimReview {
         }
         @_documentation(visibility: internal)
         public static func _heldMachine(_ _model: ClaimReview) -> Self {
-            Self(execution: Snapshot(state: State(), _value__swiftTLA_effects_0: SwiftTLA._heldOutputs(_model._swiftTLAOutputs)))
+            Self(execution: Snapshot(state: State(stopOnViolation: _model.stopOnViolation, stopOnReachability: _model.stopOnReachability), _value__swiftTLA_effects_2: SwiftTLA._heldOutputs(_model._swiftTLAOutputs)))
         }
         @_documentation(visibility: internal)
         public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout ClaimReview,
@@ -988,6 +985,9 @@ struct ClaimReview {
             var _model = _model
             _model._swiftTLARequester = _requester
             return _model
+        }
+        private static func _nativeFormalVisit0<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.BooleanLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
+            try out.boolean(value)
         }
     }
 
@@ -1081,39 +1081,6 @@ struct ClaimReview {
         }
     }
 
-    // One output, the common case, comes off the end of the outbox, which keeps its buffer. More are moved
-    // out, not copied, so emptying them allocates nothing, and their buffer goes back to the member for its
-    // next step unless the method made the member say more.
-    private mutating func _swiftTLATakeOutputs_resolution() {
-        guard !_resolution._swiftTLAOutputs._said.isEmpty else {
-            return
-        }
-        if _resolution._swiftTLAOutputs._said.count == 1 {
-            let _output = _resolution._swiftTLAOutputs._said.removeLast()
-            SwiftTLA._observeTakenOutput(_output, of: _resolution._swiftTLAOutputs, requester: _resolution._swiftTLARequester)
-            do {
-                try SwiftTLA._authoredStep(`resolved`(_output))
-            } catch {
-                SwiftTLA._failOwnedOutputs(error)
-            }
-            return
-        }
-        var _said = _resolution._swiftTLAOutputs._said
-        _resolution._swiftTLAOutputs._said = []
-        for _output in _said {
-            SwiftTLA._observeTakenOutput(_output, of: _resolution._swiftTLAOutputs, requester: _resolution._swiftTLARequester)
-            do {
-                try SwiftTLA._authoredStep(`resolved`(_output))
-            } catch {
-                SwiftTLA._failOwnedOutputs(error)
-            }
-        }
-        _said.removeAll(keepingCapacity: true)
-        if _resolution._swiftTLAOutputs._said.isEmpty {
-            _resolution._swiftTLAOutputs._said = _said
-        }
-    }
-
     /// The machine of the system: checked, every order of its members' own steps and of the deliveries on its wires;
     /// run, the order the engine model `SystemScheduling` picks.
     public typealias Interleaving = SwiftTLA.SystemMachine<_SwiftTLASystem>
@@ -1122,11 +1089,11 @@ struct ClaimReview {
     public typealias Machine = Interleaving
 
     public struct OwnedState {
+        public let `own`: ClaimReview.State
         public let `inspection`: ClaimInspection.Machine._OwnedState
-        public let `resolution`: ClaimResolution.Machine._OwnedState
-        public init(`inspection`: ClaimInspection.Machine._OwnedState, `resolution`: ClaimResolution.Machine._OwnedState) {
+        public init(`own`: ClaimReview.State, `inspection`: ClaimInspection.Machine._OwnedState) {
+            self.`own` = `own`
             self.`inspection` = `inspection`
-            self.`resolution` = `resolution`
         }
 
     }
@@ -1138,14 +1105,14 @@ struct ClaimReview {
             self._property = property
 
         }
-        static var `exactlyOneReview`: Self {
-            Self(.`exactlyOneReview`)
+        static var `beginsWithoutAnswers`: Self {
+            Self(.`beginsWithoutAnswers`)
         }
     }
 
     @_documentation(visibility: internal)
     public static var _hasLinkedMembers: SwiftTLA.TLAValue.BooleanLiteralType {
-        ClaimInspection._hasLinkedMembers || ClaimResolution._hasLinkedMembers
+        ClaimInspection._hasLinkedMembers
     }
 
     @_documentation(visibility: internal)
@@ -1154,22 +1121,20 @@ struct ClaimReview {
             try $0._systemStep().member._systemModel()
         }
         let _part0 = try ClaimInspection._initialValues(configuration: .init())
-        let _part1 = try ClaimResolution._initialValues(configuration: .init())
-        return SwiftTLA._initialProduct([_own.count, _part0.count, _part1.count]) { _indices in
+        return SwiftTLA._initialProduct([_own.count, _part0.count]) { _indices in
             var _root = _own[_indices[0]]
             _root.`_inspection` = _part0[_indices[1]]
-            _root.`_resolution` = _part1[_indices[2]]
             return _root
         }
     }
 
     public enum _SwiftTLASystem: SwiftTLA.SystemSpecification, SwiftTLA._OwnedSystemProjection, SwiftTLA._SystemInvariantQueries {
         fileprivate static func _readInvariant0(_ model: Model) -> SwiftTLA.TLAValue.BooleanLiteralType {
-        model.`exactlyOneReview`
+        model.`beginsWithoutAnswers`
         }
         public typealias _OwnedState = ClaimReview.OwnedState
         public static func _ownedState(_ _model: Model) -> _OwnedState {
-            _OwnedState(inspection: ClaimInspection.Machine._ownedState(_model._inspection), resolution: ClaimResolution.Machine._ownedState(_model._resolution))
+            _OwnedState(own: ClaimReview.State(stopOnViolation: _model.stopOnViolation, stopOnReachability: _model.stopOnReachability), inspection: ClaimInspection.Machine._ownedState(_model._inspection))
         }
 
         public typealias _Invariant = ClaimReview.MachineInvariant
@@ -1331,7 +1296,6 @@ struct ClaimReview {
         public enum Action: Hashable, Sendable, CustomStringConvertible {
             case `_inside_self`(ClaimReview.OwnMachine.Action)
             case `_inside_inspection`(ClaimInspection.Machine.Action)
-            case `_inside_resolution`(ClaimResolution.Machine.Action)
             case `_input_begin`(ClaimReview.OwnMachine.Action)
             public static let `begin` = SystemActions().`begin`._value
             case `_input_observedGoal`(ClaimReview.OwnMachine.Action)
@@ -1360,8 +1324,6 @@ struct ClaimReview {
                     "_inside_self(\(action))"
                 case .`_inside_inspection`(let action):
                     "_inside_inspection(\(action))"
-                case .`_inside_resolution`(let action):
-                    "_inside_resolution(\(action))"
                 case .`_input_begin`(let action):
                     SwiftTLA._systemPassthroughDescription("begin", action)
                 case .`_input_observedGoal`(let action):
@@ -1477,13 +1439,12 @@ struct ClaimReview {
         }
 
         public enum Property: Hashable, CaseIterable, Sendable {
-            case `exactlyOneReview`
+            case `beginsWithoutAnswers`
             case `self`(ClaimReview.OwnMachine.Property)
             case `inspection`(ClaimInspection.Machine.Property)
-            case `resolution`(ClaimResolution.Machine.Property)
 
             public static var allCases: [Property] {
-                [.`exactlyOneReview`] + _SwiftTLASystem.memberProperties
+                [.`beginsWithoutAnswers`] + _SwiftTLASystem.memberProperties
             }
         }
 
@@ -1509,17 +1470,7 @@ struct ClaimReview {
                         }
                     return memberAction
                 },
-                property: Property.`inspection`),
-            SwiftTLA.SystemMember(ClaimResolution.Machine.self, role: "resolution",
-
-                action: Action.`_inside_resolution`,
-                memberAction: { action in
-                    guard case .`_inside_resolution`(let memberAction) = action else {
-                            return nil
-                        }
-                    return memberAction
-                },
-                property: Property.`resolution`)
+                property: Property.`inspection`)
         ]
 
 
@@ -1536,14 +1487,9 @@ struct ClaimReview {
         public static var _outputSites: [SwiftTLA.SystemOutputSite<Self>] {
             [
                 SwiftTLA.SystemOutputSite(from: 1, ClaimInspection.Machine.self,
-                    method: "inspected", location: .init(file: "ClaimReview.swift", line: 34, column: 5, endLine: 43, endColumn: 6, fileID: "SwiftTLA/ClaimReview.swift"),
+                    method: "inspected", location: .init(file: "ClaimReview.swift", line: 35, column: 5, endLine: 50, endColumn: 6, fileID: "SwiftTLA/ClaimReview.swift"),
                     handler: { _model, _output in
                         try SwiftTLA._authoredStep(_model.`inspected`(_output))
-                    }),
-                SwiftTLA.SystemOutputSite(from: 2, ClaimResolution.Machine.self,
-                    method: "resolved", location: .init(file: "ClaimReview.swift", line: 45, column: 5, endLine: 52, endColumn: 6, fileID: "SwiftTLA/ClaimReview.swift"),
-                    handler: { _model, _output in
-                        try SwiftTLA._authoredStep(_model.`resolved`(_output))
                     })
             ]
         }
@@ -1555,9 +1501,6 @@ struct ClaimReview {
             if case .`_inside_inspection`(let value) = action {
                 return (1, value)
             }
-            if case .`_inside_resolution`(let value) = action {
-                return (2, value)
-            }
             return nil
         }
 
@@ -1566,11 +1509,6 @@ struct ClaimReview {
             SwiftTLA.SystemHandler(from: 1, ClaimInspection.Machine.self,
                 handler: { _model, _output in
                     try SwiftTLA._authoredStep(_model.`inspected`(_output))
-                },
-                dropping: []),
-            SwiftTLA.SystemHandler(from: 2, ClaimResolution.Machine.self,
-                handler: { _model, _output in
-                    try SwiftTLA._authoredStep(_model.`resolved`(_output))
                 },
                 dropping: [])
         ]
@@ -1689,7 +1627,7 @@ struct ClaimReview {
         }
 
         public static let claims: [SwiftTLA.SystemClaim<_SwiftTLASystem>] = [
-            .invariant(.`exactlyOneReview`, name: "exactlyOneReview", swiftName: "exactlyOneReview", observesSystem: false) {
+            .invariant(.`beginsWithoutAnswers`, name: "beginsWithoutAnswers", swiftName: "beginsWithoutAnswers", observesSystem: false) {
                 Self._readInvariant0($0)
             }
         ]
@@ -1705,7 +1643,6 @@ struct ClaimReview {
             try SwiftTLA._buildAuthoredModel { () throws -> ClaimReview in
                 var _system = try _models.model(0, as: ClaimReview.OwnMachine.self)
                 _system.`_inspection` = try _models.model(1, as: ClaimInspection.Machine.self)
-                _system.`_resolution` = try _models.model(2, as: ClaimResolution.Machine.self)
                 if let _idle = _models._isIdle {
                     _system._swiftTLAIsIdle = _idle
                 }
@@ -1717,7 +1654,6 @@ struct ClaimReview {
             var _system = _model
             _system = ClaimReview.OwnMachine._systemRequesting(_system, as: SwiftTLA.SystemRequestMarks.mark(_base, box: 0))
             _system.`_inspection` = ClaimInspection.Machine._systemRequesting(_system.`_inspection`, as: SwiftTLA.SystemRequestMarks.mark(_base, box: 1))
-            _system.`_resolution` = ClaimResolution.Machine._systemRequesting(_system.`_resolution`, as: SwiftTLA.SystemRequestMarks.mark(_base, box: 2))
             return _system
         }
 
@@ -1739,35 +1675,32 @@ struct ClaimReview {
         public static func store(_ _model: ClaimReview, into _models: SwiftTLA.SystemModels) throws
             -> [SwiftTLA.SystemMemberState] {
             [try _models.stored(0, as: ClaimReview.OwnMachine.self, _model),
-                try _models.stored(1, as: ClaimInspection.Machine.self, _model.`_inspection`),
-                try _models.stored(2, as: ClaimResolution.Machine.self, _model.`_resolution`)]
+                try _models.stored(1, as: ClaimInspection.Machine.self, _model.`_inspection`)]
         }
 
         @_documentation(visibility: internal)
         public static var _takesMemberTurns: SwiftTLA.TLAValue.BooleanLiteralType {
-        ClaimInspection.Machine._takesMemberTurns || ClaimResolution.Machine._takesMemberTurns || false
+        ClaimInspection.Machine._takesMemberTurns || false
         }
 
     }
 
     @_documentation(visibility: internal)
     public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
-        SwiftTLA._LinkedFairness.all([[], SwiftTLA._ownedMemberFairness(\Self.`inspection`, box: 1, named: "inspection"),
-                SwiftTLA._ownedMemberFairness(\Self.`resolution`, box: 2, named: "resolution")])
+        SwiftTLA._LinkedFairness.all([[], SwiftTLA._ownedMemberFairness(\Self.`inspection`, box: 1, named: "inspection")])
     }
 
     @_documentation(visibility: internal)
     public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
-        ([SwiftTLA._LinkedClaim("exactlyOneReview", .invariant, holds: {
-                        $0.`exactlyOneReview`
+        ([SwiftTLA._LinkedClaim("beginsWithoutAnswers", .invariant, holds: {
+                        $0.`beginsWithoutAnswers`
                     })] as [SwiftTLA._LinkedClaim<Self>])
         + SwiftTLA._ownedMemberClaims(\Self.`inspection`, named: "inspection")
-        + SwiftTLA._ownedMemberClaims(\Self.`resolution`, named: "resolution")
     }
 
     @_documentation(visibility: internal)
     public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLA._ownedMemberFinished(self.`inspection`) && SwiftTLA._ownedMemberFinished(self.`resolution`)
+        SwiftTLA._ownedMemberFinished(self.`inspection`)
     }
 
     @_documentation(visibility: internal)
@@ -1775,12 +1708,12 @@ struct ClaimReview {
 
     @_documentation(visibility: internal)
     public static var _inputCanChoose: SwiftTLA.TLAValue.BooleanLiteralType {
-        ClaimInspection._inputCanChoose || ClaimResolution._inputCanChoose
+        ClaimInspection._inputCanChoose
     }
 
     @_documentation(visibility: internal)
     public static let _holdsTurnState: SwiftTLA.TLAValue.BooleanLiteralType =
-        SwiftTLA._holdsOwnedTurnState(ClaimInspection.self) && SwiftTLA._holdsOwnedTurnState(ClaimResolution.self)
+        SwiftTLA._holdsOwnedTurnState(ClaimInspection.self)
 
     @_documentation(visibility: internal)
     public typealias _Turn = SwiftTLA._OwnedTurn
@@ -1791,10 +1724,6 @@ struct ClaimReview {
         case 1:
             return SwiftTLA._ownedMemberAction(ClaimInspection.self, _turn).map {
                 .`_inside_inspection`($0)
-            }
-        case 2:
-            return SwiftTLA._ownedMemberAction(ClaimResolution.self, _turn).map {
-                .`_inside_resolution`($0)
             }
         default:
             return nil
@@ -1813,9 +1742,7 @@ struct ClaimReview {
     public static func _sends(_ _turn: _Turn) -> SwiftTLA.LinkSlots {
         switch _turn.box {
         case 1:
-            SwiftTLA.LinkSlots([SwiftTLA._saidTimes(SwiftTLA._ownedTurnSaid(ClaimInspection.self, _turn), SwiftTLA._saidLargest(1, SwiftTLA._ownedSaid(by: ClaimResolution.self, action: "resolve")))])
-        case 2:
-            SwiftTLA.LinkSlots([SwiftTLA._ownedTurnSaid(ClaimResolution.self, _turn)])
+            SwiftTLA.LinkSlots([SwiftTLA._ownedTurnSaid(ClaimInspection.self, _turn)])
         default:
             SwiftTLA.LinkSlots([SwiftTLA._unboundedSaid])
         }
@@ -1824,16 +1751,16 @@ struct ClaimReview {
     @_documentation(visibility: internal)
     public static func _sends(_ _input: _Input) -> SwiftTLA.LinkSlots {
         if case .`_input_begin` = _input {
-            return SwiftTLA.LinkSlots([SwiftTLA._saidSum(SwiftTLA._ownedSaid(by: ClaimResolution.self, action: "start"), SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: ClaimInspection.self, action: "begin"), SwiftTLA._saidLargest(1, SwiftTLA._ownedSaid(by: ClaimResolution.self, action: "resolve"))))])
+            return SwiftTLA.LinkSlots([SwiftTLA._ownedSaid(by: ClaimInspection.self, action: "begin")])
         }
         if case .`_input_observedGoal` = _input {
-            return SwiftTLA.LinkSlots([SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: ClaimInspection.self, action: "goal"), SwiftTLA._saidLargest(1, SwiftTLA._ownedSaid(by: ClaimResolution.self, action: "resolve")))])
+            return SwiftTLA.LinkSlots([SwiftTLA._ownedSaid(by: ClaimInspection.self, action: "goal")])
         }
         if case .`_input_safety` = _input {
-            return SwiftTLA.LinkSlots([SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: ClaimInspection.self, action: "safety"), SwiftTLA._saidLargest(1, SwiftTLA._ownedSaid(by: ClaimResolution.self, action: "resolve")))])
+            return SwiftTLA.LinkSlots([SwiftTLA._ownedSaid(by: ClaimInspection.self, action: "safety")])
         }
         if case .`_input_probed` = _input {
-            return SwiftTLA.LinkSlots([SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: ClaimInspection.self, action: "probed"), SwiftTLA._saidLargest(1, SwiftTLA._ownedSaid(by: ClaimResolution.self, action: "resolve")))])
+            return SwiftTLA.LinkSlots([SwiftTLA._ownedSaid(by: ClaimInspection.self, action: "probed")])
         }
         return SwiftTLA.LinkSlots([SwiftTLA._unboundedSaid])
     }
@@ -1842,13 +1769,13 @@ struct ClaimReview {
     public static func _mostSaid(byAction _name: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.TLAValue.IntegerLiteralType? {
         switch _name {
         case "begin":
-            SwiftTLA._saidSum(SwiftTLA._ownedSaid(by: ClaimResolution.self, action: "start"), SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: ClaimInspection.self, action: "begin"), SwiftTLA._saidLargest(1, SwiftTLA._ownedSaid(by: ClaimResolution.self, action: "resolve"))))
+            SwiftTLA._ownedSaid(by: ClaimInspection.self, action: "begin")
         case "observedGoal":
-            SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: ClaimInspection.self, action: "goal"), SwiftTLA._saidLargest(1, SwiftTLA._ownedSaid(by: ClaimResolution.self, action: "resolve")))
+            SwiftTLA._ownedSaid(by: ClaimInspection.self, action: "goal")
         case "safety":
-            SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: ClaimInspection.self, action: "safety"), SwiftTLA._saidLargest(1, SwiftTLA._ownedSaid(by: ClaimResolution.self, action: "resolve")))
+            SwiftTLA._ownedSaid(by: ClaimInspection.self, action: "safety")
         case "probed":
-            SwiftTLA._saidTimes(SwiftTLA._ownedSaid(by: ClaimInspection.self, action: "probed"), SwiftTLA._saidLargest(1, SwiftTLA._ownedSaid(by: ClaimResolution.self, action: "resolve")))
+            SwiftTLA._ownedSaid(by: ClaimInspection.self, action: "probed")
         default:
             nil
         }
@@ -1873,16 +1800,12 @@ struct ClaimReview {
     public mutating func _observeOwned(_ _enabled: SwiftTLA._OwnedReadiness) {
         _swiftTLAIsIdle = _enabled.isIdle
         _enabled.observe(&self.`_inspection`, box: 1)
-        _enabled.observe(&self.`_resolution`, box: 2)
     }
 
     @_documentation(visibility: internal)
     public static let _fixedTurns: [_Turn]? = {
         var _list: [_Turn] = []
         guard SwiftTLA._appendOwnedTurns(ClaimInspection.self, box: 1, to: &_list) else {
-            return nil
-        }
-        guard SwiftTLA._appendOwnedTurns(ClaimResolution.self, box: 2, to: &_list) else {
             return nil
         }
         return _list
@@ -1903,7 +1826,6 @@ struct ClaimReview {
         }
         var _number = 1
         try SwiftTLA._visitOwnedTurns(self.`_inspection`, box: 1, copy: nil, number: &_number, _visit)
-        try SwiftTLA._visitOwnedTurns(self.`_resolution`, box: 2, copy: nil, number: &_number, _visit)
         return _number - 1
     }
 
@@ -1926,10 +1848,6 @@ struct ClaimReview {
         return try SwiftTLA._takeOwnedMove(on: &self, includeStutters: _includeStutters) { _root in
             try SwiftTLA._takeOwnedTurn(_turn, on: &_root.`inspection`, includeStutters: true)
         }
-        case 2:
-            return try SwiftTLA._takeOwnedMove(on: &self, includeStutters: _includeStutters) { _root in
-                try SwiftTLA._takeOwnedTurn(_turn, on: &_root.`resolution`, includeStutters: true)
-            }
         default:
             return false
         }
@@ -1969,7 +1887,6 @@ struct ClaimReview {
     public var _linkedFormal: SwiftTLA.TLAValue {
         var _formal = SwiftTLA._LinkedFormal.record(try? SwiftTLA._heldFormal(OwnMachine.self, self))
         SwiftTLA._LinkedFormal.owned(self.`inspection`, role: "inspection", in: &_formal)
-        SwiftTLA._LinkedFormal.owned(self.`resolution`, role: "resolution", in: &_formal)
         return _formal
     }
 
@@ -1979,8 +1896,6 @@ struct ClaimReview {
         switch _turn.box {
         case 1:
             _turn.name("inspection", SwiftTLA._ownedTurnName(ClaimInspection.self, _turn))
-        case 2:
-            _turn.name("resolution", SwiftTLA._ownedTurnName(ClaimResolution.self, _turn))
         default:
             "\(_turn)"
         }
@@ -1992,9 +1907,6 @@ struct ClaimReview {
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
         _wiring.owned(self.`inspection`, role: "inspection") {
             $1(&$0.`inspection`)
-        }
-        _wiring.owned(self.`resolution`, role: "resolution") {
-            $1(&$0.`resolution`)
         }
     }
 
@@ -2038,22 +1950,22 @@ struct ClaimReview {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAMostOutputs_begin: SwiftTLA.TLAValue.IntegerLiteralType {
-        (ClaimResolution._swiftTLAMostOutputs_start + (ClaimInspection._swiftTLAMostOutputs_begin * Swift.max(1, ClaimResolution._swiftTLAMostOutputs_resolve)))
+        ClaimInspection._swiftTLAMostOutputs_begin
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLAMostOutputs_observedGoal: SwiftTLA.TLAValue.IntegerLiteralType {
-        (ClaimInspection._swiftTLAMostOutputs_goal * Swift.max(1, ClaimResolution._swiftTLAMostOutputs_resolve))
+        ClaimInspection._swiftTLAMostOutputs_goal
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLAMostOutputs_safety: SwiftTLA.TLAValue.IntegerLiteralType {
-        (ClaimInspection._swiftTLAMostOutputs_safety * Swift.max(1, ClaimResolution._swiftTLAMostOutputs_resolve))
+        ClaimInspection._swiftTLAMostOutputs_safety
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLAMostOutputs_probed: SwiftTLA.TLAValue.IntegerLiteralType {
-        (ClaimInspection._swiftTLAMostOutputs_probed * Swift.max(1, ClaimResolution._swiftTLAMostOutputs_resolve))
+        ClaimInspection._swiftTLAMostOutputs_probed
     }
 
     @_documentation(visibility: internal)
@@ -2062,15 +1974,15 @@ struct ClaimReview {
     ) throws {
         try OwnMachine._heldFields(_left, _right, into: &_visitor)
         try _visitor.setting(SwiftTLA._ownedIdentity(_left.`inspection`), SwiftTLA._ownedIdentity(_right.`inspection`))
-        try _visitor.setting(SwiftTLA._ownedIdentity(_left.`resolution`), SwiftTLA._ownedIdentity(_right.`resolution`))
     }
 
     init() {
     }
 
-    init(inspection: ClaimInspection, resolution: ClaimResolution) {
+    init(inspection: ClaimInspection, stopOnViolation: SwiftTLA.TLAValue.BooleanLiteralType, stopOnReachability: SwiftTLA.TLAValue.BooleanLiteralType) {
         self._inspection = inspection
-        self._resolution = resolution
+        self.stopOnViolation = stopOnViolation
+        self.stopOnReachability = stopOnReachability
     }
 
     private func _swiftTLADomain_begin_0() -> [Bool] {
@@ -2129,7 +2041,7 @@ struct ClaimReview {
         #else
         let _build = "release"
         #endif
-        return ("0d322400db9d79490d571219eb320feed7dac5da07f8a0c58209a8b8487f31de", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self, ClaimResolution.self])
+        return ("bf214f369cc0a4007cc2431d3854116615b3e2c831a6a31a8f316046d4e0693b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -2138,30 +2050,28 @@ struct ClaimReview {
         SwiftTLA.OwnedOutputGraph(
             model: "ClaimReview",
             outputs: ["goal", "invariants", "keepGoing", "reachability", "temporal", "violation"],
-            actions: ["begin": .init(emits: [], calls: [.init(member: "inspection", action: "begin"), .init(member: "resolution", action: "start")]), "observedGoal": .init(emits: [], calls: [.init(member: "inspection", action: "goal")]), "safety": .init(emits: [], calls: [.init(member: "inspection", action: "safety")]), "probed": .init(emits: [], calls: [.init(member: "inspection", action: "probed")])],
-            handlers: [.init(member: "inspection", method: "inspected", arms: [.init(cases: ["reachability"], reach: .init(emits: ["reachability"], calls: []), file: "SwiftTLA/ClaimReview.swift", line: 37), .init(cases: ["invariants"], reach: .init(emits: ["invariants"], calls: []), file: "SwiftTLA/ClaimReview.swift", line: 38), .init(cases: ["temporal"], reach: .init(emits: ["temporal"], calls: []), file: "SwiftTLA/ClaimReview.swift", line: 39), .init(cases: ["complete"], reach: .init(emits: [], calls: [.init(member: "resolution", action: "resolve")]), file: "SwiftTLA/ClaimReview.swift", line: 40)]), .init(member: "resolution", method: "resolved", arms: [.init(cases: ["violation"], reach: .init(emits: ["violation"], calls: []), file: "SwiftTLA/ClaimReview.swift", line: 48), .init(cases: ["goal"], reach: .init(emits: ["goal"], calls: []), file: "SwiftTLA/ClaimReview.swift", line: 49), .init(cases: ["keepGoing"], reach: .init(emits: ["keepGoing"], calls: []), file: "SwiftTLA/ClaimReview.swift", line: 50)])],
+            actions: ["begin": .init(emits: [], calls: [.init(member: "inspection", action: "begin")]), "observedGoal": .init(emits: [], calls: [.init(member: "inspection", action: "goal")]), "safety": .init(emits: [], calls: [.init(member: "inspection", action: "safety")]), "probed": .init(emits: [], calls: [.init(member: "inspection", action: "probed")])],
+            handlers: [.init(member: "inspection", method: "inspected", arms: [.init(cases: ["reachability"], reach: .init(emits: ["reachability"], calls: []), file: "SwiftTLA/ClaimReview.swift", line: 38), .init(cases: ["invariants"], reach: .init(emits: ["invariants"], calls: []), file: "SwiftTLA/ClaimReview.swift", line: 39), .init(cases: ["temporal"], reach: .init(emits: ["temporal"], calls: []), file: "SwiftTLA/ClaimReview.swift", line: 40), .init(cases: ["complete"], reach: .init(emits: ["goal", "keepGoing", "violation"], calls: []), file: "SwiftTLA/ClaimReview.swift", line: 41)])],
             members: ["inspection": {
                         ClaimInspection._swiftTLAOutputGraph
-                    }, "resolution": {
-                        ClaimResolution._swiftTLAOutputGraph
                     }]
         )
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("ClaimReview.swift:ClaimReview:5b2fe16e9a3bb936")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("ClaimReview.swift:ClaimReview:6155021984f2829f")
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
         let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
-        return records["ClaimReview.swift:ClaimReview:5b2fe16e9a3bb936"]
+        return records["ClaimReview.swift:ClaimReview:6155021984f2829f"]
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
-        ("ClaimReview", "5b2fe16e9a3bb936")
+        ("ClaimReview", "6155021984f2829f")
     }
 }
 
@@ -2179,7 +2089,8 @@ extension ClaimReview: SwiftTLA.Model, SwiftTLA._HeldFields {
 
 extension ClaimReview {
     init(_swiftTLALoading _swiftTLAState: State) {
-
+        self.`stopOnViolation` = _swiftTLAState.`stopOnViolation`
+        self.`stopOnReachability` = _swiftTLAState.`stopOnReachability`
     }
 }
 
