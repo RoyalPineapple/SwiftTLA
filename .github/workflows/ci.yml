@@ -345,7 +345,7 @@ jobs:
         # FINITE_GRAPH_TOOL_ROOT with the pinned TLC installed, so every gated test runs, not only the registered probes.
         suite: ${{ fromJSON(github.event_name == 'workflow_dispatch' && inputs.upstream_examples && '["upstream-examples","upstream","scenarios-0","scenarios-1","scenarios-2","scenarios-3","scenarios-4","scenarios-5","scenarios-6","scenarios-7","scenarios-8","scenarios-9"]' || github.event_name == 'workflow_dispatch' && inputs.tlc_backed_tests && '["ordinary","ordinary-temporal","tlc-backed"]' || '["ordinary","ordinary-testing","ordinary-temporal"]') }}
     runs-on: ${{ inputs.validation_runner || 'ubuntu-24.04' }}
-    timeout-minutes: ${{ startsWith(matrix.suite, 'scenarios-') && 350 || matrix.suite == 'tlc-backed' && 240 || 120 }}
+    timeout-minutes: ${{ startsWith(matrix.suite, 'scenarios-') && 350 || (matrix.suite == 'tlc-backed' || matrix.suite == 'ordinary') && 240 || 120 }}
     env:
       # Package.swift builds the upstream ports and their tests only when this is set.
       SWIFTTLA_UPSTREAM_EXAMPLES: ${{ startsWith(matrix.suite, 'ordinary') == false && matrix.suite != 'tlc-backed' && '1' || '' }}
@@ -383,6 +383,22 @@ jobs:
         env:
           FINITE_GRAPH_GITHUB_TOKEN: ${{ github.token }}
         run: scripts/setup-finite-graph-tools.sh --tool-root "$GITHUB_WORKSPACE/.build/finite-graph-tools" --skip-inputs
+
+      # The ordinary product rebuilds the macro fixtures and test target after checkout,
+      # even on a dependency cache hit. Give compilation its own budget. The test step
+      # still builds incrementally and runs every selected product under its usual limit.
+      - name: Compile the ordinary Swift test target
+        if: matrix.suite == 'ordinary'
+        timeout-minutes: 115
+        run: |
+          set -euo pipefail
+          mkdir -p .build/test-diagnostics
+          git rev-parse HEAD > .build/test-diagnostics/source-sha.txt
+          test "$(git rev-parse HEAD)" = "$SWIFT_TLA_SHA"
+          swift build --target SwiftTLATests --configuration debug -j "${{ runner.os == 'Linux' && 4 || 1 }}" \
+            -Xswiftc -assert-config -Xswiftc Debug -Xswiftc -warnings-as-errors \
+            -Xbuild-tools-swiftc -O -Xbuild-tools-swiftc -assert-config -Xbuild-tools-swiftc Debug \
+            2>&1 | tee .build/test-diagnostics/ordinary-build.log
 
       - name: Run complete Swift test suite
         timeout-minutes: ${{ startsWith(matrix.suite, 'scenarios-') && 340 || matrix.suite == 'tlc-backed' && 235 || 115 }}
