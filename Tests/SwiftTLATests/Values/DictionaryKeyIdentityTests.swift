@@ -25,12 +25,21 @@ struct DictionaryKeyIdentityTests {
         #expect(aliased == [.first: .second, .second: .first])
         #expect(machine.state.labels == [.first: .first, .second: .second])
 
+        let links = try #require(TLAStateProjection.Token(validating: "links"))
+        let labels = try #require(TLAStateProjection.Token(validating: "labels"))
+        let before = try machine.formalProjection(of: machine.snapshot)
+        #expect(before.value(for: links) == .function([.int(1): .int(2), .int(2): .int(1)]))
+        #expect(before.value(for: labels) == .function([.string("first"): .int(1), .string("second"): .int(2)]))
+
         let transitionBefore = machine.state
         try machine.step(.update)
         #expect(transitionBefore.values[.first] == 1)
         #expect(machine.state.values == [.first: 2, .second: 2])
         #expect(machine.state.labels == [.first: .second, .second: .second])
         #expect(machine.state.links == transitionBefore.links)
+        let after = try machine.formalProjection(of: machine.snapshot)
+        #expect(after.value(for: links) == before.value(for: links))
+        #expect(after.value(for: labels) == .function([.string("first"): .int(2), .string("second"): .int(2)]))
     }
 
     @Test func authoredStateKeepsOrdinaryAndFormalDictionaryTypes() throws {

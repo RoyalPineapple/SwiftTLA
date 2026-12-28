@@ -29,7 +29,6 @@ struct ProcessReader {
     let declaration: StructDeclSyntax
     let holding: Holding
     let declarationOnly: Bool
-    var attachedLinks: [String: TypeSyntax] = [:]
     /// The model has more than one process. Each then keeps its position, so none can leave it out.
     var several = false
     /// The service calls the processes await, each with the step the gate wrote for it.
@@ -1545,10 +1544,10 @@ struct ProcessControl {
     ) throws(Refusal) -> ProcessReader.Next {
         guard let receiver = invocation.receiver else { throw expressions.refuse(invocation.call, "Await a linked member's action.") }
         let source: Gate.LinkedAwaitSyntax
-        if let type = reader.attachedLinks[receiver.text] {
-            source = .init(invocation: invocation, serviceType: type)
-        } else {
-            do { source = try .init(invocation, in: reader.declaration) } catch { throw expressions.refuse(error.source, error.message) }
+        do {
+            source = try .init(invocation, in: reader.declaration)
+        } catch {
+            throw expressions.refuse(error.source, error.message)
         }
         let service = reader.holding.service(receiver.text)
         let input = service?.input(named: invocation.name)

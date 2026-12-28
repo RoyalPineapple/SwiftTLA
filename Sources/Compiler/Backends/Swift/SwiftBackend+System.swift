@@ -16,18 +16,157 @@ import SwiftTLACompilerSupport
 /// A model with members is a member of other models: its `Machine` is its `Interleaving`, whose `SystemEffects` are
 /// the outputs of its own part.
 ///
-/// A model's own state and `@Action` methods are one more box, the first, with the role `self`: its machine is the
-/// `OwnMachine` that the plain pipeline generates from the struct without its members (`ownPart`). Its actions and the
-/// effects it requests are passthroughs of that box under their own names. A step of an own action runs the author's
-/// method on the whole struct, which may read and call the members: the specification's `load`, `perform` and
-/// `store` load, run and store it back.
+/// The holder's inputs and process sites are typed operations on the same struct that owns its members.
+/// Only real children need member storage. The scheduler retains the formal role and site of each turn.
 extension SwiftBackend {
     /// The name of the system's checked machine.
     static let systemMachineName = "Interleaving"
     /// The name of the generated specification type.
     static let systemSpecificationName = "_SwiftTLASystem"
-    /// The name of the machine of a model's own part, its box `self`.
-    static let ownMachineName = "OwnMachine"
+    /// The generated members of `system`, the model `typeName`. `own` is the compiled own part, when it has one: its
+    /// members are emitted next to the system's.
+    package static func systemMembers(
+        _ system: WiredSystemSyntax.System, host: StructDeclSyntax, model: Model?, effects: OperationEffects?,
+        receipt: (module: String, record: Gate.Record)?, own: MacroCompilation?, sites: [String: String] = [:]
+    ) throws -> [DeclSyntax] {
+        let links = system.members.filter(\.isLinked) + system.requirements
+        let capacity = Capacity(effects: effects, receipt: receipt, links: links.map(\.handle),
+                                outputs: saysOwnOutputs(system), source: host.name)
+        if (!system.enabledMembers.isEmpty || system.needsEnabledReceipt) && !system.holdsOnlyOwned {
+            throw SourceParseDiagnostic(message: "A selected member turn needs an entirely owned holder.", source: host.name)
+        }
+        let ownerQueries = own.map { system.queriesOwner || !$0.nativeEnabledActionIDs.isEmpty } ?? false
+        if ownerQueries && !system.holdsOnlyOwned {
+            throw SourceParseDiagnostic(message: "isEnabled on the owner needs an entirely owned model.", source: host.name)
+        }
+        let queries = SystemQueries(system, host: host, model: model, own: own)
+        let calls = own?.calledOperations ?? [:]
+        let reaching = system.own?.memberActions ?? []
+        // Use the same authored processes as the held turn's parameter type.
+        let hasTurnBindings = own.map { SwiftEmitter(model: $0).hasTurnBindings } ?? false
+        let ownedHandles = system.members.filter { !$0.isLinked }.map(\.handle)
+        let steps = system.own?.memberSteps ?? []
+        let part = try own?.ownPart(owning: ownedHandles, memberSteps: steps, memberActions: reaching)
+        let source = try (ownerQueries ? ownerEnabledness(own) : "")
+            + heldSteps(system, receipt: receipt, host: host)
+            + systemSource(system, declaration: host, sites: sites, queries: queries, calls: calls,
+                                compiled: own, hasTurnBindings: hasTurnBindings, capacity: capacity)
+            + linkedModelSource(system, host: host, own: own, hasTurnBindings: hasTurnBindings, capacity: capacity)
+            + linkedHolderSource(system, own: own, capacity: capacity)
+        guard let own, let part else {
+            let surface = system.holdsOnlyOwned ? SwiftEmitter.noInputStep + "\n" : ""
+            let fields = holderFields("Self", read: [], settings: system.configuration.map(\.name),
+                                      members: system.members.filter { !$0.isLinked }.map(\.handle))
+            return try nativeDeclarations(surface + source + "\n" + fields)
+        }
+        guard own.isSystemMember else {
+            throw SourceParseDiagnostic(message: "The model's own state cannot be stored as a system member.", source: host.name)
+        }
+        var emitter = SwiftEmitter(model: part, ownerQueries: ownerQueries)
+        var declarations = try emitter.ownerDeclarations(for: system)
+        declarations += try emitter.ownedInitialDeclarations(for: system)
+        declarations += try emitter.ownerTurnDeclarations()
+        return declarations + (try nativeDeclarations(source))
+    }
+
+    /// Match only the holder's own inputs and turns. Unprojected movement
+    /// stays nil so the checker tests the entire composed transition.
+    private static func ownerFairnessSource(_ system: WiredSystemSyntax.System, compiled: MacroCompilation?) -> String {
+        guard let compiled, !compiled.program.behavior.fairness.isEmpty else { return "" }
+        return """
+            @_documentation(visibility: internal)
+            public static func _ownerFairness(_ _model: Model) throws -> [SwiftTLA.MachineFairnessCondition<SwiftTLA.SystemSnapshot, Action>] {
+                try _model._ownerConditions().map { condition -> SwiftTLA.MachineFairnessCondition<SwiftTLA.SystemSnapshot, Action> in
+                    let matches = condition.matches
+                    let changes = condition.changes.map { projected
+                        -> @Sendable (SwiftTLA.SystemSnapshot, SwiftTLA.SystemSnapshot) throws -> \(nativeBoolType) in
+                        { before, after in
+                            try projected(before._model(as: Model.self), after._model(as: Model.self))
+                        }
+                    }
+                    return (name: "self." + condition.name, isStrong: condition.isStrong,
+                            matches: { Self._ownAction($0).map(matches) ?? false }, changes: changes)
+                }
+            }
+            """
+    }
+
+    /// Reuse the same action lift as the scheduler. A process case never enters
+    /// the request surface; the generated switch binds the owner's typed case.
+    private static func ownerEnabledness(_ own: MacroCompilation?) -> String {
+        guard let own else { return "" }
+        let inside = WiredSystemSyntax.insideCaseName(WiredSystemSyntax.ownRole)
+        var cases = own.inputActions.map { operation in
+            let role = WiredSystemSyntax.inputCaseName(operation.method.name)
+            return "case .\(operation.action.swiftIdentifier): _selected = .`\(role)`(_action)"
+        }
+        for site in own.insideTurnActions {
+            cases.append("case .\(site.swiftIdentifier): _selected = .`\(inside)`(_action)")
+        }
+        if cases.count != own.api.actions.count {
+            cases.append("default: return false")
+        }
+        return """
+            fileprivate static func _swiftTLAEnabled(_ _action: Action, on _model: Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                let _selected: Machine.Action
+                switch _action {
+                \(cases.joined(separator: "\n"))
+                }
+                return try Machine._ownedEnabled(_selected, on: _model)
+            }
+
+            """
+    }
+
+    /// One overload for the selected owned turns. The checked role path constructs
+    /// the real machine case. It adds neither a StepInput nor a public operation.
+    private static func heldSteps(
+        _ system: WiredSystemSyntax.System, receipt: (module: String, record: Gate.Record)?, host: StructDeclSyntax
+    ) throws -> String {
+        let operation: String
+        if system.needsEnabledReceipt {
+            guard let receipt else {
+                throw SourceParseDiagnostic(message: "Selecting a sibling's turn requires SwiftTLAGate in this target.", source: host.name)
+            }
+            operation = "private typealias _OwnedOperation = SwiftTLAGateRecord." + receipt.record.enabledName(module: receipt.module)
+        } else {
+            guard !system.enabledMembers.isEmpty else { return "" }
+            operation = "private " + Gate.EnabledSite.selector(system.enabledMembers, named: "_OwnedOperation", action: "Machine.Action")
+        }
+        return """
+            \(operation)
+            private enum _OwnedSelection: Swift.Sendable { case action(_OwnedOperation) }
+
+            private func isEnabled(_ _probe: _OwnedSelection) -> SwiftTLA.TLAValue.BooleanLiteralType {
+                let _selected: Machine.Action
+                switch _probe {
+                case .action(let _operation): _selected = _operation.selected
+                }
+                do {
+                    return try Machine._ownedEnabled(_selected, on: self)
+                } catch {
+                    Swift.preconditionFailure("isEnabled(_:) failed: \\(error)")
+                }
+            }
+
+            """
+    }
+
+    private static func networkStart(_ system: WiredSystemSyntax.System) -> String {
+        let receives = system.own?.checked.processes.first?.plan?.turns.contains { $0.call != nil } == true
+        let delivery = receives ? """
+            public static func _receive(_ response: SwiftTLA.TransitionEffectObservation,
+                address: SwiftTLA.LinkedReturnAddress, on _model: inout Model) throws {
+                try Model._heldReceiving(response, address: address, on: &_model)
+            }
+            """ : ""
+        return """
+            public static func _networkRoots(_ _parts: SwiftTLA.SystemModels) throws -> [Model] {
+                try Model._networkRoots(_parts)
+            }
+            \(delivery)
+            """
+    }
 
     /// Swift needs the typed accessors in the defining module even when
     /// checking must wait for the consumer's declaration record.
@@ -82,118 +221,6 @@ extension SwiftBackend {
             }
             """
         }.joined(separator: "\n")
-    }
-
-    /// The generated members of `system`, the model `typeName`. `own` is the compiled own part, when it has one: its
-    /// members are emitted next to the system's.
-    package static func systemMembers(
-        _ system: WiredSystemSyntax.System, host: StructDeclSyntax, model: Model?, effects: OperationEffects?,
-        receipt: (module: String, record: Gate.Record)?, own: MacroCompilation?, sites: [String: String] = [:]
-    ) throws -> [DeclSyntax] {
-        let links = system.members.filter(\.isLinked) + system.requirements
-        let capacity = Capacity(effects: effects, receipt: receipt, links: links.map(\.handle),
-                                outputs: saysOwnOutputs(system), source: host.name)
-        if (!system.enabledMembers.isEmpty || system.needsEnabledReceipt) && !system.holdsOnlyOwned {
-            throw SourceParseDiagnostic(message: "A selected member turn needs an entirely owned holder.", source: host.name)
-        }
-        if let own, system.queriesOwner || !own.nativeEnabledActionIDs.isEmpty, !system.holdsOnlyOwned {
-            throw SourceParseDiagnostic(message: "isEnabled on the owner needs an entirely owned model.", source: host.name)
-        }
-        let queries = SystemQueries(system, host: host, model: model, own: own)
-        let calls = own?.calledOperations ?? [:]
-        let reaching = system.own?.memberActions ?? []
-        // Use the same authored processes as the held turn's parameter type.
-        let hasTurnBindings = own.map { SwiftEmitter(model: $0).hasTurnBindings } ?? false
-        let source = try ownerEnabledness(system, own: own)
-            + heldSteps(system, receipt: receipt, host: host)
-            + systemSource(system, declaration: host, sites: sites, queries: queries, calls: calls,
-                                compiled: own, hasTurnBindings: hasTurnBindings, capacity: capacity)
-            + linkedModelSource(system, host: host, own: own, hasTurnBindings: hasTurnBindings, capacity: capacity)
-            + linkedHolderSource(system, host: host, own: own, capacity: capacity)
-        guard let own else {
-            let surface = system.holdsOnlyOwned ? SwiftEmitter.noInputStep + "\n" : ""
-            let fields = holderFields("Self", read: [], settings: system.configuration.map(\.name),
-                                      members: system.members.filter { !$0.isLinked }.map(\.handle))
-            return try nativeDeclarations(surface + source + "\n" + fields)
-        }
-        guard own.isSystemMember else {
-            throw SourceParseDiagnostic(message: "The model's own state cannot be stored as a system member.", source: host.name)
-        }
-        // A step that uses a member runs only in place, on the whole struct: every turn of such a model must, or its
-        // run would stop where a turn cannot be taken.
-        let ownedHandles = system.members.filter { !$0.isLinked }.map(\.handle)
-        let steps = system.own?.memberSteps ?? []
-        let part = try own.ownPart(owning: ownedHandles, memberSteps: steps, memberActions: reaching,
-                                   hasKey: system.holdsOnlyOwned || system.holdsOnlyLinked, valueStep: system.holdsOnlyOwned)
-        if !steps.isEmpty, let stuck = SwiftEmitter(model: part).turnsNotInPlace().first {
-            throw SourceParseDiagnostic(message: "The process of a model whose steps use a member runs each turn on the "
-                + "model's struct, and the turn of '\(stuck)' cannot run that way yet, such as a turn that takes a value "
-                + "an earlier turn kept or that follows a branch on a step's answer. Such a model cannot be built yet.",
-                source: host.name)
-        }
-        return try members(for: part) + nativeDeclarations(source)
-    }
-
-    /// Reuse the same action lift as the scheduler. A process case never enters
-    /// the request surface; the generated switch binds the owner's typed case.
-    private static func ownerEnabledness(_ system: WiredSystemSyntax.System, own: MacroCompilation?) -> String {
-        guard system.holdsOnlyOwned, let own else { return "" }
-        guard system.queriesOwner || !own.nativeEnabledActionIDs.isEmpty else { return "" }
-        let inside = WiredSystemSyntax.insideCaseName(WiredSystemSyntax.ownRole)
-        var cases = own.inputActions.map { operation in
-            let role = WiredSystemSyntax.inputCaseName(operation.method.name)
-            return "case .\(operation.action.swiftIdentifier): _selected = .`\(role)`(_action)"
-        }
-        for site in own.insideTurnActions {
-            cases.append("case .\(site.swiftIdentifier): _selected = .`\(inside)`(_action)")
-        }
-        if cases.count != own.api.actions.count {
-            cases.append("default: return false")
-        }
-        return """
-            fileprivate static func _swiftTLAEnabled(_ _action: OwnMachine.Action, on _model: Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                let _selected: Machine.Action
-                switch _action {
-                \(cases.joined(separator: "\n"))
-                }
-                return try Machine._ownedEnabled(_selected, on: _model)
-            }
-
-            """
-    }
-
-    /// One overload for the selected owned turns. The checked role path constructs
-    /// the real machine case. It adds neither a StepInput nor a public operation.
-    private static func heldSteps(
-        _ system: WiredSystemSyntax.System, receipt: (module: String, record: Gate.Record)?, host: StructDeclSyntax
-    ) throws -> String {
-        let operation: String
-        if system.needsEnabledReceipt {
-            guard let receipt else {
-                throw SourceParseDiagnostic(message: "Selecting a sibling's turn requires SwiftTLAGate in this target.", source: host.name)
-            }
-            operation = "private typealias _OwnedOperation = SwiftTLAGateRecord." + receipt.record.enabledName(module: receipt.module)
-        } else {
-            guard !system.enabledMembers.isEmpty else { return "" }
-            operation = "private " + Gate.EnabledSite.selector(system.enabledMembers, named: "_OwnedOperation", action: "Machine.Action")
-        }
-        return """
-            \(operation)
-            private enum _OwnedSelection: Swift.Sendable { case action(_OwnedOperation) }
-
-            private func isEnabled(_ _probe: _OwnedSelection) -> SwiftTLA.TLAValue.BooleanLiteralType {
-                let _selected: Machine.Action
-                switch _probe {
-                case .action(let _operation): _selected = _operation.selected
-                }
-                do {
-                    return try Machine._ownedEnabled(_selected, on: self)
-                } catch {
-                    Swift.preconditionFailure("isEnabled(_:) failed: \\(error)")
-                }
-            }
-
-            """
     }
 
     private static func configurationSource(
@@ -304,28 +331,16 @@ extension SwiftBackend {
         return (source, refinement)
     }
 
-    /// One product for both generated holders and concrete template bindings.
-    /// Keep a child's alternatives typed and check the owner only after assembly.
-    private static func startupProduct(type: String, owner: String, sizes: [String], start: String) -> String {
-        """
-        let _values: [\(type)] = SwiftTLA._initialProduct([\(sizes.joined(separator: ", "))]) { _indices in
-            \(start)
-        }
-        try _checking?.checkHolder(\(owner).self, starts: _values) { $0 }
-        return _values
-        """
-    }
-
     package static func boundStarts(_ binding: Gate.Result.Binding) throws -> String {
         let authored = binding.declaration
-        guard let header = binding.owner.header, let model = binding.owner.model, !model.checkedOnlyInHolder else {
+        guard let header = binding.owner.header, let model = binding.owner.model else {
             throw SourceParseDiagnostic(message: "Start a complete concrete holder.", source: authored.name)
         }
         let fixed = Set<String>(model.settings.enumerated().compactMap { index, setting in
             binding.settingPaths[index] == nil ? setting.name.unescapedSwift : nil
         })
         var choices: [String] = []
-        var sizes: [String] = []
+        var selects: [String] = []
         var arguments: [String] = []
         var matched: Set<String> = []
         // The holder's initializer interleaves settings and supplied roles in
@@ -342,11 +357,11 @@ extension SwiftBackend {
                 }
                 matched.insert(role)
                 if supplied.genericArgumentClause == nil {
-                    let part = "_part\(sizes.count)"
+                    let part = "_part\(selects.count)"
                     let configuration = model.settings.isEmpty ? ".init()" : field
                     choices.append("let \(part) = try \(child.type)._initialValues(configuration: \(configuration), checking: &_checking)")
-                    arguments.append("\(label): \(part)[_indices[\(sizes.count)]]")
-                    sizes.append(part + ".count")
+                    selects.append("guard let \(part)Value = try _choices.next({ \(part) }) else { continue }")
+                    arguments.append("\(label): \(part)Value")
                 } else {
                     guard child.hasDirectStart else {
                         throw SourceParseDiagnostic(message: "The payload member '\(role)' needs checked startup alternatives.", source: item)
@@ -369,56 +384,102 @@ extension SwiftBackend {
             throw SourceParseDiagnostic(message: "Resolve every initial setting and choice of this holder.", source: authored.name)
         }
         let root = "Model(" + arguments.joined(separator: ", ") + ")"
+        let starts = selects.isEmpty ? "let result: [Model] = [\(root)]" : """
+            let _choices = SwiftTLA._InitialChoices(checking: true)
+            var result: [Model] = []
+            repeat {
+                _choices.begin()
+                \(selects.joined(separator: "\n"))
+                result.append(\(root))
+            } while _choices.advance()
+            """
         return """
             public static func _ownedInitialValues(configuration _configuration: Configuration,
                                                    checking _checking: inout SwiftTLA._FixedConfiguration?) throws -> [Model] {
                 \(choices.joined(separator: "\n"))
-                \(startupProduct(type: "Model", owner: "Self", sizes: sizes, start: root))
+                \(starts)
+                try _checking?.checkHolder(Self.self, starts: result) { $0 }
+                return result
             }
             """
     }
 
-    /// Enumerate the owner's own choices and then each child's typed alternatives.
-    /// No choice is made while the loading initializer installs the selected values.
-    private static func initialValuesSource(_ system: WiredSystemSyntax.System, owner: String,
-                                            settings: [String: String]) -> String {
-        guard system.holdsOnlyOwned else {
-            return "public static var _hasLinkedMembers: \(nativeBoolType) { true }"
-        }
+    /// One offer per role, in declaration order. The initializer receives the
+    /// chosen child values instead of constructing defaults and replacing them.
+    static func initialValuesSource(
+        _ system: WiredSystemSyntax.System, ownerStart: (String) throws -> String? = { _ in nil }
+    ) throws -> String {
         let configuration = system.configuration.isEmpty ? "SwiftTLA.EmptyModelConfiguration" : "Configuration"
-        var choices: [String] = []
-        var sizes: [String] = []
-        if let own = system.own {
-            let arguments = own.carriesConfiguration ? "configuration: _configuration" : ""
-            let load = system.loadsWholeSystem ? ".map(\\.state)" : ".map { try $0._systemStep().member._systemModel() }"
-            choices.append("let _own = try OwnMachine.initialMachines(\(arguments))\(load)")
-            sizes.append("_own.count")
+        let settingNames = Set(system.configuration.map(\.name))
+        // A linked product has already selected the real child occurrences.
+        // Consume them at the same authored initialization sites as owned choices.
+        let reads = system.members.enumerated().map { index, member in
+            let read = member.isCopies ? "copies" : "model"
+            return "_\(member.handle): try _parts.\(read)(\(index), as: \(member.typeName).Machine.self)"
         }
-        var members: [String] = []
+        let settings = system.configuration.isEmpty ? ".init()" : "try _parts._configuration(as: Configuration.self)"
+        let selected = "guard let _members = try _select(_choices) else { continue }"
+        let start: String
+        if let initial = try ownerStart(selected) {
+            start = initial
+        } else {
+            let inputs = system.configuration.map { "\($0.name): _configuration.`\($0.name)`" }.joined(separator: ", ")
+            start = """
+            \(selected)
+            result.append(SwiftTLA._withInitialBindings([], members: _members) { Self(\(inputs)) })
+            """
+        }
+        let construction = """
+            fileprivate static func _networkRoots(_ _parts: SwiftTLA.SystemModels) throws -> [Self] {
+                let _members = _SwiftTLAInitialMembers(\(reads.joined(separator: ", ")))
+                return try _holderStarts(configuration: \(settings)) { _ in _members }
+            }
+
+            private static func _holderStarts(configuration _configuration: \(configuration),
+                selecting _select: (SwiftTLA._InitialChoices) throws -> _SwiftTLAInitialMembers?) throws -> [Self] {
+                var result: [Self] = []
+                let _choices = SwiftTLA._InitialChoices(checking: true)
+                repeat {
+                    _choices.begin()
+                    \(start)
+                } while _choices.advance()
+                return result
+            }
+            """
+        guard system.holdsOnlyOwned else {
+            return "public static var _hasLinkedMembers: \(nativeBoolType) { true }\n" + construction
+        }
+        var domains: [String] = []
+        var selections: [String] = []
+        var argumentsForRoles: [String] = []
+        var remaining: [String] = []
         for (index, member) in system.members.enumerated() {
             if member.isCopies {
-                choices.append("try \(member.typeName).Machine._requireOwnedCopyStart(role: \(String(reflecting: member.handle)))")
-                members.append("[:]")
+                domains.append("try \(member.typeName).Machine._requireOwnedCopyStart(role: \(String(reflecting: member.handle)))")
+                argumentsForRoles.append("_\(member.handle): [:]")
                 continue
             }
-            let input = settings[member.handle] ?? ".init()"
-            choices.append("let _part\(index) = try \(member.typeName)._initialValues("
-                + "configuration: \(input), checking: &_checking)")
-            members.append("_part\(index)[_indices[\(sizes.count)]]")
-            sizes.append("_part\(index).count")
+            let arguments = member.configuration?.map { $0.swift(reading: "_configuration", fields: settingNames) } ?? []
+            let load = "try \(member.typeName)._initialValues("
+                + "configuration: .init(\(arguments.joined(separator: ", "))), checking: &_checking)"
+            domains.append("""
+                var _part\(index): [\(member.typeName)]?
+                func _offers\(index)() throws -> [\(member.typeName)] {
+                    if let _part\(index) { return _part\(index) }
+                    let _values = \(load)
+                    _part\(index) = _values
+                    return _values
+                }
+                """)
+            selections.append("guard let _chosen\(index) = try _choices.next(_offers\(index)) else { return nil }")
+            remaining.append("if _part\(index) == nil { _ = try _offers\(index)() }")
+            argumentsForRoles.append("_\(member.handle): _chosen\(index)")
         }
-        let start: String
-        if system.loadsWholeSystem {
-            let fields = zip(system.members, members).map { ", \($0.handle): \($1)" }.joined()
-            let state = system.own == nil ? "" : ", _state: _own[_indices[0]]"
-            start = "\(owner)(_swiftTLASystemLoading: _configuration\(state)\(fields))"
-        } else {
-            let root = system.own == nil ? "\(owner)()" : "_own[_indices[0]]"
-            let settings = zip(system.members, members).map { "_root.`_\($0.handle)` = \($1)" }
-            start = (["var _root = " + root] + settings + ["return _root"]).joined(separator: "\n")
-        }
+        let selection = selections.joined(separator: "\n") + "\nreturn _SwiftTLAInitialMembers("
+            + argumentsForRoles.joined(separator: ", ") + ")\n"
         let links = system.members.map { "\($0.typeName)._hasLinkedMembers" }.joined(separator: " || ")
         return """
+            \(construction)
             @_documentation(visibility: internal)
             public static var _hasLinkedMembers: \(nativeBoolType) { \(links) }
             @_documentation(visibility: internal)
@@ -429,39 +490,23 @@ extension SwiftBackend {
             @_documentation(visibility: internal)
             public static func _initialValues(configuration _configuration: \(configuration),
                                               checking _checking: inout SwiftTLA._FixedConfiguration?) throws -> [Self] {
-                \(choices.joined(separator: "\n"))
-                \(startupProduct(type: "Self", owner: "_SwiftTLASystem", sizes: sizes, start: start))
+                \(domains.joined(separator: "\n"))
+                let result = try _holderStarts(configuration: _configuration) { _choices in
+                    \(selection)
+                }
+                // An empty domain must not hide a disjoint fixed assumption.
+                \(remaining.joined(separator: "\n"))
+                try _checking?.checkHolder(_SwiftTLASystem.self, starts: result) { $0 }
+                return result
             }
             """
     }
 
-    /// The system's checked entry receives an own action. Pure holders run the
-    /// value's typed operation. A linked holder still needs its live wiring.
     private static func performSource(_ system: WiredSystemSyntax.System, owner: String) -> String {
         guard let own = system.own, !own.actions.isEmpty else { return "" }
-        if system.holdsOnlyOwned {
-            return """
-                guard let _request = \(owner)._stepInput(_action) else { throw SwiftTLA.SystemMachineError.memberMismatch }
-                _ = try _model._performStep(_request)
-                """
-        }
-        func name(_ identifier: String) -> String { "`" + identifier + "`" }
-        var performs = zip(own.actions, own.actionLabels).map { action, labels in
-            let values = labels.indices.map { "_\($0)" }
-            let pattern = values.isEmpty ? "" : "(" + values.map { "let " + $0 }.joined(separator: ", ") + ")"
-            let arguments = zip(labels, values).map { label, value in label.map { "\($0): \(value)" } ?? value }
-            return "case .\(name(action))\(pattern): try SwiftTLA._authoredStep(_model.\(name(action))("
-                + arguments.joined(separator: ", ") + "))"
-        }
-        // The own machine's actions include its process turns. A turn runs on the own machine and is no input.
-        if own.hasProcess {
-            performs.append("default: throw SwiftTLA.SystemMachineError.memberMismatch")
-        }
-
         return """
-            switch _action {
-            \(performs.joined(separator: "\n"))
-            }
+            guard let _request = \(owner)._stepInput(_action) else { throw SwiftTLA.SystemMachineError.memberMismatch }
+            _ = try _model._performStep(_request)
             """
     }
 
@@ -494,6 +539,11 @@ extension SwiftBackend {
         }
     }
 
+    /// Swift permits stored static tables only on nongeneric declarations.
+    private static func systemGeneric(_ name: String, _ type: String, _ value: String, generic: Bool) -> String {
+        generic ? "public static var \(name): \(type) { \(value) }" : "public static let \(name): \(type) = \(value)"
+    }
+
     private struct WireSource {
         let route: LinkedWire
         var handle: String { route.role }
@@ -506,6 +556,94 @@ extension SwiftBackend {
         let delivery: String
         let expression: String
         let condition: String?
+    }
+
+    /// The root value already stores its state, control and outputs. Bind its typed
+    /// cases here without registering another executable member for the same value.
+    private static func directOwnerSource(_ system: WiredSystemSyntax.System, compiled: MacroCompilation,
+                                          actionCount: Int) throws -> String {
+        let emitter = SwiftEmitter(model: compiled)
+        var cases: [String] = []
+        var inputs: [String] = []
+        for (api, method) in compiled.inputActions {
+            let name = WiredSystemSyntax.inputCaseName(method.name)
+            cases.append("case .`\(name)`(let value): guard case .\(api.swiftIdentifier) = value else { return nil }; return value")
+            let formal = compiled.program[api.compiledAction].renderedName
+            inputs.append("\(String(reflecting: formal)): \(String(reflecting: method.name))")
+        }
+        let inside = WiredSystemSyntax.insideCaseName(WiredSystemSyntax.ownRole)
+        if !compiled.insideTurnActions.isEmpty {
+            let turns = compiled.insideTurnActions.map { ".\($0.swiftIdentifier)" }.joined(separator: ", ")
+            let other = compiled.insideTurnActions.count == compiled.api.actions.count
+                && compiled.surface.actionCases.count <= compiled.api.actions.count ? "" : "default: return nil"
+            cases.append("""
+            case .`\(inside)`(let value):
+                switch value {
+                case \(turns): return value
+                \(other)
+                }
+            """)
+        }
+        let fields = compiled.api.variables.map { "\($0.argumentLabel): _model.\($0.swiftIdentifier)" }.joined(separator: ", ")
+        let location = compiled.surface.actionLocations.isEmpty ? "" : """
+            public static func _ownerLocation(_ name: String) -> SwiftTLA.AuthoredBranchLocation? {
+                Model._actionLocations[name]
+            }
+            """
+        let reply = compiled.inputActions.contains { emitter.returnsValue($0.method.name) } ? """
+            public static func _ownerReplies(_ action: OwnAction) -> Bool { Model._hasReply(action) }
+            """ : ""
+        let call = cases.isEmpty ? "" : """
+            public static func _ownAction(_ action: Action) -> OwnAction? {
+                switch action {
+                \(cases.joined(separator: "\n"))
+                \(cases.count < actionCount ? "default: return nil" : "")
+                }
+            }
+            public static func _ownerCall(_ action: OwnAction) throws -> SwiftTLA.FormalActionCall {
+                try Model._formalCall(for: action)
+            }
+            public static func _ownerLabels(_ action: OwnAction) -> [String] {
+                Model._systemFormalLabels(for: action)
+            }
+            """
+        let dispatch = compiled.inputActions.map { api, method in
+            let name = WiredSystemSyntax.inputCaseName(method.name)
+            return "if case .\(api.swiftIdentifier) = _own { try _visit(.`\(name)`(_own)) }"
+        }
+        let visit = dispatch.isEmpty ? "" : """
+            public static func _visitOwnerInputs(_ model: Model, _ _visit: (Action) throws -> Void) throws {
+                try Model._visitActionCandidates(model: .success(model)) { _own in
+                    \(dispatch.joined(separator: "\n"))
+                }
+            }
+            """
+        let positions = system.own.map { Gate.NativeStorage($0.view, checked: $0.storage).positions } ?? []
+        let finished = positions.map { position in
+            position.family != nil ? "model.\(position.storage).values.allSatisfy { $0 == .finished }"
+                : "model.\(position.storage) == .finished"
+        }.joined(separator: " && ")
+        let completion = positions.isEmpty ? "" : """
+            public static func _ownerFinished(_ model: Model) -> Bool { \(finished) }
+            """
+        return """
+            \(visit)
+            \(completion)
+            public static var _ownerInputs: [String: String] { [\(inputs.isEmpty ? ":" : inputs.joined(separator: ", "))] }
+            public static var _ownerTurnCount: Int { \(compiled.insideTurnActions.count) }
+            public static var _ownerChecksDeadlock: Bool { \(compiled.program.behavior.checkDeadlock) }
+            \(call)
+            \(location)
+            \(reply)
+            \(emitter.embeddedPositionDeclaration(named: "_ownerPosition"))
+            \(emitter.embeddedLocalDeclaration(named: "_ownerLocals"))
+            public static func _ownerFields(_ _model: Model) -> [(name: String, value: String)] {
+                Model.State(\(fields))._nativeReportFieldList
+            }
+            public static func _ownerProjection(_ _model: Model, exported: Bool) throws -> SwiftTLA.TLAStateProjection {
+                try SwiftTLA._heldFormal(Model.self, _model, omittingHolderOutputs: exported)
+            }
+            """
     }
 
     private static func systemSource(_ system: WiredSystemSyntax.System, declaration: StructDeclSyntax,
@@ -521,15 +659,16 @@ extension SwiftBackend {
         func storage(_ handle: String) -> String { "_" + handle }
         // The boxes: the own part first, then the members, each with the machine that a step of the box runs.
         let ownRole = WiredSystemSyntax.ownRole
-        let boxes = (system.own == nil ? [] : [(handle: ownRole, machine: typeName + "." + ownMachineName)])
-            + system.members.map { (handle: $0.handle, machine: $0.typeName + ".Machine") }
+        let boxes = system.members.map { (handle: $0.handle, machine: $0.typeName + ".Machine") }
+        let settingNames = Set(system.configuration.map(\.name))
+        let actions = (system.own == nil ? [] : [(handle: ownRole, machine: typeName)]) + boxes
         let index = Dictionary(uniqueKeysWithValues: boxes.enumerated().map { ($0.element.handle, $0.offset) })
         // A dictionary of copies is one box: its state is every copy's machine, by id.
         let copies = Set(system.members.filter(\.isCopies).map(\.handle))
-        let machineOf = Dictionary(uniqueKeysWithValues: boxes.map { ($0.handle, $0.machine) })
+        let machineOf = Dictionary(uniqueKeysWithValues: actions.map { ($0.handle, $0.machine) })
 
         // A parent with only handlers still sends. Give it a separate sender after the last stored box.
-        let parent = index[ownRole] ?? boxes.count
+        let parent = boxes.count
         func position(_ handle: String) throws -> Int {
             guard let box = index[handle] else {
                 throw SourceParseDiagnostic(message: "No member named '\(handle)' owns this route.", source: host)
@@ -655,13 +794,11 @@ extension SwiftBackend {
                 + "return \(try capacity.gates(action)) }")
         }
         // An owned member's output handler can send on a link from an own turn. Even a quiet branch waits for room.
-        // The gate counts the author's method on the whole model. The own box sees an empty body.
-        if sendsOnLinks, let own = system.own, !own.memberSteps.isEmpty {
+        if sendsOnLinks, !turns.isEmpty {
             let inside = name(WiredSystemSyntax.insideCaseName(ownRole))
-            for turn in turns {
-                guard let step = compiled?.methods[turn.compiledAction]?.name, own.memberSteps.contains(step) else { continue }
+            for (offset, turn) in turns.enumerated() {
                 mostSends.append("if case .\(inside)(.\(turn.swiftIdentifier)) = _action { "
-                    + "return \(try capacity.gates(step)) }")
+                    + "return \(try capacity.turnGates(offset + 1)) }")
             }
         }
         for wire in wires where wire.output && sendsOnLinks && outputs.contains(where: { $0.memberHandle == wire.handle }) {
@@ -697,8 +834,10 @@ extension SwiftBackend {
         // from the member's `SystemActions` entry: an action (a value), an action with arguments (a call that takes
         // them) or neither (an effect). The system's own `SystemActions` lift each entry into the system's `Action`, so
         // the name means the same to a model holding the system, and the system's `Action` declares the entry's value.
-        for (index, box) in boxes.enumerated() {
-            surface.inside(box.handle, machine: box.machine, index: index, copies: copies.contains(box.handle))
+        // The inside steps of a box, under its role. A box of `@Action` steps has none.
+        for box in actions {
+            surface.inside(box.handle, machine: box.machine, index: box.handle == ownRole ? nil : try position(box.handle),
+                           copies: copies.contains(box.handle))
         }
         var passthroughs: [String] = []
         // The system's own effect family, from the same lines: `_systemOutput` gives an `Effect` only for a name that is
@@ -708,13 +847,19 @@ extension SwiftBackend {
         var outputProbes: [String] = [], outputCases: [String] = [], outputReads: [String] = [], outputEquals: [String] = []
         for (line, passthrough) in system.passthroughs.enumerated() {
             let member = machineOf[passthrough.memberHandle] ?? passthrough.memberHandle
-            let (entry, input, unwrap) = surface.input(member, operation: passthrough.name, as: passthrough.publicName)
             let publicName = name(passthrough.publicName), probe = "_Probe_\(line)_\(passthrough.publicName)"
-            passthroughs.append("""
-            SwiftTLA.SystemPassthrough(member: \(try position(passthrough.memberHandle)), \(member).self, \(entry),
-                written: \(String(reflecting: passthrough.name)), name: \(String(reflecting: passthrough.publicName)),
-                action: Action.\(name(input)), memberAction: \(unwrap))
-            """)
+            let operation = passthrough.memberHandle == ownRole
+                ? compiled?.inputActions.first { $0.method.name == passthrough.name } : nil
+            let (entry, input, unwrap) = surface.input(member, operation: passthrough.name, as: passthrough.publicName,
+                ownArguments: operation.map { $0.action.bindings.contains(where: \.isPublic) })
+            if operation != nil { continue }
+            if passthrough.memberHandle != ownRole {
+                passthroughs.append("""
+                SwiftTLA.SystemPassthrough(member: \(try position(passthrough.memberHandle)), \(member).self, \(entry),
+                    written: \(String(reflecting: passthrough.name)), name: \(String(reflecting: passthrough.publicName)),
+                    action: Action.\(name(input)), memberAction: \(unwrap))
+                """)
+            }
             effects.append("public static let \(publicName) = SwiftTLA._systemOutput(Effect(), \(entry))")
             payloads.append("""
             public let \(publicName) = \(member).SystemEffects._Payload().\(name(passthrough.name))
@@ -740,7 +885,7 @@ extension SwiftBackend {
         // is one more alias, which the protocol does not ask for or has a default for.
         let handled = Set(system.handlers.map(\.memberHandle))
         // A member with an `@Outputs` method names its outputs there: Swift checks that its switch covers them.
-        let everyEffect = boxes.filter { !handled.contains($0.handle) }.map { member in
+        let everyEffect = actions.filter { !handled.contains($0.handle) }.map { member in
             let names = system.passthroughs.filter { $0.memberHandle == member.handle }.map(\.name)
             return """
             /// Every effect of `\(member.handle)` is taken: by a method that handles its outputs, or as an output of the model's own.
@@ -762,27 +907,14 @@ extension SwiftBackend {
         let propertyCases = ownProperties.map { "case \(name($0))" }
             + boxes.map { "case \(name($0.handle))(\($0.machine).Property)" }
 
-        // A supplied value contributes the settings of each nested role. Only the bound
-        // declaration knows these paths. Both startup consumers use that same typed constructor.
-        var settings: [String: String] = [:]
-        for member in system.members {
-            guard let arguments = member.configuration else { continue }
-            if arguments.contains(where: { if case .projected = $0.value { true } else { false } }) {
-                guard let receipt = capacity.receipt else {
-                    throw SourceParseDiagnostic(message: "Building '\(member.handle)' needs its bound settings.",
-                        source: member.site)
-                }
-                let field = receipt.record.settingName(module: receipt.module, member: member.handle)
-                settings[member.handle] = "try SwiftTLAGateRecord.\(field)(_configuration)"
-            } else {
-                let fields = arguments.map { $0.swift(reading: "_configuration") }.joined(separator: ", ")
-                settings[member.handle] = "\(member.typeName).Configuration(\(fields))"
+        // A member built with arguments takes its Configuration from the system's: each argument is a field of the
+        // member's Configuration, and Swift checks the labels against it.
+        let memberConfigurations = Dictionary(uniqueKeysWithValues: system.members.compactMap { member in
+            member.configuration.map { arguments in
+                (member.handle, "configuration: { _configuration in \(member.typeName).Configuration("
+                    + arguments.map { $0.swift(reading: "_configuration", fields: settingNames) }.joined(separator: ", ") + ") },")
             }
-        }
-        var memberConfigurations = settings.mapValues { "configuration: { _configuration in \($0) }," }
-        if system.own?.carriesConfiguration == true {
-            memberConfigurations[ownRole] = "configuration: { (_configuration: Configuration) in _configuration },"
-        }
+        })
         let members = boxes.map { member in
             let role = name(member.handle), inside = name(WiredSystemSyntax.insideCaseName(member.handle))
             if let copy = roles[member.handle], copy.isCopies {
@@ -824,6 +956,7 @@ extension SwiftBackend {
         }
         var assumptions: [String] = []
         var constraints: [String] = []
+        var temporalSelections: [String] = []
         let claims = system.claims.enumerated().compactMap { index, claim -> String? in
             let temporal = ".temporal(.\(name(claim.name)), name: \(String(reflecting: claim.name)), "
                 + "observesSystem: \(claim.observesSystem)"
@@ -848,12 +981,27 @@ extension SwiftBackend {
             case .reachable:
                 return ".reachable(.\(name(claim.name)), name: \(String(reflecting: claim.name)), "
                     + "observesSystem: \(claim.observesSystem)) { $0.\(name(claim.name)) }"
-            case .temporal: return "\(temporal)) { $0.\(name(claim.name)) }"
+            case .temporal:
+                guard let observation = claim.observation else { return nil }
+                let selection: String
+                if observation.selections.isEmpty {
+                    selection = ""
+                } else {
+                    let method = "_swiftTLASelection\(index)"
+                    temporalSelections.append("""
+                        fileprivate func \(method)() -> [any Sendable] {
+                            [\(observation.selections.joined(separator: ", "))]
+                        }
+                        """)
+                    selection = ", selections: { $0.\(method)() }"
+                }
+                return "\(temporal), shape: \(observation.shape)\(selection)) { $0.\(name(claim.name)) }"
             case .marked(let word, _, perId: true):
                 return "\(temporal), eachId: { .\(word)($0) }) { $0.\(name(claim.name)) }"
             case .marked(let word, let source, perId: false):
                 let start = source.map { "$0.\(name($0)), " } ?? ""
-                return "\(temporal)) { .\(word)(\(start)$0.\(name(claim.name))) }"
+                let scopes = source == nil ? ".state" : ".state, .state"
+                return "\(temporal), shape: .\(word)(\(scopes))) { .\(word)(\(start)$0.\(name(claim.name))) }"
             case .refinement(let target, let behavior, let roles, let formalName):
                 let fields = roles.keys.sorted().map { "\(String(reflecting: $0)): \(String(reflecting: roles[$0]!))" }
                 let dictionary = fields.isEmpty ? "[:]" : "[" + fields.joined(separator: ", ") + "]"
@@ -863,25 +1011,19 @@ extension SwiftBackend {
             }
         }
         func list(_ entries: [String]) -> String { entries.isEmpty ? "" : "\n" + entries.joined(separator: ",\n") + "\n" }
-        // The author's struct: the own part's, with its own state, or a new one; then each member at its state.
-        // A system with a configuration is built with the loading init, which sets its fields and its members.
+        // A network already owns the complete state. Read each box in slot order.
+        // Never construct a partial owner and overwrite the children it initialized.
         let configured = !system.configuration.isEmpty
-        let memberLoads = boxes.enumerated().filter { $0.element.handle != ownRole }.map { position, member in
-            var value = copies.contains(member.handle)
-                ? "try _models.copies(\(position), as: \(member.machine).self)"
-                : "try _models.model(\(position), as: \(member.machine).self)"
+        let reads = boxes.enumerated().map { slot, member in
+            let many = copies.contains(member.handle)
+            let read = many ? "copies" : "model"
+            var value = "try _models.\(read)(\(slot), as: \(member.machine).self)"
             if linkedHandles.contains(member.handle) {
-                let storage = copies.contains(member.handle) ? "LinkedCopies" : "LinkedDoor"
+                let storage = many ? "LinkedCopies" : "LinkedDoor"
                 value = "SwiftTLA.\(storage)(\(value), role: \(String(reflecting: member.handle)))"
             }
-            return (handle: member.handle, value: value)
+            return "_system.\(name(storage(member.handle))) = \(value)"
         }
-        let start = system.loadsWholeSystem
-            ? "\(typeName)(_swiftTLASystemLoading: try _models._configuration(as: Configuration.self)"
-                + (system.own == nil ? "" : ", _state: try _models._ownMachine(as: \(typeName).\(ownMachineName).self).state")
-                + memberLoads.map { ", \($0.handle): \($0.value)" }.joined() + ")"
-            : system.own == nil ? "\(typeName)()" : "try _models.model(0, as: \(typeName).\(ownMachineName).self)"
-        let loads = system.loadsWholeSystem ? [] : memberLoads.map { "_system.\(name(storage($0.handle))) = \($0.value)" }
         let formal = system.configuration.map { (name: $0.name, path: [$0.name]) }
         let projection = system.configuration.map { "\($0.name): model.\(name($0.name))" }.joined(separator: ", ")
         let refinementConfiguration = configured ? refinementSource(type: "Configuration", projection: projection) : ""
@@ -895,8 +1037,8 @@ extension SwiftBackend {
         let configurationType = configured ? configurationSource(system.configuration, formal: formal) : ""
         // The own part's actions and effects, as a `Wire` with an own end names them.
         let ownTypes = system.own == nil ? "" : """
-            public typealias OwnAction = \(typeName).\(ownMachineName).Action
-            public typealias OwnEffect = \(typeName).\(ownMachineName).SystemEffects.Effect
+            public typealias OwnAction = \(typeName).Action
+            public typealias OwnEffect = \(typeName).SystemEffects.Effect
             """
         // A dictionary client can only use supplied links. The actual key
         // belongs to the caller, even when the target is itself a copy.
@@ -918,7 +1060,7 @@ extension SwiftBackend {
             copies.contains(member.handle)
                 ? "try _models.storedCopies(\(position), as: \(member.machine).self, _model.\(name(storage(member.handle))), bindings: _bindings)"
                 : "try _models.stored(\(position), as: \(member.machine).self, _model"
-                + (member.handle == ownRole ? ")" : ".\(name(storage(member.handle))))")
+                + ".\(name(storage(member.handle))))"
         }
         let ownAction = system.own == nil ? "Never" : "OwnAction"
         // A tuple of values is not `Equatable`: each case compares its values. An `Output` with no case gets Swift's.
@@ -927,48 +1069,7 @@ extension SwiftBackend {
         // A model whose outputs are all its own leaves them as its own `@Outputs` enum, as a model without members
         // does: a model holding it switches over that enum in its `@Outputs` method.
         let ownOutputsOnly = system.own != nil && system.passthroughs.allSatisfy { $0.memberHandle == ownRole }
-        let outputDeclaration = ownOutputsOnly ? """
-            public typealias Output = \(typeName).\(ownMachineName).Output
-
-            public static func output(_ _request: SwiftTLA.TransitionEffectObservation) throws -> Output {
-                try \(typeName).\(ownMachineName)._liveOutput(_request)
-            }
-            """ : """
-            public enum Output: Equatable, Sendable {
-                \(outputCases.joined(separator: "\n"))
-                \(outputEquality)
-            }
-
-            public static func output(_ _request: SwiftTLA.TransitionEffectObservation) throws -> Output {
-                switch SwiftTLA._systemOutputName(_request) {
-                \(outputReads.joined(separator: "\n"))
-                default: throw SwiftTLA.TransitionEffectError.invalidRequest
-                }
-            }
-            """
-
-        return observed.declarations + configurationType + ownedTakes(system, sites: sites) + "\n" + """
-        /// The machine of the system: checked, every order of its members' own steps and of the deliveries on its wires;
-        /// run, the order the engine model `SystemScheduling` picks.
-        public typealias \(checked) = SwiftTLA.SystemMachine<\(specification)>
-
-        /// The machine of the system, as a model holding it names it.
-        public typealias Machine = \(checked)
-
-        \(queries.owner)
-        \(initialValuesSource(system, owner: typeName, settings: settings))
-
-        public enum \(specification): SwiftTLA.SystemSpecification, \(queries.conformances) {
-            \(queries.specification)
-            public typealias Model = \(typeName)
-            public static var _hasLinkedMembers: \(nativeBoolType) { Model._hasLinkedMembers }
-            \(mostSendsSource)
-            public typealias Gateway = any \(typeName).Services
-            \(configured ? "public typealias Configuration = \(typeName).Configuration" : "")
-            \(refinementConfiguration)
-            \(ownedStarts)
-            \(ownTypes)
-
+        let effectFamily = ownOutputsOnly ? "public typealias SystemEffects = Model.SystemEffects" : """
             /// The system's effects, as a model holding it wires, passes through or ignores them: its passed-through
             /// effects, by their public names.
             public enum SystemEffects: SwiftTLA.WiredEffects {
@@ -996,6 +1097,66 @@ extension SwiftBackend {
             }
 
             \(outputProbes.joined(separator: "\n\n"))
+            """
+        let outputDeclaration = ownOutputsOnly ? """
+            public typealias Output = \(compiled?.effectsType.map { $0 + ".Declaration" } ?? "Never")
+            public static func output(_ _request: SwiftTLA.TransitionEffectObservation) throws -> Output {
+                \(compiled?.effectsType.map { "try \($0)._output(_request)" } ?? "throw SwiftTLA.TransitionEffectError.invalidRequest")
+            }
+            """ : """
+            public enum Output: Equatable, Sendable {
+                \(outputCases.joined(separator: "\n"))
+                \(outputEquality)
+            }
+
+            public static func output(_ _request: SwiftTLA.TransitionEffectObservation) throws -> Output {
+                switch SwiftTLA._systemOutputName(_request) {
+                \(outputReads.joined(separator: "\n"))
+                default: throw SwiftTLA.TransitionEffectError.invalidRequest
+                }
+            }
+            """
+
+        let ownedTakes = ownedTakes(system, sites: sites)
+
+        let loading = """
+            public static func load(_ _models: SwiftTLA.SystemModels) throws -> \(typeName) {
+                var _system = try _models._root(as: Model.self)
+                \(reads.joined(separator: "\n"))
+                \(observed.loads)
+                return _system
+            }
+            """
+        func table(_ name: String, _ type: String, _ value: String) -> String {
+            systemGeneric(name, type, value, generic: declaration.genericParameterClause != nil)
+        }
+        let owner = try compiled.map { try directOwnerSource(system, compiled: $0, actionCount: surface.descriptions.count) } ?? ""
+        return observed.declarations + configurationType + ownedTakes + "\n" + """
+        /// The machine of the system: checked, every order of its members' own steps and of the deliveries on its wires;
+        /// run, the order the engine model `SystemScheduling` picks.
+        public typealias \(checked) = SwiftTLA.SystemMachine<\(specification)>
+
+        /// The machine of the system, as a model holding it names it.
+        public typealias Machine = \(checked)
+
+        \(queries.owner)
+        \(system.own != nil ? "" : try initialValuesSource(system))
+        \(temporalSelections.joined(separator: "\n"))
+
+        public enum \(specification): SwiftTLA.SystemSpecification, \(queries.conformances) {
+            \(queries.specification)
+            public typealias Model = \(typeName)
+            public static var _hasLinkedMembers: \(nativeBoolType) { Model._hasLinkedMembers }
+            \(mostSendsSource)
+            public typealias Gateway = any \(typeName).Services
+            \(configured ? "public typealias Configuration = \(typeName).Configuration" : "")
+            \(refinementConfiguration)
+            \(ownedStarts)
+            \(networkStart(system))
+            \(ownTypes)
+            \(owner)
+
+            \(effectFamily)
 
             /// What leaves the model, as an application receives it: one case for each own output and each
             /// passed-through output, by its public name, with the output's values (one value is itself, more are a
@@ -1005,46 +1166,39 @@ extension SwiftBackend {
 
             \(surface.source(propertyCases: propertyCases, ownProperties: ownProperties,
                 extraProperties: specification + ".memberProperties"))
-            public static let name = \(String(reflecting: typeName))
 
-            public static let members: [SwiftTLA.SystemMember<\(specification)>] = [
-                \(members.joined(separator: ",\n"))
-            ]
+            public static var name: Swift.String { \(String(reflecting: typeName)) }
+
+            \(table("members", "[SwiftTLA.SystemMember<\(specification)>]", "[\(list(members))]"))
 
             \(returnSites.joined(separator: "\n"))
             public static var _requirements: [String] { [\(list(requirements))] }
-            \(wholeTurns(system, turns: turns, hasTurnBindings: hasTurnBindings))
+            \(ownerFairnessSource(system, compiled: compiled))
+            \(!system.holdsOnlyOwned && !turns.isEmpty ? wholeTurns(on: typeName, turns: turns, hasTurnBindings: hasTurnBindings) : "")
             public static var _bindings: [SwiftTLA.SystemLinkReference] { [\(list(bindings))] }
             public static var _links: [SwiftTLA.SystemLink] {
                 [\(list(linkedDeclarations(system, links: links, layout: layout)))]
             }
             public static var _outputSites: [SwiftTLA.SystemOutputSite<Self>] { [\(list(outputSites))] }
 
-            public static let wires: [SwiftTLA.SystemWire<\(specification)>] = \(wireArray)
-            public static let handlers: [SwiftTLA.SystemHandler<\(specification)>] = [\(list(handlers))]
+            \(table("wires", "[SwiftTLA.SystemWire<\(specification)>]", "\(wireArray)"))
+            \(table("handlers", "[SwiftTLA.SystemHandler<\(specification)>]", "[\(list(handlers))]"))
             public static var ownedOutputGraph: SwiftTLA.OwnedOutputGraph { \(typeName)._swiftTLAOutputGraph }
             public static var _valueSymmetry: SwiftTLA.ValueSymmetryRecord? { \(typeName)._swiftTLAValueSymmetry }
 
-            public static let passthroughs: [SwiftTLA.SystemPassthrough<\(specification)>] = [\(list(passthroughs))]
+            \(table("passthroughs", "[SwiftTLA.SystemPassthrough<\(specification)>]", "[\(list(passthroughs))]"))
 
             \(everyEffect.joined(separator: "\n\n"))
 
-            public static let claims: [SwiftTLA.SystemClaim<\(specification)>] = [\(list(claims))]
-            public static let _assumptions: [SwiftTLA.SystemAssumption<\(typeName)>] = [\(list(assumptions))]
-            public static let _stateConstraints: [SwiftTLA.SystemStateConstraint<\(typeName)>] = [\(list(constraints))]
-            public static let _actionConstraints: [SwiftTLA.SystemActionConstraint<\(typeName)>] = [\(list(actionConstraints))]
+            \(table("claims", "[SwiftTLA.SystemClaim<\(specification)>]", "[\(list(claims))]"))
+            \(table("_assumptions", "[SwiftTLA.SystemAssumption<\(typeName)>]", "[\(list(assumptions))]"))
+            \(table("_stateConstraints", "[SwiftTLA.SystemStateConstraint<\(typeName)>]", "[\(list(constraints))]"))
+            \(table("_actionConstraints", "[SwiftTLA.SystemActionConstraint<\(typeName)>]", "[\(list(actionConstraints))]"))
 
             public static var queueOverfill: Property? { \(queued ? "." + name(SystemFormalNames.overfillCheckName) : "nil") }
             public static var unacceptedMessage: Property? { \(queued ? "." + name(SystemFormalNames.unacceptedCheckName) : "nil") }
 
-            public static func load(_ _models: SwiftTLA.SystemModels) throws -> \(typeName) {
-                try SwiftTLA._buildAuthoredModel { () throws -> \(typeName) in
-                    var _system = \(start)
-                    \(loads.joined(separator: "\n"))
-                    \(observed.loads)
-                    return _system
-                }
-            }
+            \(loading)
 
             \(callers.isEmpty ? "" : """
             public static func bindCaller<Caller>(_ _model: inout \(typeName), id _id: SwiftTLA.MemberID<Caller>) {
@@ -1218,15 +1372,14 @@ extension SwiftBackend {
         }
         if system.own?.hasProcess == true {
             if hasTurnBindings {
-                take.insert("case 0: return try OwnMachine._heldTake(.init(site: _turn.turn, action: "
-                    + "SwiftTLA._boundAction(_turn, as: OwnMachine.Action.self)), on: &self, includeStutters: _includeStutters)", at: 0)
+                take.insert("case 0: return try Self._heldTake(.init(site: _turn.turn, action: "
+                    + "SwiftTLA._boundAction(_turn, as: Self.Action.self)), on: &self, includeStutters: _includeStutters)", at: 0)
             } else {
-                take.insert("case 0: return try OwnMachine._heldTake(_turn.turn, on: &self, includeStutters: _includeStutters)", at: 0)
+                take.insert("case 0: return try Self._heldTake(_turn.turn, on: &self, includeStutters: _includeStutters)", at: 0)
             }
         }
 
         // Match the envelope once. Actions that call members must run on the whole holder.
-        // The own part's machine models such actions as empty, so never route them through it.
         let actions = system.own?.actions ?? []
         guard !actions.isEmpty else { return (take, "return false") }
         let matches = actions.map { ".\(name(WiredSystemSyntax.inputCaseName($0)))(let _own)" }
@@ -1247,32 +1400,31 @@ extension SwiftBackend {
 
     /// One scheduling site can have several bindings. Keep the concrete action
     /// that selected the process instance with its in-place call for replay.
-    private static func wholeTurns(_ system: WiredSystemSyntax.System, turns: [GeneratedMachineAPI.Action],
+    private static func wholeTurns(on owner: String, turns: [GeneratedMachineAPI.Action],
                                    hasTurnBindings: Bool) -> String {
-        guard system.own?.memberSteps.isEmpty == false else { return "" }
         let inside = WiredSystemSyntax.insideCaseName(WiredSystemSyntax.ownRole)
         let type = "(@Sendable (Model) -> [SwiftTLA.SystemWholeTurn<\(systemSpecificationName)>])?"
         if hasTurnBindings {
             return """
-                public static let _wholeTurns: \(type) = { _model in
-                    OwnMachine._boundTurns(on: _model).map { _turn in
+                public static var _wholeTurns: \(type) { { _model in
+                    \(owner)._boundTurns(on: _model).map { _turn in
                         (.init(site: _turn.site, action: .\(inside)(_turn.action)),
-                         { @Sendable _value in try OwnMachine._authoredTurn(_turn.action, on: &_value, includeStutters: false) })
+                         { @Sendable _value in try \(owner)._heldTake(_turn, on: &_value, includeStutters: false) })
                     }
-                }
+                } }
                 """
         }
         let entries = turns.enumerated().map { index, turn in
             let site = index + 1
             return "(.init(site: \(site), action: .\(inside)(.\(turn.swiftIdentifier))), "
-                + "{ try OwnMachine._authoredTurn(\(site), on: &$0, includeStutters: false) })"
+                + "{ try \(owner)._heldTake(\(site), on: &$0, includeStutters: false) })"
         }
         return """
-            public static let _wholeTurns: \(type) = { _ in
+            public static var _wholeTurns: \(type) { { _ in
                 [
                     \(entries.joined(separator: ",\n"))
                 ]
-            }
+            } }
             """
     }
 
@@ -1329,7 +1481,7 @@ extension SwiftBackend {
         if !own.isEmpty {
             let name = WiredSystemSyntax.insideCaseName(WiredSystemSyntax.ownRole)
             if hasTurnBindings {
-                cases.append("case 0: return .`\(name)`(SwiftTLA._boundAction(_turn, as: OwnMachine.Action.self))")
+                cases.append("case 0: return .`\(name)`(SwiftTLA._boundAction(_turn, as: Self.Action.self))")
             } else {
                 let steps = own.enumerated().map { site, action in
                     "case \(site + 1): return .`\(name)`(.\(action.swiftIdentifier))"
@@ -1355,23 +1507,23 @@ extension SwiftBackend {
 
     /// The same declaration order for a fixed list and for a list read from the current value.
     /// A fixed list stops at the first member whose own list changes with its state.
-    static func ownedTurnsSource(_ system: WiredSystemSyntax.System, hasTurnBindings: Bool) -> String {
+    static func ownedTurnsSource(_ system: WiredSystemSyntax.System, hasTurnBindings: Bool, generic: Bool) -> String {
         let first = system.own == nil ? 0 : 1
         let hasCopies = system.members.contains(where: \.isCopies)
         let own = system.own?.hasProcess == true
-        var fixed = own ? ["for _turn in OwnMachine._heldTurns { _list.append(_Turn(number: _turn, box: 0, turn: _turn)) }"] : []
+        var fixed = own ? ["for _turn in Self._heldTurns { _list.append(_Turn(number: _turn, box: 0, turn: _turn)) }"] : []
         var visits = own ? ["""
-            for _turn in OwnMachine._heldTurns {
+            for _turn in Self._heldTurns {
                 try _visit(_Turn(number: _number, box: 0, turn: _turn))
                 _number += 1
             }
             """] : []
         if hasTurnBindings {
             visits = ["""
-                for _turn in OwnMachine._boundTurns(on: self) {
+                for _turn in Self._boundTurns(on: self) {
                     try _visit(_turn.owned(number: _number, box: 0))
                 }
-                _number += OwnMachine._heldTurns.count
+                _number += Self._heldTurns.count
                 """]
         }
         for (offset, member) in system.members.enumerated() {
@@ -1410,7 +1562,7 @@ extension SwiftBackend {
                 \(observations.joined(separator: "\n"))
             }
             @_documentation(visibility: internal)
-            public static let _fixedTurns: [_Turn]? = \(list)
+            \(systemGeneric("_fixedTurns", "[_Turn]?", list, generic: generic))
             @_documentation(visibility: internal)
             public func _turns<_E: Error>(_ _visit: (_Turn) throws(_E) -> Void) throws(_E) {
                 _ = try _turnSites(_visit)
@@ -1467,6 +1619,25 @@ extension SwiftBackend {
 
         func gates(_ operation: String) throws -> String {
             let entries = try links.map { "\(String(reflecting: $0)): \(try bound(operation, link: $0))" }
+            return "[" + entries.joined(separator: ", ") + "]"
+        }
+
+        /// The dispatch and the receipt use the same one-based owner turn.
+        /// Different process sites can call the same authored method.
+        func turnGates(_ site: Int) throws -> String {
+            let entries = try links.map { link -> String in
+                let value: String
+                if let effects {
+                    guard let row = effects.turns.first(where: { $0.key.roles.isEmpty && $0.key.number == site }),
+                          let count = row.value.demand(for: link) else { throw missingDemand("turn \(site)", link: link) }
+                    value = String(count)
+                } else {
+                    guard let receipt else { throw missingDemand("turn \(site)", link: link) }
+                    let name = receipt.record.demandName(module: receipt.module, operation: nil, link: link)
+                    value = "SwiftTLAGateRecord.\(name)(\(site))"
+                }
+                return "\(String(reflecting: link)): \(value)"
+            }
             return "[" + entries.joined(separator: ", ") + "]"
         }
 
@@ -1659,8 +1830,7 @@ extension SwiftBackend {
             @_documentation(visibility: internal)
             public static var _inputCanChoose: SwiftTLA.TLAValue.BooleanLiteralType { \(mayChoose) }
             @_documentation(visibility: internal)
-            public static let _holdsTurnState: SwiftTLA.TLAValue.BooleanLiteralType =
-                \(storage.joined(separator: " && "))
+            \(systemGeneric("_holdsTurnState", nativeBoolType, storage.joined(separator: " && "), generic: host.genericParameterClause != nil))
             @_documentation(visibility: internal)
             public typealias _Turn = SwiftTLA._OwnedTurn
             \(ownedActionSource(system, compiled: compiled, hasTurnBindings: hasTurnBindings))
@@ -1682,7 +1852,7 @@ extension SwiftBackend {
             @_documentation(visibility: internal)
             public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType { \(says ? "0" : "") }
             \(said)
-            \(ownedTurnsSource(system, hasTurnBindings: hasTurnBindings))
+            \(ownedTurnsSource(system, hasTurnBindings: hasTurnBindings, generic: host.genericParameterClause != nil))
             @_documentation(visibility: internal)
             public static func _holdsActions(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
                 _turn.box >= \(system.own == nil ? 0 : 1)
@@ -1736,27 +1906,7 @@ extension SwiftBackend {
     /// Each step is the author's method called on the struct (`_LinkedHolding.step`): what it sends through `$m` is
     /// what it says on the link `m`, and what it says through `outputs` stays in its outbox. `_sends` is the most each
     /// step can send on each link from its checked row.
-    /// The own actions that answer a caller who awaits them: each one's case of the model's `Machine.Action`, and its
-    /// answer, the author's method called on the struct `model` in place.
-    static func ownAnswers(_ system: WiredSystemSyntax.System, host: StructDeclSyntax)
-        -> [(pattern: String, reply: (_ model: String) -> String)] {
-        guard let own = system.own else { return [] }
-        func name(_ identifier: String) -> String { "`" + identifier + "`" }
-        let answering = Set(host.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }
-            .filter { $0.signature.returnClause != nil }.map(\.name.text))
-        return zip(own.actions, own.actionLabels).compactMap { action, labels in
-            guard answering.contains(action) else { return nil }
-            let values = labels.indices.map { "_\($0)" }
-            let pattern = values.isEmpty ? "" : "(" + values.map { "let " + $0 }.joined(separator: ", ") + ")"
-            let arguments = zip(labels, values).map { label, value in label.map { "\($0): \(value)" } ?? value }
-            return (".\(name(WiredSystemSyntax.inputCaseName(action)))(.\(name(action))\(pattern))", { model in
-                "SwiftTLA._linkedResult(\(model).\(name(action))(\(arguments.joined(separator: ", "))), "
-                    + "operation: Self.\(name("_LinkedOperation_" + action)))"
-            })
-        }
-    }
-
-    static func linkedHolderSource(_ system: WiredSystemSyntax.System, host: StructDeclSyntax, own compiled: MacroCompilation?, capacity: Capacity)
+    static func linkedHolderSource(_ system: WiredSystemSyntax.System, own compiled: MacroCompilation?, capacity: Capacity)
         throws -> String {
         guard system.holdsOnlyLinked, let own = system.own else { return "" }
         func name(_ identifier: String) -> String { "`" + identifier + "`" }
@@ -1867,7 +2017,7 @@ extension SwiftBackend {
                              delivers: { _Input.\(role)($0) }, \(carries))
                 """)
         }
-        // Its process's turns, numbered as its own machine numbers them, each the author's `@Step` method.
+        // The schedule preserves the one-based sites of the authored process.
         let turnMethods = (compiled?.insideTurnActions ?? []).map { compiled?.methods[$0.compiledAction]?.name }
         let hasTurns = own.hasProcess && !turnMethods.isEmpty
         // Each turn's name, as the export writes it: its `@Step` method's (as `ownTurnNames` names a holder's of owned members).
@@ -1879,19 +2029,14 @@ extension SwiftBackend {
         // With owned members, a turn is the own process's or an owned member's (`ownedTurnMembers`).
         let ownedTurns = owned.isEmpty ? nil : try ownedTurnMembers(owned, system: system, hasTurns: hasTurns,
                                                                   capacity: capacity, turnNames: turnNames)
-        // An own action a caller awaits answers on the struct, in place, inside one step of the holder.
-        let answers = ownAnswers(system, host: host).map { answer in
-            "case \(answer.pattern):\n_sent = SwiftTLA._LinkedHolding.step(&self) {\n_reply = try \(answer.reply("$0"))\n}"
-        }
         if !awaits.isEmpty {
-            // The answer its process waits for moves the process on, on its own machine loaded from the struct.
+            // Validate and install only the continuation. Keep the actual doors,
+            // queues and owned values on the same holder.
             inputCases.append("case _answer(SwiftTLA.TransitionEffectObservation, SwiftTLA.LinkedReturnAddress)")
             applies.append("""
                 case ._answer(let _reply, let _address):
-                    guard \(owned.isEmpty ? "let" : "var") _next = try? OwnMachine._heldMachine(self)
-                        ._systemReceiving(_reply, address: _address)._systemModel()
-                    else { return false }
-                    \(owned.map { "_next.\(name($0.handle)) = \(name($0.handle))\n" }.joined())self = _next
+                    do { try Self._heldReceiving(_reply, address: _address, on: &self) }
+                    catch { return false }
                     _sent = []
                 """)
             sends.append("if case ._answer = _input { return SwiftTLA.LinkSlots.none }")
@@ -1932,7 +2077,7 @@ extension SwiftBackend {
             public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
             @_documentation(visibility: internal)
             public func _turns<_E: Error>(_ _visit: (_Turn) throws(_E) -> Void) throws(_E) {
-                for _turn in OwnMachine._heldTurns { try _visit(_turn) }
+                for _turn in Self._heldTurns { try _visit(_turn) }
             }
             @_documentation(visibility: internal)
             public static func _sends(_ _turn: _Turn) -> SwiftTLA.LinkSlots {
@@ -1941,7 +2086,7 @@ extension SwiftBackend {
             @_documentation(visibility: internal)
             public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
                 let _sent = SwiftTLA._LinkedHolding.step(&self) {
-                    guard try OwnMachine._heldTake(_turn, on: &$0) else { throw SwiftTLA._LinkedHolding.Declined() }
+                    guard try Self._heldTake(_turn, on: &$0) else { throw SwiftTLA._LinkedHolding.Declined() }
                 }
                 guard let _sent else { return false }
                 \(record)
@@ -1996,7 +2141,7 @@ extension SwiftBackend {
             public static func _linkedOutputFormal(_ _output: SwiftTLA._NoOutput) -> SwiftTLA.TLAValue {}
             """
         let ownChecked = own.checked
-        // Its own marks, read from its struct without its members: its whole next step, its process, its actions. Its
+        // Owner marks cover the next step, the process and the actions. Its
         // members write their own, and the composer promises each mailbox's delivery. Its turns are its process's steps
         // in `turnMethods` order; a holder whose turn the gate can't name writes none, so its claims stay undecided.
         let fairness = ownChecked.model.map { model -> [String] in
@@ -2111,20 +2256,6 @@ extension SwiftBackend {
             @_documentation(visibility: internal)
             public static func _linkedInput(_ _action: Machine.Action) -> _Input { ._action(_action) }
             \(holderInputs(system))
-            \(answers.isEmpty ? "" : """
-            @_documentation(visibility: internal)
-            public mutating func _answer(_ _input: _Input) -> SwiftTLA.TransitionEffectObservation? {
-                guard case ._action(let _action) = _input else { return nil }
-                var _reply: SwiftTLA.TransitionEffectObservation?
-                let _sent: [SwiftTLA._LinkedHolding.Sent]?
-                switch _action {
-                \((answers + ["default: return nil"]).joined(separator: "\n"))
-                }
-                guard let _sent, let _reply else { return nil }
-                _swiftTLARecordSent(_sent)
-                return _reply
-            }
-            """)
             \(awaits.isEmpty ? "" : """
             @_documentation(visibility: internal)
             public static func _linkedAnswered(_ _reply: SwiftTLA.TransitionEffectObservation, to _address: SwiftTLA.LinkedReturnAddress)
@@ -2146,14 +2277,16 @@ extension SwiftBackend {
     ) throws -> String {
         func name(_ identifier: String) -> String { "`" + identifier + "`" }
         var cases = hasTurns ? ["case _own(SwiftTLA.TLAValue.IntegerLiteralType)"] : []
-        var visits = hasTurns ? ["for _turn in OwnMachine._heldTurns { try _visit(._own(_turn)) }"] : []
+        // A surrounding holder reserves against the whole role path. The local
+        // process occupies box zero even when its enum case crosses a mixed boundary.
+        var sites = hasTurns ? ["case ._own(let site): .init(number: site, box: 0, turn: site)"] : []
+        var visits = hasTurns ? ["for _turn in Self._heldTurns { try _visit(._own(_turn)) }"] : []
         var takes = hasTurns ? ["""
             case ._own(let _turn):
                 _sent = SwiftTLA._LinkedHolding.step(&self) {
-                    guard try OwnMachine._heldTake(_turn, on: &$0) else { throw SwiftTLA._LinkedHolding.Declined() }
+                    guard try Self._heldTake(_turn, on: &$0) else { throw SwiftTLA._LinkedHolding.Declined() }
                 }
             """] : []
-        var sends = hasTurns ? ["case ._own(let _turn): return \(try capacity.turn("_turn", owned: false))"] : []
         var names = hasTurns ? ["""
             case ._own(let _turn):
                 switch _turn {
@@ -2173,17 +2306,19 @@ extension SwiftBackend {
                     }
                 """)
             let box = (system.own == nil ? 0 : 1) + offset
-            sends.append("""
-                case .\(role)(let _turn):
-                    guard let _site = _turn._ownedPosition(box: \(box)) else { return \(capacity.unknown) }
-                    return \(try capacity.turn("_site", owned: true))
-                """)
+            sites.append("case .\(role)(let turn): turn._ownedPosition(box: \(box))")
             names.append("case .\(role)(let _turn): \"\(member.handle)_\" + SwiftTLA._memberTurnName(_turn, of: \(type).self)")
         }
         return """
             @_documentation(visibility: internal)
-            public enum _Turn: Equatable, Sendable {
+            public enum _Turn: Equatable, Sendable, SwiftTLA._OwnedTurnPath {
                 \(cases.joined(separator: "\n"))
+
+                public var _ownedSite: SwiftTLA._OwnedTurn? {
+                    switch self {
+                    \(sites.joined(separator: "\n"))
+                    }
+                }
             }
             @_documentation(visibility: internal)
             public static func _holdsActions(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -2195,9 +2330,8 @@ extension SwiftBackend {
             }
             @_documentation(visibility: internal)
             public static func _sends(_ _turn: _Turn) -> SwiftTLA.LinkSlots {
-                switch _turn {
-                \(sends.joined(separator: "\n"))
-                }
+                guard let _site = _turn._ownedSite else { return \(capacity.unknown) }
+                return \(try capacity.turn("_site", owned: true))
             }
             @_documentation(visibility: internal)
             public mutating func _take(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -2258,17 +2392,24 @@ struct WiredActionSurface {
 
     @discardableResult
     mutating func input(
-        _ member: String, operation: String, as visible: String
+        _ member: String, operation: String, as visible: String, ownArguments: Bool? = nil
     ) -> (entry: String, input: String, unwrap: String) {
         let input = WiredSystemSyntax.inputCaseName(visible)
         let entry = "\(member).SystemActions().\(escaped(operation))"
         let unwrap = "{ if case .\(escaped(input))(let action) = $0 { action } else { nil } }"
         let publicName = escaped(visible)
         actionCases.append("case \(escaped(input))(\(member).Action)")
-        actionCases.append("public static let \(publicName) = SystemActions().\(publicName)._value")
         descriptions.append("""
         case .\(escaped(input))(let action): SwiftTLA._systemPassthroughDescription(\(String(reflecting: visible)), action)
         """)
+        if let ownArguments {
+            let result = ownArguments ? "\(member)._SystemCall_\(operation)<Action>" : "Action"
+            actionCases.append("public static var \(publicName): \(result) { SystemActions().\(publicName)._value }")
+            entries.append("public let \(publicName) = \(entry)._lifted(Action.\(escaped(input)), \(unwrap))")
+            if ownArguments { entries.append("public static var \(publicName): Self { Self() }") }
+            return (entry, input, unwrap)
+        }
+        actionCases.append("public static let \(publicName) = SystemActions().\(publicName)._value")
         entries.append("""
         public let \(publicName) = \(entry)._lifted(Action.\(escaped(input)), \(unwrap))
         public static let \(publicName) = SwiftTLA._systemActionName(Self(), \(entry))

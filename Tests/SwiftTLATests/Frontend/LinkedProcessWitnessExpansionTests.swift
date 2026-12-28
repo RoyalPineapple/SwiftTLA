@@ -47,8 +47,12 @@ struct LinkedProcessWitnessExpansionTests {
             """)
         let holder = try #require(source.statements.first?.item.as(StructDeclSyntax.self))
         let checked = Gate.check(declaration: holder)
+        let continuation = try #require(checked.processes.first?.plan)
+        let sibling = try #require(checked.unresolved.first { $0.message.contains("Inventory") })
         let system = try #require(try WiredSystemSyntax.read(holder, checked: checked))
         let own = try #require(system.own)
+        #expect(own.storage.processes.first?.plan == continuation)
+        #expect(own.storage.unresolved.contains { $0.message == sibling.message && $0.position == sibling.position })
         #expect(own.storage.processes.first?.plan?.turns.compactMap { $0.call?.role } == ["stock"])
         _ = try ModelSourceCompiler.parseForExpansion(own.view, ownPart: true, checked: own.storage)
 

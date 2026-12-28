@@ -96,9 +96,29 @@ struct GroupJudge {
             "2dab76f32e5c77f661cf379d760b3825d1d291d3f889c5210166495c839667ad"
         }
     }
-    private(set) var graph = StateGraph(count: 0, offsets: [0], targets: [], initial: [])
+    private(set) var graph: StateGraph {
+        get {
+            _swiftTLAState_graph
+        }
+        set {
+            _swiftTLAState_graph = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_graph
+        }
+    }
     /// The promises, laid out as `Fairness` says.
-    private(set) var fairness = Fairness(strong: [], takes: [], enabled: [])
+    private(set) var fairness: Fairness {
+        get {
+            _swiftTLAState_fairness
+        }
+        set {
+            _swiftTLAState_fairness = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_fairness
+        }
+    }
 
     /// Only the holder asks: the graph and promises the groups to judge come from.
     mutating func load(graph: StateGraph, fairness: Fairness) {
@@ -149,21 +169,17 @@ struct GroupJudge {
         return failing.isEmpty ? 0 : failing[0]
     }
 
-    struct State {
-        var graph = StateGraph(count: 0, offsets: [0], targets: [], initial: [])
-        var fairness = Fairness(strong: [], takes: [], enabled: [])
-
+    struct State : SwiftTLA._AuthoredModelState {
+        var graph : StateGraph
+        var fairness : Fairness
         public init(graph: StateGraph = StateGraph(count: 0, offsets: [0], targets: [], initial: []), fairness: Fairness = Fairness(strong: [], takes: [], enabled: [])) {
             self.graph = graph
             self.fairness = fairness
         }
-
         public typealias Effects = OutputRequests
-
         public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
             [\State.graph: .init(swiftName: "graph", formalName: "graph"), \State.fairness: .init(swiftName: "fairness", formalName: "fairness")]
         }
-
         public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
             [\State.graph: "graph", \State.fairness: "fairness"]
         }
@@ -608,11 +624,18 @@ struct GroupJudge {
         public func matchedReachabilityProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property] {
             return []
         }
-        public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] {
+        @_documentation(visibility: internal)
+        public func _temporalBindings(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<SwiftTLA._TemporalPredicate<Snapshot>>] {
             return [:]
         }
+
+        public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] {
+            try _temporalBindings(checking: checking).mapValues {
+                $0._predicates()
+            }
+        }
         public func fairnessConditions() throws -> [MachineFairnessCondition<Snapshot, Action>] {
-            let _fairness: [(name: SwiftTLA.TLAValue.StringLiteralType, isStrong: SwiftTLA.TLAValue.BooleanLiteralType, matches: @Sendable (Action) -> SwiftTLA.TLAValue.BooleanLiteralType, changes: (@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType)?)] = []
+            let _fairness: [MachineFairnessCondition<Snapshot, Action>] = []
 
             return _fairness.sorted {
                 $0.name < $1.name
@@ -817,14 +840,14 @@ struct GroupJudge {
             []
         }
         @_documentation(visibility: internal)
-        public static func _heldMachine(_ _model: GroupJudge) -> Self {
-            Self(execution: Snapshot(state: State(graph: _model.graph, fairness: _model.fairness), _value__swiftTLA_effects_2: SwiftTLA._heldOutputs(_model._swiftTLAOutputs)))
-        }
-        @_documentation(visibility: internal)
         public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout GroupJudge,
                                includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false)
             throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             false
+        }
+        @_documentation(visibility: internal)
+        public static func _heldMachine(_ _model: GroupJudge) -> Self {
+            Self(execution: Snapshot(state: State(graph: _model.graph, fairness: _model.fairness), _value__swiftTLA_effects_2: SwiftTLA._heldOutputs(_model._swiftTLAOutputs)))
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout GroupJudge, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1113,6 +1136,23 @@ struct GroupJudge {
         SwiftTLA._LinkedFormal.message(_Outputs._observation(_output))
     }
 
+    init(graph: StateGraph = GroupJudge._swiftTLAStart_graph, fairness: Fairness = GroupJudge._swiftTLAStart_fairness) {
+        self._swiftTLAState_graph = graph
+        self._swiftTLAState_fairness = fairness
+    }
+
+    private var _swiftTLAState_graph: StateGraph
+
+    private static var _swiftTLAStart_graph: StateGraph {
+        StateGraph(count: 0, offsets: [0], targets: [], initial: [])
+    }
+
+    private var _swiftTLAState_fairness: Fairness
+
+    private static var _swiftTLAStart_fairness: Fairness {
+        Fairness(strong: [], takes: [], enabled: [])
+    }
+
     static func _swiftTLAProject<_Source, _Result>(
         _ _carry: @escaping (_Source) -> Machine.Snapshot._Carried, graph _field0: @escaping (_Source) throws -> StateGraph, fairness _field1: @escaping (_Source) throws -> Fairness,
         _ check: ([Machine], (_Source) throws -> Machine) throws -> _Result
@@ -1137,7 +1177,7 @@ struct GroupJudge {
         #else
         let _build = "release"
         #endif
-        return ("2e4cc3b026664f2b41401930f30b245c2ec41f031cc8c125550df8e7ccabc030", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("6f1488501c358467ceeacd6bb5d09379906e63d4ae2d8f4816d728d2f920759e", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1169,16 +1209,13 @@ struct GroupJudge {
     }
 }
 
-extension GroupJudge.State: SwiftTLA._AuthoredModelState {
-}
-
 extension GroupJudge: SwiftTLA.ModelDefinition, SwiftTLA.SystemMemberModel {
 }
 
 extension GroupJudge {
     init(_swiftTLALoading _swiftTLAState: State) {
-        self.`graph` = _swiftTLAState.`graph`
-        self.`fairness` = _swiftTLAState.`fairness`
+        self.`_swiftTLAState_graph` = _swiftTLAState.`graph`
+        self.`_swiftTLAState_fairness` = _swiftTLAState.`fairness`
     }
 }
 

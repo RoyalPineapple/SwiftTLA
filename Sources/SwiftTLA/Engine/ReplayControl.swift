@@ -144,21 +144,161 @@ package struct ReplayControl {
     }
 
     package let traceCount: Int
-    private(set) package var phase: Phase = .shape
-    private(set) package var verdict: Verdict = .pending
-    private(set) package var step: Int = 0
-    private(set) package var dispatched: Int = 0
-    private(set) package var matched: Int = 0
+    private(set) package var phase: Phase {
+        get {
+            _swiftTLAState_phase
+        }
+        set {
+            _swiftTLAState_phase = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_phase
+        }
+    }
+    private(set) package var verdict: Verdict {
+        get {
+            _swiftTLAState_verdict
+        }
+        set {
+            _swiftTLAState_verdict = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_verdict
+        }
+    }
+    private(set) package var step: Int {
+        get {
+            _swiftTLAState_step
+        }
+        set {
+            _swiftTLAState_step = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_step
+        }
+    }
+    private(set) package var dispatched: Int {
+        get {
+            _swiftTLAState_dispatched
+        }
+        set {
+            _swiftTLAState_dispatched = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_dispatched
+        }
+    }
+    private(set) package var matched: Int {
+        get {
+            _swiftTLAState_matched
+        }
+        set {
+            _swiftTLAState_matched = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_matched
+        }
+    }
     /// Independently counted approvals of intermediate checks and the evidence most recently supplied at each stage.
-    private(set) package var shapesAccepted: Int = 0
-    private(set) package var branchesAccepted: Int = 0
-    private(set) package var configurationsAccepted: Int = 0
-    private(set) package var observedAction: Bool = false
-    private(set) package var observedBranchEvidence: Bool = false
-    private(set) package var observedBranchMatch: Bool = false
-    private(set) package var observedDispatch: Bool = false
-    private(set) package var observedConfiguration: Bool = false
-    private(set) package var observedSnapshot: Bool = false
+    private(set) package var shapesAccepted: Int {
+        get {
+            _swiftTLAState_shapesAccepted
+        }
+        set {
+            _swiftTLAState_shapesAccepted = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_shapesAccepted
+        }
+    }
+    private(set) package var branchesAccepted: Int {
+        get {
+            _swiftTLAState_branchesAccepted
+        }
+        set {
+            _swiftTLAState_branchesAccepted = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_branchesAccepted
+        }
+    }
+    private(set) package var configurationsAccepted: Int {
+        get {
+            _swiftTLAState_configurationsAccepted
+        }
+        set {
+            _swiftTLAState_configurationsAccepted = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_configurationsAccepted
+        }
+    }
+    private(set) package var observedAction: Bool {
+        get {
+            _swiftTLAState_observedAction
+        }
+        set {
+            _swiftTLAState_observedAction = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_observedAction
+        }
+    }
+    private(set) package var observedBranchEvidence: Bool {
+        get {
+            _swiftTLAState_observedBranchEvidence
+        }
+        set {
+            _swiftTLAState_observedBranchEvidence = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_observedBranchEvidence
+        }
+    }
+    private(set) package var observedBranchMatch: Bool {
+        get {
+            _swiftTLAState_observedBranchMatch
+        }
+        set {
+            _swiftTLAState_observedBranchMatch = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_observedBranchMatch
+        }
+    }
+    private(set) package var observedDispatch: Bool {
+        get {
+            _swiftTLAState_observedDispatch
+        }
+        set {
+            _swiftTLAState_observedDispatch = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_observedDispatch
+        }
+    }
+    private(set) package var observedConfiguration: Bool {
+        get {
+            _swiftTLAState_observedConfiguration
+        }
+        set {
+            _swiftTLAState_observedConfiguration = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_observedConfiguration
+        }
+    }
+    private(set) package var observedSnapshot: Bool {
+        get {
+            _swiftTLAState_observedSnapshot
+        }
+        set {
+            _swiftTLAState_observedSnapshot = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_observedSnapshot
+        }
+    }
 
     var validTraceCount: Bool { traceCount >= 0 }
 
@@ -288,21 +428,44 @@ package struct ReplayControl {
 
     var terminates: TemporalProperty { .eventually(phase == .done) }
 
-    package struct State {
-        package var phase: Phase = .shape
-        package var verdict: Verdict = .pending
-        package var step: Int = 0
-        package var dispatched: Int = 0
-        package var matched: Int = 0
-        package var shapesAccepted: Int = 0
-        package var branchesAccepted: Int = 0
-        package var configurationsAccepted: Int = 0
-        package var observedAction: Bool = false
-        package var observedBranchEvidence: Bool = false
-        package var observedBranchMatch: Bool = false
-        package var observedDispatch: Bool = false
-        package var observedConfiguration: Bool = false
-        package var observedSnapshot: Bool = false
+    package struct State : SwiftTLA._AuthoredModelState {
+        package var phase: Phase
+        package var verdict: Verdict
+        package var step: Int
+        package var dispatched: Int
+        package var matched: Int
+        package var shapesAccepted: Int
+        package var branchesAccepted: Int
+        package var configurationsAccepted: Int
+        package var observedAction: Bool
+        package var observedBranchEvidence: Bool
+        package var observedBranchMatch: Bool
+        package var observedDispatch: Bool
+        package var observedConfiguration: Bool
+        package var observedSnapshot: Bool
+        public init(phase: Phase = .shape, verdict: Verdict = .pending, step: Int = 0, dispatched: Int = 0, matched: Int = 0, shapesAccepted: Int = 0, branchesAccepted: Int = 0, configurationsAccepted: Int = 0, observedAction: Bool = false, observedBranchEvidence: Bool = false, observedBranchMatch: Bool = false, observedDispatch: Bool = false, observedConfiguration: Bool = false, observedSnapshot: Bool = false) {
+            self.phase = phase
+            self.verdict = verdict
+            self.step = step
+            self.dispatched = dispatched
+            self.matched = matched
+            self.shapesAccepted = shapesAccepted
+            self.branchesAccepted = branchesAccepted
+            self.configurationsAccepted = configurationsAccepted
+            self.observedAction = observedAction
+            self.observedBranchEvidence = observedBranchEvidence
+            self.observedBranchMatch = observedBranchMatch
+            self.observedDispatch = observedDispatch
+            self.observedConfiguration = observedConfiguration
+            self.observedSnapshot = observedSnapshot
+        }
+        public typealias Effects = Never
+        public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
+            [\State.phase: .init(swiftName: "phase", formalName: "phase"), \State.verdict: .init(swiftName: "verdict", formalName: "verdict"), \State.step: .init(swiftName: "step", formalName: "step"), \State.dispatched: .init(swiftName: "dispatched", formalName: "dispatched"), \State.matched: .init(swiftName: "matched", formalName: "matched"), \State.shapesAccepted: .init(swiftName: "shapesAccepted", formalName: "shapesAccepted"), \State.branchesAccepted: .init(swiftName: "branchesAccepted", formalName: "branchesAccepted"), \State.configurationsAccepted: .init(swiftName: "configurationsAccepted", formalName: "configurationsAccepted"), \State.observedAction: .init(swiftName: "observedAction", formalName: "observedAction"), \State.observedBranchEvidence: .init(swiftName: "observedBranchEvidence", formalName: "observedBranchEvidence"), \State.observedBranchMatch: .init(swiftName: "observedBranchMatch", formalName: "observedBranchMatch"), \State.observedDispatch: .init(swiftName: "observedDispatch", formalName: "observedDispatch"), \State.observedConfiguration: .init(swiftName: "observedConfiguration", formalName: "observedConfiguration"), \State.observedSnapshot: .init(swiftName: "observedSnapshot", formalName: "observedSnapshot")]
+        }
+        public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
+            [\State.phase: "phase", \State.verdict: "verdict", \State.step: "step", \State.dispatched: "dispatched", \State.matched: "matched", \State.shapesAccepted: "shapesAccepted", \State.branchesAccepted: "branchesAccepted", \State.configurationsAccepted: "configurationsAccepted", \State.observedAction: "observedAction", \State.observedBranchEvidence: "observedBranchEvidence", \State.observedBranchMatch: "observedBranchMatch", \State.observedDispatch: "observedDispatch", \State.observedConfiguration: "observedConfiguration", \State.observedSnapshot: "observedSnapshot"]
+        }
         public func satisfies(_ invariant: Invariant, configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _value = ReplayControl(_swiftTLALoading: self, configuration: configuration)
             return invariant._read(_value)
@@ -338,33 +501,6 @@ package struct ReplayControl {
                 _all = false
             }
             return _all
-        }
-
-        public init(phase: Phase = .shape, verdict: Verdict = .pending, step: Int = 0, dispatched: Int = 0, matched: Int = 0, shapesAccepted: Int = 0, branchesAccepted: Int = 0, configurationsAccepted: Int = 0, observedAction: Bool = false, observedBranchEvidence: Bool = false, observedBranchMatch: Bool = false, observedDispatch: Bool = false, observedConfiguration: Bool = false, observedSnapshot: Bool = false) {
-            self.phase = phase
-            self.verdict = verdict
-            self.step = step
-            self.dispatched = dispatched
-            self.matched = matched
-            self.shapesAccepted = shapesAccepted
-            self.branchesAccepted = branchesAccepted
-            self.configurationsAccepted = configurationsAccepted
-            self.observedAction = observedAction
-            self.observedBranchEvidence = observedBranchEvidence
-            self.observedBranchMatch = observedBranchMatch
-            self.observedDispatch = observedDispatch
-            self.observedConfiguration = observedConfiguration
-            self.observedSnapshot = observedSnapshot
-        }
-
-        public typealias Effects = Never
-
-        public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
-            [\State.phase: .init(swiftName: "phase", formalName: "phase"), \State.verdict: .init(swiftName: "verdict", formalName: "verdict"), \State.step: .init(swiftName: "step", formalName: "step"), \State.dispatched: .init(swiftName: "dispatched", formalName: "dispatched"), \State.matched: .init(swiftName: "matched", formalName: "matched"), \State.shapesAccepted: .init(swiftName: "shapesAccepted", formalName: "shapesAccepted"), \State.branchesAccepted: .init(swiftName: "branchesAccepted", formalName: "branchesAccepted"), \State.configurationsAccepted: .init(swiftName: "configurationsAccepted", formalName: "configurationsAccepted"), \State.observedAction: .init(swiftName: "observedAction", formalName: "observedAction"), \State.observedBranchEvidence: .init(swiftName: "observedBranchEvidence", formalName: "observedBranchEvidence"), \State.observedBranchMatch: .init(swiftName: "observedBranchMatch", formalName: "observedBranchMatch"), \State.observedDispatch: .init(swiftName: "observedDispatch", formalName: "observedDispatch"), \State.observedConfiguration: .init(swiftName: "observedConfiguration", formalName: "observedConfiguration"), \State.observedSnapshot: .init(swiftName: "observedSnapshot", formalName: "observedSnapshot")]
-        }
-
-        public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
-            [\State.phase: "phase", \State.verdict: "verdict", \State.step: "step", \State.dispatched: "dispatched", \State.matched: "matched", \State.shapesAccepted: "shapesAccepted", \State.branchesAccepted: "branchesAccepted", \State.configurationsAccepted: "configurationsAccepted", \State.observedAction: "observedAction", \State.observedBranchEvidence: "observedBranchEvidence", \State.observedBranchMatch: "observedBranchMatch", \State.observedDispatch: "observedDispatch", \State.observedConfiguration: "observedConfiguration", \State.observedSnapshot: "observedSnapshot"]
         }
     }
 
@@ -619,20 +755,9 @@ package struct ReplayControl {
         }
         private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "phase")!, SwiftTLA._nativeFormalProjectionToken(validating: "verdict")!, SwiftTLA._nativeFormalProjectionToken(validating: "step")!, SwiftTLA._nativeFormalProjectionToken(validating: "dispatched")!, SwiftTLA._nativeFormalProjectionToken(validating: "matched")!, SwiftTLA._nativeFormalProjectionToken(validating: "shapesAccepted")!, SwiftTLA._nativeFormalProjectionToken(validating: "branchesAccepted")!, SwiftTLA._nativeFormalProjectionToken(validating: "configurationsAccepted")!, SwiftTLA._nativeFormalProjectionToken(validating: "observedAction")!, SwiftTLA._nativeFormalProjectionToken(validating: "observedBranchEvidence")!, SwiftTLA._nativeFormalProjectionToken(validating: "observedBranchMatch")!, SwiftTLA._nativeFormalProjectionToken(validating: "observedDispatch")!, SwiftTLA._nativeFormalProjectionToken(validating: "observedConfiguration")!, SwiftTLA._nativeFormalProjectionToken(validating: "observedSnapshot")!]
         public func formalProjection(of snapshot: Snapshot) throws -> SwiftTLA.TLAStateProjection {
-            try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try Self._nativeFormalValue0(snapshot.state.phase)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try Self._nativeFormalValue1(snapshot.state.verdict)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: SwiftTLA._nativeFormalInt(snapshot.state.step)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: SwiftTLA._nativeFormalInt(snapshot.state.dispatched)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: SwiftTLA._nativeFormalInt(snapshot.state.matched)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: SwiftTLA._nativeFormalInt(snapshot.state.shapesAccepted)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: SwiftTLA._nativeFormalInt(snapshot.state.branchesAccepted)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 7, value: SwiftTLA._nativeFormalInt(snapshot.state.configurationsAccepted)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 8, value: SwiftTLA.TLAValue.bool(snapshot.state.observedAction)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 9, value: SwiftTLA.TLAValue.bool(snapshot.state.observedBranchEvidence)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 10, value: SwiftTLA.TLAValue.bool(snapshot.state.observedBranchMatch)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 11, value: SwiftTLA.TLAValue.bool(snapshot.state.observedDispatch)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 12, value: SwiftTLA.TLAValue.bool(snapshot.state.observedConfiguration)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 13, value: SwiftTLA.TLAValue.bool(snapshot.state.observedSnapshot))])
+            var sink = SwiftTLA._NativeProjectionCollector()
+            _ = try _visitFormalProjection(of: snapshot, into: &sink)
+            return try sink.projection()
         }
         public func _visitFormalProjection<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
             of snapshot: Snapshot, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1149,22 +1274,27 @@ package struct ReplayControl {
             return []
         }
         private static func _temporal9(in state: Snapshot, nextState: Snapshot, configuration: Configuration) throws -> TemporalCondition<SwiftTLA.TLAValue.BooleanLiteralType> {
-            try SwiftTLA._authoredTemporal(in: state, nextState: nextState) { state in
-                let _model = try Self._authoredModel(state, configuration: configuration)
-                return _model.`terminates`
-            }
+            let _model = try Self._authoredModel(state, configuration: configuration)
+            return _model.`terminates`
         }
-        public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] {
-            var result: [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] = [:]
+        @_documentation(visibility: internal)
+        public func _temporalBindings(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<SwiftTLA._TemporalPredicate<Snapshot>>] {
+            var result: [Property: TemporalCondition<SwiftTLA._TemporalPredicate<Snapshot>>] = [:]
             if SwiftTLA._nativeSetContains(checking, .terminates) {
-                result[.terminates] = SwiftTLA._authoredTemporalCondition(.eventually(false)) { [configuration] state, nextState in
+                result[.terminates] = SwiftTLA._TemporalPredicate<Snapshot>.bind(.eventually(.state)) { [configuration] state, nextState in
                     try Self._temporal9(in: state, nextState: nextState, configuration: configuration)
                 }
             }
             return result
         }
+
+        public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] {
+            try _temporalBindings(checking: checking).mapValues {
+                $0._predicates()
+            }
+        }
         public func fairnessConditions() throws -> [MachineFairnessCondition<Snapshot, Action>] {
-            let _fairness: [(name: SwiftTLA.TLAValue.StringLiteralType, isStrong: SwiftTLA.TLAValue.BooleanLiteralType, matches: @Sendable (Action) -> SwiftTLA.TLAValue.BooleanLiteralType, changes: (@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType)?)] = [(name: "Next", isStrong: false, matches: { _ in
+            let _fairness: [MachineFairnessCondition<Snapshot, Action>] = [(name: "Next", isStrong: false, matches: { _ in
                         true
                     }, changes: nil)]
 
@@ -1444,14 +1574,14 @@ package struct ReplayControl {
             []
         }
         @_documentation(visibility: internal)
-        public static func _heldMachine(_ _model: ReplayControl) -> Self {
-            Self(execution: Snapshot(state: State(phase: _model.phase, verdict: _model.verdict, step: _model.step, dispatched: _model.dispatched, matched: _model.matched, shapesAccepted: _model.shapesAccepted, branchesAccepted: _model.branchesAccepted, configurationsAccepted: _model.configurationsAccepted, observedAction: _model.observedAction, observedBranchEvidence: _model.observedBranchEvidence, observedBranchMatch: _model.observedBranchMatch, observedDispatch: _model.observedDispatch, observedConfiguration: _model.observedConfiguration, observedSnapshot: _model.observedSnapshot)), configuration: Configuration(traceCount: _model.`traceCount`))
-        }
-        @_documentation(visibility: internal)
         public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout ReplayControl,
                                includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false)
             throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             false
+        }
+        @_documentation(visibility: internal)
+        public static func _heldMachine(_ _model: ReplayControl) -> Self {
+            Self(execution: Snapshot(state: State(phase: _model.phase, verdict: _model.verdict, step: _model.step, dispatched: _model.dispatched, matched: _model.matched, shapesAccepted: _model.shapesAccepted, branchesAccepted: _model.branchesAccepted, configurationsAccepted: _model.configurationsAccepted, observedAction: _model.observedAction, observedBranchEvidence: _model.observedBranchEvidence, observedBranchMatch: _model.observedBranchMatch, observedDispatch: _model.observedDispatch, observedConfiguration: _model.observedConfiguration, observedSnapshot: _model.observedSnapshot)), configuration: Configuration(traceCount: _model.`traceCount`))
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout ReplayControl, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1909,25 +2039,123 @@ package struct ReplayControl {
     }
 
     package init(traceCount: Int) {
+        self._swiftTLAState_phase = Self._swiftTLAStart_phase
+        self._swiftTLAState_verdict = Self._swiftTLAStart_verdict
+        self._swiftTLAState_step = Self._swiftTLAStart_step
+        self._swiftTLAState_dispatched = Self._swiftTLAStart_dispatched
+        self._swiftTLAState_matched = Self._swiftTLAStart_matched
+        self._swiftTLAState_shapesAccepted = Self._swiftTLAStart_shapesAccepted
+        self._swiftTLAState_branchesAccepted = Self._swiftTLAStart_branchesAccepted
+        self._swiftTLAState_configurationsAccepted = Self._swiftTLAStart_configurationsAccepted
+        self._swiftTLAState_observedAction = Self._swiftTLAStart_observedAction
+        self._swiftTLAState_observedBranchEvidence = Self._swiftTLAStart_observedBranchEvidence
+        self._swiftTLAState_observedBranchMatch = Self._swiftTLAStart_observedBranchMatch
+        self._swiftTLAState_observedDispatch = Self._swiftTLAStart_observedDispatch
+        self._swiftTLAState_observedConfiguration = Self._swiftTLAStart_observedConfiguration
+        self._swiftTLAState_observedSnapshot = Self._swiftTLAStart_observedSnapshot
         self.traceCount = traceCount
     }
 
     init(traceCount: Int, phase: Phase, verdict: Verdict, step: Int, dispatched: Int, matched: Int, shapesAccepted: Int, branchesAccepted: Int, configurationsAccepted: Int, observedAction: Bool, observedBranchEvidence: Bool, observedBranchMatch: Bool, observedDispatch: Bool, observedConfiguration: Bool, observedSnapshot: Bool) {
         self.traceCount = traceCount
-        self.phase = phase
-        self.verdict = verdict
-        self.step = step
-        self.dispatched = dispatched
-        self.matched = matched
-        self.shapesAccepted = shapesAccepted
-        self.branchesAccepted = branchesAccepted
-        self.configurationsAccepted = configurationsAccepted
-        self.observedAction = observedAction
-        self.observedBranchEvidence = observedBranchEvidence
-        self.observedBranchMatch = observedBranchMatch
-        self.observedDispatch = observedDispatch
-        self.observedConfiguration = observedConfiguration
-        self.observedSnapshot = observedSnapshot
+        self._swiftTLAState_phase = phase
+        self._swiftTLAState_verdict = verdict
+        self._swiftTLAState_step = step
+        self._swiftTLAState_dispatched = dispatched
+        self._swiftTLAState_matched = matched
+        self._swiftTLAState_shapesAccepted = shapesAccepted
+        self._swiftTLAState_branchesAccepted = branchesAccepted
+        self._swiftTLAState_configurationsAccepted = configurationsAccepted
+        self._swiftTLAState_observedAction = observedAction
+        self._swiftTLAState_observedBranchEvidence = observedBranchEvidence
+        self._swiftTLAState_observedBranchMatch = observedBranchMatch
+        self._swiftTLAState_observedDispatch = observedDispatch
+        self._swiftTLAState_observedConfiguration = observedConfiguration
+        self._swiftTLAState_observedSnapshot = observedSnapshot
+    }
+
+    private var _swiftTLAState_phase: Phase
+
+    private static var _swiftTLAStart_phase: Phase {
+        .shape
+    }
+
+    private var _swiftTLAState_verdict: Verdict
+
+    private static var _swiftTLAStart_verdict: Verdict {
+        .pending
+    }
+
+    private var _swiftTLAState_step: Int
+
+    private static var _swiftTLAStart_step: Int {
+        0
+    }
+
+    private var _swiftTLAState_dispatched: Int
+
+    private static var _swiftTLAStart_dispatched: Int {
+        0
+    }
+
+    private var _swiftTLAState_matched: Int
+
+    private static var _swiftTLAStart_matched: Int {
+        0
+    }
+
+    private var _swiftTLAState_shapesAccepted: Int
+
+    private static var _swiftTLAStart_shapesAccepted: Int {
+        0
+    }
+
+    private var _swiftTLAState_branchesAccepted: Int
+
+    private static var _swiftTLAStart_branchesAccepted: Int {
+        0
+    }
+
+    private var _swiftTLAState_configurationsAccepted: Int
+
+    private static var _swiftTLAStart_configurationsAccepted: Int {
+        0
+    }
+
+    private var _swiftTLAState_observedAction: Bool
+
+    private static var _swiftTLAStart_observedAction: Bool {
+        false
+    }
+
+    private var _swiftTLAState_observedBranchEvidence: Bool
+
+    private static var _swiftTLAStart_observedBranchEvidence: Bool {
+        false
+    }
+
+    private var _swiftTLAState_observedBranchMatch: Bool
+
+    private static var _swiftTLAStart_observedBranchMatch: Bool {
+        false
+    }
+
+    private var _swiftTLAState_observedDispatch: Bool
+
+    private static var _swiftTLAStart_observedDispatch: Bool {
+        false
+    }
+
+    private var _swiftTLAState_observedConfiguration: Bool
+
+    private static var _swiftTLAStart_observedConfiguration: Bool {
+        false
+    }
+
+    private var _swiftTLAState_observedSnapshot: Bool
+
+    private static var _swiftTLAStart_observedSnapshot: Bool {
+        false
     }
 
     static func _swiftTLAProject<_Source, _Result, _Storage>(
@@ -1949,7 +2177,7 @@ package struct ReplayControl {
         #else
         let _build = "release"
         #endif
-        return ("e224327e5a6df3947c069b1eaf0580c24bffd32d6f24e956727dbf9198752bf8", _build, [])
+        return ("832698116e39be908121e84d6531b0d6644e70d00093372e61cb89b42686c202", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1987,9 +2215,6 @@ extension ReplayControl.Phase: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCol
 extension ReplayControl.Verdict: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
 }
 
-extension ReplayControl.State: SwiftTLA._AuthoredModelState {
-}
-
 extension ReplayControl.Configuration: SwiftTLA.GeneratedModelConfiguration {
 }
 
@@ -1998,20 +2223,20 @@ extension ReplayControl: SwiftTLA.ModelDefinition, SwiftTLA.SystemMemberModel {
 
 extension ReplayControl {
     init(_swiftTLALoading _swiftTLAState: State, configuration _swiftTLAConfiguration: Configuration) {
-        self.`phase` = _swiftTLAState.`phase`
-        self.`verdict` = _swiftTLAState.`verdict`
-        self.`step` = _swiftTLAState.`step`
-        self.`dispatched` = _swiftTLAState.`dispatched`
-        self.`matched` = _swiftTLAState.`matched`
-        self.`shapesAccepted` = _swiftTLAState.`shapesAccepted`
-        self.`branchesAccepted` = _swiftTLAState.`branchesAccepted`
-        self.`configurationsAccepted` = _swiftTLAState.`configurationsAccepted`
-        self.`observedAction` = _swiftTLAState.`observedAction`
-        self.`observedBranchEvidence` = _swiftTLAState.`observedBranchEvidence`
-        self.`observedBranchMatch` = _swiftTLAState.`observedBranchMatch`
-        self.`observedDispatch` = _swiftTLAState.`observedDispatch`
-        self.`observedConfiguration` = _swiftTLAState.`observedConfiguration`
-        self.`observedSnapshot` = _swiftTLAState.`observedSnapshot`
+        self.`_swiftTLAState_phase` = _swiftTLAState.`phase`
+        self.`_swiftTLAState_verdict` = _swiftTLAState.`verdict`
+        self.`_swiftTLAState_step` = _swiftTLAState.`step`
+        self.`_swiftTLAState_dispatched` = _swiftTLAState.`dispatched`
+        self.`_swiftTLAState_matched` = _swiftTLAState.`matched`
+        self.`_swiftTLAState_shapesAccepted` = _swiftTLAState.`shapesAccepted`
+        self.`_swiftTLAState_branchesAccepted` = _swiftTLAState.`branchesAccepted`
+        self.`_swiftTLAState_configurationsAccepted` = _swiftTLAState.`configurationsAccepted`
+        self.`_swiftTLAState_observedAction` = _swiftTLAState.`observedAction`
+        self.`_swiftTLAState_observedBranchEvidence` = _swiftTLAState.`observedBranchEvidence`
+        self.`_swiftTLAState_observedBranchMatch` = _swiftTLAState.`observedBranchMatch`
+        self.`_swiftTLAState_observedDispatch` = _swiftTLAState.`observedDispatch`
+        self.`_swiftTLAState_observedConfiguration` = _swiftTLAState.`observedConfiguration`
+        self.`_swiftTLAState_observedSnapshot` = _swiftTLAState.`observedSnapshot`
         self.`traceCount` = _swiftTLAConfiguration.`traceCount`
     }
 }

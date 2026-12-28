@@ -35,7 +35,12 @@ private extension ManualRoot {
 }
 
 private enum MissingOwnedStart: ManualRoot { typealias Model = LampRoom }
-private enum UnsupportedOwner: ManualRoot { typealias Model = Int }
+private enum UnsupportedOwner: ManualRoot {
+    // This value has a structural identity but no executable turns.
+    struct Model: _HeldFields, Sendable {
+        static func _heldFields<Visitor: _HeldFieldVisitor>(_ left: Self, _ right: Self, into visitor: inout Visitor) throws {}
+    }
+}
 private enum NoAlternatives: ManualRoot {
     typealias Model = LampRoom
     static func _ownedInitialValues(configuration _: EmptyModelConfiguration, checking _: inout _FixedConfiguration?) throws -> [Model] {
@@ -45,6 +50,7 @@ private enum NoAlternatives: ManualRoot {
 private enum DeclaredNetwork: ManualRoot {
     typealias Model = LampRoom
     static var _hasLinkedMembers: Bool { true }
+    static func _networkRoots(_ parts: SystemModels) throws -> [Model] { [LampRoom()] }
 }
 private enum BadInitializer: ManualRoot {
     typealias Model = LampRoom

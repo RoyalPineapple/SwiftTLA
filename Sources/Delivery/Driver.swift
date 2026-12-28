@@ -39,8 +39,8 @@ public struct Driver<M: Model> {
         // Receiver events and the reply share the same physical destination.
         // Reserve their combined bound before the first write, even on a quiet branch.
         let events = M.plan(of: request.input).toHolder
-        let needed = events + (request.ticket == nil ? 0 : 1)
-        try #when(outbox.hasRoom(for: needed), "outbox full")
+        let replySlots = request.ticket == nil ? 0 : 1
+        try #when(outbox.admits(events, reserving: replySlots), "outbox full")
         let reply = try receiver.step(request.input)
         inbox.removeFirst()
         if let ticket = request.ticket {

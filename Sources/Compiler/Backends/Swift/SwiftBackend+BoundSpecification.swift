@@ -12,7 +12,7 @@ extension SwiftBackend {
             let argument: String
             var child = "", stored = ""
             if let payload = binding.payloads.first {
-                guard binding.owner.processes.isEmpty, binding.suppliedRoles.isEmpty, !owner.checkedOnlyInHolder else {
+                guard binding.owner.processes.isEmpty, binding.suppliedRoles.isEmpty else {
                     throw SourceParseDiagnostic(message: "Resolve a payload root without a process or nested members.",
                                                 source: binding.declaration)
                 }
@@ -110,11 +110,11 @@ extension SwiftBackend {
             }
             """
         return """
-            public static var _ownerHasProcess: Swift.Bool { \(!processes.isEmpty) }
-            public static var _ownerFairness: [SwiftTLA.MachineFairnessCondition<SwiftTLA.SystemSnapshot, Action>] {
+            public static var _ownerTurnCount: Int { \(binding.owner.sites.count) }
+            public static func _ownerFairness(_ _model: Model) throws -> [SwiftTLA.MachineFairnessCondition<SwiftTLA.SystemSnapshot, Action>] {
                 [\(marks.joined(separator: ",\n"))]
             }
-            public static func _ownerCall(_ action: Action) -> SwiftTLA.FormalActionCall? {
+            public static func _boundCall(_ action: Action) -> SwiftTLA.FormalActionCall? {
                 \(formal)
             }
             """

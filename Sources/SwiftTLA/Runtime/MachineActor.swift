@@ -359,7 +359,7 @@ extension SystemMachine: ActorMachine {
             } catch let failure as MachineActionEvaluationFailure<Action> { throw failure.reason }
             return enabled
         }
-        try Spec.visitInputs(at: snapshot.members, configuration: snapshot.configuration) { action, event in
+        try Spec.visitInputs(at: snapshot.models) { action, event in
             if case .step = event, seen.insert(action).inserted { enabled.append(action) }
         }
         return enabled

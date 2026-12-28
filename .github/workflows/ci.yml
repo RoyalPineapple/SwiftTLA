@@ -522,8 +522,10 @@ jobs:
               if [[ "$product" == SwiftTLATests || "$product" == SwiftTLAGateTests ]]; then
                 events=(--event-stream-output-path ".build/test-diagnostics/$product.jsonl" --event-stream-version 0)
               fi
+              # Retain all liveness rows for reconciliation and stream the short partition progress to CI.
               "${launch[@]}" "${flags[@]}" "${order[@]}" --test-product "$product" "${events[@]}" "${selection[@]}" \
-                2>&1 | tee ".build/test-diagnostics/swift-test-$product.log"
+                2>&1 | tee ".build/test-diagnostics/swift-test-$product.log" \
+                  | awk '!/^Liveness rows [0-9]+ / { print; fflush() }'
               echo "::endgroup::"
               cat ".build/test-diagnostics/swift-test-$product.log" >> .build/test-diagnostics/swift-test.log
               # Every product must run at least one test.

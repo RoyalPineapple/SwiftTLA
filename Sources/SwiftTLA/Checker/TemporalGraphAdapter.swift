@@ -213,6 +213,20 @@ package struct TemporalGraphAdapter<State: Hashable & Sendable, Action: Hashable
         fairnessAvailable: Bool = true,
         renderScope: (Scope) throws -> String
     ) throws -> (report: TemporalAnalysis<State, Action?>, trace: Trace) {
+        try evaluate(bound: property.bound(), initialStates: initialStates, isComplete: isComplete,
+                     checkSafetyPrefixes: checkSafetyPrefixes, finiteSafety: finiteSafety,
+                     fairnessAvailable: fairnessAvailable, renderScope: renderScope)
+    }
+
+    package func evaluate(
+        bound property: TemporalCondition<_TemporalPredicate<State>>,
+        initialStates: [State],
+        isComplete: Bool = true,
+        checkSafetyPrefixes: Bool = false,
+        finiteSafety: FiniteSafetyReceipt? = nil,
+        fairnessAvailable: Bool = true,
+        renderScope: (Scope) throws -> String
+    ) throws -> (report: TemporalAnalysis<State, Action?>, trace: Trace) {
         if let reason = invalidGraph(initialStates: initialStates, isComplete: isComplete) {
             return (.init(status: .unavailable, reason: reason), Trace(path: [], loop: [], edges: []))
         }
@@ -226,6 +240,7 @@ package struct TemporalGraphAdapter<State: Hashable & Sendable, Action: Hashable
             names = table
             return table
         }
+        var readings = finiteSafety?.readings ?? TemporalReadings()
         var finiteLeaf = 0
         let result = try judge(initialStates, formula: questions.map(\.clause),
                                safetyPrefixes: checkSafetyPrefixes,
@@ -239,7 +254,7 @@ package struct TemporalGraphAdapter<State: Hashable & Sendable, Action: Hashable
                 let moves = targets.indices.map { slot in !rejected.moves.contains((slots?[slot] ?? slot) + 1) }
                 return .init(kind: .always, children: 0, states: states, moves: moves, trigger: [])
             }
-            let node = try observe(questions[index - 1], on: region, safety: safety, triggerOnly: trigger)
+            let node = try observe(questions[index - 1], on: region, safety: safety, triggerOnly: trigger, readings: &readings)
             if node.kind != .conditional && !(safety && node.kind == .always) { _ = try scopeNames() }
             return node
         }
@@ -315,7 +330,7 @@ package struct TemporalGraphAdapter<State: Hashable & Sendable, Action: Hashable
         }
     }
 
-    private typealias Predicate = @Sendable (State, State) throws -> Bool
+    private typealias Predicate = _TemporalPredicate<State>
 
     private static func preorder(_ property: TemporalCondition<Predicate>) -> [TemporalCondition<Predicate>] {
         var pending = [property]
@@ -332,12 +347,15 @@ package struct TemporalGraphAdapter<State: Hashable & Sendable, Action: Hashable
     }
 
     private func observe(_ property: TemporalCondition<Predicate>, on region: StateSet,
-                         safety: Bool, triggerOnly: Bool) throws -> TemporalNode {
+                         safety: Bool, triggerOnly: Bool, readings: inout TemporalReadings) throws -> TemporalNode {
         let clause = property.clause
+        func point(_ predicate: Predicate, _ slot: Int) throws -> Bool {
+            predicate.scope == .move ? true : try readings.answer(predicate, at: slot + 1, ordered[slot], ordered[slot])
+        }
         func bits(_ predicate: Predicate) throws -> [Bool] {
             try ordered.indices.map { slot in
                 guard region.members[slot] else { return false }
-                return try predicate(ordered[slot], ordered[slot])
+                return try point(predicate, slot)
             }
         }
         func node(states: [Bool] = [], moves: [Bool] = [], trigger: [Bool] = []) -> TemporalNode {
@@ -349,15 +367,18 @@ package struct TemporalGraphAdapter<State: Hashable & Sendable, Action: Hashable
             var moves = Array(repeating: false, count: targets.count)
             for slot in ordered.indices where region.members[slot] {
                 let source = ordered[slot]
-                if safety {
-                    states[slot] = try predicate(source, source)
+                if safety || predicate.scope == .state {
+                    states[slot] = try point(predicate, slot)
                     if !states[slot] { continue }
                 }
                 for edge in offsets[slot]..<offsets[slot + 1] {
-                    moves[edge] = try predicate(source, state(targets[edge]))
+                    // A state predicate on an outgoing move reads its source.
+                    // A move predicate keeps the actual edge ordinal, even on a self loop.
+                    moves[edge] = predicate.scope == .state ? states[slot]
+                        : try readings.answer(predicate, at: ~(slots?[edge] ?? edge), source, state(targets[edge]))
                     if safety && !moves[edge] { break }
                 }
-                if !safety { states[slot] = try predicate(source, source) }
+                if !safety && predicate.scope != .state { states[slot] = try point(predicate, slot) }
             }
             return node(states: states, moves: moves)
         case .eventually(let predicate), .alwaysEventually(let predicate), .eventuallyAlways(let predicate):
