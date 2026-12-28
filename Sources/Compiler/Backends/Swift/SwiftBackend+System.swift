@@ -328,6 +328,11 @@ extension SwiftBackend {
         }
     }
 
+    /// Swift permits stored static tables only on nongeneric declarations.
+    private static func systemGeneric(_ name: String, _ type: String, _ value: String, generic: Bool) -> String {
+        generic ? "public static var \(name): \(type) { \(value) }" : "public static let \(name): \(type) = \(value)"
+    }
+
     private struct WireSource {
         let route: LinkedWire
         var handle: String { route.role }
@@ -623,6 +628,18 @@ extension SwiftBackend {
             let unwrap = "{ if case .\(name(input))(let action) = $0 { action } else { nil } }"
             let publicName = name(passthrough.publicName), probe = "_Probe_\(line)_\(passthrough.publicName)"
             actionCases.append("case \(name(input))(\(member).Action)")
+            if direct, passthrough.memberHandle == ownRole,
+               let operation = compiled?.inputActions.first(where: { $0.method.name == passthrough.name }) {
+                let takesArguments = operation.action.bindings.contains(where: \.isPublic)
+                let result = takesArguments ? "\(member)._SystemCall_\(passthrough.name)<Action>" : "Action"
+                actionCases.append("public static var \(publicName): \(result) { SystemActions().\(publicName)._value }")
+                entries.append("public let \(publicName) = \(entry)._lifted(Action.\(name(input)), \(unwrap))")
+                if takesArguments { entries.append("public static var \(publicName): Self { Self() }") }
+                descriptions.append("""
+                case .\(name(input))(let action): SwiftTLA._systemPassthroughDescription(\(String(reflecting: passthrough.publicName)), action)
+                """)
+                continue
+            }
             actionCases.append("public static let \(publicName) = SystemActions().\(publicName)._value")
             descriptions.append("""
             case .\(name(input))(let action): SwiftTLA._systemPassthroughDescription(\(String(reflecting: passthrough.publicName)), action)
@@ -877,6 +894,35 @@ extension SwiftBackend {
         // A model whose outputs are all its own leaves them as its own `@Outputs` enum, as a model without members
         // does: a model holding it switches over that enum in its `@Outputs` method.
         let ownOutputsOnly = system.own != nil && system.passthroughs.allSatisfy { $0.memberHandle == ownRole }
+        let effectFamily = direct && ownOutputsOnly ? "public typealias SystemEffects = Model.SystemEffects" : """
+            /// The system's effects, as a model holding it wires, passes through or ignores them: its passed-through
+            /// effects, by their public names.
+            public enum SystemEffects: SwiftTLA.WiredEffects {
+                public struct Effect: Sendable, SwiftTLA.SystemOutputKind {
+                    public typealias _Unnamed = SwiftTLA.SystemUnnamedEffect
+                    private init() {}
+                    \(effects.joined(separator: "\n"))
+                }
+
+                \(probes.joined(separator: "\n"))
+
+                /// Every passthrough of the system, for the check that a model holding it names each effect: a
+                /// passed-through action has a default, a passed-through effect none that a model holding it can use.
+                public protocol _EveryEffect {
+                    \(everyName.joined(separator: "\n"))
+                }
+
+                /// The values each passed-through effect carries, as the member's own family gives them.
+                @dynamicMemberLookup
+                nonisolated public struct _Payload {
+                    public init() {}
+                    \(payloads.joined(separator: "\n"))
+                    public subscript(dynamicMember _: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.SystemNoPayload { SwiftTLA.SystemNoPayload() }
+                }
+            }
+
+            \(outputProbes.joined(separator: "\n\n"))
+            """
         let outputDeclaration = direct && ownOutputsOnly ? """
             public typealias Output = \(compiled?.effectsType.map { $0 + ".Declaration" } ?? "Never")
             public static func output(_ _request: SwiftTLA.TransitionEffectObservation) throws -> Output {
@@ -961,6 +1007,9 @@ extension SwiftBackend {
                 return _system
             }
             """
+        func table(_ name: String, _ type: String, _ value: String) -> String {
+            systemGeneric(name, type, value, generic: declaration.genericParameterClause != nil)
+        }
         let owner = direct ? try compiled.map { try directOwnerSource(system, compiled: $0) } ?? "" : ""
         return observed.declarations + configurationType + ownedTakes + "\n" + """
         /// The machine of the system: checked, every order of its members' own steps and of the deliveries on its wires;
@@ -986,33 +1035,7 @@ extension SwiftBackend {
             \(ownTypes)
             \(owner)
 
-            /// The system's effects, as a model holding it wires, passes through or ignores them: its passed-through
-            /// effects, by their public names.
-            public enum SystemEffects: SwiftTLA.WiredEffects {
-                public struct Effect: Sendable, SwiftTLA.SystemOutputKind {
-                    public typealias _Unnamed = SwiftTLA.SystemUnnamedEffect
-                    private init() {}
-                    \(effects.joined(separator: "\n"))
-                }
-
-                \(probes.joined(separator: "\n"))
-
-                /// Every passthrough of the system, for the check that a model holding it names each effect: a
-                /// passed-through action has a default, a passed-through effect none that a model holding it can use.
-                public protocol _EveryEffect {
-                    \(everyName.joined(separator: "\n"))
-                }
-
-                /// The values each passed-through effect carries, as the member's own family gives them.
-                @dynamicMemberLookup
-                nonisolated public struct _Payload {
-                    public init() {}
-                    \(payloads.joined(separator: "\n"))
-                    public subscript(dynamicMember _: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.SystemNoPayload { SwiftTLA.SystemNoPayload() }
-                }
-            }
-
-            \(outputProbes.joined(separator: "\n\n"))
+            \(effectFamily)
 
             /// What leaves the model, as an application receives it: one case for each own output and each
             /// passed-through output, by its public name, with the output's values (one value is itself, more are a
@@ -1049,11 +1072,9 @@ extension SwiftBackend {
                 }
             }
 
-            public static let name = \(String(reflecting: typeName))
+            public static var name: Swift.String { \(String(reflecting: typeName)) }
 
-            public static let members: [SwiftTLA.SystemMember<\(specification)>] = [
-                \(members.joined(separator: ",\n"))
-            ]
+            \(table("members", "[SwiftTLA.SystemMember<\(specification)>]", "[\(list(members))]"))
 
             \(returnSites.joined(separator: "\n"))
             public static var _requirements: [String] { [\(list(requirements))] }
@@ -1070,19 +1091,19 @@ extension SwiftBackend {
                 return nil
             }
 
-            public static let wires: [SwiftTLA.SystemWire<\(specification)>] = \(wireArray)
-            public static let handlers: [SwiftTLA.SystemHandler<\(specification)>] = [\(list(handlers))]
+            \(table("wires", "[SwiftTLA.SystemWire<\(specification)>]", "\(wireArray)"))
+            \(table("handlers", "[SwiftTLA.SystemHandler<\(specification)>]", "[\(list(handlers))]"))
             public static var ownedOutputGraph: SwiftTLA.OwnedOutputGraph { \(typeName)._swiftTLAOutputGraph }
             public static var _valueSymmetry: SwiftTLA.ValueSymmetryRecord? { \(typeName)._swiftTLAValueSymmetry }
 
-            public static let passthroughs: [SwiftTLA.SystemPassthrough<\(specification)>] = [\(list(passthroughs))]
+            \(table("passthroughs", "[SwiftTLA.SystemPassthrough<\(specification)>]", "[\(list(passthroughs))]"))
 
             \(everyEffect.joined(separator: "\n\n"))
 
-            public static let claims: [SwiftTLA.SystemClaim<\(specification)>] = [\(list(claims))]
-            public static let _assumptions: [SwiftTLA.SystemAssumption<\(typeName)>] = [\(list(assumptions))]
-            public static let _stateConstraints: [SwiftTLA.SystemStateConstraint<\(typeName)>] = [\(list(constraints))]
-            public static let _actionConstraints: [SwiftTLA.SystemActionConstraint<\(typeName)>] = [\(list(actionConstraints))]
+            \(table("claims", "[SwiftTLA.SystemClaim<\(specification)>]", "[\(list(claims))]"))
+            \(table("_assumptions", "[SwiftTLA.SystemAssumption<\(typeName)>]", "[\(list(assumptions))]"))
+            \(table("_stateConstraints", "[SwiftTLA.SystemStateConstraint<\(typeName)>]", "[\(list(constraints))]"))
+            \(table("_actionConstraints", "[SwiftTLA.SystemActionConstraint<\(typeName)>]", "[\(list(actionConstraints))]"))
 
             public static var queueOverfill: Property? { \(queued ? "." + name(SystemFormalNames.overfillCheckName) : "nil") }
             public static var unacceptedMessage: Property? { \(queued ? "." + name(SystemFormalNames.unacceptedCheckName) : "nil") }
@@ -1396,7 +1417,7 @@ extension SwiftBackend {
 
     /// The same declaration order for a fixed list and for a list read from the current value.
     /// A fixed list stops at the first member whose own list changes with its state.
-    static func ownedTurnsSource(_ system: WiredSystemSyntax.System, hasTurnBindings: Bool) -> String {
+    static func ownedTurnsSource(_ system: WiredSystemSyntax.System, hasTurnBindings: Bool, generic: Bool) -> String {
         let first = system.own == nil ? 0 : 1
         let hasCopies = system.members.contains(where: \.isCopies)
         let own = system.own?.hasProcess == true
@@ -1451,7 +1472,7 @@ extension SwiftBackend {
                 \(observations.joined(separator: "\n"))
             }
             @_documentation(visibility: internal)
-            public static let _fixedTurns: [_Turn]? = \(list)
+            \(systemGeneric("_fixedTurns", "[_Turn]?", list, generic: generic))
             @_documentation(visibility: internal)
             public func _turns<_E: Error>(_ _visit: (_Turn) throws(_E) -> Void) throws(_E) {
                 _ = try _turnSites(_visit)
@@ -1689,8 +1710,7 @@ extension SwiftBackend {
             @_documentation(visibility: internal)
             public static var _inputCanChoose: SwiftTLA.TLAValue.BooleanLiteralType { \(mayChoose) }
             @_documentation(visibility: internal)
-            public static let _holdsTurnState: SwiftTLA.TLAValue.BooleanLiteralType =
-                \(storage.joined(separator: " && "))
+            \(systemGeneric("_holdsTurnState", nativeBoolType, storage.joined(separator: " && "), generic: host.genericParameterClause != nil))
             @_documentation(visibility: internal)
             public typealias _Turn = SwiftTLA._OwnedTurn
             \(ownedActionSource(system, compiled: compiled, hasTurnBindings: hasTurnBindings))
@@ -1711,7 +1731,7 @@ extension SwiftBackend {
             @_documentation(visibility: internal)
             public static func _port(_ _said: _Said) -> SwiftTLA.TLAValue.IntegerLiteralType { \(says ? "0" : "") }
             \(said)
-            \(ownedTurnsSource(system, hasTurnBindings: hasTurnBindings))
+            \(ownedTurnsSource(system, hasTurnBindings: hasTurnBindings, generic: host.genericParameterClause != nil))
             @_documentation(visibility: internal)
             public static func _holdsActions(_ _turn: _Turn) -> SwiftTLA.TLAValue.BooleanLiteralType {
                 _turn.box >= \(system.own == nil ? 0 : 1)
