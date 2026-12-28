@@ -5,10 +5,9 @@ extension LinkedReturnAddress {
 extension SystemMachine {
     /// Resolve the exact chain of bindings even if a retired caller is no longer present.
     static func recipient(_ hops: ArraySlice<LinkedReturnAddress.Hop>, service: String, from role: String) -> [Int]? {
-        guard let hop = hops.first else {
-            guard service == role, let box = Spec.members.firstIndex(where: { $0.role == "self" }) else { return nil }
-            return [box]
-        }
+        // A terminal service belongs to this holder. Only real forwarding
+        // roles occupy member slots, including when a copy has since retired.
+        guard let hop = hops.first else { return service == role ? [] : nil }
         guard let binding = Spec._bindings.first(where: {
             $0.target == role && $0.requirement == hop.requirement && Spec.members[$0.box].role == hop.role
         }), Spec.members[binding.box].isCopies == (hop.copy != nil),
@@ -19,16 +18,19 @@ extension SystemMachine {
 
     /// Apply the resolved route as one delivery, without a queue at any forwarding role.
     static func returnStep(_ message: TransitionEffectObservation, to address: LinkedReturnAddress, through boxes: ArraySlice<Int>,
-                           members: [SystemMemberState]) throws -> SystemBoxStep {
-        guard let index = boxes.first else { throw SystemMachineError.memberMismatch }
+                           models: SystemModels) throws -> SystemBoxStep {
         guard let hop = address.hops.first else {
-            guard let machine = members[index].base else { throw SystemMachineError.memberMismatch }
-            let resumed = try machine._systemReceiving(message, address: address)
-            return .init(members: [.init(box: index, member: SystemMemberState(resumed))], requests: [])
+            guard boxes.isEmpty else { throw SystemMachineError.memberMismatch }
+            var model = try Spec.load(models)
+            try Spec._receive(message, address: address, on: &model)
+            var step = SystemBoxStep(members: [], requests: [])
+            step.owner = NetworkOwner(model)
+            return step
         }
+        guard let index = boxes.first, models.members.indices.contains(index) else { throw SystemMachineError.memberMismatch }
         var rest = address
         rest.hops.removeFirst()
-        let member = members[index]
+        let member = models.members[index]
         let changed: SystemMemberState
         if hop.copy == nil, let base = member.base as? any LinkedProvider {
             changed = try SystemMemberState(base.returning(message, to: rest, through: boxes.dropFirst()))
@@ -43,10 +45,11 @@ extension SystemMachine {
 
     func returning(_ message: TransitionEffectObservation, to address: LinkedReturnAddress,
                    through boxes: ArraySlice<Int>) throws -> any SystemMemberMachine {
-        let step = try Self.returnStep(message, to: address, through: boxes, members: snapshot.members)
+        let step = try Self.returnStep(message, to: address, through: boxes, models: snapshot.models)
         var members = snapshot.members
         for change in step.members { members[change.box] = change.member }
-        return Self(members: members, queues: snapshot.queues, configuration: snapshot.configuration)
+        return Self(members: members, queues: snapshot.queues, configuration: snapshot.configuration,
+                    owner: try Spec.updatedOwner(step.owner ?? snapshot.owner, members, snapshot.configuration))
     }
 }
 

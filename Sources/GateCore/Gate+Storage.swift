@@ -99,6 +99,12 @@ extension Gate {
         package let setting: Bool
         package var name: String { Name.unescaped(identifier.text) }
 
+        package var isMember: Bool { variable.attributes.has(Vocabulary.owned) || variable.attributes.has(Vocabulary.linked) }
+
+        package var backingName: String {
+            isMember ? "_" + name : binding.initializer == nil ? name : "_swiftTLAState_" + name
+        }
+
         /// Validate storage before binding handlers. A malformed collection
         /// must not be mistaken for a singleton with a one-argument handler.
         func checkedCopies() throws(HeaderError) -> TypeSyntax? {
@@ -164,12 +170,20 @@ extension Gate {
         }
 
         package let state: [String]
+        package let initialized: Set<String>
+
+        package func storedName(_ name: String) -> String {
+            initialized.contains(name) ? "_swiftTLAState_" + name : name
+        }
+
         package let settings: [String]
         /// The model's processes in reading order.
         package let positions: [Position]
         package let hasMachine: Bool
 
         package init(_ declaration: StructDeclSyntax, checked: DeclarationResult) {
+            let fields = declaration.memberBlock.members.compactMap(StoredProperty.init)
+            initialized = Set(fields.filter { $0.binding.initializer != nil }.map(\.name))
             let processes = checked.header?.processes.map(\.function) ?? []
             positions = processes.map { Position($0, several: processes.count > 1) }
             if let model = checked.model {
@@ -184,7 +198,6 @@ extension Gate {
 
             // An adjacent type may be unavailable to a single-declaration macro.
             // Collect only stored names. Swift supplies their types at the call site.
-            let fields = declaration.memberBlock.members.compactMap(StoredProperty.init)
             state = fields.filter { !$0.setting }.map(\.name)
             settings = fields.filter(\.setting).map(\.name)
             let action = declaration.memberBlock.members.contains { member in

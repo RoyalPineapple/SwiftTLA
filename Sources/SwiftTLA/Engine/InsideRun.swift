@@ -61,12 +61,62 @@ package struct InsideRun {
     package let keeping: [Bool]
     package let limit: Int
 
-    private(set) package var decision: Decision = .working
-    private(set) package var steps: Int = 0
-    private(set) package var origin: Int = 0
+    private(set) package var decision: Decision {
+        get {
+            _swiftTLAState_decision
+        }
+        set {
+            _swiftTLAState_decision = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_decision
+        }
+    }
+    private(set) package var steps: Int {
+        get {
+            _swiftTLAState_steps
+        }
+        set {
+            _swiftTLAState_steps = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_steps
+        }
+    }
+    private(set) package var origin: Int {
+        get {
+            _swiftTLAState_origin
+        }
+        set {
+            _swiftTLAState_origin = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_origin
+        }
+    }
     /// The next root to consider and the current tip of the depth-first walk.
-    private(set) package var root: Int = 1
-    private(set) package var current: Int = 0
+    private(set) package var root: Int {
+        get {
+            _swiftTLAState_root
+        }
+        set {
+            _swiftTLAState_root = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_root
+        }
+    }
+    private(set) package var current: Int {
+        get {
+            _swiftTLAState_current
+        }
+        set {
+            _swiftTLAState_current = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_current
+        }
+    }
     /// Unseen states have a negative cursor. A seen, unfinished state is on the current path.
     private(set) package var cursor: [Int]
     private(set) package var parent: [Int]
@@ -74,6 +124,11 @@ package struct InsideRun {
     private(set) package var length: [Int]
 
     init(count: Int, offsets: [Int], targets: [Int], keeping: [Bool], limit: Int) {
+        self._swiftTLAState_decision = Self._swiftTLAStart_decision
+        self._swiftTLAState_steps = Self._swiftTLAStart_steps
+        self._swiftTLAState_origin = Self._swiftTLAStart_origin
+        self._swiftTLAState_root = Self._swiftTLAStart_root
+        self._swiftTLAState_current = Self._swiftTLAStart_current
         self.count = count
         self.offsets = offsets
         self.targets = targets
@@ -184,16 +239,34 @@ package struct InsideRun {
 
     var terminates: TemporalProperty { .eventually(position == .finished) }
 
-    package struct State {
-        package var decision: Decision = .working
-        package var steps: Int = 0
-        package var origin: Int = 0
-        package var root: Int = 1
-        package var current: Int = 0
+    package struct State : SwiftTLA._AuthoredModelState {
+        package var decision: Decision
+        package var steps: Int
+        package var origin: Int
+        package var root: Int
+        package var current: Int
         package var cursor: [Int]
         package var parent: [Int]
         package var finished: [Bool]
         package var length: [Int]
+        public init(decision: Decision = .working, steps: Int = 0, origin: Int = 0, root: Int = 1, current: Int = 0, cursor: [Int], parent: [Int], finished: [Bool], length: [Int]) {
+            self.decision = decision
+            self.steps = steps
+            self.origin = origin
+            self.root = root
+            self.current = current
+            self.cursor = cursor
+            self.parent = parent
+            self.finished = finished
+            self.length = length
+        }
+        public typealias Effects = Never
+        public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
+            [\State.decision: .init(swiftName: "decision", formalName: "decision"), \State.steps: .init(swiftName: "steps", formalName: "steps"), \State.origin: .init(swiftName: "origin", formalName: "origin"), \State.root: .init(swiftName: "root", formalName: "root"), \State.current: .init(swiftName: "current", formalName: "current"), \State.cursor: .init(swiftName: "cursor", formalName: "cursor"), \State.parent: .init(swiftName: "parent", formalName: "parent"), \State.finished: .init(swiftName: "finished", formalName: "finished"), \State.length: .init(swiftName: "length", formalName: "length")]
+        }
+        public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
+            [\State.decision: "decision", \State.steps: "steps", \State.origin: "origin", \State.root: "root", \State.current: "current", \State.cursor: "cursor", \State.parent: "parent", \State.finished: "finished", \State.length: "length"]
+        }
         public func satisfies(_ invariant: Invariant, configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _value = InsideRun(_swiftTLALoading: self, configuration: configuration)
             return invariant._read(_value)
@@ -211,28 +284,6 @@ package struct InsideRun {
                 _all = false
             }
             return _all
-        }
-
-        public init(decision: Decision = .working, steps: Int = 0, origin: Int = 0, root: Int = 1, current: Int = 0, cursor: [Int], parent: [Int], finished: [Bool], length: [Int]) {
-            self.decision = decision
-            self.steps = steps
-            self.origin = origin
-            self.root = root
-            self.current = current
-            self.cursor = cursor
-            self.parent = parent
-            self.finished = finished
-            self.length = length
-        }
-
-        public typealias Effects = Never
-
-        public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
-            [\State.decision: .init(swiftName: "decision", formalName: "decision"), \State.steps: .init(swiftName: "steps", formalName: "steps"), \State.origin: .init(swiftName: "origin", formalName: "origin"), \State.root: .init(swiftName: "root", formalName: "root"), \State.current: .init(swiftName: "current", formalName: "current"), \State.cursor: .init(swiftName: "cursor", formalName: "cursor"), \State.parent: .init(swiftName: "parent", formalName: "parent"), \State.finished: .init(swiftName: "finished", formalName: "finished"), \State.length: .init(swiftName: "length", formalName: "length")]
-        }
-
-        public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
-            [\State.decision: "decision", \State.steps: "steps", \State.origin: "origin", \State.root: "root", \State.current: "current", \State.cursor: "cursor", \State.parent: "parent", \State.finished: "finished", \State.length: "length"]
         }
     }
 
@@ -482,23 +533,9 @@ package struct InsideRun {
         }
         private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "decision")!, SwiftTLA._nativeFormalProjectionToken(validating: "steps")!, SwiftTLA._nativeFormalProjectionToken(validating: "origin")!, SwiftTLA._nativeFormalProjectionToken(validating: "root")!, SwiftTLA._nativeFormalProjectionToken(validating: "current")!, SwiftTLA._nativeFormalProjectionToken(validating: "cursor")!, SwiftTLA._nativeFormalProjectionToken(validating: "parent")!, SwiftTLA._nativeFormalProjectionToken(validating: "finished")!, SwiftTLA._nativeFormalProjectionToken(validating: "length")!, SwiftTLA._nativeFormalProjectionToken(validating: "pc")!]
         public func formalProjection(of snapshot: Snapshot) throws -> SwiftTLA.TLAStateProjection {
-            try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try Self._nativeFormalValue2(snapshot.state.decision)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: SwiftTLA._nativeFormalInt(snapshot.state.steps)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: SwiftTLA._nativeFormalInt(snapshot.state.origin)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: SwiftTLA._nativeFormalInt(snapshot.state.root)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: SwiftTLA._nativeFormalInt(snapshot.state.current)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: try Self._nativeFormalValue0(snapshot.state.cursor)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: try Self._nativeFormalValue0(snapshot.state.parent)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 7, value: try Self._nativeFormalValue1(snapshot.state.finished)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 8, value: try Self._nativeFormalValue0(snapshot.state.length)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 9, value: try { () throws -> SwiftTLA.TLAValue in
-                            switch snapshot._value_pc_9 {
-                            case .location0:
-                                return SwiftTLA._nativeFormalString("advance")
-                            case .location1:
-                                return SwiftTLA._nativeFormalString("Done")
-                            }
-                        }())])
+            var sink = SwiftTLA._NativeProjectionCollector()
+            _ = try _visitFormalProjection(of: snapshot, into: &sink)
+            return try sink.projection()
         }
         public func _visitFormalProjection<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
             of snapshot: Snapshot, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -946,22 +983,27 @@ package struct InsideRun {
             return []
         }
         private static func _temporal3(in state: Snapshot, nextState: Snapshot, configuration: Configuration) throws -> TemporalCondition<SwiftTLA.TLAValue.BooleanLiteralType> {
-            try SwiftTLA._authoredTemporal(in: state, nextState: nextState) { state in
-                let _model = try Self._authoredModel(state, configuration: configuration)
-                return _model.`terminates`
-            }
+            let _model = try Self._authoredModel(state, configuration: configuration)
+            return _model.`terminates`
         }
-        public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] {
-            var result: [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] = [:]
+        @_documentation(visibility: internal)
+        public func _temporalBindings(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<SwiftTLA._TemporalPredicate<Snapshot>>] {
+            var result: [Property: TemporalCondition<SwiftTLA._TemporalPredicate<Snapshot>>] = [:]
             if SwiftTLA._nativeSetContains(checking, .terminates) {
-                result[.terminates] = SwiftTLA._authoredTemporalCondition(.eventually(false)) { [configuration] state, nextState in
+                result[.terminates] = SwiftTLA._TemporalPredicate<Snapshot>.bind(.eventually(.state)) { [configuration] state, nextState in
                     try Self._temporal3(in: state, nextState: nextState, configuration: configuration)
                 }
             }
             return result
         }
+
+        public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] {
+            try _temporalBindings(checking: checking).mapValues {
+                $0._predicates()
+            }
+        }
         public func fairnessConditions() throws -> [MachineFairnessCondition<Snapshot, Action>] {
-            let _fairness: [(name: SwiftTLA.TLAValue.StringLiteralType, isStrong: SwiftTLA.TLAValue.BooleanLiteralType, matches: @Sendable (Action) -> SwiftTLA.TLAValue.BooleanLiteralType, changes: (@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType)?)] = [(name: "advance", isStrong: false, matches: { action in
+            let _fairness: [MachineFairnessCondition<Snapshot, Action>] = [(name: "advance", isStrong: false, matches: { action in
                         if case .advance = action {
                             return true
                         };
@@ -1143,10 +1185,6 @@ package struct InsideRun {
             .init(1 ... 1)
         }
         @_documentation(visibility: internal)
-        public static func _heldMachine(_ _model: InsideRun) -> Self {
-            Self(execution: Snapshot(state: State(decision: _model.decision, steps: _model.steps, origin: _model.origin, root: _model.root, current: _model.current, cursor: _model.cursor, parent: _model.parent, finished: _model.finished, length: _model.length), _value_pc_9: Self._authoredLocation(_model._swiftTLAPosition)), configuration: Configuration(count: _model.`count`, offsets: _model.`offsets`, targets: _model.`targets`, keeping: _model.`keeping`, limit: _model.`limit`))
-        }
-        @_documentation(visibility: internal)
         public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout InsideRun,
                                includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false)
             throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1155,6 +1193,10 @@ package struct InsideRun {
             } catch is SwiftTLA.Refusal {
             return false
             }
+        }
+        @_documentation(visibility: internal)
+        public static func _heldMachine(_ _model: InsideRun) -> Self {
+            Self(execution: Snapshot(state: State(decision: _model.decision, steps: _model.steps, origin: _model.origin, root: _model.root, current: _model.current, cursor: _model.cursor, parent: _model.parent, finished: _model.finished, length: _model.length), _value_pc_9: Self._authoredLocation(_model._swiftTLAPosition)), configuration: Configuration(count: _model.`count`, offsets: _model.`offsets`, targets: _model.`targets`, keeping: _model.`keeping`, limit: _model.`limit`))
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout InsideRun, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1439,15 +1481,45 @@ package struct InsideRun {
         self.targets = targets
         self.keeping = keeping
         self.limit = limit
-        self.decision = decision
-        self.steps = steps
-        self.origin = origin
-        self.root = root
-        self.current = current
+        self._swiftTLAState_decision = decision
+        self._swiftTLAState_steps = steps
+        self._swiftTLAState_origin = origin
+        self._swiftTLAState_root = root
+        self._swiftTLAState_current = current
         self.cursor = cursor
         self.parent = parent
         self.finished = finished
         self.length = length
+    }
+
+    private var _swiftTLAState_decision: Decision
+
+    private static var _swiftTLAStart_decision: Decision {
+        .working
+    }
+
+    private var _swiftTLAState_steps: Int
+
+    private static var _swiftTLAStart_steps: Int {
+        0
+    }
+
+    private var _swiftTLAState_origin: Int
+
+    private static var _swiftTLAStart_origin: Int {
+        0
+    }
+
+    private var _swiftTLAState_root: Int
+
+    private static var _swiftTLAStart_root: Int {
+        1
+    }
+
+    private var _swiftTLAState_current: Int
+
+    private static var _swiftTLAStart_current: Int {
+        0
     }
 
     static func _swiftTLAProject<_Source, _Result>(
@@ -1469,7 +1541,7 @@ package struct InsideRun {
         #else
         let _build = "release"
         #endif
-        return ("d3da6ad9bca637e69f2bb68a6f803a622efd1d7298a035819adce9de26bd1687", _build, [])
+        return ("db4f7d56d44d9cdabb02d9d663905410fc39209903a49d9f4fe684560a478c70", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1509,9 +1581,6 @@ extension InsideRun.Configuration {
 extension InsideRun.Decision: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
 }
 
-extension InsideRun.State: SwiftTLA._AuthoredModelState {
-}
-
 extension InsideRun.Configuration: SwiftTLA.GeneratedModelConfiguration {
 }
 
@@ -1520,11 +1589,11 @@ extension InsideRun: SwiftTLA.ModelDefinition, SwiftTLA.SystemMemberModel {
 
 extension InsideRun {
     private init(_swiftTLALoading _swiftTLAState: State, configuration _swiftTLAConfiguration: Configuration, position _swiftTLALoadedPosition: Position? = nil) {
-        self.`decision` = _swiftTLAState.`decision`
-        self.`steps` = _swiftTLAState.`steps`
-        self.`origin` = _swiftTLAState.`origin`
-        self.`root` = _swiftTLAState.`root`
-        self.`current` = _swiftTLAState.`current`
+        self.`_swiftTLAState_decision` = _swiftTLAState.`decision`
+        self.`_swiftTLAState_steps` = _swiftTLAState.`steps`
+        self.`_swiftTLAState_origin` = _swiftTLAState.`origin`
+        self.`_swiftTLAState_root` = _swiftTLAState.`root`
+        self.`_swiftTLAState_current` = _swiftTLAState.`current`
         self.`cursor` = _swiftTLAState.`cursor`
         self.`parent` = _swiftTLAState.`parent`
         self.`finished` = _swiftTLAState.`finished`

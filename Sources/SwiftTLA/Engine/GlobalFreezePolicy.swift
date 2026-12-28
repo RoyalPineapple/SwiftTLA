@@ -39,9 +39,39 @@ package struct GlobalFreezePolicy {
     package let changed: [Bool]
     package let containsGoal: [Bool]
 
-    private(set) package var admitted: Bool = false
-    private(set) package var result: [Int] = []
-    private(set) package var finished: Bool = false
+    private(set) package var admitted: Bool {
+        get {
+            _swiftTLAState_admitted
+        }
+        set {
+            _swiftTLAState_admitted = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_admitted
+        }
+    }
+    private(set) package var result: [Int] {
+        get {
+            _swiftTLAState_result
+        }
+        set {
+            _swiftTLAState_result = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_result
+        }
+    }
+    private(set) package var finished: Bool {
+        get {
+            _swiftTLAState_finished
+        }
+        set {
+            _swiftTLAState_finished = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_finished
+        }
+    }
 
     var validObservation: Bool {
         successorLevel > 0 && firstHits.count == changed.count && firstHits.count == containsGoal.count
@@ -83,10 +113,22 @@ package struct GlobalFreezePolicy {
 
     var terminates: TemporalProperty { .eventually(finished) }
 
-    package struct State {
-        package var admitted: Bool = false
-        package var result: [Int] = []
-        package var finished: Bool = false
+    package struct State : SwiftTLA._AuthoredModelState {
+        package var admitted: Bool
+        package var result: [Int]
+        package var finished: Bool
+        public init(admitted: Bool = false, result: [Int] = [], finished: Bool = false) {
+            self.admitted = admitted
+            self.result = result
+            self.finished = finished
+        }
+        public typealias Effects = Never
+        public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
+            [\State.admitted: .init(swiftName: "admitted", formalName: "admitted"), \State.result: .init(swiftName: "result", formalName: "result"), \State.finished: .init(swiftName: "finished", formalName: "finished")]
+        }
+        public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
+            [\State.admitted: "admitted", \State.result: "result", \State.finished: "finished"]
+        }
         public func satisfies(_ invariant: Invariant, configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _value = GlobalFreezePolicy(_swiftTLALoading: self, configuration: configuration)
             return invariant._read(_value)
@@ -110,22 +152,6 @@ package struct GlobalFreezePolicy {
                 _all = false
             }
             return _all
-        }
-
-        public init(admitted: Bool = false, result: [Int] = [], finished: Bool = false) {
-            self.admitted = admitted
-            self.result = result
-            self.finished = finished
-        }
-
-        public typealias Effects = Never
-
-        public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
-            [\State.admitted: .init(swiftName: "admitted", formalName: "admitted"), \State.result: .init(swiftName: "result", formalName: "result"), \State.finished: .init(swiftName: "finished", formalName: "finished")]
-        }
-
-        public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
-            [\State.admitted: "admitted", \State.result: "result", \State.finished: "finished"]
         }
     }
 
@@ -328,9 +354,9 @@ package struct GlobalFreezePolicy {
         }
         private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "admitted")!, SwiftTLA._nativeFormalProjectionToken(validating: "result")!, SwiftTLA._nativeFormalProjectionToken(validating: "finished")!]
         public func formalProjection(of snapshot: Snapshot) throws -> SwiftTLA.TLAStateProjection {
-            try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: SwiftTLA.TLAValue.bool(snapshot.state.admitted)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try Self._nativeFormalValue0(snapshot.state.result)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: SwiftTLA.TLAValue.bool(snapshot.state.finished))])
+            var sink = SwiftTLA._NativeProjectionCollector()
+            _ = try _visitFormalProjection(of: snapshot, into: &sink)
+            return try sink.projection()
         }
         public func _visitFormalProjection<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
             of snapshot: Snapshot, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -660,22 +686,27 @@ package struct GlobalFreezePolicy {
             return []
         }
         private static func _temporal5(in state: Snapshot, nextState: Snapshot, configuration: Configuration) throws -> TemporalCondition<SwiftTLA.TLAValue.BooleanLiteralType> {
-            try SwiftTLA._authoredTemporal(in: state, nextState: nextState) { state in
-                let _model = try Self._authoredModel(state, configuration: configuration)
-                return _model.`terminates`
-            }
+            let _model = try Self._authoredModel(state, configuration: configuration)
+            return _model.`terminates`
         }
-        public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] {
-            var result: [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] = [:]
+        @_documentation(visibility: internal)
+        public func _temporalBindings(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<SwiftTLA._TemporalPredicate<Snapshot>>] {
+            var result: [Property: TemporalCondition<SwiftTLA._TemporalPredicate<Snapshot>>] = [:]
             if SwiftTLA._nativeSetContains(checking, .terminates) {
-                result[.terminates] = SwiftTLA._authoredTemporalCondition(.eventually(false)) { [configuration] state, nextState in
+                result[.terminates] = SwiftTLA._TemporalPredicate<Snapshot>.bind(.eventually(.state)) { [configuration] state, nextState in
                     try Self._temporal5(in: state, nextState: nextState, configuration: configuration)
                 }
             }
             return result
         }
+
+        public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] {
+            try _temporalBindings(checking: checking).mapValues {
+                $0._predicates()
+            }
+        }
         public func fairnessConditions() throws -> [MachineFairnessCondition<Snapshot, Action>] {
-            let _fairness: [(name: SwiftTLA.TLAValue.StringLiteralType, isStrong: SwiftTLA.TLAValue.BooleanLiteralType, matches: @Sendable (Action) -> SwiftTLA.TLAValue.BooleanLiteralType, changes: (@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType)?)] = [(name: "Next", isStrong: false, matches: { _ in
+            let _fairness: [MachineFairnessCondition<Snapshot, Action>] = [(name: "Next", isStrong: false, matches: { _ in
                         true
                     }, changes: nil)]
 
@@ -811,14 +842,14 @@ package struct GlobalFreezePolicy {
             []
         }
         @_documentation(visibility: internal)
-        public static func _heldMachine(_ _model: GlobalFreezePolicy) -> Self {
-            Self(execution: Snapshot(state: State(admitted: _model.admitted, result: _model.result, finished: _model.finished)), configuration: Configuration(firstHits: _model.`firstHits`, successorLevel: _model.`successorLevel`, changed: _model.`changed`, containsGoal: _model.`containsGoal`))
-        }
-        @_documentation(visibility: internal)
         public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout GlobalFreezePolicy,
                                includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false)
             throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             false
+        }
+        @_documentation(visibility: internal)
+        public static func _heldMachine(_ _model: GlobalFreezePolicy) -> Self {
+            Self(execution: Snapshot(state: State(admitted: _model.admitted, result: _model.result, finished: _model.finished)), configuration: Configuration(firstHits: _model.`firstHits`, successorLevel: _model.`successorLevel`, changed: _model.`changed`, containsGoal: _model.`containsGoal`))
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout GlobalFreezePolicy, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1087,6 +1118,9 @@ package struct GlobalFreezePolicy {
     }
 
     package init(firstHits: [Int], successorLevel: Int, changed: [Bool], containsGoal: [Bool]) {
+        self._swiftTLAState_admitted = Self._swiftTLAStart_admitted
+        self._swiftTLAState_result = Self._swiftTLAStart_result
+        self._swiftTLAState_finished = Self._swiftTLAStart_finished
         self.firstHits = firstHits
         self.successorLevel = successorLevel
         self.changed = changed
@@ -1098,9 +1132,27 @@ package struct GlobalFreezePolicy {
         self.successorLevel = successorLevel
         self.changed = changed
         self.containsGoal = containsGoal
-        self.admitted = admitted
-        self.result = result
-        self.finished = finished
+        self._swiftTLAState_admitted = admitted
+        self._swiftTLAState_result = result
+        self._swiftTLAState_finished = finished
+    }
+
+    private var _swiftTLAState_admitted: Bool
+
+    private static var _swiftTLAStart_admitted: Bool {
+        false
+    }
+
+    private var _swiftTLAState_result: [Int]
+
+    private static var _swiftTLAStart_result: [Int] {
+        []
+    }
+
+    private var _swiftTLAState_finished: Bool
+
+    private static var _swiftTLAStart_finished: Bool {
+        false
     }
 
     static func _swiftTLAProject<_Source, _Result, _Storage>(
@@ -1122,7 +1174,7 @@ package struct GlobalFreezePolicy {
         #else
         let _build = "release"
         #endif
-        return ("b103ef873908ac479eacce0507f987b95fdcf577c6ed789f36bd2d5a0c688db5", _build, [])
+        return ("cbbc3cd0b2434204550750c11a2886a6a3c7677c8d52212c4e5a3807c5fb1ac4", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1154,9 +1206,6 @@ package struct GlobalFreezePolicy {
     }
 }
 
-extension GlobalFreezePolicy.State: SwiftTLA._AuthoredModelState {
-}
-
 extension GlobalFreezePolicy.Configuration: SwiftTLA.GeneratedModelConfiguration {
 }
 
@@ -1165,9 +1214,9 @@ extension GlobalFreezePolicy: SwiftTLA.ModelDefinition, SwiftTLA.SystemMemberMod
 
 extension GlobalFreezePolicy {
     init(_swiftTLALoading _swiftTLAState: State, configuration _swiftTLAConfiguration: Configuration) {
-        self.`admitted` = _swiftTLAState.`admitted`
-        self.`result` = _swiftTLAState.`result`
-        self.`finished` = _swiftTLAState.`finished`
+        self.`_swiftTLAState_admitted` = _swiftTLAState.`admitted`
+        self.`_swiftTLAState_result` = _swiftTLAState.`result`
+        self.`_swiftTLAState_finished` = _swiftTLAState.`finished`
         self.`firstHits` = _swiftTLAConfiguration.`firstHits`
         self.`successorLevel` = _swiftTLAConfiguration.`successorLevel`
         self.`changed` = _swiftTLAConfiguration.`changed`

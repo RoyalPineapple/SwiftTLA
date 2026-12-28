@@ -42,7 +42,7 @@ final class ChoiceScript: Sendable {
     /// Present only on the short scope that transfers checked starts into Swift.
     /// A child's property defaults can run inside its holder's initializer.
     /// Even identical value types cannot spend another declaration's bindings.
-    let starts: (owner: ObjectIdentifier, values: [_InitialBinding])?
+    let starts: (owner: ObjectIdentifier, values: [_InitialBinding], members: (any Sendable)?)?
 
     func takeStart<Value>() -> Value {
         let index = run.withLock {
@@ -107,7 +107,7 @@ final class ChoiceScript: Sendable {
 
     @usableFromInline init(picker: ChoicePicker? = nil, single: Bool = false, expectedSizes: [Int]? = nil,
                            expectedValues: [TLAValue]? = nil, expectedSite: Int? = nil,
-                           starts: (owner: ObjectIdentifier, values: [_InitialBinding])? = nil) {
+                           starts: (owner: ObjectIdentifier, values: [_InitialBinding], members: (any Sendable)?)? = nil) {
         self.starts = starts
         self.expectedValues = expectedValues
         self.expectedSite = expectedSite
@@ -387,13 +387,13 @@ func withoutPicking<Result>(_ body: () throws -> Result) rethrows -> Result {
 /// Materializes a product by applying the odometer's decisions. The consumer supplies the actual typed values.
 /// A known cardinality also lets a singleton-width product of many dimensions end without scanning its entire script.
 extension ChoiceEnumeration {
-    static func forEachCombination(sizes: [Int], cardinality: Int? = nil, _ visit: ([Int]) -> Void) {
+    static func forEachCombination(sizes: [Int], cardinality: Int? = nil, _ visit: ([Int]) throws -> Void) rethrows {
         guard hasCombination(sizes: sizes) else { return }
         var script: [Int] = []
         var emitted = 0
         while true {
             let taken = fullScript(script: script, dimensions: sizes.count)
-            visit(taken)
+            try visit(taken)
             emitted += 1
             if emitted == cardinality { return }
             script = nextScript(taken: taken, sizes: sizes)

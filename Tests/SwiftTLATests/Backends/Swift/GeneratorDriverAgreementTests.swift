@@ -1,3 +1,5 @@
+@testable import CheckFixtures
+@_spi(Checking) import SwiftTLA
 import Foundation
 import SwiftParser
 import SwiftSyntax
@@ -37,13 +39,18 @@ struct GeneratorDriverAgreementTests {
             sourceFiles: [file: .init(moduleName: "Model", fullFilePath: absolutePath)])
         let generated = try MacroExpansionHost.expandEngineModel(file, in: context)
         #expect(context.diagnostics.isEmpty, "\(context.diagnostics.map(\.message))")
-        let model = try #require(file.statements.compactMap { $0.item.as(StructDeclSyntax.self) }.first)
-        // The stock in-process expander can lose the enclosing name on a synthesized State.
-        // Require the real generator to target the nested State and correct only the simulated host.
-        let target = "extension \(model.name.text).State: SwiftTLA._AuthoredModelState"
-        #expect(generated.components(separatedBy: target).count == 2)
-        let compiler = expand(file, uniqueNamePrefix: compilerNames)
-            .replacingOccurrences(of: "extension State: SwiftTLA._AuthoredModelState", with: target)
+        let decl = try #require(Parser.parse(source: generated).statements.compactMap { $0.item.as(StructDeclSyntax.self) }.first)
+        let state = try #require(decl.memberBlock.members.compactMap { $0.decl.as(StructDeclSyntax.self) }.first {
+            $0.name.text == "State"
+        })
+        #expect(state.inheritanceClause?.inheritedTypes.map { $0.type.trimmedDescription } == ["SwiftTLA._AuthoredModelState"])
+        // SwiftSyntax lacks the compiler's type inference for accessors.
+        // Supply the authored literal types independently of the generated storage.
+        var compiler = expand(file, uniqueNamePrefix: compilerNames)
+        for (field, type) in [("on", "Boolean"), ("cursor", "Integer"), ("total", "Integer")] {
+            compiler = compiler.replacingOccurrences(of: "private(set) var \(field) {",
+                with: "private(set) var \(field): SwiftTLA.TLAValue.\(type)LiteralType {")
+        }
         return (generated, compiler)
     }
 
@@ -142,123 +149,70 @@ struct GeneratorDriverAgreementTests {
         #expect(Set(expansions).count == 1)
     }
 
-    @Test("A holder checks its arguments on the declared model and uses the same domains for enumeration")
+    @Test("A holder enumerates and admits the same configured keys and Boolean flags")
     func holderAdmission() throws {
-        let owner = #"""
-            @TLAModel struct Parent<Key: TLAKey> {
-                let keys: Set<Key>
-                @Owned private(set) var child = Child()
-                @TLAName("self_started") private(set) var ran = false
-                init(keys: Set<Key>) { self.keys = keys }
-                @Action mutating func begin(@In(\Self.keys) key: Key, flag: Bool) throws {
-                    try child.begin()
-                    ran = flag
-                }
-            }
-            """#
-        let child = """
-            @TLAModel struct Child {
-                private(set) var entered = false
-                @Action mutating func begin() throws {
-                    try #when(!entered)
-                    entered = true
-                }
-            }
-            """
-        let target = try MacroExpansionHost.EngineTarget(names: ["Parent.swift", "Child.swift"]) { name in
-            try MacroExpansionHost.parseEngineSource(name == "Parent.swift" ? owner : child)
+        typealias Holder = AdmissionHolder<Int>
+        let start = try Holder.Machine.makeMachine(configuration: .init(keys: [2, 5]))
+        let initial = try start._systemModel()
+        let smaller = try Holder.Machine.makeMachine(configuration: .init(keys: [2]))._systemModel()
+        #expect(initial._linkedKey != smaller._linkedKey)
+        #expect(try _heldFormal(Holder.self, initial) == _heldFormal(Holder.self, smaller))
+
+        let candidates = try start.actionCandidates()
+        let expected: [Holder.Machine.Action: Bool] = [
+            .begin(key: 2, flag: false): false, .begin(key: 2, flag: true): true,
+            .begin(key: 5, flag: false): false, .begin(key: 5, flag: true): true
+        ]
+        #expect(candidates.count == expected.count && Set(candidates) == Set(expected.keys))
+        let outside = Holder.Machine.Action.begin(key: 3, flag: true)
+        #expect(try start.successors(for: outside).isEmpty)
+        var refused = initial
+        let admitted = refused._apply(outside)
+        #expect(!admitted)
+        #expect(refused._linkedKey == initial._linkedKey)
+
+        let started = try #require(TLAStateProjection.Token(validating: "self_started"))
+        #expect(try _heldFormal(Holder.self, initial).value(for: started) == .bool(false))
+        for (action, flag) in expected {
+            var held = initial
+            let took = held._apply(action)
+            try #require(took)
+            var checked = start
+            try checked.step(action)
+            #expect(try start._systemStored(held).snapshot == checked.snapshot)
+            let after = try checked._systemModel()
+            #expect(after.child.entered)
+            // With a false flag only the child changed. The holder must still have a distinct key.
+            #expect(after._linkedKey != initial._linkedKey)
+            #expect(after.ran == flag)
+            #expect(try _heldFormal(Holder.self, held).value(for: started) == .bool(flag))
+            #expect(try !checked.isEnabled(action))
         }
-        let source = try #require(target.expand(only: "Parent.swift").first?.source)
-        let parent = try #require(Parser.parse(source: source).statements.compactMap {
-            $0.item.as(StructDeclSyntax.self)
-        }.first { $0.name.text == "Parent" })
-        let members = parent.memberBlock.members.map(\.decl)
-        let machine = try #require(members.compactMap { $0.as(StructDeclSyntax.self) }.first { $0.name.text == "OwnMachine" })
-        let fields = try #require(members.compactMap { $0.as(FunctionDeclSyntax.self) }.first {
-            $0.name.text == "_heldFields"
-        })
-        #expect(!machine.description.contains("func _heldFields"))
-        #expect(!source.contains("OwnMachine._heldFields"))
-        #expect(members.compactMap { $0.as(VariableDeclSyntax.self) }.contains {
-            $0.bindings.first?.pattern.trimmedDescription == "__swifttlaFormalProjectionTokens"
-        })
-        #expect(!machine.description.contains("static var __swifttlaFormalProjectionTokens"))
-        #expect(!machine.description.contains("static let __swifttlaFormalProjectionTokens"))
-        #expect(!source.contains("OwnMachine.__swifttlaFormalProjectionTokens"))
-        #expect(!machine.description.contains("Self.__swifttlaFormalProjectionTokens"))
-        #expect(machine.description.contains("_nativeFormalProjectionToken(Parent.__swifttlaFormalProjectionTokens, at: 0)"))
-        #expect(!fields.description.contains("OwnMachine"))
-        #expect(!machine.description.contains("static func _nativeFormalVisit"))
-        #expect(source.contains("Parent._nativeFormalVisit"))
-        #expect(source.contains("_nativeFormalProjectionToken(validating: \"self_started\")"))
-        #expect(fields.description.contains("left.ran, right.ran, Parent._nativeFormalVisit"))
-        #expect(!source.contains("_heldFormal(OwnMachine.self"))
-        #expect(source.contains("_heldFormal(Self.self, self)"))
-        #expect(fields.description.contains("visitor.setting(left.`keys`, right.`keys`)"))
-        #expect(fields.description.contains("SwiftTLA._ownedIdentity(left.`child`)"))
-        #expect(!machine.description.contains("func _admits("))
-        #expect(members.compactMap { $0.as(FunctionDeclSyntax.self) }.filter { $0.name.text == "_admits" }.count == 1)
-        let candidates = try #require(members.compactMap { $0.as(FunctionDeclSyntax.self) }.first {
-            $0.name.text == "_visitActionCandidates"
-        })
-        #expect(candidates.description.contains("_ visit: (Action) throws -> Void"))
-        #expect(!machine.description.contains("func _visitActionCandidates("))
-        #expect(!source.contains("OwnMachine._visitActionCandidates"))
-        #expect(source.contains("Self._visitActionCandidates(model: .success(self))"))
-        #expect(machine.description.contains("Parent._visitActionCandidates(model: _loaded, _visitAction)"))
-        #expect(source.contains("typealias StepInput = Action"))
-        #expect(source.contains("Self._admits(_own, on: self)"))
-        #expect(source.contains("Parent._admits(action, on: _loaded.get())"))
-        #expect(source.components(separatedBy: "Parent._domain_begin_1.contains(").count == 2)
-        #expect(source.components(separatedBy: "_swiftTLADomain_begin_0(contains:").count == 2)
-        #expect(source.contains("static var _domain_begin_1"))
     }
 
-    @Test("A holder converts its authored process position once for projection and snapshot storage")
+    @Test("A holder's process position survives each snapshot and agrees with the formal state")
     func holderProcessProjection() throws {
-        let owner = """
-            @TLAModel struct TallyDesk {
-                @Owned private(set) var lamp = Lamp()
-                private(set) var ticks = 0
-
-                @Process private static func run() async throws {
-                    try await tick()
-                    try await tock()
-                }
-                @Step private mutating func tick() { ticks += 1 }
-                @Step private mutating func tock() { ticks += 1 }
+        var machine = try TallyDesk.Machine.makeMachine()
+        var held = try machine._systemModel()
+        let pc = try #require(TLAStateProjection.Token(validating: "pc"))
+        for (ticks, label) in ["tick", "tock", "Done"].enumerated() {
+            let loaded = try machine._systemModel()
+            #expect(loaded.ticks == ticks && held.ticks == ticks)
+            #expect(!loaded.lamp.on)
+            #expect(loaded.position == held.position)
+            let projection = try _heldFormal(TallyDesk.self, held)
+            #expect(projection.value(for: pc) == .string(label))
+            #expect(try _heldFormal(TallyDesk.self, loaded) == projection)
+            #expect(try machine._systemStored(held).snapshot == machine.snapshot)
+            if ticks < 2 {
+                let step = try #require(try machine.successors().first)
+                let turns = held._turnList
+                let moved = turns.contains { held._take($0) }
+                try #require(moved)
+                machine = step.machine
             }
-            """
-        let child = """
-            @TLAModel struct Lamp {
-                private(set) var on = false
-                @Action mutating func toggle() { on = !on }
-            }
-            """
-        let target = try MacroExpansionHost.EngineTarget(names: ["Desk.swift", "Lamp.swift"]) { name in
-            try MacroExpansionHost.parseEngineSource(name == "Desk.swift" ? owner : child)
         }
-        let source = try #require(target.expand(only: "Desk.swift").first?.source)
-        let parent = try #require(Parser.parse(source: source).statements.compactMap {
-            $0.item.as(StructDeclSyntax.self)
-        }.first { $0.name.text == "TallyDesk" })
-        let members = parent.memberBlock.members.map(\.decl)
-        let machine = try #require(members.compactMap { $0.as(StructDeclSyntax.self) }.first { $0.name.text == "OwnMachine" })
-        let functions = members.compactMap { $0.as(FunctionDeclSyntax.self) }
-        let fields = try #require(functions.first { $0.name.text == "_heldFields" })
-        let positions = functions.filter { $0.name.text == "_authoredLocation" }
-        #expect(positions.count == 1)
-        let conversion = try #require(positions.first)
-        #expect(conversion.description.contains("case .`tick`"))
-        #expect(conversion.description.contains("case .`tock`"))
-        #expect(conversion.description.contains("case .finished"))
-        #expect(fields.description.contains("TallyDesk._authoredLocation(left._swiftTLAPosition)"))
-        #expect(!fields.description.contains("OwnMachine"))
-        #expect(!machine.description.contains("func _authoredLocation"))
-        #expect(machine.description.contains("TallyDesk._authoredLocation("))
-        #expect(functions.filter { $0.name.text == "_authoredPosition" }.count == 1)
-        #expect(!machine.description.contains("func _authoredPosition"))
-        #expect(machine.description.contains("TallyDesk._authoredPosition("))
+        #expect(held.position == .finished)
     }
 
     @Test("The generator retains an authored name that resembles a generated-member marker")
