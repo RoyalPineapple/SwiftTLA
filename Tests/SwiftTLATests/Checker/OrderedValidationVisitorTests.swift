@@ -126,18 +126,18 @@ struct OrderedValidationVisitorTests {
 
     @Test("The first fault ends both retained and streaming visits after one admitted edge",
           arguments: [false, true], [false, true])
-    func visitsMixedChoices(stopOnViolation: Bool, watchingServices: Bool) throws {
+    func visitsMixedChoices(stopOnViolation: Bool, observingTurns: Bool) throws {
         for retaining in [false, true] {
-            try verifyMixed(Constrained.self, stopOnViolation, watchingServices, retaining)
-            try verifyMixed(Unconstrained.self, stopOnViolation, watchingServices, retaining)
+            try verifyMixed(Constrained.self, stopOnViolation, observingTurns, retaining)
+            try verifyMixed(Unconstrained.self, stopOnViolation, observingTurns, retaining)
         }
     }
 
     private func verifyMixed<Rule: Admission>(_ rule: Rule.Type, _ stopOnViolation: Bool,
-                                              _ watchingServices: Bool, _ retaining: Bool) throws {
+                                              _ observingTurns: Bool, _ retaining: Bool) throws {
         let root = ChoiceProbe<Rule>(snapshot: 0, expansions: Locked([]), attempts: Locked([]))
         var checks = ModelChecks<ChoiceProbe<Rule>.Property>(properties: [], checkDeadlock: true)
-        if watchingServices { checks.serviceReplies = ServiceReplyEvidence() }
+        checks.collectRuns = observingTurns
         if retaining { checks = checks.retainingGraph }
         var outcomes: [Result<Int, NativeMachineEvaluationError>] = []
         let run = try CheckerRun.validate(initialMachines: [root], maximumStates: 3,
@@ -152,6 +152,12 @@ struct OrderedValidationVisitorTests {
             }
         }
         let summary = run.summary
+        if observingTurns {
+            let evidence = try #require(summary.runEvidence as? RunEvidence<ChoiceProbe<Rule>>)
+            #expect(evidence.incomplete)
+        } else {
+            #expect(summary.runEvidence == nil)
+        }
         #expect(summary.firstEvaluationFailure == .divisionByZero)
         #expect(summary.completion == .evaluationFailure(.divisionByZero))
         #expect(summary.states == 2 && summary.edges == 1)
@@ -162,18 +168,18 @@ struct OrderedValidationVisitorTests {
         #expect(root.attempts.withLock { $0 } == [1, 2])
     }
 
-    @Test("A refused service choice cannot turn a later ordinary self-loop into a repeated reply")
+    @Test("A refused service choice leaves exactly the ordinary self-loop")
     func refusedReply() throws {
         var root = start()
         root.refuseReply = true
-        let replies = ServiceReplyEvidence()
-        var emitted = 0
-        _ = try replies.visit(root) { _ in
-            emitted += 1
-            return true
-        }
-        #expect(emitted == 1)
-        #expect(!replies.stutters)
+        var checks = ModelChecks<OrderedChoiceProbe.Property>(properties: [], checkDeadlock: false)
+        checks.collectRuns = true
+        let summary = try CheckerRun.run(initialMachines: [root], maximumStates: 1, checking: checks,
+                                         stopOnViolation: false) { _ in }
+        let evidence = try #require(summary.runEvidence as? RunEvidence<OrderedChoiceProbe>)
+        #expect(summary.completion == .exhausted && summary.edges == 1)
+        #expect(!evidence.incomplete)
+        #expect(root.expansions.withLock { $0 } == [0])
     }
 
     @Test("A decisive violation stops generation before its faulty sibling")
@@ -259,109 +265,82 @@ struct OrderedValidationVisitorTests {
     @Test("An interrupted physical row is never expanded again to fill its suffix")
     func interruptedCapture() throws {
         let root = start()
-        let rows = RunObservations<OrderedChoiceProbe>()
         var checks = ModelChecks<OrderedChoiceProbe.Property>(properties: [.allowed], checkDeadlock: false)
-        checks.serviceReplies = ServiceReplyEvidence(recording: rows)
+        checks.collectRuns = true
+        var reached: [Int] = []
         let result = try CheckerRun.run(initialMachines: [root], maximumStates: 3, checking: checks,
-                                         stopOnViolation: true) { _ in }
+                                        stopOnViolation: true) { event in
+            if case .invariantFailure(.allowed, let state, _, _) = event { reached.append(state) }
+        }
         #expect(result.completion == .decisiveViolation)
-        let prefix = try #require(rows.captured(from: root))
-        #expect(prefix.moves.map { $0.next.snapshot } == [1])
-        #expect(!prefix.complete)
-        checks.serviceReplies?.complete()
-        #expect(checks.serviceReplies?.answer == nil)
-        let rest = try rows.row(from: root)
-        #expect(rest == nil)
-        #expect(root.expansions.withLock { $0 } == [0])
+        #expect(reached == [1])
+        let evidence = try #require(result.runEvidence as? RunEvidence<OrderedChoiceProbe>)
+        #expect(evidence.incomplete)
         #expect(root.attempts.withLock { $0 } == [1])
+        #expect(root.expansions.withLock { $0 } == [0])
     }
 
-    @Test("Repeated concrete requests share one ordered row per source")
-    func concreteRows() throws {
-        var root = start()
-        root.refuseReply = true
-        let rows = RunObservations<OrderedChoiceProbe>()
-        var checks = ModelChecks<OrderedChoiceProbe.Property>(properties: [], checkDeadlock: false)
-        checks.serviceReplies = ServiceReplyEvidence(recording: rows)
-        _ = try CheckerRun.run(initialMachines: [root], maximumStates: 3, checking: checks,
-                               stopOnViolation: false) { _ in }
-        let supplied = try rows.row(from: root)
-        let row = try #require(supplied)
-        #expect(row.moves.map { $0.next.snapshot } == [0])
-        #expect(row.moves.allSatisfy { !$0.answered })
-        let arrival = OrderedChoiceProbe(snapshot: 1, expansions: root.expansions, attempts: root.attempts)
-        #expect(rows.captured(from: arrival) == nil)
-        let requested = try rows.row(from: arrival)
-        let leaf = try #require(requested)
-        #expect(leaf.complete && leaf.moves.isEmpty)
-        _ = try rows.row(from: root)
-        _ = try rows.row(from: arrival)
-        #expect(root.expansions.withLock { $0 } == [0, 1])
-    }
-
-    @Test("A linked step carries its own slot and ordered output batch into the observed row")
+    @Test("Linked actor turns retain the physical slot of a step that delivers an output")
     func preservesLinkedStep() throws {
         typealias Bell = LinkedDoorbell.Machine
-        let rows = RunObservations<Bell>()
-        let evidence = ServiceReplyEvidence(recording: rows)
-        func inspect(_ source: Bell) throws -> [RunObservations<Bell>.Move] {
-            var raw: [MachineStep<Bell>] = []
-            try source.visitOutcomes(for: nil) { outcome in
-                if case .step(let move) = outcome { raw.append(move) }
-                return true
-            }
-            let keys = raw.map(MachineStepKey<Bell>.init)
-            for reader in [ServiceReplyEvidence(), evidence] {
-                var moves: [MachineStep<Bell>] = []
-                _ = try reader.visit(source) { move in
-                    moves.append(move)
+        let start = try Bell.makeMachine()
+        var checks = ModelChecks<Bell.Property>(properties: [], checkDeadlock: false)
+        for collect in [false, true] {
+            checks.collectRuns = collect
+            let run = try CheckerRun.validate(initialMachines: [start], maximumStates: 1_000,
+                checking: checks.retainingGraph, stopOnViolation: false, stopOnReachability: false,
+                fairness: [], retaining: true) { _ in }
+            let retained = try #require(run.graph)
+            let native = try retained.project(machine: start, starts: [start], checking: checks,
+                behavior: .initialAndNext, fairness: [], summary: run.summary)
+            let transitions = native.transitions
+            let runs = run.summary.runEvidence as? RunEvidence<Bell>
+            #expect((runs != nil) == collect)
+            func inspect(_ source: Bell) throws -> [MachineStep<Bell>] {
+                var raw: [MachineStep<Bell>] = []
+                try source.visitOutcomes(for: nil) { outcome in
+                    if case .step(let move) = outcome { raw.append(move) }
                     return true
                 }
-                #expect(moves.map(MachineStepKey<Bell>.init) == keys)
-                #expect(moves.map(\.answered) == raw.map(\.answered))
+                let keys = raw.map(MachineStepKey<Bell>.init)
+                let accepted = try #require(transitions[source.snapshot])
+                #expect(accepted.map(\.action) == keys.map(\.action))
+                #expect(accepted.map(\.target) == keys.map(\.snapshot))
+                if let runs {
+                    let vertex = try #require(runs.sources.first { $0.machine.snapshot == source.snapshot })
+                    #expect(vertex.complete)
+                    let turns = runs.turns[vertex.turns]
+                    #expect(turns.map(\.inside) == keys.map(\.inside))
+                    #expect(turns.map(\.action) == keys.map(\.action))
+                    #expect(turns.map { runs.sources[$0.target].machine.snapshot } == keys.map(\.snapshot))
+                }
+                return raw
             }
-            guard let row = rows.captured(from: source) else {
-                Issue.record("The service observer missed the linked source row")
-                return []
-            }
-            #expect(row.complete)
-            #expect(row.moves.map(\.inside) == raw.map(\.inside))
-            #expect(row.moves.map(\.outputs) == raw.map(\.outputs))
-            return row.moves
+            let inputs = try inspect(start)
+            let press = try #require(inputs.first { $0.inside == nil })
+            let questions = try inspect(press.successor)
+            let delivery = try #require(questions.first { $0.inside == 2 })
+            let answers = try inspect(delivery.successor)
+            let reply = try #require(answers.first { $0.inside == 1 })
+            #expect(reply.outputs.count == 1)
+            #expect(reply.successor.snapshot != delivery.successor.snapshot)
         }
-        let inputs = try inspect(Bell.makeMachine())
-        let press = try #require(inputs.first { $0.inside == nil })
-        let questions = try inspect(press.next)
-        let delivery = try #require(questions.first { $0.inside == 2 })
-        let answers = try inspect(delivery.next)
-        let reply = try #require(answers.first { $0.inside == 1 })
-        #expect(reply.outputs.count == 1)
-        let said = try reply.said
-        #expect(said)
     }
 
     @Test("Equal endpoints and equal labels retain three admissions in callback order")
     func parallelPermissions() throws {
         var root = start()
         root.parallel = true
-        let rows = RunObservations<OrderedChoiceProbe>()
         var checks = ModelChecks<OrderedChoiceProbe.Property>(properties: [], checkDeadlock: false)
-        checks.serviceReplies = ServiceReplyEvidence(recording: rows)
+        checks.collectRuns = true
         let result = try CheckerRun.run(initialMachines: [root], maximumStates: 2, checking: checks,
-                                         stopOnViolation: false) { _ in }
+                                        stopOnViolation: false) { _ in }
         #expect(result.edges == 1)
-        let generated = try rows.row(from: root)
-        let row = try #require(generated)
-        #expect(row.moves.map { $0.next.snapshot } == [1, 1, 1])
-        #expect(row.moves.map { $0.actionPermitted } == [false, true, false])
-        let first = try rows.holds(root)
+        var evidence = try #require(result.runEvidence as? RunEvidence<OrderedChoiceProbe>)
+        #expect(!evidence.incomplete)
+        let first = try evidence.holds(root)
         #expect(first)
-        for move in row.moves {
-            let held = try rows.holds(move.next)
-            #expect(held)
-        }
         #expect(root.stateReads.withLock { $0 } == [0])
-        #expect(row.moves[1].next.stateReads.withLock { $0 } == [1])
         #expect(root.decisions.withLock { $0 } == [false, true, false])
         #expect(root.expansions.withLock { $0 } == [0, 1])
     }

@@ -323,7 +323,12 @@ public struct MachineValidationSummary<Property: Hashable & Sendable>: Sendable 
     public let reachedProperties: Set<Property>
     public let deadlockFound: Bool
     /// Exhausted traversal only: selected fairness scope, then emitted state ID.
-    public let fairnessEnabledness: [[Bool]]?
+    public var fairnessEnabledness: [[Bool]]? {
+        firstFairVisit?.map { $0.map { $0 > 0 } }
+    }
+    // Zero means exhaustion with no witness. Otherwise the source-local, one-based
+    // raw visit proves the whole prefix, even if its enabling move was excluded.
+    let firstFairVisit: [[Int]]?
     public let timing: MachineValidationTiming
     /// A run that retains a graph returns the first failure of a fairness query here instead of throwing it.
     package let fairnessFailure: (any Error)?
@@ -338,6 +343,9 @@ public struct MachineValidationSummary<Property: Hashable & Sendable>: Sendable 
     package let dependsOnLevel: Bool
     /// What the search kept of the states a `@Constraint` turned away, to inspect each one once.
     package let rememberedExclusions: RememberedExclusions
+    // The summary is generic over the property alone. Only its concrete
+    // producer and the matching typed request open the actor projection.
+    package var runEvidence: (any Sendable)?
 }
 
 /// An excluded state is in no seen table, so the search remembers it apart to inspect it once.
@@ -970,7 +978,7 @@ extension CheckerRun {
         var configurationTime = SampledDuration()
         var eventTime = SampledDuration()
         var successorCalls = 0
-        var fairnessEnabledness = fairness.map { _ in [Bool]() }
+        var firstFairVisit = fairness.map { _ in [Int]() }
         // Completed fairness queries must not preempt a decisive safety result.
         var fairnessFailure: (any Error)? = unresolved
         let reachability = Set(Machine.reachabilityProperties).intersection(checking.properties)
@@ -987,6 +995,8 @@ extension CheckerRun {
             }
         }
 
+        var runs = checking.collectRuns ? RunEvidence<Machine>() : nil
+
         func summary(_ completion: MachineValidationSummary<Machine.Property>.Completion)
             -> MachineValidationSummary<Machine.Property> {
             // An inspected edge's own work and an action constraint's are not the successor step's.
@@ -997,7 +1007,7 @@ extension CheckerRun {
                   initialStates: initialCount, states: seen.count,
                   edges: edgeCount, maximumLevel: maximumLevel, violatedInvariants: violated,
                   reachedProperties: reached, deadlockFound: deadlockFound,
-                  fairnessEnabledness: completion == .exhausted ? fairnessEnabledness : nil,
+                  firstFairVisit: completion == .exhausted ? firstFairVisit : nil,
                   timing: .init(
                     elapsedNanoseconds: DispatchTime.now().uptimeNanoseconds - startedAt,
                     successorNanoseconds: successorNanoseconds,
@@ -1015,7 +1025,7 @@ extension CheckerRun {
                   identityEvidence: identityEvidence, branchEvidence: branchEvidence, traversal: traversalCoverage(),
                   decisiveArrivalExclusion: decisiveArrivalExclusion, dependsOnLevel: dependsOnLevel,
                   rememberedExclusions: .init(wholeStates: inspectedExclusions.count,
-                                              fingerprints: inspectedExclusionFingerprints.count))
+                                              fingerprints: inspectedExclusionFingerprints.count), runEvidence: runs)
         }
 
         func emitEvent(_ event: MachineValidationEvent<Machine>, level: Int? = nil, identity: Identity? = nil) throws {
@@ -1081,7 +1091,6 @@ extension CheckerRun {
         var next: Request?
         var visit = 0
         var currentSite: Int?
-        let rows = checking.serviceReplies?.rows(for: Machine.self)
         var actionVisits: [Machine.Action: Int] = [:]
         var retainedInRow = 0
         func errorWithScope(_ error: ExplorationError) throws -> any Error {
@@ -1110,7 +1119,7 @@ extension CheckerRun {
             if let predecessor { breadcrumbs?.source(predecessor) }
             let result = try machine.satisfiesStateConstraint()
             constraintTime.finish(started)
-            rows?.checked(machine, holds: result)
+            runs?.checked(machine, holds: result)
             if !result {
                 if initial { exclusions?.initialStateCandidates += 1 } else { exclusions?.successorStateCandidates += 1 }
             }
@@ -1274,9 +1283,10 @@ extension CheckerRun {
             }, account: {
                 if let parent, let predecessor, let action, fairnessFailure == nil {
                     do {
-                        for scope in fairness.indices where !fairnessEnabledness[scope][predecessor] && fairness[scope].matches(action) {
-                            fairnessEnabledness[scope][predecessor] = try fairness[scope].changes?(parent.snapshot, snapshot)
-                                ?? Machine._moves(from: parent.snapshot, to: snapshot)
+                        for scope in fairness.indices where firstFairVisit[scope][predecessor] == 0 {
+                            if try Machine.takesFairMove(fairness[scope], action: action, from: parent.snapshot, to: snapshot) {
+                                firstFairVisit[scope][predecessor] = visit
+                            }
                         }
                     } catch { fairnessFailure = error }
                 }
@@ -1354,7 +1364,7 @@ extension CheckerRun {
                 waiting.append(pending)
                 identityRepresentatives?.append(snapshot)
                 representativeIdentities?.append(value)
-                for scope in fairness.indices { fairnessEnabledness[scope].append(false) }
+                for scope in fairness.indices { firstFairVisit[scope].append(0) }
                 maximumLevel = max(maximumLevel, level)
                 if initial {
                     try evidence?.discovered(id, recording: &discovery, from: nil, on: candidate, action: nil)
@@ -1394,15 +1404,18 @@ extension CheckerRun {
                 }
                 return (true, nil)
             }
-            func produce() throws {
-                if let replies = checking.serviceReplies, rows != nil || !replies.stutters {
-                    try pending.collect { try replies.visit(pending.machine, observe: deliver) }
-                } else {
-                    try pending.visit { try deliver($0).0 }
-                }
-            }
+            let vertex = runs?.begin(pending.machine)
+            var stopped = false
             do {
-                try produce()
+                try pending.visit { outcome in
+                    let (proceed, permission) = try deliver(outcome)
+                    if let vertex, case .step(let step) = outcome {
+                        try runs?.observe(step, at: vertex, permitted: permission)
+                    }
+                    stopped = !proceed
+                    return proceed
+                }
+                if let vertex, !stopped { runs?.close(vertex) }
             } catch let failure as MachineActionEvaluationFailure<Machine.Action> where !consumerFailed {
                 try evaluationFailure(at: source, failure.action, failure.reason)
             }

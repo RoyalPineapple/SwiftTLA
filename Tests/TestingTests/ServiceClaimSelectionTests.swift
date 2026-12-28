@@ -3,16 +3,16 @@ import SwiftTLATesting
 import Testing
 
 struct ServiceClaimSelectionTests {
-    @Test("An unchanged reply affects only the selected temporal claim, without rebinding the formulas")
+    @Test("A silent reply preserves a genuine hold and leaves unselected formulas unread")
     func reportsOnlySelectedTemporalClaims() throws {
         let machine = ReplyProbe()
         let report = try checkReport(named: "ReplyProbe", claims: ["safe", "startsHere", "steady"],
                                      failing: [], fairness: nil, maximumStates: 4) { [machine] }
 
-        #expect(report.claims == ["safe": .held, "startsHere": .reached, "steady": .undetermined])
-        #expect(report.outcome == .undetermined("steady"))
+        #expect(report.claims == ["safe": .held, "startsHere": .reached, "steady": .held])
+        #expect(report.outcome == .held)
         #expect(report.claimsLeftOut == ["unselected"])
-        #expect(report.claimsNotJudged?.hasSuffix(": steady") == true)
+        #expect(report.claimsNotJudged == nil)
         let reads = machine.bindings.withLock { $0 }
         #expect(reads == 1)
         let attempts = machine.entries.withLock { $0 }
@@ -51,7 +51,7 @@ private struct ReplyProbe: ServiceMachine {
     func visitOutcomes(for selected: Action?, _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
         guard try visit(.attempt(.answer)) else { return }
         entries.withLock { $0 += 1 }
-        _ = try visit(.step(.init(action: .answer, successor: self, inside: 1, answered: true)))
+        _ = try visit(.step(.init(action: .answer, successor: self, inside: 1)))
     }
 
     func hasSameConfiguration(as other: Self) -> Bool { true }

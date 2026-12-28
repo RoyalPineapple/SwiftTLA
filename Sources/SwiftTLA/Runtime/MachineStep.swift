@@ -6,18 +6,16 @@ public struct MachineStep<M: StateMachine>: Sendable {
     public let inside: Int?
     public let outputs: [TransitionEffectObservation]
     public let reply: TransitionEffectObservation?
-    public let answered: Bool
     public let branch: NativeBranchYield?
     let visible: Bool
     public init(action: M.Action, successor: M, inside: Int? = nil,
                 outputs: [TransitionEffectObservation] = [], reply: TransitionEffectObservation? = nil,
-                branch: NativeBranchYield? = nil, answered: Bool? = nil, visible: Bool = true) {
+                branch: NativeBranchYield? = nil, visible: Bool = true) {
         self.action = action
         self.successor = successor
         self.inside = inside
         self.outputs = outputs
         self.reply = reply
-        self.answered = answered ?? (ChoiceScript.current?.run.withLock { $0.answered } == true)
         self.branch = branch
         self.visible = visible
     }

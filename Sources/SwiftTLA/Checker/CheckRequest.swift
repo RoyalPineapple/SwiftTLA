@@ -21,7 +21,7 @@ package struct CheckRequest<Machine: StateMachine>: ModelValidationScenario {
     private let samplesStarts: Bool
     private let parameters: @Sendable () throws -> TLAStateProjection?
     private let interactions: Interactions
-    package var serviceReplies: ServiceReplyEvidence?
+    package var collectRuns = false
     private var configurationValue: (any Sendable)?
 
     /// The public-action expectations a search also checks, and their formal contracts for the TLA+ export.
@@ -78,8 +78,7 @@ package struct CheckRequest<Machine: StateMachine>: ModelValidationScenario {
 
     package var checking: ModelChecks<Property> {
         var checks = ModelChecks(properties: Set(expectations.keys), checkDeadlock: deadlockExpectation != nil, globalFreeze: globalFreeze)
-        checks.serviceReplies = serviceReplies
-        if serviceReplies?.watchesServices == true { checks.capturesIdentityEvidence = true }
+        checks.collectRuns = collectRuns
         return checks
     }
 

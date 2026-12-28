@@ -185,6 +185,13 @@ package enum Sampling {
         let machine: Machine
         let actions: [Machine.Action]
         var observed: [Int: [Machine.Snapshot]] = [:]
+        var chosen: (slot: Int, ordinal: Int)?
+    }
+
+    struct FairnessFacts: Sendable {
+        enum Progress: Sendable { case pending, matched, observed(Bool) }
+        var enabled: [[Bool]]
+        var selected: [[Progress]] = []
     }
 
     /// Inspect one action in yield order. Raw failures take precedence over constraint admission.
@@ -193,8 +200,8 @@ package enum Sampling {
         checking properties: Set<Machine.Property>, successorLevel: Int, temporalSafety: TemporalSafety<Machine>,
         exclusions: inout NativeConstraintExclusions?,
         raw: inout [Machine.Snapshot]?
-    ) throws -> (hasRawSuccessor: Bool, eligible: [Machine], failure: (Machine.Snapshot, [Machine.Property])?) {
-        var eligible: [Machine] = []
+    ) throws -> (hasRawSuccessor: Bool, eligible: [(machine: Machine, ordinal: Int)], failure: (Machine.Snapshot, [Machine.Property])?) {
+        var eligible: [(machine: Machine, ordinal: Int)] = []
         var failure: (Machine.Snapshot, [Machine.Property])?
         var admitted = Set<MachineStepKey<Machine>>()
         let hasRawSuccessor = try machine.visitVisible(for: action) { step in
@@ -214,7 +221,7 @@ package enum Sampling {
             case .stateConstraint:
                 if try successor.satisfiesStateConstraint() {
                     // Each binding gets its own observations, but only distinct steps get a draw.
-                    if admitted.insert(MachineStepKey(step)).inserted { eligible.append(successor) }
+                    if admitted.insert(MachineStepKey(step)).inserted { eligible.append((successor, raw?.count ?? 0)) }
                 } else {
                     exclusions?.successorStateCandidates += 1
                 }
@@ -242,7 +249,7 @@ package enum Sampling {
             let actions = try machine.actionCandidates()
             var visit = !claims.needsAnalysis || claims.fairness.isEmpty ? nil : SampledVisit(machine: machine, actions: actions)
             let order = actions.indices.shuffled(using: &generator)
-            var selected: (action: Machine.Action, successors: [Machine])?
+            var selected: (slot: Int, successors: [(machine: Machine, ordinal: Int)])?
             for slot in order {
                 let action = actions[slot]
                 var raw: [Machine.Snapshot]? = visit == nil ? nil : []
@@ -259,12 +266,12 @@ package enum Sampling {
                         trace: path.trace + [(action, boundary)], checking: checking, configurationSource: first))
                 }
                 if control.state.inspection == .selected {
-                    selected = (action, observed.eligible)
+                    selected = (slot, observed.eligible)
                     break
                 }
             }
-            if let visit { path.visits.append(visit) }
             guard let selected else {
+                if let visit { path.visits.append(visit) }
                 let stopped = checking.checkDeadlock ? try machine._isStopped(hasSuccessor: control.state.rawSuccessorSeen) : false
                 if SimulationControl.exhausted(checkDeadlock: checking.checkDeadlock, stopped: stopped) == .deadlock {
                     try control.step(.deadlock)
@@ -276,8 +283,13 @@ package enum Sampling {
             }
             let successorIndex = SimulationControl.sampleIndex(count: selected.successors.count,
                 rank: Int.random(in: 0..<selected.successors.count, using: &generator))
-            machine = selected.successors[successorIndex]
-            path.append(selected.action, machine.snapshot)
+            let picked = selected.successors[successorIndex]
+            if var visit {
+                visit.chosen = (selected.slot, picked.ordinal)
+                path.visits.append(visit)
+            }
+            machine = picked.machine
+            path.append(actions[selected.slot], machine.snapshot)
             try control.step(.step)
         }
         if control.state.phase == .walking { try control.step(.reachMaximumDepth) }
@@ -319,21 +331,24 @@ package enum Sampling {
         func source(of visit: Int) -> Int { visit == 0 ? 0 : moves[visit - 1].target }
 
         func rows(fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>],
-                  enabledness: [[Bool]]?) -> ClaimRows<Machine> {
+                  evidence: FairnessFacts?) -> ClaimRows<Machine> {
             var offsets = [0]
             var actions: [Machine.Action] = []
             var targets: [Int] = []
+            var ordered: [[FairnessFacts.Progress]] = []
             actions.reserveCapacity(moves.count)
             targets.reserveCapacity(moves.count)
             for slots in outgoing {
                 for slot in slots {
                     actions.append(moves[slot].action)
                     targets.append(moves[slot].target + 1)
+                    if let evidence { ordered.append(evidence.selected[slot]) }
                 }
                 offsets.append(targets.count)
             }
             return ClaimRows(topology: .init(count: states.count, offsets: offsets, targets: targets, initial: [1]),
-                snapshots: states, actions: actions, redirects: [], fairness: fairness, enabledness: enabledness)
+                snapshots: states, actions: actions, redirects: [], fairness: fairness,
+                firstFairVisit: nil, visits: [:], sampledEnabledness: evidence?.enabled, sampledMoves: ordered)
         }
     }
 
@@ -343,11 +358,11 @@ package enum Sampling {
     ) throws -> NativeSimulationResult<Machine> {
         let reason: SimulationStopReason = control.state.result == .maximumDepth ? .maximumDepth : .deadEnd
         if claims.needsAnalysis {
-            let evidence = try claims.fairness.isEmpty ? nil : enabledness(
+            let evidence = try claims.fairness.isEmpty ? nil : observeFairness(
                 path, terminal: reason == .maximumDepth ? terminal : nil,
                 fairness: claims.fairness, first: first)
             if SimulationControl.hasFairnessEvidence(needsFairness: !claims.fairness.isEmpty, available: evidence != nil) {
-                var rows = path.rows(fairness: claims.fairness, enabledness: evidence)
+                var rows = path.rows(fairness: claims.fairness, evidence: evidence)
                 for property in claims.order {
                     guard let condition = claims.conditions[property] else { throw ExplorationError.configurationMismatch }
                     // The controller would already have stopped before appending a failed
@@ -375,21 +390,40 @@ package enum Sampling {
     /// The omitted arm of a constrained step can keep fairness enabled. Only inspect
     /// unobserved bindings, in declaration order, and include a depth-limited terminal
     /// only after all earlier observations agree.
-    private static func enabledness<Machine: StateMachine>(
+    private static func observeFairness<Machine: StateMachine>(
         _ path: SamplePath<Machine>, terminal: Machine?,
         fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>], first: Machine
-    ) throws -> [[Bool]]? {
+    ) throws -> FairnessFacts? {
+        var facts = FairnessFacts(enabled: Array(repeating: Array(repeating: false, count: path.states.count),
+                                                 count: fairness.count))
         func observations(at visit: SampledVisit<Machine>) throws -> [Bool] {
             let machine = visit.machine
             var enabled = Array(repeating: false, count: fairness.count)
+            var progress = Array(repeating: FairnessFacts.Progress.pending, count: fairness.count)
             // Fairness observes the original order, independent of sample order.
             for (slot, action) in visit.actions.enumerated() {
-                guard fairness.contains(where: { $0.matches(action) }) else { continue }
+                let chosen = visit.chosen.flatMap { $0.slot == slot ? $0.ordinal : nil }
+                let firstMatch = fairness.firstIndex { $0.matches(action) }
+                if chosen != nil {
+                    for index in 0..<(firstMatch ?? fairness.count) { progress[index] = .observed(false) }
+                    if let firstMatch { progress[firstMatch] = .matched }
+                }
+                guard let firstMatch else { continue }
+                var ordinal = 0
                 func inspect(_ successor: Machine.Snapshot) throws -> Bool {
-                    for (index, condition) in fairness.enumerated()
-                        where !enabled[index] && condition.matches(action) {
-                        enabled[index] = try condition.changes?(machine.snapshot, successor)
-                            ?? Machine._moves(from: machine.snapshot, to: successor)
+                    ordinal += 1
+                    for index in firstMatch..<fairness.count where !enabled[index] {
+                        let condition = fairness[index]
+                        guard index == firstMatch || condition.matches(action) else {
+                            if chosen != nil { progress[index] = .observed(false) }
+                            continue
+                        }
+                        let takes = try Machine.projectedFairMove(condition, from: machine.snapshot, to: successor)
+                        enabled[index] = takes
+                        if let chosen {
+                            if ordinal == chosen { progress[index] = .observed(takes) }
+                            if ordinal < chosen && takes { progress[index] = .matched }
+                        }
                     }
                     return !enabled.allSatisfy { $0 }
                 }
@@ -408,19 +442,19 @@ package enum Sampling {
                 }
                 if enabled.allSatisfy({ $0 }) { break }
             }
+            if visit.chosen != nil { facts.selected.append(progress) }
             return enabled
         }
 
-        var enabled = Array(repeating: Array(repeating: false, count: path.states.count), count: fairness.count)
         var recorded: Set<Int> = []
         func record(_ visit: SampledVisit<Machine>, at position: Int) throws -> Bool {
             let row = path.source(of: position)
             let values = try observations(at: visit)
             let observed = !recorded.insert(row).inserted
             for scope in fairness.indices {
-                guard SimulationControl.consistentEnabledness(observed: observed, previous: enabled[scope][row],
+                guard SimulationControl.consistentEnabledness(observed: observed, previous: facts.enabled[scope][row],
                                                               current: values[scope]) else { return false }
-                enabled[scope][row] = values[scope]
+                facts.enabled[scope][row] = values[scope]
             }
             return true
         }
@@ -431,6 +465,6 @@ package enum Sampling {
             let last = SampledVisit(machine: terminal, actions: try terminal.actionCandidates())
             guard try record(last, at: path.visits.count) else { return nil }
         }
-        return enabled
+        return facts
     }
 }

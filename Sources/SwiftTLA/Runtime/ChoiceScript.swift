@@ -11,7 +11,6 @@ final class ChoiceScript: Sendable {
 
     @usableFromInline
     struct Run: Sendable {
-        @usableFromInline var answered = false
         var attempt = RecordedAttempt.waiting
         var settling = false
         @usableFromInline var script: [Int] = []
@@ -29,7 +28,6 @@ final class ChoiceScript: Sendable {
         /// Starts the run that `script` names.
         @inlinable
         mutating func begin() {
-            answered = false
             // An order holds for as long as the choices before it stay the same: the same run then asks the same question.
             let retained = ChoiceScript.retainedOrders(orders: orders.count, scriptLength: script.count)
             orders.removeSubrange(retained...)
@@ -226,7 +224,6 @@ final class ChoiceScript: Sendable {
             if let prefix {
                 run.taken = prefix.taken
                 run.sizes = prefix.sizes
-                run.answered = prefix.answered
             }
             return true
         }

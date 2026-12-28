@@ -143,6 +143,17 @@ public protocol _RefinementVisitor<Machine>: AnyObject {
 }
 
 extension StateMachine {
+    static func takesFairMove(_ condition: MachineFairnessCondition<Snapshot, Action>,
+                              action: Action, from source: Snapshot, to target: Snapshot) throws -> Bool {
+        guard condition.matches(action) else { return false }
+        return try projectedFairMove(condition, from: source, to: target)
+    }
+
+    static func projectedFairMove(_ condition: MachineFairnessCondition<Snapshot, Action>,
+                                  from source: Snapshot, to target: Snapshot) throws -> Bool {
+        try condition.changes?(source, target) ?? _moves(from: source, to: target)
+    }
+
     @_documentation(visibility: internal)
     public static func _moves(from before: Snapshot, to after: Snapshot) -> Bool { before != after }
 
@@ -508,7 +519,7 @@ package final class CheckedGraph<Machine: StateMachine> {
     ) throws -> ReachabilityGraph<Machine> {
         guard summary.completion == .exhausted else { throw ExplorationError.configurationMismatch }
         return try .init(machine: machine, starts: starts, rows: self, checking: checking, behavior: behavior,
-            fairness: fairness, enabledness: summary.fairnessEnabledness,
+            fairness: fairness, firstFairVisit: summary.firstFairVisit,
             fairnessFailure: fairnessFailure ?? summary.fairnessFailure, identityEvidence: summary.identityEvidence,
             dependsOnLevel: summary.dependsOnLevel, stateComparison: summary.stateComparison,
             searchIdentity: summary.searchIdentity)
@@ -526,6 +537,7 @@ struct CheckedEvidence<Machine: StateMachine>: ~Copyable {
     init() {}
 
     func representative(_ id: Int) -> Machine.Snapshot { columns.states[id] }
+    fileprivate var visits: [Int: Int] { columns.visits }
 
     private var rows: PhysicalRows? = .init()
     private var choices: [Int: ChoiceReceipt] = [:]
@@ -837,7 +849,8 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
     private var checker: TemporalGraphAdapter<Int, Machine.Action, Int>?
     package let selectedFairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>]
     /// Selected fairness scope, then state number.
-    private let fairnessEnabledness: [[Bool]]?
+    private let firstFairVisit: [[Int]]?
+    private let visits: [Int: Int]
     package let fairnessFailure: (any Error)?
     public let checking: ModelChecks<Machine.Property>
     public let behavior: ModelBehavior
@@ -1085,15 +1098,15 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
         machine: Machine, starts: [Machine], rows capture: CheckedGraph<Machine>,
         checking: ModelChecks<Machine.Property>, behavior: ModelBehavior,
         fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>],
-        enabledness: [[Bool]]?, fairnessFailure: (any Error)? = nil,
+        firstFairVisit: [[Int]]?, fairnessFailure: (any Error)? = nil,
         identityEvidence: ValidationIdentityEvidence? = nil, dependsOnLevel: Bool = false,
         stateComparison: NativeStateComparison, searchIdentity: NativeSearchIdentity) throws {
         guard !capture.facts.initialIDs.isEmpty else { throw ExplorationError.noInitialStates }
         guard TemporalObservations.identityIsValid(required: stateComparison == .fingerprint64 || searchIdentity != .fullSnapshot,
             available: identityEvidence != nil) else { throw ExplorationError.configurationMismatch }
-        if let enabledness {
-            guard enabledness.count == fairness.count,
-                  enabledness.allSatisfy({ $0.count == capture.facts.snapshots.count }) else {
+        if let firstFairVisit {
+            guard firstFairVisit.count == fairness.count,
+                  firstFairVisit.allSatisfy({ $0.count == capture.facts.snapshots.count }) else {
                 throw ExplorationError.configurationMismatch
             }
         }
@@ -1137,7 +1150,8 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
         self.checking = checking
         self.behavior = behavior
         selectedFairness = fairness
-        fairnessEnabledness = enabledness
+        self.firstFairVisit = firstFairVisit
+        visits = capture.facts.visits
         self.fairnessFailure = fairnessFailure
         let properties = capture.facts.conditions
         for (property, recorded) in capture.facts.temporalProbeWitnesses where properties[property] != nil {
@@ -1148,7 +1162,7 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
         }
         var rows = ClaimRows<Machine>(topology: topology, snapshots: snapshots, actions: actions,
             redirects: redirects, fairness: fairnessFailure == nil ? fairness : [],
-            enabledness: fairnessFailure == nil ? enabledness : nil)
+            firstFairVisit: fairnessFailure == nil ? firstFairVisit : nil, visits: visits)
         let traversalDependent = dependsOnLevel
         var pending = capture.facts.continuation?.checker
         var question = capture.facts.continuation.map { Checker.Output.temporalClaim(number: $0.claim) }
@@ -1279,7 +1293,7 @@ extension ReachabilityGraph {
         if let fairnessFailure { throw fairnessFailure }
         if let checker { return checker }
         let checker = try ClaimRows<Machine>(topology: topology, snapshots: snapshots, actions: actions,
-            redirects: redirects, fairness: selectedFairness, enabledness: fairnessEnabledness).makeChecker()
+            redirects: redirects, fairness: selectedFairness, firstFairVisit: firstFairVisit, visits: visits).makeChecker()
         self.checker = checker
         return checker
     }
@@ -1469,7 +1483,10 @@ struct ClaimRows<Machine: StateMachine>: Sendable {
     let actions: [Machine.Action]
     let redirects: Set<Int>
     let fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>]
-    let enabledness: [[Bool]]?
+    let firstFairVisit: [[Int]]?
+    let visits: [Int: Int]
+    var sampledEnabledness: [[Bool]]?
+    var sampledMoves: [[Sampling.FairnessFacts.Progress]] = []
     var checker: TemporalGraphAdapter<Int, Machine.Action, Int>?
 
     typealias Report = TemporalAnalysis<Machine.Snapshot, Machine.Action?>
@@ -1525,36 +1542,40 @@ struct ClaimRows<Machine: StateMachine>: Sendable {
     }
 
     func makeChecker() throws -> TemporalGraphAdapter<Int, Machine.Action, Int> {
-        let snapshots = self.snapshots
-        let topology = self.topology
         let offsets = topology.offsets
-        let actions = self.actions
-        let fairness = self.fairness
         let names = Dictionary(uniqueKeysWithValues: Set(actions).map { ($0, String(describing: $0)) })
-        let progress: [[Int: Set<Int>]?] = try fairness.map { condition in
-            guard let changes = condition.changes else { return nil }
-            return try Dictionary(uniqueKeysWithValues: snapshots.indices.map { source in
-                (source, Set(try (offsets[source]..<offsets[source + 1]).compactMap { position in
-                    try condition.matches(actions[position])
-                        && changes(snapshots[source], snapshots[topology.targets[position] - 1]) ? topology.targets[position] - 1 : nil
-                }))
-            })
+        let enabled: ((Int, Int) -> Bool)?
+        if let firstFairVisit {
+            enabled = { firstFairVisit[$0][$1] != 0 }
+        } else if let sampledEnabledness {
+            enabled = { sampledEnabledness[$0][$1] }
+        } else {
+            enabled = nil
         }
-        // Enabledness includes the actual transitions that were redirected to representatives.
-        let indexedEnabledness = enabledness.map { selected in
-            Dictionary(uniqueKeysWithValues: selected.enumerated().map { scope, values in
-                (scope, Dictionary(uniqueKeysWithValues: values.enumerated().map { ($0.offset, $0.element) }))
-            })
-        }
-        return TemporalGraphAdapter<Int, Machine.Action, Int>(
+        return try TemporalGraphAdapter<Int, Machine.Action, Int>(
             graph: topology, actions: actions, redirects: redirects,
             fairness: fairness.indices.map { ($0, fairness[$0].isStrong) },
-            matches: { action, scope in fairness[scope].matches(action) },
-            changes: { source, target, scope in
-                guard let projected = progress[scope] else { return Machine._moves(from: snapshots[source], to: snapshots[target]) }
-                return projected[source]?.contains(target) == true
+            takes: { slot, source, scope in
+                // The raw scan proved every occurrence through its first
+                // witness, including omitted arrivals. Slots after a gap use
+                // their producer ordinal. Only concrete slots reach this call.
+                if let first = firstFairVisit?[scope][source] {
+                    guard first != 0 else { return false }
+                    let visit = visits[slot] ?? (slot - offsets[source] + 1)
+                    if visit <= first { return visit == first }
+                }
+                let target = topology.targets[slot] - 1
+                if sampledEnabledness != nil {
+                    switch sampledMoves[slot][scope] {
+                    case .observed(let taking): return taking
+                    case .matched:
+                        return try Machine.projectedFairMove(fairness[scope], from: snapshots[source], to: snapshots[target])
+                    case .pending: break
+                    }
+                }
+                return try Machine.takesFairMove(fairness[scope], action: actions[slot],
+                                                 from: snapshots[source], to: snapshots[target])
             },
-            actionOrder: { names[$0]! < names[$1]! },
-            enabledness: indexedEnabledness)
+            actionOrder: { names[$0]! < names[$1]! }, enabledness: enabled)
     }
 }
