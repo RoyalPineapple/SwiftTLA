@@ -42,6 +42,97 @@ struct PendingDeliveryCountTests {
         #expect(!result.models.contains { $0.name.swift == "TicketOwner" })
     }
 
+    private static func panel(_ extra: String) -> String {
+        """
+        @TLAModel struct Light {
+            private(set) var lit = false
+            @Action mutating func light() throws {
+                try #when(!lit)
+                lit = true
+            }
+        }
+        @TLAModel struct Panel {
+            @Linked var lamp = Light()
+            private(set) var pressed = false
+            @Action mutating func press() throws {
+                try #when(!pressed)
+                try $lamp.send(.light)
+                pressed = true
+            }
+            \(extra)
+        }
+        """
+    }
+
+    @Test func aClaimSourceCanCallAnotherQueueGetter() throws {
+        let owner = try Self.read(Self.panel("""
+            private var waiting: Bool { pendingDeliveries.count > 0 }
+            private var needsDelivery: Bool { waiting }
+            @LeadsTo(from: \\Self.needsDelivery) var delivered: Bool { pressed }
+            @Temporal var quiet: TemporalProperty { .eventually(isIdle) }
+            """), model: "Panel")
+        let exported = try owner.exported()
+        #expect(exported.tla.contains("Len(lamp_inbox)"))
+        #expect(exported.tla.contains("~>"))
+        #expect(exported.configuration.contains("PROPERTY delivered"))
+    }
+
+    @Test(arguments: [
+        "try #when(ready()); changed = true",
+        "changed = ready()"
+    ])
+    func aClaimHelperCannotFeedAnActionOrItsGuard(_ body: String) {
+        let source = Self.panel("""
+            private(set) var changed = false
+            private var empty: Bool { pendingDeliveries.isEmpty }
+            private func ready() -> Bool { empty }
+            @Invariant var quiet: Bool { ready() }
+            @Action mutating func inspect() throws { \(body) }
+            """)
+        let result = Gate.check(source: source, file: "PendingDeliveryCount.swift")
+        #expect(result.diagnostics.contains { $0.message.contains("The action 'inspect' reads pendingDeliveries or isIdle") })
+        #expect(!result.models.contains { $0.name.swift == "Panel" })
+    }
+
+    @Test(arguments: ["pendingDeliveries.count > 0", "isIdle"])
+    func aDeliveryObservationCannotGuardAnAction(_ observation: String) {
+        let source = Self.panel("""
+            @Action mutating func guarded() throws {
+                try #when(\(observation))
+                try $lamp.send(.light)
+            }
+            """)
+        let result = Gate.check(source: source, file: "PendingDeliveryCount.swift")
+        let name = observation == "isIdle" ? "isIdle" : "pendingDeliveries"
+        #expect(result.diagnostics.contains { $0.message.contains(name) })
+        #expect(!result.models.contains { $0.name.swift == "Panel" })
+    }
+
+    @Test func aGetterCannotEnableAnUnsupportedQueueOperation() {
+        let source = Self.panel("""
+            private var invalid: Bool { pendingDeliveries.first != nil }
+            @Invariant var unsupported: Bool { invalid }
+            """)
+        let result = Gate.check(source: source, file: "PendingDeliveryCount.swift")
+        #expect(result.diagnostics.contains { $0.message.contains("Read `pendingDeliveries.count`") })
+        #expect(!result.models.contains { $0.name.swift == "Panel" })
+    }
+
+    @Test func aGetterCannotEstablishIdlenessWithoutProcessEvidence() {
+        let source = Self.service + """
+
+            @TLAModel struct TicketOwner {
+                @Linked var service = TicketService()
+                @Owned private(set) var client = TicketClient(service: \\Self.$service)
+                private var noWork: Bool { self.isIdle }
+                @Invariant var quiet: Bool { noWork }
+            }
+            """
+        let result = Gate.check(source: source, file: "PendingDeliveryCount.swift")
+        #expect(result.diagnostics.contains { $0.message.contains("enabled process turns or nested queues") })
+        #expect(!result.models.contains { $0.name.swift == "TicketOwner" })
+    }
+
     @Test("A waiting request is nonidle even if refused by the receiver")
     func idleUsesThePhysicalInbox() throws {
         let owner = try Self.read("""

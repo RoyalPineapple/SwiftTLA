@@ -611,7 +611,8 @@ extension SwiftBackend {
         var assumptions: [String] = []
         var constraints: [String] = []
         let claims = system.claims.enumerated().compactMap { index, claim -> String? in
-            let kind: String
+            let temporal = ".temporal(.\(name(claim.name)), name: \(String(reflecting: claim.name)), "
+                + "observesSystem: \(claim.observesSystem)"
             switch claim.kind {
             case .assumption:
                 assumptions.append("(name: \(String(reflecting: claim.formalName)), holds: { $0.\(name(claim.name)) })")
@@ -633,14 +634,12 @@ extension SwiftBackend {
             case .reachable:
                 return ".reachable(.\(name(claim.name)), name: \(String(reflecting: claim.name)), "
                     + "observesSystem: \(claim.observesSystem)) { $0.\(name(claim.name)) }"
-            case .temporal: kind = "temporal"
+            case .temporal: return "\(temporal)) { $0.\(name(claim.name)) }"
             case .marked(let word, _, perId: true):
-                return ".temporal(.\(name(claim.name)), name: \(String(reflecting: claim.name)), "
-                    + "eachId: { .\(word)($0) }) { $0.\(name(claim.name)) }"
+                return "\(temporal), eachId: { .\(word)($0) }) { $0.\(name(claim.name)) }"
             case .marked(let word, let source, perId: false):
                 let start = source.map { "$0.\(name($0)), " } ?? ""
-                return ".temporal(.\(name(claim.name)), name: \(String(reflecting: claim.name))) "
-                    + "{ .\(word)(\(start)$0.\(name(claim.name))) }"
+                return "\(temporal)) { .\(word)(\(start)$0.\(name(claim.name))) }"
             case .refinement(let target, let behavior, let roles, let formalName):
                 let fields = roles.keys.sorted().map { "\(String(reflecting: $0)): \(String(reflecting: roles[$0]!))" }
                 let dictionary = fields.isEmpty ? "[:]" : "[" + fields.joined(separator: ", ") + "]"
@@ -648,7 +647,6 @@ extension SwiftBackend {
                     + "target: \(target).Machine.self, "
                     + "behavior: .\(behavior.rawValue), roles: \(dictionary)) { $0.\(name(claim.name)) }"
             }
-            return ".\(kind)(.\(name(claim.name)), name: \(String(reflecting: claim.name))) { $0.\(name(claim.name)) }"
         }
         func list(_ entries: [String]) -> String { entries.isEmpty ? "" : "\n" + entries.joined(separator: ",\n") + "\n" }
         // The author's struct: the own part's, with its own state, or a new one; then each member at its state.

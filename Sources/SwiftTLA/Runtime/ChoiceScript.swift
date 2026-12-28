@@ -42,7 +42,9 @@ final class ChoiceScript: Sendable {
 
     @usableFromInline let run = Locked(Run())
     /// Present only on the short scope that transfers checked starts into Swift.
-    let starts: [_InitialBinding]?
+    /// A child's property defaults can run inside its holder's initializer.
+    /// Even identical value types cannot spend another declaration's bindings.
+    let starts: (owner: ObjectIdentifier, values: [_InitialBinding])?
 
     func takeStart<Value>() -> Value {
         let index = run.withLock {
@@ -50,7 +52,7 @@ final class ChoiceScript: Sendable {
             $0.consumedStarts += 1
             return position
         }
-        guard let starts, starts.indices.contains(index), let value = starts[index].value as? Value else {
+        guard let values = starts?.values, values.indices.contains(index), let value = values[index].value as? Value else {
             preconditionFailure("An authored #anyOf did not match its checked binding")
         }
         return value
@@ -106,7 +108,8 @@ final class ChoiceScript: Sendable {
     @TaskLocal @usableFromInline static var current: ChoiceScript?
 
     @usableFromInline init(picker: ChoicePicker? = nil, single: Bool = false, expectedSizes: [Int]? = nil,
-                           expectedValues: [TLAValue]? = nil, expectedSite: Int? = nil, starts: [_InitialBinding]? = nil) {
+                           expectedValues: [TLAValue]? = nil, expectedSite: Int? = nil,
+                           starts: (owner: ObjectIdentifier, values: [_InitialBinding])? = nil) {
         self.starts = starts
         self.expectedValues = expectedValues
         self.expectedSite = expectedSite

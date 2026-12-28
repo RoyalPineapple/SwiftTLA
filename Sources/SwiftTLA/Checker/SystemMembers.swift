@@ -1813,8 +1813,7 @@ public struct SystemClaim<Spec: SystemSpecification>: Sendable {
                             _ holds: @escaping @Sendable (Spec.Model) throws -> Bool) -> Self where Spec.Model: Sendable {
         Self(property: property, name: name, kind: .move(swiftName: swiftName) { before, after in
             try _authoredMove(from: before, to: after, load: { snapshot in
-                if observesSystem { return try SystemMachine<Spec>.model(at: snapshot) }
-                return try SystemMachine<Spec>.modelForStep(at: snapshot)
+                try SystemMachine<Spec>.model(at: snapshot, observing: observesSystem)
             }, holds)
         }, observesSystem: observesSystem)
     }
@@ -1825,14 +1824,15 @@ public struct SystemClaim<Spec: SystemSpecification>: Sendable {
     }
 
     /// The formula's shape must be the same at every state; its conditions read the state.
-    public static func temporal(_ property: Spec.Property, name: String,
+    public static func temporal(_ property: Spec.Property, name: String, observesSystem: Bool = true,
                                 _ formula: @escaping @Sendable (Spec.Model) throws -> TemporalProperty) -> Self {
-        Self(property: property, name: name, kind: .temporal(formula))
+        Self(property: property, name: name, kind: .temporal(formula), observesSystem: observesSystem)
     }
 
     /// A claim made once for each id: `eachId` is its temporal word, and `holds` gives each id its Bool.
     public static func temporal<Key: Hashable & Sendable>(
-        _ property: Spec.Property, name: String, eachId word: @escaping @Sendable (Bool) -> TemporalProperty,
+        _ property: Spec.Property, name: String, observesSystem: Bool = true,
+        eachId word: @escaping @Sendable (Bool) -> TemporalProperty,
         _ holds: @escaping @Sendable (Spec.Model) throws -> TotalMap<Key, Bool>
     ) -> Self {
         Self(property: property, name: name, kind: .temporalPerId { model in
@@ -1844,6 +1844,6 @@ public struct SystemClaim<Spec: SystemSpecification>: Sendable {
                     return word(current[key])
                 })
             }
-        })
+        }, observesSystem: observesSystem)
     }
 }

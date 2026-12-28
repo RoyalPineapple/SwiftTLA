@@ -83,7 +83,7 @@ package enum ModelWord: String, CaseIterable, Sendable {
         // A start already checked this domain. The conditional leaves the expression unevaluated,
         // including a domain which reads an earlier field before self is fully initialized.
         if self == .anyOf {
-            return "(SwiftTLA._hasInitialBindings ? SwiftTLA._takeInitialBinding() : SwiftTLA._anyOf(\(node.arguments.trimmed)))"
+            return "(SwiftTLA._hasInitialBindings(Self.self) ? SwiftTLA._takeInitialBinding() : SwiftTLA._anyOf(\(node.arguments.trimmed)))"
         }
         let members = node.arguments.first
         let test = node.trailingClosure.map { ExprSyntax($0) } ?? node.arguments.dropFirst().first?.expression

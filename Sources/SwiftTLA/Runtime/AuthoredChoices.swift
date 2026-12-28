@@ -231,7 +231,7 @@ public struct _InitialChoices {
 /// to this one constructor call. A loading initializer gets the saved stored defaults.
 @_documentation(visibility: internal)
 public func _withInitialBindings<Model>(_ bindings: [_InitialBinding], _ build: () -> Model) -> Model {
-    let script = ChoiceScript(starts: bindings)
+    let script = ChoiceScript(starts: (ObjectIdentifier(Model.self), bindings))
     return ChoiceScript.$current.withValue(script) {
         let model = build()
         precondition(script.run.withLock { $0.consumedStarts } == bindings.count, "Missing #anyOf in model initializer")
@@ -240,7 +240,9 @@ public func _withInitialBindings<Model>(_ bindings: [_InitialBinding], _ build: 
 }
 
 @_documentation(visibility: internal)
-public var _hasInitialBindings: Bool { ChoiceScript.current?.starts != nil }
+public func _hasInitialBindings<Model>(_: Model.Type) -> Bool {
+    ChoiceScript.current?.starts?.owner == ObjectIdentifier(Model.self)
+}
 
 @_documentation(visibility: internal)
 public func _takeInitialBinding<Value>() -> Value {

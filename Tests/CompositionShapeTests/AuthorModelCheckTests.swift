@@ -1,3 +1,4 @@
+import Foundation
 @testable import SwiftTLA
 import Testing
 
@@ -52,7 +53,9 @@ struct AuthorModelShape: Sendable, CustomTestStringConvertible {
     where Spec.Configuration == EmptyModelConfiguration {
         typealias System = SystemMachine<Spec>
         let selected = Set(System.Property.allCases)
-        let report = try CheckRequest<System>(name, checking: selected, deadlock: .satisfied,
+        // Match #check. The action-only fixtures deliberately run out of inputs after delivery.
+        let stopping: ValidationExpectation? = System._checksStopping ? .satisfied : nil
+        let report = try CheckRequest<System>(name, checking: selected, deadlock: stopping,
             starts: { _ in try System.initialMachines(copies: copies) }).checkReport(maximumStates: 100_000)
         guard case .exhausted(let graph) = report.outcome else {
             Issue.record("\(name): \(report)")
@@ -66,7 +69,7 @@ struct AuthorModelShape: Sendable, CustomTestStringConvertible {
         if Spec.members.contains(where: { $0.role == "p" }) {
             #expect(authored.contains("p.done") && authored.contains("p.settles"))
         }
-        #expect(report.deadlockResult?.observed == .satisfied)
+        #expect(report.deadlockResult?.observed == stopping)
         #expect(graph.safetyViolations.isEmpty)
         #expect(Set(report.propertyResults.keys) == selected)
         #expect(report.propertyResults.values.allSatisfy { $0.observed == .satisfied })
@@ -245,7 +248,13 @@ struct AuthorModelCheckTests {
         // Dropping one fairness mark changes the claim, not the physical graph.
         try #require(twin.shape.name.hasSuffix("_Unfair"))
         let fair = String(twin.shape.name.dropLast("_Unfair".count))
-        let expected = try ShapeGraph(held: #require(try ShapeFiles.golden(fair)))
+        // The dictionary fixture's MemberID constants carry the Swift member type name.
+        // Match the two domains by ordinal, preserving which copy each delivery identified.
+        let held = try #require(try ShapeFiles.golden(fair))
+        let expected = try ShapeGraph(held: Set(held.map { line in
+            line.replacingOccurrences(of: "M_PNN1", with: "M_PNN_Unfair1")
+                .replacingOccurrences(of: "M_PNN2", with: "M_PNN_Unfair2")
+        }))
         let raw = ShapeGraph(states: graph.states.map { ShapeGraph.observe(composed: composition.formal($0)) },
                              starts: Set(graph.starts), edges: graph.edges.map { ($0.from, $0.to) })
         #expect(raw.isIsomorphic(to: expected))

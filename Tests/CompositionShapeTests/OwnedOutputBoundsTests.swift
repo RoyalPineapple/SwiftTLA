@@ -2,6 +2,33 @@
 import Testing
 
 struct OwnedOutputBoundsTests {
+    @Test func aCopiedHoldersOwnTurnKeepsItsPhysicalOutputBound() throws {
+        let ids = MemberID<M_PON>.pool(2)
+        var panel = P_WL_OC_PON()
+        for id in ids {
+            let added = panel._apply(.add(id: id))
+            try #require(added)
+        }
+        let turns = panel._turnList
+        try #require(turns.count == 2)
+        #expect(turns.map(\.copy) == [1, 2])
+        for turn in turns {
+            // M_PON owns Bell, but finish belongs to M_PON's own part.
+            let site = try #require(turn.inner.first)
+            #expect(site.box == 0 && site.inner.isEmpty)
+            #expect(P_WL_OC_PON._sends(turn) == LinkSlots([1]))
+        }
+        // Removing the holder's own box is an unsupported site. An ordinal match
+        // alone cannot establish its bound, even for the first copy.
+        let first = turns[0]
+        let short = _OwnedTurn(number: first.number, box: first.box, turn: first.turn, copy: first.copy)
+        #expect(P_WL_OC_PON._sends(short)[0] == LinkSlots.uncountable)
+        let answered = panel._take(turns[1])
+        #expect(answered)
+        #expect(panel.heard == [ids[1]])
+        #expect(panel._said.count == 1)
+    }
+
     @Test func aLaterTurnFitsInAPartiallyOccupiedMailbox() throws {
         var driver = SearchDriver()
         let start = SearchDriver.Machine.Action.start

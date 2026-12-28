@@ -3072,7 +3072,7 @@ struct TemporalJudge {
                     if _turn.box == 1, _turn.inner.isEmpty, _turn.turn == 4 {
                         return 1
                     }
-                    if _turn.box == 2, _turn.inner.isEmpty, _turn.turn == 1 {
+                    if _turn.box == 2, _turn.inner.count == 1, _turn.inner[0].box == 0, _turn.inner[0].inner.isEmpty, _turn.inner[0].turn == 1 {
                         return 0
                     }
                     if _turn.box == 2, _turn.inner.count == 1, _turn.inner[0].box == 1, _turn.inner[0].inner.isEmpty, _turn.inner[0].turn == 1 {
@@ -3087,7 +3087,7 @@ struct TemporalJudge {
                     if _turn.box == 2, _turn.inner.count == 1, _turn.inner[0].box == 1, _turn.inner[0].inner.isEmpty, _turn.inner[0].turn == 4 {
                         return 0
                     }
-                    if _turn.box == 3, _turn.inner.isEmpty, _turn.turn == 1 {
+                    if _turn.box == 3, _turn.inner.count == 1, _turn.inner[0].box == 0, _turn.inner[0].inner.isEmpty, _turn.inner[0].turn == 1 {
                         return 0
                     }
                     if _turn.box == 3, _turn.inner.count == 1, _turn.inner[0].box == 1, _turn.inner[0].inner.isEmpty, _turn.inner[0].turn == 1 {
@@ -3394,7 +3394,7 @@ struct TemporalJudge {
         #else
         let _build = "release"
         #endif
-        return ("322934a4064e0873cd14e0cec4337513bccd7a14655fe7d75538334425672dfc", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
+        return ("8f69b4a9efcf42f15e93b161d69319600829cf1a284cc6fd9f7b7540543884d2", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -47,3 +47,17 @@ struct ReadinessTree {
         right.arm(failAt: 0)
     }
 }
+
+@TLAModel
+struct ReadinessClaims {
+    @Owned private(set) var worker = ReadinessWitness()
+
+    @Action mutating func arm() { worker.arm(failAt: 0) }
+
+    @Temporal var armed: TemporalProperty { .eventually(worker.armed) }
+    @Eventually var marked: Bool { worker.armed }
+
+    @AlwaysEventually var byID: TotalMap<Int, Bool> {
+        TotalMap(keys: 1...2) { id in worker.failAt == id }
+    }
+}

@@ -120,7 +120,9 @@ package struct OperationEffects: Sendable {
         }
         operations = Dictionary(zip(model.actions.map(\.name.unescapedSwift), rows), uniquingKeysWith: { $0.joining($1) })
 
-        var boxes: [[String]: [Int]] = [[]: []]
+        // A leaf lists a bare turn number. An owned holder's own process
+        // lives in box zero, even when carried inside another holder.
+        var boxes: [[String]: [Int]] = [[]: own && !members.isEmpty ? [0] : []]
         for (index, member) in members.enumerated() {
             let outer = index + (own ? 1 : 0)
             boxes[[member.0]] = [outer]

@@ -1,4 +1,8 @@
 @testable import CheckFixtures
+import Foundation
+import SwiftTLACheckedModel
+import SwiftTLAExport
+import SwiftTLAGateCore
 @_spi(Checking) @testable import SwiftTLA
 @testable import SwiftTLACompiler
 import Testing
@@ -9,6 +13,61 @@ import Testing
 /// none of its inside steps can run: its claims read it from the struct, and code outside reads it from the machine.
 /// A linked member's inbox and outbox each hold one message unless its mark says `@Linked(capacity:)`.
 struct PendingDeliveriesAndIdleTests {
+    @Test("Temporal getters select the system only for a wire observation")
+    func selectedTemporalDeliveries() throws {
+        typealias Machine = DeliveryObserver.Interleaving
+        let claims = DeliveryObserver._SwiftTLASystem.claims
+        let flags: [Machine.Property: Bool] = Dictionary(uniqueKeysWithValues: claims.map { ($0.property, $0.observesSystem) })
+        #expect(flags[.posted] == false)
+        #expect(flags[.drained] == true)
+        #expect(flags[.delivered] == true)
+
+        var panel = try Machine.makeMachine()
+        let posted = try panel.temporalProperties(checking: [.posted])
+        let drained = try panel.temporalProperties(checking: [.drained])
+        #expect(Set(posted.keys) == [.posted])
+        #expect(Set(drained.keys) == [.drained])
+        let sent = try #require(posted[.posted]?.predicates.first)
+        let idle = try #require(drained[.drained]?.predicates.first)
+        let delivered = try panel.temporalProperties(checking: [.delivered])
+        #expect(Set(delivered.keys) == [.delivered])
+        guard case .leadsTo(let waiting, let heard)? = delivered[.delivered] else {
+            Issue.record("Expected waitingForRing ~> heard")
+            return
+        }
+
+        // Select once on the empty start, then call the same getters on each later snapshot.
+        let empty = panel.snapshot
+        try panel.step(.press)
+        let inbox = panel.snapshot
+        try panel.step(.deliver_self__send_bell)
+        let outbox = panel.snapshot
+        try panel.step(.deliver_bell_outputs)
+        let clear = panel.snapshot
+        let row = [empty, inbox, outbox, clear]
+        #expect(row.map { $0.queues.map(\.count) } == [[0, 0], [0, 1], [1, 0], [0, 0]])
+        #expect(try row.map { try sent($0, $0) } == [false, true, true, true])
+        #expect(try row.map { try idle($0, $0) } == [true, false, false, true])
+        #expect(try row.map { try waiting($0, $0) } == [false, true, true, false])
+        #expect(try row.map { try heard($0, $0) } == [false, false, false, true])
+        #expect(panel.snapshot == clear)
+    }
+
+    @Test("The same delivery getters export against the physical wires")
+    func exportedTemporalDeliveries() throws {
+        let path = testSourceFile("../CheckFixtures/WiredSystemMemberFixtures.swift")
+        let gate = Gate.check(source: try String(contentsOf: path, encoding: .utf8), file: path.path)
+        try #require(gate.diagnostics.isEmpty, "\(gate.diagnostics)")
+        let model = try #require(gate.models.first { $0.name.swift == "DeliveryObserver" })
+        let exported = try model.exported()
+        #expect(exported.tla.contains("Len(bell_inbox)"))
+        #expect(exported.tla.contains("Len(bell_outbox)"))
+        #expect(exported.configuration.contains("PROPERTY posted"))
+        #expect(exported.configuration.contains("PROPERTY drained"))
+        #expect(exported.configuration.contains("PROPERTY delivered"))
+        #expect(exported.tla.contains("~>"))
+    }
+
     @Test("A claim reads the messages waiting on the model's own wires, wire by wire, oldest first, with their values")
     func claimsReadPendingDeliveries() throws {
         let start = try QuietRoom.Interleaving.makeMachine()

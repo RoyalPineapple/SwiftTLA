@@ -1117,6 +1117,12 @@ struct ModelReader {
             }
         }
 
+        let pendingFields = localWires.isEmpty ? nil : localWires
+        // Every delivery needs a queued message. No member can have private
+        // work at an empty root if it has neither turns nor nested queues.
+        scope.onlyLocalDeliveries = !localWires.isEmpty && checkedShapes.isEmpty && requirements.isEmpty
+            && owned.allSatisfy { $0.member.model.processes.isEmpty && $0.member.model.takes.isEmpty }
+
         // A computed property can inspect the process's current position. Its signature
         // is already available to the process domain, but its body needs the position field.
         var checked = pending.map { ($0.index, $0.node) }
@@ -1125,7 +1131,13 @@ struct ModelReader {
                 let declared = scope.helpers[index]
                 scope.parameters = signatures[index] ?? []
                 scope.library = node.parent.flatMap { owners[$0.id] }
-                defer { scope.library = nil }
+                // A claim's source may be a getter declared anywhere in the owner.
+                // Keep the owner's queues out of library bodies and subsequent actions.
+                if scope.library == nil, checks[node.id] == nil { scope.pendingDeliveryQueues = pendingFields }
+                defer {
+                    scope.library = nil
+                    scope.pendingDeliveryQueues = nil
+                }
                 var reader = expressions
                 if scope.library == nil { reader.selectedActions = steps } else { reader.selectedTurns = [] }
                 let qualified = scope.library.map { _ in
@@ -1191,11 +1203,6 @@ struct ModelReader {
         }
         if let output = header.output { readOutputs(output) }
 
-        let pendingFields = localWires.isEmpty ? nil : localWires
-        // Every delivery needs a queued message. No member can have private
-        // work at an empty root if it has neither turns nor nested queues.
-        scope.onlyLocalDeliveries = !localWires.isEmpty && checkedShapes.isEmpty && requirements.isEmpty
-            && owned.allSatisfy { $0.member.model.processes.isEmpty && $0.member.model.takes.isEmpty }
         func shape(_ body: CodeBlockItemListSyntax, _ node: some SyntaxProtocol) throws(Refusal) -> Model.Temporal.Shape {
             var value = body.first?.item.as(ExprSyntax.self)
             if let returned = body.first?.item.as(ReturnStmtSyntax.self) { value = returned.expression }
@@ -2016,6 +2023,16 @@ struct ModelReader {
                 }
             }
             let model = try made(admitted)
+            if let pendingFields {
+                // A send or a take reads its own queue. Reject only an authored
+                // helper reaching a queue, including through another helper.
+                let queues = Set(pendingFields.map { $0.field.index })
+                let reads = model.helperReads
+                for action in model.actions where action.calledHelpers.contains(where: { !reads[$0].isDisjoint(with: queues) }) {
+                    throw Refusal(message: "The action '\(action.name.swift)' reads pendingDeliveries or isIdle through a helper. "
+                        + "Only a claim can inspect them.", span: action.span)
+                }
+            }
             // Every link the model's own steps can send on, by its property's name (`svc` for `@Linked var svc`), and
             // the most each action sends there, zero included: a missing bound is never treated as zero.
             let links = rooms.filter(\.path.isEmpty).compactMap { room in room.link.map { (room.field, String($0.drop { $0 == "$" })) } }

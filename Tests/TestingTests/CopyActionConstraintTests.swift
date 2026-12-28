@@ -1,8 +1,41 @@
 @testable import CheckFixtures
-@testable import SwiftTLA
+@_spi(Checking) @testable import SwiftTLA
 import Testing
 
 struct CopyActionConstraintTests {
+    @Test("The checker admits new and removed IDs, but never a second latch beside an unchanged one")
+    func retainedGraph() throws {
+        typealias Machine = AdmissionBank.Machine
+        let starts = try Machine.initialMachines(copies: ["latches": 2])
+        try #require(starts.count == 1)
+        let empty = try #require(starts.first)
+        let report = try empty.checkReport(properties: [], checkDeadlock: false, maximumStates: 5)
+        guard case .exhausted(let graph) = report.outcome else {
+            Issue.record("Expected an empty roster and two states for each single latch: \(report)")
+            return
+        }
+        let rows = graph.transitions
+        let ids = [MemberID<AdmittedLatch>(number: 1), MemberID<AdmittedLatch>(number: 2)]
+        let initial = try #require(rows[empty.snapshot])
+        #expect(graph.stateCount == 5 && graph.edgeCount == 8)
+        #expect(report.coverage.context.actionConstraintNames == ["latches_rises"])
+        try #require(initial.count == 2)
+        for id in ids {
+            var low = empty
+            try low.step(.add(id: id))
+            var high = low
+            try high.step(.flip(id: id))
+            #expect(initial.contains { $0.action == .add(id: id) && $0.target == low.snapshot })
+            let fromLow = try #require(rows[low.snapshot])
+            let fromHigh = try #require(rows[high.snapshot])
+            #expect(fromLow.count == 2)
+            #expect(fromLow.contains { $0.action == .remove(id: id) && $0.target == empty.snapshot })
+            #expect(fromLow.contains { $0.action == .flip(id: id) && $0.target == high.snapshot })
+            #expect(fromHigh.map(\.action) == [.remove(id: id)])
+            #expect(fromHigh.map(\.target) == [empty.snapshot])
+        }
+    }
+
     @Test("Only IDs present at both ends compare their own before and after values")
     func survivingIDs() throws {
         typealias Machine = AdmissionBank.Machine

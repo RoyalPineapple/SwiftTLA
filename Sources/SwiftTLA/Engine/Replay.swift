@@ -847,9 +847,7 @@ struct Replay {
         }
         @_documentation(visibility: internal)
         public static func _ownedModel(_ state: State) -> SystemModel {
-            SwiftTLA._buildAuthoredModel {
-                SystemModel(_swiftTLALoading: state)
-            }
+            SystemModel(_swiftTLALoading: state)
         }
         @_documentation(visibility: internal)
         public func _reductionConfiguration() throws -> SwiftTLA.TLAStateProjection? {
@@ -1316,7 +1314,7 @@ struct Replay {
         #else
         let _build = "release"
         #endif
-        return ("06101531617461afc1b1c7c50f14b70ea0b05b71ac449e080b647aac5e1adfa2", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("7827e24419a06cc81134df2665c5105ad322bfccd06ef5fd3927f6a68149a158", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

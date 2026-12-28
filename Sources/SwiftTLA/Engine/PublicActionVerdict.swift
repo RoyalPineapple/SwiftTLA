@@ -786,9 +786,7 @@ package struct PublicActionVerdict {
         }
         @_documentation(visibility: internal)
         public static func _ownedModel(_ state: State) -> SystemModel {
-            SwiftTLA._buildAuthoredModel {
-                SystemModel(_swiftTLALoading: state)
-            }
+            SystemModel(_swiftTLALoading: state)
         }
         @_documentation(visibility: internal)
         public func _reductionConfiguration() throws -> SwiftTLA.TLAStateProjection? {
@@ -1290,7 +1288,7 @@ package struct PublicActionVerdict {
         #else
         let _build = "release"
         #endif
-        return ("afc1f2a65ba35ff019861ab3f0629b3471c91725e8505bb5117821f24677a1e7", _build, [])
+        return ("c12f639d7a7403f0d755c60509ca4a24b8e734246bd44efc0f6c071a10e4e655", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

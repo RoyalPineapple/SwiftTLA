@@ -13,6 +13,27 @@ struct LiveReadinessTests {
         }
     }
 
+    @Test func readingTemporalFieldsDoesNotRunAnUnrelatedTurn() throws {
+        var machine = try ReadinessClaims.Machine.makeMachine()
+        let start = machine.snapshot
+        try machine.step(.arm)
+        let armed = machine.snapshot
+        expectAssertion { _ = try machine.isIdle }
+
+        let ids = try machine.temporalPropertyIds(checking: [.byID])
+        #expect(ids == [.byID: ["1", "2"]])
+        let formulas = try machine.temporalProperties(checking: [.armed, .marked, .byID])
+        for property in [ReadinessClaims.Machine.Property.armed, .marked] {
+            let leaf = try #require(formulas[property]?.predicates.first)
+            #expect(try !leaf(start, start))
+            #expect(try leaf(armed, armed))
+        }
+        let leaves = try #require(formulas[.byID]?.predicates)
+        #expect(try leaves.map { try $0(start, start) } == [false, true])
+        #expect(try leaves.map { try $0(armed, armed) } == [false, false])
+        #expect(machine.snapshot == armed)
+    }
+
     @Test func aSilentWitnessEndsTheLiveProbeButCheckingFindsTheLaterFault() throws {
         var machine = try ReadinessTree.Machine.makeMachine()
         try machine.step(.arm(failAt: 1))

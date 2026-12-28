@@ -147,6 +147,9 @@ where Spec.Model: _LinkedComposable, Spec.Model._Action == SystemMachine<Spec>.A
             composition = try #require(LinkedComposition(composing: try machine._systemModel(), inputs: inputs.map(Spec.Model._linkedInput)))
         }
         let explored = try composition.explore()
+        // A returned answer only resumes its caller. A queued request on a
+        // different port must not make that delivery demand unbounded room.
+        #expect(explored.uncountable.isEmpty)
         let states = explored.states.map { ShapeGraph.observe(composed: composition.formal($0)) }
         return ShapeGraph(states: states, starts: Set(explored.starts), edges: explored.edges.map { ($0.from, $0.to) })
     }

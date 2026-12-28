@@ -288,7 +288,8 @@ extension SystemMachine {
 
     /// The author's struct at `snapshot`, as a claim reads it: each box at its state, the messages waiting on the
     /// model's own wires (`pendingDeliveries`) and whether the model is idle (`isIdle`).
-    static func model(at snapshot: SystemSnapshot, exhaustive: Bool = true) throws -> Spec.Model {
+    static func model(at snapshot: SystemSnapshot, observing: Bool = true, exhaustive: Bool = true) throws -> Spec.Model {
+        guard observing else { return try modelForStep(at: snapshot) }
         if let root = snapshot.owned {
             var value = root.value
             let readiness = try ownedReadiness(value, exhaustive: exhaustive)
@@ -357,9 +358,11 @@ extension SystemMachine {
         for claim in Spec.claims where checking.contains(claim.property) {
             switch claim.kind {
             case .move(_, let holds): result[claim.property] = .always(holds)
-            case .temporal(let formula): result[claim.property] = try condition(formula)
+            case .temporal(let formula):
+                result[claim.property] = try condition(formula, observing: claim.observesSystem)
             case .temporalPerId(let ids):
-                result[claim.property] = .all(try ids(Self.model(at: snapshot)).map { try condition($0.formula) })
+                let model = try Self.model(at: snapshot, observing: claim.observesSystem)
+                result[claim.property] = .all(try ids(model).map { try condition($0.formula, observing: claim.observesSystem) })
             case .invariant, .reachable, .refinement: continue
             }
         }
@@ -369,10 +372,10 @@ extension SystemMachine {
         return result
     }
 
-    private func condition(_ formula: @escaping @Sendable (Spec.Model) throws -> TemporalProperty)
+    private func condition(_ formula: @escaping @Sendable (Spec.Model) throws -> TemporalProperty, observing: Bool)
         throws -> TemporalCondition<@Sendable (SystemSnapshot, SystemSnapshot) throws -> Bool> {
         let read: @Sendable (SystemSnapshot, SystemSnapshot) throws -> TemporalCondition<Bool> = { state, nextState in
-            try _authoredTemporal(in: state, nextState: nextState) { try formula(Self.model(at: $0)) }
+            try _authoredTemporal(in: state, nextState: nextState) { try formula(Self.model(at: $0, observing: observing)) }
         }
         return _authoredTemporalCondition(try read(snapshot, snapshot), read)
     }
@@ -381,7 +384,7 @@ extension SystemMachine {
         var result: [Property: [String]] = [:]
         for claim in Spec.claims where checking.contains(claim.property) {
             guard case .temporalPerId(let ids) = claim.kind else { continue }
-            result[claim.property] = try ids(Self.model(at: snapshot)).map(\.id)
+            result[claim.property] = try ids(Self.model(at: snapshot, observing: claim.observesSystem)).map(\.id)
         }
         for (index, member) in Spec.members.enumerated() {
             try result.merge(member.temporalIds(snapshot.members[index], checking)) { first, _ in first }

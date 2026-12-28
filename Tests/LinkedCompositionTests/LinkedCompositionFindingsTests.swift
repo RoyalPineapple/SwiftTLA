@@ -93,9 +93,17 @@ struct LinkedCompositionFindingsTests {
         let graph = try composition.explore(maximumStates: 100)
         let one = try #require(graph.edges.first { $0.step == "one" && graph.starts.contains($0.from) })
         let row = graph.edges.filter { $0.from == one.to }
-        // Neither sent, only one sent, only two sent, or both sent. The sink may
-        // have taken between zero and the total sent in each of these four cases.
-        #expect(graph.states.count == 1 + 2 + 3 + 4)
+        // After both sends the sink has already taken at least one of the three
+        // messages. Otherwise its inbox of capacity two would have overflowed.
+        let afterBoth = try graph.states.compactMap { state -> Int? in
+            let feeder = try #require(state.values[0].base as? Feeder)
+            guard feeder.one && feeder.two else { return nil }
+            let sink = try #require(state.values[1].base as? Sink)
+            #expect(sink.got + Self.queued(composition, state) == 3)
+            return sink.got
+        }
+        #expect(afterBoth.sorted() == [1, 2, 3])
+        #expect(graph.states.count == 1 + 2 + 3 + 3)
         #expect(row.map(\.step) == ["sink_receive"])
         #expect(graph.failedAsserts.isEmpty && graph.uncountable.isEmpty)
         #expect(graph.overfilled.isEmpty && graph.unaccepted.isEmpty && graph.stuck.isEmpty)

@@ -1322,9 +1322,7 @@ struct TarjanSplitter {
         }
         @_documentation(visibility: internal)
         public static func _ownedModel(_ state: State) -> SystemModel {
-            SwiftTLA._buildAuthoredModel {
-                SystemModel(_swiftTLALoading: state)
-            }
+            SystemModel(_swiftTLALoading: state)
         }
 
         @_documentation(visibility: internal)
@@ -1980,7 +1978,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("043de8fee960b3fdedce584cb713a884295764a2b780eaf6a7f8825413d41d7a", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("d1e0683a21018b894273f4961770095f99af096c768f97900895564055e14167", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

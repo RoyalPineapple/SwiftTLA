@@ -1770,9 +1770,7 @@ struct PathSearch {
         }
         @_documentation(visibility: internal)
         public static func _ownedModel(_ state: State) -> SystemModel {
-            SwiftTLA._buildAuthoredModel {
-                SystemModel(_swiftTLALoading: state)
-            }
+            SystemModel(_swiftTLALoading: state)
         }
 
         @_documentation(visibility: internal)
@@ -2648,7 +2646,7 @@ struct PathSearch {
         #else
         let _build = "release"
         #endif
-        return ("7118a678d0f0fef5a0c114c29f60fbd6ed7b81567728a2ac191125e746692bea", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("ebd778caa814eeeb000b4e661b3b65609bc684efd1873889db146831a2fdd21b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -696,9 +696,7 @@ struct GroupJudge {
         }
         @_documentation(visibility: internal)
         public static func _ownedModel(_ state: State) -> SystemModel {
-            SwiftTLA._buildAuthoredModel {
-                SystemModel(_swiftTLALoading: state)
-            }
+            SystemModel(_swiftTLALoading: state)
         }
         @_documentation(visibility: internal)
         public func _reductionConfiguration() throws -> SwiftTLA.TLAStateProjection? {
@@ -1139,7 +1137,7 @@ struct GroupJudge {
         #else
         let _build = "release"
         #endif
-        return ("c5105dd485693840d73f315f03a686938437f4ea4c9f964474f4648e18d3836c", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("ec9ba76aac195d3b4c7b65f4a8e012925bb8b27d9c2c68db258fc982d224bd3b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
