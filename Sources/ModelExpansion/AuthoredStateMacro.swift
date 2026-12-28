@@ -6,32 +6,13 @@ import SwiftSyntaxBuilder
 import SwiftSyntaxMacros
 import enum SwiftTLAGateCore.Gate
 
-public protocol AuthoredStateExpansion: MemberMacro, ExtensionMacro {}
-extension AuthoredStateExpansion {
-    public static func expansion(of node: AttributeSyntax, providingMembersOf declaration: some DeclGroupSyntax,
-                                 conformingTo _: [TypeSyntax], in context: some MacroExpansionContext) throws -> [DeclSyntax] {
-        guard let state = declaration.as(StructDeclSyntax.self) else { return [] }
-        // Query members are already present when the nested macro runs. Only
-        // stored properties participate in State's initializer and structural identity.
-        let storage = state.memberBlock.members.filter { member in
-            if let method = member.decl.as(FunctionDeclSyntax.self) {
-                return !["satisfies", "satisfiesAll"].contains(method.name.text)
-            }
-            guard let binding = member.decl.as(VariableDeclSyntax.self)?.bindings.first else { return true }
-            return binding.accessorBlock == nil || binding.pattern.trimmedDescription != "satisfiesAll"
-        }
-        let fields = try AuthoredStateField.read(members: Array(storage), ownerName: state.name.text, source: Syntax(state))
-        let arguments = node.arguments?.as(LabeledExprListSyntax.self)
-        let effect: String
-        if let argument = arguments?.first(where: { $0.label?.text == "effectsType" }),
-           !argument.expression.is(NilLiteralExprSyntax.self) {
-            guard let name = argument.expression.as(StringLiteralExprSyntax.self)?.representedLiteralValue else {
-                throw SourceParseDiagnostic(message: "Expected the generated effects type name.", source: argument)
-            }
-            effect = try nativeSourceIdentifier(name)
-        } else {
-            effect = "Never"
-        }
+extension ModelExpansion {
+    /// State carries values. Only omitted arguments need a default. Leaving a
+    /// default on a stored property runs it even when the caller supplied a value.
+    static func stateRecord(_ declaration: StructDeclSyntax, model: MacroCompilation, ownPart: Bool) throws -> DeclSyntax {
+        var state = declaration
+        let fields = try AuthoredStateField.read(state)
+        let effect = try model.surface.authoredHeader?.effects.map { try nativeSourceIdentifier($0 + "Requests") } ?? "Never"
         let publicState = state.modifiers.contains { $0.name.tokenKind == .keyword(.public) }
         var defaultMembers: [DeclSyntax] = []
         var defaultNames: Set<String> = []
@@ -49,22 +30,7 @@ extension AuthoredStateExpansion {
             "\(field.identifier.text): \(field.emittedType)" + (field.initial.map { " = " + defaultValue($0, for: field) } ?? "")
         }.joined(separator: ", ")
         let assignments = fields.map { "self.\($0.identifier.text) = \($0.identifier.text)" }.joined(separator: "\n")
-        // The compiler resolves formal names (a field `Init` is `Init__2` beside the generated `Init`) and passes them here.
-        var formalNames: [String: String] = [:]
-        if let argument = arguments?.first(where: { $0.label?.text == "formalNames" }) {
-            guard let mapping = argument.expression.as(DictionaryExprSyntax.self) else {
-                throw SourceParseDiagnostic(message: "Expected the compiled State field names.", source: argument)
-            }
-            if case .elements(let entries) = mapping.content {
-                for entry in entries {
-                    guard let field = entry.key.as(StringLiteralExprSyntax.self)?.representedLiteralValue,
-                          let formal = entry.value.as(StringLiteralExprSyntax.self)?.representedLiteralValue else {
-                        throw SourceParseDiagnostic(message: "Expected the compiled State field names.", source: argument)
-                    }
-                    formalNames[field] = formal
-                }
-            }
-        }
+        let formalNames = Dictionary(uniqueKeysWithValues: model.authoredStateFormalNames.map { ($0.field, $0.formal) })
         let keys = fields.map { field in
             let formal = formalNames[field.name] ?? field.tlaName ?? field.name
             return "\\\(state.name.text).\(field.identifier.text): .init(swiftName: \(String(reflecting: field.name)), "
@@ -78,14 +44,25 @@ extension AuthoredStateExpansion {
             "public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] { [\(raw: names.isEmpty ? ":" : names)] }",
         ]
         members += IdentityMembers.record(fields: fields.map(\.name),
-            formalFields: IdentityMembers.fields(in: node))
-        return members + defaultMembers
-    }
-
-    public static func expansion(of node: AttributeSyntax, attachedTo declaration: some DeclGroupSyntax,
-                                 providingExtensionsOf type: some TypeSyntaxProtocol, conformingTo _: [TypeSyntax],
-                                 in context: some MacroExpansionContext) throws -> [ExtensionDeclSyntax] {
-        [try ExtensionDeclSyntax("extension \(type): SwiftTLA._AuthoredModelState {}")]
+            formalFields: Set(model.authoredStateIdentityFields))
+        members += defaultMembers
+        if !ownPart { members += try model.stateQueries() }
+        state.inheritanceClause = InheritanceClauseSyntax(inheritedTypes: [
+            InheritedTypeSyntax(type: TypeSyntax("SwiftTLA._AuthoredModelState"))
+        ])
+        var body = MemberBlockItemListSyntax([])
+        for (field, item) in zip(fields, state.memberBlock.members) {
+            var variable = item.decl.cast(VariableDeclSyntax.self)
+            var binding = variable.bindings.first!
+            variable.attributes = []
+            binding.initializer = nil
+            binding.typeAnnotation = TypeAnnotationSyntax(type: TypeSyntax(stringLiteral: field.emittedType))
+            variable.bindings = [binding]
+            body.append(MemberBlockItemSyntax(decl: variable))
+        }
+        for member in members { body.append(MemberBlockItemSyntax(decl: member.with(\.leadingTrivia, .newline))) }
+        state.memberBlock.members = body
+        return DeclSyntax(state)
     }
 }
 
@@ -235,7 +212,7 @@ extension FormalNameExpansion {
         // generated struct, which carries its role's attribute.
         if declaration.is(VariableDeclSyntax.self), let generated = context.lexicalContext.first?.as(StructDeclSyntax.self),
            generated.attributes.contains(where: {
-               ["_TLAState", "_TLAConfiguration"].contains(
+               ["_TLAConfiguration"].contains(
                    $0.as(AttributeSyntax.self)?.attributeName.trimmedDescription.split(separator: "(").first.map(String.init) ?? "")
            }) {
             return []
@@ -245,9 +222,7 @@ extension FormalNameExpansion {
               context.lexicalContext.dropFirst().contains(where: { $0.is(StructDeclSyntax.self) || $0.is(EnumDeclSyntax.self) }) else {
             throw SourceParseDiagnostic(message: "Use @TLAName on a nested model State field.", source: node.trimmedDescription)
         }
-        guard containingType.attributes.contains(where: {
-            $0.as(AttributeSyntax.self)?.attributeName.trimmedDescription.hasSuffix("_TLAState") == true
-        }) || ["State", "Configuration"].contains(containingType.name.text) else {
+        guard ["State", "Configuration"].contains(containingType.name.text) else {
             throw SourceParseDiagnostic(message: "Use @TLAName on an authored State field.", source: node.trimmedDescription)
         }
         return []

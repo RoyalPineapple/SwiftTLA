@@ -30,6 +30,45 @@ struct RenamedHolderExportTests {
         }
         """
 
+    @Test func siblingClientOverloadsDoNotOpenTheLibraryScope() {
+        let sibling = """
+            @TLAModel
+            public struct Client {
+                public struct Token: Sendable { public let id: Int }
+                private(set) var chosen = 0
+                @Action public mutating func select(@In(1...2) id: Int) { chosen = id }
+            }
+            """
+        let extensions = """
+            public extension Client.Token {
+                init(_ id: Int) { self.init(id: id) }
+            }
+            public extension Client {
+                mutating func select(_ token: Token) { select(id: token.id) }
+            }
+            """
+        func client(_ addition: String) -> Gate.Result {
+            Gate.check(sources: [("Client.swift", local + "\ntypealias Door = Forwarder<Bell>")],
+                libraries: ["RelayKit": [("Forwarder.swift", library), ("Sibling.swift", sibling + "\n" + addition)]])
+        }
+        let checked = client(extensions)
+        #expect(checked.diagnostics.isEmpty, "\(checked.diagnostics)")
+        #expect(checked.models.map(\.name.swift) == ["Bell", "Door"])
+        for invalid in [
+            "public extension Int { func select() {} }",
+            "public extension Client.Token { typealias Int = Bool }",
+            "public extension Client { static func select() {} }",
+            "public extension Client: Comparable {}",
+            "public extension Client { static func + (x: Client, y: Client) -> Client { x } }",
+            "public extension Unknown { init(_ n: Int) { self.init() } }",
+            "public extension Client { func hidden() {} }"
+        ] {
+            let refused = client(extensions + "\n" + invalid)
+            #expect(!refused.diagnostics.isEmpty, "\(invalid)")
+            #expect(refused.bindings.isEmpty)
+        }
+    }
+
     @Test func renamedImportedHolderIsSpecialized() throws {
         let result = Gate.check(sources: [("Client.swift", local + "\ntypealias Door = Forwarder<Bell>")],
             libraries: ["RelayKit": [("Forwarder.swift", library)]])
@@ -320,6 +359,26 @@ struct RenamedHolderExportTests {
         #expect(!result.diagnostics.isEmpty)
         #expect(result.bindings.isEmpty)
         #expect(!result.models.contains { $0.name.swift == "Inbox" })
+    }
+
+    @Test func holderSuppliesTheIntegerAliasDomain() throws {
+        let client = """
+            import RelayKit
+            typealias Inbox = SendableInbox<Int>
+            @TLAModel struct Author {
+                @Owned private(set) var slot = Inbox()
+                @Action mutating func submit() throws(Refusal) {
+                    try slot.put(7)
+                }
+            }
+            """
+        let accepted = Gate.check(sources: [("Client.swift", client)], libraries: ["RelayKit": [("Posts.swift", inbox)]])
+        try #require(accepted.diagnostics.isEmpty, "\(accepted.diagnostics)")
+        let role = try #require(accepted.models.first { $0.name.swift == "Inbox" })
+        #expect(role.checkedOnlyInHolder)
+        let root = try #require(accepted.models.first { $0.name.swift == "Author" })
+        #expect(!root.checkedOnlyInHolder)
+        #expect(try root.exported().tla.contains("submit"))
     }
 
     @Test func payloadsRequireAccessibleAliasesAndAFiniteExternalDomain() {

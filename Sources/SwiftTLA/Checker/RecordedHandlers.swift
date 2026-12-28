@@ -121,7 +121,13 @@ extension SystemMachine: RecordedSystem {
     /// Name the selected leaf without replaying each ancestor. Only the root
     /// sees the whole handler cascade and can match the recorded arrival.
     func ownedLabel(_ input: any Hashable & Sendable) throws -> RecordedTurn.Events {
-        guard let action = input as? Action, let (index, selected) = Self.memberAction(action),
+        guard let action = input as? Action else { throw SystemMachineError.memberMismatch }
+        if let own = Spec._ownAction(action) {
+            let name = _reportValue(own)
+            let method = String(name.prefix { $0 != "(" })
+            return .init(moves: [.init(kind: .parent, path: "self", action: name, location: Spec._ownerLocation(method))])
+        }
+        guard let (index, selected) = Self.memberAction(action),
               let member = snapshot.members[index].base else { return .init() }
         let role = Spec.members[index].role
         if let nested = member as? any RecordedSystem {

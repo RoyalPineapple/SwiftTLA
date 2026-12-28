@@ -7,6 +7,10 @@ struct Scope {
     private(set) var fields: [(name: String, type: ModelType)] = []
     private(set) var settings: [(name: String, type: ModelType)] = []
     var positionDomain: Expr?
+    /// A named physical publication bound in the action currently being bound.
+    var batchOperation: String?
+    var batchReads: [BatchRead] = []
+
     /// A claim's actual local physical wires, supplied by the resolved owner layout.
     var pendingDeliveryQueues: [Holding.Wire]?
     /// True only when the owner layout proves that all internal work is on these wires.

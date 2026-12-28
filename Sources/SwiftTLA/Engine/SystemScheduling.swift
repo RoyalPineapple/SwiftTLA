@@ -250,27 +250,107 @@ struct SystemScheduling {
     /// Sequence IDs of each queued message, from oldest to newest. IDs wrap at capacity plus one.
     private(set) var queueIDs: [[Int]]
     /// The sequence ID of the message removed by the last pick, or -1 when it removed none.
-    private(set) var lastRemoved: Int = -1
+    private(set) var lastRemoved: Int {
+        get {
+            _swiftTLAState_lastRemoved
+        }
+        set {
+            _swiftTLAState_lastRemoved = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_lastRemoved
+        }
+    }
     /// The wires whose receiver takes the message at the front now.
-    private(set) var accepting: Set<Int> = []
+    private(set) var accepting: Set<Int> {
+        get {
+            _swiftTLAState_accepting
+        }
+        set {
+            _swiftTLAState_accepting = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_accepting
+        }
+    }
     /// For each inside step, the wire on which it sends, or zero: for a delivery, the receiver's step when it takes the
     /// front message; for a process step, the box's step.
     private(set) var replies: [Int]
     /// The process steps whose box can take a turn now.
-    private(set) var ready: Set<Int> = []
+    private(set) var ready: Set<Int> {
+        get {
+            _swiftTLAState_ready
+        }
+        set {
+            _swiftTLAState_ready = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_ready
+        }
+    }
     /// Every inside step once: the one that ran longest ago first, the one that ran last at the end. It starts in
     /// order of number, so round robin starts at step 1.
     private(set) var order: [Int]
     /// The step the last pick ran, or zero before the first pick.
-    private(set) var ran: Int = 0
+    private(set) var ran: Int {
+        get {
+            _swiftTLAState_ran
+        }
+        set {
+            _swiftTLAState_ran = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_ran
+        }
+    }
     /// What the last pick did.
-    private(set) var outcome: Outcome = .nothing
+    private(set) var outcome: Outcome {
+        get {
+            _swiftTLAState_outcome
+        }
+        set {
+            _swiftTLAState_outcome = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_outcome
+        }
+    }
     /// Whether the receiver accepted the front message of the wire the last pick ran.
-    private(set) var ranAccepted: Bool = false
+    private(set) var ranAccepted: Bool {
+        get {
+            _swiftTLAState_ranAccepted
+        }
+        set {
+            _swiftTLAState_ranAccepted = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_ranAccepted
+        }
+    }
     /// The wire on which the last pick sent, or zero.
-    private(set) var ranSent: Int = 0
+    private(set) var ranSent: Int {
+        get {
+            _swiftTLAState_ranSent
+        }
+        set {
+            _swiftTLAState_ranSent = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_ranSent
+        }
+    }
     /// Whether the last inside step admitted its actual queue edge.
-    private(set) var ranAdmitted = true
+    private(set) var ranAdmitted: SwiftTLA.TLAValue.BooleanLiteralType {
+        get {
+            _swiftTLAState_ranAdmitted
+        }
+        set {
+            _swiftTLAState_ranAdmitted = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_ranAdmitted
+        }
+    }
     /// Each process changes phase exactly when it runs. Wires already have a counter.
     private(set) var progress: [Bool]
     /// For each step, with oldest first, the picks since it last ran at which it was enabled and another step ran,
@@ -279,6 +359,14 @@ struct SystemScheduling {
 
     init(boxes: Int, senders: [Int], receivers: [Int], processes: Int,
          capacities: [Int], oldestFirst: Bool) {
+        self._swiftTLAState_lastRemoved = Self._swiftTLAStart_lastRemoved
+        self._swiftTLAState_accepting = Self._swiftTLAStart_accepting
+        self._swiftTLAState_ready = Self._swiftTLAStart_ready
+        self._swiftTLAState_ran = Self._swiftTLAStart_ran
+        self._swiftTLAState_outcome = Self._swiftTLAStart_outcome
+        self._swiftTLAState_ranAccepted = Self._swiftTLAStart_ranAccepted
+        self._swiftTLAState_ranSent = Self._swiftTLAStart_ranSent
+        self._swiftTLAState_ranAdmitted = Self._swiftTLAStart_ranAdmitted
         self.boxes = boxes
         self.senders = senders
         self.receivers = receivers
@@ -290,7 +378,9 @@ struct SystemScheduling {
         removed = Array(repeating: 0, count: senders.count)
         queueIDs = Array(repeating: [], count: senders.count)
         replies = Array(repeating: 0, count: senders.count + processes)
-        order = (1..<senders.count + processes + 1).map { step in step }
+        order = (1 ..< senders.count + processes + 1).map { step in
+            step
+        }
         overtaken = Array(repeating: 0, count: senders.count + processes)
         progress = Array(repeating: false, count: processes)
     }
@@ -704,28 +794,23 @@ struct SystemScheduling {
                  phases[step - 1] != phase || !enabledNow.contains(step))
     }
 
-    struct State {
+    struct State : SwiftTLA._AuthoredModelState {
         var length: [Int]
         var sent: [Int]
         var removed: [Int]
         var queueIDs: [[Int]]
-        var lastRemoved: Int = -1
-        var accepting: Set<Int> = []
+        var lastRemoved: Int
+        var accepting: Set<Int>
         var replies: [Int]
-        var ready: Set<Int> = []
+        var ready: Set<Int>
         var order: [Int]
-        var ran: Int = 0
-        var outcome: Outcome = .nothing
-        var ranAccepted: Bool = false
-        var ranSent: Int = 0
-        var ranAdmitted = true
+        var ran: Int
+        var outcome: Outcome
+        var ranAccepted: Bool
+        var ranSent: Int
+        var ranAdmitted : SwiftTLA.TLAValue.BooleanLiteralType
         var progress: [Bool]
         var overtaken: [Int]
-        public func satisfies(_ invariant: Invariant, configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _value = SystemScheduling(_swiftTLALoading: self, configuration: configuration)
-            return invariant._read(_value)
-        }
-
         public init(length: [Int], sent: [Int], removed: [Int], queueIDs: [[Int]], lastRemoved: Int = -1, accepting: Set<Int> = [], replies: [Int], ready: Set<Int> = [], order: [Int], ran: Int = 0, outcome: Outcome = .nothing, ranAccepted: Bool = false, ranSent: Int = 0, ranAdmitted: SwiftTLA.TLAValue.BooleanLiteralType = true, progress: [Bool], overtaken: [Int]) {
             self.length = length
             self.sent = sent
@@ -744,15 +829,16 @@ struct SystemScheduling {
             self.progress = progress
             self.overtaken = overtaken
         }
-
         public typealias Effects = Never
-
         public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
             [\State.length: .init(swiftName: "length", formalName: "length"), \State.sent: .init(swiftName: "sent", formalName: "sent"), \State.removed: .init(swiftName: "removed", formalName: "removed"), \State.queueIDs: .init(swiftName: "queueIDs", formalName: "queueIDs"), \State.lastRemoved: .init(swiftName: "lastRemoved", formalName: "lastRemoved"), \State.accepting: .init(swiftName: "accepting", formalName: "accepting"), \State.replies: .init(swiftName: "replies", formalName: "replies"), \State.ready: .init(swiftName: "ready", formalName: "ready"), \State.order: .init(swiftName: "order", formalName: "order"), \State.ran: .init(swiftName: "ran", formalName: "ran"), \State.outcome: .init(swiftName: "outcome", formalName: "outcome"), \State.ranAccepted: .init(swiftName: "ranAccepted", formalName: "ranAccepted"), \State.ranSent: .init(swiftName: "ranSent", formalName: "ranSent"), \State.ranAdmitted: .init(swiftName: "ranAdmitted", formalName: "ranAdmitted"), \State.progress: .init(swiftName: "progress", formalName: "progress"), \State.overtaken: .init(swiftName: "overtaken", formalName: "overtaken")]
         }
-
         public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
             [\State.length: "length", \State.sent: "sent", \State.removed: "removed", \State.queueIDs: "queueIDs", \State.lastRemoved: "lastRemoved", \State.accepting: "accepting", \State.replies: "replies", \State.ready: "ready", \State.order: "order", \State.ran: "ran", \State.outcome: "outcome", \State.ranAccepted: "ranAccepted", \State.ranSent: "ranSent", \State.ranAdmitted: "ranAdmitted", \State.progress: "progress", \State.overtaken: "overtaken"]
+        }
+        public func satisfies(_ invariant: Invariant, configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _value = SystemScheduling(_swiftTLALoading: self, configuration: configuration)
+            return invariant._read(_value)
         }
     }
 
@@ -1042,22 +1128,9 @@ struct SystemScheduling {
         }
         private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "length")!, SwiftTLA._nativeFormalProjectionToken(validating: "sent")!, SwiftTLA._nativeFormalProjectionToken(validating: "removed")!, SwiftTLA._nativeFormalProjectionToken(validating: "queueIDs")!, SwiftTLA._nativeFormalProjectionToken(validating: "lastRemoved")!, SwiftTLA._nativeFormalProjectionToken(validating: "accepting")!, SwiftTLA._nativeFormalProjectionToken(validating: "replies")!, SwiftTLA._nativeFormalProjectionToken(validating: "ready")!, SwiftTLA._nativeFormalProjectionToken(validating: "order")!, SwiftTLA._nativeFormalProjectionToken(validating: "ran")!, SwiftTLA._nativeFormalProjectionToken(validating: "outcome")!, SwiftTLA._nativeFormalProjectionToken(validating: "ranAccepted")!, SwiftTLA._nativeFormalProjectionToken(validating: "ranSent")!, SwiftTLA._nativeFormalProjectionToken(validating: "ranAdmitted")!, SwiftTLA._nativeFormalProjectionToken(validating: "progress")!, SwiftTLA._nativeFormalProjectionToken(validating: "overtaken")!]
         public func formalProjection(of snapshot: Snapshot) throws -> SwiftTLA.TLAStateProjection {
-            try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try Self._nativeFormalValue0(snapshot.state.length)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try Self._nativeFormalValue0(snapshot.state.sent)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try Self._nativeFormalValue0(snapshot.state.removed)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try Self._nativeFormalValue1(snapshot.state.queueIDs)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: SwiftTLA._nativeFormalInt(snapshot.state.lastRemoved)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: try Self._nativeFormalValue2(snapshot.state.accepting)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: try Self._nativeFormalValue0(snapshot.state.replies)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 7, value: try Self._nativeFormalValue2(snapshot.state.ready)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 8, value: try Self._nativeFormalValue0(snapshot.state.order)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 9, value: SwiftTLA._nativeFormalInt(snapshot.state.ran)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 10, value: try Self._nativeFormalValue3(snapshot.state.outcome)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 11, value: SwiftTLA.TLAValue.bool(snapshot.state.ranAccepted)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 12, value: SwiftTLA._nativeFormalInt(snapshot.state.ranSent)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 13, value: SwiftTLA.TLAValue.bool(snapshot.state.ranAdmitted)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 14, value: try Self._nativeFormalValue4(snapshot.state.progress)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 15, value: try Self._nativeFormalValue0(snapshot.state.overtaken))])
+            var sink = SwiftTLA._NativeProjectionCollector()
+            _ = try _visitFormalProjection(of: snapshot, into: &sink)
+            return try sink.projection()
         }
         public func _visitFormalProjection<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
             of snapshot: Snapshot, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1933,15 +2006,14 @@ struct SystemScheduling {
             return []
         }
         private static func _temporal17(in state: Snapshot, nextState: Snapshot, configuration: Configuration, ___binder_4_1_84_0_4_0_1_0_s0_109: SwiftTLA.TLAValue.IntegerLiteralType, ___binder_4_1_84_0_4_0_1_1_s0_110: SwiftTLA.TLAValue.BooleanLiteralType) throws -> TemporalCondition<SwiftTLA.TLAValue.BooleanLiteralType> {
-            try SwiftTLA._authoredTemporal(in: state, nextState: nextState) { state in
-                let _model = try Self._authoredModel(state, configuration: configuration)
-                return _model.`enabledStepRuns`(step: ___binder_4_1_84_0_4_0_1_0_s0_109, phase: ___binder_4_1_84_0_4_0_1_1_s0_110)
-            }
+            let _model = try Self._authoredModel(state, configuration: configuration)
+            return _model.`enabledStepRuns`(step: ___binder_4_1_84_0_4_0_1_0_s0_109, phase: ___binder_4_1_84_0_4_0_1_1_s0_110)
         }
-        public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] {
-            var result: [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] = [:]
+        @_documentation(visibility: internal)
+        public func _temporalBindings(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<SwiftTLA._TemporalPredicate<Snapshot>>] {
+            var result: [Property: TemporalCondition<SwiftTLA._TemporalPredicate<Snapshot>>] = [:]
             if SwiftTLA._nativeSetContains(checking, .enabledStepRuns) {
-                var _temporalMembers17: [TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] = []
+                var _temporalMembers17: [TemporalCondition<SwiftTLA._TemporalPredicate<Snapshot>>] = []
                 for ___binder_4_1_84_0_4_0_1_0_s0_109 in SwiftTLA._claimIds((try SwiftTLA._nativeIntegerRange(1, (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
                     let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = SwiftTLA._nativeCount(configuration.`senders`)
                                     let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = configuration.`processes`
@@ -1949,7 +2021,7 @@ struct SystemScheduling {
                     return _arithmetic2
                                 }())))) {
                     for ___binder_4_1_84_0_4_0_1_1_s0_110 in SwiftTLA._claimIds([false, true]) {
-                        _temporalMembers17.append(SwiftTLA._authoredTemporalCondition(.leadsTo(false, false)) { [configuration, ___binder_4_1_84_0_4_0_1_0_s0_109, ___binder_4_1_84_0_4_0_1_1_s0_110] state, nextState in
+                        _temporalMembers17.append(SwiftTLA._TemporalPredicate<Snapshot>.bind(.leadsTo(.state, .state)) { [configuration, ___binder_4_1_84_0_4_0_1_0_s0_109, ___binder_4_1_84_0_4_0_1_1_s0_110] state, nextState in
                                 try Self._temporal17(in: state, nextState: nextState, configuration: configuration, ___binder_4_1_84_0_4_0_1_0_s0_109: ___binder_4_1_84_0_4_0_1_0_s0_109, ___binder_4_1_84_0_4_0_1_1_s0_110: ___binder_4_1_84_0_4_0_1_1_s0_110)
                             })
                     }
@@ -1958,6 +2030,12 @@ struct SystemScheduling {
                 result[.enabledStepRuns] = .all(_temporalMembers17)
             }
             return result
+        }
+
+        public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] {
+            try _temporalBindings(checking: checking).mapValues {
+                $0._predicates()
+            }
         }
         public func temporalPropertyIds(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: [SwiftTLA.TLAValue.StringLiteralType]] {
             var result: [Property: [SwiftTLA.TLAValue.StringLiteralType]] = [:]
@@ -1979,7 +2057,7 @@ struct SystemScheduling {
             return result
         }
         public func fairnessConditions() throws -> [MachineFairnessCondition<Snapshot, Action>] {
-            let _fairness: [(name: SwiftTLA.TLAValue.StringLiteralType, isStrong: SwiftTLA.TLAValue.BooleanLiteralType, matches: @Sendable (Action) -> SwiftTLA.TLAValue.BooleanLiteralType, changes: (@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType)?)] = [(name: "pick", isStrong: false, matches: { action in
+            let _fairness: [MachineFairnessCondition<Snapshot, Action>] = [(name: "pick", isStrong: false, matches: { action in
                         if case .pick = action {
                             return true
                         };
@@ -2332,14 +2410,14 @@ struct SystemScheduling {
             []
         }
         @_documentation(visibility: internal)
-        public static func _heldMachine(_ _model: SystemScheduling) -> Self {
-            Self(execution: Snapshot(state: State(length: _model.length, sent: _model.sent, removed: _model.removed, queueIDs: _model.queueIDs, lastRemoved: _model.lastRemoved, accepting: _model.accepting, replies: _model.replies, ready: _model.ready, order: _model.order, ran: _model.ran, outcome: _model.outcome, ranAccepted: _model.ranAccepted, ranSent: _model.ranSent, ranAdmitted: _model.ranAdmitted, progress: _model.progress, overtaken: _model.overtaken)), configuration: Configuration(boxes: _model.`boxes`, senders: _model.`senders`, receivers: _model.`receivers`, processes: _model.`processes`, capacities: _model.`capacities`, oldestFirst: _model.`oldestFirst`))
-        }
-        @_documentation(visibility: internal)
         public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout SystemScheduling,
                                includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false)
             throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             false
+        }
+        @_documentation(visibility: internal)
+        public static func _heldMachine(_ _model: SystemScheduling) -> Self {
+            Self(execution: Snapshot(state: State(length: _model.length, sent: _model.sent, removed: _model.removed, queueIDs: _model.queueIDs, lastRemoved: _model.lastRemoved, accepting: _model.accepting, replies: _model.replies, ready: _model.ready, order: _model.order, ran: _model.ran, outcome: _model.outcome, ranAccepted: _model.ranAccepted, ranSent: _model.ranSent, ranAdmitted: _model.ranAdmitted, progress: _model.progress, overtaken: _model.overtaken)), configuration: Configuration(boxes: _model.`boxes`, senders: _model.`senders`, receivers: _model.`receivers`, processes: _model.`processes`, capacities: _model.`capacities`, oldestFirst: _model.`oldestFirst`))
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout SystemScheduling, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -3040,18 +3118,66 @@ struct SystemScheduling {
         self.sent = sent
         self.removed = removed
         self.queueIDs = queueIDs
-        self.lastRemoved = lastRemoved
-        self.accepting = accepting
+        self._swiftTLAState_lastRemoved = lastRemoved
+        self._swiftTLAState_accepting = accepting
         self.replies = replies
-        self.ready = ready
+        self._swiftTLAState_ready = ready
         self.order = order
-        self.ran = ran
-        self.outcome = outcome
-        self.ranAccepted = ranAccepted
-        self.ranSent = ranSent
-        self.ranAdmitted = ranAdmitted
+        self._swiftTLAState_ran = ran
+        self._swiftTLAState_outcome = outcome
+        self._swiftTLAState_ranAccepted = ranAccepted
+        self._swiftTLAState_ranSent = ranSent
+        self._swiftTLAState_ranAdmitted = ranAdmitted
         self.progress = progress
         self.overtaken = overtaken
+    }
+
+    private var _swiftTLAState_lastRemoved: Int
+
+    private static var _swiftTLAStart_lastRemoved: Int {
+        -1
+    }
+
+    private var _swiftTLAState_accepting: Set<Int>
+
+    private static var _swiftTLAStart_accepting: Set<Int> {
+        []
+    }
+
+    private var _swiftTLAState_ready: Set<Int>
+
+    private static var _swiftTLAStart_ready: Set<Int> {
+        []
+    }
+
+    private var _swiftTLAState_ran: Int
+
+    private static var _swiftTLAStart_ran: Int {
+        0
+    }
+
+    private var _swiftTLAState_outcome: Outcome
+
+    private static var _swiftTLAStart_outcome: Outcome {
+        .nothing
+    }
+
+    private var _swiftTLAState_ranAccepted: Bool
+
+    private static var _swiftTLAStart_ranAccepted: Bool {
+        false
+    }
+
+    private var _swiftTLAState_ranSent: Int
+
+    private static var _swiftTLAStart_ranSent: Int {
+        0
+    }
+
+    private var _swiftTLAState_ranAdmitted: SwiftTLA.TLAValue.BooleanLiteralType
+
+    private static var _swiftTLAStart_ranAdmitted: SwiftTLA.TLAValue.BooleanLiteralType {
+        true
     }
 
     static func _swiftTLAProject<_Source, _Result, _Storage>(
@@ -3153,7 +3279,7 @@ struct SystemScheduling {
         #else
         let _build = "release"
         #endif
-        return ("26ae4d1cb88ec7fe0e2aa9040d940d0434945468d57d981d798fd64d4e3f9f07", _build, [])
+        return ("7df7ab62b427da09db47cb2d94487714cb82d79f5e793fdbbc1d90a1a67df731", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -3194,9 +3320,6 @@ extension SystemScheduling.ReturnRoute: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.
 extension SystemScheduling.Outcome: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
 }
 
-extension SystemScheduling.State: SwiftTLA._AuthoredModelState {
-}
-
 extension SystemScheduling.Configuration: SwiftTLA.GeneratedModelConfiguration {
 }
 
@@ -3209,16 +3332,16 @@ extension SystemScheduling {
         self.`sent` = _swiftTLAState.`sent`
         self.`removed` = _swiftTLAState.`removed`
         self.`queueIDs` = _swiftTLAState.`queueIDs`
-        self.`lastRemoved` = _swiftTLAState.`lastRemoved`
-        self.`accepting` = _swiftTLAState.`accepting`
+        self.`_swiftTLAState_lastRemoved` = _swiftTLAState.`lastRemoved`
+        self.`_swiftTLAState_accepting` = _swiftTLAState.`accepting`
         self.`replies` = _swiftTLAState.`replies`
-        self.`ready` = _swiftTLAState.`ready`
+        self.`_swiftTLAState_ready` = _swiftTLAState.`ready`
         self.`order` = _swiftTLAState.`order`
-        self.`ran` = _swiftTLAState.`ran`
-        self.`outcome` = _swiftTLAState.`outcome`
-        self.`ranAccepted` = _swiftTLAState.`ranAccepted`
-        self.`ranSent` = _swiftTLAState.`ranSent`
-        self.`ranAdmitted` = _swiftTLAState.`ranAdmitted`
+        self.`_swiftTLAState_ran` = _swiftTLAState.`ran`
+        self.`_swiftTLAState_outcome` = _swiftTLAState.`outcome`
+        self.`_swiftTLAState_ranAccepted` = _swiftTLAState.`ranAccepted`
+        self.`_swiftTLAState_ranSent` = _swiftTLAState.`ranSent`
+        self.`_swiftTLAState_ranAdmitted` = _swiftTLAState.`ranAdmitted`
         self.`progress` = _swiftTLAState.`progress`
         self.`overtaken` = _swiftTLAState.`overtaken`
         self.`boxes` = _swiftTLAConfiguration.`boxes`

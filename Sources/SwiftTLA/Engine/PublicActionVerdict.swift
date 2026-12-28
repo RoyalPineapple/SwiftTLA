@@ -128,12 +128,72 @@ package struct PublicActionVerdict {
         }
     }
 
-    private(set) var expectedKind: Kind = .state
-    private(set) var observedKind: Kind = .state
-    private(set) var payloadMatches: Bool = false
-    private(set) var snapshotUnchanged: Bool = false
-    private(set) var evaluated: Bool = false
-    private(set) package var verdict: Verdict = .pending
+    private(set) var expectedKind: Kind {
+        get {
+            _swiftTLAState_expectedKind
+        }
+        set {
+            _swiftTLAState_expectedKind = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_expectedKind
+        }
+    }
+    private(set) var observedKind: Kind {
+        get {
+            _swiftTLAState_observedKind
+        }
+        set {
+            _swiftTLAState_observedKind = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_observedKind
+        }
+    }
+    private(set) var payloadMatches: Bool {
+        get {
+            _swiftTLAState_payloadMatches
+        }
+        set {
+            _swiftTLAState_payloadMatches = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_payloadMatches
+        }
+    }
+    private(set) var snapshotUnchanged: Bool {
+        get {
+            _swiftTLAState_snapshotUnchanged
+        }
+        set {
+            _swiftTLAState_snapshotUnchanged = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_snapshotUnchanged
+        }
+    }
+    private(set) var evaluated: Bool {
+        get {
+            _swiftTLAState_evaluated
+        }
+        set {
+            _swiftTLAState_evaluated = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_evaluated
+        }
+    }
+    private(set) package var verdict: Verdict {
+        get {
+            _swiftTLAState_verdict
+        }
+        set {
+            _swiftTLAState_verdict = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_verdict
+        }
+    }
 
     package static func decide(expected: Kind, observed: Kind, matches: Bool, unchanged: Bool) -> Verdict {
         let failureCanMatch = expected == .noSuccessor || expected == .ambiguous || expected == .evaluationFailure
@@ -170,13 +230,28 @@ package struct PublicActionVerdict {
     }
     var terminates: TemporalProperty { .eventually(verdict != .pending) }
 
-    package struct State {
-        var expectedKind: Kind = .state
-        var observedKind: Kind = .state
-        var payloadMatches: Bool = false
-        var snapshotUnchanged: Bool = false
-        var evaluated: Bool = false
-        package var verdict: Verdict = .pending
+    package struct State : SwiftTLA._AuthoredModelState {
+        var expectedKind: Kind
+        var observedKind: Kind
+        var payloadMatches: Bool
+        var snapshotUnchanged: Bool
+        var evaluated: Bool
+        package var verdict: Verdict
+        public init(expectedKind: Kind = .state, observedKind: Kind = .state, payloadMatches: Bool = false, snapshotUnchanged: Bool = false, evaluated: Bool = false, verdict: Verdict = .pending) {
+            self.expectedKind = expectedKind
+            self.observedKind = observedKind
+            self.payloadMatches = payloadMatches
+            self.snapshotUnchanged = snapshotUnchanged
+            self.evaluated = evaluated
+            self.verdict = verdict
+        }
+        public typealias Effects = Never
+        public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
+            [\State.expectedKind: .init(swiftName: "expectedKind", formalName: "expectedKind"), \State.observedKind: .init(swiftName: "observedKind", formalName: "observedKind"), \State.payloadMatches: .init(swiftName: "payloadMatches", formalName: "payloadMatches"), \State.snapshotUnchanged: .init(swiftName: "snapshotUnchanged", formalName: "snapshotUnchanged"), \State.evaluated: .init(swiftName: "evaluated", formalName: "evaluated"), \State.verdict: .init(swiftName: "verdict", formalName: "verdict")]
+        }
+        public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
+            [\State.expectedKind: "expectedKind", \State.observedKind: "observedKind", \State.payloadMatches: "payloadMatches", \State.snapshotUnchanged: "snapshotUnchanged", \State.evaluated: "evaluated", \State.verdict: "verdict"]
+        }
         public func satisfies(_ invariant: Invariant) -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _value = PublicActionVerdict(_swiftTLALoading: self)
             return invariant._read(_value)
@@ -194,25 +269,6 @@ package struct PublicActionVerdict {
                 _all = false
             }
             return _all
-        }
-
-        public init(expectedKind: Kind = .state, observedKind: Kind = .state, payloadMatches: Bool = false, snapshotUnchanged: Bool = false, evaluated: Bool = false, verdict: Verdict = .pending) {
-            self.expectedKind = expectedKind
-            self.observedKind = observedKind
-            self.payloadMatches = payloadMatches
-            self.snapshotUnchanged = snapshotUnchanged
-            self.evaluated = evaluated
-            self.verdict = verdict
-        }
-
-        public typealias Effects = Never
-
-        public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
-            [\State.expectedKind: .init(swiftName: "expectedKind", formalName: "expectedKind"), \State.observedKind: .init(swiftName: "observedKind", formalName: "observedKind"), \State.payloadMatches: .init(swiftName: "payloadMatches", formalName: "payloadMatches"), \State.snapshotUnchanged: .init(swiftName: "snapshotUnchanged", formalName: "snapshotUnchanged"), \State.evaluated: .init(swiftName: "evaluated", formalName: "evaluated"), \State.verdict: .init(swiftName: "verdict", formalName: "verdict")]
-        }
-
-        public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
-            [\State.expectedKind: "expectedKind", \State.observedKind: "observedKind", \State.payloadMatches: "payloadMatches", \State.snapshotUnchanged: "snapshotUnchanged", \State.evaluated: "evaluated", \State.verdict: "verdict"]
         }
     }
 
@@ -369,12 +425,9 @@ package struct PublicActionVerdict {
         }
         private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "expectedKind")!, SwiftTLA._nativeFormalProjectionToken(validating: "observedKind")!, SwiftTLA._nativeFormalProjectionToken(validating: "payloadMatches")!, SwiftTLA._nativeFormalProjectionToken(validating: "snapshotUnchanged")!, SwiftTLA._nativeFormalProjectionToken(validating: "evaluated")!, SwiftTLA._nativeFormalProjectionToken(validating: "verdict")!]
         public func formalProjection(of snapshot: Snapshot) throws -> SwiftTLA.TLAStateProjection {
-            try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try Self._nativeFormalValue0(snapshot.state.expectedKind)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try Self._nativeFormalValue0(snapshot.state.observedKind)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: SwiftTLA.TLAValue.bool(snapshot.state.payloadMatches)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: SwiftTLA.TLAValue.bool(snapshot.state.snapshotUnchanged)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: SwiftTLA.TLAValue.bool(snapshot.state.evaluated)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: try Self._nativeFormalValue1(snapshot.state.verdict))])
+            var sink = SwiftTLA._NativeProjectionCollector()
+            _ = try _visitFormalProjection(of: snapshot, into: &sink)
+            return try sink.projection()
         }
         public func _visitFormalProjection<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
             of snapshot: Snapshot, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -721,22 +774,27 @@ package struct PublicActionVerdict {
             return []
         }
         private static func _temporal3(in state: Snapshot, nextState: Snapshot) throws -> TemporalCondition<SwiftTLA.TLAValue.BooleanLiteralType> {
-            try SwiftTLA._authoredTemporal(in: state, nextState: nextState) { state in
-                let _model = try Self._authoredModel(state)
-                return _model.`terminates`
-            }
+            let _model = try Self._authoredModel(state)
+            return _model.`terminates`
         }
-        public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] {
-            var result: [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] = [:]
+        @_documentation(visibility: internal)
+        public func _temporalBindings(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<SwiftTLA._TemporalPredicate<Snapshot>>] {
+            var result: [Property: TemporalCondition<SwiftTLA._TemporalPredicate<Snapshot>>] = [:]
             if SwiftTLA._nativeSetContains(checking, .terminates) {
-                result[.terminates] = SwiftTLA._authoredTemporalCondition(.eventually(false)) { state, nextState in
+                result[.terminates] = SwiftTLA._TemporalPredicate<Snapshot>.bind(.eventually(.state)) { state, nextState in
                     try Self._temporal3(in: state, nextState: nextState)
                 }
             }
             return result
         }
+
+        public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] {
+            try _temporalBindings(checking: checking).mapValues {
+                $0._predicates()
+            }
+        }
         public func fairnessConditions() throws -> [MachineFairnessCondition<Snapshot, Action>] {
-            let _fairness: [(name: SwiftTLA.TLAValue.StringLiteralType, isStrong: SwiftTLA.TLAValue.BooleanLiteralType, matches: @Sendable (Action) -> SwiftTLA.TLAValue.BooleanLiteralType, changes: (@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType)?)] = [(name: "Next", isStrong: false, matches: { _ in
+            let _fairness: [MachineFairnessCondition<Snapshot, Action>] = [(name: "Next", isStrong: false, matches: { _ in
                         true
                     }, changes: nil)]
 
@@ -899,14 +957,14 @@ package struct PublicActionVerdict {
             []
         }
         @_documentation(visibility: internal)
-        public static func _heldMachine(_ _model: PublicActionVerdict) -> Self {
-            Self(execution: Snapshot(state: State(expectedKind: _model.expectedKind, observedKind: _model.observedKind, payloadMatches: _model.payloadMatches, snapshotUnchanged: _model.snapshotUnchanged, evaluated: _model.evaluated, verdict: _model.verdict)))
-        }
-        @_documentation(visibility: internal)
         public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout PublicActionVerdict,
                                includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false)
             throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             false
+        }
+        @_documentation(visibility: internal)
+        public static func _heldMachine(_ _model: PublicActionVerdict) -> Self {
+            Self(execution: Snapshot(state: State(expectedKind: _model.expectedKind, observedKind: _model.observedKind, payloadMatches: _model.payloadMatches, snapshotUnchanged: _model.snapshotUnchanged, evaluated: _model.evaluated, verdict: _model.verdict)))
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout PublicActionVerdict, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1253,15 +1311,57 @@ package struct PublicActionVerdict {
     }
 
     package init() {
+        self._swiftTLAState_expectedKind = Self._swiftTLAStart_expectedKind
+        self._swiftTLAState_observedKind = Self._swiftTLAStart_observedKind
+        self._swiftTLAState_payloadMatches = Self._swiftTLAStart_payloadMatches
+        self._swiftTLAState_snapshotUnchanged = Self._swiftTLAStart_snapshotUnchanged
+        self._swiftTLAState_evaluated = Self._swiftTLAStart_evaluated
+        self._swiftTLAState_verdict = Self._swiftTLAStart_verdict
     }
 
     init(expectedKind: Kind, observedKind: Kind, payloadMatches: Bool, snapshotUnchanged: Bool, evaluated: Bool, verdict: Verdict) {
-        self.expectedKind = expectedKind
-        self.observedKind = observedKind
-        self.payloadMatches = payloadMatches
-        self.snapshotUnchanged = snapshotUnchanged
-        self.evaluated = evaluated
-        self.verdict = verdict
+        self._swiftTLAState_expectedKind = expectedKind
+        self._swiftTLAState_observedKind = observedKind
+        self._swiftTLAState_payloadMatches = payloadMatches
+        self._swiftTLAState_snapshotUnchanged = snapshotUnchanged
+        self._swiftTLAState_evaluated = evaluated
+        self._swiftTLAState_verdict = verdict
+    }
+
+    private var _swiftTLAState_expectedKind: Kind
+
+    private static var _swiftTLAStart_expectedKind: Kind {
+        .state
+    }
+
+    private var _swiftTLAState_observedKind: Kind
+
+    private static var _swiftTLAStart_observedKind: Kind {
+        .state
+    }
+
+    private var _swiftTLAState_payloadMatches: Bool
+
+    private static var _swiftTLAStart_payloadMatches: Bool {
+        false
+    }
+
+    private var _swiftTLAState_snapshotUnchanged: Bool
+
+    private static var _swiftTLAStart_snapshotUnchanged: Bool {
+        false
+    }
+
+    private var _swiftTLAState_evaluated: Bool
+
+    private static var _swiftTLAStart_evaluated: Bool {
+        false
+    }
+
+    private var _swiftTLAState_verdict: Verdict
+
+    private static var _swiftTLAStart_verdict: Verdict {
+        .pending
     }
 
     static func _swiftTLAProject<_Source, _Result, _Storage>(
@@ -1283,7 +1383,7 @@ package struct PublicActionVerdict {
         #else
         let _build = "release"
         #endif
-        return ("a7b8e164142483c3444404d109cf52ebc5f90901ecf347e5e7cda87f933309a6", _build, [])
+        return ("42e46bba9cf9a7b49696d585c591afdc58307aa99de2b7b2b00fb3a38d3b33bd", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -1321,20 +1421,17 @@ extension PublicActionVerdict.Kind: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.Form
 extension PublicActionVerdict.Verdict: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
 }
 
-extension PublicActionVerdict.State: SwiftTLA._AuthoredModelState {
-}
-
 extension PublicActionVerdict: SwiftTLA.ModelDefinition, SwiftTLA.SystemMemberModel {
 }
 
 extension PublicActionVerdict {
     init(_swiftTLALoading _swiftTLAState: State) {
-        self.`expectedKind` = _swiftTLAState.`expectedKind`
-        self.`observedKind` = _swiftTLAState.`observedKind`
-        self.`payloadMatches` = _swiftTLAState.`payloadMatches`
-        self.`snapshotUnchanged` = _swiftTLAState.`snapshotUnchanged`
-        self.`evaluated` = _swiftTLAState.`evaluated`
-        self.`verdict` = _swiftTLAState.`verdict`
+        self.`_swiftTLAState_expectedKind` = _swiftTLAState.`expectedKind`
+        self.`_swiftTLAState_observedKind` = _swiftTLAState.`observedKind`
+        self.`_swiftTLAState_payloadMatches` = _swiftTLAState.`payloadMatches`
+        self.`_swiftTLAState_snapshotUnchanged` = _swiftTLAState.`snapshotUnchanged`
+        self.`_swiftTLAState_evaluated` = _swiftTLAState.`evaluated`
+        self.`_swiftTLAState_verdict` = _swiftTLAState.`verdict`
     }
 }
 

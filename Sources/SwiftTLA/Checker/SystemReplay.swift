@@ -122,7 +122,7 @@ package struct SystemReplay<Spec: SystemSpecification>: Sendable {
             }
             return
         }
-        if let formula = try start.temporalProperties(checking: [property])[property] {
+        if let formula = try start._temporalBindings(checking: [property])[property] {
             guard try violates(formula, on: path) else { throw CounterexampleReplayError.findingMismatch(step: last) }
         } else if Machine.reachabilityProperties.contains(property) {
             guard cycleStart == nil, try machine.matchedReachabilityProperties(checking: [property]).contains(property)
@@ -138,7 +138,7 @@ package struct SystemReplay<Spec: SystemSpecification>: Sendable {
     /// Check the formula on this path only. Positions distinguish repeated visits to a state.
     /// Require progress along the recorded edges so implicit stuttering cannot replace the loop.
     /// The original check supplies the fairness verdict for the recorded schedule.
-    private func violates(_ formula: TemporalCondition<@Sendable (SystemSnapshot, SystemSnapshot) throws -> Bool>,
+    private func violates(_ formula: TemporalCondition<_TemporalPredicate<SystemSnapshot>>,
                           on path: [SystemSnapshot]) throws -> Bool {
         let count = cycleStart == nil ? path.count : path.count - 1
         var edges = [Int: [GraphEdge<Int, Int>]]()
@@ -149,10 +149,10 @@ package struct SystemReplay<Spec: SystemSpecification>: Sendable {
         let checker = TemporalGraphAdapter<Int, Int, Int>(states: Set(0..<count), transitions: edges,
             fairness: [(scope: 0, isStrong: false)], matches: { _, _ in true }, changes: { _, _, _ in true },
             actionOrder: { $0 < $1 }, stateOrder: { $0 < $1 })
-        let indexed = formula.map { predicate -> @Sendable (Int, Int) throws -> Bool in
-            { try predicate(path[$0], path[$1]) }
+        let indexed = formula.map { predicate -> _TemporalPredicate<Int> in
+            predicate.project { (path[$0], path[$1]) }
         }
-        return try checker.analyze(indexed, initialStates: [0], checkSafetyPrefixes: cycleStart == nil,
-                                   renderScope: { _ in "recorded step" }).status == .violated
+        return try checker.evaluate(bound: indexed, initialStates: [0], checkSafetyPrefixes: cycleStart == nil,
+                                   renderScope: { _ in "recorded step" }).report.status == .violated
     }
 }
