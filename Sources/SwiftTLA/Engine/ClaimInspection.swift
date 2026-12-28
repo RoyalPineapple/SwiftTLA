@@ -1031,9 +1031,7 @@ struct ClaimInspection {
             State(phase: _model.phase, probe: _model.probe, reached: _model.reached, failed: _model.failed, probeRan: _model.probeRan)
         }
         fileprivate static func _ownedModel(_ state: State) -> SystemModel {
-            SwiftTLA._buildAuthoredModel {
-                SystemModel(_swiftTLALoading: state)
-            }
+            SystemModel(_swiftTLALoading: state)
         }
         @_documentation(visibility: internal)
         public func _reductionConfiguration() throws -> SwiftTLA.TLAStateProjection? {
@@ -1581,7 +1579,7 @@ struct ClaimInspection {
         #else
         let _build = "release"
         #endif
-        return ("52350da3fa5e8d6677d3e1aa0a5aede3f11a8f3ab537ee87360fd069d49e5f8d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("6162bf46695c53e9400f52fd2945776e982fc4967d149957f4e99a556c843f1e", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
