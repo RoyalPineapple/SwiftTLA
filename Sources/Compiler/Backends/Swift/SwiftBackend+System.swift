@@ -1678,7 +1678,7 @@ extension SwiftBackend {
 
     /// One structural walk for every holder. A linked instance owns its state
     /// elsewhere in the composition. Only owned values are part of this key.
-    static func holderFields(_ type: String, read: [String], settings: [String], members: [String]) -> String {
+    package static func holderFields(_ type: String, read: [String], settings: [String], members: [String]) -> String {
         let own = settings.map { "try visitor.setting(left.`\($0)`, right.`\($0)`)" }
         let children = members.map { name in
             let field = ".`\(name)`"
