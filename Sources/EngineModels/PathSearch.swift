@@ -85,7 +85,16 @@ struct PathSearch {
 
     /// Re-enter the writer with the original first-discovery moves, without expanding a row.
     @Action mutating func prefix(destination: Int) {
-        assert(parent[destination - 1] >= 0 && to[destination - 1])
+        // An exhausted unrestricted reach has no preselected destination.
+        // Its owner may now select any reached state for reconstruction.
+        assert(parent[destination - 1] >= 0)
+        if !to[destination - 1] {
+            assert(collecting && phase == .idle && head == queue.count && found == 0 && from.count == 1)
+            assert(to == Array(repeating: false, count: graph.count))
+            assert(within == Array(repeating: true, count: graph.count))
+            assert(keeping == Array(repeating: true, count: graph.targets.count))
+            to = within
+        }
         collecting = false
         found = destination
         started = from.count
