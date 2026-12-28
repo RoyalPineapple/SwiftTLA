@@ -1093,19 +1093,24 @@ package struct FiniteDomainOperations {
             return []
         }
         private static func _temporal6(in state: Snapshot, nextState: Snapshot, configuration: Configuration) throws -> TemporalCondition<SwiftTLA.TLAValue.BooleanLiteralType> {
-            try SwiftTLA._authoredTemporal(in: state, nextState: nextState) { state in
-                let _model = try Self._authoredModel(state, configuration: configuration)
-                return _model.`terminates`
-            }
+            let _model = try Self._authoredModel(state, configuration: configuration)
+            return _model.`terminates`
         }
-        public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] {
-            var result: [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] = [:]
+        @_documentation(visibility: internal)
+        public func _temporalBindings(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<SwiftTLA._TemporalPredicate<Snapshot>>] {
+            var result: [Property: TemporalCondition<SwiftTLA._TemporalPredicate<Snapshot>>] = [:]
             if SwiftTLA._nativeSetContains(checking, .terminates) {
-                result[.terminates] = SwiftTLA._authoredTemporalCondition(.eventually(false)) { [configuration] state, nextState in
+                result[.terminates] = SwiftTLA._TemporalPredicate<Snapshot>.bind(.eventually(.state)) { [configuration] state, nextState in
                     try Self._temporal6(in: state, nextState: nextState, configuration: configuration)
                 }
             }
             return result
+        }
+
+        public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] {
+            try _temporalBindings(checking: checking).mapValues {
+                $0._predicates()
+            }
         }
         public func fairnessConditions() throws -> [MachineFairnessCondition<Snapshot, Action>] {
             let _fairness: [MachineFairnessCondition<Snapshot, Action>] = [(name: "Next", isStrong: false, matches: { _ in
@@ -1739,7 +1744,7 @@ package struct FiniteDomainOperations {
         #else
         let _build = "release"
         #endif
-        return ("33319c4cb9ada00277b26dacaea11f26b5c56290b3291ca19c5a0bfc536ceeda", _build, [])
+        return ("63d67fec58e5cc35a99f3d85248258ede4c205ab9b1a4db63dc32c904862f636", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

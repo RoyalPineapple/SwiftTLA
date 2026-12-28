@@ -1170,7 +1170,7 @@ struct RetainedClaims {
             .invariant(.`publishedOnlyAtAQuestionOrVerdict`, name: "publishedOnlyAtAQuestionOrVerdict", swiftName: "publishedOnlyAtAQuestionOrVerdict", observesSystem: false) {
                 Self._readInvariant0($0)
             },
-            .temporal(.`answers`, name: "answers", observesSystem: false) {
+            .temporal(.`answers`, name: "answers", observesSystem: false, shape: .eventually(.state)) {
                 $0.`answers`
             }
         ]
@@ -1511,7 +1511,7 @@ struct RetainedClaims {
         #else
         let _build = "release"
         #endif
-        return ("47c79321cedf2ea8863dac0dc5a934b6e010ae0bd38d0f6913cb7ec4af0d760a", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
+        return ("140d9b17057248144ec08afeb1dffe6432029c0142abc93b4a5d8193e4cd507b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

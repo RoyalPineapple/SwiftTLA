@@ -1040,19 +1040,24 @@ package struct LiveExecution {
             return []
         }
         private static func _temporal7(in state: Snapshot, nextState: Snapshot, configuration: Configuration) throws -> TemporalCondition<SwiftTLA.TLAValue.BooleanLiteralType> {
-            try SwiftTLA._authoredTemporal(in: state, nextState: nextState) { state in
-                let _model = try Self._authoredModel(state, configuration: configuration)
-                return _model.`admittedRunEventuallyEnds`
-            }
+            let _model = try Self._authoredModel(state, configuration: configuration)
+            return _model.`admittedRunEventuallyEnds`
         }
-        public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] {
-            var result: [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] = [:]
+        @_documentation(visibility: internal)
+        public func _temporalBindings(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<SwiftTLA._TemporalPredicate<Snapshot>>] {
+            var result: [Property: TemporalCondition<SwiftTLA._TemporalPredicate<Snapshot>>] = [:]
             if SwiftTLA._nativeSetContains(checking, .admittedRunEventuallyEnds) {
-                result[.admittedRunEventuallyEnds] = SwiftTLA._authoredTemporalCondition(.leadsTo(false, false)) { [configuration] state, nextState in
+                result[.admittedRunEventuallyEnds] = SwiftTLA._TemporalPredicate<Snapshot>.bind(.leadsTo(.state, .state)) { [configuration] state, nextState in
                     try Self._temporal7(in: state, nextState: nextState, configuration: configuration)
                 }
             }
             return result
+        }
+
+        public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] {
+            try _temporalBindings(checking: checking).mapValues {
+                $0._predicates()
+            }
         }
         public func fairnessConditions() throws -> [MachineFairnessCondition<Snapshot, Action>] {
             let _fairness: [MachineFairnessCondition<Snapshot, Action>] = [(name: "Next", isStrong: false, matches: { _ in
@@ -1630,7 +1635,7 @@ package struct LiveExecution {
         #else
         let _build = "release"
         #endif
-        return ("f6c2cee7141417a7137b177a309c0a4f717a9c3198768194465165aa958bdc87", _build, [])
+        return ("d33e4dec3b2ecda386fdb289424c54441ac924f91662df6ff2f4d89b963b3126", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

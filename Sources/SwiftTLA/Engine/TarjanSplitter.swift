@@ -1383,8 +1383,15 @@ struct TarjanSplitter {
         public func matchedReachabilityProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property] {
             return []
         }
-        public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] {
+        @_documentation(visibility: internal)
+        public func _temporalBindings(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<SwiftTLA._TemporalPredicate<Snapshot>>] {
             return [:]
+        }
+
+        public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] {
+            try _temporalBindings(checking: checking).mapValues {
+                $0._predicates()
+            }
         }
         public func fairnessConditions() throws -> [MachineFairnessCondition<Snapshot, Action>] {
             let _fairness: [MachineFairnessCondition<Snapshot, Action>] = [(name: "takeRequest or startWalk or walk or answer", isStrong: false, matches: { action in
@@ -2226,7 +2233,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("8f1b9f53e22bfaa1d7f67b6f17e5e588c541a32e349de7db339e0bb111fa5132", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("4375d4f36275b4dc0528197f656bed12a0b529ca4cfa96624a87b2b7cbf858a4", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -800,8 +800,15 @@ struct Scheduler {
         public func matchedReachabilityProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property] {
             return []
         }
-        public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] {
+        @_documentation(visibility: internal)
+        public func _temporalBindings(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<SwiftTLA._TemporalPredicate<Snapshot>>] {
             return [:]
+        }
+
+        public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] {
+            try _temporalBindings(checking: checking).mapValues {
+                $0._predicates()
+            }
         }
         public func fairnessConditions() throws -> [MachineFairnessCondition<Snapshot, Action>] {
             let _fairness: [MachineFairnessCondition<Snapshot, Action>] = [(name: "pick", isStrong: false, matches: { action in
@@ -1476,7 +1483,7 @@ struct Scheduler {
         #else
         let _build = "release"
         #endif
-        return ("9aa454206961d4dc3ce8cf65bc6b63f1bea133fcdc4b597e5d497faf94d2ff7a", _build, [])
+        return ("e3414c06f9e13317f2e617db71538f0bde66c7346dfc429203b394b25948d727", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

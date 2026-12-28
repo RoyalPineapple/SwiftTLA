@@ -1251,7 +1251,7 @@ struct FairLoopSearch {
             .invariant(.`retriesShrink`, name: "retriesShrink", swiftName: "retriesShrink", observesSystem: false) {
                 Self._readInvariant1($0)
             },
-            .temporal(.`finishes`, name: "finishes", observesSystem: false) {
+            .temporal(.`finishes`, name: "finishes", observesSystem: false, shape: .leadsTo(.state, .state)) {
                 $0.`finishes`
             }
         ]
@@ -1673,7 +1673,7 @@ struct FairLoopSearch {
         #else
         let _build = "release"
         #endif
-        return ("24b27cf87dcbd6671c57520631d638c9455e74446ec37ba8aa285fdab4b08191", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("0b3a0045ba396a0d83861dfeaad5ce65eb2d828a418c4860c4d2a782b5ea7931", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

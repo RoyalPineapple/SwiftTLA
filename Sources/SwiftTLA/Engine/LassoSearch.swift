@@ -1885,7 +1885,7 @@ struct LassoSearch {
             .invariant(.`witnessCloses`, name: "witnessCloses", swiftName: "witnessCloses", observesSystem: false) {
                 Self._readInvariant0($0)
             },
-            .temporal(.`answers`, name: "answers", observesSystem: false) {
+            .temporal(.`answers`, name: "answers", observesSystem: false, shape: .leadsTo(.state, .state)) {
                 $0.`answers`
             }
         ]
@@ -2475,7 +2475,7 @@ struct LassoSearch {
         #else
         let _build = "release"
         #endif
-        return ("1741a1bcb56cdfe3066d19b81bc6ad1314d4c1fb0f09d8e52b49a295ff273c13", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
+        return ("9ed016f4c829370e0a3260b0137aff32446272807f45700063a83e36f694e0e9", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
