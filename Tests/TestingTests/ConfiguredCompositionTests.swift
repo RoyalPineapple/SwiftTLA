@@ -75,7 +75,7 @@ struct ConfiguredCompositionTests {
     func ownStateAndHandler(factor: Int) throws {
         let settings = ConfiguredMeterProcess.Configuration(factor: factor)
         var retained: Set<TLAValue> = []
-        let size = try Self.explore(ConfiguredMeterProcess.Machine.initialMachines(configuration: settings)) { machine in
+        let size = try Self.explore(ConfiguredMeterProcess.Machine.initialMachines(configuration: settings)) { (machine: ConfiguredMeterProcess.Machine) in
             let model = try machine._systemModel()
             #expect(model.factor == factor && model.eventComesFirst)
             #expect(machine.configuration == settings)
@@ -85,7 +85,7 @@ struct ConfiguredCompositionTests {
             #expect(fields["answer"] == .int(model.answer))
             #expect(fields["hits"] == .int(model.hits))
             #expect(fields["factor"] == nil && fields["lamp"] == nil && fields["service"] == nil)
-            guard case .record(let record) = model._linkedFormal else {
+            guard case .record(let record) = try machine.exportedRecord() else {
                 Issue.record("A holder projects to a record")
                 return
             }
@@ -94,7 +94,7 @@ struct ConfiguredCompositionTests {
             #expect(exported["position"] == position)
             #expect(exported["pc"] == nil)
             #expect(exported["lamp"] == model.lamp._linkedFormal)
-            #expect(exported["service"] == nil && exported["factor"] == nil)
+            #expect(exported["service"] != nil && exported["factor"] == nil)
             #expect(exported["answer"] == fields["answer"] && exported["hits"] == fields["hits"])
             for (name, value) in fields where name.hasPrefix("process_") {
                 let key = String(name.dropFirst("process_".count))

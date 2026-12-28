@@ -6,7 +6,6 @@ import SwiftTLA
 extension SwiftTLAGateRecord {
     static var _judged_SwiftTLATestingTests_BypassHelper: Bool { true }
     static var _judged_SwiftTLATestingTests_BypassHub: Bool { true }
-    static var _judged_SwiftTLATestingTests_BypassInner: Bool { true }
     static var _judged_SwiftTLATestingTests_BypassOuter: Bool { true }
     static var _judged_SwiftTLATestingTests_BypassReachable: Bool { true }
     static var _judged_SwiftTLATestingTests_BypassSpellings: Bool { true }
