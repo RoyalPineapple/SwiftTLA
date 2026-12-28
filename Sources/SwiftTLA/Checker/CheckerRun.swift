@@ -338,6 +338,9 @@ public struct MachineValidationSummary<Property: Hashable & Sendable>: Sendable 
     package let dependsOnLevel: Bool
     /// What the search kept of the states a `@Constraint` turned away, to inspect each one once.
     package let rememberedExclusions: RememberedExclusions
+    // The summary is generic over the property alone. Only its concrete
+    // producer and the matching typed request open the actor projection.
+    package var runEvidence: (any Sendable)?
 }
 
 /// An excluded state is in no seen table, so the search remembers it apart to inspect it once.
@@ -978,6 +981,8 @@ extension CheckerRun {
             }
         }
 
+        var runs = checking.collectRuns ? RunEvidence<Machine>() : nil
+
         func summary(_ completion: MachineValidationSummary<Machine.Property>.Completion)
             -> MachineValidationSummary<Machine.Property> {
             // An inspected edge's own work and an action constraint's are not the successor step's.
@@ -1006,7 +1011,7 @@ extension CheckerRun {
                   identityEvidence: identityEvidence, branchEvidence: branchEvidence, traversal: traversalCoverage(),
                   decisiveArrivalExclusion: decisiveArrivalExclusion, dependsOnLevel: dependsOnLevel,
                   rememberedExclusions: .init(wholeStates: inspectedExclusions.count,
-                                              fingerprints: inspectedExclusionFingerprints.count))
+                                              fingerprints: inspectedExclusionFingerprints.count), runEvidence: runs)
         }
 
         func emitEvent(_ event: MachineValidationEvent<Machine>, level: Int? = nil, identity: Identity? = nil) throws {
@@ -1074,7 +1079,6 @@ extension CheckerRun {
         var next: Request?
         var visit = 0
         var currentSite: Int?
-        let rows = checking.serviceReplies?.rows(for: Machine.self)
         var actionVisits: [Machine.Action: Int] = [:]
         var retainedInRow = 0
         func errorWithScope(_ error: ExplorationError) throws -> any Error {
@@ -1103,7 +1107,7 @@ extension CheckerRun {
             if let predecessor { breadcrumbs?.source(predecessor) }
             let result = try machine.satisfiesStateConstraint()
             constraintTime.finish(started)
-            rows?.checked(machine, holds: result)
+            runs?.checked(machine, holds: result)
             if !result {
                 if initial { exclusions?.initialStateCandidates += 1 } else { exclusions?.successorStateCandidates += 1 }
             }
@@ -1387,15 +1391,18 @@ extension CheckerRun {
                 }
                 return (true, nil)
             }
-            func produce() throws {
-                if let replies = checking.serviceReplies, rows != nil || !replies.stutters {
-                    try pending.collect { try replies.visit(pending.machine, observe: deliver) }
-                } else {
-                    try pending.visit { try deliver($0).0 }
-                }
-            }
+            let vertex = runs?.begin(pending.machine)
+            var stopped = false
             do {
-                try produce()
+                try pending.visit { outcome in
+                    let (proceed, permission) = try deliver(outcome)
+                    if let vertex, case .step(let step) = outcome {
+                        try runs?.observe(step, at: vertex, permitted: permission, actor: Machine.self is any ActorMachine.Type)
+                    }
+                    stopped = !proceed
+                    return proceed
+                }
+                if let vertex, !stopped { runs?.close(vertex) }
             } catch let failure as MachineActionEvaluationFailure<Machine.Action> where !consumerFailed {
                 try evaluationFailure(at: source, failure.action, failure.reason)
             }

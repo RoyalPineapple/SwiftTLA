@@ -55,7 +55,7 @@ public struct ModelChecks<Property: Hashable & Sendable>: Equatable, Sendable {
     package private(set) var capturesInvocationScope = false
     /// Also used by graph consumers that stream through all evaluation failures.
     package var capturesIdentityEvidence = false
-    package var serviceReplies: ServiceReplyEvidence?
+    package var collectRuns = false
     package var boundaryTemporalProperties: Set<Property> = []
 
     public let globalFreeze: GlobalFreeze?

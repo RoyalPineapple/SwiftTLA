@@ -55,15 +55,13 @@ package func checkReport<Machine: StateMachine>(
 ) throws -> CheckReport {
     let claims = try ClaimSelection<Machine>(model: model, selection: selection, failing: failing)
     try PropertySelectionError.check(fairness, of: model, kind: "@Fairness group", among: Machine._fairnessGroupNames)
-    let observesRuns = Machine.self is any ActorMachine.Type || Machine.self is any ServiceMachine.Type
-    let rows = observesRuns ? RunObservations<Machine>() : nil
-    let occurrences = rows.map { ServiceReplyEvidence(recording: $0) }
+    var runs: RunEvidence<Machine>?
     // A stop is a finding only while at least one process has work left.
     func request(_ claims: ClaimSelection<Machine>, stopping: Bool) -> CheckRequest<Machine> {
         var request = CheckRequest<Machine>(model, checking: claims.checked, expectingViolations: claims.failing,
             deadlock: stopping && Machine._checksStopping ? .satisfied : nil, fairness: fairness,
             starts: { _ in try initialMachines() })
-        request.serviceReplies = occurrences
+        request.collectRuns = Machine.self is any ActorMachine.Type
         return request
     }
     let whole = request(claims, stopping: true)
@@ -76,25 +74,25 @@ package func checkReport<Machine: StateMachine>(
     if !recovering,
        var swapped = try SwappedCheck(initial: initial, claims: claims, maximumStates: maximumStates,
                                       request: request) {
-        report = try swapped.report()
-            ?? linkedReport(whole, initial: initial, claims: claims, maximumStates: maximumStates, recovering: false)
+        report = try swapped.report(runs: &runs)
+            ?? linkedReport(whole, initial: initial, claims: claims, runs: &runs, maximumStates: maximumStates, recovering: false)
         report.swapsUnavailable = swapped.unavailable
     } else {
-        report = try linkedReport(whole, initial: initial, claims: claims, maximumStates: maximumStates,
+        report = try linkedReport(whole, initial: initial, claims: claims, runs: &runs, maximumStates: maximumStates,
                                   recovering: recovering)
     }
-    if report.outcome == .held, let rows, let running = Machine.self as? any ActorMachine.Type {
-        report = try settling(report, running, starts: initial, rows: rows, maximumStates: maximumStates)
+    if report.outcome == .held, let running = Machine.self as? any ActorMachine.Type {
+        report = try settling(report, running, starts: initial, evidence: &runs, maximumStates: maximumStates)
     }
-    if !initial.isEmpty, let rows, let replying = Machine.self as? any ServiceMachine.Type {
+    if !initial.isEmpty, Machine.self is any ServiceMachine.Type {
         // The remaining selected IDs are temporal. Binding formulas here would
         // read authored code again after the checker has already returned.
         let temporal = claims.checked.subtracting(Machine.invariantProperties)
             .subtracting(Machine.reachabilityProperties)
             .subtracting(Machine.refinementProperties)
-        report = try serviceReplies(report, replying, starts: initial, rows: rows,
+        report = try serviceReplies(report, starts: initial, evidence: &runs,
                                     temporal: Set(temporal.map(ClaimSelection<Machine>.name)),
-                                    observed: whole.serviceReplies?.answer, maximumStates: maximumStates)
+                                    maximumStates: maximumStates)
     }
     CheckBreadcrumbs.current?.site("returning the check report")
     return report
@@ -103,17 +101,17 @@ package func checkReport<Machine: StateMachine>(
 /// A temporal claim of a model whose service may answer with a reply that changes nothing is not judged: the
 /// checker's weak fairness counts only a step that changes something, so it assumes the service sooner or later gives
 /// a reply that does, which `@Service @Fair` does not promise (it promises a reply, not a good one).
-private func serviceReplies<Running: ServiceMachine, Subject: StateMachine>(
-    _ report: CheckReport, _: Running.Type, starts: [Subject], rows: RunObservations<Subject>,
-    temporal: Set<String>, observed: Bool?,
-    maximumStates: Int) throws -> CheckReport {
+private func serviceReplies<M: StateMachine>(
+    _ report: CheckReport, starts: [M], evidence: inout RunEvidence<M>?,
+    temporal: Set<String>, maximumStates: Int) throws -> CheckReport {
     let affected = report.claims.filter { temporal.contains($0.key) && $0.value == .held }.keys.sorted()
     guard !affected.isEmpty else { return report }
-    let machines = starts.compactMap { $0 as? Running }
-    guard machines.count == starts.count, let captured = rows as? RunObservations<Running> else {
-        throw ExplorationError.configurationMismatch
+    let stutters: Bool?
+    if var collected = evidence.take() {
+        stutters = try CheckerRun.service(from: starts, maximumStates: maximumStates, evidence: &collected)
+    } else {
+        stutters = nil
     }
-    let stutters = try observed ?? Running._serviceAnswerMayChangeNothing(from: machines, maximumStates: maximumStates, rows: captured)
     guard stutters != false else { return report }
     var report = report
     for name in affected { report.claims[name] = .undetermined }
@@ -130,19 +128,20 @@ let settleClaimName = "every input leads to idle"
 /// inside steps stop after every input and at the start, and no run takes more steps than a running model allows.
 /// A model that takes no input in any state it reaches has no `send` to hang, so a process of it may run for ever.
 private func settling<Running: ActorMachine, Subject: StateMachine>(
-    _ report: CheckReport, _: Running.Type, starts: [Subject], rows: RunObservations<Subject>,
+    _ report: CheckReport, _: Running.Type, starts: [Subject], evidence: inout RunEvidence<Subject>?,
     maximumStates: Int) throws -> CheckReport {
     let machines = starts.compactMap { $0 as? Running }
     guard let first = machines.first else { return report }
-    guard machines.count == starts.count, let captured = rows as? RunObservations<Running> else {
+    guard machines.count == starts.count, var captured = evidence.take() as? RunEvidence<Running> else {
         throw ExplorationError.configurationMismatch
     }
+    defer { evidence = captured as? RunEvidence<Subject> }
     func trace(_ path: [(action: Running.Action?, machine: Running)], cycleStart: Int? = nil) throws -> CheckReport.Trace {
         CheckReport.Trace(steps: try path.map { try SearchTraces<Running>.step($0.action, $0.machine.snapshot, describedBy: first) },
                           cycleStart: cycleStart)
     }
     var report = report
-    switch try Running._checkSettling(from: machines, maximumStates: maximumStates, rows: captured) {
+    switch try Running._checkSettling(from: machines, maximumStates: maximumStates, evidence: &captured) {
     case .settles(let longest):
         report.longestRun = longest
     case .takesNoInput:
@@ -166,7 +165,7 @@ private func settling<Running: ActorMachine, Subject: StateMachine>(
 /// during that phase must be retried on the composed machine in a fresh child.
 private func linkedReport<Machine: StateMachine>(
     _ request: CheckRequest<Machine>, initial: [Machine], claims: ClaimSelection<Machine>,
-    maximumStates: Int, recovering: Bool
+    runs: inout RunEvidence<Machine>?, maximumStates: Int, recovering: Bool
 ) throws -> CheckReport {
     guard let first = initial.first else { throw ExplorationError.noInitialStates }
     if !recovering && Machine.wireQueueCapacity != nil { writeUnbuffered(ReportOutput.discovery, to: 1) }
@@ -178,13 +177,7 @@ private func linkedReport<Machine: StateMachine>(
     func run(_ plan: LinkedSearch, recording: LinkedCapture<Machine>? = nil, unavailable: String? = nil) throws -> CheckReport {
         CheckBreadcrumbs.current?.site("starting the search")
         let search = try request.checkReport(initial: initial, maximumStates: maximumStates, plan: plan, capture: recording)
-        if let observed = request.serviceReplies, case .exhausted = search.outcome,
-           let coverage = search.context.traversal, coverage.identity == .fullSnapshot,
-           coverage.stateComparison == .exact || coverage.fingerprintOmittedSnapshots == false,
-           coverage.exclusions.initialStateCandidates == 0, coverage.exclusions.successorStateCandidates == 0,
-           coverage.exclusions.actionCandidates == 0, coverage.exclusions.frozenCandidates == 0, !plan.reduced {
-            observed.complete()
-        }
+        runs = search.runs
         CheckBreadcrumbs.current?.site("building the check report")
         var report = try CheckReport(model: request.name, search: search, describedBy: first, claims: claims)
         if !plan.roles.isEmpty { report.linkedRoles = plan.roles }

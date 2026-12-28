@@ -39,16 +39,16 @@ struct SettleCheckTests {
     @Test("A service's unchanged answer is seen by the concrete ordinary check")
     func observesRepliesDuringExpansion() throws {
         let start = try ServicePoll.Machine.makeMachine()
-        let observation = ServiceReplyEvidence()
         var request = CheckRequest<ServicePoll.Machine>("ServicePoll", checking: Set(ServicePoll.Machine.Property.allCases),
             deadlock: nil, starts: { _ in [start] })
-        request.serviceReplies = observation
+        request.collectRuns = true
         let result = try request.checkReport(initial: [start], maximumStates: 100)
         guard case .exhausted = result.outcome else { Issue.record("service graph did not finish"); return }
-        #expect(observation.stutters)
-        #expect(observation.answer == nil)
-        observation.complete()
-        #expect(observation.answer == true)
+        var evidence = try #require(result.runs)
+        #expect(evidence.stutters)
+        #expect(!evidence.incomplete)
+        let answer = try CheckerRun.service(from: [start], maximumStates: 100, evidence: &evidence)
+        #expect(answer == true)
         #expect(try ServicePoll.Machine._serviceAnswerMayChangeNothing(from: [start], maximumStates: 100) == true)
     }
 
@@ -213,44 +213,39 @@ struct SettleCheckTests {
     func servicePrefix() throws {
         typealias Machine = ServicePoll.Machine
         let root = try Machine.makeMachine()
-        let rows = RunObservations<Machine>()
-        let prefix = try rows.row(from: root, stopAtStutter: true)
-        #expect(prefix == nil)
-        let supplied = try #require(rows.captured(from: root))
-        #expect(!supplied.complete)
-        #expect(supplied.moves.last?.answered == true)
-        #expect(supplied.moves.last?.next.snapshot == root.snapshot)
-        let positive = try Machine._serviceAnswerMayChangeNothing(from: [root], maximumStates: 1, rows: rows)
+        var evidence = RunEvidence<Machine>()
+        let positive = try CheckerRun.service(from: [root], maximumStates: 1, evidence: &evidence)
         #expect(positive == true)
-
-        let interrupted = RunObservations<Machine>()
-        let listener = ServiceReplyEvidence(recording: interrupted)
-        _ = try listener.visit(root) { _ in false }
-        let before = try #require(interrupted.captured(from: root))
-        let verdict = try Machine._serviceAnswerMayChangeNothing(from: [root], maximumStates: 100, rows: interrupted)
-        #expect(verdict == (interrupted.stutters ? true : nil))
-        #expect(interrupted.captured(from: root)?.moves.count == before.moves.count)
+        #expect(evidence.stutters && evidence.incomplete)
+        let repeated = try CheckerRun.service(from: [root], maximumStates: 100, evidence: &evidence)
+        #expect(repeated == true)
+        #expect(evidence.incomplete)
     }
 
     @Test("The physical prefix reaches the later cycle start after the outside input")
     func concreteDiscoveryAndLoop() throws {
         typealias Machine = RunawayCounter.Machine
         let start = try Machine.makeMachine()
-        let rows = RunObservations<Machine>()
         var checking = ModelChecks<Machine.Property>(properties: [], checkDeadlock: false)
-        checking.serviceReplies = ServiceReplyEvidence(recording: rows)
-        _ = try CheckerRun.run(initialMachines: [start], maximumStates: 100, checking: checking,
-                               stopOnViolation: false) { _ in }
+        checking.collectRuns = true
+        let result = try CheckerRun.validate(initialMachines: [start], maximumStates: 100, checking: checking.retainingGraph,
+            stopOnViolation: false, stopOnReachability: false, fairness: [], retaining: true) { _ in }
+        let retained = try #require(result.graph)
+        let graph = try retained.project(machine: start, starts: [start], checking: checking,
+            behavior: .initialAndNext, fairness: [], summary: result.summary)
+        var evidence = try #require(result.summary.runEvidence as? RunEvidence<Machine>)
+        #expect(!evidence.incomplete)
         guard case .runsForever(let path, let anchor) = try Machine._checkSettling(
-            from: [start], maximumStates: 100, rows: rows)
+            from: [start], maximumStates: 100, evidence: &evidence)
         else { Issue.record("The physical cycle did not replay"); return }
         #expect(anchor > 0)
         #expect(path.last?.machine.snapshot == path[anchor].machine.snapshot)
         #expect(path.first?.action == nil)
         #expect(path.count - anchor - 1 == 3)
+        let edges = graph.transitions
         for (one, other) in zip(path, path.dropFirst()) {
-            let row = try #require(rows.captured(from: one.machine))
-            #expect(row.moves.contains { $0.action == other.action && $0.next.snapshot == other.machine.snapshot })
+            let moves = try #require(edges[one.machine.snapshot])
+            #expect(moves.contains { $0.action == other.action && $0.target == other.machine.snapshot })
         }
     }
 }

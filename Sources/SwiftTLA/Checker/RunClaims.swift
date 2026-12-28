@@ -46,64 +46,25 @@ extension LiveMachine {
     /// model's: their actors would run for ever too.
     @_documentation(visibility: internal)
     public static func _checkSettling(from starts: [Self], maximumStates: Int) throws -> _SettleVerdict<Self> {
-        try _checkSettling(from: starts, maximumStates: maximumStates, rows: .init())
+        var evidence = RunEvidence<Self>()
+        return try _checkSettling(from: starts, maximumStates: maximumStates, evidence: &evidence)
     }
 
     package static func _checkSettling(from starts: [Self], maximumStates: Int,
-                                       rows: RunObservations<Self>) throws -> _SettleVerdict<Self> {
+                                       evidence: inout RunEvidence<Self>) throws -> _SettleVerdict<Self> {
         // A model with an input runs from its start too, when its actor is made, even if no input is ever taken.
         guard try declaresInput(starts) else { return .takesNoInput }
         guard maximumStates > 0 else { return .stateLimitReached }
-        let permitted = try starts.filter { try rows.holds($0) }
+        let permitted = try starts.filter { try evidence.holds($0) }
         guard !permitted.isEmpty else { return .settles(longestRun: 0) }
-        var topology = PhysicalRows()
-        var discovery = Discovery.Writer(maximumStates: maximumStates, directory: nil)
-        var columns = CheckedColumns<Self, RunMove<Action>>()
-        var index: [Snapshot: Int] = [:]
-        var turns = ActorTurns(rows: rows)
-        var collector = try CheckerRun(concreteLimit: maximumStates)
-        func collect(_ topology: inout PhysicalRows, _ discovery: inout Discovery.Writer) throws -> Checker.Output {
-            try CheckerRun.collect(permitted, ask: { try collector.ask($0) }, initial: { start in
-                let before = columns.states.count
-                let id = try collector.admit(start, key: start.snapshot, states: &columns.states, index: &index)
-                if id == before {
-                    try topology.root(id + 1)
-                    try discovery.append(id: id, source: nil, slot: 0, occurrence: id, machine: start, action: nil)
-                }
-                return nil
-            }, expand: { source, probe in
-                guard !probe, columns.states.indices.contains(source) else { throw ExplorationError.configurationMismatch }
-                let state = columns.states[source]
-                try turns.observe(state) { move, target in
-                    let before = columns.states.count
-                    let id = try collector.admit(target, key: target.snapshot, states: &columns.states, index: &index)
-                    columns.moves.append(move)
-                    let slot = columns.moves.count
-                    try topology.append(from: source + 1, to: id + 1, slot: slot)
-                    if id == before {
-                        try discovery.append(id: id, source: source, slot: slot, occurrence: slot, machine: state, action: move.action)
-                    }
-                }
-                try topology.close(source + 1)
-                return try collector.ask(.expanded(stoppedWithMoves: false, stoppedWithout: false))
-            })
-        }
-        let end: Checker.Output
         do {
-            end = try collect(&topology, &discovery)
+            let graph = try CheckerRun.actor(from: permitted, maximumStates: maximumStates, evidence: &evidence)
+            return try graph.verdict()
         } catch ExplorationError.stateLimitExceeded {
             return .stateLimitReached
         } catch SettleCheckError.incomplete {
             return .noBound
         }
-        guard case .finished(.exhausted) = end else {
-            if case .finished(.stateLimit) = end { return .stateLimitReached }
-            throw SettleCheckError.noWitness
-        }
-        let graph = try topology.finish(count: columns.states.count, complete: true)
-        try columns.verify(graph)
-        return try SettlingGraph(graph: graph, columns: columns, discovery: discovery.finish(),
-                                 counts: turns.turnCounts, turnCount: turns.turns.count, leavesScope: turns.leavesScope).verdict()
     }
 
     /// Whether the model declares an input (an `@Action`): a model with members passes one through, and a model
@@ -126,123 +87,18 @@ extension LiveMachine {
     /// The service question covers all concrete moves, including those outside the model's constraints.
     @_documentation(visibility: internal)
     public static func _serviceAnswerMayChangeNothing(from starts: [Self], maximumStates: Int) throws -> Bool? {
-        try _serviceAnswerMayChangeNothing(from: starts, maximumStates: maximumStates, rows: .init())
-    }
-
-    package static func _serviceAnswerMayChangeNothing(
-        from starts: [Self], maximumStates: Int, rows: RunObservations<Self>) throws -> Bool? {
-        if rows.stutters { return true }
-        guard !starts.isEmpty else { return false }
-        guard maximumStates > 0 else { return nil }
-        var collector = try CheckerRun(concreteLimit: maximumStates)
-        var states: [Self] = []
-        var index: [Snapshot: Int] = [:]
-        func admit(_ state: Self) throws {
-            _ = try collector.admit(state, key: state.snapshot, states: &states, index: &index)
-        }
-        // Every raw arrival is in this scope, even when the primary search
-        // excluded it or retained a different VIEW representative.
-        do {
-            let end = try CheckerRun.collect(starts, ask: { try collector.ask($0) }, initial: { start in
-                try admit(start)
-                return nil
-            }, expand: { source, probe in
-                guard !probe, states.indices.contains(source) else { throw ExplorationError.configurationMismatch }
-                guard let row = try rows.row(from: states[source], stopAtStutter: true), !rows.stutters else {
-                    throw ServiceScan.stop
-                }
-                for move in row.moves { try admit(move.next) }
-                return try collector.ask(.expanded(stoppedWithMoves: false, stoppedWithout: false))
-            })
-            if case .finished(.exhausted) = end { return false }
-            return nil
-        } catch ServiceScan.stop {
-            return rows.stutters ? true : nil
-        } catch ExplorationError.stateLimitExceeded {
-            return nil
-        }
+        var evidence = RunEvidence<Self>()
+        return try CheckerRun.service(from: starts, maximumStates: maximumStates, evidence: &evidence)
     }
 }
 
-private enum ServiceScan: Error { case stop }
-
 /// A turn's real action and its fairness number. An outside input has no fairness number.
-private struct RunMove<Action: Hashable>: Equatable {
+struct RunMove<Action: Hashable>: Equatable {
     let action: Action
     let turn: Int?
 }
 
-/// The actor accepts an input only at a quiet boundary.
-private struct ActorTurns<Machine: LiveMachine> {
-    let rows: RunObservations<Machine>
-    var turns: [Int: Int] = [:]
-    var turnCounts: [Int] = []
-    var leavesScope = false
-
-    typealias Move = RunMove<Machine.Action>
-
-    mutating func observe(_ state: Machine, _ accept: (Move, Machine) throws -> Void) throws {
-        guard let row = try rows.row(from: state) else { throw SettleCheckError.incomplete }
-        let scheduled = state as? any ScheduledSystem
-        let layout = scheduled?.layout
-        let elsewhere = layout?.exempt ?? Machine._liveLinkedRunners.reduce(into: Set<Int>()) { $0.formUnion($1) }
-        // A plain model numbers each member by its position among the turn candidates, including refused ones.
-        // The system scheduler supplies the inside number, including deliveries, live copies and nested runners.
-        let candidates = scheduled == nil ? try state.actionCandidates().filter { !Machine._isInput($0) } : []
-        let memberSlots = Dictionary(candidates.enumerated().map { ($0.element, $0.offset + 1) },
-                                     uniquingKeysWith: { first, _ in first })
-        turnCounts.append(layout?.count ?? candidates.count)
-        var ordered: [(slot: Int, move: Move, to: Machine)] = []
-        var ownBusy = false
-        for (slot, occurrence) in row.moves.enumerated() {
-            let action = occurrence.action
-            let next = occurrence.next
-            let step: Int?
-            if scheduled != nil {
-                step = occurrence.inside
-            } else if Machine._isInput(action) {
-                step = nil
-            } else {
-                if Machine.hasProcess, try !state._hasUnfinishedProcess { continue }
-                guard let member = memberSlots[action] else { throw SettleCheckError.noWitness }
-                step = member
-            }
-            let changed = next.snapshot != state.snapshot
-            if let step {
-                guard SystemScheduling.isMove(changed: changed, said: try occurrence.said) else { continue }
-                let number = turns[step] ?? turns.count
-                turns[step] = number
-                ordered.append((slot, Move(action: action, turn: number), next))
-                if !elsewhere.contains(step) { ownBusy = true }
-            } else if changed {
-                ordered.append((slot, Move(action: action, turn: nil), next))
-            }
-        }
-        // The system scheduler emits an input only at a quiet boundary. An authored input may be
-        // evaluated while a process runs, but it does not start the actor's next run there.
-        // Keep physical order, including an input before an exempt linked turn. Constraints are
-        // evaluated after busy detection. An excluded own turn must still block the input.
-        for edge in ordered {
-            if ownBusy && edge.move.turn == nil { continue }
-            let allowed: Bool
-            if !Machine.hasActionConstraint {
-                allowed = true
-            } else if let seen = row.moves[edge.slot].actionPermitted {
-                allowed = seen
-            } else {
-                // A supplemental source has no admission observation in the primary scope.
-                allowed = try state.satisfiesActionConstraint(to: edge.to)
-            }
-            guard allowed, try rows.holds(edge.to) else {
-                if edge.move.turn != nil { leavesScope = true }
-                continue
-            }
-            try accept(edge.move, edge.to)
-        }
-    }
-}
-
-private struct SettlingGraph<Machine: LiveMachine> {
+struct SettlingGraph<Machine: LiveMachine> {
     let graph: StateGraph
     let columns: CheckedColumns<Machine, RunMove<Machine.Action>>
     let discovery: Discovery

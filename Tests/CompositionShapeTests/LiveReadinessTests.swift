@@ -103,22 +103,35 @@ struct LiveReadinessTests {
         }
         #expect(child == [[0], [1]])
 
-        let recording = RunObservations<Machine>()
-        let observer = ServiceReplyEvidence(recording: recording)
-        var recorded: [MachineStepKey<Machine>] = []
-        _ = try observer.visit(start) { step in
-            recorded.append(MachineStepKey(step))
-            return true
-        }
-        #expect(steps.map(MachineStepKey.init) == recorded)
-        #expect(recording.captured(from: start)?.moves.map(\.inside) == [1, 1, 2, 2])
         #expect(try start.successors().map(\.action) == [first.action, first.action])
         #expect(try start.successors(for: first.action).count == 2)
-        let run = try CheckerRun.validate(initialMachines: [start], maximumStates: 2,
-            checking: .init(properties: [], checkDeadlock: false), stopOnViolation: false,
-            stopOnReachability: false, fairness: [], retaining: true, observe: { _ in })
-        #expect(run.summary.states == 1)
-        #expect(run.summary.edges == 4)
+        let keys = steps.map(MachineStepKey<Machine>.init)
+        #expect(keys.compactMap { keys.firstIndex(of: $0) } == [0, 0, 2, 2])
+        for collect in [false, true] {
+            var checks = ModelChecks<Machine.Property>(properties: [], checkDeadlock: false)
+            checks.collectRuns = collect
+            let run = try CheckerRun.validate(initialMachines: [start], maximumStates: 2,
+                checking: checks.retainingGraph, stopOnViolation: false,
+                stopOnReachability: false, fairness: [], retaining: true, observe: { _ in })
+            #expect(run.summary.states == 1)
+            #expect(run.summary.edges == 4)
+            let graph = try #require(run.graph)
+            #expect(graph.topology.offsets == [0, 4])
+            #expect(graph.topology.targets == [1, 1, 1, 1])
+            let typed = try graph.project(machine: start, starts: [start], checking: checks,
+                behavior: .initialAndNext, fairness: [], summary: run.summary)
+            let transitions = try #require(typed.transitions[start.snapshot])
+            #expect(transitions.map(\.action) == keys.map(\.action))
+            #expect(transitions.map(\.target) == keys.map(\.snapshot))
+            if collect {
+                let evidence = try #require(run.summary.runEvidence as? RunEvidence<Machine>)
+                #expect(!evidence.stutters && !evidence.incomplete)
+                // A quiet self-loop is a real validation slot but no live actor turn.
+                #expect(evidence.turns.isEmpty)
+            } else {
+                #expect(run.summary.runEvidence == nil)
+            }
+        }
         for (index, tape) in tapes.enumerated() {
             let n = index + 1
             var replay = try ConcreteReplay(start)
