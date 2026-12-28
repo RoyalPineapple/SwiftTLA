@@ -90,7 +90,7 @@ extension SwiftEmitter {
     /// The input, its matching result, and the one dispatch on the authored value.
     /// The machine's action enum can also name process turns, so only its actual
     /// inputs cross the bridge. An action's identity survives even for equal result types.
-    func valueStepMembers() throws -> [DeclSyntax] {
+    func valueStepMembers(holder: WiredSystemSyntax.System? = nil) throws -> [DeclSyntax] {
         let inputs = model.inputActions
         guard !inputs.isEmpty else { return try nativeDeclarations(Self.noInputStep) }
         let modeled = Set(model.api.actions.map(\.swiftIdentifier))
