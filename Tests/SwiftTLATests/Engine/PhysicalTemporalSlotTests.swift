@@ -49,4 +49,31 @@ struct PhysicalTemporalSlotTests {
                                                        renderScope: { String($0) })
         #expect(idle.trace == SwiftTLA.Trace(path: [1], loop: [1], edges: [0]))
     }
+
+    /// ReplySlots.tla. A(false) at 1 and 5, A(true) at 2, B(false) at 3
+    /// and unrelated work at 4. Every legal A response fulfills A alone.
+    @Test("An independent reply must appear in the fair cycle, including duplicate silent choices")
+    func independentReplies() throws {
+        let graph = SwiftTLA.StateGraph(count: 2, offsets: [0, 5, 5], targets: [1, 2, 1, 1, 1], initial: [1])
+        let actions = [1, 1, 2, 3, 1]
+        for omitted in [Set<Int>(), [0], [4], [0, 4], [2], [0, 1, 4]] {
+            let judge = TemporalGraphAdapter<Int, Int, Int>(
+                graph: graph, actions: actions, redirects: omitted, fairness: [(1, false), (2, false)],
+                takes: { slot, _, scope in actions[slot] == scope }, actionOrder: { $0 < $1 },
+                enabledness: { _, state in state == 0 })
+            let answer = try judge.evaluate(.eventually { value, _ in value == 1 },
+                                            initialStates: [0], renderScope: { String($0) })
+            if omitted.contains(1) {
+                #expect(answer.report.status == .vacuous)
+                #expect(answer.report.reason == .noFairBehavior)
+            } else if omitted.contains(2) || omitted.isSuperset(of: [0, 4]) {
+                #expect(answer.report.status == .satisfied)
+            } else {
+                #expect(answer.report.status == .violated)
+                #expect(answer.trace.path == [1])
+                #expect(answer.trace.loop == [1, 1])
+                #expect(answer.trace.edges.sorted() == [3, omitted.contains(0) ? 5 : 1].sorted())
+            }
+        }
+    }
 }
