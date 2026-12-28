@@ -282,7 +282,8 @@ struct CheckedGraphSpecification: GraphSpecification {
             return calls.map { arguments in
                 let invocation = FormalActionCall(name: key.text, arguments: arguments)
                 return RenderedAction(sourceName: procedures[index] ?? name, emittedBaseName: key.text,
-                    arguments: arguments, renderedName: invocation.description)
+                    arguments: arguments, renderedName: invocation.description,
+                    replyWitness: exported.identifiers.replyWitnesses[key]?.text)
             }
         }
     }

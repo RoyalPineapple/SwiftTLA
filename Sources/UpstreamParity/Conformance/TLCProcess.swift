@@ -476,9 +476,11 @@ package struct TLCProcessCapture: Sendable {
   package var unavailableCheckBundle: TLAModuleBundle?
 
   package init(reading request: TLCProcessRequest, outcome: TLCExecutionOutcome, retainedIn directory: URL) throws {
+    let generated: Bool
+    if case .compiled = request.bundle.provenance { generated = true } else { generated = false }
     let reader = TLCGraphReader(finiteGraphCase: request.finiteGraphCase,
       decodesFormalStrings: request.bundle.usesFormalStringEncoding,
-      decodesConfiguredInt64: request.bundle.usesConfiguredInt64)
+      decodesConfiguredInt64: request.bundle.usesConfiguredInt64, generated: generated)
     let stream = try reader.parse(contentsOf: directory.appendingPathComponent("graph-events.jsonl"))
     guard stream.runID == request.runID else {
       throw TLCGraphEventError.invalidRecord(line: 1, reason: "run ID")
