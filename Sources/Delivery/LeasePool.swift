@@ -85,21 +85,21 @@ public struct LeasePool {
         return !matches ? Disposition.invalid : (retired.contains(ticket) ? Disposition.retire : Disposition.resume)
     }
 
-    /// The pool's environment presents only issued receipts. The enclosing
-    /// holder can also supply malformed data, checked at consume below.
     public var outstanding: [Call] {
         tickets.filter { ticket in pending.keys.contains(ticket) }.map { ticket in
             Call(address: Address(endpoint: endpoint, ticket: ticket), caller: pending[ticket]!)
         }
     }
 
-    @Action public mutating func consume(@In(\Self.outstanding) _ call: Call) -> Disposition {
-        let result = route(call)
-        assert(result != Disposition.invalid)
-        if result != Disposition.invalid {
-            pending.removeValue(forKey: call.address.ticket)
-            retired.remove(call.address.ticket)
-        }
+    public var endpoints: [Int] { [endpoint] }
+
+    @Action public mutating func consume(
+        @In(\Self.endpoints) endpoint: Int, @In(\Self.tickets) ticket: Int, @In(\Self.callers) caller: Caller
+    ) throws(Refusal) -> Disposition {
+        let result = route(Call(address: Address(endpoint: endpoint, ticket: ticket), caller: caller))
+        try #when(result != Disposition.invalid, "unissued reply")
+        pending.removeValue(forKey: ticket)
+        retired.remove(ticket)
         return result
     }
 
@@ -125,5 +125,11 @@ public extension LeasePool.Address {
 public extension LeasePool.Call {
     init(_ address: LeasePool.Address, caller: LeasePool.Caller) {
         self.init(address: address, caller: caller)
+    }
+}
+
+public extension LeasePool {
+    mutating func consume(_ call: Call) throws(Refusal) -> Disposition {
+        try consume(endpoint: call.address.endpoint, ticket: call.address.ticket, caller: call.caller)
     }
 }

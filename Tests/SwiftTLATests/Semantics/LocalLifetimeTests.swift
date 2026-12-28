@@ -21,7 +21,7 @@ struct LocalLifetimeTests {
         #expect(throws: Refusal(reason: "ticket unavailable")) { try west.reserve(0, for: second) }
         #expect(throws: Refusal(reason: "already waiting")) { try west.reserve(1, for: first) }
         let other = try west.reserve(1, for: second)
-        #expect(west.consume(other) == .resume)
+        #expect(try west.consume(other) == .resume)
         #expect(west.route(other) == .invalid)
         #expect(west.route(westCall) == .resume)
         #expect(east.route(eastCall) == .resume)
@@ -45,15 +45,15 @@ struct LocalLifetimeTests {
         for ticket in pool.tickets {
             #expect(throws: Refusal(reason: "ticket unavailable")) { try pool.reserve(ticket, for: next) }
         }
-        #expect(pool.consume(second) == .retire)
+        #expect(try pool.consume(second) == .retire)
         #expect(pool.available(2))
         #expect(!pool.available(1) && !pool.available(3))
         let replacement = try pool.reserve(2, for: next)
         #expect(pool.route(second) == .invalid)
-        #expect(pool.consume(first) == .retire)
+        #expect(try pool.consume(first) == .retire)
         #expect(pool.route(replacement) == .resume)
-        #expect(pool.consume(third) == .resume)
-        #expect(pool.consume(replacement) == .resume)
+        #expect(try pool.consume(third) == .resume)
+        #expect(try pool.consume(replacement) == .resume)
         #expect(pool.pending.isEmpty && pool.retired.isEmpty)
     }
 
@@ -86,7 +86,7 @@ struct LocalLifetimeTests {
             }
             let receipt = try #require(pool.outstanding.first { $0.address.ticket == ticket })
             #expect(receipt == expected)
-            let disposition = pool.consume(receipt)
+            let disposition = try pool.consume(receipt)
             if expected == first {
                 #expect(disposition == .retire)
                 #expect(pool.route(replacement) == .resume)
@@ -131,11 +131,11 @@ struct LocalLifetimeTests {
         #expect(throws: Refusal(reason: "no completed call")) { try frames.resume(a) }
 
         frames.receive(y, value: .failure(17))
-        #expect(service.consume(y) == .resume)
+        #expect(try service.consume(y) == .resume)
         #expect(frames.waiting.map(\.downstream) == [x])
         #expect(!parent.available(2))
         frames.receive(x, value: .approved(false))
-        #expect(service.consume(x) == .resume)
+        #expect(try service.consume(x) == .resume)
         #expect(service.outstanding.isEmpty)
         #expect(frames.ready.map(\.request) == [b, a])
 
@@ -147,14 +147,14 @@ struct LocalLifetimeTests {
         let denial = try outbox.current()
         #expect(denial.request == b && denial.value == .failure(17))
         outbox.removeFirst()
-        #expect(parent.consume(denial.request) == .resume)
+        #expect(try parent.consume(denial.request) == .resume)
         #expect(parent.available(2) && !parent.available(1))
         #expect(throws: Refusal(reason: "no completed call")) { try frames.resume(b) }
         outbox.append(try frames.resume(a))
         let answer = try outbox.current()
         #expect(answer.request == a && answer.value == .approved(false))
         outbox.removeFirst()
-        #expect(parent.consume(answer.request) == .resume)
+        #expect(try parent.consume(answer.request) == .resume)
         #expect(frames.ready.isEmpty && frames.waiting.isEmpty)
         #expect(parent.outstanding.isEmpty)
     }
@@ -183,7 +183,7 @@ struct LocalLifetimeTests {
             #expect(!server.reusable)
             let saved = try replies.current()
             replies.removeFirst()
-            #expect(server.consume(saved) == .resume)
+            #expect(try server.consume(saved) == .resume)
             #expect(server.reusable == (expected == b))
         }
         #expect(server.pending.isEmpty)
