@@ -335,9 +335,9 @@ package struct OrderedSelection {
         }
         private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "position")!, SwiftTLA._nativeFormalProjectionToken(validating: "selected")!, SwiftTLA._nativeFormalProjectionToken(validating: "finished")!]
         public func formalProjection(of snapshot: Snapshot) throws -> SwiftTLA.TLAStateProjection {
-            try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: SwiftTLA._nativeFormalInt(snapshot.state.position)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: SwiftTLA._nativeFormalInt(snapshot.state.selected)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: SwiftTLA.TLAValue.bool(snapshot.state.finished))])
+            var sink = SwiftTLA._NativeProjectionCollector()
+            _ = try _visitFormalProjection(of: snapshot, into: &sink)
+            return try sink.projection()
         }
         public func _visitFormalProjection<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
             of snapshot: Snapshot, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -672,7 +672,7 @@ package struct OrderedSelection {
             return result
         }
         public func fairnessConditions() throws -> [MachineFairnessCondition<Snapshot, Action>] {
-            let _fairness: [(name: SwiftTLA.TLAValue.StringLiteralType, isStrong: SwiftTLA.TLAValue.BooleanLiteralType, matches: @Sendable (Action) -> SwiftTLA.TLAValue.BooleanLiteralType, changes: (@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType)?)] = [(name: "Next", isStrong: false, matches: { _ in
+            let _fairness: [MachineFairnessCondition<Snapshot, Action>] = [(name: "Next", isStrong: false, matches: { _ in
                         true
                     }, changes: nil)]
 
@@ -805,14 +805,14 @@ package struct OrderedSelection {
             []
         }
         @_documentation(visibility: internal)
-        public static func _heldMachine(_ _model: OrderedSelection) -> Self {
-            Self(execution: Snapshot(state: State(position: _model.position, selected: _model.selected, finished: _model.finished)), configuration: Configuration(matches: _model.`matches`))
-        }
-        @_documentation(visibility: internal)
         public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout OrderedSelection,
                                includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false)
             throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             false
+        }
+        @_documentation(visibility: internal)
+        public static func _heldMachine(_ _model: OrderedSelection) -> Self {
+            Self(execution: Snapshot(state: State(position: _model.position, selected: _model.selected, finished: _model.finished)), configuration: Configuration(matches: _model.`matches`))
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout OrderedSelection, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1105,7 +1105,7 @@ package struct OrderedSelection {
         #else
         let _build = "release"
         #endif
-        return ("0f5b5c8fb2a1ded63eadbc2b2d84abb375ae5eb8800ffed555aef6c78ee0b44d", _build, [])
+        return ("cf16e14da798cb8e44d1dfaa6d35e1b080cfb55798f3fbd8b679342ea0c988d9", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

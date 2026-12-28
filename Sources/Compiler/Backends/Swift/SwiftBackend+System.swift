@@ -367,7 +367,7 @@ extension SwiftBackend {
             """
         return """
             public static var _ownerInputs: [String: String] { [\(inputs.isEmpty ? ":" : inputs.joined(separator: ", "))] }
-            public static var _ownerHasProcess: Bool { \(system.own?.hasProcess == true) }
+            public static var _ownerTurnCount: Int { \(compiled.insideTurnActions.count) }
             public static var _ownerChecksDeadlock: Bool { \(compiled.program.behavior.checkDeadlock) }
             \(call)
             \(location)
@@ -1032,7 +1032,7 @@ extension SwiftBackend {
             \(returnSites.joined(separator: "\n"))
             public static var _requirements: [String] { [\(list(requirements))] }
             \(ownerFairnessSource(system, compiled: compiled))
-            \(whole ? wholeTurns(on: system.holdsOnlyOwned ? "Model" : ownMachineName, turns: turns, hasTurnBindings: hasTurnBindings) : "")
+            \(whole && !direct ? wholeTurns(on: ownMachineName, turns: turns, hasTurnBindings: hasTurnBindings) : "")
             public static var _bindings: [SwiftTLA.SystemLinkReference] { [\(list(bindings))] }
             public static var _links: [SwiftTLA.SystemLink] {
                 [\(list(linkedDeclarations(system, wires: wires, layout: layout)))]

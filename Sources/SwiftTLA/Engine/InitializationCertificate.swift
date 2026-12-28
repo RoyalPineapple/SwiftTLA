@@ -634,26 +634,9 @@ package struct InitializationCertificate {
         }
         private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "initializedBy")!, SwiftTLA._nativeFormalProjectionToken(validating: "admitted")!, SwiftTLA._nativeFormalProjectionToken(validating: "cursor")!, SwiftTLA._nativeFormalProjectionToken(validating: "reason")!, SwiftTLA._nativeFormalProjectionToken(validating: "offendingEntry")!, SwiftTLA._nativeFormalProjectionToken(validating: "offender")!, SwiftTLA._nativeFormalProjectionToken(validating: "pc")!]
         public func formalProjection(of snapshot: Snapshot) throws -> SwiftTLA.TLAStateProjection {
-            try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try Self._nativeFormalValue0(snapshot.state.initializedBy)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: SwiftTLA._nativeFormalInt(snapshot.state.admitted)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: SwiftTLA._nativeFormalInt(snapshot.state.cursor)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: SwiftTLA._nativeFormalInt(snapshot.state.reason)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: SwiftTLA._nativeFormalInt(snapshot.state.offendingEntry)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: SwiftTLA._nativeFormalInt(snapshot.state.offender)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: try { () throws -> SwiftTLA.TLAValue in
-                            switch snapshot._value_pc_6 {
-                            case .location0:
-                                return SwiftTLA._nativeFormalString("nextToAdmit")
-                            case .location1:
-                                return SwiftTLA._nativeFormalString("admit")
-                            case .location2:
-                                return SwiftTLA._nativeFormalString("cover")
-                            case .location3:
-                                return SwiftTLA._nativeFormalString("certify")
-                            case .location4:
-                                return SwiftTLA._nativeFormalString("Done")
-                            }
-                        }())])
+            var sink = SwiftTLA._NativeProjectionCollector()
+            _ = try _visitFormalProjection(of: snapshot, into: &sink)
+            return try sink.projection()
         }
         public func _visitFormalProjection<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
             of snapshot: Snapshot, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1324,7 +1307,7 @@ package struct InitializationCertificate {
             return result
         }
         public func fairnessConditions() throws -> [MachineFairnessCondition<Snapshot, Action>] {
-            let _fairness: [(name: SwiftTLA.TLAValue.StringLiteralType, isStrong: SwiftTLA.TLAValue.BooleanLiteralType, matches: @Sendable (Action) -> SwiftTLA.TLAValue.BooleanLiteralType, changes: (@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType)?)] = [(name: "nextToAdmit or admit or cover or certify", isStrong: false, matches: { action in
+            let _fairness: [MachineFairnessCondition<Snapshot, Action>] = [(name: "nextToAdmit or admit or cover or certify", isStrong: false, matches: { action in
                         if case .nextToAdmit = action {
                             return true
                         };
@@ -1625,10 +1608,6 @@ package struct InitializationCertificate {
             .init(1 ... 4)
         }
         @_documentation(visibility: internal)
-        public static func _heldMachine(_ _model: InitializationCertificate) -> Self {
-            Self(execution: Snapshot(state: State(initializedBy: _model.initializedBy, admitted: _model.admitted, cursor: _model.cursor, reason: _model.reason, offendingEntry: _model.offendingEntry, offender: _model.offender), _value_pc_6: Self._authoredLocation(_model._swiftTLAPosition)), configuration: Configuration(count: _model.`count`, declared: _model.`declared`, entries: _model.`entries`, offsets: _model.`offsets`, reads: _model.`reads`, complete: _model.`complete`, independent: _model.`independent`))
-        }
-        @_documentation(visibility: internal)
         public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout InitializationCertificate,
                                includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false)
             throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1637,6 +1616,10 @@ package struct InitializationCertificate {
             } catch is SwiftTLA.Refusal {
             return false
             }
+        }
+        @_documentation(visibility: internal)
+        public static func _heldMachine(_ _model: InitializationCertificate) -> Self {
+            Self(execution: Snapshot(state: State(initializedBy: _model.initializedBy, admitted: _model.admitted, cursor: _model.cursor, reason: _model.reason, offendingEntry: _model.offendingEntry, offender: _model.offender), _value_pc_6: Self._authoredLocation(_model._swiftTLAPosition)), configuration: Configuration(count: _model.`count`, declared: _model.`declared`, entries: _model.`entries`, offsets: _model.`offsets`, reads: _model.`reads`, complete: _model.`complete`, independent: _model.`independent`))
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout InitializationCertificate, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -2001,7 +1984,7 @@ package struct InitializationCertificate {
         #else
         let _build = "release"
         #endif
-        return ("0e3847cecae6f86e1a68792f9a089b700d05de82de21acf1c7f358e60bcc90e8", _build, [])
+        return ("21cf4e1f462fa2200558254f1f89a2406a5e7c2bfb4a515c4561f85ae1235ae6", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

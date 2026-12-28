@@ -272,7 +272,7 @@ extension SystemMachine {
     }
 
     public static var checksDeadlock: Bool { Spec._ownerChecksDeadlock && Spec.members.allSatisfy(\.checksDeadlock) }
-    public static var hasProcess: Bool { Spec._ownerHasProcess || Spec.members.contains(where: \.hasProcess) }
+    public static var hasProcess: Bool { Spec._ownerTurnCount > 0 || Spec.members.contains(where: \.hasProcess) }
     @_documentation(visibility: internal)
     public var _hasUnfinishedProcess: Bool {
         get throws {
@@ -435,8 +435,9 @@ extension SystemMachine {
             guard let model = root.value as? Spec.Model else { throw SystemMachineError.memberMismatch }
             conditions += try withIDPools { try Spec._ownerFairness(model) }
         }
+        let states = snapshot.members
         for (index, member) in members.enumerated() {
-            conditions += try withIDPools { try member.fairness(snapshot.members[index], index) }
+            conditions += try withIDPools { try member.fairness(states[index], index) }
         }
         return conditions
     }
@@ -586,7 +587,7 @@ extension SystemMachine {
         var fields = (snapshot.owned?.value as? Spec.Model).map(Spec._ownerFields)?.map { (name: "self." + $0.name, value: $0.value) } ?? []
         let states = snapshot.members
         fields += try members.indices.flatMap { try members[$0].fields(states[$0]) }
-        for (position, wire) in Self.wires(for: snapshot.members).enumerated() {
+        for (position, wire) in Self.wires(for: states).enumerated() {
             let name = wire.path(in: members) + (wire.carried == nil ? ".outputs" : ".inputs")
             let waiting = try snapshot.queues[position].map { try wire.message($0, in: members).text }
             fields.append((name: name + " waiting", value: "[" + waiting.joined(separator: ", ") + "]"))
@@ -607,7 +608,7 @@ extension SystemMachine {
         }
         let states = snapshot.members
         parts += try members.indices.flatMap { try members[$0].describe(states[$0], prefix) }
-        for (position, wire) in wires(for: snapshot.members).enumerated() where !snapshot.queues[position].isEmpty {
+        for (position, wire) in wires(for: states).enumerated() where !snapshot.queues[position].isEmpty {
             let messages = try snapshot.queues[position].map { try wire.message($0, in: members).text }
             parts.append(prefix + wire.path(in: members) + " waits: " + messages.joined(separator: ", "))
         }

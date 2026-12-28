@@ -849,15 +849,9 @@ package struct AdmissionPolicy {
         }
         private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "viewFirst")!, SwiftTLA._nativeFormalProjectionToken(validating: "checkInitial")!, SwiftTLA._nativeFormalProjectionToken(validating: "beforeIdentity")!, SwiftTLA._nativeFormalProjectionToken(validating: "afterIdentity")!, SwiftTLA._nativeFormalProjectionToken(validating: "claims")!, SwiftTLA._nativeFormalProjectionToken(validating: "finding")!, SwiftTLA._nativeFormalProjectionToken(validating: "sampled")!, SwiftTLA._nativeFormalProjectionToken(validating: "fingerprint")!, SwiftTLA._nativeFormalProjectionToken(validating: "finished")!]
         public func formalProjection(of snapshot: Snapshot) throws -> SwiftTLA.TLAStateProjection {
-            try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: SwiftTLA.TLAValue.bool(snapshot.state.viewFirst)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: SwiftTLA.TLAValue.bool(snapshot.state.checkInitial)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try Self._nativeFormalValue0(snapshot.state.beforeIdentity)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try Self._nativeFormalValue1(snapshot.state.afterIdentity)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: try Self._nativeFormalValue3(snapshot.state.claims)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: try Self._nativeFormalValue4(snapshot.state.finding)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: try Self._nativeFormalValue5(snapshot.state.sampled)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 7, value: SwiftTLA.TLAValue.bool(snapshot.state.fingerprint)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 8, value: SwiftTLA.TLAValue.bool(snapshot.state.finished))])
+            var sink = SwiftTLA._NativeProjectionCollector()
+            _ = try _visitFormalProjection(of: snapshot, into: &sink)
+            return try sink.projection()
         }
         public func _visitFormalProjection<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
             of snapshot: Snapshot, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1270,7 +1264,7 @@ package struct AdmissionPolicy {
             return result
         }
         public func fairnessConditions() throws -> [MachineFairnessCondition<Snapshot, Action>] {
-            let _fairness: [(name: SwiftTLA.TLAValue.StringLiteralType, isStrong: SwiftTLA.TLAValue.BooleanLiteralType, matches: @Sendable (Action) -> SwiftTLA.TLAValue.BooleanLiteralType, changes: (@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType)?)] = [(name: "Next", isStrong: false, matches: { _ in
+            let _fairness: [MachineFairnessCondition<Snapshot, Action>] = [(name: "Next", isStrong: false, matches: { _ in
                         true
                     }, changes: nil)]
 
@@ -1420,14 +1414,14 @@ package struct AdmissionPolicy {
             []
         }
         @_documentation(visibility: internal)
-        public static func _heldMachine(_ _model: AdmissionPolicy) -> Self {
-            Self(execution: Snapshot(state: State(viewFirst: _model.viewFirst, checkInitial: _model.checkInitial, beforeIdentity: _model.beforeIdentity, afterIdentity: _model.afterIdentity, claims: _model.claims, finding: _model.finding, sampled: _model.sampled, fingerprint: _model.fingerprint, finished: _model.finished)), configuration: Configuration(usesView: _model.`usesView`, actionPermitted: _model.`actionPermitted`, stateAdmitted: _model.`stateAdmitted`, knownIdentity: _model.`knownIdentity`, redirected: _model.`redirected`, failed: _model.`failed`, reached: _model.`reached`, stopOnViolation: _model.`stopOnViolation`, stopOnReachability: _model.`stopOnReachability`, generated: _model.`generated`, word64: _model.`word64`, requestedExact: _model.`requestedExact`))
-        }
-        @_documentation(visibility: internal)
         public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout AdmissionPolicy,
                                includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false)
             throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             false
+        }
+        @_documentation(visibility: internal)
+        public static func _heldMachine(_ _model: AdmissionPolicy) -> Self {
+            Self(execution: Snapshot(state: State(viewFirst: _model.viewFirst, checkInitial: _model.checkInitial, beforeIdentity: _model.beforeIdentity, afterIdentity: _model.afterIdentity, claims: _model.claims, finding: _model.finding, sampled: _model.sampled, fingerprint: _model.fingerprint, finished: _model.finished)), configuration: Configuration(usesView: _model.`usesView`, actionPermitted: _model.`actionPermitted`, stateAdmitted: _model.`stateAdmitted`, knownIdentity: _model.`knownIdentity`, redirected: _model.`redirected`, failed: _model.`failed`, reached: _model.`reached`, stopOnViolation: _model.`stopOnViolation`, stopOnReachability: _model.`stopOnReachability`, generated: _model.`generated`, word64: _model.`word64`, requestedExact: _model.`requestedExact`))
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout AdmissionPolicy, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1955,7 +1949,7 @@ package struct AdmissionPolicy {
         #else
         let _build = "release"
         #endif
-        return ("4901f77932e0f8b79be1158f2a809240811c699b9f3d5e9bf6f541c149d9c113", _build, [])
+        return ("29912c37e4039d034134210809a385cd5278d7bd9638267bb7ba3eea585a85c5", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

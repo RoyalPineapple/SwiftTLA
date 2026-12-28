@@ -299,7 +299,7 @@ public protocol SystemSpecification: Sendable {
     static func output(_ request: TransitionEffectObservation) throws -> Output
     /// Operations and fields on the enclosing value have no member slot.
     static var _ownerInputs: [String: String] { get }
-    static var _ownerHasProcess: Bool { get }
+    static var _ownerTurnCount: Int { get }
     static var _ownerChecksDeadlock: Bool { get }
     static func _ownAction(_ action: Action) -> OwnAction?
     static func _ownerCall(_ action: OwnAction) throws -> FormalActionCall
@@ -365,7 +365,7 @@ public protocol SystemSpecification: Sendable {
 
 extension SystemSpecification {
     public static var _ownerInputs: [String: String] { [:] }
-    public static var _ownerHasProcess: Bool { false }
+    public static var _ownerTurnCount: Int { 0 }
     public static var _ownerChecksDeadlock: Bool { true }
     public static func _ownAction(_ action: Action) -> OwnAction? { nil }
     public static func _ownerCall(_ action: OwnAction) throws -> FormalActionCall { throw SystemMachineError.memberMismatch }
