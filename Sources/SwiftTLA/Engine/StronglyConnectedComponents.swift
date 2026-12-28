@@ -762,6 +762,10 @@ package struct StronglyConnectedComponents {
         public func describeFieldsForReport(_ snapshot: Snapshot) -> [(name: SwiftTLA.TLAValue.StringLiteralType, value: SwiftTLA.TLAValue.StringLiteralType)] {
             snapshot.state._nativeReportFieldList
         }
+        @_documentation(visibility: internal)
+        public func _recordedConfiguration() throws -> SwiftTLA.TLAStateProjection? {
+            return try configuration.formalParameters()
+        }
         public func hasSameConfiguration(as other: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
             configuration == other.configuration
         }
@@ -1230,6 +1234,19 @@ package struct StronglyConnectedComponents {
             }
             return found
         }
+        @_documentation(visibility: internal)
+        public func _recordedAction(_ call: SwiftTLA.FormalActionCall) throws -> Action? {
+            switch call.name {
+            case "nextRoot" where call.arguments.count == 0:
+                return .nextRoot
+            case "walk" where call.arguments.count == 0:
+                return .walk
+            case "Terminating" where call.arguments.count == 0:
+                return .Terminating
+            default:
+                return nil
+            }
+        }
         public func formalCall(for action: Action) throws -> FormalActionCall {
                 try Self._formalCall(for: action)
         }
@@ -1373,6 +1390,10 @@ package struct StronglyConnectedComponents {
             let _loaded = _loadedModel()
             do {
                 func _visitAction(_ action: Action) throws {
+                    context?._checkingAction?(action)
+                    defer {
+                        context?._checkingAction?(nil)
+                    }
                     context?._prepareArrivalEvaluationAction()
                     var callbackFailed = false
                     func _alternativeFailed(_ reason: NativeMachineEvaluationError) throws {
@@ -2431,7 +2452,7 @@ package struct StronglyConnectedComponents {
         #else
         let _build = "release"
         #endif
-        return ("9ff44e980f78430cf2c97fb0e068bd1762c23fd655746b032373c0dbe1d2961c", _build, [])
+        return ("d41cc9794bc4b2c3708a015edeed4e96cb4f2b230f55cbd8797c24faee2608b0", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

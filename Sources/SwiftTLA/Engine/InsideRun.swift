@@ -494,6 +494,10 @@ package struct InsideRun {
         public func describeFieldsForReport(_ snapshot: Snapshot) -> [(name: SwiftTLA.TLAValue.StringLiteralType, value: SwiftTLA.TLAValue.StringLiteralType)] {
             snapshot.state._nativeReportFieldList
         }
+        @_documentation(visibility: internal)
+        public func _recordedConfiguration() throws -> SwiftTLA.TLAStateProjection? {
+            return try configuration.formalParameters()
+        }
         public func hasSameConfiguration(as other: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
             configuration == other.configuration
         }
@@ -861,6 +865,17 @@ package struct InsideRun {
             }
             return found
         }
+        @_documentation(visibility: internal)
+        public func _recordedAction(_ call: SwiftTLA.FormalActionCall) throws -> Action? {
+            switch call.name {
+            case "advance" where call.arguments.count == 0:
+                return .advance
+            case "Terminating" where call.arguments.count == 0:
+                return .Terminating
+            default:
+                return nil
+            }
+        }
         public func formalCall(for action: Action) throws -> FormalActionCall {
                 try Self._formalCall(for: action)
         }
@@ -992,6 +1007,10 @@ package struct InsideRun {
             let _loaded = _loadedModel()
             do {
                 func _visitAction(_ action: Action) throws {
+                    context?._checkingAction?(action)
+                    defer {
+                        context?._checkingAction?(nil)
+                    }
                     context?._prepareArrivalEvaluationAction()
                     var callbackFailed = false
                     func _alternativeFailed(_ reason: NativeMachineEvaluationError) throws {
@@ -1793,7 +1812,7 @@ package struct InsideRun {
         #else
         let _build = "release"
         #endif
-        return ("73e032bedba15b1b440592ae1f70207a346ec16fe49875d6d50188076af31129", _build, [])
+        return ("fd94d95e69c4f1c8f1e363599e534855adb1ddb56e63c9c6bf404499c8b6968c", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

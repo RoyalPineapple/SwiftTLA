@@ -123,6 +123,11 @@ package struct ComposedCheck<Side: ComposedSide> {
 
     package init(_ side: Side, budget: Int) throws {
         self.side = side
+        var rows: PhysicalRows? = .init()
+        try run(budget: budget, rows: &rows)
+    }
+
+    private mutating func run(budget: Int, rows: inout PhysicalRows?) throws {
         let temporalOrder = side.temporalClaims
         var row: [(move: Side.Move?, to: Side.State)] = []
         var next = 0
@@ -144,7 +149,14 @@ package struct ComposedCheck<Side: ComposedSide> {
         func send(_ action: Checker.StepInput) throws {
             guard nextRequest == nil else { throw ComposedRefusal(action: "overlapping composed replies") }
             let previous = engine.found
-            nextRequest = try engine.question(after: action)
+            nextRequest = try engine.question(after: action) { from, to, slot, first in
+                let occurrence = try columns.receipt(slot, from: from, to: to, in: exploredGraph)
+                guard !occurrence.redirected, !first || exploredGraph.initial.contains(from) else { return false }
+                let actual = try side.moves(from: stored[from - 1])
+                let index = occurrence.visit - 1
+                return actual.indices.contains(index) && actual[index].move == occurrence.move
+                    && side.same(actual[index].to, occurrence.actual)
+            }
             try consume(after: previous)
         }
         func consume(after previous: Int) throws {
@@ -172,11 +184,15 @@ package struct ComposedCheck<Side: ComposedSide> {
             try send(.scopes(finite: .init(members: temporalOrder.map(safety.contains)), moves: false))
         }
         var keeper = 0
-        func retainMove(redirected: Bool) throws {
+        func retainMove(to target: Int, redirected: Bool) throws {
             guard expanding > 0 else { return }
             guard let currentMove, let current else { throw ComposedRefusal(action: "missing move") }
             keeper += 1
-            try columns.append(currentMove, actual: current, redirected: redirected, visit: next, keptInRow: keeper)
+            guard rows != nil, stored.indices.contains(target - 1), redirected || side.same(current, stored[target - 1]) else {
+                throw ExplorationError.configurationMismatch
+            }
+            let slot = try columns.append(currentMove, actual: current, redirected: redirected, visit: next, keptInRow: keeper)
+            try rows!.append(from: expanding, to: target, slot: slot)
             if redirected { engine.excludedSlots.insert(columns.moves.count - 1) }
             edges = moves.count
         }
@@ -191,6 +207,8 @@ package struct ComposedCheck<Side: ComposedSide> {
                     let source = stored[expanding - 1]
                     try send(.expanded(stoppedWithMoves: try self.side.stopped(source, hasMove: true),
                                        stoppedWithout: try self.side.stopped(source, hasMove: false)))
+                    guard rows != nil else { throw ExplorationError.configurationMismatch }
+                    try rows!.close(expanding)
                 }
             } else {
                 currentKey = nil
@@ -198,32 +216,32 @@ package struct ComposedCheck<Side: ComposedSide> {
                 next += 1
                 let source = expanding > 0 ? stored[expanding - 1] : nil
                 guard let current else { throw ComposedRefusal(action: "missing arrival") }
-                let permitted = try source.map { try self.side.permitted(from: $0, to: current) } ?? true
+                let permitted = try source.map { try side.permitted(from: $0, to: current) } ?? true
                 let previous = engine.found
                 let resolved = try engine.review(permitted: permitted, constraint: {
-                    try self.side.constraintHolds(at: current)
+                    try side.constraintHolds(at: current)
                 }, identity: {
-                    let key = try self.side.key(of: current, atLevel: level)
+                    let key = try side.key(of: current, atLevel: level)
                     currentKey = key
                     let seen = keys[key]
-                    redirected = seen.map { !self.side.same(stored[$0 - 1], current) } ?? false
+                    redirected = seen.map { !side.same(stored[$0 - 1], current) } ?? false
                     return (seen.map { $0 - 1 }, redirected)
                 }, safetyProbe: { visit in
                     guard !safety.isEmpty else { return [] }
-                    let failed = try self.side.brokenSafety(from: source, to: current)
+                    let failed = try side.brokenSafety(from: source, to: current)
                     guard failed.isSubset(of: safety) else { throw ComposedRefusal(action: "unscoped boundary claim") }
                     for claim in failed where probes[claim] == nil {
                         probes[claim] = (visit, expanding, currentMove, current)
                     }
                     return temporalOrder.map(failed.contains)
                 }, goals: {
-                    let met = try self.side.met(at: current)
+                    let met = try side.met(at: current)
                     for goal in met where goalWitnesses[goal] == nil {
                         goalWitnesses[goal] = (path(to: expanding), current, currentMove)
                     }
                     return goalOrder.map(met.contains)
                 }, invariants: {
-                    lastViolation = try self.side.broken(at: current, atLevel: level)
+                    lastViolation = try side.broken(at: current, atLevel: level)
                     lastArrival = current
                     lastMove = currentMove
                     return invariantOrder.map(lastViolation.contains)
@@ -267,12 +285,14 @@ package struct ComposedCheck<Side: ComposedSide> {
                 throw ComposedRefusal(action: "an event-only question in a retained search")
             case .checkConstraint, .lookUpIdentity, .probeTemporal, .temporal, .reachability, .invariants:
                 throw ComposedRefusal(action: "unanswered arrival question")
+            case .topology:
+                guard let writer = rows.take() else { throw ExplorationError.configurationMismatch }
+                exploredGraph = try writer.finish(count: stored.count, complete: engine.closedAllRows)
+                try columns.verify(exploredGraph)
+                try send(.sealed(graph: exploredGraph, projected: columns.redirects.keys.sorted().map { $0 + 1 }))
             case .temporalClaim(let number):
                 if judge == nil {
-                    let graph = engine.exploredGraph
-                    try columns.verify(graph)
-                    exploredGraph = graph
-                    judge = try self.side.judgment(over: graph, states: stored, moves: moves, redirects: engine.excludedSlots)
+                    judge = try self.side.judgment(over: exploredGraph, states: stored, moves: moves, redirects: engine.excludedSlots)
                 }
                 guard let judge, temporalOrder.indices.contains(number.number - 1) else {
                     throw ComposedRefusal(action: "temporal question without its graph or claim")
@@ -296,10 +316,13 @@ package struct ComposedCheck<Side: ComposedSide> {
                 incomingSlots.append(expanding == 0 ? 0 : columns.moves.count + 1)
                 keys[currentKey] = id.number
                 levels.append(level)
-                try retainMove(redirected: false)
+                guard rows != nil else { throw ExplorationError.configurationMismatch }
+                if expanding == 0 { try rows!.root(id.number) }
+                try retainMove(to: id.number, redirected: false)
                 try nextArrival()
-            case .retained:
-                try retainMove(redirected: redirected)
+            case .retained(let id):
+                guard let currentKey, keys[currentKey] == id.number else { throw ExplorationError.configurationMismatch }
+                try retainMove(to: id.number, redirected: redirected)
                 try nextArrival()
             case .skipped: try nextArrival()
             case .found, .findings, .finding, .stopped, .temporalVerdict, .fairness, .confirm:
@@ -321,8 +344,10 @@ package struct ComposedCheck<Side: ComposedSide> {
             case .checkerBug: verdict = "checker bug"
             }
         }
-        exploredGraph = engine.currentGraph
-        try columns.verify(exploredGraph)
+        if let writer = rows.take() {
+            exploredGraph = try writer.finish(count: stored.count, complete: false)
+            try columns.verify(exploredGraph)
+        }
     }
 
     /// The states from a start to `state`, by number, along the way each was first reached. Empty for 0.

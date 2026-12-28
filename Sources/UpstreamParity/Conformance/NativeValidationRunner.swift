@@ -185,7 +185,7 @@ package enum NativeValidationRunner {
         if rejectedStarts {
             graph = nil
         } else if let rows, let machine = preparation.initialOutcomes.states.first {
-            graph = try rows.project(machine: machine, checking: preparation.checking,
+            graph = try rows.project(machine: machine, starts: preparation.initialOutcomes.states, checking: preparation.checking,
                 behavior: scenario.behavior, fairness: preparation.fairness,
                 fairnessFailure: preparation.fairnessFailure, summary: batch)
         } else {

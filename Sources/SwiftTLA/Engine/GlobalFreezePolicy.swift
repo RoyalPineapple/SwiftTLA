@@ -340,6 +340,10 @@ package struct GlobalFreezePolicy {
         public func describeFieldsForReport(_ snapshot: Snapshot) -> [(name: SwiftTLA.TLAValue.StringLiteralType, value: SwiftTLA.TLAValue.StringLiteralType)] {
             snapshot.state._nativeReportFieldList
         }
+        @_documentation(visibility: internal)
+        public func _recordedConfiguration() throws -> SwiftTLA.TLAStateProjection? {
+            return try configuration.formalParameters()
+        }
         public func hasSameConfiguration(as other: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
             configuration == other.configuration
         }
@@ -450,6 +454,22 @@ package struct GlobalFreezePolicy {
                 Self._completedInitialStates(_selectedInitial: initial as State?, configuration: configuration) as [Snapshot], missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
             return Self(execution: execution, configuration: configuration)
         }
+        @_documentation(visibility: internal)
+        public static func _recordedInitial(_ _saved: SwiftTLA.TLAStateProjection, configuration: Configuration) throws -> Self? {
+            guard _saved.entries.count == 3 else {
+                return nil
+            }
+            guard let _decoded0 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), as: SwiftTLA.TLAValue.BooleanLiteralType.self) else {
+                return nil
+            }
+            guard let _decoded1 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
+                return nil
+            }
+            guard let _decoded2 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), as: SwiftTLA.TLAValue.BooleanLiteralType.self) else {
+                return nil
+            }
+            return try Self.makeMachine(State(admitted: _decoded0, result: _decoded1, finished: _decoded2), configuration: configuration)
+        }
         private struct _StopSuccessorTraversal: Error {
             let cause: (any Error)?
             init(cause: (any Error)? = nil) {
@@ -507,6 +527,15 @@ package struct GlobalFreezePolicy {
             } catch is _StopSuccessorTraversal {
             }
             return found
+        }
+        @_documentation(visibility: internal)
+        public func _recordedAction(_ call: SwiftTLA.FormalActionCall) throws -> Action? {
+            switch call.name {
+            case "decide" where call.arguments.count == 0:
+                return .decide
+            default:
+                return nil
+            }
         }
         public func formalCall(for action: Action) throws -> FormalActionCall {
                 try Self._formalCall(for: action)
@@ -627,6 +656,10 @@ package struct GlobalFreezePolicy {
             let _loaded = _loadedModel()
             do {
                 func _visitAction(_ action: Action) throws {
+                    context?._checkingAction?(action)
+                    defer {
+                        context?._checkingAction?(nil)
+                    }
                     context?._prepareArrivalEvaluationAction()
                     var callbackFailed = false
                     func _alternativeFailed(_ reason: NativeMachineEvaluationError) throws {
@@ -1305,7 +1338,7 @@ package struct GlobalFreezePolicy {
         #else
         let _build = "release"
         #endif
-        return ("52c71ae13c0e74e789474eef1241e7544da6d3fa25cb76ae397a7b928a92ada5", _build, [])
+        return ("1e8e3d7ad9ffea8b8daa5bb5d6fdc2c948d968dbdab18a2904adacfb4b010456", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

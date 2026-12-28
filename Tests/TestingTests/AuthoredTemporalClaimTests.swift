@@ -69,9 +69,12 @@ struct AuthoredTemporalClaimTests {
         } matching: { issue in
             issue.comments.contains { $0.rawValue.hasPrefix("DividingTemporal crashed") }
         }
-        guard case .crashed = report?.outcome else {
+        guard case .crashed(let crash) = report?.outcome else {
             Issue.record("expected a crash, got \(String(describing: report?.outcome))")
             return
         }
+        #expect(crash.during == "temporal claim divides")
+        #expect(report?.claims == ["divides": .undetermined])
+        #expect(!crash.signal.isEmpty)
     }
 }

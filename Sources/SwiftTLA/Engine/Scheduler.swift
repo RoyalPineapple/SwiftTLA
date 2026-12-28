@@ -359,6 +359,10 @@ struct Scheduler {
         public func describeFieldsForReport(_ snapshot: Snapshot) -> [(name: SwiftTLA.TLAValue.StringLiteralType, value: SwiftTLA.TLAValue.StringLiteralType)] {
             snapshot.state._nativeReportFieldList
         }
+        @_documentation(visibility: internal)
+        public func _recordedConfiguration() throws -> SwiftTLA.TLAStateProjection? {
+            return try configuration.formalParameters()
+        }
         public func hasSameConfiguration(as other: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
             configuration == other.configuration
         }
@@ -506,6 +510,28 @@ struct Scheduler {
             let execution = try SwiftTLA._singleNativeOutcome(
                 Self._completedInitialStates(_selectedInitial: initial as State?, configuration: configuration) as [Snapshot], missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
             return Self(execution: execution, configuration: configuration)
+        }
+        @_documentation(visibility: internal)
+        public static func _recordedInitial(_ _saved: SwiftTLA.TLAStateProjection, configuration: Configuration) throws -> Self? {
+            guard _saved.entries.count == 5 else {
+                return nil
+            }
+            guard let _decoded0 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
+                return nil
+            }
+            guard let _decoded1 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), as: Set<SwiftTLA.TLAValue.IntegerLiteralType>.self) else {
+                return nil
+            }
+            guard let _decoded2 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), as: Set<SwiftTLA.TLAValue.IntegerLiteralType>.self) else {
+                return nil
+            }
+            guard let _decoded3 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), as: SwiftTLA.TLAValue.IntegerLiteralType.self) else {
+                return nil
+            }
+            guard let _decoded4 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), as: [SwiftTLA.TLAValue.IntegerLiteralType].self) else {
+                return nil
+            }
+            return try Self.makeMachine(State(order: _decoded0, present: _decoded1, ready: _decoded2, ran: _decoded3, overtaken: _decoded4), configuration: configuration)
         }
         private struct _StopSuccessorTraversal: Error {
             let cause: (any Error)?
@@ -676,6 +702,23 @@ struct Scheduler {
             } catch is _StopSuccessorTraversal {
             }
             return found
+        }
+        @_documentation(visibility: internal)
+        public func _recordedAction(_ call: SwiftTLA.FormalActionCall) throws -> Action? {
+            switch call.name {
+            case "join" where call.arguments.count == 1:
+                return .join(turn: try call._recordedArgument(0))
+            case "leave" where call.arguments.count == 1:
+                return .leave(turn: try call._recordedArgument(0))
+            case "offer" where call.arguments.count == 1:
+                return .offer(turn: try call._recordedArgument(0))
+            case "withdraw" where call.arguments.count == 1:
+                return .withdraw(turn: try call._recordedArgument(0))
+            case "pick" where call.arguments.count == 0:
+                return .pick
+            default:
+                return nil
+            }
         }
         public func formalCall(for action: Action) throws -> FormalActionCall {
                 try Self._formalCall(for: action)
@@ -891,6 +934,10 @@ struct Scheduler {
             let _loaded = _loadedModel()
             do {
                 func _visitAction(_ action: Action) throws {
+                    context?._checkingAction?(action)
+                    defer {
+                        context?._checkingAction?(nil)
+                    }
                     context?._prepareArrivalEvaluationAction()
                     var callbackFailed = false
                     func _alternativeFailed(_ reason: NativeMachineEvaluationError) throws {
@@ -1696,7 +1743,7 @@ struct Scheduler {
         #else
         let _build = "release"
         #endif
-        return ("d2f56cb3a0d68d97a63b453365828465eafb736bf68fa2fcc70e542c4e236dcf", _build, [])
+        return ("f6067a5ceae408ddf62a9b44c056f9796e74e378c04b6612f231622da5dfb59d", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

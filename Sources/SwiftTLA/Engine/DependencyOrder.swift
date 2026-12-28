@@ -618,6 +618,10 @@ package struct DependencyOrder {
         public func describeFieldsForReport(_ snapshot: Snapshot) -> [(name: SwiftTLA.TLAValue.StringLiteralType, value: SwiftTLA.TLAValue.StringLiteralType)] {
             snapshot.state._nativeReportFieldList
         }
+        @_documentation(visibility: internal)
+        public func _recordedConfiguration() throws -> SwiftTLA.TLAStateProjection? {
+            return try configuration.formalParameters()
+        }
         public func hasSameConfiguration(as other: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
             configuration == other.configuration
         }
@@ -1086,6 +1090,23 @@ package struct DependencyOrder {
             }
             return found
         }
+        @_documentation(visibility: internal)
+        public func _recordedAction(_ call: SwiftTLA.FormalActionCall) throws -> Action? {
+            switch call.name {
+            case "placeFirstReady" where call.arguments.count == 0:
+                return .placeFirstReady
+            case "startCycle" where call.arguments.count == 0:
+                return .startCycle
+            case "extendPath" where call.arguments.count == 0:
+                return .extendPath
+            case "copy" where call.arguments.count == 0:
+                return .copy
+            case "Terminating" where call.arguments.count == 0:
+                return .Terminating
+            default:
+                return nil
+            }
+        }
         public func formalCall(for action: Action) throws -> FormalActionCall {
                 try Self._formalCall(for: action)
         }
@@ -1253,6 +1274,10 @@ package struct DependencyOrder {
             let _loaded = _loadedModel()
             do {
                 func _visitAction(_ action: Action) throws {
+                    context?._checkingAction?(action)
+                    defer {
+                        context?._checkingAction?(nil)
+                    }
                     context?._prepareArrivalEvaluationAction()
                     var callbackFailed = false
                     func _alternativeFailed(_ reason: NativeMachineEvaluationError) throws {
@@ -2333,7 +2358,7 @@ package struct DependencyOrder {
         #else
         let _build = "release"
         #endif
-        return ("7986336b9cf7df322652a139099c62fdeaeaefd03a13994c46c0728bfaf7c990", _build, [])
+        return ("fb7795b613305d8abd8e380146506e79321b1738f17c9a8306c1cd762c496304", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

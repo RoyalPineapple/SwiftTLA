@@ -679,6 +679,10 @@ struct ExplorationControl {
         public func describeFieldsForReport(_ snapshot: Snapshot) -> [(name: SwiftTLA.TLAValue.StringLiteralType, value: SwiftTLA.TLAValue.StringLiteralType)] {
             snapshot.state._nativeReportFieldList
         }
+        @_documentation(visibility: internal)
+        public func _recordedConfiguration() throws -> SwiftTLA.TLAStateProjection? {
+            return try configuration.formalParameters()
+        }
         public func hasSameConfiguration(as other: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
             configuration == other.configuration
         }
@@ -894,6 +898,43 @@ struct ExplorationControl {
             let execution = try SwiftTLA._singleNativeOutcome(
                 Self._completedInitialStates(_selectedInitial: initial as State?, configuration: configuration) as [Snapshot], missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
             return Self(execution: execution, configuration: configuration)
+        }
+        @_documentation(visibility: internal)
+        public static func _recordedInitial(_ _saved: SwiftTLA.TLAStateProjection, configuration: Configuration) throws -> Self? {
+            guard _saved.entries.count == 10 else {
+                return nil
+            }
+            guard let _decoded0 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), as: Phase.self) else {
+                return nil
+            }
+            guard let _decoded1 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), as: ExplorationOutcome.self) else {
+                return nil
+            }
+            guard let _decoded2 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), as: SwiftTLA.TLAValue.IntegerLiteralType.self) else {
+                return nil
+            }
+            guard let _decoded3 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), as: SwiftTLA.TLAValue.IntegerLiteralType.self) else {
+                return nil
+            }
+            guard let _decoded4 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), as: SwiftTLA.TLAValue.IntegerLiteralType.self) else {
+                return nil
+            }
+            guard let _decoded5 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), as: SwiftTLA.TLAValue.IntegerLiteralType.self) else {
+                return nil
+            }
+            guard let _decoded6 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), as: SwiftTLA.TLAValue.IntegerLiteralType.self) else {
+                return nil
+            }
+            guard let _decoded7 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), as: SwiftTLA.TLAValue.BooleanLiteralType.self) else {
+                return nil
+            }
+            guard let _decoded8 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 8), as: SwiftTLA.TLAValue.BooleanLiteralType.self) else {
+                return nil
+            }
+            guard let _decoded9 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 9), as: SwiftTLA.TLAValue.BooleanLiteralType.self) else {
+                return nil
+            }
+            return try Self.makeMachine(State(phase: _decoded0, outcome: _decoded1, discovered: _decoded2, head: _decoded3, layerStart: _decoded4, layerEnd: _decoded5, level: _decoded6, visiting: _decoded7, failureRecorded: _decoded8, violationHeld: _decoded9), configuration: configuration)
         }
         private struct _StopSuccessorTraversal: Error {
             let cause: (any Error)?
@@ -1485,6 +1526,53 @@ struct ExplorationControl {
             }
             return found
         }
+        @_documentation(visibility: internal)
+        public func _recordedAction(_ call: SwiftTLA.FormalActionCall) throws -> Action? {
+            switch call.name {
+            case "admitInitial" where call.arguments.count == 0:
+                return .admitInitial
+            case "initialOverBudget" where call.arguments.count == 0:
+                return .initialOverBudget
+            case "initialViolation" where call.arguments.count == 0:
+                return .initialViolation
+            case "initialReachability" where call.arguments.count == 0:
+                return .initialReachability
+            case "initialEvaluationFailure" where call.arguments.count == 0:
+                return .initialEvaluationFailure
+            case "finishAdmission" where call.arguments.count == 0:
+                return .finishAdmission
+            case "noInitialStates" where call.arguments.count == 0:
+                return .noInitialStates
+            case "startLayer" where call.arguments.count == 0:
+                return .startLayer
+            case "takeSource" where call.arguments.count == 0:
+                return .takeSource
+            case "discoverSuccessor" where call.arguments.count == 0:
+                return .discoverSuccessor
+            case "successorOverBudget" where call.arguments.count == 0:
+                return .successorOverBudget
+            case "successorViolation" where call.arguments.count == 0:
+                return .successorViolation
+            case "arrivalViolation" where call.arguments.count == 1:
+                return .arrivalViolation(lookForShorterStop: try call._recordedArgument(0))
+            case "noStop" where call.arguments.count == 0:
+                return .noStop
+            case "successorReachability" where call.arguments.count == 0:
+                return .successorReachability
+            case "successorEvaluationFailure" where call.arguments.count == 0:
+                return .successorEvaluationFailure
+            case "recordEvaluationFailure" where call.arguments.count == 0:
+                return .recordEvaluationFailure
+            case "finishSource" where call.arguments.count == 0:
+                return .finishSource
+            case "exhaust" where call.arguments.count == 0:
+                return .exhaust
+            case "exhaustAfterFailure" where call.arguments.count == 0:
+                return .exhaustAfterFailure
+            default:
+                return nil
+            }
+        }
         public func formalCall(for action: Action) throws -> FormalActionCall {
                 try Self._formalCall(for: action)
         }
@@ -1843,6 +1931,10 @@ struct ExplorationControl {
             let _loaded = _loadedModel()
             do {
                 func _visitAction(_ action: Action) throws {
+                    context?._checkingAction?(action)
+                    defer {
+                        context?._checkingAction?(nil)
+                    }
                     context?._prepareArrivalEvaluationAction()
                     var callbackFailed = false
                     func _alternativeFailed(_ reason: NativeMachineEvaluationError) throws {
@@ -3103,7 +3195,7 @@ struct ExplorationControl {
         #else
         let _build = "release"
         #endif
-        return ("d30b7da05a95dec19cea572f9f2e3e32cc869851e991a3320747fb48773e7a24", _build, [])
+        return ("344922631a2e519e9c598189b49738dea992492c10652f3a631277f680bc91e0", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -451,7 +451,7 @@ struct MachineValidationTests {
         #expect(summary.edges == edges.count)
         #expect(summary.reachedProperties == [.Reached])
         #expect(summary.violatedInvariants == [.InitiallyZero])
-        let retained = try #require(graph).project(machine: first, checking: scenario.checking,
+        let retained = try #require(graph).project(machine: first, starts: initial, checking: scenario.checking,
             behavior: scenario.behavior, fairness: fairness, summary: summary)
         #expect(retained.temporalResults[.StaysZero]?.status == .violated)
     }

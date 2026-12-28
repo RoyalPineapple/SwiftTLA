@@ -681,6 +681,10 @@ struct PathSearch {
         public func describeFieldsForReport(_ snapshot: Snapshot) -> [(name: SwiftTLA.TLAValue.StringLiteralType, value: SwiftTLA.TLAValue.StringLiteralType)] {
             snapshot.state._nativeReportFieldList
         }
+        @_documentation(visibility: internal)
+        public func _recordedConfiguration() throws -> SwiftTLA.TLAStateProjection? {
+            return try .init(validating: [])
+        }
         public func hasSameConfiguration(as other: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
             true
         }
@@ -1390,6 +1394,33 @@ struct PathSearch {
             }
             return found
         }
+        @_documentation(visibility: internal)
+        public func _recordedAction(_ call: SwiftTLA.FormalActionCall) throws -> Action? {
+            switch call.name {
+            case "find" where call.arguments.count == 5:
+                return .find(graph: try call._recordedArgument(0), from: try call._recordedArgument(1), to: try call._recordedArgument(2), within: try call._recordedArgument(3), keeping: try call._recordedArgument(4))
+            case "reach" where call.arguments.count == 3:
+                return .reach(graph: try call._recordedArgument(0), from: try call._recordedArgument(1), within: try call._recordedArgument(2))
+            case "nearest" where call.arguments.count == 3:
+                return .nearest(graph: try call._recordedArgument(0), source: try call._recordedArgument(1), eligible: try call._recordedArgument(2))
+            case "reuse" where call.arguments.count == 6:
+                return .reuse(graph: try call._recordedArgument(0), source: try call._recordedArgument(1), queue: try call._recordedArgument(2), ends: try call._recordedArgument(3), parent: try call._recordedArgument(4), via: try call._recordedArgument(5))
+            case "prefix" where call.arguments.count == 1:
+                return .prefix(destination: try call._recordedArgument(0))
+            case "start" where call.arguments.count == 0:
+                return .start
+            case "take" where call.arguments.count == 0:
+                return .take
+            case "scan" where call.arguments.count == 0:
+                return .scan
+            case "write" where call.arguments.count == 0:
+                return .write
+            case "Terminating" where call.arguments.count == 0:
+                return .Terminating
+            default:
+                return nil
+            }
+        }
         public func formalCall(for action: Action) throws -> FormalActionCall {
                 try Self._formalCall(for: action)
         }
@@ -1671,6 +1702,10 @@ struct PathSearch {
             let _loaded = _loadedModel()
             do {
                 func _visitAction(_ action: Action) throws {
+                    context?._checkingAction?(action)
+                    defer {
+                        context?._checkingAction?(nil)
+                    }
                     context?._prepareArrivalEvaluationAction()
                     var callbackFailed = false
                     func _alternativeFailed(_ reason: NativeMachineEvaluationError) throws {
@@ -2967,7 +3002,7 @@ struct PathSearch {
         #else
         let _build = "release"
         #endif
-        return ("37672f54feacd690ac7caae0171a95b86feb44ce3cdaaee68f01f690296ad804", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("f21f8cb309c6c00185336aaaa8d9813590058ded7335296235b4d82ae3348e02", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

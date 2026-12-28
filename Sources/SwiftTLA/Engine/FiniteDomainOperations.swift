@@ -603,6 +603,10 @@ package struct FiniteDomainOperations {
         public func describeFieldsForReport(_ snapshot: Snapshot) -> [(name: SwiftTLA.TLAValue.StringLiteralType, value: SwiftTLA.TLAValue.StringLiteralType)] {
             snapshot.state._nativeReportFieldList
         }
+        @_documentation(visibility: internal)
+        public func _recordedConfiguration() throws -> SwiftTLA.TLAStateProjection? {
+            return try configuration.formalParameters()
+        }
         public func hasSameConfiguration(as other: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
             configuration == other.configuration
         }
@@ -733,6 +737,25 @@ package struct FiniteDomainOperations {
             let execution = try SwiftTLA._singleNativeOutcome(
                 Self._completedInitialStates(_selectedInitial: initial as State?, configuration: configuration) as [Snapshot], missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
             return Self(execution: execution, configuration: configuration)
+        }
+        @_documentation(visibility: internal)
+        public static func _recordedInitial(_ _saved: SwiftTLA.TLAStateProjection, configuration: Configuration) throws -> Self? {
+            guard _saved.entries.count == 4 else {
+                return nil
+            }
+            guard let _decoded0 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), as: Phase.self) else {
+                return nil
+            }
+            guard let _decoded1 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), as: SwiftTLA.TLAValue.IntegerLiteralType.self) else {
+                return nil
+            }
+            guard let _decoded2 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), as: Set<[SwiftTLA.TLAValue.IntegerLiteralType]>.self) else {
+                return nil
+            }
+            guard let _decoded3 = _saved._restoringField(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), as: Set<SwiftTLA.TLAValue.IntegerLiteralType>.self) else {
+                return nil
+            }
+            return try Self.makeMachine(State(phase: _decoded0, rank: _decoded1, points: _decoded2, picked: _decoded3), configuration: configuration)
         }
         private struct _StopSuccessorTraversal: Error {
             let cause: (any Error)?
@@ -932,6 +955,25 @@ package struct FiniteDomainOperations {
             }
             return found
         }
+        @_documentation(visibility: internal)
+        public func _recordedAction(_ call: SwiftTLA.FormalActionCall) throws -> Action? {
+            switch call.name {
+            case "begin" where call.arguments.count == 0:
+                return .begin
+            case "enumerate" where call.arguments.count == 0:
+                return .enumerate
+            case "finishEnumeration" where call.arguments.count == 0:
+                return .finishEnumeration
+            case "draw" where call.arguments.count == 1:
+                return .draw(choice: try call._recordedArgument(0))
+            case "finishSample" where call.arguments.count == 0:
+                return .finishSample
+            case "Terminating" where call.arguments.count == 0:
+                return .Terminating
+            default:
+                return nil
+            }
+        }
         public func formalCall(for action: Action) throws -> FormalActionCall {
                 try Self._formalCall(for: action)
         }
@@ -1122,6 +1164,10 @@ package struct FiniteDomainOperations {
             let _loaded = _loadedModel()
             do {
                 func _visitAction(_ action: Action) throws {
+                    context?._checkingAction?(action)
+                    defer {
+                        context?._checkingAction?(nil)
+                    }
                     context?._prepareArrivalEvaluationAction()
                     var callbackFailed = false
                     func _alternativeFailed(_ reason: NativeMachineEvaluationError) throws {
@@ -1969,7 +2015,7 @@ package struct FiniteDomainOperations {
         #else
         let _build = "release"
         #endif
-        return ("13e3b0f9dd0c0d6b7bf555f2f6139eae2fe2c299752741e20662960938bfaece", _build, [])
+        return ("d728e12672d330d2caa6b6165ad93c242cd4ce4fd1997068bbafd09376923ad7", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -7,6 +7,55 @@ import Testing
 /// shortest prefix independently, with a breadth-first search over the edge rows, and require the counterexample to
 /// have it, on every graph of three states and a fixed sample of graphs of four.
 struct LivenessRootSkipTests {
+    @Test("Missing layers cannot erase the single initial state's fair stutter")
+    func reusedInitialLayer() throws {
+        let graph = StateGraph(count: 1, offsets: [0, 0], targets: [], initial: [1])
+        let input = TemporalGraph(graph: graph, fairness: Fairness(strong: [], takes: [], enabled: []),
+                                  stateRanks: [1], actionRanks: [0])
+        let region = LassoRegion(first: [true], via: [], second: [true], visit: [], allowed: [], stutter: [true])
+        func request(_ ends: [Int]) -> LassoSearch.Machine.Action {
+            .reuse(input: input, groups: [[1]], region: region, queue: [1], ends: ends, parent: [0], via: [0])
+        }
+        var machine = try LassoSearch.Machine.makeMachine()
+        // reuse receives its arguments from the owning judge. The checker has no
+        // standalone @In domain for it. Supply the actual packet as its caller does.
+        #expect(try machine._liveInputOutcomes(request([])).isEmpty)
+        try #require(try machine._liveInputOutcomes(request([1])).count == 1)
+        var steps = 0
+        var replies: [LassoSearch.Output] = []
+        try MachineRun.run(&machine, input: request([1]), committed: &steps, guarded: false) { outputs, _ in
+            replies.append(contentsOf: outputs)
+        }
+        #expect(replies == [.answer(trace: Trace(path: [1], loop: [1], edges: [0]))])
+    }
+
+    @Test("A borrowed reach starts at this root and strictly partitions its queue")
+    func reusedLayerShape() throws {
+        let graph = StateGraph(count: 4, offsets: [0, 1, 2, 3, 3], targets: [2, 3, 4], initial: [1])
+        let input = TemporalGraph(graph: graph, fairness: Fairness(strong: [], takes: [], enabled: []),
+                                  stateRanks: [1, 2, 3, 4], actionRanks: [0, 1, 2, 3])
+        let all = [true, true, true, true]
+        let region = LassoRegion(first: all, via: [], second: all, visit: [], allowed: [true, true, true], stutter: all)
+        let machine = try LassoSearch.Machine.makeMachine()
+        func admitted(_ ends: [Int], queue: [Int] = [1, 2, 3, 4], parent: [Int] = [0, 1, 2, 3],
+                      via: [Int] = [0, 1, 2, 3]) throws -> Bool {
+            try machine._liveInputOutcomes(.reuse(input: input, groups: [[4]], region: region,
+                                                 queue: queue, ends: ends, parent: parent, via: via)).count == 1
+        }
+        let layers = [1, 2, 3, 4]
+        #expect(try admitted(layers))
+        #expect(try !admitted([2, 3, 4]))
+        #expect(try !admitted([1, 2, 3]))
+        #expect(try !admitted([1, 2, 5]))
+        #expect(try !admitted([1, 2, 2, 4]))
+        #expect(try !admitted([1, 3, 2, 4]))
+        #expect(try !admitted(layers, queue: [2, 1, 3, 4]))
+        #expect(try !admitted(layers, parent: []))
+        #expect(try !admitted(layers, via: []))
+        #expect(try !admitted(layers, parent: [1, 1, 2, 3]))
+        #expect(try !admitted(layers, via: [1, 1, 2, 3]))
+    }
+
     @Test("The first fair layer keeps every tie, its whole cycle and the first equal-ranked move", arguments: [false, true])
     func transientStart(shortLoop: Bool) throws {
         // The loop through 2 needs 4. Moves 1 and 2 share their rank and endpoint.

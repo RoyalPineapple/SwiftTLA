@@ -470,6 +470,10 @@ package struct NumericFold {
         public func describeFieldsForReport(_ snapshot: Snapshot) -> [(name: SwiftTLA.TLAValue.StringLiteralType, value: SwiftTLA.TLAValue.StringLiteralType)] {
             snapshot.state._nativeReportFieldList
         }
+        @_documentation(visibility: internal)
+        public func _recordedConfiguration() throws -> SwiftTLA.TLAStateProjection? {
+            return try configuration.formalParameters()
+        }
         public func hasSameConfiguration(as other: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
             configuration == other.configuration
         }
@@ -780,6 +784,19 @@ package struct NumericFold {
             }
             return found
         }
+        @_documentation(visibility: internal)
+        public func _recordedAction(_ call: SwiftTLA.FormalActionCall) throws -> Action? {
+            switch call.name {
+            case "cancel" where call.arguments.count == 0:
+                return .cancel
+            case "accumulate" where call.arguments.count == 0:
+                return .accumulate
+            case "Terminating" where call.arguments.count == 0:
+                return .Terminating
+            default:
+                return nil
+            }
+        }
         public func formalCall(for action: Action) throws -> FormalActionCall {
                 try Self._formalCall(for: action)
         }
@@ -923,6 +940,10 @@ package struct NumericFold {
             let _loaded = _loadedModel()
             do {
                 func _visitAction(_ action: Action) throws {
+                    context?._checkingAction?(action)
+                    defer {
+                        context?._checkingAction?(nil)
+                    }
                     context?._prepareArrivalEvaluationAction()
                     var callbackFailed = false
                     func _alternativeFailed(_ reason: NativeMachineEvaluationError) throws {
@@ -1814,7 +1835,7 @@ package struct NumericFold {
         #else
         let _build = "release"
         #endif
-        return ("4371bef3939b140b58e5b87f5f0d3db28afc40ca56fb7537883798836123c9bd", _build, [])
+        return ("2607b5c9928ed20448ff3c5c889152820bc8a11c02f6a431ab8c17fa39fd34f1", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

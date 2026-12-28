@@ -595,6 +595,10 @@ package struct InitializationCertificate {
         public func describeFieldsForReport(_ snapshot: Snapshot) -> [(name: SwiftTLA.TLAValue.StringLiteralType, value: SwiftTLA.TLAValue.StringLiteralType)] {
             snapshot.state._nativeReportFieldList
         }
+        @_documentation(visibility: internal)
+        public func _recordedConfiguration() throws -> SwiftTLA.TLAStateProjection? {
+            return try configuration.formalParameters()
+        }
         public func hasSameConfiguration(as other: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
             configuration == other.configuration
         }
@@ -1018,6 +1022,23 @@ package struct InitializationCertificate {
             }
             return found
         }
+        @_documentation(visibility: internal)
+        public func _recordedAction(_ call: SwiftTLA.FormalActionCall) throws -> Action? {
+            switch call.name {
+            case "nextToAdmit" where call.arguments.count == 0:
+                return .nextToAdmit
+            case "admit" where call.arguments.count == 0:
+                return .admit
+            case "cover" where call.arguments.count == 0:
+                return .cover
+            case "certify" where call.arguments.count == 0:
+                return .certify
+            case "Terminating" where call.arguments.count == 0:
+                return .Terminating
+            default:
+                return nil
+            }
+        }
         public func formalCall(for action: Action) throws -> FormalActionCall {
                 try Self._formalCall(for: action)
         }
@@ -1185,6 +1206,10 @@ package struct InitializationCertificate {
             let _loaded = _loadedModel()
             do {
                 func _visitAction(_ action: Action) throws {
+                    context?._checkingAction?(action)
+                    defer {
+                        context?._checkingAction?(nil)
+                    }
                     context?._prepareArrivalEvaluationAction()
                     var callbackFailed = false
                     func _alternativeFailed(_ reason: NativeMachineEvaluationError) throws {
@@ -2217,7 +2242,7 @@ package struct InitializationCertificate {
         #else
         let _build = "release"
         #endif
-        return ("bf9724531afab6bb6b44e7e9c9cbcacb7cdf228facc16a4c17766740ce8c3a1a", _build, [])
+        return ("a8f16e501a205a8bdcaa0be8ef96767a8d6a5bcefb5c68b7e02008c38cedc9b7", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

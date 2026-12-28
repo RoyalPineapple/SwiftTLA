@@ -1040,6 +1040,10 @@ struct FairCycleSearch {
         public func describeFieldsForReport(_ snapshot: Snapshot) -> [(name: SwiftTLA.TLAValue.StringLiteralType, value: SwiftTLA.TLAValue.StringLiteralType)] {
             snapshot.state._nativeReportFieldList
         }
+        @_documentation(visibility: internal)
+        public func _recordedConfiguration() throws -> SwiftTLA.TLAStateProjection? {
+            return try .init(validating: [])
+        }
         public func hasSameConfiguration(as other: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
             true
         }
@@ -1747,6 +1751,29 @@ struct FairCycleSearch {
             }
             return found
         }
+        @_documentation(visibility: internal)
+        public func _recordedAction(_ call: SwiftTLA.FormalActionCall) throws -> Action? {
+            switch call.name {
+            case "find" where call.arguments.count == 5:
+                return .find(graph: try call._recordedArgument(0), ranks: try call._recordedArgument(1), fairness: try call._recordedArgument(2), required: try call._recordedArgument(3), root: try call._recordedArgument(4))
+            case "start" where call.arguments.count == 0:
+                return .start
+            case "take" where call.arguments.count == 0:
+                return .take
+            case "scan" where call.arguments.count == 0:
+                return .scan
+            case "startCycle" where call.arguments.count == 0:
+                return .startCycle
+            case "extendCycle" where call.arguments.count == 0:
+                return .extendCycle
+            case "answer" where call.arguments.count == 0:
+                return .answer
+            case "Terminating" where call.arguments.count == 0:
+                return .Terminating
+            default:
+                return nil
+            }
+        }
         public func formalCall(for action: Action) throws -> FormalActionCall {
                 try Self._formalCall(for: action)
         }
@@ -1970,6 +1997,10 @@ struct FairCycleSearch {
             let _loaded = _loadedModel()
             do {
                 func _visitAction(_ action: Action) throws {
+                    context?._checkingAction?(action)
+                    defer {
+                        context?._checkingAction?(nil)
+                    }
                     context?._prepareArrivalEvaluationAction()
                     var callbackFailed = false
                     func _alternativeFailed(_ reason: NativeMachineEvaluationError) throws {
@@ -3515,7 +3546,7 @@ struct FairCycleSearch {
         #else
         let _build = "release"
         #endif
-        return ("1e4e80688f6e4a96d06b1f09983fbc50cf201a2b0e15e1ba5ebf4b837a837386", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("bf7c1ca325111a19a2ce11e9dfa399d7b74b7ee1a0079725038121d469f39af6", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

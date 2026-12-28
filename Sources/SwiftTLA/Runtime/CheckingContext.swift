@@ -91,6 +91,10 @@ package final class ArrivalCheckingRegisters<Registers: Sendable>: Sendable {
 
 /// Run-owned data that does not participate in model-state identity.
 public struct CheckingContext<Registers: Sendable>: Sendable {
+    /// Installed only by a checker child. The visitor is the last site with the concrete input before its body.
+    @_documentation(visibility: internal)
+    public internal(set) var _checkingAction: (@Sendable ((any Sendable)?) -> Void)?
+
     /// The generated action visitor supplies the actual result before visiting its successor.
     @_documentation(visibility: internal)
     public internal(set) var _linkedReplyRecorder: (@Sendable (TransitionEffectObservation?) -> Void)?

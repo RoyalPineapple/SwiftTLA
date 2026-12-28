@@ -27,9 +27,16 @@ public func _runCheckInChild<Machine: StateMachine>(
     maximumStates: Int, _ initialMachines: @escaping @Sendable () throws -> [Machine]
 ) -> Never {
     do {
-        let report = try checkReport(recovering: recovering, named: model, claims: selection, failing: failing,
-                                     fairness: fairness, maximumStates: maximumStates, initialMachines)
-        try writeUnbuffered(ReportOutput.text(report), to: 1)
+        let recorder = ChildSite<Machine>()
+        let report = try CheckBreadcrumbs.$current.withValue(recorder) {
+            try checkReport(recovering: recovering, named: model, claims: selection, failing: failing,
+                            fairness: fairness, maximumStates: maximumStates, initialMachines)
+        }
+        recorder?.site("encoding the check report")
+        let bytes = try ReportOutput.text(report)
+        recorder?.site("writing the check report")
+        writeUnbuffered(bytes, to: 1)
+        recorder?.site("closing the checker child")
         finishChild(.reported)
     } catch let error as ClaimSelectionError {
         finishChild(.failed, message: error.description)
@@ -60,7 +67,11 @@ package func checkReport<Machine: StateMachine>(
         return request
     }
     let whole = request(claims, stopping: true)
+    try CheckSetup(claims: claims.checked.map(ClaimSelection<Machine>.name).sorted(), claimsLeftOut: claims.leftOut,
+                   constraints: Machine.stateConstraintNames + Machine.actionConstraintNames, fairness: nil).write()
+    CheckBreadcrumbs.current?.site("building the initial states")
     let initial = try whole.initialMachines()
+    CheckBreadcrumbs.current?.site("preparing the search")
     var report: CheckReport
     if !recovering,
        var swapped = try SwappedCheck(initial: initial, claims: claims, maximumStates: maximumStates,
@@ -82,6 +93,7 @@ package func checkReport<Machine: StateMachine>(
         report = try serviceReplies(report, replying, starts: initial, rows: rows, temporal: temporal,
                                     observed: whole.serviceReplies?.answer, maximumStates: maximumStates)
     }
+    CheckBreadcrumbs.current?.site("returning the check report")
     return report
 }
 
@@ -161,6 +173,7 @@ private func linkedReport<Machine: StateMachine>(
     if !recovering && Machine.wireQueueCapacity != nil { writeUnbuffered(ReportOutput.discovered, to: 1) }
     var exhausted = false
     func run(_ plan: LinkedSearch, recording: LinkedCapture<Machine>? = nil, unavailable: String? = nil) throws -> CheckReport {
+        CheckBreadcrumbs.current?.site("starting the search")
         let search = try request.checkReport(initial: initial, maximumStates: maximumStates, plan: plan, capture: recording)
         if let observed = request.serviceReplies, case .exhausted = search.outcome,
            let coverage = search.context.traversal, coverage.identity == .fullSnapshot,
@@ -169,10 +182,12 @@ private func linkedReport<Machine: StateMachine>(
            coverage.exclusions.actionCandidates == 0, coverage.exclusions.frozenCandidates == 0, !plan.reduced {
             observed.complete()
         }
+        CheckBreadcrumbs.current?.site("building the check report")
         var report = try CheckReport(model: request.name, search: search, describedBy: first, claims: claims)
         if !plan.roles.isEmpty { report.linkedRoles = plan.roles }
         if case .exhausted = search.outcome, recording != nil { exhausted = true }
         report.reductionUnavailable = recording == nil ? unavailable : "search did not exhaust"
+        CheckBreadcrumbs.current?.site("returning from the search")
         return report
     }
     // The first child stopped in discovery, so this one searches the concrete model alone.
@@ -266,22 +281,6 @@ struct PropertySelectionError: Error, CustomStringConvertible {
         guard let name, !names.contains(name) else { return }
         throw Self(description: "`\(name)` is not a \(kind) of \(model). Its \(kind)s are: "
             + (names.isEmpty ? "none" : names.sorted().joined(separator: ", ")) + ".")
-    }
-}
-
-/// Repeats the search and names each piece of the author's code before it runs. `#check` calls it inside a second
-/// child, only after the first one crashed, so it is written to be plain rather than fast.
-@_documentation(visibility: internal)
-public func _runTracedCheckInChild<Machine: StateMachine>(
-    named model: String, claims selection: [String], failing: [String], fairness: String?,
-    maximumStates: Int, _ initialMachines: @escaping @Sendable () throws -> [Machine]
-) -> Never {
-    do {
-        let claims = try ClaimSelection<Machine>(model: model, selection: selection, failing: failing)
-        try tracedSearch(claims: claims, maximumStates: maximumStates, initialMachines)
-        finishChild(.reported)
-    } catch {
-        finishChild(.failed, message: "\(model) could not be traced: \(error)")
     }
 }
 
@@ -544,65 +543,6 @@ enum ActionText {
     }
 }
 
-/// A breadth-first search through the machine's public step API, one action at a time, that writes a `TraceEvent`
-/// before each call into the author's code. It runs only after the checker's own child crashed: the checker steps all
-/// actions of a state in one generated call, so it has no point between actions where a line could be written; this
-/// search makes that point without a hook in the product. It runs the same generated step bodies as the check and
-/// evaluates the same selected claims, but it decides nothing: its only job is to be the last thing written when the
-/// process dies.
-private func tracedSearch<Machine: StateMachine>(
-    claims: ClaimSelection<Machine>, maximumStates: Int, _ initialMachines: () throws -> [Machine]
-) throws {
-    var setup = CheckSetup(claims: claims.checked.map(ClaimSelection<Machine>.name).sorted(), claimsLeftOut: claims.leftOut,
-                           constraints: Machine.stateConstraintNames + Machine.actionConstraintNames, fairness: nil)
-    try TraceEvent.setup(setup.json()).write()
-    TraceEvent.initial.write()
-    let starts = try initialMachines()
-    guard let first = starts.first else { return }
-    setup.fairness = try first.fairnessConditions().map { SwiftTLA.CheckReport<Machine>.FairnessScope($0).reportDescription }
-    try TraceEvent.setup(setup.json()).write()
-    let invariants = Set(Machine.invariantProperties).intersection(claims.checked)
-    let goals = Set(Machine.reachabilityProperties).intersection(claims.checked)
-    var registers = try first.initialCheckingRegisters()
-    var ids: [Machine.Snapshot: Int] = [:]
-    var queue: [(machine: Machine, id: Int, level: Int)] = []
-    func admit(_ machine: Machine, parent: Int?, action: Machine.Action?, level: Int) throws {
-        guard ids[machine.snapshot] == nil, ids.count < maximumStates else { return }
-        let id = ids.count
-        ids[machine.snapshot] = id
-        let step = try SearchTraces<Machine>.step(action, machine.snapshot, describedBy: first)
-        try TraceEvent.state(id: id, parent: parent, step: TraceEvent.json(step)).write()
-        queue.append((machine, id, level))
-    }
-    for start in starts { try admit(start, parent: nil, action: nil, level: 1) }
-    var next = 0
-    while next < queue.count {
-        let (machine, id, level) = queue[next]
-        next += 1
-        TraceEvent.properties(id: id).write()
-        _ = try machine.violatedInvariants(checking: invariants, atLevel: level)
-        _ = try machine.matchedReachabilityProperties(checking: goals)
-        guard try machine.satisfiesStateConstraint() else { continue }
-        for action in try machine.actionCandidates() {
-            TraceEvent.step(id: id, action: _reportValue(action)).write()
-            var context = CheckingContext(registers: registers, observations: nil, level: level)
-            var successors: [Machine] = []
-            _ = try machine.visitSuccessors(for: action, checking: &context) { successor in
-                successors.append(successor)
-                return true
-            }
-            for successor in successors {
-                if Machine.hasActionConstraint {
-                    TraceEvent.actionConstraint(id: id, action: _reportValue(action)).write()
-                }
-                guard try machine.satisfiesActionConstraint(to: successor, checking: &context) else { continue }
-                try admit(successor, parent: id, action: action, level: level + 1)
-            }
-            registers = context.registers
-        }
-    }
-}
-
 /// Runs the author's `@Assumption` getters of an assumption-only model, writes the `CheckReport` on standard output and
 /// ends the process. Before each getter runs it writes which one, so a trap in it is reported as a crash in that
 /// assumption. `#check` calls it inside the child.
@@ -611,8 +551,8 @@ public func _runAssumptionsInChild(
     named model: String, assumptions names: [String], _ evaluate: @escaping @Sendable () throws -> AssumptionEvaluation
 ) -> Never {
     do {
-        try TraceEvent.setup(CheckSetup(claims: names, claimsLeftOut: [], constraints: [], fairness: nil).json()).write()
-        let evaluation = try AssumptionPrints.$willEvaluate.withValue({ TraceEvent.assumption($0).write() }) {
+        try CheckSetup(claims: names, claimsLeftOut: [], constraints: [], fairness: nil).write()
+        let evaluation = try AssumptionPrints.$willEvaluate.withValue({ writeToStandardError("SWIFTTLA-ASSUMPTION " + $0 + "\n") }) {
             try evaluate()
         }
         // The assumptions run in order until one is false; the ones after it did not run.
@@ -632,15 +572,18 @@ public func _runAssumptionsInChild(
     }
 }
 
-/// What the traced child knows of the check before it searches: the claims it checks and leaves out, the constraints,
-/// and the fairness once the starting states are built.
+/// Published once, before the child builds the initial states.
 struct CheckSetup: Codable, Equatable {
     var claims: [String]
     var claimsLeftOut: [String]
     var constraints: [String]
     var fairness: [String]?
 
-    func json() throws -> String { try TraceEvent.json(self) }
+    static let marker = "SWIFTTLA-SETUP "
+    func write() throws {
+        let json = try JSONEncoder().encode(self)
+        writeToStandardError(Self.marker + String(decoding: json, as: UTF8.self) + "\n")
+    }
 }
 
 /// Writes the message for the parent and ends the child. The bytes go straight to the file descriptor, unbuffered, so

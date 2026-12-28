@@ -66,7 +66,9 @@ struct TemporalTraceEdgeTests {
                       .safety(broken: .init(members: [false])), .identity(seen: 0, moved: false), .initialsDone] {
             _ = try engine.send(reply)
         }
-        let questions = try engine.send(.expanded(stoppedWithMoves: false, stoppedWithout: false))
+        let request = try engine.send(.expanded(stoppedWithMoves: false, stoppedWithout: false))
+        try #require(request == [.topology])
+        let questions = try engine.send(.sealed(graph: StateGraph(count: 1, offsets: [0, 0], targets: [], initial: [1]), projected: []))
         #expect(questions.last == .temporalClaim(number: ClaimID(number: 1)))
         let absent = Trace(path: [], loop: [], edges: [])
         #expect(throws: ComposedRefusal.self) { _ = try engine.send(.judged(status: .violated, trace: absent)) }

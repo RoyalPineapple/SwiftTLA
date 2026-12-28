@@ -441,17 +441,7 @@ public struct CheckerRun {
 
     var exploredGraph: StateGraph { held.model.checker.graph }
     var searchedAll: Bool { held.model.checker.searchedAll }
-
-    /// Early stops never copy Explore's rows into Checker.graph. Only the settled read pads the unfinished row.
-    var currentGraph: StateGraph {
-        let checker = held.model.checker
-        if !checker.graph.initial.isEmpty { return checker.graph }
-        let explore = checker.explore
-        let count = explore.exploration.discovered
-        return StateGraph(count: count,
-            offsets: explore.offsets + Array(repeating: explore.targets.count, count: count + 1 - explore.offsets.count),
-            targets: explore.targets, initial: explore.initial)
-    }
+    var closedAllRows: Bool { held.model.checker.explore.exploration.outcome == .exhausted }
 
     private(set) var findings: Findings?
     private(set) var found = 0
@@ -469,7 +459,11 @@ public struct CheckerRun {
 
     /// One settled exchange for streaming, typed rows and buffered sides. Reports are ordered, not
     /// questions. A replay may settle into another confirmation, a report and a question in one turn.
-    mutating func question(after answer: Checker.StepInput) throws -> Checker.Output? {
+    typealias Confirmation = (_ from: Int, _ to: Int, _ slot: Int, _ startsTrace: Bool) throws -> Bool
+
+    mutating func question(after answer: Checker.StepInput,
+                           confirming confirm: Confirmation = { _, _, _, _ in throw ExplorationError.configurationMismatch }) throws -> Checker.Output? {
+        var startsTrace = true
         var question: Checker.Output?
         var input: Checker.StepInput? = answer
         while let reply = input {
@@ -480,8 +474,12 @@ public struct CheckerRun {
                     guard number == found + 1 else { throw ComposedRefusal(action: "out-of-order finding") }
                     found = number
                 case .findings(let report): findings = report
-                case .finding(let number, let path): findingPaths[number] = path
-                case .stopped(let state, let path): stops[state.number] = path
+                case .finding(let number, let path):
+                    startsTrace = true
+                    findingPaths[number] = path
+                case .stopped(let state, let path):
+                    startsTrace = true
+                    stops[state.number] = path
                 case .fairness(let graph):
                     guard graph == exploredGraph else { throw ExplorationError.configurationMismatch }
                 case .temporalVerdict(let claim, let status, let trace):
@@ -493,7 +491,9 @@ public struct CheckerRun {
                     guard legal, !excludedSlots.contains(edge - 1) else {
                         throw ExplorationError.configurationMismatch
                     }
-                    input = .stepped(taken: true)
+                    let taken = try confirm(from.number, to.number, edge, startsTrace)
+                    input = .stepped(taken: taken)
+                    startsTrace = false
                 case .checkerBug:
                     throw ComposedRefusal(action: "checker rejected traversal evidence")
                 default:
@@ -546,8 +546,9 @@ public struct CheckerRun {
         return answer
     }
 
-    mutating func ask(_ answer: Checker.StepInput) throws -> Checker.Output {
-        guard let request = try question(after: answer) else {
+    mutating func ask(_ answer: Checker.StepInput,
+                      confirming confirm: Confirmation = { _, _, _, _ in throw ExplorationError.configurationMismatch }) throws -> Checker.Output {
+        guard let request = try question(after: answer, confirming: confirm) else {
             throw ComposedRefusal(action: "missing validation question")
         }
         return request
@@ -580,7 +581,7 @@ public struct CheckerRun {
                 guard mask.members.count == checker.temporalClaims else { return false }
             case .observedBoundary(let failed):
                 guard failed.members.count == checker.temporalClaims else { return false }
-            case .judged, .checkedPrefix:
+            case .judged, .checkedPrefix, .sealed:
                 // The Checker validates the graph-sized witness on every entry path.
                 break
             default:
@@ -618,6 +619,42 @@ public struct CheckerRun {
         mutating func _take(_ turn: _Turn, includeStutters: Bool) throws -> Bool {
             try checker._take(turn, includeStutters: includeStutters)
         }
+    }
+}
+
+/// The graph is written in the order of the Checker's accepted replies. The
+/// source is one based, just like the closed interval of physical edge IDs.
+struct PhysicalRows: ~Copyable {
+    private var initial: [Int] = []
+    private var offsets = [0]
+    private var targets: [Int] = []
+
+    mutating func root(_ id: Int) throws {
+        guard offsets.count == 1, targets.isEmpty, id == initial.count + 1 else {
+            throw ExplorationError.configurationMismatch
+        }
+        initial.append(id)
+    }
+
+    mutating func append(from source: Int, to destination: Int, slot: Int) throws {
+        guard source == offsets.count, slot == targets.count + 1, destination > 0 else {
+            throw ExplorationError.configurationMismatch
+        }
+        targets.append(destination)
+    }
+
+    mutating func close(_ source: Int) throws {
+        guard offsets.count == source else { throw ExplorationError.configurationMismatch }
+        offsets.append(targets.count)
+    }
+
+    consuming func finish(count: Int, complete: Bool) throws -> StateGraph {
+        guard offsets.count <= count + 1, !complete || offsets.count == count + 1 else {
+            throw ExplorationError.configurationMismatch
+        }
+        // A stopped exploration can have a partially retained row and pending sources.
+        offsets.append(contentsOf: repeatElement(targets.count, count: count + 1 - offsets.count))
+        return StateGraph(count: count, offsets: offsets, targets: targets, initial: initial)
     }
 }
 
@@ -926,26 +963,28 @@ extension CheckerRun {
         emit: (MachineValidationEvent<Machine>, Int?, Identity?) throws -> Void
     ) throws -> Validation<Machine> {
         var writer: CheckedEvidence<Machine>? = retaining ? .init() : nil
-        return try search(initial: (initialMachines, initialFailure), request: (checking, maximumStates),
+        let directory = CheckBreadcrumbs.current?.beginSearch(retaining: retaining)
+        var discovery: Discovery.Writer? = retaining ? .init(maximumStates: maximumStates, directory: directory) : nil
+        return try search(initial: (initialMachines, initialFailure), request: (checking, maximumStates, capture),
             stopping: (stopOnViolation, stopOnReachability), scope: (fairness, unresolved),
             identity: identity, projection: (usesView, generatedView, identityKind),
-            capture: capture, evidence: &writer, emit: emit)
+            evidence: &writer, discovery: &discovery, emit: emit)
     }
 
     /// Synchronous visitors borrow the retained run's writer. No observer receives it.
     private static func search<Machine: StateMachine, Identity: Hashable & Sendable>(
         initial: (machines: [Machine], failure: NativeMachineEvaluationError?),
-        request: (checks: ModelChecks<Machine.Property>, maximumStates: Int),
+        request: (checks: ModelChecks<Machine.Property>, maximumStates: Int, capture: LinkedCapture<Machine>?),
         stopping: (violation: Bool, reachability: Bool),
         scope: (fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>], failure: (any Error)?),
         identity: (Machine, Int) throws -> Identity,
         projection: (usesView: Bool, generatedView: Bool, kind: NativeSearchIdentity?),
-        capture: LinkedCapture<Machine>?,
         evidence: inout CheckedEvidence<Machine>?,
+        discovery: inout Discovery.Writer?,
         emit: (MachineValidationEvent<Machine>, Int?, Identity?) throws -> Void
     ) throws -> Validation<Machine> {
         let (initialMachines, initialFailure) = initial
-        let (checking, maximumStates) = request
+        let (checking, maximumStates, capture) = request
         let (stopOnViolation, stopOnReachability) = stopping
         let (fairness, unresolved) = scope
         let (usesView, generatedView, identityKind) = projection
@@ -1098,6 +1137,11 @@ extension CheckerRun {
         let shorterStops = stopOnViolation && checking.checkDeadlock && freeze == nil && Machine.self is any LinkedProvider.Type
         let goalOrder = Machine.reachabilityProperties.filter { reachability.contains($0) }
         let invariantOrder = Machine.invariantProperties.filter(checking.properties.contains)
+        let breadcrumbs = CheckBreadcrumbs.current
+        breadcrumbs?.site("binding temporal claims")
+        if let breadcrumbs {
+            breadcrumbs.fairness(fairness.map { CheckReport<Machine>.FairnessScope($0).reportDescription })
+        }
         let temporalProbeSelection = retainsGraph ? checking.properties : checking.boundaryTemporalProperties
         let temporalProbeConditions = try temporalProbeSelection.isEmpty
             ? [:] : first.temporalProperties(checking: temporalProbeSelection)
@@ -1128,6 +1172,7 @@ extension CheckerRun {
         typealias Request = Checker.Output
         var next: Request?
         var visit = 0
+        var actionVisits: [Machine.Action: Int] = [:]
         var retainedInRow = 0
         func errorWithScope(_ error: ExplorationError) throws -> any Error {
             if case .stateLimitExceeded(let limit) = error, let traversal = traversalCoverage() {
@@ -1140,10 +1185,12 @@ extension CheckerRun {
         func finishEvidence() throws -> CheckedGraph<Machine>? {
             guard let writer = evidence.take() else { return nil }
             let question: ClaimID? = if case .temporalClaim(let claim)? = next { claim } else { nil }
-            return try writer.finish(engine, redirects: identityEvidence?.redirectedEdges ?? [], question: question)
+            guard let records = discovery.take() else { throw ExplorationError.configurationMismatch }
+            return try writer.finish(engine, discovery: records.finish(), redirects: identityEvidence?.redirectedEdges ?? [], question: question)
         }
 
         func settle(_ completion: MachineValidationSummary<Machine.Property>.Completion) throws -> Validation<Machine> {
+            breadcrumbs?.site("finishing exploration")
             let graph = try finishEvidence()
             return (summary(completion), graph)
         }
@@ -1159,8 +1206,10 @@ extension CheckerRun {
             try machine._checkArrivalEvaluation(checking: &probe)
         }
 
-        func constraintHolds(_ machine: Machine, initial: Bool = false) throws -> Bool {
+        func constraintHolds(_ machine: Machine, initial: Bool, predecessor: Int?) throws -> Bool {
             let started = constraintTime.start()
+            breadcrumbs?.site("the state constraint")
+            if let predecessor { breadcrumbs?.source(predecessor) }
             let result = try machine.satisfiesStateConstraint()
             constraintTime.finish(started)
             rows?.checked(machine, holds: result)
@@ -1210,6 +1259,8 @@ extension CheckerRun {
                     try checkArrivalEvaluation(machine, atLevel: level)
                 }
             }
+            breadcrumbs?.site("the invariants of an arrival")
+            if let predecessor { breadcrumbs?.source(predecessor) }
             let failures = try machine.violatedInvariants(checking: checking.properties, atLevel: level)
             if AdmissionPolicy.needsFailingArrivalEvaluation(excluded: excluded, failed: !failures.isEmpty,
                                                               stopOnViolation: stopOnViolation) {
@@ -1236,6 +1287,7 @@ extension CheckerRun {
             for property in ordered {
                 guard let binding = bindings[property] else { throw ExplorationError.configurationMismatch }
                 if !retaining && reported.contains(property) { continue }
+                breadcrumbs?.temporal(property, at: predecessor)
                 let bits = try binding.observe(from: source?.snapshot, to: target.snapshot, in: occurrence)
                 guard bits.last == false else { continue }
                 let last = bits.count - 1
@@ -1254,6 +1306,8 @@ extension CheckerRun {
 
         func checkReachability(_ machine: Machine, atLevel level: Int, predecessor: Int?, action: Machine.Action?, identity: Identity? = nil) throws -> [Bool] {
             let started = reachabilityTime.start()
+            breadcrumbs?.site("the reachability claims of an arrival")
+            if let predecessor { breadcrumbs?.source(predecessor) }
             let matches = try machine.matchedReachabilityProperties(checking: checking.properties)
             reachabilityTime.finish(started)
             for property in matches {
@@ -1274,7 +1328,7 @@ extension CheckerRun {
         // The visitor suspends between outcomes while the Checker reviews one arrival. An answer other
         // than admit, retain or skip hands control back to the source loop immediately.
         func review(_ candidate: Machine, from parent: Machine? = nil, predecessor: Int? = nil,
-                    action: Machine.Action? = nil, level: Int, permitted: Bool = true) throws -> Bool {
+                    action: Machine.Action? = nil, level: Int, permitted: Bool = true, choice: RecordedChoice? = nil) throws -> Bool {
             let initial = predecessor == nil
             evidence?.beginArrival(visit, host: engine.checkedVisit + 1)
             var observedSafety = false
@@ -1292,14 +1346,20 @@ extension CheckerRun {
                 changed = Array(repeating: false, count: frozenFields)
                 goals = changed
             }
-            func retain(_ target: Int) throws {
+            func retain(_ target: Int, discovered: Bool = false) throws {
                 guard let predecessor, let action else { return }
                 if redirected {
                     identityEvidence?.redirectedEdges.insert(edgeCount)
                     if retaining { engine.excludedSlots.insert(edgeCount) }
                 }
                 retainedInRow += 1
-                try evidence?.retain(action, snapshot: snapshot, redirected: redirected, local: retainedInRow, target: target)
+                try evidence?.retain(action, snapshot: snapshot, redirected: redirected, local: retainedInRow,
+                                     source: predecessor, target: target, ordinal: actionVisits[action] ?? 1,
+                                     choice: choice ?? recordedChoice())
+                if discovered {
+                    try evidence?.discovered(target, recording: &discovery, from: predecessor,
+                                             on: parent ?? candidate, action: action, choice: choice)
+                }
                 edgeCount += 1
                 try emitEvent(.edge(source: predecessor, action: action, target: target))
             }
@@ -1319,7 +1379,7 @@ extension CheckerRun {
                     boundary = .excludedByActionConstraint
                 }
             }, constraint: {
-                let holds = try constraintHolds(candidate, initial: initial)
+                let holds = try constraintHolds(candidate, initial: initial, predecessor: predecessor)
                 if !holds { boundary = .excludedByStateConstraint }
                 return holds
             }, identity: {
@@ -1372,8 +1432,8 @@ extension CheckerRun {
             }
             switch question {
             case .skipped: return true
-            case .retained:
-                guard let target = lookup?.id else { throw ExplorationError.configurationMismatch }
+            case .retained(let assigned):
+                guard let target = lookup?.id, target + 1 == assigned.number else { throw ExplorationError.configurationMismatch }
                 try retain(target)
                 return true
             case .admitted(let assigned):
@@ -1389,16 +1449,19 @@ extension CheckerRun {
                 representativeIdentities?.append(value)
                 for scope in fairness.indices { fairnessEnabledness[scope].append(false) }
                 maximumLevel = max(maximumLevel, level)
-                if initial { initialCount += 1 }
+                if initial {
+                    try evidence?.discovered(id, recording: &discovery, from: nil, on: candidate, action: nil)
+                    initialCount += 1
+                }
                 try emitEvent(.state(id: id, snapshot: snapshot, initial: initial,
                                      predecessor: predecessor, action: action), level: level, identity: value)
-                try retain(id)
+                try retain(id, discovered: true)
                 return true
             case .probeStop, .finished(.violation):
                 decisiveArrivalExclusion = boundary
                 next = question
                 return false
-            case .verdict, .finished:
+            case .topology, .verdict, .finished:
                 next = question
                 return false
             default: throw ComposedRefusal(action: "unexpected arrival question")
@@ -1406,6 +1469,11 @@ extension CheckerRun {
         }
 
         func expand(_ source: Int, _ machine: Machine, probe: Bool) throws {
+            if let breadcrumbs {
+                context._checkingAction = { action in
+                    breadcrumbs.action(action, at: source)
+                }
+            }
             let successorStartedAt = DispatchTime.now().uptimeNanoseconds
             defer {
                 expansionNanoseconds += DispatchTime.now().uptimeNanoseconds - successorStartedAt
@@ -1445,6 +1513,7 @@ extension CheckerRun {
             }
             let successorLevel = context.currentLevel + 1
             visit = 0
+            actionVisits.removeAll(keepingCapacity: true)
             retainedInRow = 0
             capture?.begin(machine)
             if shorterStops { heldFailures = [] }
@@ -1454,8 +1523,9 @@ extension CheckerRun {
             var delivered = 0
             var stoppedVisitor = false
             var permissions: [Bool] = []
-            func inspect(_ action: Machine.Action, _ successor: Machine) throws -> Bool {
+            func inspect(_ action: Machine.Action, _ successor: Machine, choice: RecordedChoice? = nil) throws -> Bool {
                 visit += 1
+                if retaining { actionVisits[action, default: 0] += 1 }
                 capture?.record(action, successor)
                 let processingStartedAt = processingTime.start()
                 defer { processingTime.finish(processingStartedAt) }
@@ -1463,13 +1533,21 @@ extension CheckerRun {
                 var permitted = true
                 if Machine.hasActionConstraint {
                     let started = actionConstraintTime.start()
+                    if let breadcrumbs {
+                        breadcrumbs.site("the action constraint on a step of " + _reportValue(action))
+                        breadcrumbs.source(source)
+                    }
                     permitted = try machine.satisfiesActionConstraint(to: successor, checking: &context)
                     actionConstraintTime.finish(started)
                     if rows != nil { permissions.append(permitted) }
                 }
                 let position = edgeCount
+                // A step can yield several times. Once admission returns, generation belongs to this input again.
+                defer {
+                    breadcrumbs?.action(action, at: source)
+                }
                 let proceed = try review(successor, from: machine, predecessor: source, action: action,
-                                         level: successorLevel, permitted: permitted)
+                                         level: successorLevel, permitted: permitted, choice: choice)
                 if recordsBranches {
                     switch next {
                     case .probeStop, .finished(.violation): inspectedDestinations.append(.violation)
@@ -1529,18 +1607,20 @@ extension CheckerRun {
             // on a budget or finding. Keep the ordered outcomes, including failures and coalesced yields.
             let hasSuccessor: Bool
             if Machine.hasActionConstraint {
-                var row: [(Machine.Action, Result<Machine, NativeMachineEvaluationError>)] = []
+                // An action constraint defers admission until the visitor returns. Preserve
+                // the choice while its script still denotes this exact occurrence.
+                var row: [(Machine.Action, Result<Machine, NativeMachineEvaluationError>, RecordedChoice?)] = []
                 hasSuccessor = try visitOutcomes({ action, successor in
-                    row.append((action, .success(successor)))
+                    row.append((action, .success(successor), retaining ? recordedChoice() : nil))
                     return true
                 }, onEvaluationFailure: { action, reason in
-                    row.append((action, .failure(reason)))
+                    row.append((action, .failure(reason), nil))
                     return !stopsOnEvaluationFailure
                 })
-                for (action, outcome) in row {
+                for (action, outcome, choice) in row {
                     let proceed: Bool
                     switch outcome {
-                    case .success(let successor): proceed = try inspect(action, successor)
+                    case .success(let successor): proceed = try inspect(action, successor, choice: choice)
                     case .failure(let reason): proceed = try evaluationFailure(action, reason)
                     }
                     if !proceed { break }
@@ -1566,6 +1646,7 @@ extension CheckerRun {
             }
             let selected = stopped && checking.checkDeadlock
             next = try engine.ask(.expanded(stoppedWithMoves: selected, stoppedWithout: selected))
+            try evidence?.close(source + 1)
         }
 
         if !claims.isEmpty {
@@ -1586,6 +1667,7 @@ extension CheckerRun {
                     }
                     for machine in initialMachines {
                         visit += 1
+                        breadcrumbs?.site("checking the initial states")
                         guard sameConfiguration(machine) else { throw ExplorationError.configurationMismatch }
                         guard try machine.assumptionsHold() else { throw ExplorationError.assumptionViolated }
                         if try !review(machine, level: 1) { break }
@@ -1607,7 +1689,11 @@ extension CheckerRun {
                         waiting.removeFirst(index + 1)
                         released += index + 1
                     }
+                    breadcrumbs?.action(nil, at: id)
                     if case .probeStop = request { try expand(id, machine, probe: true) } else { try expand(id, machine, probe: false) }
+                case .topology:
+                    guard evidence != nil else { throw ExplorationError.configurationMismatch }
+                    next = try evidence!.publish(to: &engine, starts: initialMachines)
                 case .temporalClaim(let claim):
                     // No admitted root: the only question is about a concrete rejected start.
                     // Bind the receipt to the exact candidate and property before acknowledging it.

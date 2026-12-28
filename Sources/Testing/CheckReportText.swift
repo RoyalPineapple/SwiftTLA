@@ -68,7 +68,7 @@ enum CheckReportText {
         }
         if let reason = report.swapsUnavailable { sections.append(lines("Searched without swaps", [reason])) }
         if case .crashed(let crash) = report.outcome {
-            var crashLines = ["While running: " + (crash.during ?? "not known: the traced rerun did not crash")]
+            var crashLines = ["While running: " + (crash.during ?? "not known: no complete site from the check")]
             if let message = crash.message { crashLines.append("Swift said: " + message) }
             if let file = crash.file { crashLines.append("At: " + file + (crash.line.map { ":\($0)" } ?? "")) }
             crashLines.append("Signal: " + crash.signal)

@@ -19,11 +19,13 @@ struct ClaimReplayOrderTests {
         for _ in 1...2 {
             _ = try run.send(arrive)
             let retained = try run.send(.identity(seen: 1, moved: false))
-            try #require(retained == [.retained])
+            try #require(retained == [.retained(state: .init(number: 1))])
         }
         let first = ClaimID(number: 1)
         let second = ClaimID(number: 2)
-        let questions = try run.send(.expanded(stoppedWithMoves: false, stoppedWithout: false))
+        let request = try run.send(.expanded(stoppedWithMoves: false, stoppedWithout: false))
+        try #require(request == [.topology])
+        let questions = try run.send(.sealed(graph: StateGraph(count: 1, offsets: [0, 2], targets: [1, 1], initial: [1]), projected: []))
         try #require(questions == [
             .findings(findings: .init(sources: [], firstBreaks: [0], stop: 0, lead: 0, leadStop: 0)),
             .fairness(graph: .init(count: 1, offsets: [0, 2], targets: [1, 1], initial: [1])),

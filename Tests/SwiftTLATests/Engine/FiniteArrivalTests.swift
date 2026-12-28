@@ -4,6 +4,81 @@ import Testing
 struct FiniteArrivalTests {
     private let empty = FieldSet(members: [])
 
+    @Test("The first admitted representative closes a row once, including a partial row on budget exhaustion")
+    func interruptedRow() throws {
+        var run = CheckerRun(configuration: .init(budget: 2, goals: 1, invariants: 1,
+            usesView: false, frozenFields: 0, shorterStops: false, stopOnViolation: false,
+            stopOnReachability: false, retainGraph: true, temporalClaims: 1))
+        let arrival = Checker.StepInput.arrive(changed: empty, containsGoal: empty, permitted: true)
+        let claims = [Checker.StepInput.constraint(holds: true), .observedGoals(found: .init(members: [false])),
+                      .safety(broken: .init(members: [false]))]
+        _ = try run.send(.start)
+        for seen in [0, 1] {
+            _ = try run.send(arrival)
+            for claim in claims { _ = try run.send(claim) }
+            let answer = try run.send(.identity(seen: seen, moved: false))
+            if seen == 0 {
+                try #require(answer == [.admitted(state: .init(number: 1))])
+            } else {
+                try #require(answer == [.retained(state: .init(number: 1))])
+            }
+        }
+        let source = try run.send(.initialsDone)
+        try #require(source == [.expand(state: .init(number: 1))])
+
+        let partial = StateGraph(count: 2, offsets: [0, 1, 1], targets: [2], initial: [1])
+        for number in [2, 3] {
+            _ = try run.send(arrival)
+            _ = try run.send(.identity(seen: 0, moved: false))
+            var answer: [Checker.Output] = []
+            for claim in claims { answer = try run.send(claim) }
+            if number == 2 {
+                try #require(answer == [.admitted(state: .init(number: 2))])
+                #expect(throws: ComposedRefusal.self) { _ = try run.send(.sealed(graph: partial, projected: [])) }
+            } else {
+                try #require(answer == [.topology])
+            }
+        }
+
+        // The rejected state did not get a slot. The unvisited second row must be empty.
+        let badRow = StateGraph(count: 2, offsets: [0, 0, 1], targets: [2], initial: [1])
+        #expect(throws: ComposedRefusal.self) { _ = try run.send(.sealed(graph: badRow, projected: [])) }
+        #expect(throws: ComposedRefusal.self) { _ = try run.send(.sealed(graph: partial, projected: [1])) }
+        #expect(run.exploredGraph.count == 0 && !run.searchedAll)
+        let done = try run.send(.sealed(graph: partial, projected: []))
+        try #require(done == [
+            .findings(findings: .init(sources: [], firstBreaks: [0], stop: 0, lead: 0, leadStop: 0)),
+            .verdict(verdict: .undecided(reason: .stateLimit),
+                     goals: .init(reached: .init(members: [false]), searchedAll: false))
+        ])
+        #expect(run.exploredGraph == partial && !run.searchedAll)
+        #expect(throws: ComposedRefusal.self) { _ = try run.send(.sealed(graph: partial, projected: [])) }
+        #expect(throws: ComposedRefusal.self) {
+            _ = try run.send(.judged(status: .satisfied, trace: .init(path: [], loop: [], edges: [])))
+        }
+    }
+
+    @Test("A late evaluation fault ends the search before publication even after committed moves")
+    func failedRowCannotPublish() throws {
+        var run = CheckerRun(configuration: .init(budget: 2, goals: 1, invariants: 1,
+            usesView: false, frozenFields: 0, shorterStops: false, stopOnViolation: false,
+            stopOnReachability: false, retainGraph: true, temporalClaims: 1))
+        let arrival = Checker.StepInput.arrive(changed: empty, containsGoal: empty, permitted: true)
+        for reply in [Checker.StepInput.start, arrival, .constraint(holds: true),
+                      .observedGoals(found: .init(members: [false])), .safety(broken: .init(members: [false])),
+                      .identity(seen: 0, moved: false), .initialsDone, arrival] {
+            _ = try run.send(reply)
+        }
+        let committed = try run.send(.identity(seen: 1, moved: false))
+        try #require(committed == [.retained(state: .init(number: 1))])
+        _ = try run.send(.evaluationFailed(stopNow: false))
+        let result = try run.send(.expanded(stoppedWithMoves: false, stoppedWithout: true))
+        #expect(result == [.finished(outcome: .evaluationFailure)])
+        let prefix = StateGraph(count: 1, offsets: [0, 1], targets: [1], initial: [1])
+        #expect(throws: ComposedRefusal.self) { _ = try run.send(.sealed(graph: prefix, projected: [])) }
+        #expect(run.exploredGraph.count == 0 && !run.searchedAll)
+    }
+
     @Test("An explorer with no safety slots cannot request a move answer")
     func zeroSlots() throws {
         var search = Explore(budget: 2, goals: 0, invariants: 0, usesView: false,
@@ -22,9 +97,10 @@ struct FiniteArrivalTests {
         #expect(throws: Refusal.self) { try search.identity(seen: -1, moved: false) }
         #expect(search._said == before)
         #expect(search.arrival.phase == .identity)
-        #expect(search.targets.isEmpty)
+        #expect(search.occurrences == 0)
         try search.identity(seen: 1, moved: false)
-        #expect(search.targets == [1])
+        #expect(search.occurrences == 1)
+        #expect(search._said == before + [.retained(state: .init(number: 1))])
     }
 
     @Test("An exact repeat asks only for the reserved move bit and commits the occurrence once")
@@ -49,9 +125,13 @@ struct FiniteArrivalTests {
         #expect(question == [.invariants])
         #expect(throws: ComposedRefusal.self) { _ = try run.send(stateFailure) }
         let answer = try run.send(pass)
-        #expect(answer == [.retained])
+        #expect(answer == [.retained(state: .init(number: 1))])
         #expect(throws: ComposedRefusal.self) { _ = try run.send(pass) }
-        #expect(run.currentGraph.targets == [1])
+        let request = try run.send(.expanded(stoppedWithMoves: false, stoppedWithout: false))
+        try #require(request == [.topology])
+        let row = StateGraph(count: 1, offsets: [0, 1], targets: [1], initial: [1])
+        _ = try run.send(.sealed(graph: row, projected: []))
+        #expect(run.exploredGraph == row)
     }
 
     private func settleStarts(failed: Bool) throws -> CheckerRun {
@@ -74,7 +154,9 @@ struct FiniteArrivalTests {
                       .initialsDone] {
             _ = try run.send(input)
         }
-        let claims = try run.send(.expanded(stoppedWithMoves: false, stoppedWithout: false))
+        let request = try run.send(.expanded(stoppedWithMoves: false, stoppedWithout: false))
+        try #require(request == [.topology])
+        let claims = try run.send(.sealed(graph: StateGraph(count: 1, offsets: [0, 0], targets: [], initial: [1]), projected: []))
         #expect(claims.last == .temporalClaim(number: .init(number: 1)))
         return run
     }
@@ -123,7 +205,7 @@ struct FiniteArrivalTests {
         }
         let question = try run.send(.initialsDone)
         #expect(question == [.temporalClaim(number: .init(number: 2))])
-        #expect(run.currentGraph == StateGraph(count: 0, offsets: [0], targets: [], initial: []))
+        #expect(run.exploredGraph == StateGraph(count: 0, offsets: [0], targets: [], initial: []))
         let prefix = Trace(path: [], loop: [], edges: [])
         for bad in [Checker.StepInput.checkedPrefix(trace: prefix, boundary: 1),
                     .checkedPrefix(trace: prefix, boundary: 0),
@@ -161,13 +243,15 @@ struct FiniteArrivalTests {
         let probe = try run.send(.identity(seen: 1, moved: true))
         try #require(probe == [.probeTemporal])
         let first = try run.send(.observedBoundary(failed: .init(members: [false])))
-        try #require(first == [.retained])
+        try #require(first == [.retained(state: .init(number: 1))])
         _ = try run.send(arrival)
         _ = try run.send(.constraint(holds: true))
         let second = try run.send(.identity(seen: 1, moved: false))
-        try #require(second == [.retained])
+        try #require(second == [.retained(state: .init(number: 1))])
         #expect(run.checkedVisit == 3)
-        let questions = try run.send(.expanded(stoppedWithMoves: false, stoppedWithout: false))
+        let request = try run.send(.expanded(stoppedWithMoves: false, stoppedWithout: false))
+        try #require(request == [.topology])
+        let questions = try run.send(.sealed(graph: StateGraph(count: 1, offsets: [0, 2], targets: [1, 1], initial: [1]), projected: [1]))
         try #require(questions.last == .temporalClaim(number: .init(number: 1)))
         #expect(run.exploredGraph == StateGraph(count: 1, offsets: [0, 2], targets: [1, 1], initial: [1]))
 
@@ -177,7 +261,8 @@ struct FiniteArrivalTests {
         let request = try run.send(.checkedPrefix(trace: physical, boundary: 0))
         let root = StateID(number: 1)
         try #require(request == [.confirm(from: root, to: root, edge: 2)])
-        let result = try run.send(.stepped(taken: true))
+        // The second callback (seen 1, moved false) is the only concrete occurrence.
+        let result = try run.send(.stepped(taken: second == [.retained(state: root)]))
         #expect(result.first == .temporalVerdict(claim: .init(number: 1), status: .violated, trace: physical))
     }
 
