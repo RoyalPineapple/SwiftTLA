@@ -5,6 +5,11 @@ import SwiftTLACompilerSupport
 extension ParserSession {
     func resolveLinkedLibrary(named name: String) -> LinkedLibrary? {
         guard case .source(let source, let formalModule) = linkedLibraries[name] else { return linkedLibraries[name] }
+        if let library = linked.declarations[name]?.as(EnumDeclSyntax.self) {
+            let entry = LinkedLibrary.declaration(library, formalModule: formalModule)
+            linkedLibraries[name] = entry
+            return entry
+        }
         let resolved: LinkedLibrary
         do {
             let file = try AuthoredSwiftSource.parse(source)
