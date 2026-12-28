@@ -86,11 +86,14 @@ package func checkReport<Machine: StateMachine>(
     if report.outcome == .held, let rows, let running = Machine.self as? any ActorMachine.Type {
         report = try settling(report, running, starts: initial, rows: rows, maximumStates: maximumStates)
     }
-    if let rows, let replying = Machine.self as? any ServiceMachine.Type {
-        let temporal = try initial.first.map {
-            Set(try $0.temporalProperties(checking: Set(Machine.Property.allCases)).keys.map(ClaimSelection<Machine>.name))
-        } ?? []
-        report = try serviceReplies(report, replying, starts: initial, rows: rows, temporal: temporal,
+    if !initial.isEmpty, let rows, let replying = Machine.self as? any ServiceMachine.Type {
+        // The remaining selected IDs are temporal. Binding formulas here would
+        // read authored code again after the checker has already returned.
+        let temporal = claims.checked.subtracting(Machine.invariantProperties)
+            .subtracting(Machine.reachabilityProperties)
+            .subtracting(Machine.refinementProperties)
+        report = try serviceReplies(report, replying, starts: initial, rows: rows,
+                                    temporal: Set(temporal.map(ClaimSelection<Machine>.name)),
                                     observed: whole.serviceReplies?.answer, maximumStates: maximumStates)
     }
     CheckBreadcrumbs.current?.site("returning the check report")
