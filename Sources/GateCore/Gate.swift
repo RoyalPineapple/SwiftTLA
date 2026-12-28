@@ -49,10 +49,9 @@ public enum Gate {
     ) -> (diagnostics: [Diagnostic], declarations: [String: DeclarationResult]) {
         CompilerStack.run {
             var owners: [SourceSpan: DeclarationResult] = [:]
-            let result = read(trees: files, values: [:], copies: [:], libraries: [:], unread: []) { model, checked, members in
+            let result = read(trees: files, values: [:], copies: [:], libraries: [:], unread: []) { model, checked in
                 var owner = checked
-                owner.inputCommitsInPlace = members.allSatisfy { owners[$0]?.inputCommitsInPlace == true }
-                    && inputCommitsInPlace(model)
+                owner.inputCommitments = inputCommitments(model)
                 owners[model.span] = owner
             }
             guard result.diagnostics.isEmpty else { return (result.diagnostics, [:]) }
@@ -75,7 +74,7 @@ public enum Gate {
     private static func read(
         trees inputs: [(file: String, tree: SourceFileSyntax)], values: [String: String],
         copies: [String: Int], libraries: [String: [(file: String, source: String)]], unread: Set<String>,
-        accepted: ((Model, DeclarationResult, [SourceSpan]) -> Void)? = nil
+        accepted: ((Model, DeclarationResult) -> Void)? = nil
     ) -> Result {
         var trees: [(file: String, tree: SourceFileSyntax)] = []
         var locations: [String: SourceLocationConverter] = [:]
@@ -253,8 +252,7 @@ public enum Gate {
                     members[declaration.id] = result.member
                     if let accepted, reader.refusals.isEmpty, result.member.requirements.isEmpty {
                         let held = dependencies[declaration.id, default: [:]].values
-                        let models = held.compactMap { read[$0]?.span }
-                        if models.count == held.count, !nested {
+                        if !nested, held.allSatisfy({ read[$0] != nil }) {
                             var checked = DeclarationResult(header: header, model: result.model, claimIndices: result.claimIndices,
                                 processes: reader.resolvedProcesses, receivers: receivers, procedureNames: reader.procedureNames,
                                 stepResults: reader.stepResults, implicitSteps: reader.implicitSteps,
@@ -262,7 +260,7 @@ public enum Gate {
                             checked.libraryBodies = reader.libraryBodies
                             checked.serviceSteps = reader.serviceSteps
                             checked.effects = result.effects
-                            accepted(result.model, checked, models)
+                            accepted(result.model, checked)
                         }
                     }
                 }

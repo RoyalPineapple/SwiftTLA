@@ -195,16 +195,21 @@ extension MacroExpansionHost {
                 guard let owner = target.declarations[file], let model = owner.model else {
                     throw EngineExpansionError.expansion("Missing checked engine declaration in \(file).")
                 }
-                let turns = Set(model.processes.flatMap(\.steps))
-                if model.actions.indices.contains(where: { !turns.contains($0) }) {
-                    registry += """
-
-                    extension \(model.name.swift) {
-                        static var _inputCommitsInPlace: Bool { \(owner.inputCommitsInPlace) }
-                    }
-
-                    """
+                guard !owner.inputCommitments.isEmpty else { continue }
+                let cases = owner.inputCommitments.map { input in
+                    "case .`\(input.name)`: return \(input.inPlace)"
                 }
+                registry += """
+
+                extension \(model.name.swift) {
+                    static func _inputCommitsInPlace(_ input: StepInput) -> Bool {
+                        switch input {
+                        \(cases.joined(separator: "\n        "))
+                        }
+                    }
+                }
+
+                """
             }
             self.registry = registry
         }

@@ -483,6 +483,51 @@ struct TurnReadingTests {
         #expect(own.writtenFields["finish"] == [])
     }
 
+    @Test("Only synchronous callees and their handlers can disqualify an otherwise safe reply")
+    func inputCommitScopes() throws {
+        for site in ["unused", "before", "after", "handler"] {
+            let member = """
+                @TLAModel struct Bell {
+                    @Outputs enum Output: Hashable, Sendable { case rang }
+                    private(set) var struck = false
+                    @Action mutating func ring() {
+                        \(site == "before" ? "assert(!struck)" : "")
+                        struck = true
+                        outputs.rang()
+                        \(site == "after" ? "assert(!struck)" : "")
+                    }
+                    @Action mutating func unused() { assert(!struck) }
+                }
+                """
+            let owner = """
+                @TLAModel struct Desk {
+                    @Owned private(set) var bell = Bell()
+                    private(set) var heard = false
+                    @Action mutating func notify() { bell.ring() }
+                    @Action mutating func reset() { heard = false }
+                    @Outputs(of: \\Self.bell)
+                    private mutating func handle(_ output: Bell.Output) {
+                        switch output {
+                        case .rang:
+                            \(site == "handler" ? "assert(!heard)" : "")
+                            heard = true
+                        }
+                    }
+                }
+                """
+            let bound = Gate.engineDeclarations(in: [
+                ("Desk.swift", Parser.parse(source: owner)),
+                ("Bell.swift", Parser.parse(source: member))
+            ])
+            try #require(bound.diagnostics.isEmpty, "\(bound.diagnostics)")
+            let desk = try #require(bound.declarations["Desk.swift"])
+            #expect(desk.inputCommitments.map(\.name) == ["notify", "reset"])
+            #expect(desk.inputCommitments.map(\.inPlace) == [site == "unused", true])
+            let child = try #require(bound.declarations["Bell.swift"])
+            #expect(child.inputCommitments.map(\.inPlace) == [site != "before" && site != "after", false])
+        }
+    }
+
     @Test("`Swift.assert` in a model is refused: the model's `assert` is the one the check sees")
     func qualifiedAssertRefused() throws {
         let source = """

@@ -5,10 +5,10 @@ import SwiftTLACheckedModel
 import SwiftTLACompilerStack
 
 extension Gate {
-    /// A complete checked owner already includes the actions it calls, output handlers, mutating
-    /// helpers and carried process turns. Nothing observed by the checking sink may fail after
-    /// a write. In particular, a valid in-place Swift method can still assert into that sink.
-    static func inputCommitsInPlace(_ model: Model) -> Bool {
+    /// The closed owner includes synchronous calls and the handlers they trigger.
+    /// A stored assertion can fail after Swift has returned. Keep the whole attempt
+    /// private whenever the selected operation could produce one.
+    static func inputCommitments(_ model: Model) -> [(name: String, inPlace: Bool)] {
         func local(_ field: Model.Field.Storage) -> Bool {
             switch field {
             case .linked, .queue: false
@@ -16,13 +16,22 @@ extension Gate {
             case .state, .position, .carried, .effects: true
             }
         }
-        guard !model.actions.isEmpty, model.fields.allSatisfy({ local($0.storage) }) else { return false }
+        let closed = model.pools.isEmpty && model.fields.allSatisfy { local($0.storage) }
         let authored = authoredSteps(of: model)
-        return model.actions.allSatisfy { action in
-            action.body.allSatisfy { $0.assertionSites.isEmpty }
+        let turns = Set(model.processes.flatMap(\.steps))
+        var order: [String] = []
+        var safe: [String: Bool] = [:]
+        for index in model.actions.indices where !turns.contains(index) {
+            let action = model.actions[index]
+            let name = action.name.unescapedSwift
+            if safe[name] == nil { order.append(name) }
+            safe[name] = (safe[name] ?? closed)
+                && action.body.allSatisfy { $0.assertionSites.isEmpty }
                 && StmtReader.firstRequest(in: action.body) == nil
+                && !StmtReader.picks(action.body)
                 && StmtReader.canRunInPlace(authored(action.body))
         }
+        return order.map { ($0, safe[$0] == true) }
     }
 
     private static func authoredSteps(of model: Model) -> ([Stmt]) -> [Stmt] {
@@ -41,7 +50,7 @@ extension Gate {
     package struct DeclarationResult: Sendable {
         package let header: ModelHeader?
         package let model: Model?
-        package var inputCommitsInPlace = false
+        package var inputCommitments: [(name: String, inPlace: Bool)] = []
         package var effects: OperationEffects?
         /// Methods selected by the same library read that checked the model, including transitive calls.
         package var libraryBodies: [String: String] = [:]

@@ -559,14 +559,22 @@ public struct CheckerRun {
             default:
                 guard Checker._admits(reply, on: checker) else { return false }
             }
-            // Input steps have no enclosing member trial. Commit only after the assertion log closes.
-            var next = checker
+            func perform(on value: inout Checker) throws {
+                try _checkingAssertions(_AuthoredAssertions(sites: [])) { _ = try value._performStep(reply) }
+            }
             do {
-                try _checkingAssertions(_AuthoredAssertions(sites: [])) { _ = try next._performStep(reply) }
+                if Checker._inputCommitsInPlace(reply) {
+                    try perform(on: &checker)
+                } else {
+                    // A logged assertion may fail after the body has returned, even if
+                    // the assertion preceded its first write. Publish only after review.
+                    var trial = checker
+                    try perform(on: &trial)
+                    checker = trial
+                }
             } catch is Refusal {
                 return false
             }
-            checker = next
             return true
         }
 
@@ -580,6 +588,7 @@ public struct CheckerRun {
         var _said: [_Said] {
             get { checker._said }
             set { checker._said = newValue }
+            _modify { yield &checker._said }
         }
         func _turns<E: Error>(_ visit: (_Turn) throws(E) -> Void) throws(E) {
             try checker._turns(visit)
