@@ -156,7 +156,10 @@ struct LinkedProcessWitnessExpansionTests {
         let plan = try #require(checked.processes.first?.plan)
         #expect(plan.turns.compactMap { $0.call?.role } == ["inventory"])
 
-        let context = BasicMacroExpansionContext()
+        // The macro sees the holder alone. Its turn capacity comes from the
+        // target gate's named receipt, keyed by the declaring module and file.
+        let context = BasicMacroExpansionContext(
+            sourceFiles: [source: .init(moduleName: "Fixtures", fullFilePath: "WitnessStore.swift")])
         let buy = try #require(model.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }.first)
         let process = try #require(buy.attributes.first?.as(AttributeSyntax.self))
         let items = try MacroExpansionHost.ProcessMacro.expansion(of: process, providingBodyFor: buy, in: context)
@@ -171,6 +174,9 @@ struct LinkedProcessWitnessExpansionTests {
         let expansion = members.map(\.trimmedDescription).joined(separator: "\n")
         #expect(context.diagnostics.isEmpty)
         #expect(expansion.contains("_SwiftTLAService_spare"))
+        let record = Gate.Record(model, file: "Fixtures/WitnessStore.swift", enclosing: [])
+        let demand = record.demandName(module: "Fixtures", operation: nil, link: "inventory")
+        #expect(expansion.contains("SwiftTLAGateRecord.\(demand)(1)"))
         #expect(expansion.contains("_awaits_inventory"))
         #expect(!expansion.contains("_awaits_spare"))
         #expect(expansion.components(separatedBy: "returningFrom:").count == 2)
