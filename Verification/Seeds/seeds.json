@@ -265,8 +265,8 @@
     "id": "emitter-initial-guard-runs-into-next-statement",
     "construct": "initial states: a selection's guard is followed by the rest of the branch on a new line",
     "file": "Sources/Compiler/Backends/Swift/SwiftEmitter+Machine.swift",
-    "find": "                }) else { continue }\n                let \\(binding(id)) = _choices.binding(\\(authoredStateValue(id, from: name)), for: \\\\State.\\(stateMemberNames[id]!))\n",
-    "replace": "                }) else { continue } let \\(binding(id)) = _choices.binding(\\(authoredStateValue(id, from: name)), for: \\\\State.\\(stateMemberNames[id]!))\n",
+    "find": "            try _choices.next(\\(name)_offer)\n        }) else { continue }\n\n        \"\"\"",
+    "replace": "            try _choices.next(\\(name)_offer)\n        }) else { continue }\n        \"\"\"",
     "expect_layer": "tests",
     "expect_test": "GeneratedInitialStateNestingTests",
     "why": "The generated binding follows the closing brace of its choice guard on the same line without a separator. Reparse the emitted initialization to detect the syntax error."
