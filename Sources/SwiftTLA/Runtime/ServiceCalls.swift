@@ -28,7 +28,6 @@ public func _serviceAnswer<Domain: Collection>(
 /// (it picks, `ChoicePicker`) never makes one up: without a gateway it stops, naming the call.
 private func _checkTriesEveryReply(site: String) throws {
     guard ChoicePicker.current == nil else { throw ServiceWithoutGateway(call: site) }
-    ChoiceScript.current?.run.withLock { $0.answered = true }
 }
 
 /// A run of the app reached a service call with no gateway to answer it.

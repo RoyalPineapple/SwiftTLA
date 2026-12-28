@@ -1,5 +1,10 @@
 import Foundation
 import SwiftTLA
+#if canImport(os)
+import os
+#else
+import Synchronization
+#endif
 #if canImport(Darwin)
 import Darwin
 #elseif canImport(Glibc)
@@ -171,18 +176,52 @@ public func _readReplayReceipt() -> String {
 
 /// One synchronous visitor owns the current source. Locking also protects any nested callbacks.
 /// The parent reads only after termination. No graph, signal handler, or per-step output stream.
-final class ChildSite<Machine: StateMachine>: CheckSiteRecorder, @unchecked Sendable {
+final class ChildSite<Machine: StateMachine>: CheckSiteRecorder {
     private let parent: CheckSite
-    private var sequence = 0
-    private var active = 0
-    private let bytes: UnsafeMutableRawPointer
-    private var generation: UInt64 = 0
-    private let lock = NSLock()
-    private var current = -1
-    private var phase = ""
-    private var assumptions: [String]?
-    private var lastAction: Machine.Action?
-    private var actionName = ""
+    #if canImport(os)
+    private let lock: OSAllocatedUnfairLock<Writer>
+    #else
+    private let lock: Mutex<Writer>
+    #endif
+
+    /// The lock owns the only reference to the mapping and its publication state.
+    private final class Writer {
+        var sequence = 0
+        var active = 0
+        private let bytes: UnsafeMutableRawPointer
+        private var generation: UInt64 = 0
+        var current = -1
+        var phase = ""
+        var assumptions: [String]?
+        var lastAction: Machine.Action?
+        var actionName = ""
+
+        init(_ bytes: UnsafeMutableRawPointer) { self.bytes = bytes }
+        deinit { munmap(bytes, CheckSite.size) }
+
+        /// One writer under the lock, one reader after exit. The opening generation survives
+        /// the commit, so the optimizer cannot erase it as a dead length reset. A mismatched
+        /// generation or seal loses this operation's evidence. Never fall back to a prior search.
+        func publish(_ change: () -> Void) {
+            generation &+= 1
+            bytes.storeBytes(of: generation, as: UInt64.self)
+            change()
+            var name = phase
+            name.withUTF8 { text in
+                guard !text.isEmpty, text.count <= CheckSite.sealOffset - CheckSite.header,
+                      let start = text.baseAddress else { return }
+                let count = UInt64(text.count)
+                let source = Int64(current), search = Int64(active)
+                bytes.storeBytes(of: count, toByteOffset: 8, as: UInt64.self)
+                bytes.storeBytes(of: source, toByteOffset: 16, as: Int64.self)
+                bytes.storeBytes(of: search, toByteOffset: 24, as: Int64.self)
+                bytes.advanced(by: CheckSite.header).copyMemory(from: start, byteCount: text.count)
+                let tag = CheckSite.seal(generation, count, source, search, text)
+                bytes.storeBytes(of: tag, toByteOffset: CheckSite.sealOffset, as: UInt64.self)
+                bytes.storeBytes(of: generation, toByteOffset: CheckSite.end, as: UInt64.self)
+            }
+        }
+    }
 
     init?(site: CheckSite? = CheckSite.create()) {
         guard let site else { return nil }
@@ -193,118 +232,97 @@ final class ChildSite<Machine: StateMachine>: CheckSiteRecorder, @unchecked Send
         guard ftruncate(fd, off_t(CheckSite.size)) == 0,
               let page = mmap(nil, CheckSite.size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0),
               page != MAP_FAILED else { return nil }
-        bytes = page
+        #if canImport(os)
+        lock = OSAllocatedUnfairLock(uncheckedState: Writer(page))
+        #else
+        lock = Mutex(Writer(page))
+        #endif
         self.site("preparing the check")
     }
-
-    deinit { munmap(bytes, CheckSite.size) }
 
     /// A retry or a second symmetry plan reuses source numbers. Never look up
     /// that number in the last search, even if this one cannot open its store.
     func beginSearch(retaining: Bool) -> URL? {
-        lock.withLock {
-            publish {
-                current = -1
-                active = 0
-                phase = "starting the search"
+        lock.withLock { state in
+            state.publish {
+                state.current = -1
+                state.active = 0
+                state.phase = "starting the search"
             }
-            guard retaining, sequence < Int.max else { return nil }
-            sequence += 1
-            let folder = parent.storage(sequence)
-            guard sequence == 1 || mkdir(folder.path, 0o700) == 0 else { return nil }
-            active = sequence
+            guard retaining, state.sequence < Int.max else { return nil }
+            state.sequence += 1
+            let folder = parent.storage(state.sequence)
+            guard state.sequence == 1 || mkdir(folder.path, 0o700) == 0 else { return nil }
+            state.active = state.sequence
             return folder
         }
     }
 
-    /// One writer under the lock, one reader after exit. The opening generation survives
-    /// the commit, so the optimizer cannot erase it as a dead length reset. A mismatched
-    /// generation or seal loses this operation's evidence. Never fall back to a prior search.
-    private func publish(_ change: () -> Void) {
-        generation &+= 1
-        bytes.storeBytes(of: generation, as: UInt64.self)
-        change()
-        var name = phase
-        name.withUTF8 { text in
-            guard !text.isEmpty, text.count <= CheckSite.sealOffset - CheckSite.header,
-                  let start = text.baseAddress else { return }
-            let count = UInt64(text.count)
-            let source = Int64(current), search = Int64(active)
-            bytes.storeBytes(of: count, toByteOffset: 8, as: UInt64.self)
-            bytes.storeBytes(of: source, toByteOffset: 16, as: Int64.self)
-            bytes.storeBytes(of: search, toByteOffset: 24, as: Int64.self)
-            bytes.advanced(by: CheckSite.header).copyMemory(from: start, byteCount: text.count)
-            let tag = CheckSite.seal(generation, count, source, search, text)
-            bytes.storeBytes(of: tag, toByteOffset: CheckSite.sealOffset, as: UInt64.self)
-            bytes.storeBytes(of: generation, toByteOffset: CheckSite.end, as: UInt64.self)
-        }
-    }
-
     func startingInitial() {
-        lock.withLock {
-            publish {
-                current = -1
-                active = 0
-                phase = "building the initial states"
+        lock.withLock { state in
+            state.publish {
+                state.current = -1
+                state.active = 0
+                state.phase = "building the initial states"
             }
         }
     }
 
     func startingChoice(_ selected: Int, of count: Int) {
-        lock.withLock {
-            guard phase.utf8.count <= CheckSite.sealOffset - CheckSite.header - 64 else { return }
-            publish { phase += " [\(selected)/\(count)]" }
+        lock.withLock { state in
+            guard state.phase.utf8.count <= CheckSite.sealOffset - CheckSite.header - 64 else { return }
+            state.publish { state.phase += " [\(selected)/\(count)]" }
         }
     }
 
     func site(_ phase: String) {
-        lock.withLock {
-            publish {
-                current = -1
-                self.phase = phase
+        lock.withLock { state in
+            state.publish {
+                state.current = -1
+                state.phase = phase
             }
         }
     }
 
     func fairness(_ names: [String]) {
-        lock.withLock {
-            guard assumptions != names, let json = try? JSONEncoder().encode(names) else { return }
-            assumptions = names
+        lock.withLock { state in
+            guard state.assumptions != names, let json = try? JSONEncoder().encode(names) else { return }
+            state.assumptions = names
             writeToStandardError("SWIFTTLA-FAIRNESS " + String(decoding: json, as: UTF8.self) + "\n")
         }
     }
 
     func source(_ id: Int) {
-        lock.withLock {
-            publish {
-                current = id
+        lock.withLock { state in
+            state.publish {
+                state.current = id
             }
         }
     }
 
     func action(_ value: (any Sendable)?, at source: Int) {
-        lock.withLock {
-            publish {
-                current = source
+        lock.withLock { state in
+            state.publish {
+                state.current = source
                 guard let action = value as? Machine.Action else {
-                    phase = "enumerating actions"
+                    state.phase = "enumerating actions"
                     return
                 }
-                if lastAction != action {
-                    actionName = "action " + _reportValue(action)
-                    lastAction = action
+                if state.lastAction != action {
+                    state.actionName = "action " + _reportValue(action)
+                    state.lastAction = action
                 }
-                phase = actionName
+                state.phase = state.actionName
             }
         }
     }
 
     func temporal(_ property: any Sendable, at id: Int?) {
         guard let property = property as? Machine.Property else { return }
-        lock.withLock {
-            publish {
-                phase = "temporal claim " + ClaimSelection<Machine>.name(property)
-                current = id ?? -1
+        lock.withLock { state in
+            state.publish {
+                state.phase = "temporal claim " + ClaimSelection<Machine>.name(property)
+                state.current = id ?? -1
             }
         }
     }

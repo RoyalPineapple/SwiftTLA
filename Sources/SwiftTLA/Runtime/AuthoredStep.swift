@@ -343,7 +343,16 @@ public func _assertionHolds<Model>(
 
 /// What the author's struct reads to answer `isEnabled(.action(...))` while the machine runs one of its steps.
 enum _AuthoredEnabledness {
-    @TaskLocal static var current: (@Sendable (Any) throws -> Bool)?
+    enum Binding: Sendable {
+        case action(@Sendable (Any) throws -> Bool)
+        case owned(any CollectedEnabledness)
+    }
+
+    @TaskLocal static var current: Binding?
+    static var ownerBinding: Binding? {
+        guard case .owned = current else { return nil }
+        return current
+    }
     /// The answer while a step runs in place on the author's struct: asked of the struct itself, which still holds the
     /// state the step started in, since the compiler runs a step in place only when it asks before its first write.
     @TaskLocal static var inPlace: (@Sendable (Any, Any) throws -> Bool)?
@@ -355,7 +364,7 @@ enum _AuthoredEnabledness {
 public func _withAuthoredEnablednessInPlace<Action, Model, Result>(
     _ answer: @escaping @Sendable (Action, Model) throws -> Bool, _ body: () throws -> Result
 ) rethrows -> Result {
-    try _AuthoredEnabledness.$current.withValue(nil) {
+    try _AuthoredEnabledness.$current.withValue(_AuthoredEnabledness.ownerBinding) {
         try _AuthoredEnabledness.$inPlace.withValue({ action, model in
             guard let action = action as? Action, let model = model as? Model else {
                 preconditionFailure("isEnabled(_:) asked about a value that is no action of this model.")
@@ -371,7 +380,7 @@ public func _withAuthoredEnablednessInPlace<Action, Model, Result>(
 public func _withAuthoredEnabledness<Action, Result>(
     _ answer: @escaping @Sendable (Action) throws -> Bool, _ body: () throws -> Result
 ) rethrows -> Result {
-    try _AuthoredEnabledness.$current.withValue({ action in
+    try _AuthoredEnabledness.$current.withValue(.action { action in
         guard let action = action as? Action else {
             preconditionFailure("isEnabled(_:) asked about a value that is no action of this model.")
         }
@@ -384,7 +393,7 @@ public func _withAuthoredEnabledness<Action, Result>(
 @_documentation(visibility: internal)
 public func _authoredIsEnabled<Action, Model>(_ action: Action, in model: Model) -> Bool {
     do {
-        if let answer = _AuthoredEnabledness.current { return try answer(action) }
+        if case .action(let answer) = _AuthoredEnabledness.current { return try answer(action) }
         if let answer = _AuthoredEnabledness.inPlace { return try answer(action, model) }
     } catch {
         preconditionFailure("isEnabled(_:) failed: \(error)")

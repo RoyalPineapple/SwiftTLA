@@ -55,6 +55,7 @@ struct AuthoredStorageTests {
 
         let selected = try AuthoredStringModel.Machine.makeMachine(equivalentState, configuration: configuration)
         #expect(selected.snapshot == machine.snapshot)
+        #expect(selected.state.label.utf8.elementsEqual(composed.utf8))
         try machine.send(.advance)
         #expect(machine.state.advanced)
     }

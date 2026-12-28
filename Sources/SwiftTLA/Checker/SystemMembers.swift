@@ -481,7 +481,7 @@ extension SystemSpecification {
     static func visitStored(_ next: Model, _ made: [_AuthoredRequest], _ models: SystemModels, _ visit: SystemBoxVisitor) throws {
         let stored = try store(next, into: models)
         try absorb(made.map { (mark: $0.requester, request: $0.output) }, into: stored) {
-            try visit($0.map(SystemBoxEvent.step) ?? .capacityRejected)
+            try visit($0.map { .step($0) } ?? .capacityRejected)
         }
     }
 
@@ -548,7 +548,7 @@ extension SystemSpecification {
         var current = states
         for box in step.members { current[box.box] = box.member }
         try handler.run(current, configuration, request) { event in
-            guard case .step(let handled) = event else {
+            guard case .step(let handled, _) = event else {
                 if case .capacityRejected = event { try visit(event) }
                 return
             }
@@ -912,8 +912,6 @@ struct SystemBoxRequest: Sendable {
 struct SystemBoxStep: Sendable {
     let members: [SystemBoxState]
     var requests: [SystemBoxRequest]
-    var branch: NativeBranchYield?
-    var answered: Bool?
 
     init(members: [SystemBoxState], requests: [SystemBoxRequest]) {
         self.members = members
@@ -929,19 +927,18 @@ struct SystemBoxStep: Sendable {
 
 enum SystemBoxEvent {
     case attempt, capacityRejected
-    case step(SystemBoxStep)
+    /// Provenance belongs to this occurrence, not the boxes that settlement routes.
+    case step(SystemBoxStep, branch: NativeBranchYield? = nil)
 }
 
 typealias SystemBoxVisitor = (SystemBoxEvent) throws -> Void
 
 /// Consume effects at the holder boundary once. An answer follows all emissions from the same binding.
 extension MachineStep where M: SystemMemberMachine {
-    func boxResult(_ box: Int, replacing: (M, [TransitionEffectObservation]) -> SystemMemberStep) throws -> SystemBoxStep {
+    func boxResult(_ box: Int, replacing: (M, [TransitionEffectObservation]) -> SystemMemberStep) throws -> SystemBoxEvent {
         let stripped = try memberResult()
-        var step = SystemBoxStep(box: box, replacing(stripped.member, stripped.requests))
-        step.branch = branch
-        step.answered = answered
-        return step
+        let step = SystemBoxStep(box: box, replacing(stripped.member, stripped.requests))
+        return .step(step, branch: branch)
     }
 
     func memberResult() throws -> (member: M, requests: [TransitionEffectObservation]) {
@@ -972,7 +969,7 @@ extension SystemMemberMachine {
                 switch event {
                 case .attempt: try visit(.attempt)
                 case .capacityRejected: try visit(.capacityRejected)
-                case .step(let step): try visit(.step(step.boxResult(box, replacing: replacing)))
+                case .step(let step): try visit(step.boxResult(box, replacing: replacing))
                 }
                 return true
             }
@@ -993,7 +990,7 @@ extension SystemMemberMachine {
                 case .attempt(let name): try visit(lift(name), .attempt)
                 case .capacityRejected(let name): try visit(lift(name), .capacityRejected)
                 case .step(let step):
-                    try visit(lift(step.action), .step(step.boxResult(box, replacing: replacing)))
+                    try visit(lift(step.action), step.boxResult(box, replacing: replacing))
                 }
                 return true
             }
@@ -1548,7 +1545,7 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
             }
         }
         try deliver(members, configuration, front) { event in
-            guard let address = front.address, case .step(let result) = event else { return try visit(event) }
+            guard let address = front.address, case .step(let result, let branch) = event else { return try visit(event) }
             var requests = result.requests
             guard let last = requests.popLast(), last.request.baseName == "_return_" + address.operation else {
                 throw SystemMachineError.memberMismatch
@@ -1558,7 +1555,7 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
             requests.append(SystemBoxRequest(box: last.box, request: answer))
             var bound = result
             bound.requests = requests
-            try visit(.step(bound))
+            try visit(.step(bound, branch: branch))
         }
     }
 

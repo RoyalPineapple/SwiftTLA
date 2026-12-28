@@ -46,20 +46,25 @@ extension LiveMachine {
     /// model's: their actors would run for ever too.
     @_documentation(visibility: internal)
     public static func _checkSettling(from starts: [Self], maximumStates: Int) throws -> _SettleVerdict<Self> {
-        try _checkSettling(from: starts, maximumStates: maximumStates, rows: .init())
+        var evidence = RunEvidence<Self>()
+        return try _checkSettling(from: starts, maximumStates: maximumStates, evidence: &evidence)
     }
 
     package static func _checkSettling(from starts: [Self], maximumStates: Int,
-                                       rows: RunObservations<Self>) throws -> _SettleVerdict<Self> {
+                                       evidence: inout RunEvidence<Self>) throws -> _SettleVerdict<Self> {
         // A model with an input runs from its start too, when its actor is made, even if no input is ever taken.
         guard try declaresInput(starts) else { return .takesNoInput }
         guard maximumStates > 0 else { return .stateLimitReached }
-        let permitted = try starts.filter { try rows.holds($0) }
+        let permitted = try starts.filter { try evidence.holds($0) }
         guard !permitted.isEmpty else { return .settles(longestRun: 0) }
-        let run = try ComposedCheck(RunScope(starts: permitted, rows: rows, scope: .actor), budget: maximumStates)
-        guard !run.side.incomplete else { return .noBound }
-        guard run.goals?.searchedAll == true else { return .stateLimitReached }
-        return try SettlingGraph(run).verdict()
+        do {
+            let graph = try CheckerRun.actor(from: permitted, maximumStates: maximumStates, evidence: &evidence)
+            return try graph.verdict()
+        } catch ExplorationError.stateLimitExceeded {
+            return .stateLimitReached
+        } catch SettleCheckError.incomplete {
+            return .noBound
+        }
     }
 
     /// Whether the model declares an input (an `@Action`): a model with members passes one through, and a model
@@ -77,157 +82,37 @@ extension LiveMachine {
     }
 }
 
-extension LiveMachine {
-    /// With a reduced graph or an early stop there may be concrete sources the ordinary check did not expand.
-    /// The service question covers all concrete moves, including those outside the model's constraints.
-    @_documentation(visibility: internal)
-    public static func _serviceAnswerMayChangeNothing(from starts: [Self], maximumStates: Int) throws -> Bool? {
-        try _serviceAnswerMayChangeNothing(from: starts, maximumStates: maximumStates, rows: .init())
-    }
-
-    package static func _serviceAnswerMayChangeNothing(
-        from starts: [Self], maximumStates: Int, rows: RunObservations<Self>) throws -> Bool? {
-        if rows.stutters { return true }
-        guard !starts.isEmpty else { return false }
-        guard maximumStates > 0 else { return nil }
-        let run = try ComposedCheck(RunScope(starts: starts, rows: rows, scope: .service), budget: maximumStates)
-        if rows.stutters { return true }
-        if run.side.incomplete { return nil }
-        return run.goals?.searchedAll == true ? false : nil
-    }
-}
-
 /// A turn's real action and its fairness number. An outside input has no fairness number.
-private struct RunMove<Action: Hashable>: Equatable {
+struct RunMove<Action: Hashable>: Equatable {
     let action: Action
     let turn: Int?
 }
 
-/// Actor and service claims have different reachability scopes. The actor can accept an input
-/// only at a quiet boundary. Service evidence also covers arrivals outside the primary constraints.
-/// Both consume the original physical occurrences, before any VIEW or identity projection.
-private struct RunScope<Machine: LiveMachine>: ComposedSide {
-    enum Scope { case actor, service }
-    typealias State = Machine
-    typealias Claim = Int
-    typealias Key = Machine.Snapshot
-    typealias Move = RunMove<Machine.Action>
-    let starts: [Machine]
-    let rows: RunObservations<Machine>
-    let scope: Scope
-    var turns: [Int: Int] = [:]
-    var turnCounts: [Int] = []
-    var leavesScope = false
-    var incomplete = false
-
-    func key(of state: State, atLevel _: Int) -> State.Snapshot { state.snapshot }
-    func same(_ one: State, _ other: State) -> Bool { one.snapshot == other.snapshot }
-    func constraintHolds(at _: State) -> Bool { true }
-    func permitted(from _: State, to _: State) -> Bool { true }
-    func stopped(_: State, hasMove _: Bool) -> Bool { false }
-    var invariants: [Int] { [] }
-    var goals: [Int] { [] }
-    func broken(at _: State, atLevel _: Int) -> [Int] { [] }
-    func met(at _: State) -> Set<Int> { [] }
-
-    func moves(from state: Machine) throws -> [(move: Move, to: Machine)] {
-        var copy = self
-        return try copy.expand(from: state)
-    }
-
-    mutating func expand(from state: Machine) throws -> [(move: Move, to: Machine)] {
-        if incomplete || (scope == .service && rows.stutters) { return [] }
-        guard let row = try rows.row(from: state, stopAtStutter: scope == .service) else {
-            incomplete = true
-            return []
-        }
-        if scope == .service {
-            return row.moves.map { (Move(action: $0.action, turn: nil), $0.next) }
-        }
-        let scheduled = state as? any ScheduledSystem
-        let layout = scheduled?.layout
-        let elsewhere = layout?.exempt ?? Machine._liveLinkedRunners.reduce(into: Set<Int>()) { $0.formUnion($1) }
-        // A plain model numbers each member by its position among the turn candidates, including refused ones.
-        // The system scheduler supplies the inside number, including deliveries, live copies and nested runners.
-        let candidates = scheduled == nil ? try state.actionCandidates().filter { !Machine._isInput($0) } : []
-        let memberSlots = Dictionary(candidates.enumerated().map { ($0.element, $0.offset + 1) },
-                                     uniquingKeysWith: { first, _ in first })
-        turnCounts.append(layout?.count ?? candidates.count)
-        var ordered: [(slot: Int, move: Move, to: Machine)] = []
-        var ownBusy = false
-        for (slot, occurrence) in row.moves.enumerated() {
-            let action = occurrence.action
-            let next = occurrence.next
-            let step: Int?
-            if scheduled != nil {
-                step = occurrence.inside
-            } else if Machine._isInput(action) {
-                step = nil
-            } else {
-                if Machine.hasProcess, try !state._hasUnfinishedProcess { continue }
-                guard let member = memberSlots[action] else { throw SettleCheckError.noWitness }
-                step = member
-            }
-            let changed = next.snapshot != state.snapshot
-            if let step {
-                guard SystemScheduling.isMove(changed: changed, said: try occurrence.said) else { continue }
-                let number = turns[step] ?? turns.count
-                turns[step] = number
-                ordered.append((slot, Move(action: action, turn: number), next))
-                if !elsewhere.contains(step) { ownBusy = true }
-            } else if changed {
-                ordered.append((slot, Move(action: action, turn: nil), next))
-            }
-        }
-        // The system scheduler emits an input only at a quiet boundary. An authored input may be
-        // evaluated while a process runs, but it does not start the actor's next run there.
-        // Keep physical order, including an input before an exempt linked turn. Constraints are
-        // evaluated after busy detection. An excluded own turn must still block the input.
-        var admitted: [(move: Move, to: Machine)] = []
-        for edge in ordered {
-            if ownBusy && edge.move.turn == nil { continue }
-            let allowed: Bool
-            if !Machine.hasActionConstraint {
-                allowed = true
-            } else if let seen = row.moves[edge.slot].actionPermitted {
-                allowed = seen
-            } else {
-                // A supplemental source has no admission observation in the primary scope.
-                allowed = try state.satisfiesActionConstraint(to: edge.to)
-            }
-            guard allowed, try rows.holds(edge.to) else {
-                if edge.move.turn != nil { leavesScope = true }
-                continue
-            }
-            admitted.append((edge.move, edge.to))
-        }
-        return admitted
-    }
-}
-
-private struct SettlingGraph<Machine: LiveMachine> {
-    private let run: ComposedCheck<RunScope<Machine>>
-    var machines: [Machine] { run.stored }
-    let enabled: [Set<Int>]
-
-    init(_ run: ComposedCheck<RunScope<Machine>>) throws {
-        self.run = run
-        let graph = run.exploredGraph
-        guard graph.count == run.stored.count, graph.targets.count == run.moves.count,
-              graph.count == run.side.turnCounts.count else { throw SettleCheckError.noWitness }
-        enabled = run.stored.indices.map { state in
-            Set((graph.offsets[state]..<graph.offsets[state + 1]).compactMap { run.moves[$0].turn })
-        }
-    }
+struct SettlingGraph<Machine: LiveMachine> {
+    let graph: StateGraph
+    let columns: CheckedColumns<Machine, RunMove<Machine.Action>>
+    let discovery: Discovery
+    let counts: [Int]
+    let turnCount: Int
+    let leavesScope: Bool
 
     /// The verdict on the explored states. The claim is "always eventually idle" over the inside steps alone, from
     /// every reached state (a point where the app stops sending), with each turn weakly fair, as the run's round robin
     /// keeps it. The checker's own liveness search decides it and builds the cycle.
     func verdict() throws -> _SettleVerdict<Machine> {
-        let states = Array(machines.indices)
-        let graph = run.exploredGraph
-        let counts = run.side.turnCounts
-        let inputs = Set(run.moves.indices.filter { run.moves[$0].turn == nil })
+        let states = Array(columns.states.indices)
+        guard counts.count == states.count else { throw SettleCheckError.noWitness }
+        let inputs = Set(columns.moves.indices.filter { columns.moves[$0].turn == nil })
+        // A finite longest run also proves eventual idleness, with or without
+        // fairness. Only a physical cycle needs the fair-behavior reduction.
+        let limit = SystemScheduling.maximumInsideSteps()
+        switch try InsideRun.measure(graph: graph, keeping: columns.moves.indices.map { !inputs.contains($0) }, limit: limit) {
+        case .cycle: break
+        case .pastGuard(let steps, let from):
+            return .runsPastGuard(path: try self.steps(prefix(to: from - 1)), steps: steps, guard: limit)
+        case .longest(let steps, _):
+            return leavesScope ? .noBound : .settles(longestRun: steps)
+        }
         // A turn that runs counts as progress even when it changes no field: the run takes it again and again. While
         // the turns keep their places, each is weakly fair; once their number changes during a run, the run only
         // keeps taking some turn, so the one condition is "an inside step can run". An input that changes the number
@@ -239,29 +124,25 @@ private struct SettlingGraph<Machine: LiveMachine> {
         }
         // The adapter masks outside inputs from this claim. Trace.edges still addresses
         // physical slots of the complete row, including parallel equal turns.
+        let turns = columns.moves.map { $0.turn ?? -1 }
         let liveness = TemporalGraphAdapter<Int, Int, Int>(
-            graph: graph, actions: run.moves.map { $0.turn ?? -1 }, redirects: inputs,
-            fairness: steady ? (0..<run.side.turns.count).map { (scope: $0, isStrong: false) } : [(scope: -1, isStrong: false)],
-            matches: { turn, scope in scope == -1 || turn == scope }, changes: { _, _, _ in true },
+            graph: graph, actions: turns, redirects: inputs,
+            fairness: steady ? (0..<turnCount).map { (scope: $0, isStrong: false) } : [(scope: -1, isStrong: false)],
+            takes: { slot, _, scope in scope == -1 || turns[slot] == scope },
             actionOrder: { $0 < $1 })
-        let enabled = self.enabled
-        let (analysis, trace) = try liveness.evaluate(.alwaysEventually { state, _ in enabled[state].isEmpty },
+        let idle = states.map { state in
+            (graph.offsets[state]..<graph.offsets[state + 1]).allSatisfy(inputs.contains)
+        }
+        let (analysis, trace) = try liveness.evaluate(.alwaysEventually { state, _ in idle[state] },
                                                      initialStates: states, renderScope: { "turn \($0)" })
         switch analysis.status {
         case .satisfied:
-            let limit = SystemScheduling.maximumInsideSteps()
-            switch try InsideRun.measure(graph: run.exploredGraph, keeping: run.moves.indices.map { !inputs.contains($0) }, limit: limit) {
-            case .cycle: return .noBound
-            case .pastGuard(let steps, let from):
-                return .runsPastGuard(path: try path(to: from - 1), steps: steps, guard: limit)
-            case .longest(let steps, _):
-                return run.side.leavesScope ? .noBound : .settles(longestRun: steps)
-            }
+            return .noBound
         case .violated:
             guard let first = trace.path.first, !trace.loop.isEmpty else { throw SettleCheckError.noWitness }
-            let start = run.discoveryTrace(to: first)
+            let start = try prefix(to: first - 1)
             let witness = Trace(path: start.path + trace.path.dropFirst(), loop: trace.loop, edges: start.edges + trace.edges)
-            let path = try run.steps(witness).map { (action: $0.move?.action, machine: $0.state) }
+            let path = try steps(witness)
             return .runsForever(path: path, cycleStart: witness.path.count - 1)
         case .unavailable, .vacuous:
             // Every reached state starts a fair behavior (an idle state stutters), so neither can happen here.
@@ -270,13 +151,35 @@ private struct SettlingGraph<Machine: LiveMachine> {
     }
 
     /// Reuse the exact input or turn that first reached the arrival, even for two actions with the same target.
-    private func path(to state: Int) throws -> [(action: Machine.Action?, machine: Machine)] {
-        try run.steps(run.path(to: state + 1)).map { (action: $0.move?.action, machine: $0.state) }
+    private func prefix(to state: Int) throws -> Trace {
+        try discovery.prefix(endingAt: state, root: { graph.initial.contains($0 + 1) },
+            edge: { EngineGraphs.connects($1, from: $0 + 1, to: $2 + 1, in: graph) })
+    }
+
+    private func steps(_ trace: Trace) throws -> [(action: Machine.Action?, machine: Machine)] {
+        let path = trace.path + trace.loop
+        guard let first = trace.path.first, graph.initial.contains(first), path.count == trace.edges.count + 1,
+              trace.loop.isEmpty || trace.loop.last == trace.path.last else { throw SettleCheckError.noWitness }
+        return try path.enumerated().map { index, id in
+            guard id > 0, id <= columns.states.count else { throw SettleCheckError.noWitness }
+            let state = columns.states[id - 1]
+            guard index > 0 else { return (nil, state) }
+            let slot = trace.edges[index - 1]
+            if slot == 0 {
+                guard path[index - 1] == id,
+                      EngineGraphs.implicitStep(at: index - 1, pathCount: trace.path.count, loopCount: trace.loop.count)
+                else { throw SettleCheckError.noWitness }
+                return (nil, state)
+            }
+            let step = try columns.receipt(slot, from: path[index - 1], to: id, in: graph)
+            return (step.move.action, state)
+        }
     }
 }
 
 /// The checker's liveness search could not decide the claim: a defect of SwiftTLA.
 enum SettleCheckError: Error {
+    case incomplete
     case noWitness
     case unavailable(TemporalDiagnosticReason)
 }

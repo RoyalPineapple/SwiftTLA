@@ -37,11 +37,13 @@ struct CheckedOutputTLCTests {
     /// Runs the pinned TLC on `model`: its exit status, what it printed, and the graph events file.
     func runTLC(
         _ model: Model, in directory: URL, reaching goal: String? = nil, constants: [String: Int] = [:],
-        linked: LinkedEncoding? = nil, comparison: Bool = false, heap: String = "512m"
+        linked: LinkedEncoding? = nil, comparison: Bool = false, heap: String = "512m", configurationOverride: String? = nil
     ) throws -> (status: Int32, stdout: String, events: URL) {
         let module = comparison ? try model.exportedForComparison() : try model.exported(linked: linked)
         let configuration: String
-        if let goal {
+        if let configurationOverride {
+            configuration = configurationOverride
+        } else if let goal {
             configuration = try #require(module.reachability[goal])
         } else {
             configuration = module.configuration

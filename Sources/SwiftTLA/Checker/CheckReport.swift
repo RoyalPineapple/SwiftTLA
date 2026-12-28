@@ -500,6 +500,7 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
     public let outcome: Outcome
     public let selectionSummary: SelectionSummary
     /// The actual candidate starts supplied to the traversal, before state constraints or VIEW deduplication.
+    package private(set) var runs: RunEvidence<Machine>?
     public let startingSnapshots: [Machine.Snapshot]
     public let context: Context
     public let maximumStates: Int
@@ -607,6 +608,7 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
             outcome = .incomplete
             traversal = limit.traversal
         }
+        runs = traversalSummary?.runEvidence as? RunEvidence<Machine>
         searchIdentity = traversal?.identity ?? traversalSummary?.searchIdentity ?? search.identity
         stateComparison = traversal?.stateComparison ?? traversalSummary?.stateComparison
         selectedViewOperator = searchIdentity == .view ? search.viewOperator : nil

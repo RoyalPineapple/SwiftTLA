@@ -1160,7 +1160,15 @@ extension SwiftEmitter {
             let build = supply.isEmpty ? make : "SwiftTLA._withInitialBindings([\(supply)]) { \(make) }"
             code += "let _model = \(model.surface.isOwnPart ? "SwiftTLA._buildAuthoredModel { \(build) }" : build)\n"
         }
-        let fields = names.map { "\($0.argumentLabel): _model.\($0.swiftIdentifier)" }.joined(separator: ", ")
+        // A stored default retains its authored spelling. Normalize the resulting string
+        // while copying it into the initial state, before selection and control reads.
+        let fields = names.map { field in
+            let value = "_model.\(field.swiftIdentifier)"
+            let string = program.variableTypes[field.id] == .string
+                && program.layout.variables[field.id.ordinal].authoredSwiftType == .swiftString
+            let stored = string ? "SwiftTLA._nativeSwiftString(\(value))" : value
+            return "\(field.argumentLabel): \(stored)"
+        }.joined(separator: ", ")
         code += "let _start = State(\(fields))\n"
         code += "guard SwiftTLA._nativeInitialMatches(_selectedInitial, _start) else { continue }\n"
         for field in names where controlReads.contains(field.id) && !bound.contains(field.id) {
@@ -2527,6 +2535,12 @@ extension SwiftEmitter {
                 }
                 """)
                 changes = "{ \(captureList)state, nextState in try Self.\(function)(in: state, nextState: nextState\(arguments)) }"
+            } else if case .action(let id) = condition.scope,
+                      let place = authoredMethod(of: id)?.turn,
+                      authoredProcesses[place.process].plan?.turns[place.index].isServiceReply == true {
+                // Every taken alternative at this site consumes a reply, including
+                // a typed error or a poll that returns to the same snapshot.
+                changes = "{ _, _ in true }"
             } else {
                 changes = "nil"
             }

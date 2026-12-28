@@ -176,8 +176,17 @@ package struct TLCTraceParser: Sendable {
               let rawStates = counterexample["state"] as? [Any], !rawStates.isEmpty,
               let rawActions = counterexample["action"] as? [Any]
         else { throw TLCTraceError.missingStates }
+        let replies = ReplyWitnesses(renderedActions)
+        var bits: [ReplyWitnesses.Bits] = []
         let path = try rawStates.enumerated().map { index, state in
-            try parseBindings(state, variables: variables, index: index)
+            var bindings = try parseBindings(state, variables: variables, index: index)
+            if !replies.fields.isEmpty {
+                let actual = try replyBits(bindings, replies: replies, index: index)
+                guard index != 0 || !actual.values.contains(true) else { throw TLCTraceError.invalidState(index) }
+                bits.append(actual)
+                for field in replies.fields { bindings.removeValue(forKey: field) }
+            }
+            return bindings
         }
         let states = try path.enumerated().map { index, bindings in
             try resolve(bindings, index, index == path.count - 1, path)
@@ -186,7 +195,8 @@ package struct TLCTraceParser: Sendable {
             throw TLCTraceError.invalidAction(rawActions.count)
         }
         let actions = try rawActions.enumerated().map { index, action in
-            try parseAction(action, variables: variables, index: index, states: states, renderedActions: renderedActions)
+            try parseAction(action, variables: variables, index: index, states: states,
+                            renderedActions: renderedActions, replies: replies, bits: bits)
         }
         for (index, action) in actions.enumerated() where index < states.count - 1 {
             guard action.targetIndex == index + 1 else { throw TLCTraceError.invalidAction(index) }
@@ -205,8 +215,25 @@ package struct TLCTraceParser: Sendable {
         return try position?.traceBindings(bindings, at: index) ?? bindings
     }
 
+    private func replyBits(_ bindings: [String: Any], replies: ReplyWitnesses, index: Int) throws -> ReplyWitnesses.Bits {
+        var bits: ReplyWitnesses.Bits = [:]
+        func read(_ value: Any?, field: String, copies: [String]) throws {
+            if let raw = value as? NSNumber, CFGetTypeID(raw) == CFBooleanGetTypeID() {
+                bits[.init(field: field, copies: copies)] = raw.boolValue
+            } else if let entries = value as? [String: Any], !entries.isEmpty {
+                for (id, flag) in entries { try read(flag, field: field, copies: copies + [id]) }
+            } else {
+                throw TLCTraceError.invalidState(index)
+            }
+        }
+        for name in replies.fields { try read(bindings[name], field: name, copies: []) }
+        guard replies.complete(bits) else { throw TLCTraceError.invalidState(index) }
+        return bits
+    }
+
     private func parseAction(
-        _ raw: Any, variables: [String], index: Int, states: [CanonicalState], renderedActions: [RenderedAction]
+        _ raw: Any, variables: [String], index: Int, states: [CanonicalState], renderedActions: [RenderedAction],
+        replies: ReplyWitnesses, bits: [ReplyWitnesses.Bits]
     ) throws -> (targetIndex: Int, step: GraphTraceStep) {
         guard let triple = raw as? [Any], triple.count == 3,
               let metadata = triple[1] as? [String: Any], let name = metadata["name"] as? String, !name.isEmpty
@@ -224,6 +251,15 @@ package struct TLCTraceParser: Sendable {
         guard states[targetIndex].bindings.allSatisfy({ name, value in
             target[name].map { matchesJSON($0, value: value) } ?? false
         }) else { throw TLCTraceError.invalidAction(index) }
+        func validated(_ action: String?) throws -> (Int, GraphTraceStep) {
+            if !bits.isEmpty {
+                guard try replyBits(source, replies: replies, index: index) == bits[index],
+                      try replyBits(target, replies: replies, index: targetIndex) == bits[targetIndex],
+                      replies.agrees(action: action, before: bits[index], after: bits[targetIndex])
+                else { throw TLCTraceError.invalidAction(index) }
+            }
+            return (targetIndex, GraphTraceStep(state: states[targetIndex].key, action: action))
+        }
         if let location = metadata["location"] as? [String: Any],
            location["module"] as? String == "--TLA+ BUILTINS--" {
             let coordinates = ["beginLine", "beginColumn", "endLine", "endColumn"]
@@ -234,7 +270,7 @@ package struct TLCTraceParser: Sendable {
                   }), states[index].key == states[targetIndex].key else {
                 throw TLCTraceError.invalidAction(index)
             }
-            return (targetIndex, GraphTraceStep(state: states[targetIndex].key, action: nil))
+            return try validated(nil)
         }
         let parameters: [String]
         let context: [String: Any]
@@ -268,7 +304,7 @@ package struct TLCTraceParser: Sendable {
             guard matches.count == 1 else { throw TLCTraceError.ambiguousAction(index) }
             action = match.renderedName
         }
-        return (targetIndex, GraphTraceStep(state: states[targetIndex].key, action: action))
+        return try validated(action)
     }
 
     private func matchesJSON(_ raw: Any, value: CanonicalValue) -> Bool {

@@ -31,7 +31,15 @@ struct PropertyDeclarationNamesTests {
         let selected = try NativeScenarioRun(scenarios[1], maximumStates: 4)
         try all.validateExpectations()
         try selected.validateExpectations()
-        #expect(all.native.graph == nil)
+        // A decisive report stops on the false invariant. The exhaustive
+        // parity client still checks the temporal claims on the full graph.
+        let stopped = try scenarios[0].checkReport(maximumStates: 4)
+        #expect(stopped.coverage.stopReason == .counterexample)
+        #expect(stopped.propertyResults[.safe]?.observed == .violated)
+        let pending = try #require(stopped.propertyResults[.always])
+        #expect(pending.observed == nil)
+        let allGraph = try #require(all.native.graph)
+        #expect(allGraph.isComplete)
         let selectedGraph = try #require(selected.native.graph)
         #expect(selectedGraph.isComparable)
         guard case .violated(let violation)? = all.native.checks.properties["safe"],
@@ -42,7 +50,14 @@ struct PropertyDeclarationNamesTests {
         #expect(violation.steps.count == 1)
         #expect(violation.steps == reachability.steps)
         #expect(Set(violation.steps.map(\.state)) == selectedGraph.graph.initialStateKeys)
-        #expect(all.native.checks.properties["always"] == .unavailable)
+        #expect(allGraph.graph.initialStateKeys == selectedGraph.graph.initialStateKeys)
+        #expect(all.native.checks.properties["always"] == .satisfied)
+        guard case .violated(let lasso)? = all.native.checks.properties["eventually"] else {
+            Issue.record("The second violation under the shared label needs its own temporal witness")
+            return
+        }
+        #expect(lasso.cycleStartIndex != nil)
+        #expect(lasso.steps.first?.state == violation.steps.first?.state)
         #expect(selected.native.checks.properties["always"] == .satisfied)
         #expect(Set(selected.native.checks.properties.keys) == ["reachable", "always"])
         #expect(LabelledPropertyClaims.Machine.formalPropertyNames.count == 7)

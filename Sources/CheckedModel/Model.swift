@@ -218,6 +218,14 @@ public struct Model: Hashable, Sendable {
 
     public struct Action: Hashable, Sendable {
         public let name: Name, parameters: [Parameter], fairness: Fairness, body: [Stmt], span: SourceSpan
+        /// This checked process action consumes a service reply, including a silent one.
+        package private(set) var isServiceReply = false
+        package init(name: Name, parameters: [Parameter], fairness: Fairness, body: [Stmt], span: SourceSpan,
+                     fairnessProjection: Expr? = nil, result: Expr? = nil, isServiceReply: Bool) {
+            self.init(name: name, parameters: parameters, fairness: fairness, body: body, span: span,
+                fairnessProjection: fairnessProjection, result: result)
+            self.isServiceReply = isServiceReply
+        }
         public let fairnessProjection: Expr?
         /// A synchronous action returns this expression after the accepted body, in its local scope.
         public let result: Expr?

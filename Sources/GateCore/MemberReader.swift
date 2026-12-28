@@ -157,7 +157,7 @@ struct Held {
         case .weak, .weakEach: .weakEach
         }
         return .init(name: action.name, parameters: [parameter] + action.parameters, fairness: fairness,
-            body: [.when(present, at), .local(copies.key, id, at)] + action.body, span: at)
+            body: [.when(present, at), .local(copies.key, id, at)] + action.body, span: at, isServiceReply: action.isServiceReply)
     }
 
     /// Queue fields have the same domain as the member dictionary.
@@ -748,7 +748,7 @@ extension StmtReader {
                 calls.append(try invocation.carried(by: held, action: first + steps.count, arguments: carried.values, moving: move))
             }
             steps.append(try held.addressed(.init(name: qualified(action.name), parameters: parameters, fairness: action.fairness,
-                body: reset + carried.statements, span: action.span)))
+                body: reset + carried.statements, span: action.span, isServiceReply: action.isServiceReply)))
         }
         var finished = held.carried(process.finished, &scope)
         if let copies = held.copies {
@@ -1179,7 +1179,8 @@ extension Model {
             name: name, span: span, constants: constants, fields: Array(fields.dropLast()), locals: locals, helpers: helpers,
             actions: actions.map {
                 .init(name: $0.name, parameters: $0.parameters, fairness: $0.fairness,
-                    body: keep($0.body), span: $0.span, fairnessProjection: $0.fairnessProjection)
+                    body: keep($0.body), span: $0.span, fairnessProjection: $0.fairnessProjection,
+                    isServiceReply: $0.isServiceReply)
             },
             claims: claims, temporals: temporals, settings: settings,
             takes: takes.map {
