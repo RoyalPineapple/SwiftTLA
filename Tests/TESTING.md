@@ -121,11 +121,14 @@ Dispatch `ci.yml` with `upstream_examples=true` to include the ports:
   `SWIFTTLA_FULL_DIAGNOSTICS=1` for the original exhaustion and expectation
   checks on these five inputs. The independent TLC comparison is unchanged.
 
-The product tests run on two Linux runners, each building only what it tests from the shared dependency
-cache: `ordinary` (SwiftTLATests, SwiftTLAGateTests, SwiftTLAExportTests and SwiftTLACheckedModelTests, then
-LinkedRunTests alone and one test at a time from the same build, because the parallel suite starves its linked
-runs, then the semantic probes) and `ordinary-testing` (SwiftTLATestingTests and CompositionShapeTests). Each test
-product runs in exactly one of them, and each must pass at least one test.
+Full CI distributes the product tests across three Linux runners using the shared dependency cache.
+Each product runs in exactly one group and must pass at least one test.
+
+- `ordinary` runs SwiftTLATests, SwiftTLAGateTests, SwiftTLAExportTests and SwiftTLACheckedModelTests.
+  It runs LinkedRunTests and ConcurrentNativeCheckTests serially from the same build to keep their
+  deadlines independent of the parallel queue, then runs the semantic probes.
+- `ordinary-testing` runs SwiftTLATestingTests and CompositionShapeTests.
+- `ordinary-temporal` runs LivenessRootSkipTests with the runtime alone.
 
 A draft pull request runs only the cheap checks: documentation, SwiftLint, `portable-spec` and the engine
 machines. The three test jobs, `portable-clients` and `apple-platform-examples` start when it is marked
@@ -197,7 +200,8 @@ to find the broken result and refused message in the mutated services.
   ConcurrentNativeCheckTests and the scheduling model comparisons serially
   from that same build. The TLC supplement has its own status. Pair it with
   full CI on the same revision. For a stacked draft, dispatch CI once with
-  default inputs for the full check.
+  default inputs for the full check. Run the supplement separately from
+  upstream examples and remote clients.
   - Whole Checker termination. `CheckerTerminationTLCTests` compares the
     composed Checker's graph and both progress claims with pinned TLC. It also
     removes fairness and withholds a replay confirmation in separate runs.

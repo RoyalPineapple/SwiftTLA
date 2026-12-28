@@ -39,7 +39,7 @@ on:
         default: false
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}${{ github.event_name == 'workflow_dispatch' && inputs.remote_clients && '-remote-clients' || '' }}${{ github.event_name == 'workflow_dispatch' && inputs.tlc_backed_tests && '-tlc-backed' || '' }}
+  group: ${{ github.workflow }}-${{ github.ref }}${{ github.event_name == 'workflow_dispatch' && inputs.upstream_examples && '-upstream' || '' }}${{ github.event_name == 'workflow_dispatch' && inputs.remote_clients && '-remote-clients' || '' }}${{ github.event_name == 'workflow_dispatch' && inputs.tlc_backed_tests && '-tlc-backed' || '' }}
   # A run on main is never cancelled, so every merge gets a full result. A newer main run waits, and it
   # replaces any older main run that is still waiting. Pull request branches still cancel their older run.
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
@@ -69,17 +69,22 @@ jobs:
     outputs:
       prose_only: ${{ steps.classify.outputs.prose_only }}
       # Supplemental runs must never publish a successful required check for an untested branch.
-      tlc_only: ${{ github.event_name == 'workflow_dispatch' && inputs.tlc_backed_tests && !inputs.upstream_examples && 'true' || 'false' }}
+      tlc_only: ${{ github.event_name == 'workflow_dispatch' && inputs.tlc_backed_tests && 'true' || 'false' }}
     steps:
       - name: Decide whether the pull request is prose-only
         id: classify
         env:
           GH_TOKEN: ${{ github.token }}
           EVENT_NAME: ${{ github.event_name }}
+          INVALID_MIX: ${{ inputs.tlc_backed_tests && (inputs.upstream_examples || inputs.remote_clients) }}
           PULL_REQUEST: ${{ github.event.pull_request.number }}
           CHANGED_FILES: ${{ github.event.pull_request.changed_files }}
         run: |
           set -euo pipefail
+          if [[ "$EVENT_NAME" == workflow_dispatch && "$INVALID_MIX" == true ]]; then
+            echo "::error::Run the TLC supplement separately from upstream examples and remote clients."
+            exit 1
+          fi
           prose_only=false
           if [ "$EVENT_NAME" = pull_request ]; then
             : > files.txt
@@ -238,7 +243,7 @@ jobs:
           done
 
   remote-clients:
-    if: github.event_name == 'workflow_dispatch' && inputs.remote_clients
+    if: github.event_name == 'workflow_dispatch' && inputs.remote_clients && !inputs.tlc_backed_tests
     strategy:
       fail-fast: false
       matrix:
@@ -338,7 +343,7 @@ jobs:
   swift-test-suites:
     # A draft pull request skips this job; marking it ready runs it, and swift-tests fails until a run has passed it.
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.prose_only != 'true' && !(github.event_name == 'pull_request' && github.event.pull_request.draft) }}
+    if: ${{ !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.prose_only != 'true' && !(github.event_name == 'pull_request' && github.event.pull_request.draft) }}
     strategy:
       fail-fast: false
       matrix:
@@ -582,7 +587,7 @@ jobs:
       - run: scripts/generate-engine-machines.sh --check
 
   canonical-corpus-export:
-    name: ${{ needs.changes.outputs.tlc_only == 'true' && 'Not requested · canonical-corpus-export' || 'canonical-corpus-export' }}
+    name: ${{ (inputs.tlc_backed_tests || inputs.upstream_examples) && 'Supplement · canonical-corpus-export' || 'canonical-corpus-export' }}
     needs: changes
     if: needs.changes.outputs.tlc_only != 'true'
     # The corpus export is gone with the PlusCal writer. This name is still a required check on
@@ -593,7 +598,7 @@ jobs:
       - run: echo "Nothing is exported any more. Remove this check from branch protection, then this job."
 
   swift-tests:
-    name: ${{ needs.changes.outputs.tlc_only == 'true' && 'TLC supplement' || 'swift-tests' }}
+    name: ${{ inputs.tlc_backed_tests && 'TLC supplement' || inputs.upstream_examples && 'Upstream examples' || 'swift-tests' }}
     needs: [changes, documentation, swiftlint, swift-test-suites, engine-machines, portable-spec, infinite-deli, portable-clients, apple-platform-examples]
     if: ${{ always() }}
     runs-on: ubuntu-24.04
@@ -644,7 +649,7 @@ jobs:
 
   # The job id stays apple-platform-examples: branch protection requires it as a status check.
   apple-platform-examples:
-    name: ${{ needs.changes.outputs.tlc_only == 'true' && 'Not requested · apple-platform-examples' || 'apple-platform-examples' }}
+    name: ${{ (inputs.tlc_backed_tests || inputs.upstream_examples) && 'Supplement · apple-platform-examples' || 'apple-platform-examples' }}
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     needs: changes
