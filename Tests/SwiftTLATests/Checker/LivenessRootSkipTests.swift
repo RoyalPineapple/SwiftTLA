@@ -398,6 +398,102 @@ struct LivenessRootSkipTests {
         #expect(result.best == Trace(path: [1, 2], loop: [2], edges: [1, 3]))
     }
 
+    @Test("Safety ranks complete physical prefixes by length, then original source order")
+    func safetyPrefixOrder() throws {
+        func judge(_ graph: StateGraph, states: [Bool], moves: [Bool], expected: Trace) throws {
+            let input = TemporalGraph(graph: graph, fairness: Fairness(strong: [], takes: [], enabled: []),
+                                      stateRanks: Array(1...graph.count), actionRanks: Array(0...graph.targets.count))
+            let clause = TemporalClause(kind: .always, children: 0)
+            let question = TemporalJudge.Machine.Action.judge(input: input, formula: [clause],
+                                                              safetyPrefixes: true, fairnessAvailable: true)
+            var machine = try TemporalJudge.Machine.makeMachine()
+            var steps = 0
+            var replies: [TemporalJudge.Output] = []
+            try MachineRun.run(&machine, input: question, committed: &steps, guarded: false) { outputs, _ in
+                replies.append(contentsOf: outputs)
+            }
+            let scope = StateSet(members: Array(repeating: true, count: graph.count))
+            try #require(replies == [.evaluate(index: 1, on: scope, safety: true)])
+            replies.removeAll()
+            let node = TemporalNode(kind: .always, children: 0, states: states, moves: moves, trigger: [])
+            let reply = TemporalJudge.Machine.Action.evaluated(node: node)
+            try MachineRun.run(&machine, input: reply, committed: &steps, guarded: false) { outputs, _ in
+                replies.append(contentsOf: outputs)
+            }
+            let answer = try machine._systemModelForStep()
+            #expect(replies == [.answer(result: answer.result)])
+            #expect(answer.result.status == .violated)
+            #expect(answer.result.trace == expected)
+            #expect(!answer.result.reportsFairness)
+            // Reach completed before the predicate question. Writing one or
+            // several prefixes must retain that same complete discovery table.
+            #expect(answer.paths.head == graph.count)
+            #expect(answer.paths.queue.count == graph.count)
+        }
+
+        // Root 3's first move fails, but equally short state 1 is judged first.
+        try judge(StateGraph(count: 3, offsets: [0, 0, 0, 2], targets: [2, 1], initial: [3]),
+                  states: [false, true, true], moves: [false, true],
+                  expected: Trace(path: [3, 1], loop: [], edges: [2]))
+        // Conversely a bad edge of 1 precedes a bad state at 3 at the same length.
+        try judge(StateGraph(count: 3, offsets: [0, 2, 2, 2], targets: [2, 3], initial: [1]),
+                  states: [true, true, false], moves: [false, true],
+                  expected: Trace(path: [1, 2], loop: [], edges: [1]))
+        // Preserve the first parent occurrence and the first bad occurrence independently.
+        try judge(StateGraph(count: 3, offsets: [0, 2, 4, 4], targets: [2, 2, 3, 3], initial: [1]),
+                  states: [true, true, true], moves: [true, true, false, false],
+                  expected: Trace(path: [1, 2, 3], loop: [], edges: [1, 3]))
+        // Both children fail. State 3 is discovered first, but 2 is scanned first.
+        try judge(StateGraph(count: 3, offsets: [0, 2, 2, 2], targets: [3, 2], initial: [1]),
+                  states: [true, false, false], moves: [true, true],
+                  expected: Trace(path: [1, 2], loop: [], edges: [2]))
+        // Source 1's first bad edge needs two moves to reach its source. Source
+        // 4's last edge is a shorter disproof, despite being the last one scanned.
+        try judge(StateGraph(count: 4, offsets: [0, 1, 1, 2, 4], targets: [2, 1, 3, 2], initial: [4]),
+                  states: [true, true, true, true], moves: [false, true, true, false],
+                  expected: Trace(path: [4, 2], loop: [], edges: [4]))
+    }
+
+    @Test("A safety rejection at every noninitial row expands each reachable row just once")
+    func safetyPrefixRows() throws {
+        let count = 32
+        let graph = StateGraph(count: count, offsets: [0] + Array((count - 1)...(2 * count - 2)),
+                               targets: Array(2...count) + Array(2...count), initial: [1])
+        let input = TemporalGraph(graph: graph, fairness: Fairness(strong: [], takes: [], enabled: []),
+                                  stateRanks: Array(1...count), actionRanks: Array(0...graph.targets.count))
+        let clause = TemporalClause(kind: .always, children: 0)
+        let query = TemporalJudge.Machine.Action.judge(input: input, formula: [clause],
+                                                       safetyPrefixes: true, fairnessAvailable: true)
+        let all = Array(repeating: true, count: count)
+        var machine = try TemporalJudge.Machine.makeMachine()
+        var steps = 0
+        var replies: [TemporalJudge.Output] = []
+        var rows = 0
+        var prior = 0
+        func send(_ action: TemporalJudge.Machine.Action) throws {
+            let ran = try machine._liveRunOnModel(action, everyStep: true, guarded: false, committed: &steps) { outputs, after in
+                let model = try after._systemModelForStep()
+                let head = model.paths.head
+                if head > prior { rows += head - prior }
+                prior = head
+                replies.append(contentsOf: outputs)
+            }
+            try #require(ran)
+        }
+        try send(query)
+        try #require(replies == [.evaluate(index: 1, on: StateSet(members: all), safety: true)])
+        #expect(rows == count)
+        replies.removeAll()
+        let moves = Array(repeating: true, count: count - 1) + Array(repeating: false, count: count - 1)
+        let node = TemporalNode(kind: .always, children: 0, states: all, moves: moves, trigger: [])
+        try send(.evaluated(node: node))
+        let answer = try machine._systemModelForStep()
+        #expect(replies == [.answer(result: answer.result)])
+        #expect(answer.result.status == .violated)
+        #expect(answer.result.trace == Trace(path: [1, 2, 2], loop: [], edges: [1, count]))
+        #expect(rows == count)
+    }
+
     @Test("Reuse reach for an unrestricted recurrence; start a violating move’s suffix at its actual target")
     func reachScope() throws {
         // Reaching 2 through occurrence 1 discovers 3 beyond the nearest layer.

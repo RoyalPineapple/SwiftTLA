@@ -14,7 +14,7 @@ struct TemporalJudge {
 
     enum Phase: String, CaseIterable, Sendable {
         case idle, enter, returning, skipping, reading, reachable, population, triggerRegion, readTrigger
-        case afterTrigger, restricted, filtering, searching, nextMove, path, suffix
+        case afterTrigger, restricted, filtering, searching, nextMove, path, suffix, safetyLayer
     }
 
     @Owned private(set) var paths = PathSearch()
@@ -47,6 +47,7 @@ struct TemporalJudge {
     private(set) var takes: [Bool] = []
     private(set) var source = 0
     private(set) var edge = 0
+    /// Root index for separate prefix searches, or completed layer count in a single-root safety scan.
     private(set) var start = 0
     private(set) var suffix = Trace(path: [], loop: [], edges: [])
     private(set) var best = Trace(path: [], loop: [], edges: [])
@@ -78,7 +79,8 @@ struct TemporalJudge {
     }
 
     @Step private mutating func advance() throws {
-        try #when(asking || phase == .enter || phase == .returning || phase == .skipping || phase == .nextMove || phase == .filtering)
+        try #when(asking || phase == .enter || phase == .returning || phase == .skipping
+            || phase == .nextMove || phase == .filtering || phase == .safetyLayer)
         if asking {
             if phase == .reachable {
                 paths.reach(graph: input.graph, from: StateSet(members: (1..<input.graph.count + 1).map { state in roots.contains(state) }),
@@ -95,6 +97,8 @@ struct TemporalJudge {
                 let graph = promise ? StateGraph(count: input.graph.count, offsets: offsets, targets: targets, initial: roots) : input.graph
                 let fairness = promise ? Fairness(strong: input.fairness.strong, takes: takes, enabled: input.fairness.enabled) : input.fairness
                 loops.search(graph: graph, fairness: fairness, within: StateSet(members: cycleRegion), meeting: StateSet(members: cycleRegion))
+            } else if phase == .path && safety && roots.count == 1 {
+                paths.prefix(destination: source)
             } else if phase == .path {
                 let from = roots[start - 1]
                 paths.find(graph: input.graph, from: StateSet(members: (1..<input.graph.count + 1).map { state in from == state }),
@@ -133,6 +137,8 @@ struct TemporalJudge {
             }
         } else if phase == .filtering {
             filterRow()
+        } else if phase == .safetyLayer {
+            selectSafety(queue: paths.queue, ends: paths.ends)
         } else {
             nextMove()
         }
@@ -346,10 +352,43 @@ struct TemporalJudge {
 
     private mutating func beginMoves() {
         best = emptyTrace
-        source = 1
+        let single = safety && roots.count == 1
+        source = single ? 0 : 1
         edge = 0
         start = 0
-        phase = .nextMove
+        phase = single ? .safetyLayer : .nextMove
+    }
+
+    /// The unrestricted reach that supplied this leaf already has the first path to
+    /// every source. An edge failure costs one more step than its source, so compare
+    /// it with state failures in the next layer before breaking ties by source ID.
+    private mutating func selectSafety(queue: [Int], ends: [Int]) {
+        let lower = start == 0 ? 0 : ends[start - 1]
+        let upper = start == ends.count ? lower : ends[start]
+        let layer = Set((lower..<upper).map { index in queue[index] })
+        let failed = layer.filter { state in !node.states[state - 1] }.sorted()
+        if source != 0 || !failed.isEmpty {
+            if source == 0 || (!failed.isEmpty && failed[0] < source) {
+                source = failed[0]
+                edge = 0
+            }
+            phase = .path
+            asking = true
+        } else if start == ends.count {
+            finish(simple(.satisfied))
+        } else {
+            let origins = layer.filter { state in
+                (input.graph.offsets[state - 1]..<input.graph.offsets[state]).contains { slot in !node.moves[slot] }
+            }.sorted()
+            if !origins.isEmpty {
+                source = origins[0]
+                let first = input.graph.offsets[source - 1]
+                let last = input.graph.offsets[source]
+                let failures = (first..<last).filter { slot in !node.moves[slot] }
+                edge = failures[0] + 1
+            }
+            start += 1
+        }
     }
 
     /// Edge zero selects the state predicate in a safety check. In a temporal
@@ -467,8 +506,12 @@ struct TemporalJudge {
                     best = candidate
                 }
             }
-            start += 1
-            phase = .nextMove
+            if safety && roots.count == 1 {
+                finish(TemporalResult(status: .violated, trace: best, conjunct: 0, fair: [], rejected: [], reportsFairness: false))
+            } else {
+                start += 1
+                phase = .nextMove
+            }
         }
     }
 
