@@ -67,6 +67,29 @@ struct CopyReplacementTests {
         #expect(report.claims["freshAfterLateReopen"] == .reached)
     }
 
+    @Test("The holder's fair tick ignores the child's turn and a tick that only changes noise")
+    func ownedFairnessProjection() throws {
+        let start = try #require(try ProjectedTicker.Machine.initialMachines().first)
+        let conditions = try start.fairnessConditions().filter { $0.matches(.tick) }
+        try #require(conditions.count == 1)
+        let tick = conditions[0]
+        #expect(tick.name.hasPrefix("self."))
+        #expect(!tick.isStrong)
+        let changes = try #require(tick.changes)
+        let visit = try #require(try start.successors().first { $0.action != .tick })
+        #expect(try visit.machine._systemModel().visit.visits == 1)
+        #expect(!tick.matches(visit.action))
+        #expect(try !changes(start.snapshot, visit.machine.snapshot))
+
+        let quiet = visit.machine
+        let alternatives = try quiet._liveInputOutcomes(.tick)
+        try #require(alternatives.count == 2)
+        let counted = try #require(try alternatives.first { try $0.machine._systemModel().count == 1 })
+        let noise = try #require(try alternatives.first { try $0.machine._systemModel().noise })
+        #expect(try changes(quiet.snapshot, counted.machine.snapshot))
+        #expect(try !changes(quiet.snapshot, noise.machine.snapshot))
+    }
+
     @Test("Fairness on a field next to an owned member with a process asks for a step that changes that field")
     func projectedFairnessNextToAProcess() async throws {
         let report = try await #check(ProjectedTicker.self)
