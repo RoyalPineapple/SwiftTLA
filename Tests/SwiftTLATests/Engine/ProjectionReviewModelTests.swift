@@ -153,7 +153,7 @@ struct ProjectionReviewModelTests {
         for omitted in [false, true] {
             var identity = ValidationIdentityEvidence()
             identity.omittedInitial = omitted
-            var graph = try ReachabilityGraph(machine: machine, rows: rows,
+            var graph = try ReachabilityGraph(machine: machine, starts: [machine], rows: rows,
                 checking: .init(properties: [], checkDeadlock: false), behavior: .initialAndNext,
                 fairness: [], enabledness: nil, identityEvidence: identity, stateComparison: .exact, searchIdentity: .symmetry)
             func query() throws -> RefinementFailure<Search.Machine.Snapshot, Search.Machine.Action>? {

@@ -262,9 +262,9 @@ struct FiniteArrivalTests {
         let redirect = Trace(path: [1, 1], loop: [], edges: [1])
         #expect(throws: ComposedRefusal.self) { _ = try run.send(.checkedPrefix(trace: redirect, boundary: 0)) }
         let physical = Trace(path: [1, 1], loop: [], edges: [2])
-        let request = try run.send(.checkedPrefix(trace: physical, boundary: 0))
+        let confirmation = try run.send(.checkedPrefix(trace: physical, boundary: 0))
         let root = StateID(number: 1)
-        try #require(request == [.confirm(from: root, to: root, edge: 2)])
+        try #require(confirmation == [.confirm(from: root, to: root, edge: 2)])
         // The second callback (seen 1, moved false) is the only concrete occurrence.
         let result = try run.send(.stepped(taken: second == [.retained(state: root)]))
         #expect(result.first == .temporalVerdict(claim: .init(number: 1), status: .violated, trace: physical))
