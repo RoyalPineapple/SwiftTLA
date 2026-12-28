@@ -128,11 +128,6 @@ extension Model {
         } else {
             state = translate.fresh("replyVars")
             declarations.append(.define(state, as: .tuple(stateFields.map { .name($0) })))
-            for view in checks.views {
-                let key = translate.fresh(view.text + "_withReplies")
-                declarations.append(.define(key, as: .tuple(([view] + replies).map { .name($0) })))
-                checks.witnessedViews[view] = key
-            }
         }
 
         guard let initialOrder = initialOrder(reads: translate.reads, queries: queries) else {
@@ -316,6 +311,13 @@ extension Model {
         }
         var steps = stepsByIndex.compactMap { $0 }
         for index in helpers.indices { try write(index) }
+        if !replies.isEmpty {
+            for view in checks.views {
+                let key = translate.fresh(view.text + "_withReplies")
+                declarations.append(.define(key, as: .tuple(([view] + replies).map { .name($0) })))
+                checks.witnessedViews[view] = key
+            }
+        }
         // Once every process has returned, the model may stay as it is: that is an end, not a
         // stop. While a process still waits and nothing can happen, TLC reports a deadlock.
         if !processes.isEmpty {

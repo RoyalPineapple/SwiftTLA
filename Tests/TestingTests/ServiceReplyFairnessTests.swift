@@ -1,0 +1,201 @@
+@testable import CheckFixtures
+@_spi(Checking) @testable import SwiftTLA
+import SwiftTLATesting
+import Testing
+
+/// A service occurrence is a real transition even when both endpoint snapshots are equal.
+struct ServiceReplyFairnessTests {
+    @Test("A consumed reply cannot be saved to discharge the next request at that same site")
+    func reusedSite() async throws {
+        let report = try await #check(ReusedReplySite.self, claims: \.twice)
+        #expect(report.claims == ["twice": .held])
+    }
+
+    @Test("A typed error discharges the request just as successfully as a return")
+    func terminalError() async throws {
+        let report = try await #check(ReturningOrFailing.self)
+        #expect(report.claims["sawSuccess"] == .reached)
+        #expect(report.claims["sawFailure"] == .reached)
+        #expect(report.claims["resolved"] == .held)
+    }
+
+    @Test("An unconditional negative loop needs an explicit occurrence")
+    func onlyNegative() async throws {
+        let report = try await #check(OneAnswerPoll.self, claims: \.advances, failing: \.advances)
+        #expect(report.outcome == .violated("advances"))
+        let trace = try #require(report.trace)
+        try #require(trace.steps.count == 2)
+        #expect(trace.cycleStart == 0)
+        #expect(trace.steps[0].state == trace.steps[1].state)
+        #expect(trace.steps[1].action != nil)
+    }
+
+    @Test("Without a promise the scheduler may stutter implicitly")
+    func noObligation() async throws {
+        let report = try await #check(UnpromisedPoll.self, claims: \.eventuallyMarked, failing: \.eventuallyMarked)
+        #expect(report.outcome == .violated("eventuallyMarked"))
+        let trace = try #require(report.trace)
+        #expect(trace.cycleStart == 0)
+        #expect(trace.steps.map(\.action) == [nil, nil])
+    }
+
+    @Test("The same method at another pending site cannot discharge this caller's promise")
+    func independentPendingCalls() async throws {
+        let report = try await #check(IndependentReplies.self, claims: \.eventuallyDone)
+        #expect(report.claims == ["eventuallyDone": .held])
+        let start = try IndependentReplies.Machine.makeMachine()
+        var offers: [MachineStep<IndependentReplies.Machine>] = []
+        try start.visitOutcomes(for: nil) { outcome in
+            if case .step(let move) = outcome { offers.append(move) }
+            return true
+        }
+        try #require(offers.count == 2)
+        #expect(offers[0].action != offers[1].action)
+        let first = try #require(offers.first { $0.successor.snapshot != start.snapshot })
+        let second = try #require(offers.first { $0.successor.snapshot == start.snapshot })
+        var cursor = try ConcreteReplay(start)
+        let mismatched = try cursor.confirm(from: start.snapshot, action: second.action,
+                                              target: first.successor.snapshot, ordinal: 1, choice: nil)
+        #expect(!mismatched)
+    }
+
+    @Test("Unrelated work can neither replace a reply nor make it optional")
+    func unrelatedWork() async throws {
+        let report = try await #check(ReplyWithNoise.self, claims: \.eventuallyDone)
+        #expect(report.claims == ["eventuallyDone": .held])
+    }
+
+    @Test("An omitted finish cannot erase the retained negative cycle")
+    func stateBoundary() async throws {
+        let report = try await #check(ReplyStateBoundary.self, claims: \.eventuallyDone, failing: \.eventuallyDone)
+        #expect(report.constraintsApplied == ["onlyWaiting"])
+        try serviceRefutation(report, claim: "eventuallyDone", initial: ReplyStateBoundary.Machine.makeMachine(),
+                              property: .eventuallyDone)
+    }
+
+    @Test("Raw reply enabledness survives a constraint that removes every reply")
+    func actionBoundary() async throws {
+        var report: SwiftTLATesting.CheckReport?
+        await withKnownIssue {
+            report = try await #check(ReplyActionBoundary.self, claims: \.eventuallyDone)
+        } matching: { issue in
+            issue.comments.contains { $0.rawValue.contains("eventuallyDone") }
+        }
+        #expect(report?.constraintsApplied == ["onlyFinish"])
+        #expect(report?.claims == ["eventuallyDone": .undetermined])
+        #expect(report?.trace == nil)
+        let initial = try ReplyActionBoundary.Machine.makeMachine()
+        let result = try initial.checkReport(properties: [.eventuallyDone], checkDeadlock: false, maximumStates: 16)
+        guard case .exhausted(let graph) = result.outcome else {
+            Issue.record("Expected complete constrained exploration")
+            return
+        }
+        #expect(graph.initialStates == [initial.snapshot])
+        #expect(graph.edgeCount == 0)
+        let analysis = try #require(graph.temporalResults[.eventuallyDone])
+        #expect(analysis.status == .vacuous)
+        #expect(analysis.reason == .noFairBehavior)
+        #expect(analysis.witness == nil)
+        #expect(result.coverage.propertyResults[.eventuallyDone]?.observed == nil)
+    }
+
+    @Test("Both answers at a single site remain real slots, even with identical actions and endpoints")
+    func duplicateReplies() async throws {
+        let report = try await #check(DuplicatePoll.self, claims: \.eventuallyMarked, failing: \.eventuallyMarked)
+        let start = try DuplicatePoll.Machine.makeMachine()
+        let choices = try serviceRefutation(report, claim: "eventuallyMarked", initial: start, property: .eventuallyMarked)
+        try #require(choices.count == 2)
+        #expect(choices.map(\.taken) == [[0], [1]])
+        #expect(choices.map(\.values) == [[.bool(false)], [.bool(true)]])
+        #expect(report.distinctStates == 1)
+        #expect(report.transitions == 2)
+        try replayBothSlots(start, choices: choices)
+    }
+
+    private func replayBothSlots(_ start: DuplicatePoll.Machine, choices: [RecordedChoice]) throws {
+        var labels: [DuplicatePoll.Machine.Action] = []
+        try start.visitOutcomes(for: nil) { outcome in
+            if case .step(let step) = outcome { labels.append(step.action) }
+            return true
+        }
+        let call = try #require(labels.first)
+        #expect(labels == [call, call])
+        for (index, script) in choices.enumerated() {
+            let slot = index + 1
+            let row = ChoiceReceipt(slot: slot, visit: slot, ordinal: slot, script: script)
+            var cursor = try ConcreteReplay(start)
+            let accepted = try cursor.confirm(from: start.snapshot, action: call, target: start.snapshot,
+                                               ordinal: slot, choice: row, at: (slot, slot))
+            #expect(accepted)
+            // Exchanging two otherwise indistinguishable edges must fail at the receipt boundary.
+            var swapped = try ConcreteReplay(start)
+            let other = 3 - slot
+            let rejected = try swapped.confirm(from: start.snapshot, action: call, target: start.snapshot,
+                                                ordinal: other, choice: row, at: (other, other))
+            #expect(!rejected)
+            // Retain the checked Bool but select the other binding on the same label.
+            let altered = RecordedChoice(taken: [1 - index], sizes: script.sizes, values: script.values, inside: script.inside)
+            #expect(throws: RecordedChoiceError.mismatch) {
+                try withRecordedChoice(altered) {
+                    try start.visitOutcomes(for: call) { _ in true }
+                }
+            }
+        }
+    }
+}
+
+/// Check the public trace against an exhaustive typed check of the same model.
+/// The retained action and both endpoints constrain the loop. A concrete visit
+/// then checks each binding independently, even when two answers look alike.
+@discardableResult
+func serviceRefutation<M: StateMachine>(
+    _ report: SwiftTLATesting.CheckReport, claim: String, initial: M, property: M.Property
+) throws -> [RecordedChoice] {
+    #expect(report.outcome == .violated(claim))
+    #expect(report.claims == [claim: .violated])
+    let trace = try #require(report.trace)
+    let start = try #require(trace.cycleStart)
+    try #require(trace.steps.indices.contains(start) && start + 1 < trace.steps.count)
+    let end = try #require(trace.steps.last)
+    #expect(end.state == trace.steps[start].state)
+    let native = try initial.checkReport(properties: [property], checkDeadlock: false,
+                                         maximumStates: 32, stateComparison: .exact)
+    guard case .exhausted(let graph) = native.outcome else {
+        Issue.record("Expected a complete graph")
+        return []
+    }
+    let result = try #require(graph.temporalResults[property])
+    #expect(result.reason == .violatingFairLasso)
+    let witness = try #require(result.witness)
+    #expect(witness.prefix.first == initial.snapshot)
+    #expect(witness.prefix.last == witness.cycle.first)
+    #expect(witness.cycle.first == witness.cycle.last)
+    #expect(trace.cycleStart == witness.prefix.count - 1)
+    let names = (witness.prefixActions + witness.cycleActions).map { $0.map { _reportValue($0) } }
+    #expect(trace.steps.map(\.action) == [nil] + names)
+    let states = witness.prefix + Array(witness.cycle.dropFirst())
+    let actions = witness.prefixActions + witness.cycleActions
+    try #require(states.count == actions.count + 1)
+    var current = initial
+    var replies: [RecordedChoice] = []
+    for (index, action) in actions.enumerated() {
+        let call = try #require(action, "Implicit stuttering does not consume a service reply")
+        let successor = states[index + 1]
+        #expect(current.snapshot == states[index])
+        let retained = try #require(graph.transitions[current.snapshot])
+        #expect(retained.contains { $0.action == call && $0.target == successor })
+        var matches: [(M, RecordedChoice)] = []
+        try current.visitOutcomes(for: call) { outcome in
+            guard case .step(let step) = outcome, step.successor.snapshot == successor else { return true }
+            matches.append((step.successor, try #require(recordedChoice(inside: step.inside))))
+            return true
+        }
+        if index >= witness.prefixActions.count {
+            #expect(current.snapshot == successor)
+            replies += matches.map(\.1)
+        }
+        current = try #require(matches.first).0
+    }
+    #expect(!replies.isEmpty)
+    return replies
+}
