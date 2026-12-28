@@ -13,6 +13,7 @@ import Testing
 struct CheckMacroExpansionTests {
     private func expand(_ source: String) throws -> String {
         let file = Parser.parse(source: source)
+        try #require(!file.hasError)
         let context = BasicMacroExpansionContext(sourceFiles: [
             file: .init(moduleName: "Checks", fullFilePath: "/checks/Checks.swift")
         ])
@@ -80,17 +81,25 @@ struct CheckMacroExpansionTests {
 
     @Test("a stopping: argument is rejected: whether a stop is a finding follows from the model")
     func rejectsStopping() {
-        #expect(throws: (any Error).self) { try expand("#check(TicketOffice.self, stopping: .allowed)") }
+        #expect { try expand("#check(TicketOffice.self, stopping: .allowed)") } throws: {
+            String(describing: $0).hasPrefix("`#check` takes the model")
+        }
     }
 
     @Test("a claim named by anything but a key path to a property or a method of the model is rejected")
     func rejectsOtherClaimForms() {
-        #expect(throws: (any Error).self) { try expand(#"#check(TicketOffice.self, claims: \.seats[0])"#) }
-        #expect(throws: (any Error).self) { try expand("#check(TicketOffice.self, claims: someClaim)") }
+        #expect { try expand(#"#check(TicketOffice.self, claims: \.seats[0])"#) } throws: {
+            String(describing: $0).hasPrefix("Name a claim by a key path")
+        }
+        #expect { try expand("#check(TicketOffice.self, claims: someClaim)") } throws: {
+            String(describing: $0).hasPrefix("Name a claim as")
+        }
     }
 
     @Test("a model named by a value instead of a type is rejected")
     func rejectsValue() {
-        #expect(throws: (any Error).self) { try expand("#check(model)") }
+        #expect { try expand("#check(model)") } throws: {
+            String(describing: $0).hasPrefix("Name the model as")
+        }
     }
 }

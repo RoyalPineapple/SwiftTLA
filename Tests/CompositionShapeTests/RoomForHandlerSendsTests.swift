@@ -14,9 +14,11 @@ struct RoomForHandlerSendsTests {
     /// shapes). When it does, it must find TLC's 10 states.
     @Test func composerFindsTLCsStates() throws {
         let inputs = [false, true].map { H8.Machine.Action.go(f: $0) }
-        withKnownIssue("The composer does not compose a holder of links and owned members yet") {
+        try withKnownIssue("The composer does not compose a holder of links and owned members yet") {
             let graph = try ComposedCase("H8") { (H8(), inputs) }.graph().get()
             #expect(graph.states.count == 10, "composer: \(graph.states.count) states, TLC 10")
+        } matching: { issue in
+            (issue.error as? ComposerGap) == .notComposable
         }
     }
 
