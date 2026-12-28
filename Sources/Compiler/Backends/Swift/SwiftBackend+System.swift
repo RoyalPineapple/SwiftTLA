@@ -323,7 +323,8 @@ extension SwiftBackend {
 
     /// The root value already stores its state, control and outputs. Bind its typed
     /// cases here without registering another executable member for the same value.
-    private static func directOwnerSource(_ system: WiredSystemSyntax.System, compiled: MacroCompilation) throws -> String {
+    private static func directOwnerSource(_ system: WiredSystemSyntax.System, compiled: MacroCompilation,
+                                          actionCount: Int) throws -> String {
         let emitter = SwiftEmitter(model: compiled)
         var cases: [String] = []
         var inputs: [String] = []
@@ -984,7 +985,7 @@ extension SwiftBackend {
         func table(_ name: String, _ type: String, _ value: String) -> String {
             systemGeneric(name, type, value, generic: declaration.genericParameterClause != nil)
         }
-        let owner = try compiled.map { try directOwnerSource(system, compiled: $0) } ?? ""
+        let owner = try compiled.map { try directOwnerSource(system, compiled: $0, actionCount: descriptions.count) } ?? ""
         return observed.declarations + configurationType + ownedTakes + "\n" + """
         /// The machine of the system: checked, every order of its members' own steps and of the deliveries on its wires;
         /// run, the order the engine model `SystemScheduling` picks.
