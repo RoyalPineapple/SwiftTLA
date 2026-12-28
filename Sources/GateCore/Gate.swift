@@ -280,7 +280,7 @@ public enum Gate {
         let moduleNames = trees.reduce(into: [String: [TypeSyntax]]()) { names, file in
             names.merge(ClosedWorld.names(in: file.tree)) { $0 + $1 }
         }
-        let compared = ClosedWorld.compared(in: trees.map(\.tree), modelNames: macros.names)
+        let lookup = ClosedWorld.lookup(in: trees.map(\.tree), modelNames: macros.names)
         let exportsUnread = trees.contains { file in
             ClosedWorld.unreadImports(in: file.tree, read: Set(external.keys)).contains { declaration in
                 declaration.attributes.contains { $0.as(AttributeSyntax.self).flatMap(attributeName) == "_exported" }
@@ -302,7 +302,7 @@ public enum Gate {
             var world = ClosedWorld(file: file, hasModel: waiting.count > start || namesHolder)
             world.modelNames = macros.names
             world.moduleNames = moduleNames
-            world.compared = compared
+            world.lookup = lookup
             world.exportsUnreadModule = exportsUnread
             let imports = Set(tree.statements.compactMap { $0.item.as(ImportDeclSyntax.self)?.path.trimmedDescription })
             world.libraries = imports.intersection(external.keys)

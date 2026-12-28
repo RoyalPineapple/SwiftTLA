@@ -3,6 +3,20 @@
 import Testing
 
 struct OwnedConstraintTests {
+    @Test func memberActionQueriesLocalInputAtEntry() throws {
+        var machine = try GuardedPanel.Machine.makeMachine()
+        #expect(try machine.isEnabled(.press))
+        try machine.step(.press)
+        #expect(try machine._systemModelForStep().lamp.on)
+        try machine.step(.lock)
+        let locked = machine.snapshot
+        #expect(try !machine.isEnabled(.press))
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "No step of this action can be taken in this state")) {
+            try machine.step(.press)
+        }
+        #expect(machine.snapshot == locked)
+    }
+
     @Test func authoredFilterSeesTheChildAtEachEndpoint() throws {
         var machine = try OwnedPanel.Machine.makeMachine()
         for presses in 0...2 {
