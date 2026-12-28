@@ -7,9 +7,9 @@ import Testing
 /// input does not deliver it; a `MachineActor` delivers it afterwards, and lets other inputs in between. The check
 /// takes every input at every state.
 struct LinkedMemberTests {
-    @Test("A linked member's actor takes the messages at its door and its own steps, at any depth; its outputs are the model's")
+    @Test("A linked member defers its incoming messages and its own steps, at any depth")
     func linkedRunners() {
-        // The doorbell's wires: the chime's outputs (1), taken by the doorbell's own actor, and its door (2), taken by
+        // The doorbell's wires: the chime's outputs (1), taken by the doorbell, and its door (2), taken by
         // the chime's. The bell is owned: it has no wire.
         #expect(LinkedDoorbell.Machine._liveLinkedRunners == [[2]])
         #expect(OwnedDoorbell.Machine._liveLinkedRunners.isEmpty)
@@ -83,7 +83,7 @@ struct LinkedMemberTests {
         let actor = try await LinkedDoorbell.Machine.Actor { output, _, _ in
             if case .chimed(let count) = output { heard.withLock { $0.append(count) } }
         }
-        // The chime runs on an actor of its own, so the second press waits until the first ring has left the door:
+        // Delivery runs later, so the second press waits until the first ring has left the door:
         // a press while it still waits there is no step (the door holds one).
         try await actor.send(.press)
         try await actor.settle()
@@ -92,6 +92,40 @@ struct LinkedMemberTests {
         #expect(heard.withLock { $0 } == [1, 2])
         #expect(try await actor.model.confirmed == 2)
         #expect(try await actor.model.bell.rings == 2)
+    }
+
+    @Test("An arrival racing settlement leaves one checked path and no stranded messages")
+    func arrivalDuringSettlement() async throws {
+        typealias Machine = RoomyLinkedDoorbell.Machine
+        let start = try Machine.makeMachine()
+        let record = Locked<[CommittedStep<Machine>]>([])
+        let actor = try await Machine.Actor(machine: start, observing: { step in
+            record.withLock { $0.append(step) }
+        }, handler: nil)
+        try await actor.settle()
+        try await actor.send(.press)
+        // The second input can arrive while a delivery is scheduled or after the first park.
+        // Two places let either order commit. Multiple waiters must see the same completion.
+        async let first: Void = actor.settle()
+        async let second: Void = actor.settle()
+        try await actor.send(.press)
+        _ = try await (first, second)
+        try await actor.settle()
+
+        let path = record.withLock { $0 }
+        #expect(path.compactMap(\.input) == [.press, .press])
+        #expect(path.count == 6)
+        var at = start
+        for step in path {
+            #expect(step.before == at.snapshot)
+            let next = try at.successors().first { move in
+                move.machine.snapshot == step.after && (step.input == nil ? !Machine._isInput(move.action) : step.input == move.action)
+            }
+            at = try #require(next).machine
+        }
+        #expect(try at.isIdle)
+        #expect(try await actor.model.confirmed == 2)
+        #expect(try await actor.model.deliveries == 2)
     }
 
     @Test("Presses sent as fast as they come are each taken or refused as the check allows, never lost")

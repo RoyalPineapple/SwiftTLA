@@ -38,7 +38,7 @@ struct LinkedCopiesTests {
         #expect(try machine.isIdle)
     }
 
-    @Test("Each linked copy drains on its own actor")
+    @Test("The root drains every live copy and parks again after removing a copy")
     func actors() async throws {
         let actor = try await Machine.Actor()
         let first = MemberID<HubLight>(), second = MemberID<HubLight>()

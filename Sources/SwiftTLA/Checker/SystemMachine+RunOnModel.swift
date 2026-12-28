@@ -1,7 +1,7 @@
 extension SystemMachine {
     /// A model that holds only `@Owned` members runs on its own struct through the one model protocol (`_runOnModel`):
-    /// the run loads the struct once, takes each step in place and stores the struct back only when someone needs the
-    /// machine. A `@Linked` member at any depth runs on its own actor, which the struct does not hold.
+    /// the run loads the struct once, takes each step in place and stores it back only when needed.
+    /// A linked composition also needs the queues in its snapshot.
     public mutating func _liveRunOnModel(_ action: Action?, admitted: Bool = false, everyStep: Bool, guarded: Bool, committed: inout Int,
                                          deliver: ([Spec.Output], Self) throws -> Void) throws -> Bool {
         if let root = snapshot.owned {

@@ -39,9 +39,8 @@ public protocol LiveMachine: StateMachine {
     /// The error a send of `action`, which is not an input, throws.
     @_documentation(visibility: internal)
     static func _notAnInput(_ action: Action) -> any Error
-    /// The inside steps that each `@Linked` member's actor takes, one set for each linked member at any depth: the
-    /// messages arriving at its door and its own inside steps. A `MachineActor` leaves them to those actors; a `send` on
-    /// a value takes them in its run.
+    /// The deferred sites of each linked member. A value send includes these in its run. An actor
+    /// queues one later run for the whole composition after accepting an input.
     @_documentation(visibility: internal)
     static var _liveLinkedRunners: [Set<Int>] { get }
     /// Whether `action` takes a value only the model's holder sends. Such an action runs only inside its holder, which
@@ -101,7 +100,7 @@ struct MachineRun<Machine: LiveMachine> {
     fileprivate(set) var order: [Int]
     /// The inside steps the run has taken.
     fileprivate(set) var taken = 0
-    /// The inside steps this run leaves alone: in a `MachineActor`, those another actor takes.
+    /// The inside steps this run leaves alone: for an inbox run, the deferred deliveries.
     var held: Set<Int>
     /// For each inside step, how many members its population has, once asked, when that cannot change in a run.
     private var populationCounts: [Int]?
@@ -259,6 +258,7 @@ struct MachineRun<Machine: LiveMachine> {
     /// state after its last step.
     static func run(_ machine: inout Machine, input: Machine.Action?, committed: inout Int, holding held: Set<Int> = [],
                     picking picker: ChoicePicker? = nil, guarded: Bool = true,
+                    admitted: Bool = false, everyStep: Bool = false,
                     deliver: ([Machine.Output], Machine) throws -> Void) throws {
         // An action that is a step inside the model is refused before anything runs, so a refused send changes nothing.
         if let input, !Machine._isInput(input) {
@@ -269,33 +269,46 @@ struct MachineRun<Machine: LiveMachine> {
         // step with several outcomes.
         if held.isEmpty,
            try ChoicePicker.$current.withValue(picker, operation: {
-               try machine._liveRunOnModel(input, admitted: false, everyStep: false, guarded: guarded, committed: &committed, deliver: deliver)
+               try machine._liveRunOnModel(input, admitted: admitted, everyStep: everyStep, guarded: guarded,
+                                           committed: &committed, deliver: deliver)
            }) { return }
         // Preserve the service answers supplied to this run.
         var run = MachineRun<Machine>(holding: held, picking: picker, services: ServiceCalls.current ?? ServiceCalls(),
                                       guarded: guarded)
-        var step: Taken?
         if let input {
-            step = try run.inputWhenQuiet(input, to: &machine, committed: &committed, deliver: deliver)
-        } else {
-            step = try run.take(&machine)?.taken
+            // An actor's admitted input may refuse while work is in flight. It must leave the
+            // message pending for the scheduled run, without silently taking it before refusal.
+            let step: Taken
+            if admitted {
+                step = .copy(try run.input(input, to: machine))
+            } else {
+                step = try run.inputWhenQuiet(input, to: &machine, committed: &committed, deliver: deliver)
+            }
+            try finish(step, on: &machine, committed: &committed, everyStep: everyStep, deliver: deliver)
         }
-        while let taken = step {
-            step = nil
-            try finish(taken, on: &machine, committed: &committed, deliver: deliver)
-            step = try run.take(&machine)?.taken
+        while true {
+            // A commit can replace a copy and renumber the sites even when the count stays the same.
+            if admitted, let system = machine as? any ScheduledSystem {
+                run.held = Set(system.layout.runners.flatMap(\.steps))
+            }
+            guard let step = try run.take(&machine) else { return }
+            try finish(step.taken, on: &machine, committed: &committed, everyStep: everyStep, deliver: deliver)
         }
     }
 
     /// Counts the step `taken` and, for one taken on a copy, stores the machine after it and delivers its outputs.
     /// The run's machine is the only holder of its state while a step runs in place.
-    private static func finish(_ taken: Taken, on machine: inout Machine, committed: inout Int,
+    private static func finish(_ taken: Taken, on machine: inout Machine, committed: inout Int, everyStep: Bool = false,
                                deliver: ([Machine.Output], Machine) throws -> Void) throws {
         committed += 1
-        guard case .copy(let outcome) = taken else { return }
-        let outputs = try outcome.requests.map(Machine._liveOutput)
-        machine = outcome.machine
-        if !outputs.isEmpty { try deliver(outputs, machine) }
+        switch taken {
+        case .inPlace:
+            if everyStep { try deliver([], machine) }
+        case .copy(let outcome):
+            machine = outcome.machine
+            let outputs = try outcome.requests.map(Machine._liveOutput)
+            if everyStep || !outputs.isEmpty { try deliver(outputs, machine) }
+        }
     }
 
     /// The input `action` as one step from `machine`. A model takes no input while one of its inside steps can run
