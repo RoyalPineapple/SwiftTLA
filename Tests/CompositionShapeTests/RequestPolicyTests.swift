@@ -127,7 +127,8 @@ struct RequestPolicyTests {
         #expect(!caller.settled && caller.search.pending)
         let stale = caller._apply(answer)
         #expect(!stale)
-        let resumed = caller._take(site)
+        let finish = try #require(caller._turnList.first { !Holder._holdsActions($0) && $0 != site })
+        let resumed = caller._take(finish)
         #expect(resumed && caller.returned && !caller.settled)
     }
 }
