@@ -391,7 +391,7 @@ extension SwiftEmitter {
             var parameters: [String] = [], arguments: [String] = []
             for (position, field) in fields.enumerated() {
                 parameters.append("\(field.label) _a\(position): \(field.type)")
-                let prefix = field.label == "_" ? "" : field.label + ": "
+                let prefix = field.label == "_" ? "" : field.label.replacingOccurrences(of: "`", with: "") + ": "
                 arguments.append("\(prefix)_a\(position)")
             }
             entries.append("""
