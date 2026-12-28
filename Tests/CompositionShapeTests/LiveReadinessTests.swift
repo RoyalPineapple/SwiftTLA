@@ -105,8 +105,8 @@ struct LiveReadinessTests {
 
         #expect(try start.successors().map(\.action) == [first.action, first.action])
         #expect(try start.successors(for: first.action).count == 2)
-        let keys = steps.map(MachineStepKey<Machine>.init)
-        #expect(keys.compactMap { keys.firstIndex(of: $0) } == [0, 0, 2, 2])
+        let physical = steps.map(MachineStepKey<Machine>.init)
+        #expect(physical.compactMap { physical.firstIndex(of: $0) } == [0, 0, 2, 2])
         for collect in [false, true] {
             var checks = ModelChecks<Machine.Property>(properties: [], checkDeadlock: false)
             checks.collectRuns = collect
@@ -121,8 +121,8 @@ struct LiveReadinessTests {
             let typed = try graph.project(machine: start, starts: [start], checking: checks,
                 behavior: .initialAndNext, fairness: [], summary: run.summary)
             let transitions = try #require(typed.transitions[start.snapshot])
-            #expect(transitions.map(\.action) == keys.map(\.action))
-            #expect(transitions.map(\.target) == keys.map(\.snapshot))
+            #expect(transitions.map(\.action) == physical.map(\.action))
+            #expect(transitions.map(\.target) == physical.map(\.snapshot))
             if collect {
                 let evidence = try #require(run.summary.runEvidence as? RunEvidence<Machine>)
                 #expect(!evidence.incomplete)
