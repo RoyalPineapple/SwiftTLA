@@ -15,11 +15,18 @@ package struct ReceiverValueRequirements {
     // Spell only the receiver projections already used for the conformance bounds.
     private final class AssociatedTypes: SyntaxRewriter {
         let parameters: [String]
+        let payloads: Set<String>
         var values: Set<String> = []
 
-        init(_ parameters: [String]) {
+        init(_ parameters: [String], payloads: Set<String>) {
+            self.payloads = payloads
             self.parameters = parameters
             super.init(viewMode: .sourceAccurate)
+        }
+
+        override func visit(_ node: IdentifierTypeSyntax) -> TypeSyntax {
+            if payloads.contains(node.name.trimmedDescription) { values.insert(node.name.trimmedDescription) }
+            return super.visit(node)
         }
 
         override func visit(_ node: MemberTypeSyntax) -> TypeSyntax {
@@ -49,14 +56,18 @@ package struct ReceiverValueRequirements {
             guard parameter.inheritedType?.trimmedDescription.split(separator: ".").last == "Model" else { return nil }
             return parameter.name.trimmedDescription
         } ?? []
-        guard !parameters.isEmpty else {
+        // Stored payloads need value witnesses only when checked. Running the
+        // authored operation still works for a plain Sendable payload.
+        let payloads = Set(owner?.genericParameterClause?.parameters.map { $0.name.trimmedDescription } ?? [])
+            .subtracting(parameters)
+        guard !parameters.isEmpty || !payloads.isEmpty else {
             spellings = [:]
             projections = []
             additionalProtocols = ""
             clause = ""
             return
         }
-        let associated = AssociatedTypes(parameters)
+        let associated = AssociatedTypes(parameters, payloads: payloads)
         var types: [String: String] = [:]
         func read(_ type: TypeSyntax) {
             types[type.trimmedDescription] = associated.rewrite(type).trimmedDescription
