@@ -1104,6 +1104,10 @@ package struct LiveExecution {
         @_documentation(visibility: internal)
         public typealias _OwnedState = State
         @_documentation(visibility: internal)
+        public static func _ownedState(_ machine: Self) -> State {
+            machine.state
+        }
+        @_documentation(visibility: internal)
         public static func _ownedState(_ _model: SystemModel) -> State {
             State(phase: _model.phase, committed: _model.committed, failed: _model.failed, everStopped: _model.everStopped)
         }
@@ -1236,10 +1240,6 @@ package struct LiveExecution {
                 _ = try _model._performStep(_request)
                 return true
             } == true
-        }
-        @_documentation(visibility: internal)
-        public static func _systemRequesting(_ _model: LiveExecution, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> LiveExecution {
-            return _model
         }
         private static func _nativeFormalValue0(_ value: Phase) throws -> SwiftTLA.TLAValue {
             return try { () throws -> SwiftTLA.TLAValue in
@@ -1621,7 +1621,7 @@ package struct LiveExecution {
         #else
         let _build = "release"
         #endif
-        return ("e130e0b419aa067c04e0867d040a4cf183b6bf0df770a485836beac1f6630983", _build, [])
+        return ("301ef90d13ec521b15e24f47f71d89a41d3097b1a66454187de3d560ed30f676", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

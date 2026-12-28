@@ -891,6 +891,10 @@ struct Scheduler {
         @_documentation(visibility: internal)
         public typealias _OwnedState = State
         @_documentation(visibility: internal)
+        public static func _ownedState(_ machine: Self) -> State {
+            machine.state
+        }
+        @_documentation(visibility: internal)
         public static func _ownedState(_ _model: SystemModel) -> State {
             State(order: _model.order, present: _model.present, ready: _model.ready, ran: _model.ran, overtaken: _model.overtaken)
         }
@@ -1095,10 +1099,6 @@ struct Scheduler {
                 _ = try _model._performStep(_request)
                 return true
             } == true
-        }
-        @_documentation(visibility: internal)
-        public static func _systemRequesting(_ _model: Scheduler, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> Scheduler {
-            return _model
         }
         private static func _nativeFormalValue0(_ value: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
             return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
@@ -1473,7 +1473,7 @@ struct Scheduler {
         #else
         let _build = "release"
         #endif
-        return ("cdc25e3d9c146d353104a672fa2444cc76e6e4f6c49e6e05a6129007b318816d", _build, [])
+        return ("68226e83819f8485ec8dc5c559d421b20c7c584ea80daf6a3b86add826547912", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

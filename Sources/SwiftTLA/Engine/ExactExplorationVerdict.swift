@@ -819,6 +819,10 @@ package struct ExactExplorationVerdict {
         @_documentation(visibility: internal)
         public typealias _OwnedState = State
         @_documentation(visibility: internal)
+        public static func _ownedState(_ machine: Self) -> State {
+            machine.state
+        }
+        @_documentation(visibility: internal)
         public static func _ownedState(_ _model: SystemModel) -> State {
             State(limit: _model.limit, applies: _model.applies, finished: _model.finished)
         }
@@ -942,10 +946,6 @@ package struct ExactExplorationVerdict {
                 _ = try _model._performStep(_request)
                 return true
             } == true
-        }
-        @_documentation(visibility: internal)
-        public static func _systemRequesting(_ _model: ExactExplorationVerdict, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> ExactExplorationVerdict {
-            return _model
         }
         static let _domain_assess_0: [Limit] = SwiftTLA._authoredDomain([Limit.`deadlockNotSelected`, Limit.`deadlockUndetermined`, Limit.`excluded`, Limit.`fingerprints`, Limit.`projected`, Limit.`propertiesNotSelected`, Limit.`propertiesUndetermined`, Limit.`starts`, Limit.`stopped`, Limit.`traversalDependent`, Limit.`unavailable`] as [Limit])
         private static func _nativeFormalValue0(_ value: Limit) throws -> SwiftTLA.TLAValue {
@@ -1299,7 +1299,7 @@ package struct ExactExplorationVerdict {
         #else
         let _build = "release"
         #endif
-        return ("577633d6247b5ac8f2062246b119dcd073f38b1bd00f081c6589b7e64d235a0b", _build, [])
+        return ("c702a9ff03c34df84f103ede13e610d9b0ba82c46d1cd27d8efe30707effc671", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

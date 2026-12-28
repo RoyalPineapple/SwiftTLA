@@ -696,10 +696,6 @@ struct FairCycleSearch {
 
     var _swiftTLAArriving: [SwiftTLA.TransitionEffectObservation]?
 
-    /// Which box of a model holding this one the model is: 0 except while the holder takes one of its own
-    /// actions (`_systemRequesting`). A trace names the holder's method that took each output by it.
-    var _swiftTLARequester: SwiftTLA.TLAValue.IntegerLiteralType = 0
-
     private static func start() async throws {
         SwiftTLA._unavailableProcessCall()
     }
@@ -2069,6 +2065,10 @@ struct FairCycleSearch {
         @_documentation(visibility: internal)
         public typealias _OwnedState = State
         @_documentation(visibility: internal)
+        public static func _ownedState(_ machine: Self) -> State {
+            machine.state
+        }
+        @_documentation(visibility: internal)
         public static func _ownedState(_ _model: SystemModel) -> State {
             State(searching: _model.searching, graph: _model.graph, ranks: _model.ranks, fairness: _model.fairness, required: _model.required, root: _model.root, node: _model.node, visited: _model.visited, status: _model.status, level: _model.level, parent: _model.parent, parentEdge: _model.parentEdge, numbered: _model.numbered, head: _model.head, current: _model.current, edge: _model.edge, bestParent: _model.bestParent, bestEdge: _model.bestEdge, found: _model.found, walker: _model.walker, cycle: _model.cycle, cycleEdges: _model.cycleEdges)
         }
@@ -2390,12 +2390,6 @@ struct FairCycleSearch {
                 _ = try _model._performStep(_request)
                 return true
             } == true
-        }
-        @_documentation(visibility: internal)
-        public static func _systemRequesting(_ _model: FairCycleSearch, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> FairCycleSearch {
-            var _model = _model
-            _model._swiftTLARequester = _requester
-            return _model
         }
         static let _domain_find_0: [StateGraph] = SwiftTLA._authoredDomain([] as [StateGraph])
         static let _domain_find_1: [[SwiftTLA.TLAValue.IntegerLiteralType]] = SwiftTLA._authoredDomain([] as [[SwiftTLA.TLAValue.IntegerLiteralType]])
@@ -2969,7 +2963,7 @@ struct FairCycleSearch {
         #else
         let _build = "release"
         #endif
-        return ("5ce9970936730fdafa56752fcab17a33a27f7ba4fba4311e1e26c20546e926a1", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("4815ff3ac0a866479839dd99dd31571cec4fb0ae3891d028634c47a2afebb174", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

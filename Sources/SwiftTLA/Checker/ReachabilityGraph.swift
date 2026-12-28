@@ -490,6 +490,7 @@ public struct SafetyCounterexample<Machine: StateMachine>: Sendable {
     package var locations: [Int: AuthoredBranchLocation] = [:]
     package var branchEvidence: [Int: ObservedBranchEvidence] = [:]
     package var slots: [Int: Int] = [:]
+    package var turnReceipts: [Int: TurnReceipt] = [:]
     package var reached: ReachabilityGraph<Machine>.ArrivalPaths = [:]
 
     package func reachabilityWitness(for property: Machine.Property)
@@ -567,6 +568,9 @@ struct CheckedEvidence<Machine: StateMachine>: ~Copyable {
     fileprivate var visits: [Int: Int] { columns.visits }
 
     private var rows: PhysicalRows? = .init()
+    // Retained graph positions are one-based, including parallel equal moves.
+    fileprivate private(set) var turnReceipts: [Int: TurnReceipt] = [:]
+    private var incomingReceipt: TurnReceipt?
     private var choices: [Int: ChoiceReceipt] = [:]
     private var repeats: [Int: Int] = [:]
 
@@ -685,10 +689,12 @@ struct CheckedEvidence<Machine: StateMachine>: ~Copyable {
         let source: Int?
         let action: Machine.Action?
         let occurrence: Int
+        let receipt: TurnReceipt?
     }
 
     /// The successful callback's concrete ordinal counts even a constraint exclusion.
-    mutating func beginArrival(_ ordinal: Int, host: Int) {
+    mutating func beginArrival(_ ordinal: Int, host: Int, receipt: TurnReceipt? = nil) {
+        incomingReceipt = receipt
         rejected.removeAll(keepingCapacity: true)
         currentVisit = host
         pendingMove = ordinal
@@ -716,6 +722,7 @@ struct CheckedEvidence<Machine: StateMachine>: ~Copyable {
               redirected || columns.states[target] == snapshot else { throw ExplorationError.configurationMismatch }
         let slot = try columns.append(action, actual: snapshot, redirected: redirected, visit: pendingMove, keptInRow: local)
         try rows!.append(from: source + 1, to: target + 1, slot: slot)
+        if let incomingReceipt { turnReceipts[slot] = incomingReceipt }
         if let choice, !choice.taken.isEmpty {
             choices[slot] = ChoiceReceipt(slot: slot, visit: pendingMove, ordinal: ordinal, script: choice)
         }
@@ -746,7 +753,7 @@ struct CheckedEvidence<Machine: StateMachine>: ~Copyable {
         switch event {
         case .state, .edge: break
         case .invariantFailure(let property, let snapshot, let predecessor, let action):
-            let arrival = Arrival(source: predecessor, action: action, occurrence: pendingMove)
+            let arrival = Arrival(source: predecessor, action: action, occurrence: pendingMove, receipt: incomingReceipt)
             // One check reports each failed invariant of one arrival in a row.
             if let current = currentArrival, current.snapshot == snapshot,
                current.arrival.source == predecessor, current.arrival.action == action,
@@ -759,7 +766,7 @@ struct CheckedEvidence<Machine: StateMachine>: ~Copyable {
             if currentArrival?.recorded == true { violations[snapshot, default: []].append(.invariant(property)) }
             if arrivals.index(forKey: snapshot) == nil { arrivals[snapshot] = arrival }
         case .temporalSafetyProbeFailure(let property, let snapshot, let predecessor, let action):
-            let arrival = Arrival(source: predecessor, action: action, occurrence: pendingMove)
+            let arrival = Arrival(source: predecessor, action: action, occurrence: pendingMove, receipt: incomingReceipt)
             if temporalProbeWitnesses[property] == nil {
                 firstBoundary[property] = currentVisit
                 temporalProbeWitnesses[property] = (snapshot, arrival)
@@ -770,7 +777,7 @@ struct CheckedEvidence<Machine: StateMachine>: ~Copyable {
             currentArrival = nil
             lastViolation = .deadlock(state: state)
         case .reachability(let property, let snapshot, let predecessor, let action):
-            let arrival = Arrival(source: predecessor, action: action, occurrence: pendingMove)
+            let arrival = Arrival(source: predecessor, action: action, occurrence: pendingMove, receipt: incomingReceipt)
             goalStates[property, default: []].insert(snapshot)
             if goalWitnesses[property] == nil { goalWitnesses[property] = (snapshot, arrival) }
             if arrivals.index(forKey: snapshot) == nil { arrivals[snapshot] = arrival }
@@ -795,7 +802,8 @@ struct CheckedEvidence<Machine: StateMachine>: ~Copyable {
     }
 
     fileprivate func trace(to finding: Finding, observing evidence: ValidationBranchEvidence? = nil) throws
-        -> (steps: [(action: Machine.Action?, state: Machine.Snapshot)], branches: [Int: ObservedBranchEvidence], slots: [Int: Int]) {
+        -> (steps: [(action: Machine.Action?, state: Machine.Snapshot)], branches: [Int: ObservedBranchEvidence],
+            slots: [Int: Int], receipts: [Int: TurnReceipt]) {
         let goal: Int
         let final: (action: Machine.Action, state: Machine.Snapshot)?
         switch finding {
@@ -803,7 +811,7 @@ struct CheckedEvidence<Machine: StateMachine>: ~Copyable {
             goal = state
             final = nil
         case .arrival(let snapshot, let arrival, _):
-            guard let source = arrival.source, let action = arrival.action else { return ([(nil, snapshot)], [:], [:]) }
+            guard let source = arrival.source, let action = arrival.action else { return ([(nil, snapshot)], [:], [:], [:]) }
             goal = source
             final = (action, snapshot)
         }
@@ -820,15 +828,28 @@ struct CheckedEvidence<Machine: StateMachine>: ~Copyable {
             if let evidence = evidence?.decisiveArrival { branches[steps.count] = evidence }
             steps.append((final.action, final.state))
         }
-        return (steps, branches, slots)
+        var receipts = turnReceipts.onPath(prefix.edges)
+        if case .arrival(_, let arrival, _) = finding, let receipt = arrival.receipt {
+            receipts[steps.count - 1] = receipt
+        }
+        return (steps, branches, slots, receipts)
     }
 
     func partialFindings() throws -> ReachabilityGraph<Machine>.PartialFindings {
+        var receipts: [Machine.Property: [Int: TurnReceipt]] = [:]
         func paths(_ findings: [Machine.Property: (snapshot: Machine.Snapshot, arrival: Arrival)]) throws
             -> ReachabilityGraph<Machine>.ArrivalPaths {
-            try findings.mapValues { try trace(to: .arrival($0.snapshot, $0.arrival, [])).steps }
+            var result: ReachabilityGraph<Machine>.ArrivalPaths = [:]
+            for (property, item) in findings {
+                let route = try trace(to: .arrival(item.snapshot, item.arrival, []))
+                result[property] = route.steps
+                if !route.receipts.isEmpty { receipts[property] = route.receipts }
+            }
+            return result
         }
-        return try (goals: paths(goalWitnesses), temporalSafety: paths(temporalProbeWitnesses))
+        let goals = try paths(goalWitnesses)
+        let probes = try paths(temporalProbeWitnesses)
+        return (goals, probes, receipts)
     }
 }
 
@@ -844,7 +865,7 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
     ) throws -> (summary: MachineValidationSummary<Machine.Property>, graph: CheckedGraph<Machine>?)
 
     package typealias ArrivalPaths = [Machine.Property: [(action: Machine.Action?, state: Machine.Snapshot)]]
-    package typealias PartialFindings = (goals: ArrivalPaths, temporalSafety: ArrivalPaths)
+    package typealias PartialFindings = (goals: ArrivalPaths, temporalSafety: ArrivalPaths, receipts: [Machine.Property: [Int: TurnReceipt]])
 
     package struct CheckObservation {
         package let resolveFairness: ((Machine) throws -> [MachineFairnessCondition<Machine.Snapshot, Machine.Action>])?
@@ -864,6 +885,8 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
     private let redirects: Set<Int>
     private var failedRefinementSlot: [Machine.Property: Int] = [:]
     private let arrivals: [Machine.Snapshot: CheckedEvidence<Machine>.Arrival]
+    private let turnReceipts: [Int: TurnReceipt]
+    package private(set) var temporalReceipts: [Machine.Property: [Int: TurnReceipt]] = [:]
     private let discovery: Discovery
     public let safetyViolations: [Machine.Snapshot: [SafetyViolation<Machine.Property>]]
     /// States with no executable successor, before constraint filtering or check selection.
@@ -1109,6 +1132,7 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
             }
             witness.locations = Machine.authoredBranchLocations
             witness.slots = path.slots
+            witness.turnReceipts = path.receipts
             let partial = try capture.partialFindings()
             witness.reached = partial.goals
             witness.branchEvidence = path.branches
@@ -1155,6 +1179,7 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
         symmetryOmittedSnapshots = searchIdentity == .symmetry && identityEvidence?.omittedSnapshots == true
         fingerprintOmittedSnapshots = stateComparison == .fingerprint64 && identityEvidence?.fingerprintCollided == true
         self.dependsOnLevel = dependsOnLevel
+        turnReceipts = capture.facts.turnReceipts
         arrivals = capture.facts.arrivals
         discovery = capture.facts.discovery
         var violations = capture.facts.violations
@@ -1183,6 +1208,7 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
         let properties = capture.facts.conditions
         for (property, recorded) in capture.facts.temporalProbeWitnesses where properties[property] != nil {
             let trace = try capture.facts.trace(to: .arrival(recorded.snapshot, recorded.arrival, []))
+            if !trace.receipts.isEmpty { temporalReceipts[property] = trace.receipts }
             temporalResults[property] = .init(status: .violated, reason: .violatingSafetyPrefix,
                 safetyPrefix: .init(states: trace.steps.map(\.state), actions: trace.steps.dropFirst().map(\.action),
                     isOutsideRetainedGraph: true))
@@ -1207,6 +1233,10 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
                 throw ExplorationError.configurationMismatch
             }
             temporalResults[property] = analysis
+            if analysis.status == .violated, analysis.safetyPrefix?.isOutsideRetainedGraph != true,
+               !turnReceipts.isEmpty {
+                temporalReceipts[property] = turnReceipts.onPath(trace.edges)
+            }
             let status = analysis.status.authored
             if status != .violated { trace = .init(path: [], loop: [], edges: []) }
             let reply: Checker.StepInput
@@ -1244,6 +1274,11 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
     /// A shortest path observed by this traversal, including its initial state.
     /// A checked step can require run-owned context that an application call does not receive.
     public func trace(to target: Machine.Snapshot) throws -> [(action: Machine.Action?, state: Machine.Snapshot)] {
+        try reportPath(to: target).steps
+    }
+
+    package func reportPath(to target: Machine.Snapshot) throws
+        -> (steps: [(action: Machine.Action?, state: Machine.Snapshot)], receipts: [Int: TurnReceipt]) {
         guard isReported(target) else { throw ExplorationError.traceTargetNotReachable }
         let goal: Int
         var boundary: (action: Machine.Action?, state: Machine.Snapshot)?
@@ -1251,7 +1286,7 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
             goal = id
         } else {
             guard let arrival = arrivals[target], let source = arrival.source, let action = arrival.action else {
-                return [(nil, target)]
+                return ([(nil, target)], [:])
             }
             goal = source
             boundary = (action, target)
@@ -1259,28 +1294,32 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
         let route = try CheckedEvidence<Machine>.prefix(endingAt: goal, discovery: discovery, topology: topology, redirects: redirects)
         var path: [(action: Machine.Action?, state: Machine.Snapshot)] = [(nil, snapshots[route.path[0] - 1])]
         path += route.edges.map { (actions[$0 - 1], snapshots[topology.targets[$0 - 1] - 1]) }
-        if let boundary { path.append(boundary) }
-        return path
+        var receipts = turnReceipts.onPath(route.edges)
+        if let boundary {
+            if let receipt = arrivals[target]?.receipt { receipts[path.count] = receipt }
+            path.append(boundary)
+        }
+        return (path, receipts)
     }
 
     /// Select among the concrete shortest discovery prefixes. Reports supply their own
     /// presentation order for ties. No claim evaluator or model expansion runs here.
     package func reportedViolation<Rendered>(
         of violation: SafetyViolation<Machine.Property>,
-        render: ([(action: Machine.Action?, state: Machine.Snapshot)]) throws -> Rendered,
+        render: ([(action: Machine.Action?, state: Machine.Snapshot)], [Int: TurnReceipt]) throws -> Rendered,
         precedes: (Rendered, Rendered) throws -> Bool) throws -> Rendered? {
         var selected: (length: Int, value: Rendered)?
         let targets = violation == .deadlock ? deadlockedStates :
             Set(safetyViolations.compactMap { $0.value.contains(violation) ? $0.key : nil })
         for target in targets {
-            let path = try trace(to: target)
-            if let selected, path.count > selected.length { continue }
-            let candidate = try render(path)
+            let path = try reportPath(to: target)
+            if let selected, path.steps.count > selected.length { continue }
+            let candidate = try render(path.steps, path.receipts)
             if let best = selected {
-                let earlier = try path.count == best.length && precedes(candidate, best.value)
-                guard TemporalOrder.prefersReport(length: path.count, over: best.length, earlier: earlier) else { continue }
+                let earlier = try path.steps.count == best.length && precedes(candidate, best.value)
+                guard TemporalOrder.prefersReport(length: path.steps.count, over: best.length, earlier: earlier) else { continue }
             }
-            selected = (path.count, candidate)
+            selected = (path.steps.count, candidate)
         }
         return selected?.value
     }

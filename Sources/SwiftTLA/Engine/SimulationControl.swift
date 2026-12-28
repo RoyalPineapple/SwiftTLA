@@ -2277,6 +2277,10 @@ struct SimulationControl {
         @_documentation(visibility: internal)
         public typealias _OwnedState = State
         @_documentation(visibility: internal)
+        public static func _ownedState(_ machine: Self) -> State {
+            machine.state
+        }
+        @_documentation(visibility: internal)
         public static func _ownedState(_ _model: SystemModel) -> State {
             State(phase: _model.phase, outcome: _model.outcome, result: _model.result, eligible: _model.eligible, tracesDone: _model.tracesDone, depth: _model.depth, inspection: _model.inspection, rawSuccessorSeen: _model.rawSuccessorSeen, observedRawSinceLastStep: _model.observedRawSinceLastStep)
         }
@@ -2469,10 +2473,6 @@ struct SimulationControl {
                 _ = try _model._performStep(_request)
                 return true
             } == true
-        }
-        @_documentation(visibility: internal)
-        public static func _systemRequesting(_ _model: SimulationControl, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> SimulationControl {
-            return _model
         }
         static let _domain_inspectAction_0: [SwiftTLA.TLAValue.BooleanLiteralType] = SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType])
         static let _domain_inspectAction_1: [SwiftTLA.TLAValue.BooleanLiteralType] = SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType])
@@ -3332,7 +3332,7 @@ struct SimulationControl {
         #else
         let _build = "release"
         #endif
-        return ("bf1e6fc65354e243d2f90e5a7ee22577b0094bb38851230998216f56c58956e1", _build, [])
+        return ("8904dc772ff2a5e9de90785fe71e00e06d3641440f86991ebf09066f31926b02", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

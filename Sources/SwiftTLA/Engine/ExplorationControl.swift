@@ -1626,6 +1626,10 @@ struct ExplorationControl {
         @_documentation(visibility: internal)
         public typealias _OwnedState = State
         @_documentation(visibility: internal)
+        public static func _ownedState(_ machine: Self) -> State {
+            machine.state
+        }
+        @_documentation(visibility: internal)
         public static func _ownedState(_ _model: SystemModel) -> State {
             State(phase: _model.phase, outcome: _model.outcome, discovered: _model.discovered, head: _model.head, layerStart: _model.layerStart, layerEnd: _model.layerEnd, level: _model.level, visiting: _model.visiting, violationHeld: _model.violationHeld)
         }
@@ -1812,10 +1816,6 @@ struct ExplorationControl {
                 _ = try _model._performStep(_request)
                 return true
             } == true
-        }
-        @_documentation(visibility: internal)
-        public static func _systemRequesting(_ _model: ExplorationControl, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> ExplorationControl {
-            return _model
         }
         private static func _nativeFormalValue0(_ value: Phase) throws -> SwiftTLA.TLAValue {
             return try { () throws -> SwiftTLA.TLAValue in
@@ -2466,7 +2466,7 @@ struct ExplorationControl {
         #else
         let _build = "release"
         #endif
-        return ("2bf7c0d360619e78036d3dec3e0bcc1ac9cdf67cc04e97deef991960633c71a9", _build, [])
+        return ("9a7725916671a5bf3a408901016b7b24f4c4e1c30332debd67989d38a11cb38c", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

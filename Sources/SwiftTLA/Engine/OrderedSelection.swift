@@ -706,6 +706,10 @@ package struct OrderedSelection {
         @_documentation(visibility: internal)
         public typealias _OwnedState = State
         @_documentation(visibility: internal)
+        public static func _ownedState(_ machine: Self) -> State {
+            machine.state
+        }
+        @_documentation(visibility: internal)
         public static func _ownedState(_ _model: SystemModel) -> State {
             State(position: _model.position, selected: _model.selected, finished: _model.finished)
         }
@@ -811,10 +815,6 @@ package struct OrderedSelection {
                 _ = try _model._performStep(_request)
                 return true
             } == true
-        }
-        @_documentation(visibility: internal)
-        public static func _systemRequesting(_ _model: OrderedSelection, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> OrderedSelection {
-            return _model
         }
         private static func _nativeFormalValue0(_ value: [SwiftTLA.TLAValue.BooleanLiteralType]) throws -> SwiftTLA.TLAValue {
             return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
@@ -1084,7 +1084,7 @@ package struct OrderedSelection {
         #else
         let _build = "release"
         #endif
-        return ("685a3826f4d112b10c3aa95452d21d99c3b824a7ff8b5a19e21bf6af9003000a", _build, [])
+        return ("acc285a95a187e75d7fedd54a3279cde517f7fce1916dbba8c357e0dbb26c287", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

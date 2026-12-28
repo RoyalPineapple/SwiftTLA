@@ -40,28 +40,55 @@ package struct SystemReplay<Spec: SystemSpecification>: Sendable {
         return selected
     }
 
-    /// Choose only among outcomes of the real turn. A choice can have one recorded arrival even when
-    /// the application would have to refuse an ambiguous action.
-    private func take(_ machine: inout Machine, _ action: Spec.Action, _ index: Int) throws {
-        var outcomes = try machine.turnOutcomes(action, inputOnly: false)
-        if outcomes.count > 1 {
-            let expected = turns[index]
-            outcomes = try outcomes.filter {
-                try $0.machine._recordedTurn(action, from: machine.snapshot, to: $0.machine.snapshot) == expected
+    /// Execute the recorded choice once in replay. Compare the actual consumed
+    /// outputs of that attempt, including indistinguishable destination states.
+    private func take(_ machine: inout Machine, _ action: Spec.Action, _ index: Int) throws -> RecordedTurn {
+        let expected = turns[index]
+        var chosen: MachineStep<Machine>?
+        var actual: RecordedTurn?
+        func attempt() throws {
+            try machine.visitLive(action, inputOnly: false, quiet: true) { step in
+                guard let receipt = step.receipt, receipt.inside == expected.inside,
+                      let turn = try machine._recordedTurn(action, from: machine.snapshot,
+                                                           to: step.successor.snapshot, receipt: receipt),
+                      turn.events == expected.events, turn.call == expected.call,
+                      turn.emitted == expected.emitted else { return true }
+                guard chosen == nil else { throw CounterexampleReplayError.ambiguousAction(step: index) }
+                chosen = step
+                actual = turn
+                return true
             }
-            guard !outcomes.isEmpty else { throw CounterexampleReplayError.snapshotMismatch(step: index) }
         }
-        let outcome = try MachineRun<Machine>.only(outcomes)
-        for request in outcome.requests { _ = try Machine._liveOutput(request) }
-        machine = outcome.machine
+        try TurnReceipt.recording(for: Machine.self) {
+            try withoutPicking {
+                if let choice = expected.choice {
+                    guard choice.inside == expected.inside else { throw CounterexampleReplayError.turnMismatch(step: index) }
+                    do {
+                        try withRecordedChoice(choice, attempt)
+                    } catch RecordedChoiceError.mismatch {
+                        throw CounterexampleReplayError.turnMismatch(step: index)
+                    }
+                } else {
+                    try attempt()
+                }
+            }
+        }
+        guard let chosen, let actual else { throw CounterexampleReplayError.turnMismatch(step: index) }
+        for request in chosen.outputs { _ = try Machine._liveOutput(request) }
+        machine = chosen.successor
+        return actual
     }
 
     package func run(_ machine: inout Machine) throws {
         var path: [Machine.Snapshot] = []
+        var selected: RecordedTurn?
         let last = turns.count - 1
         try machine.replaySteps(configuration: start, count: turns.count, hasCommand: { $0 > 0 },
-                                action: action, applying: take) { current, before, action, index in
-            guard let actual = try current._recordedTurn(action, from: before, to: current.snapshot),
+                                action: action, applying: { target, input, index in
+            selected = try take(&target, input, index)
+        }) { current, before, action, index in
+            defer { selected = nil }
+            guard let actual = try selected ?? current._recordedTurn(action, from: before, to: current.snapshot),
                   actual.events == turns[index].events, actual.call == turns[index].call else {
                 throw CounterexampleReplayError.turnMismatch(step: index)
             }

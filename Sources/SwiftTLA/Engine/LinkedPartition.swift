@@ -845,6 +845,10 @@ package struct LinkedPartition {
         @_documentation(visibility: internal)
         public typealias _OwnedState = State
         @_documentation(visibility: internal)
+        public static func _ownedState(_ machine: Self) -> State {
+            machine.state
+        }
+        @_documentation(visibility: internal)
         public static func _ownedState(_ _model: SystemModel) -> State {
             State(blocks: _model.blocks, next: _model.next, representatives: _model.representatives, pc: _model.pc)
         }
@@ -961,10 +965,6 @@ package struct LinkedPartition {
                 _ = try _model._performStep(_request)
                 return true
             } == true
-        }
-        @_documentation(visibility: internal)
-        public static func _systemRequesting(_ _model: LinkedPartition, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> LinkedPartition {
-            return _model
         }
         private static func _nativeFormalValue0(_ value: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
             return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
@@ -1338,7 +1338,7 @@ package struct LinkedPartition {
         #else
         let _build = "release"
         #endif
-        return ("4b96e5fdcdfa52b4193e6a3fec749d74ca3f12ea5f4feae3cbc7c70fa9cb000f", _build, [])
+        return ("23a3ea52aafdff0f0a0a41013e03925626424c4d3f71d81f7e85ec5f792ef34b", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

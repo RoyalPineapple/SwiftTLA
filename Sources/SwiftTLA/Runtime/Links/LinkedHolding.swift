@@ -42,7 +42,7 @@ public enum _LinkedHolding {
     /// holder's: it joins the holder's step, as if the holder had sent it. False outside such a step.
     public static func forward(_ sent: Sent) -> Bool {
         guard let log = _AuthoredEffectLog.current else { return false }
-        log.append(_AuthoredRequest(requester: 0, output: sent.message))
+        log.append(sent.message)
         return true
     }
 

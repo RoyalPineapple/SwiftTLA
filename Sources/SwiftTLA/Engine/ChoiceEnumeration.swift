@@ -953,6 +953,10 @@ package struct ChoiceEnumeration {
         @_documentation(visibility: internal)
         public typealias _OwnedState = State
         @_documentation(visibility: internal)
+        public static func _ownedState(_ machine: Self) -> State {
+            machine.state
+        }
+        @_documentation(visibility: internal)
         public static func _ownedState(_ _model: SystemModel) -> State {
             State(script: _model.script, taken: _model.taken, sizes: _model.sizes, orderCount: _model.orderCount, orderNodes: _model.orderNodes, node: _model.node, ended: _model.ended, phase: _model.phase)
         }
@@ -1083,10 +1087,6 @@ package struct ChoiceEnumeration {
                 _ = try _model._performStep(_request)
                 return true
             } == true
-        }
-        @_documentation(visibility: internal)
-        public static func _systemRequesting(_ _model: ChoiceEnumeration, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> ChoiceEnumeration {
-            return _model
         }
         private static func _nativeFormalValue0(_ value: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
             return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
@@ -1427,7 +1427,7 @@ package struct ChoiceEnumeration {
         #else
         let _build = "release"
         #endif
-        return ("f2dd12598837404955c6c50ade01c27be67bdb4d88780c8e076b59cfe6943cc9", _build, [])
+        return ("56b232d7dad5a1724b4ab4456a3143e854e223fffa4dc506a2454e94410be557", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

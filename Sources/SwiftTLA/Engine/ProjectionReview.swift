@@ -1686,6 +1686,10 @@ package struct ProjectionReview {
         @_documentation(visibility: internal)
         public typealias _OwnedState = State
         @_documentation(visibility: internal)
+        public static func _ownedState(_ machine: Self) -> State {
+            machine.state
+        }
+        @_documentation(visibility: internal)
         public static func _ownedState(_ _model: SystemModel) -> State {
             State(phase: _model.phase, verdict: _model.verdict, initial: _model.initial, source: _model.source, edge: _model.edge, condition: _model.condition, approvedEdges: _model.approvedEdges, approvedConditions: _model.approvedConditions, approvedProbes: _model.approvedProbes, rejectedEdge: _model.rejectedEdge, rejectedCondition: _model.rejectedCondition, behaviorAnswer: _model.behaviorAnswer)
         }
@@ -1888,10 +1892,6 @@ package struct ProjectionReview {
                 _ = try _model._performStep(_request)
                 return true
             } == true
-        }
-        @_documentation(visibility: internal)
-        public static func _systemRequesting(_ _model: ProjectionReview, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> ProjectionReview {
-            return _model
         }
         static let _domain_answerFairBehavior_0: [SwiftTLA.TLAValue.BooleanLiteralType] = SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType])
         static let _domain_answerFairness_0: [SwiftTLA.TLAValue.BooleanLiteralType] = SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType])
@@ -2550,7 +2550,7 @@ package struct ProjectionReview {
         #else
         let _build = "release"
         #endif
-        return ("393414bd6c451ffe46251f2c9ece5713f98a8e6717f81542bcf97fff2f42c898", _build, [])
+        return ("094baae6fd3ffd5a7196aacc0074fad57af0697fa2fd20eb76a36e1e5a7a6efd", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

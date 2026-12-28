@@ -1790,6 +1790,10 @@ package struct ValueNumbering {
         @_documentation(visibility: internal)
         public typealias _OwnedState = State
         @_documentation(visibility: internal)
+        public static func _ownedState(_ machine: Self) -> State {
+            machine.state
+        }
+        @_documentation(visibility: internal)
         public static func _ownedState(_ _model: SystemModel) -> State {
             State(visited: _model.visited, value: _model.value, frames: _model.frames, cursors: _model.cursors, admitted: _model.admitted, classes: _model.classes, counts: _model.counts, costs: _model.costs, order: _model.order, node: _model.node, number: _model.number, edge: _model.edge)
         }
@@ -2093,10 +2097,6 @@ package struct ValueNumbering {
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout ValueNumbering, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
             false
-        }
-        @_documentation(visibility: internal)
-        public static func _systemRequesting(_ _model: ValueNumbering, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> ValueNumbering {
-            return _model
         }
         private static func _nativeFormalValue0(_ value: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
             return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
@@ -2528,7 +2528,7 @@ package struct ValueNumbering {
         #else
         let _build = "release"
         #endif
-        return ("48933730269f096bd2889b533dcbafb2db59dee5ea2de8e2004c70da413c53ba", _build, [])
+        return ("d05feb399f5a2c3c4e8af73ab866616377c5495eb5882d6191b149e3ca711e21", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
