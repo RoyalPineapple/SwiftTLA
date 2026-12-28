@@ -71,7 +71,7 @@ struct MultipleStartTests {
         let answers = try graph.actions(leaving: reply).map { try sent.formalCall(for: $0).name }
         #expect(answers == ["deliver_bell_outputs"])
         let empty = try #require(graph.transitions[reply]?.first?.target)
-        #expect(empty.queues.allSatisfy(\.isEmpty))
+        #expect(empty.queues.allSatisfy { $0.isEmpty })
         #expect(graph.actions(leaving: empty).isEmpty)
     }
 
