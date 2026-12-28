@@ -99,8 +99,7 @@ struct RequestPolicyTests {
         }
     }
 
-    @Test(arguments: Mode.allCases)
-    func reservedReturnHasItsOwnSlot(_ mode: Mode) throws {
+    @Test func reservedReturnHasItsOwnSlot() throws {
         typealias Holder = WaitingWithRoom
         let machine = try Holder.Machine.makeMachine()
         var caller = try machine._liveState
@@ -129,6 +128,6 @@ struct RequestPolicyTests {
         let stale = caller._apply(answer)
         #expect(!stale)
         let resumed = caller._take(site)
-        #expect(resumed && caller.returned && !caller.settled, "mode \(mode.rawValue)")
+        #expect(resumed && caller.returned && !caller.settled)
     }
 }
