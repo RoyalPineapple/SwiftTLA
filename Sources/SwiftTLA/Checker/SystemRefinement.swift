@@ -30,15 +30,14 @@ extension SystemClaim {
     }
 }
 
-/// A system's own box stores the state supplied by the mapping. Each other box travels
-/// with its matching member, including state that cannot be read from its Swift struct.
+/// The mapping supplies the target owner. Every member carries its continuation
+/// and nested queues across the role map.
 private struct SystemRefinementLayout<Source: SystemSpecification, Target: SystemSpecification> {
-    let members: [Int?]
+    let members: [Int]
     let wires: [Int]
 
     init(roles: [String: String]) throws {
         members = try Target.members.map { member in
-            guard member.role != "self" else { return nil }
             guard let role = roles[member.role] else { throw SystemMachineError.memberMismatch }
             guard let index = Source.members.firstIndex(where: { $0.role == role && $0.isLinked == member.isLinked }) else {
                 throw SystemMachineError.memberMismatch
@@ -65,22 +64,21 @@ private struct SystemRefinementLayout<Source: SystemSpecification, Target: Syste
         let sourceBoxes = source.members
         var boxes = start.snapshot.members
         for (index, member) in members.enumerated() {
-            if let member {
-                let carried = sourceBoxes[member]
-                // A dictionary contains only unconfigured machines. Match its model type
-                // in the layout, where that information is available even for an empty dictionary.
-                if let machine = carried.base, let target = boxes[index].base {
-                    try checkConfiguration(machine, against: target)
-                } else if carried.base != nil || boxes[index].base != nil {
-                    throw SystemMachineError.memberMismatch
-                }
-                boxes[index] = carried
+            let carried = sourceBoxes[member]
+            // A dictionary contains only unconfigured machines. Match its model type
+            // in the layout, where that information is available even for an empty dictionary.
+            if let machine = carried.base, let target = boxes[index].base {
+                try checkConfiguration(machine, against: target)
+            } else if carried.base != nil || boxes[index].base != nil {
+                throw SystemMachineError.memberMismatch
             }
+            boxes[index] = carried
         }
         // A mapped owned child already carries its continuation in the authored
         // value. Use the same storage and ID pools as the abstract initial states.
         if start.snapshot.owned != nil { return try start._systemStored(model) }
-        let target = SystemModels(members: boxes, configuration: start.snapshot.configuration)
+        let owner = NetworkOwner(model)
+        let target = SystemModels(members: boxes, configuration: start.snapshot.configuration, owner: owner)
         let stored = try Target.store(model, into: target)
         // Each declared queue can have zero or more live copies. A copy's id survives
         // changes to the order in which the source and target list their members.
@@ -92,7 +90,7 @@ private struct SystemRefinementLayout<Source: SystemSpecification, Target: Syste
             return source.queues[slot]
         }
         return SystemMachine<Target>(members: stored, queues: queues,
-            configuration: start.snapshot.configuration)
+            configuration: start.snapshot.configuration, owner: owner)
     }
 
     private func checkConfiguration<Member: SystemMemberMachine>(_ member: Member, against target: any SystemMemberMachine) throws {

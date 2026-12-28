@@ -31,6 +31,11 @@ extension SwiftEmitter {
         """ : """
         private static var __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] { [\(tokens)] }
         """)
+        if model.directOwner {
+            domains.append(table)
+            domains += try heldFieldsDeclaration(fields)
+            return []
+        }
         let visits = try formalVisits(fields) { try stateValue($0, prefix: "snapshot.") }
         var sinkType = "__SwiftTLAProjectionSink"
         while fields.contains(where: { field in (try? swiftType(field.type))?.contains(sinkType) ?? false }) { sinkType += "_" }
@@ -41,27 +46,13 @@ extension SwiftEmitter {
             return true
         }
         """)
-        let projection: DeclSyntax
-        if program.layout.variables.contains(where: { $0.declaration.name == TransitionEffectCall.root })
-            || fields.contains(where: { hasConstantFunctionDomain($0.type) }) {
-            projection = DeclSyntax(stringLiteral: """
-            public func formalProjection(of snapshot: Snapshot) throws -> SwiftTLA.TLAStateProjection {
-                var sink = SwiftTLA._NativeProjectionCollector()
-                _ = try _visitFormalProjection(of: snapshot, into: &sink)
-                return try sink.projection()
-            }
-            """)
-        } else {
-            let entries = try fields.enumerated().map { index, field in
-                let value = try materializedSnapshotValue(field.id, type: field.type)
-                return "SwiftTLA._nativeFormalProjectionEntry(\(formalTokens), at: \(index), value: \(value))"
-            }.joined(separator: ",\n")
-            projection = DeclSyntax(stringLiteral: """
-            public func formalProjection(of snapshot: Snapshot) throws -> SwiftTLA.TLAStateProjection {
-                try SwiftTLA._nativeFormalProjection([\(entries)])
-            }
-            """)
+        let projection = DeclSyntax(stringLiteral: """
+        public func formalProjection(of snapshot: Snapshot) throws -> SwiftTLA.TLAStateProjection {
+            var sink = SwiftTLA._NativeProjectionCollector()
+            _ = try _visitFormalProjection(of: snapshot, into: &sink)
+            return try sink.projection()
         }
+        """)
         let held = try heldFieldsDeclaration(fields)
         if model.surface.isOwnPart {
             domains.append(table)
@@ -160,21 +151,17 @@ extension SwiftEmitter {
             }
             return "SwiftTLA.TLAValue.record(TLARecord([\(values.joined(separator: ", "))]))"
         case .dictionary(let key, let element):
-            return try formalDictionaryValueExpression(value, key: formalValue("entry.key", type: key), element: element)
+            return """
+            SwiftTLA.TLAValue.function(try \(value).reduce(into: [SwiftTLA.TLAValue: SwiftTLA.TLAValue]()) { result, entry in
+                let key = \(try formalValue("entry.key", type: key))
+                let value = \(try formalValue("entry.value", type: element))
+                guard result.updateValue(value, forKey: key) == nil else {
+                    throw TLAStateProjectionDiagnostic.invalidValue(path: "duplicate formal function key")
+                }
+            })
+            """
         case .unknown: throw unsupported("unresolved formal projection type")
         }
-    }
-
-    func formalDictionaryValueExpression(_ value: String, key: String, element: CompiledValueType) throws -> String {
-        """
-        SwiftTLA.TLAValue.function(try \(value).reduce(into: [SwiftTLA.TLAValue: SwiftTLA.TLAValue]()) { result, entry in
-            let key = \(key)
-            let value = \(try formalValue("entry.value", type: element))
-            guard result.updateValue(value, forKey: key) == nil else {
-                throw TLAStateProjectionDiagnostic.invalidValue(path: "duplicate formal function key")
-            }
-        })
-        """
     }
 
     func formalJSONValue(_ value: String, type: CompiledValueType) throws -> String {
@@ -302,11 +289,6 @@ extension SwiftEmitter {
 }
 
 extension SwiftEmitter {
-    private func hasConstantFunctionDomain(_ type: CompiledValueType) -> Bool {
-        guard case .dictionary(.named(let name), _) = type, let cases = program.enums.cases[name], !cases.isEmpty else { return false }
-        return cases.allSatisfy { if case .constant = $0.value { true } else { false } }
-    }
-
     /// How a function's keys project, decided from the key type alone.
     private enum FormalKeys {
         /// Never an integer or a string: the formal value is always a mapping.
@@ -336,7 +318,7 @@ extension SwiftEmitter {
         // String keys project as strings and model values as constants: known only when the keys are seen.
         case .parameter: return .mixed
         case .int: return .integers
-        case .string: return .strings { "\($0)" }
+        case .string: return .strings { "SwiftTLA._nativeSwiftString(\($0))" }
         case .controlLocation:
             let locations = program.layout.controlLocations
             return classify(locations.map { .string($0.formalName) }, cases: locations.map { "location\($0.id.ordinal)" })
@@ -376,7 +358,7 @@ extension SwiftEmitter {
             case .parameter: return "try out.projected(value.tlaValue)"
             case .int: return "try out.integer(value)"
             case .bool: return "try out.boolean(value)"
-            case .string: return "try out.string(value)"
+            case .string: return "try out.string(SwiftTLA._nativeSwiftString(value))"
             case .modelValue:
                 let cases = typeDeclarations.modelValueCases.sorted { $0.key < $1.key }
                 guard !cases.isEmpty else { throw unsupported("model value without cases") }

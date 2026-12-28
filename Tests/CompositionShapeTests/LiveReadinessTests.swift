@@ -143,7 +143,8 @@ struct LiveReadinessTests {
         var member = try ReadinessWitness.Machine.makeMachine()
         try member.step(.arm(failAt: 2))
         let start = SystemMachine<TwinSites>(members: [.init(member), .init(member)], queues: [],
-                                               configuration: .init(value: EmptyModelConfiguration()))
+                                               configuration: .init(value: EmptyModelConfiguration()),
+                                               owner: NetworkOwner(ReadinessTree()))
         typealias Machine = SystemMachine<TwinSites>
         var steps: [MachineStep<Machine>] = []
         var tapes: [RecordedChoice] = []
@@ -258,7 +259,7 @@ extension AliasedSites {
     static var queueOverfill: Property? { nil }
     static var unacceptedMessage: Property? { nil }
     static func output(_: TransitionEffectObservation) throws -> Output { throw SystemMachineError.memberMismatch }
-    static func load(_: SystemModels) throws -> Model { throw SystemMachineError.memberMismatch }
+    static func load(_ models: SystemModels) throws -> Model { try models._root(as: Model.self) }
     static func perform(_: Never, on _: inout Model) throws {}
     static func store(_: Model, into _: SystemModels) throws -> [SystemMemberState] { throw SystemMachineError.memberMismatch }
 }

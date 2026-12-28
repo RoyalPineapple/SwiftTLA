@@ -83,6 +83,7 @@ package struct LinkedSearch: Sendable {
     }
 
     func key(_ snapshot: SystemSnapshot) throws -> SystemSnapshot {
+        guard reduced else { return snapshot }
         var members = snapshot.members
         for entry in entries {
             guard members.indices.contains(entry.index) else { throw LinkedPlanError.outsideDomain }
@@ -102,7 +103,8 @@ package struct LinkedSearch: Sendable {
                 members[entry.index] = child
             }
         }
-        return SystemSnapshot(members: members, queues: snapshot.queues, configuration: snapshot.configuration)
+        guard let owner = snapshot.owner else { throw LinkedPlanError.outsideDomain }
+        return SystemSnapshot(members: members, queues: snapshot.queues, configuration: snapshot.configuration, owner: owner)
     }
 
     func project(_ state: SystemMemberState) throws -> SystemMemberState {

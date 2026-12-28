@@ -22,7 +22,8 @@ package struct GeneratedMachineAPI: Sendable, Equatable {
         package let swiftIdentifier: String
         package let isPublic: Bool
 
-        var argumentPrefix: String { swiftIdentifier == "_" ? "" : swiftIdentifier + ": " }
+        var declarationPrefix: String { swiftIdentifier == "_" ? "" : swiftIdentifier + ": " }
+        var argumentPrefix: String { declarationPrefix.replacingOccurrences(of: "`", with: "") }
 
         init(binder: BinderID, formalName: String, isPublic: Bool) throws {
             self.binder = binder

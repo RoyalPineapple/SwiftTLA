@@ -2,7 +2,7 @@
 /// writes it, and each setting. The library builds the state's identity, its hash and its export from this one walk,
 /// so a model lists its fields once (`_heldFields`), and the struct is the state.
 @_documentation(visibility: internal)
-public protocol _HeldFields {
+public protocol _HeldFields: Sendable {
     /// The author's struct.
     associatedtype HeldModel
     /// Visits each field of `left`, with the same field of `right` for a visitor that compares two states.
@@ -146,9 +146,9 @@ public func _ownedIdentity<Member: SystemMemberModel>(
 
 /// The export of the author's struct `model`, read from the struct itself.
 @_documentation(visibility: internal)
-@inlinable
-public func _heldFormal<Fields: _HeldFields>(_: Fields.Type, _ model: Fields.HeldModel) throws -> TLAStateProjection {
-    var export = _HeldExport(_NativeProjectionCollector())
+public func _heldFormal<Fields: _HeldFields>(_: Fields.Type, _ model: Fields.HeldModel,
+                                             omittingHolderOutputs: Bool = false) throws -> TLAStateProjection {
+    var export = _HeldExport(_NativeProjectionCollector(omittingHolderOutputs: omittingHolderOutputs))
     try Fields._heldFields(model, model, into: &export)
     return try export.sink.projection()
 }

@@ -16,7 +16,7 @@ private struct ValueStep {
 
     mutating func append(
         _ name: String, method: String, labels: [String?], result: String?,
-        isolated: Bool, chooses: Bool, choiceCondition: String?, entry: (String) -> String
+        isolated: Bool, chooses: Bool, admission: String, entry: (String) -> String
     ) -> String {
         let values = labels.indices.map { "_v\($0)" }
         let pattern = ".\(name)" + Self.payload(values.map { "let " + $0 })
@@ -25,23 +25,18 @@ private struct ValueStep {
         let target = isolated ? "_candidate" : "self"
         let call = "\(target).`\(method)`(\(arguments.joined(separator: ", ")))"
         var invoke = hasReply ? "try SwiftTLA._authoredResult(\(call))" : "try SwiftTLA._authoredStep(\(call))"
-        // The own view blanks the method if it reaches a member. Its choice may be in
-        // that member or an output handler. Keep one script for the whole call.
         if isolated {
             let body = hasReply ? "let _reply = \(invoke)" : invoke
             let result = hasReply ? "\nreturn _reply" : ""
-            let condition = chooses ? "" : choiceCondition.map { "(when: \($0))" } ?? ""
             invoke = """
-                try SwiftTLA._pickInPlace\(condition) {
+                try SwiftTLA._pickInPlace\(admission) {
                     var _candidate = self
                     \(body)
                     self = _candidate\(result)
                 }
                 """
-        } else if let choiceCondition {
-            invoke = "try SwiftTLA._pickInPlace(when: \(choiceCondition)) { \(invoke) }"
         } else if chooses {
-            invoke = "try SwiftTLA._pickInPlace { \(invoke) }"
+            invoke = "try SwiftTLA._pickInPlace\(admission) { \(invoke) }"
         }
         invoke = entry(invoke)
         if let result {
@@ -114,14 +109,17 @@ extension SwiftEmitter {
             // Keep each attempt private until the method has returned.
             let isolated = authored?.inPlaceSteps.contains(method.name) != true
                 && (reaches || authored?.pickingSteps.contains(method.name) != true)
+            // One script covers the receiver and its synchronous output handlers.
+            // Live wires can carry choices beyond the owned operation summary.
+            let admission = reaches && !chooses && holder?.holdsOnlyOwned == true ? "(when: Self._inputCanChoose)" : ""
             let pattern = steps.append(name, method: method.name, labels: method.labels,
                 result: returnsValue(method.name) ? "_LinkedResult_\(method.name)" : nil,
-                isolated: isolated, chooses: chooses, choiceCondition: reaches ? "Self._inputCanChoose" : nil) { invoke in
+                isolated: isolated, chooses: reaches || chooses, admission: admission) { invoke in
                 asksEnabledness(api.compiledAction) ? enablednessAtEntry(invoke, onHeldMachine: false) : invoke
             }
             if !allInputs {
                 let fields = try bindings.map { binding in
-                    "\(binding.argumentPrefix)\(try swiftType(bindingType(binding.binder)))"
+                    "\(binding.declarationPrefix)\(try swiftType(bindingType(binding.binder)))"
                 }
                 let carried = bindings.enumerated().map { $1.argumentPrefix + "_v\($0)" }
                 steps.requests.append("case \(name)\(ValueStep.payload(fields))")
@@ -147,38 +145,48 @@ extension SwiftEmitter {
 
             \(steps.dispatch())
             """)
-        if !answers.isEmpty {
-            // A holder receives a system envelope. Lift only a caller's own action
-            // before running the shared typed operation and routing its reply.
-            let admission: String
-            if model.surface.isOwnPart {
-                let cases = inputs.compactMap { action, method -> String? in
-                    guard returnsValue(method.name) else { return nil }
-                    let role = WiredSystemSyntax.inputCaseName(method.name)
-                    return "case .`\(role)`(let _own): guard case .\(action.swiftIdentifier) = _own else { return nil }; _action = _own"
-                }
-                admission = """
-                    let _action: OwnMachine.Action
-                    switch _input {
-                    \(cases.joined(separator: "\n"))
-                    default: return nil
-                    }
-                    guard let request = Self._stepInput(_action),
-                    """
-            } else {
-                admission = "guard Machine._hasReply(_input), let request = Self._stepInput(_input),"
-            }
-            if answers.count < inputs.count { answers.append("default: return nil") }
-            members += try nativeDeclarations("""
-                public mutating func _answer(_ _input: _Input) -> SwiftTLA.TransitionEffectObservation? {
-                    \(admission)
-                          let reply = try? step(request) else { return nil }
-                    switch reply {
-                    \(answers.joined(separator: "\n"))
-                    }
-                }
-                """)
+        guard !answers.isEmpty, holder == nil || holder?.holdsOnlyOwned == true || holder?.holdsOnlyLinked == true else {
+            return members
         }
+        // Unwrap a composed request before calling the same operation as step.
+        // On a linked holder, publish its sends only after a successful reply.
+        let linked = holder?.holdsOnlyLinked == true
+        let lift: String
+        if holder != nil {
+            let envelope = linked ? "_envelope" : "_input"
+            let cases = inputs.compactMap { action, method -> String? in
+                guard returnsValue(method.name) else { return nil }
+                let role = WiredSystemSyntax.inputCaseName(method.name)
+                return "case .`\(role)`(let _own): guard case .\(action.swiftIdentifier) = _own else { return nil }; _action = _own"
+            }
+            lift = """
+                \(linked ? "guard case ._action(let _envelope) = _input else { return nil }" : "")
+                let _action: Action
+                switch \(envelope) {
+                \(cases.joined(separator: "\n"))
+                default: return nil
+                }
+                guard let request = Self._stepInput(_action) else { return nil }
+                """
+        } else {
+            lift = "guard Machine._hasReply(_input), let request = Self._stepInput(_input) else { return nil }"
+        }
+        let call = linked ? """
+            var _reply: StepReply?
+            let _sent = SwiftTLA._LinkedHolding.step(&self) { _reply = try $0._performStep(request) }
+            guard let _sent, let reply = _reply else { return nil }
+            _swiftTLARecordSent(_sent)
+            """ : "guard let reply = try? step(request) else { return nil }"
+        if answers.count < inputs.count { answers.append("default: return nil") }
+        members += try nativeDeclarations("""
+            public mutating func _answer(_ _input: _Input) -> SwiftTLA.TransitionEffectObservation? {
+                \(lift)
+                \(call)
+                switch reply {
+                \(answers.joined(separator: "\n"))
+                }
+            }
+            """)
         return members
     }
 }
@@ -203,7 +211,7 @@ extension SwiftBackend {
             // A refused call must leave the entire value at its entry state.
             _ = steps.append(name, method: action.name.unescapedSwift, labels: action.parameters.map(\.callLabel),
                 result: action.result?.trimmedDescription, isolated: true, chooses: false,
-                choiceCondition: nil, entry: { $0 })
+                admission: "", entry: { $0 })
         }
         return try nativeDeclarations(steps.requestType + "\n" + steps.dispatch(access: "@_spi(SwiftTLABinding) public "))
     }

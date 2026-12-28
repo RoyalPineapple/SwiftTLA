@@ -83,7 +83,7 @@ struct GraphEngineClaimAuditTests {
     @Test("The selected lasso must start at a root and close its loop with one edge per move")
     func rejectsBrokenContinuation() throws {
         typealias Search = SwiftTLA.LassoSearch
-        let initial = try Search.OwnMachine.makeMachine()._systemModel()
+        let initial = try Search.Machine.makeMachine()._systemModel()
         // Vary the stored trace under the same root, without asking Init to accept a completed search.
         func candidate(_ best: SwiftTLA.Trace) -> Search {
             Search(cycles: initial.cycles, paths: initial.paths, phase: initial.phase,

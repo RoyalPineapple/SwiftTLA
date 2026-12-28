@@ -2,19 +2,39 @@ import SwiftTLA
 import Testing
 
 struct InitialValueTests {
-    @Test func aNestedIntegerDefaultCannotSpendItsParentSlot() throws {
-        // Both children run before the owner's default. All four fields are Int.
-        let root = SwiftTLA._withInitialBindings([SwiftTLA._InitialBinding(1)]) { ChosenStore() }
-        #expect(root.place == 1)
-        #expect(root.shelf.pick == 0)
-        #expect(root.shelf.limit.value == 0)
-        #expect(root.other.value == 0)
+    @Test func restoringMixedRolesKeepsBothSelectedChoices() throws {
+        let roots = try RestoredBox.Machine.initialMachines()
+        try #require(roots.count == 6)
+        var selected: [Int] = []
+        for root in roots {
+            let saved = try root.ownedState
+            let model = try root._systemModel()
+            #expect(model.mark == saved.own.mark)
+            #expect(model.leaf.value == saved.leaf.value)
+            selected.append(model.mark * 2 + model.leaf.value)
+        }
+        #expect(selected == Array(0...5))
+    }
 
-        // The child's own default now takes that binding. Its written initializer
-        // then constructs a grandchild, whose start belongs to the grandchild.
-        let child = SwiftTLA._withInitialBindings([SwiftTLA._InitialBinding(1)]) { ChosenShelf(end: 7) }
-        #expect(child.pick == 1)
-        #expect(child.limit.value == 0)
+    @Test func networkHolderKeepsItsSelectedValueAcrossAnInputAndDelivery() throws {
+        for var machine in try RestoredBox.Machine.initialMachines() {
+            let start = try machine.ownedState
+            let inputs = try machine.actionCandidates()
+            #expect(inputs.filter { $0 == .clear }.count == 1)
+            try machine.step(.clear)
+            let waiting = try machine.ownedState
+            #expect(waiting.own.mark == start.own.mark)
+            #expect(waiting.leaf.value == 0)
+            let deliveries = try machine.actionCandidates().filter { $0 != .clear }
+            try #require(deliveries.count == 1)
+            let delivery = deliveries[0]
+            try machine.step(delivery)
+            let delivered = try machine._systemModelForStep()
+            #expect(delivered.mark == start.own.mark)
+            #expect(delivered.leaf.value == 0)
+            let fields = try machine.describeFieldsForReport(machine.snapshot)
+            #expect(fields.contains { $0.name == "bell.rang" && $0.value == "true" })
+        }
     }
 
     @Test func eachNestedChoiceKeepsItsOwnConfigurationAndOrder() throws {

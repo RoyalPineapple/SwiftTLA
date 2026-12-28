@@ -43,15 +43,6 @@ func forEachSuccessor<Model>(
     }
 }
 
-/// Runs `body` with every choice at its first value. A generated machine loads a state into the author's struct this
-/// way when a stored property starts at `#anyOf`: Swift takes that start in every initializer, and the loading one
-/// replaces it at once.
-@inlinable
-func withFirstChoices<Output>(_ body: () throws -> Output) rethrows -> Output {
-    let script = ChoiceScript()
-    return try ChoiceScript.$current.withValue(script, operation: body)
-}
-
 /// The values of an action parameter's `@In(values)` domain, as the machine offers them: each value once, in TLA+'s
 /// order of formal values, the order `#oneOf` and `#choose` use. The domain is the author's own expression, evaluated
 /// on the struct the machine loads the state into. Two equal `Set`s can list their members in different orders, so
@@ -227,16 +218,27 @@ public struct _InitialChoices {
     public func advance() -> Bool { script.advance() }
 }
 
-/// A stored default runs in every initializer, including restoration. Restrict the transfer
-/// to this one constructor call. A loading initializer gets the saved stored defaults.
+/// Supply the checked choices to the initial construction of this model only.
 @_documentation(visibility: internal)
-public func _withInitialBindings<Model>(_ bindings: [_InitialBinding], _ build: () -> Model) -> Model {
-    let script = ChoiceScript(starts: (ObjectIdentifier(Model.self), bindings))
+public func _withInitialBindings<Model>(
+    _ bindings: [_InitialBinding], members: (any Sendable)? = nil, _ build: () -> Model
+) -> Model {
+    let script = ChoiceScript(starts: (ObjectIdentifier(Model.self), bindings, members))
     return ChoiceScript.$current.withValue(script) {
         let model = build()
         precondition(script.run.withLock { $0.consumedStarts } == bindings.count, "Missing #anyOf in model initializer")
         return model
     }
+}
+
+/// The same checked initializer scope carries a holder's statically typed member arguments.
+/// A normal application initializer evaluates the original child construction.
+@_documentation(visibility: internal)
+public func _initialOwnedMembers<Owner, Members>(for owner: Owner.Type, as _: Members.Type) -> Members? {
+    guard let starts = ChoiceScript.current?.starts, starts.owner == ObjectIdentifier(owner),
+          let supplied = starts.members else { return nil }
+    guard let members = supplied as? Members else { preconditionFailure("Mismatched owned start") }
+    return members
 }
 
 @_documentation(visibility: internal)
