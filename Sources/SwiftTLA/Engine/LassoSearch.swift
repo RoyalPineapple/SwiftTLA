@@ -294,10 +294,11 @@ struct LassoSearch {
             } else {
                 let members = groups[group]
                 group += 1
-                roots = nearest.isEmpty ? members.sorted() : members.intersection(nearest).sorted()
-                required = region.visit.isEmpty ? Array(repeating: false, count: graph.count)
-                    : (1..<graph.count + 1).map { state in members.contains(state) && region.visit[state - 1] }
-                if region.visit.isEmpty || required.contains(true) {
+                let canVisit = region.visit.isEmpty || members.contains { state in region.visit[state - 1] }
+                if !members.isEmpty && canVisit {
+                    roots = members.sorted()
+                    required = region.visit.isEmpty ? Array(repeating: false, count: graph.count)
+                        : (1..<graph.count + 1).map { state in members.contains(state) && region.visit[state - 1] }
                     beginRows()
                 }
             }
@@ -329,27 +330,35 @@ struct LassoSearch {
         }
     }
 
+    /// Build rows for the entire group in state order. Consecutive outside
+    /// states share an offset. Keep original IDs and physical edge numbers.
     private mutating func addRow() {
-        let state = offsets.count
+        let state = roots[root]
         let members = groups[group - 1]
-        if members.contains(state) {
-            let width = fairness.strong.count
-            let row = (graph.offsets[state - 1]..<graph.offsets[state]).filter { edge in
-                members.contains(graph.targets[edge]) && region.allowed[edge]
-            }
-            targets.append(contentsOf: row.map { edge in graph.targets[edge] })
-            moves.append(contentsOf: row.map { edge in edge + 1 })
-            takes.append(contentsOf: (0..<row.count * width).map { bit in
-                fairness.takes[row[bit / width] * width + bit % width]
-            })
-            if region.stutter[state - 1] {
-                targets.append(state)
-                moves.append(0)
-                takes.append(contentsOf: Array(repeating: false, count: width))
-            }
+        offsets.append(contentsOf: Array(repeating: targets.count, count: state - offsets.count))
+        let width = fairness.strong.count
+        let row = (graph.offsets[state - 1]..<graph.offsets[state]).filter { edge in
+            members.contains(graph.targets[edge]) && region.allowed[edge]
+        }
+        targets.append(contentsOf: row.map { edge in graph.targets[edge] })
+        moves.append(contentsOf: row.map { edge in edge + 1 })
+        takes.append(contentsOf: (0..<row.count * width).map { bit in
+            fairness.takes[row[bit / width] * width + bit % width]
+        })
+        if region.stutter[state - 1] {
+            targets.append(state)
+            moves.append(0)
+            takes.append(contentsOf: Array(repeating: false, count: width))
         }
         offsets.append(targets.count)
-        if state == graph.count { phase = .root }
+        root += 1
+        if root == roots.count {
+            offsets.append(contentsOf: Array(repeating: targets.count, count: graph.count - state))
+            // The nearest layer limits cycle starts, never the rows of the cycle.
+            if !nearest.isEmpty { roots = roots.filter { node in nearest.contains(node) } }
+            root = 0
+            phase = .root
+        }
     }
     private mutating func answered(_ output: FairCycleSearch.Output) {
         switch output {
@@ -578,7 +587,7 @@ struct LassoSearch {
             "LassoSearch"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "57d5f40b0e530773b13657af4072b9b58e3131821eed1798f1a5cc819ab2acde"
+            "175a6d93129deb6d45aff0607850721aff6102cbf4a30373934d0bbf8ce349a2"
         }
         public static func _starts(configuration: SwiftTLA.EmptyModelConfiguration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
@@ -661,10 +670,6 @@ struct LassoSearch {
         }
         public func describeFieldsForReport(_ snapshot: Snapshot) -> [(name: SwiftTLA.TLAValue.StringLiteralType, value: SwiftTLA.TLAValue.StringLiteralType)] {
             snapshot.state._nativeReportFieldList
-        }
-        @_documentation(visibility: internal)
-        public func _recordedConfiguration() throws -> SwiftTLA.TLAStateProjection? {
-            return try .init(validating: [])
         }
         public func hasSameConfiguration(as other: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
             true
@@ -752,7 +757,7 @@ struct LassoSearch {
             try visitor.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 20), left.triggers, right.triggers, LassoSearch.OwnMachine._nativeFormalVisit10)
         }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
-            ["advance": .init(file: "LassoSearch.swift", line: 135, column: 5, endLine: 179, endColumn: 6, fileID: "SwiftTLA/LassoSearch.swift"),
+            ["advance": .init(file: "LassoSearch.swift", line: 135, column: 5, endLine: 180, endColumn: 6, fileID: "SwiftTLA/LassoSearch.swift"),
                 "find": .init(file: "LassoSearch.swift", line: 55, column: 5, endLine: 61, endColumn: 6, fileID: "SwiftTLA/LassoSearch.swift"),
                 "reuse": .init(file: "LassoSearch.swift", line: 66, column: 5, endLine: 78, endColumn: 6, fileID: "SwiftTLA/LassoSearch.swift")]
         }
@@ -1195,19 +1200,6 @@ struct LassoSearch {
             }
             return found
         }
-        @_documentation(visibility: internal)
-        public func _recordedAction(_ call: SwiftTLA.FormalActionCall) throws -> Action? {
-            switch call.name {
-            case "find" where call.arguments.count == 3:
-                return .find(input: try call._recordedArgument(0), groups: try call._recordedArgument(1), region: try call._recordedArgument(2))
-            case "reuse" where call.arguments.count == 7:
-                return .reuse(input: try call._recordedArgument(0), groups: try call._recordedArgument(1), region: try call._recordedArgument(2), queue: try call._recordedArgument(3), ends: try call._recordedArgument(4), parent: try call._recordedArgument(5), via: try call._recordedArgument(6))
-            case "advance" where call.arguments.count == 0:
-                return .advance
-            default:
-                return nil
-            }
-        }
         public func formalCall(for action: Action) throws -> FormalActionCall {
                 try Self._formalCall(for: action)
         }
@@ -1383,10 +1375,6 @@ struct LassoSearch {
             let _loaded = _loadedModel()
             do {
                 func _visitAction(_ action: Action) throws {
-                    context?._checkingAction?(action)
-                    defer {
-                        context?._checkingAction?(nil)
-                    }
 
                     var callbackFailed = false
                     func _alternativeFailed(_ reason: NativeMachineEvaluationError) throws {
@@ -2642,12 +2630,12 @@ struct LassoSearch {
         public static var _outputSites: [SwiftTLA.SystemOutputSite<Self>] {
             [
                 SwiftTLA.SystemOutputSite(from: 1, FairCycleSearch.Machine.self,
-                    method: "answered", location: .init(file: "LassoSearch.swift", line: 204, column: 5, endLine: 220, endColumn: 6, fileID: "SwiftTLA/LassoSearch.swift"),
+                    method: "answered", location: .init(file: "LassoSearch.swift", line: 213, column: 5, endLine: 229, endColumn: 6, fileID: "SwiftTLA/LassoSearch.swift"),
                     handler: { _model, _output in
                         try SwiftTLA._authoredStep(_model.`answered`(_output))
                     }),
                 SwiftTLA.SystemOutputSite(from: 2, PathSearch.Machine.self,
-                    method: "received", location: .init(file: "LassoSearch.swift", line: 235, column: 5, endLine: 256, endColumn: 6, fileID: "SwiftTLA/LassoSearch.swift"),
+                    method: "received", location: .init(file: "LassoSearch.swift", line: 244, column: 5, endLine: 265, endColumn: 6, fileID: "SwiftTLA/LassoSearch.swift"),
                     handler: { _model, _output in
                         try SwiftTLA._authoredStep(_model.`received`(_output))
                     })
@@ -3162,7 +3150,7 @@ struct LassoSearch {
         #else
         let _build = "release"
         #endif
-        return ("d104dc878c55d94baf62950b61061b02e27bdf854b4516d384ccfe39d8fd7b6d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
+        return ("07112f241c77a6ce763b593b002d89a4cab1b8185478d7bb1c17b001acd5c519", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -3172,7 +3160,7 @@ struct LassoSearch {
             model: "LassoSearch",
             outputs: ["answer"],
             actions: ["find": .init(emits: [], calls: [.init(member: "paths", action: "nearest")]), "reuse": .init(emits: [], calls: [.init(member: "paths", action: "reuse")])],
-            handlers: [.init(member: "cycles", method: "answered", arms: [.init(cases: ["answer"], reach: .init(emits: [], calls: []), file: "SwiftTLA/LassoSearch.swift", line: 207)]), .init(member: "paths", method: "received", arms: [.init(cases: ["reached"], reach: .init(emits: [], calls: []), file: "SwiftTLA/LassoSearch.swift", line: 238), .init(cases: ["unreachable"], reach: .init(emits: [], calls: []), file: "SwiftTLA/LassoSearch.swift", line: 239), .init(cases: ["path"], reach: .init(emits: [], calls: [.init(member: "paths", action: "find")]), file: "SwiftTLA/LassoSearch.swift", line: 240)])],
+            handlers: [.init(member: "cycles", method: "answered", arms: [.init(cases: ["answer"], reach: .init(emits: [], calls: []), file: "SwiftTLA/LassoSearch.swift", line: 216)]), .init(member: "paths", method: "received", arms: [.init(cases: ["reached"], reach: .init(emits: [], calls: []), file: "SwiftTLA/LassoSearch.swift", line: 247), .init(cases: ["unreachable"], reach: .init(emits: [], calls: []), file: "SwiftTLA/LassoSearch.swift", line: 248), .init(cases: ["path"], reach: .init(emits: [], calls: [.init(member: "paths", action: "find")]), file: "SwiftTLA/LassoSearch.swift", line: 249)])],
             members: ["cycles": {
                         FairCycleSearch._swiftTLAOutputGraph
                     }, "paths": {
@@ -3183,18 +3171,18 @@ struct LassoSearch {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("LassoSearch.swift:LassoSearch:1c5e6bd971611002")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("LassoSearch.swift:LassoSearch:afd0911655d396f1")
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
         let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
-        return records["LassoSearch.swift:LassoSearch:1c5e6bd971611002"]
+        return records["LassoSearch.swift:LassoSearch:afd0911655d396f1"]
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
-        ("LassoSearch", "1c5e6bd971611002")
+        ("LassoSearch", "afd0911655d396f1")
     }
 }
 

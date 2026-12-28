@@ -6,9 +6,13 @@ import SwiftTLACompilerSupport
 /// Keep the same authored helpers and nested types in the plugin and the engine generator.
 /// The linked formal module provides the stored declarations separately.
 package func librarySource(of library: EnumDeclSyntax) -> String {
+    librarySyntax(of: library).trimmedDescription
+}
+
+package func librarySyntax(of library: EnumDeclSyntax) -> EnumDeclSyntax {
     var helpers = library
     helpers.memberBlock.members = library.memberBlock.members.filter { !$0.decl.is(VariableDeclSyntax.self) }
-    return sharedSource(of: helpers, dropping: "TLALibrary")
+    return sharedSyntax(of: helpers, dropping: "TLALibrary").cast(EnumDeclSyntax.self)
 }
 
 /// Supplies a linked library's helper declarations and typed expressions to the model compiler.
