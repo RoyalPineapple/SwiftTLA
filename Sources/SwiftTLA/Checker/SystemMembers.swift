@@ -1139,8 +1139,12 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
             role + "[" + MemberID<Machine.SystemModel>(number: number).description + "]"
         }
         initial = { _ in
-            // Validate bound clients before exploration. A safety check may never project the empty dictionary.
-            if boundClient(SystemLinkReference.supplied) { _ = try starts() }
+            // The empty dictionary still declares the type the holder can insert.
+            if boundClient(SystemLinkReference.supplied) {
+                _ = try starts()
+            } else if !linked {
+                try Machine._requireOwnedCopyStart(role: role)
+            }
             return [SystemMemberState(copies: [])]
         }
         violated = { state, checking, level in

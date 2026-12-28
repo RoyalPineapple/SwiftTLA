@@ -85,7 +85,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
     public internal(set) var snapshot: SystemSnapshot
     var wires: [SystemWire<Spec>] { snapshot.owned == nil ? shape.wires : [] }
     var layout: SystemStepLayout {
-        if let root = snapshot.owned { return SystemStepLayout(count: root.value._turnSites { _ in }) }
+        if let root = snapshot.owned { return SystemStepLayout.owned(root.value) }
         return shape.layout
     }
 
@@ -159,15 +159,13 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         } == true
         let offer = selected == nil || inputOnly
         let layout = self.layout
-        let ownSites: Range<Int> = Spec.members.firstIndex(where: { $0.role == "self" }).map { own in
-            let start = snapshot.queues.count + layout.memberCounts[..<own].reduce(0, +) + 1
-            return start..<(start + layout.memberCounts[own])
-        } ?? 0..<0
-        func holds(_ site: Int) -> Bool {
-            !layout.exempt.contains(site) && !ownSites.contains(site)
-        }
         let sites = 1..<(layout.count + 1)
-        let last = quiet && offer ? sites.last(where: holds) : nil
+        var holdingSites = quiet && offer ? layout.holding[...] : []
+        let last = holdingSites.last
+        // Pull forward only the receiver turns needed by a queued request.
+        // Consume their occurrences here, in order, and skip their later slots.
+        var visited: [Int: Bool] = [:]
+        let full = selected == nil && replay == nil && !inputOnly
         var busy = false
         func outside() throws {
             guard offer && !busy else { return }
@@ -185,7 +183,19 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
                 if inputOnly { return }
             }
             for site in sites {
-                let holding = quiet && offer && holds(site)
+                if visited[site] != nil { continue }
+                if full, let turns = layout.dependencies[site], !snapshot.queues[site - 1].isEmpty {
+                    let blocked = try turns.contains { turn in
+                        if let moved = visited[turn] { return moved }
+                        let moved = try visitHoldingTurn(turn, stopOnMove: false, visit)
+                        visited[turn] = moved
+                        return moved
+                    }
+                    if !blocked { try delivery(on: site - 1, wire: wires[site - 1], visit) }
+                    continue
+                }
+                let holding = holdingSites.first == site
+                if holding { holdingSites = holdingSites.dropFirst() }
                 let requested = !inputOnly && (replay == nil || replay?.expectedSite == site)
                 if requested || holding {
                     func take(_ event: MachineOutcome<Self>) throws -> Bool {
@@ -242,10 +252,11 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         for (box, member) in Spec.members.enumerated() {
             let state = states.isEmpty ? nil : states[box]
             let start = result.count
-            let numbers: [Int?] = member.isCopies ? state?.copies.map(\.number) ?? [] : [nil]
-            for number in numbers {
+            let instances: [(Int?, (any SystemMemberMachine)?)] = member.isCopies
+                ? state?.copies.map { ($0.number, $0.machine) } ?? [] : [(nil, state?.base)]
+            for (number, instance) in instances {
                 let key = [box] + (number.map { [$0] } ?? [])
-                let nested = (state?.base as? any ScheduledSystem)?.layout
+                let nested = (instance as? any ScheduledSystem)?.layout
                 let count = nested?.count ?? member.insideStepCount
                 let offset = result.count
                 let runners = nested?.runners ?? member.linkedRunners.enumerated().map { ([$0.offset], $0.element) }
@@ -255,8 +266,14 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
                     for (index, wire) in wires.enumerated()
                         where wire.linkedMember == box && wire.carried != nil && wire.copyNumber == number {
                         own.insert(index + 1)
+                        if let nested, !nested.holding.isEmpty {
+                            result.dependencies[index + 1] = nested.holding.map { offset + $0 }
+                        }
                     }
                     result.runners.append((key, own))
+                }
+                if !member.isLinked && member.role != "self" {
+                    result.holding.append(contentsOf: (offset + 1)..<(offset + count + 1))
                 }
                 result.runners += children
                 result.answers.formUnion((nested?.answers ?? member.answerSteps).map { offset + $0 })
@@ -265,6 +282,8 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
             result.memberCounts.append(result.count - start)
         }
         result.exempt = result.answers.union(result.runners.flatMap(\.steps))
+        let exempt = result.exempt
+        result.holding.removeAll { exempt.contains($0) }
         return result
     }
 
@@ -289,6 +308,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         guard number > snapshot.queues.count else {
             let wire = wires[number - 1]
             guard selected == nil || selected == wire.delivery else { return }
+            if !snapshot.queues[number - 1].isEmpty, try waiting(number - 1) { return }
             return try delivery(on: number - 1, wire: wire, visit)
         }
         var rest = number - snapshot.queues.count
@@ -341,6 +361,32 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
             rest -= counts[box]
         }
         return nil
+    }
+
+    private func visitHoldingTurn(_ site: Int, stopOnMove: Bool,
+                                  _ visit: (MachineOutcome<Self>) throws -> Bool) throws -> Bool {
+        var moved = false
+        do {
+            try visitInside(site, for: nil) { event in
+                if !moved, case .step(let step) = event {
+                    moved = SystemScheduling.isMove(changed: step.successor.snapshot != snapshot, said: !step.outputs.isEmpty)
+                }
+                if moved && stopOnMove { return false }
+                return try visit(event)
+            }
+        } catch EndOfNetwork.stop where stopOnMove && moved {}
+        return moved
+    }
+
+    /// For a single delivery, stop at the first blocker without consuming
+    /// the request's choice script or the actor's random draw.
+    private func waiting(_ index: Int) throws -> Bool {
+        guard let turns = layout.dependencies[index + 1] else { return false }
+        return try ChoiceScript.$selected.withValue(nil) {
+            try ChoicePicker.$current.withValue(nil) {
+                try turns.contains { turn in try visitHoldingTurn(turn, stopOnMove: true) { _ in true } }
+            }
+        }
     }
 
     private func delivery(on index: Int, wire: SystemWire<Spec>, _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
@@ -467,7 +513,8 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         return try wires.indices.contains { index in
             let queue = snapshot.queues[index]
             let front = SystemScheduling.frontIndex(queued: queue.count)
-            let message = front == 0 ? nil : queue[front - 1]
+            guard front != 0, try !waiting(index) else { return false }
+            let message = queue[front - 1]
             // This claim asks about refusal, irrespective of available room. Probe under
             // that policy directly instead of executing a disabled delivery twice.
             var accepted = false
@@ -583,6 +630,18 @@ struct SystemStepLayout: Sendable {
     var runners: [(key: [Int], steps: Set<Int>)] = []
     var answers: Set<Int> = []
     var exempt: Set<Int> = []
+    var holding: [Int] = []
+    var dependencies: [Int: [Int]] = [:]
+
+    static func owned<Root: _LinkedComposable>(_ root: Root) -> Self {
+        var holding: [Int] = []
+        let count = root._turnSites { turn in
+            if Root._holdsActions(turn), let site = turn as? _OwnedTurn, holding.last != site.number {
+                holding.append(site.number)
+            }
+        }
+        return Self(count: count, holding: holding)
+    }
 }
 
 protocol ScheduledSystem {
