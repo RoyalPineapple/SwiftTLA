@@ -387,13 +387,13 @@ func withoutPicking<Result>(_ body: () throws -> Result) rethrows -> Result {
 /// Materializes a product by applying the odometer's decisions. The consumer supplies the actual typed values.
 /// A known cardinality also lets a singleton-width product of many dimensions end without scanning its entire script.
 extension ChoiceEnumeration {
-    static func forEachCombination(sizes: [Int], cardinality: Int? = nil, _ visit: ([Int]) -> Void) {
+    static func forEachCombination(sizes: [Int], cardinality: Int? = nil, _ visit: ([Int]) throws -> Void) rethrows {
         guard hasCombination(sizes: sizes) else { return }
         var script: [Int] = []
         var emitted = 0
         while true {
             let taken = fullScript(script: script, dimensions: sizes.count)
-            visit(taken)
+            try visit(taken)
             emitted += 1
             if emitted == cardinality { return }
             script = nextScript(taken: taken, sizes: sizes)
