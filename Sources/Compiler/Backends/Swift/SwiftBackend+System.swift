@@ -1841,8 +1841,8 @@ extension SwiftBackend {
             @_documentation(visibility: internal)
             public static func _sends(_ _turn: _Turn) -> SwiftTLA.LinkSlots {
                 \(try capacity.turn("_turn", owned: true))
-            \(says ? try capacity.plan(operations) : "")
             }
+            \(says ? try capacity.plan(operations) : "")
             @_documentation(visibility: internal)
             public static func _sends(_ _input: _Input) -> SwiftTLA.LinkSlots {
                 \(sendCases.joined(separator: "\n"))
