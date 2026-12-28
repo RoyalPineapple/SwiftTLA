@@ -191,7 +191,7 @@ struct GeneratorDriverAgreementTests {
         #expect(!machine.description.contains("static func _nativeFormalVisit"))
         #expect(source.contains("Parent._nativeFormalVisit"))
         #expect(source.contains("_nativeFormalProjectionToken(validating: \"self_started\")"))
-        #expect(fields.description.contains("left.`ran`"))
+        #expect(fields.description.contains("left.ran, right.ran, Parent._nativeFormalVisit"))
         #expect(!source.contains("_heldFormal(OwnMachine.self"))
         #expect(source.contains("_heldFormal(Self.self, self)"))
         #expect(fields.description.contains("visitor.setting(left.`keys`, right.`keys`)"))

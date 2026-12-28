@@ -297,9 +297,20 @@ struct Holding {
     /// The output a method's parameter holds, by local, when the call that made it names it: a `switch` over it
     /// carries only the case that takes it, as `OwnedOutputGraph` follows only that case.
     var known: [LocalID: Int] = [:]
-    /// Building the checked receipt for a handler with a symbolic event argument.
-    /// Nested deliveries contribute their typed call sites, not another handler body.
-    var measuring = false
+    /// Before producing an event we need its handler's maximum. A queued
+    /// delivery already has a body with the reachable handler arms inlined.
+    enum Reservation {
+        case operation, symbolicHandler, delivery
+    }
+    var reservation = Reservation.operation
+
+    var reservesResponse: Bool {
+        reservation == .symbolicHandler || (reservation == .operation && active.isEmpty)
+    }
+
+    var coveredByResponse: Bool {
+        reservation == .operation && !active.isEmpty
+    }
 
     /// The fields that hold members: changed only through the member's own actions.
     var memberFields: Set<Int> {
@@ -797,10 +808,10 @@ extension StmtReader {
     /// Keep a required send in source order until the enclosing owner supplies the physical queue.
     private func route(_ message: Expr, door: String, to held: Held?, at: SourceSpan) throws(Refusal) -> Stmt {
         let role = String(door.dropFirst())
-        let covered = message.reservation == .covered || (!holding.active.isEmpty && !holding.measuring)
+        let covered = holding.coveredByResponse || (holding.reservation != .delivery && message.reservation == .covered)
         if let required = holding.requiredLinks[role], message.type == .enumeration(required.inputs) {
             var sent = message
-            if covered { sent.reservation = .covered }
+            sent.reservation = covered ? .covered : nil
             return .send(role, sent, at)
         }
         guard let held, let queues = held.queues, let inbox = queues.inbox, message.type == .enumeration(held.member.inputs) else {
@@ -825,7 +836,7 @@ extension StmtReader {
 
     private func receipt(_ event: Expr, append: Expr, from held: Held) -> Expr {
         var result = event
-        if append.reservation != .covered && (holding.active.isEmpty || holding.measuring) {
+        if append.reservation != .covered && holding.reservesResponse {
             result.reservation = .event(receiver: held.name, demand: MessageDemand(copies: 1))
         }
         return result
@@ -834,7 +845,7 @@ extension StmtReader {
     private func carriedReceipt(_ value: Expr, from held: Held, moving move: Move) throws(Refusal) -> Expr {
         var carried = value.moved(move)
         guard case .event(let receiver, let child) = value.reservation,
-              holding.active.isEmpty || holding.measuring else { return carried }
+              holding.reservesResponse else { return carried }
         var demand = MessageDemand()
         let rates = held.aliasedResponses ?? held.member.responses
         var row = child.queues
@@ -950,7 +961,7 @@ extension StmtReader {
                 do {
                     let state = held.state(at: at)
                     var stored = try held.storing(try .recordWith(state, property, value.moved(move), at: at), at: at)
-                    if value.reservation == .covered { stored.reservation = .covered }
+                    if holding.reservation != .delivery, value.reservation == .covered { stored.reservation = .covered }
                     result.append(.assign(held.field, stored, at))
                 } catch {
                     throw Refusal(message: "The reader could not carry a member's assignment: \(error.description).", span: at)
@@ -1194,7 +1205,7 @@ extension StmtReader {
             var room = scope
             let argument = Expr.local(room.bind("received", event, at: at), event, at: at)
             var symbolic = self
-            symbolic.holding.measuring = true
+            symbolic.holding.reservation = .symbolicHandler
             handlers[role] = try symbolic.take(argument, from: held, at: at, &room).body
         }
         return handlers
@@ -1225,7 +1236,7 @@ extension StmtReader {
                 let key = block.bind((speaker.secondName ?? speaker.firstName).text, copies.type, at: expressions.span(speaker))
                 bound.append(.local(key, .local(copies.key, copies.type, at: at), at))
             }
-            if holding.measuring && !holding.active.isEmpty { return (bound, []) }
+            if holding.reservation == .symbolicHandler && !holding.active.isEmpty { return (bound, []) }
             return (bound, try inner.read(method.body.statements, &block))
         }
     }

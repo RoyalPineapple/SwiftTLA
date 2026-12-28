@@ -410,7 +410,7 @@ struct StmtReader {
             do {
                 let list = Expr.field(output.field, .array(output.value.type), at: at)
                 var append = try Expr.apply(.arrayAppending, [list, output.value], at: at)
-                if !holding.active.isEmpty && !holding.measuring {
+                if holding.coveredByResponse {
                     append.reservation = .covered
                 }
                 return [.assign(output.field, append, at)]

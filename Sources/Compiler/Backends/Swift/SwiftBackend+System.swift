@@ -1780,6 +1780,7 @@ extension SwiftBackend {
                     \(owned.map { "_next.\(name($0.handle)) = \(name($0.handle))\n" }.joined())self = _next
                     _sent = []
                 """)
+            sends.append("if case ._answer = _input { return SwiftTLA.LinkSlots.none }")
             formals.append("case ._answer(let _reply, _): (try? _reply.formalValue) ?? SwiftTLA.TLAValue.tuple([])")
             names.append("case ._answer(let _reply, _): \"_answer_\\(_reply)\"")
         }

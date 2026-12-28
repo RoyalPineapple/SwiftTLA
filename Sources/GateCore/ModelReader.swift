@@ -1713,7 +1713,9 @@ struct ModelReader {
                             let key = handlerScope.bind((speaker.secondName ?? speaker.firstName).text, copies.type, at: expressions.span(speaker))
                             bound.append(.local(key, .local(copies.key, copies.type, at: at), at))
                         }
-                        let read = bound + (try statements.read(method.body.statements, &handlerScope))
+                        var delivery = statements
+                        delivery.holding.reservation = .delivery
+                        let read = bound + (try delivery.read(method.body.statements, &handlerScope))
                         // A refusal leaves the output in the outbox, so it comes before the method's first write.
                         var progress = StmtReader.Progress(helpers: statements.helpers)
                         if let late = StmtReader.lateWhen(read, &progress, choices: false) { throw late }
