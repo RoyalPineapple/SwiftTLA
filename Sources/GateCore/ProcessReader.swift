@@ -986,7 +986,14 @@ struct ProcessReader {
             }
             let label = shape.labels[index]
             let source = label.tla ?? label.swift
-            let fairness = step.attributes.has(Vocabulary.unfair) ? .none : shape.fairness
+            let fairness: Model.Fairness
+            if step.attributes.has(Vocabulary.unfair) {
+                fairness = .none
+            } else if site.service {
+                fairness = family.isEmpty ? .weak : .weakEach
+            } else {
+                fairness = shape.fairness
+            }
             var request: Model.Process.Plan.Call?
             if let linked = site.linked, let local = site.local, let role = linked.source.invocation.receiver {
                 request = .init(role: role.text, action: linked.action, arguments: callArguments,
@@ -1007,7 +1014,7 @@ struct ProcessReader {
                 caught: site.caughtLocal.map { kept($0).field },
                 conditional: site.kept?.conditional == true,
                 completed: completed, otherwise: otherwise, absent: absent,
-                isImplicit: site.region != nil || site.service, call: request,
+                isImplicit: site.region != nil || site.service, isServiceReply: site.service, call: request,
                 captures: site.captures.compactMap { capture in
                     capture.local.map { .init(field: kept($0).field, path: capture.path) }
                 }, capturePayload: site.captures.isEmpty ? nil : site.result.signature.payload?.trimmedDescription,
@@ -1048,7 +1055,7 @@ struct ProcessReader {
             }
             let position = shape.positions.cases[index].text
             actions.append(.init(name: position == source ? label : Name(label.swift, tla: position),
-                parameters: family, fairness: fairness, body: reset + body, span: at))
+                parameters: family, fairness: fairness, body: reset + body, span: at, isServiceReply: site.service))
         }
         let locals = shape.locals.enumerated().map { index, local in
             Model.Process.Plan.Local(field: FieldID(position.index + 1 + index), name: local.storage, type: local.wrapped,

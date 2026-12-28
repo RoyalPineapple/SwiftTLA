@@ -126,6 +126,7 @@ extension Model.Process {
 
         package struct Turn: Hashable, Sendable {
             package let isImplicit: Bool
+            package let isServiceReply: Bool
             package let call: Call?
             package let captures: [Capture]
             package let capturePayload: String?
@@ -180,10 +181,12 @@ extension Model.Process {
                 method: Name, inputs: [Input], resultKind: TurnResult, payload: String?,
                 fairness: Model.Fairness, frame: Frame?, bindings: [Stmt], result: FieldID?, caught: FieldID? = nil,
                 conditional: Bool, completed: [Stmt], otherwise: [Stmt]?, absent: [Stmt]?,
-                isImplicit: Bool = false, call: Call? = nil, captures: [Capture] = [], capturePayload: String? = nil,
+                isImplicit: Bool = false, isServiceReply: Bool = false, call: Call? = nil,
+                captures: [Capture] = [], capturePayload: String? = nil,
                 assertions: [SourceSpan] = [], choiceArms: [SourceSpan] = [], asksEnabledness: Bool = false
             ) {
                 self.isImplicit = isImplicit
+                self.isServiceReply = isServiceReply
                 self.call = call
                 self.captures = captures
                 self.capturePayload = capturePayload
