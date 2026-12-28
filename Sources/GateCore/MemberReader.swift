@@ -140,6 +140,7 @@ struct Member {
     /// What its actions say and its owned members' outputs cause, for the loop check of a model holding it.
     let outputGraph: OwnedOutputGraph
     var effects: OperationEffects?
+    var publicationCounts: [PublicationCount] = []
     /// Handler rows belong to the checked member, even if a partial declaration
     /// lacks the process layout needed to expose an executable turn descriptor.
     var responses: [String: [MessageDestination: Int]] = [:]

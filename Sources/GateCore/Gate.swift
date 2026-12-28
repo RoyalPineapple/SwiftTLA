@@ -60,6 +60,7 @@ public enum Gate {
         public let diagnostics: [Diagnostic]
         /// Checked operation effects by bound model.
         package var effects: [String: OperationEffects] = [:]
+        var publicationCounts: [String: [PublicationCount]] = [:]
         /// Only selected operations of resolved members cross the attached-macro boundary.
         var memberSettings: [String: [MemberSettings]] = [:]
         var enabledMembers: [String: [EnabledSite]] = [:]
@@ -613,6 +614,7 @@ public enum Gate {
             guard records.count == 1, let (id, _) = records.first else { continue }
             result.effects[key] = effects[id]
             result.memberSettings[key] = members[id]?.memberSettings
+            result.publicationCounts[key] = members[id]?.publicationCounts
             if let member = members[id], !member.enabledSites.isEmpty {
                 result.enabledMembers[key] = member.queriedSites
                     .filter { !$0.site.path.isEmpty }

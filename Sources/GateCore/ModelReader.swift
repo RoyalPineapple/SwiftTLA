@@ -1582,6 +1582,7 @@ struct ModelReader {
             refusals.append(error)
             return nil
         }
+        var batchReads: [Int: [BatchRead]] = [:]
         for (id, input) in zip(inputSlots, steps) {
             do throws(Refusal) {
                 let function = input.method
@@ -1606,7 +1607,14 @@ struct ModelReader {
                 let name = input.name
                 let (read, result) = try LocalFunctions.withDeclarations(in: body.statements, name: name,
                     reader: actionExpressions, scope: &scope) { (inner: inout Scope, skip: Int) throws(Refusal) in
-                    try actionReader.readBody(body.statements, &inner, step: true, skipping: skip, returning: resultType)
+                    inner.batchOperation = name.unescapedSwift
+                    inner.batchReads = []
+                    defer {
+                        if !inner.batchReads.isEmpty { batchReads[id] = inner.batchReads }
+                        inner.batchOperation = nil
+                        inner.batchReads = []
+                    }
+                    return try actionReader.readBody(body.statements, &inner, step: true, skipping: skip, returning: resultType)
                 }
                 bodies[id] = .init(name: name, parameters: parameters, fairness: input.fairness,
                     body: reset + read, span: expressions.span(function), fairnessProjection: projection, result: result)
@@ -1930,6 +1938,25 @@ struct ModelReader {
         // The carried actions already have physical field identities. Resolve copies
         // and synchronous sends once for admission, fairness and both projections.
         let messages = actions.map { Stmt.mostMessages(in: $0.body, throughCopies: true, responses: responses) }
+        // Bind the projected local before the authored guards, using the same physical
+        // destinations and the same composed rows as admission and export.
+        var publications: [PublicationCount] = []
+        for id in batchReads.keys.sorted() {
+            let action = actions[id]
+            var bindings: [Stmt] = []
+            for read in batchReads[id, default: []] {
+                let count = messages[id][read.destination, default: 0]
+                guard count < Int(Int32.max) else {
+                    refusals.append(Refusal(message: "The publication bound is unresolved or unbounded.", span: read.span))
+                    return nil
+                }
+                bindings.append(.local(read.id, .int(count, at: read.span), read.span))
+                publications.append(PublicationCount(operation: action.name.unescapedSwift, path: read.path, count: count))
+            }
+            actions[id] = .init(name: action.name, parameters: action.parameters, fairness: action.fairness,
+                body: bindings + action.body, span: action.span, fairnessProjection: action.fairnessProjection,
+                result: action.result, isServiceReply: action.isServiceReply)
+        }
         let linkSends = StrongFairness.linkSends(actions, messages: messages, rooms: rooms.map { ($0.field, $0.path, $0.link) },
             calls: invocations + pendingCalls)
         refusals += StrongFairness.refusals(actions, sends: linkSends, authored: steps, ownSteps: Set(resolvedProcesses.flatMap(\.steps)),
@@ -2184,6 +2211,7 @@ struct ModelReader {
                 messages: messages, roles: roles,
                 own: hasOwnPart, pending: Dictionary(pendingCalls.map { ($0.action, $0.service) }, uniquingKeysWith: { first, _ in first }))
             member.effects = effects
+            member.publicationCounts = publications
             member.memberSettings = memberSettings
             member.settingPaths = suppliedPaths
             member.directSettings = directSettings

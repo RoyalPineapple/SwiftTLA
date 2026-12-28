@@ -224,7 +224,8 @@ if let record, let module {
             package nonisolated var _inputs_\(module): [Swift.String: Swift.String] { [\(inputs.isEmpty ? ":" : inputs)] }
         }
 
-        """ + (bindings.isEmpty ? "" : bindings + "\n") + values.joined() + (machines.isEmpty ? "" : "\n" + machines + "\n")
+        """ + result.publicationDeclarations() + (bindings.isEmpty ? "" : bindings + "\n") + values.joined()
+            + (machines.isEmpty ? "" : "\n" + machines + "\n")
     if checkOnly {
         if (try? String(contentsOf: record, encoding: .utf8)) != text { stale.append(record.path) }
     } else {
