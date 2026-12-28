@@ -98,13 +98,13 @@ struct ClaimOrderSelfCheckTests {
         let subject = "SelfChecks/ClaimOrderSelfCheck"
         let id = parallelMoves ? "claim-confirmation" : "claim-order"
         let responsive = CheckRequest<Machine>("responsive", configuration: .init(parallelMoves: parallelMoves, withholdFirst: false),
-                                               checking: Set(Machine.Property.allCases), deadlock: nil)
+                                               checking: Set(Machine.claimSwiftNames.keys), deadlock: nil)
         let report = try compareEngineWithTLC(responsive, declaration: subject, id: id, importing: imports, captureFailures: false)
         #expect(report.states == (parallelMoves ? 18 : 12))
 
         // The comparison helper requires all selected claims to hold. Check the expected failure independently.
         let stalled = CheckRequest<Machine>("stalled", configuration: .init(parallelMoves: parallelMoves, withholdFirst: true),
-                                            checking: Set(Machine.Property.allCases), deadlock: nil)
+                                            checking: Set(Machine.claimSwiftNames.keys), deadlock: nil)
         let spec = try checkedScenario(stalled, in: "../../Sources/EngineModels/\(subject).swift",
                                        importing: imports.map { "../../Sources/EngineModels/\($0).swift" }, captureFailures: false)
         let exploration = "checker_explore_exploration_terminates"
