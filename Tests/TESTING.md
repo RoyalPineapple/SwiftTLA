@@ -5,6 +5,11 @@ locks the resources each command writes, isolates build artifacts, and stops uns
 memory pressure. Hosted CI remains the admission authority; local runs are
 diagnostic.
 
+`LinkedCompositionTests` depends only on the SwiftTLA runtime. Its
+`LivenessRootSkipTests` suite runs on the `ordinary-temporal` runner in both
+regular and TLC-backed CI. This keeps all 122,880 three-state judgments and
+the four-state sample separate from building the compiler fixtures.
+
 `SwiftTLATests` is the fast semantic-core target. Use it for parser, scope, operator, simultaneous-update,
 structured-value, runtime, and generated-machine work:
 

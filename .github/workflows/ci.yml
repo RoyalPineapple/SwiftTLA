@@ -343,12 +343,12 @@ jobs:
         # four slowest scenarios each take a shard of their own (ScenarioValidationTests.swift).
         # A manual run with tlc_backed_tests adds a leg that runs the two test targets holding the tests gated on
         # FINITE_GRAPH_TOOL_ROOT with the pinned TLC installed, so every gated test runs, not only the registered probes.
-        suite: ${{ fromJSON(github.event_name == 'workflow_dispatch' && inputs.upstream_examples && '["upstream-examples","upstream","scenarios-0","scenarios-1","scenarios-2","scenarios-3","scenarios-4","scenarios-5","scenarios-6","scenarios-7","scenarios-8","scenarios-9"]' || github.event_name == 'workflow_dispatch' && inputs.tlc_backed_tests && '["ordinary","tlc-backed"]' || '["ordinary","ordinary-testing"]') }}
+        suite: ${{ fromJSON(github.event_name == 'workflow_dispatch' && inputs.upstream_examples && '["upstream-examples","upstream","scenarios-0","scenarios-1","scenarios-2","scenarios-3","scenarios-4","scenarios-5","scenarios-6","scenarios-7","scenarios-8","scenarios-9"]' || github.event_name == 'workflow_dispatch' && inputs.tlc_backed_tests && '["ordinary","ordinary-temporal","tlc-backed"]' || '["ordinary","ordinary-testing","ordinary-temporal"]') }}
     runs-on: ${{ inputs.validation_runner || 'ubuntu-24.04' }}
     timeout-minutes: ${{ startsWith(matrix.suite, 'scenarios-') && 350 || matrix.suite == 'tlc-backed' && 240 || 120 }}
     env:
       # Package.swift builds the upstream ports and their tests only when this is set.
-      SWIFTTLA_UPSTREAM_EXAMPLES: ${{ matrix.suite != 'ordinary' && matrix.suite != 'ordinary-testing' && matrix.suite != 'tlc-backed' && '1' || '' }}
+      SWIFTTLA_UPSTREAM_EXAMPLES: ${{ startsWith(matrix.suite, 'ordinary') == false && matrix.suite != 'tlc-backed' && '1' || '' }}
       # These two suites run optimized; Package.swift says what they leave out.
       SWIFTTLA_PARITY_TESTS_ONLY: ${{ (matrix.suite == 'upstream' || startsWith(matrix.suite, 'scenarios-')) && '1' || '' }}
     steps:
@@ -368,7 +368,7 @@ jobs:
       # The dependencies (swift-syntax is a large part of the build) change only with Package.resolved, so
       # their build products are kept between runs.
       - name: Restore dependency build products
-        if: matrix.suite == 'ordinary' || matrix.suite == 'ordinary-testing' || matrix.suite == 'tlc-backed'
+        if: startsWith(matrix.suite, 'ordinary') || matrix.suite == 'tlc-backed'
         uses: actions/cache@v4
         with:
           path: .build
@@ -398,6 +398,8 @@ jobs:
               serial_product=(--test-product SwiftTLATests) ;;
             # The two largest test targets build on separate runners: SwiftTLATestingTests (with CompositionShapeTests) here, the rest in ordinary.
             ordinary-testing) configuration=debug; selection=() ;;
+            # Run every bounded prefix check against the runtime without first building the compiler fixtures.
+            ordinary-temporal) configuration=debug; selection=(--filter LivenessRootSkipTests) ;;
             # Every test gated on FINITE_GRAPH_TOOL_ROOT is in these two targets.
             tlc-backed)
               configuration=debug
@@ -460,6 +462,7 @@ jobs:
             ordinary) products=(SwiftTLATests SwiftTLAGateTests SwiftTLAExportTests SwiftTLACheckedModelTests) ;;
             # CompositionShapeTests builds models that SwiftTLATests does not, so it shares this runner.
             ordinary-testing) products=(SwiftTLATestingTests CompositionShapeTests) ;;
+            ordinary-temporal) products=(LinkedCompositionTests) ;;
           esac
           if (( ${#products[@]} )); then
             : > .build/test-diagnostics/swift-test.log
@@ -475,6 +478,11 @@ jobs:
           else
             "${launch[@]}" "${flags[@]}" "${order[@]}" "${selection[@]}" \
               2>&1 | tee .build/test-diagnostics/swift-test.log
+          fi
+          if [[ '${{ matrix.suite }}' == ordinary-temporal ]]; then
+            for test in 'every three-state graph' 'on four-state graphs'; do
+              grep -F "$test" .build/test-diagnostics/swift-test.log | grep -q 'passed after'
+            done
           fi
           # A filter or skip list that matches nothing must not pass.
           grep -Eq 'Test run with [1-9][0-9]* tests? .*passed' .build/test-diagnostics/swift-test.log
