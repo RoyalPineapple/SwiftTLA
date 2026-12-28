@@ -2361,20 +2361,7 @@ struct ExplorationControl {
     public static func _linkedOutputFormal(_ _output: SwiftTLA._NoOutput) -> SwiftTLA.TLAValue {
     }
 
-    init(budget: Int) {
-        self._swiftTLAState_phase = Self._swiftTLAStart_phase
-        self._swiftTLAState_outcome = Self._swiftTLAStart_outcome
-        self._swiftTLAState_discovered = Self._swiftTLAStart_discovered
-        self._swiftTLAState_head = Self._swiftTLAStart_head
-        self._swiftTLAState_layerStart = Self._swiftTLAStart_layerStart
-        self._swiftTLAState_layerEnd = Self._swiftTLAStart_layerEnd
-        self._swiftTLAState_level = Self._swiftTLAStart_level
-        self._swiftTLAState_visiting = Self._swiftTLAStart_visiting
-        self._swiftTLAState_violationHeld = Self._swiftTLAStart_violationHeld
-        self.budget = budget
-    }
-
-    init(budget: Int, phase: Phase, outcome: ExplorationOutcome, discovered: Int, head: Int, layerStart: Int, layerEnd: Int, level: Int, visiting: Bool, violationHeld: Bool) {
+    init(budget: Int, phase: Phase = ExplorationControl._swiftTLAStart_phase, outcome: ExplorationOutcome = ExplorationControl._swiftTLAStart_outcome, discovered: Int = ExplorationControl._swiftTLAStart_discovered, head: Int = ExplorationControl._swiftTLAStart_head, layerStart: Int = ExplorationControl._swiftTLAStart_layerStart, layerEnd: Int = ExplorationControl._swiftTLAStart_layerEnd, level: Int = ExplorationControl._swiftTLAStart_level, visiting: Bool = ExplorationControl._swiftTLAStart_visiting, violationHeld: Bool = ExplorationControl._swiftTLAStart_violationHeld) {
         self.budget = budget
         self._swiftTLAState_phase = phase
         self._swiftTLAState_outcome = outcome
@@ -2468,7 +2455,7 @@ struct ExplorationControl {
         #else
         let _build = "release"
         #endif
-        return ("6434f6e606d39270d6875994ba07178962e2d6566b08aee4dd4506ad86ee58f3", _build, [])
+        return ("3e4defcb3dd25dd2aed64d0ab316286bac6ee59b61ecd4b9a080db08b0762200", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

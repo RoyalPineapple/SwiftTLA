@@ -1518,15 +1518,7 @@ struct ClaimInspection {
         SwiftTLA._LinkedFormal.message(_Outputs._observation(_output))
     }
 
-    init() {
-        self._swiftTLAState_phase = Self._swiftTLAStart_phase
-        self._swiftTLAState_probe = Self._swiftTLAStart_probe
-        self._swiftTLAState_reached = Self._swiftTLAStart_reached
-        self._swiftTLAState_failed = Self._swiftTLAStart_failed
-        self._swiftTLAState_probeRan = Self._swiftTLAStart_probeRan
-    }
-
-    init(phase: Phase, probe: SwiftTLA.TLAValue.BooleanLiteralType, reached: SwiftTLA.TLAValue.BooleanLiteralType, failed: SwiftTLA.TLAValue.BooleanLiteralType, probeRan: SwiftTLA.TLAValue.BooleanLiteralType) {
+    init(phase: Phase = ClaimInspection._swiftTLAStart_phase, probe: SwiftTLA.TLAValue.BooleanLiteralType = ClaimInspection._swiftTLAStart_probe, reached: SwiftTLA.TLAValue.BooleanLiteralType = ClaimInspection._swiftTLAStart_reached, failed: SwiftTLA.TLAValue.BooleanLiteralType = ClaimInspection._swiftTLAStart_failed, probeRan: SwiftTLA.TLAValue.BooleanLiteralType = ClaimInspection._swiftTLAStart_probeRan) {
         self._swiftTLAState_phase = phase
         self._swiftTLAState_probe = probe
         self._swiftTLAState_reached = reached
@@ -1615,7 +1607,7 @@ struct ClaimInspection {
         #else
         let _build = "release"
         #endif
-        return ("5acdc170e0dd5bf268cad95f2c5e762d186ed43292b4156d1b2953d82a8b7fdf", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("d4d3773e8250ef92ae1175f480b6eb1428c542eab10dda369375e20570ae0e87", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

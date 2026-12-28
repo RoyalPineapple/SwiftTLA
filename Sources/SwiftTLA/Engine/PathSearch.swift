@@ -2792,28 +2792,7 @@ struct PathSearch {
         SwiftTLA._LinkedFormal.message(_Outputs._observation(_output))
     }
 
-    init() {
-        self._swiftTLAState_phase = Self._swiftTLAStart_phase
-        self._swiftTLAState_graph = Self._swiftTLAStart_graph
-        self._swiftTLAState_from = Self._swiftTLAStart_from
-        self._swiftTLAState_collecting = Self._swiftTLAStart_collecting
-        self._swiftTLAState_to = Self._swiftTLAStart_to
-        self._swiftTLAState_within = Self._swiftTLAStart_within
-        self._swiftTLAState_keeping = Self._swiftTLAStart_keeping
-        self._swiftTLAState_parent = Self._swiftTLAStart_parent
-        self._swiftTLAState_via = Self._swiftTLAStart_via
-        self._swiftTLAState_queue = Self._swiftTLAStart_queue
-        self._swiftTLAState_ends = Self._swiftTLAStart_ends
-        self._swiftTLAState_started = Self._swiftTLAStart_started
-        self._swiftTLAState_head = Self._swiftTLAStart_head
-        self._swiftTLAState_current = Self._swiftTLAStart_current
-        self._swiftTLAState_edge = Self._swiftTLAStart_edge
-        self._swiftTLAState_found = Self._swiftTLAStart_found
-        self._swiftTLAState_walker = Self._swiftTLAStart_walker
-        self._swiftTLAState_path = Self._swiftTLAStart_path
-    }
-
-    init(phase: Phase, graph: StateGraph, from: [Int], collecting: SwiftTLA.TLAValue.BooleanLiteralType, to: [Bool], within: [Bool], keeping: [Bool], parent: [Int], via: [Int], queue: [Int], ends: [Int], started: Int, head: Int, current: Int, edge: Int, found: Int, walker: Int, path: [Int]) {
+    init(phase: Phase = PathSearch._swiftTLAStart_phase, graph: StateGraph = PathSearch._swiftTLAStart_graph, from: [Int] = PathSearch._swiftTLAStart_from, collecting: SwiftTLA.TLAValue.BooleanLiteralType = PathSearch._swiftTLAStart_collecting, to: [Bool] = PathSearch._swiftTLAStart_to, within: [Bool] = PathSearch._swiftTLAStart_within, keeping: [Bool] = PathSearch._swiftTLAStart_keeping, parent: [Int] = PathSearch._swiftTLAStart_parent, via: [Int] = PathSearch._swiftTLAStart_via, queue: [Int] = PathSearch._swiftTLAStart_queue, ends: [Int] = PathSearch._swiftTLAStart_ends, started: Int = PathSearch._swiftTLAStart_started, head: Int = PathSearch._swiftTLAStart_head, current: Int = PathSearch._swiftTLAStart_current, edge: Int = PathSearch._swiftTLAStart_edge, found: Int = PathSearch._swiftTLAStart_found, walker: Int = PathSearch._swiftTLAStart_walker, path: [Int] = PathSearch._swiftTLAStart_path) {
         self._swiftTLAState_phase = phase
         self._swiftTLAState_graph = graph
         self._swiftTLAState_from = from
@@ -2966,7 +2945,7 @@ struct PathSearch {
         #else
         let _build = "release"
         #endif
-        return ("d5e2333edcf4434b498ada0eb0e1346f3f207864ba2c9ce185f424ceb7b1bc91", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("96318773bf2e06de197a159c729d2dc2c85b631ce44a7ea24085b33f24919e62", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

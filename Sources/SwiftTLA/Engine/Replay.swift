@@ -1302,13 +1302,7 @@ struct Replay {
         SwiftTLA._LinkedFormal.message(_Outputs._observation(_output))
     }
 
-    init() {
-        self._swiftTLAState_trace = Self._swiftTLAStart_trace
-        self._swiftTLAState_step = Self._swiftTLAStart_step
-        self._swiftTLAState_replaying = Self._swiftTLAStart_replaying
-    }
-
-    init(trace: Trace, step: Int, replaying: SwiftTLA.TLAValue.BooleanLiteralType) {
+    init(trace: Trace = Replay._swiftTLAStart_trace, step: Int = Replay._swiftTLAStart_step, replaying: SwiftTLA.TLAValue.BooleanLiteralType = Replay._swiftTLAStart_replaying) {
         self._swiftTLAState_trace = trace
         self._swiftTLAState_step = step
         self._swiftTLAState_replaying = replaying
@@ -1364,7 +1358,7 @@ struct Replay {
         #else
         let _build = "release"
         #endif
-        return ("9385ba43745406f7f37b0055818cbc6baec795047e11bf9d4e820e77ffbf8655", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("abe4fe3bbd99faa9c864b9ea39627d1ebf1d1f91e7655ddebc4fa24f283554cc", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

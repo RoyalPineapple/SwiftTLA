@@ -1061,14 +1061,7 @@ package struct OrderedSelection {
     public static func _linkedOutputFormal(_ _output: SwiftTLA._NoOutput) -> SwiftTLA.TLAValue {
     }
 
-    init(matches: [Bool]) {
-        self._swiftTLAState_position = Self._swiftTLAStart_position
-        self._swiftTLAState_selected = Self._swiftTLAStart_selected
-        self._swiftTLAState_finished = Self._swiftTLAStart_finished
-        self.matches = matches
-    }
-
-    init(matches: [Bool], position: SwiftTLA.TLAValue.IntegerLiteralType, selected: SwiftTLA.TLAValue.IntegerLiteralType, finished: SwiftTLA.TLAValue.BooleanLiteralType) {
+    init(matches: [Bool], position: SwiftTLA.TLAValue.IntegerLiteralType = OrderedSelection._swiftTLAStart_position, selected: SwiftTLA.TLAValue.IntegerLiteralType = OrderedSelection._swiftTLAStart_selected, finished: SwiftTLA.TLAValue.BooleanLiteralType = OrderedSelection._swiftTLAStart_finished) {
         self.matches = matches
         self._swiftTLAState_position = position
         self._swiftTLAState_selected = selected
@@ -1112,7 +1105,7 @@ package struct OrderedSelection {
         #else
         let _build = "release"
         #endif
-        return ("dc8801ead3998ba13b564f7a077d97d948d47bfeb3b77c163fe3fe36cffd1ad8", _build, [])
+        return ("0f5b5c8fb2a1ded63eadbc2b2d84abb375ae5eb8800ffed555aef6c78ee0b44d", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

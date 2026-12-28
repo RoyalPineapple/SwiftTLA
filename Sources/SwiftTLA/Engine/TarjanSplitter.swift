@@ -2094,25 +2094,7 @@ struct TarjanSplitter {
         SwiftTLA._LinkedFormal.message(_Outputs._observation(_output))
     }
 
-    init() {
-        self._swiftTLAState_graph = Self._swiftTLAStart_graph
-        self._swiftTLAState_asked = Self._swiftTLAStart_asked
-        self._swiftTLAState_nodes = Self._swiftTLAStart_nodes
-        self._swiftTLAState_index = Self._swiftTLAStart_index
-        self._swiftTLAState_lowlink = Self._swiftTLAStart_lowlink
-        self._swiftTLAState_next = Self._swiftTLAStart_next
-        self._swiftTLAState_slot = Self._swiftTLAStart_slot
-        self._swiftTLAState_reached = Self._swiftTLAStart_reached
-        self._swiftTLAState_base = Self._swiftTLAStart_base
-        self._swiftTLAState_order = Self._swiftTLAStart_order
-        self._swiftTLAState_tried = Self._swiftTLAStart_tried
-        self._swiftTLAState_stack = Self._swiftTLAStart_stack
-        self._swiftTLAState_height = Self._swiftTLAStart_height
-        self._swiftTLAState_path = Self._swiftTLAStart_path
-        self._swiftTLAState_groups = Self._swiftTLAStart_groups
-    }
-
-    init(graph: StateGraph, asked: SwiftTLA.TLAValue.BooleanLiteralType, nodes: Set<Int>, index: [Int], lowlink: [Int], next: [Int], slot: [Int], reached: SwiftTLA.TLAValue.IntegerLiteralType, base: SwiftTLA.TLAValue.IntegerLiteralType, order: [Int], tried: SwiftTLA.TLAValue.IntegerLiteralType, stack: [Int], height: SwiftTLA.TLAValue.IntegerLiteralType, path: [Int], groups: [Set<Int>]) {
+    init(graph: StateGraph = TarjanSplitter._swiftTLAStart_graph, asked: SwiftTLA.TLAValue.BooleanLiteralType = TarjanSplitter._swiftTLAStart_asked, nodes: Set<Int> = TarjanSplitter._swiftTLAStart_nodes, index: [Int] = TarjanSplitter._swiftTLAStart_index, lowlink: [Int] = TarjanSplitter._swiftTLAStart_lowlink, next: [Int] = TarjanSplitter._swiftTLAStart_next, slot: [Int] = TarjanSplitter._swiftTLAStart_slot, reached: SwiftTLA.TLAValue.IntegerLiteralType = TarjanSplitter._swiftTLAStart_reached, base: SwiftTLA.TLAValue.IntegerLiteralType = TarjanSplitter._swiftTLAStart_base, order: [Int] = TarjanSplitter._swiftTLAStart_order, tried: SwiftTLA.TLAValue.IntegerLiteralType = TarjanSplitter._swiftTLAStart_tried, stack: [Int] = TarjanSplitter._swiftTLAStart_stack, height: SwiftTLA.TLAValue.IntegerLiteralType = TarjanSplitter._swiftTLAStart_height, path: [Int] = TarjanSplitter._swiftTLAStart_path, groups: [Set<Int>] = TarjanSplitter._swiftTLAStart_groups) {
         self._swiftTLAState_graph = graph
         self._swiftTLAState_asked = asked
         self._swiftTLAState_nodes = nodes
@@ -2244,7 +2226,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("d7734367a502d8f1baf2748bca43b8aeadb71b516490b6e289ade00c454dd385", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("6bd184421b03b4019acc37f21d4da8cd9a296d597c24c8a3b32c3d6d1636be26", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -1572,15 +1572,7 @@ package struct LiveExecution {
     public static func _linkedOutputFormal(_ _output: SwiftTLA._NoOutput) -> SwiftTLA.TLAValue {
     }
 
-    init(stepLimit: Int) {
-        self._swiftTLAState_phase = Self._swiftTLAStart_phase
-        self._swiftTLAState_committed = Self._swiftTLAStart_committed
-        self._swiftTLAState_failed = Self._swiftTLAStart_failed
-        self._swiftTLAState_everStopped = Self._swiftTLAStart_everStopped
-        self.stepLimit = stepLimit
-    }
-
-    init(stepLimit: Int, phase: Phase, committed: Int, failed: Bool, everStopped: Bool) {
+    init(stepLimit: Int, phase: Phase = LiveExecution._swiftTLAStart_phase, committed: Int = LiveExecution._swiftTLAStart_committed, failed: Bool = LiveExecution._swiftTLAStart_failed, everStopped: Bool = LiveExecution._swiftTLAStart_everStopped) {
         self.stepLimit = stepLimit
         self._swiftTLAState_phase = phase
         self._swiftTLAState_committed = committed
@@ -1639,7 +1631,7 @@ package struct LiveExecution {
         #else
         let _build = "release"
         #endif
-        return ("65ebf28ff5221747733711e755db6930bf5471a3999f5308458fbad630af8520", _build, [])
+        return ("7e219d7968f3b9a5e7ea5d61ed079ba119fd1f0cf17abe5f91372829f0033f24", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

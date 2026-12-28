@@ -3177,21 +3177,7 @@ struct SimulationControl {
     public static func _linkedOutputFormal(_ _output: SwiftTLA._NoOutput) -> SwiftTLA.TLAValue {
     }
 
-    init(traceCount: Int, maximumDepth: Int) {
-        self._swiftTLAState_phase = Self._swiftTLAStart_phase
-        self._swiftTLAState_outcome = Self._swiftTLAStart_outcome
-        self._swiftTLAState_result = Self._swiftTLAStart_result
-        self._swiftTLAState_eligible = Self._swiftTLAStart_eligible
-        self._swiftTLAState_tracesDone = Self._swiftTLAStart_tracesDone
-        self._swiftTLAState_depth = Self._swiftTLAStart_depth
-        self._swiftTLAState_inspection = Self._swiftTLAStart_inspection
-        self._swiftTLAState_rawSuccessorSeen = Self._swiftTLAStart_rawSuccessorSeen
-        self._swiftTLAState_observedRawSinceLastStep = Self._swiftTLAStart_observedRawSinceLastStep
-        self.traceCount = traceCount
-        self.maximumDepth = maximumDepth
-    }
-
-    init(traceCount: Int, maximumDepth: Int, phase: Phase, outcome: Outcome, result: TraceResult, eligible: Bool, tracesDone: Int, depth: Int, inspection: Inspection, rawSuccessorSeen: Bool, observedRawSinceLastStep: Bool) {
+    init(traceCount: Int, maximumDepth: Int, phase: Phase = SimulationControl._swiftTLAStart_phase, outcome: Outcome = SimulationControl._swiftTLAStart_outcome, result: TraceResult = SimulationControl._swiftTLAStart_result, eligible: Bool = SimulationControl._swiftTLAStart_eligible, tracesDone: Int = SimulationControl._swiftTLAStart_tracesDone, depth: Int = SimulationControl._swiftTLAStart_depth, inspection: Inspection = SimulationControl._swiftTLAStart_inspection, rawSuccessorSeen: Bool = SimulationControl._swiftTLAStart_rawSuccessorSeen, observedRawSinceLastStep: Bool = SimulationControl._swiftTLAStart_observedRawSinceLastStep) {
         self.traceCount = traceCount
         self.maximumDepth = maximumDepth
         self._swiftTLAState_phase = phase
@@ -3278,7 +3264,7 @@ struct SimulationControl {
         #else
         let _build = "release"
         #endif
-        return ("ef41c62898b2bfd25e75e2adbdc1d2d077b30e66cc26cb47b3280fc118ebd015", _build, [])
+        return ("4b8642b86816f0ad6d466115c339df36b0df55e0a87a8961e1409e8e32ae8eee", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

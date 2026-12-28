@@ -1704,19 +1704,7 @@ package struct CandidateIndex {
     public static func _linkedOutputFormal(_ _output: SwiftTLA._NoOutput) -> SwiftTLA.TLAValue {
     }
 
-    init(hashes: [Int], identities: [Int], linearLimit: Int) {
-        self._swiftTLAState_phase = Self._swiftTLAStart_phase
-        self._swiftTLAState_consumed = Self._swiftTLAStart_consumed
-        self._swiftTLAState_kept = Self._swiftTLAStart_kept
-        self._swiftTLAState_slots = Self._swiftTLAStart_slots
-        self._swiftTLAState_position = Self._swiftTLAStart_position
-        self._swiftTLAState_rebuilding = Self._swiftTLAStart_rebuilding
-        self.hashes = hashes
-        self.identities = identities
-        self.linearLimit = linearLimit
-    }
-
-    init(hashes: [Int], identities: [Int], linearLimit: Int, phase: Phase, consumed: Int, kept: [Int], slots: [Int], position: Int, rebuilding: Int) {
+    init(hashes: [Int], identities: [Int], linearLimit: Int, phase: Phase = CandidateIndex._swiftTLAStart_phase, consumed: Int = CandidateIndex._swiftTLAStart_consumed, kept: [Int] = CandidateIndex._swiftTLAStart_kept, slots: [Int] = CandidateIndex._swiftTLAStart_slots, position: Int = CandidateIndex._swiftTLAStart_position, rebuilding: Int = CandidateIndex._swiftTLAStart_rebuilding) {
         self.hashes = hashes
         self.identities = identities
         self.linearLimit = linearLimit
@@ -1783,7 +1771,7 @@ package struct CandidateIndex {
         #else
         let _build = "release"
         #endif
-        return ("f4860617a0602edabba0e81517cb0a27daa9553b84b89c8de882f374c26f1af9", _build, [])
+        return ("34203d71f9418c4b52ca28c21e93b73753088ab0884207e811dcf2c3b5c24e0e", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -3095,32 +3095,7 @@ struct FairCycleSearch {
         SwiftTLA._LinkedFormal.message(_Outputs._observation(_output))
     }
 
-    init() {
-        self._swiftTLAState_searching = Self._swiftTLAStart_searching
-        self._swiftTLAState_graph = Self._swiftTLAStart_graph
-        self._swiftTLAState_ranks = Self._swiftTLAStart_ranks
-        self._swiftTLAState_fairness = Self._swiftTLAStart_fairness
-        self._swiftTLAState_required = Self._swiftTLAStart_required
-        self._swiftTLAState_root = Self._swiftTLAStart_root
-        self._swiftTLAState_node = Self._swiftTLAStart_node
-        self._swiftTLAState_visited = Self._swiftTLAStart_visited
-        self._swiftTLAState_status = Self._swiftTLAStart_status
-        self._swiftTLAState_level = Self._swiftTLAStart_level
-        self._swiftTLAState_parent = Self._swiftTLAStart_parent
-        self._swiftTLAState_parentEdge = Self._swiftTLAStart_parentEdge
-        self._swiftTLAState_numbered = Self._swiftTLAStart_numbered
-        self._swiftTLAState_head = Self._swiftTLAStart_head
-        self._swiftTLAState_current = Self._swiftTLAStart_current
-        self._swiftTLAState_edge = Self._swiftTLAStart_edge
-        self._swiftTLAState_bestParent = Self._swiftTLAStart_bestParent
-        self._swiftTLAState_bestEdge = Self._swiftTLAStart_bestEdge
-        self._swiftTLAState_found = Self._swiftTLAStart_found
-        self._swiftTLAState_walker = Self._swiftTLAStart_walker
-        self._swiftTLAState_cycle = Self._swiftTLAStart_cycle
-        self._swiftTLAState_cycleEdges = Self._swiftTLAStart_cycleEdges
-    }
-
-    init(searching: SwiftTLA.TLAValue.BooleanLiteralType, graph: StateGraph, ranks: [Int], fairness: Fairness, required: [Bool], root: Int, node: [Int], visited: [Bool], status: [Int], level: [Int], parent: [Int], parentEdge: [Int], numbered: [[Int]: Int], head: Int, current: Int, edge: Int, bestParent: Int, bestEdge: Int, found: Bool, walker: Int, cycle: [Int], cycleEdges: [Int]) {
+    init(searching: SwiftTLA.TLAValue.BooleanLiteralType = FairCycleSearch._swiftTLAStart_searching, graph: StateGraph = FairCycleSearch._swiftTLAStart_graph, ranks: [Int] = FairCycleSearch._swiftTLAStart_ranks, fairness: Fairness = FairCycleSearch._swiftTLAStart_fairness, required: [Bool] = FairCycleSearch._swiftTLAStart_required, root: Int = FairCycleSearch._swiftTLAStart_root, node: [Int] = FairCycleSearch._swiftTLAStart_node, visited: [Bool] = FairCycleSearch._swiftTLAStart_visited, status: [Int] = FairCycleSearch._swiftTLAStart_status, level: [Int] = FairCycleSearch._swiftTLAStart_level, parent: [Int] = FairCycleSearch._swiftTLAStart_parent, parentEdge: [Int] = FairCycleSearch._swiftTLAStart_parentEdge, numbered: [[Int]: Int] = FairCycleSearch._swiftTLAStart_numbered, head: Int = FairCycleSearch._swiftTLAStart_head, current: Int = FairCycleSearch._swiftTLAStart_current, edge: Int = FairCycleSearch._swiftTLAStart_edge, bestParent: Int = FairCycleSearch._swiftTLAStart_bestParent, bestEdge: Int = FairCycleSearch._swiftTLAStart_bestEdge, found: Bool = FairCycleSearch._swiftTLAStart_found, walker: Int = FairCycleSearch._swiftTLAStart_walker, cycle: [Int] = FairCycleSearch._swiftTLAStart_cycle, cycleEdges: [Int] = FairCycleSearch._swiftTLAStart_cycleEdges) {
         self._swiftTLAState_searching = searching
         self._swiftTLAState_graph = graph
         self._swiftTLAState_ranks = ranks
@@ -3301,7 +3276,7 @@ struct FairCycleSearch {
         #else
         let _build = "release"
         #endif
-        return ("0f318629d00346bb48c29c67ed1607199220e9d17c2f151e76f46562f3082796", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("9ebd71675e3d88368ac3becb3d7853b379767be8b7b5ab0a20d02380faa2f768", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
