@@ -35,3 +35,24 @@ struct ReadOnlyShelf {
 struct ReadOnlyStore {
     @Owned private(set) var shelf = ReadOnlyShelf()
 }
+
+@TLAModel
+struct RestoredLeaf {
+    private(set) var value: Int
+    init() { value = #anyOf(0...1) }
+    @Action mutating func clear() { value = 0 }
+}
+
+@TLAModel
+struct RestoredBell {
+    private(set) var rang = false
+    @Action mutating func ring() { rang = true }
+}
+
+@TLAModel
+struct RestoredBox {
+    @Linked var bell = RestoredBell()
+    @Owned private(set) var leaf = RestoredLeaf()
+    private(set) var mark: Int = #anyOf(0...2)
+    @Action mutating func clear() throws { leaf.clear(); try $bell.send(.ring) }
+}

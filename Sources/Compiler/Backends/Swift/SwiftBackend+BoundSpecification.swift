@@ -110,11 +110,11 @@ extension SwiftBackend {
             }
             """
         return """
-            public static var _ownerHasProcess: Swift.Bool { \(!processes.isEmpty) }
-            public static var _ownerFairness: [SwiftTLA.MachineFairnessCondition<SwiftTLA.SystemSnapshot, Action>] {
+            public static var _ownerTurnCount: Int { \(binding.owner.sites.count) }
+            public static func _ownerFairness(_ _model: Model) throws -> [SwiftTLA.MachineFairnessCondition<SwiftTLA.SystemSnapshot, Action>] {
                 [\(marks.joined(separator: ",\n"))]
             }
-            public static func _ownerCall(_ action: Action) -> SwiftTLA.FormalActionCall? {
+            public static func _boundCall(_ action: Action) -> SwiftTLA.FormalActionCall? {
                 \(formal)
             }
             """

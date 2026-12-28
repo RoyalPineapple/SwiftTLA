@@ -49,13 +49,10 @@ struct HeldRequestTests {
     func aLinkedTurnWaitsForItsOwnReply(_ answer: Bool) throws {
         let root = try WideBudgetOwner.Machine.makeMachine(configuration: .init(alternatives: 2, wrongReplyAt: -1))
         var client = try root._liveState.client
-        typealias Own = WideBudgetClient.OwnMachine
         let first = try #require(client._turnList.first)
-        let ready = Own._heldMachine(client).snapshot
+        let ready = client._linkedKey
         let started = client._take(first)
         try #require(started)
-        let pending = Own._heldMachine(client).snapshot
-        #expect(pending != ready)
         let messages = client._said
         try #require(messages.count == 1)
         guard case ._ask_service(.ask, let address) = messages[0] else {
@@ -63,22 +60,24 @@ struct HeldRequestTests {
             return
         }
         client._said = []
+        let pending = client._linkedKey
+        #expect(pending != ready)
         #expect(address.service == "service")
         #expect(address.operation == "ask")
         let blocked = client._take(first)
         #expect(!blocked)
         #expect(client._said.isEmpty)
-        #expect(Own._heldMachine(client).snapshot == pending)
+        #expect(client._linkedKey == pending)
         let reply = try _linkedResult(answer, operation: address.operation)
         let input = try #require(WideBudgetClient._linkedAnswered(reply, to: address))
         let accepted = client._apply(input)
         try #require(accepted)
         #expect(client._said.isEmpty)
-        let resumed = Own._heldMachine(client).snapshot
+        let resumed = client._linkedKey
         #expect(resumed != pending)
         let stale = client._apply(input)
         #expect(!stale)
-        #expect(Own._heldMachine(client).snapshot == resumed)
+        #expect(client._linkedKey == resumed)
         #expect(client._said.isEmpty)
         if !client.finished {
             let turns = client._turnList
@@ -93,24 +92,24 @@ struct HeldRequestTests {
     @Test func aPendingLinkCannotIssueASecondRequest() throws {
         let root = try WideBudgetOwner.Machine.makeMachine(configuration: .init(alternatives: 2, wrongReplyAt: -1))
         var client = try root._liveState.client
-        typealias Own = WideBudgetClient.OwnMachine
-        let site = try #require(Own._heldTurns.first)
-        func attempt() throws -> (took: Bool, messages: [_LinkedHolding.Sent]) {
-            var took = false
-            let messages = _LinkedHolding.step(&client) { value in
-                took = try Own._heldTake(site, on: &value)
-            }
-            guard let sent = messages else { throw Refusal(reason: "expected a legal captured turn") }
-            return (took, sent)
+        let site = try #require(client._turnList.first)
+        let took = client._take(site)
+        try #require(took)
+        try #require(client._said.count == 1)
+        guard case ._ask_service(.ask, let address) = client._said[0] else {
+            Issue.record("Expected one request to the service")
+            return
         }
-        let first = try attempt()
-        #expect(first.took)
-        #expect(first.messages.map(\.role) == ["service"])
-        #expect(first.messages.first?.address != nil)
-        let pending = Own._heldMachine(client).snapshot
-        let retry = try attempt()
-        #expect(!retry.took && retry.messages.isEmpty)
-        #expect(Own._heldMachine(client).snapshot == pending)
+        let pending = client._linkedKey
+        let retry = client._take(site)
+        #expect(!retry)
+        #expect(client._linkedKey == pending)
+        try #require(client._said.count == 1)
+        guard case ._ask_service(.ask, let original) = client._said[0] else {
+            Issue.record("A blocked turn must leave the pending request intact")
+            return
+        }
+        #expect(original == address)
         #expect(!client.accepted && !client.finished)
     }
 }

@@ -93,12 +93,72 @@ struct FairCycleSearch {
         }
     }
 
-    private(set) var searching = false
-    private(set) var graph = StateGraph(count: 0, offsets: [0], targets: [], initial: [])
-    private(set) var ranks: [Int] = []
-    private(set) var fairness = Fairness(strong: [], takes: [], enabled: [])
-    private(set) var required: [Bool] = []
-    private(set) var root: Int = 0
+    private(set) var searching: SwiftTLA.TLAValue.BooleanLiteralType {
+        get {
+            _swiftTLAState_searching
+        }
+        set {
+            _swiftTLAState_searching = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_searching
+        }
+    }
+    private(set) var graph: StateGraph {
+        get {
+            _swiftTLAState_graph
+        }
+        set {
+            _swiftTLAState_graph = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_graph
+        }
+    }
+    private(set) var ranks: [Int] {
+        get {
+            _swiftTLAState_ranks
+        }
+        set {
+            _swiftTLAState_ranks = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_ranks
+        }
+    }
+    private(set) var fairness: Fairness {
+        get {
+            _swiftTLAState_fairness
+        }
+        set {
+            _swiftTLAState_fairness = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_fairness
+        }
+    }
+    private(set) var required: [Bool] {
+        get {
+            _swiftTLAState_required
+        }
+        set {
+            _swiftTLAState_required = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_required
+        }
+    }
+    private(set) var root: Int {
+        get {
+            _swiftTLAState_root
+        }
+        set {
+            _swiftTLAState_root = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_root
+        }
+    }
 
     var offsets: [Int] { graph.offsets }
     var targets: [Int] { graph.targets }
@@ -108,32 +168,192 @@ struct FairCycleSearch {
     var enabled: [Bool] { fairness.enabled }
 
     /// For each configuration found, in the order found: its node.
-    private(set) var node: [Int] = []
+    private(set) var node: [Int] {
+        get {
+            _swiftTLAState_node
+        }
+        set {
+            _swiftTLAState_node = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_node
+        }
+    }
     /// For each configuration: the walk to it has visited a required node.
-    private(set) var visited: [Bool] = []
+    private(set) var visited: [Bool] {
+        get {
+            _swiftTLAState_visited
+        }
+        set {
+            _swiftTLAState_visited = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_visited
+        }
+    }
     /// For each configuration and condition, `(configuration - 1) * conditionCount + condition - 1`: its status.
-    private(set) var status: [Int] = []
+    private(set) var status: [Int] {
+        get {
+            _swiftTLAState_status
+        }
+        set {
+            _swiftTLAState_status = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_status
+        }
+    }
     /// For each configuration: the number of nodes on the walk to it. The first configuration is on level one.
-    private(set) var level: [Int] = []
+    private(set) var level: [Int] {
+        get {
+            _swiftTLAState_level
+        }
+        set {
+            _swiftTLAState_level = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_level
+        }
+    }
     /// For each configuration: the configuration it was found from, zero for the first.
-    private(set) var parent: [Int] = []
+    private(set) var parent: [Int] {
+        get {
+            _swiftTLAState_parent
+        }
+        set {
+            _swiftTLAState_parent = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_parent
+        }
+    }
     /// For each configuration: the edge it was found by, zero for the first.
-    private(set) var parentEdge: [Int] = []
+    private(set) var parentEdge: [Int] {
+        get {
+            _swiftTLAState_parentEdge
+        }
+        set {
+            _swiftTLAState_parentEdge = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_parentEdge
+        }
+    }
     /// Each configuration found, by its `key`.
-    private(set) var numbered: [[Int]: Int] = [:]
+    private(set) var numbered: [[Int]: Int] {
+        get {
+            _swiftTLAState_numbered
+        }
+        set {
+            _swiftTLAState_numbered = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_numbered
+        }
+    }
     /// Configurations taken from the queue so far. The one taken last is `current`.
-    private(set) var head: Int = 0
-    private(set) var current: Int = 0
+    private(set) var head: Int {
+        get {
+            _swiftTLAState_head
+        }
+        set {
+            _swiftTLAState_head = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_head
+        }
+    }
+    private(set) var current: Int {
+        get {
+            _swiftTLAState_current
+        }
+        set {
+            _swiftTLAState_current = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_current
+        }
+    }
     /// The position in `targets` of the last edge of `current`'s node that has been dealt with.
-    private(set) var edge: Int = 0
+    private(set) var edge: Int {
+        get {
+            _swiftTLAState_edge
+        }
+        set {
+            _swiftTLAState_edge = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_edge
+        }
+    }
     /// The configuration and edge of the kept completion; zero when there is none.
-    private(set) var bestParent: Int = 0
-    private(set) var bestEdge: Int = 0
-    private(set) var found: Bool = false
+    private(set) var bestParent: Int {
+        get {
+            _swiftTLAState_bestParent
+        }
+        set {
+            _swiftTLAState_bestParent = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_bestParent
+        }
+    }
+    private(set) var bestEdge: Int {
+        get {
+            _swiftTLAState_bestEdge
+        }
+        set {
+            _swiftTLAState_bestEdge = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_bestEdge
+        }
+    }
+    private(set) var found: Bool {
+        get {
+            _swiftTLAState_found
+        }
+        set {
+            _swiftTLAState_found = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_found
+        }
+    }
     /// The next configuration to write into the cycle, zero when there is none.
-    private(set) var walker: Int = 0
-    private(set) var cycle: [Int] = []
-    private(set) var cycleEdges: [Int] = []
+    private(set) var walker: Int {
+        get {
+            _swiftTLAState_walker
+        }
+        set {
+            _swiftTLAState_walker = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_walker
+        }
+    }
+    private(set) var cycle: [Int] {
+        get {
+            _swiftTLAState_cycle
+        }
+        set {
+            _swiftTLAState_cycle = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_cycle
+        }
+    }
+    private(set) var cycleEdges: [Int] {
+        get {
+            _swiftTLAState_cycleEdges
+        }
+        set {
+            _swiftTLAState_cycleEdges = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_cycleEdges
+        }
+    }
 
     /// Only the holder asks, including from its output handlers. Every question starts a fresh search.
     mutating func find(graph: StateGraph, ranks: [Int], fairness: Fairness, required: StateSet, root: Int) {
@@ -575,34 +795,29 @@ struct FairCycleSearch {
         searching || !found || walkIsFair(nodes: cycle, edges: cycleEdges)
     }
 
-    struct State {
-        var searching = false
-        var graph = StateGraph(count: 0, offsets: [0], targets: [], initial: [])
-        var ranks: [Int] = []
-        var fairness = Fairness(strong: [], takes: [], enabled: [])
-        var required: [Bool] = []
-        var root: Int = 0
-        var node: [Int] = []
-        var visited: [Bool] = []
-        var status: [Int] = []
-        var level: [Int] = []
-        var parent: [Int] = []
-        var parentEdge: [Int] = []
-        var numbered: [[Int]: Int] = [:]
-        var head: Int = 0
-        var current: Int = 0
-        var edge: Int = 0
-        var bestParent: Int = 0
-        var bestEdge: Int = 0
-        var found: Bool = false
-        var walker: Int = 0
-        var cycle: [Int] = []
-        var cycleEdges: [Int] = []
-        public func satisfies(_ invariant: Invariant) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _value = FairCycleSearch(_swiftTLALoading: self)
-            return invariant._read(_value)
-        }
-
+    struct State : SwiftTLA._AuthoredModelState {
+        var searching : SwiftTLA.TLAValue.BooleanLiteralType
+        var graph : StateGraph
+        var ranks: [Int]
+        var fairness : Fairness
+        var required: [Bool]
+        var root: Int
+        var node: [Int]
+        var visited: [Bool]
+        var status: [Int]
+        var level: [Int]
+        var parent: [Int]
+        var parentEdge: [Int]
+        var numbered: [[Int]: Int]
+        var head: Int
+        var current: Int
+        var edge: Int
+        var bestParent: Int
+        var bestEdge: Int
+        var found: Bool
+        var walker: Int
+        var cycle: [Int]
+        var cycleEdges: [Int]
         public init(searching: SwiftTLA.TLAValue.BooleanLiteralType = false, graph: StateGraph = StateGraph(count: 0, offsets: [0], targets: [], initial: []), ranks: [Int] = [], fairness: Fairness = Fairness(strong: [], takes: [], enabled: []), required: [Bool] = [], root: Int = 0, node: [Int] = [], visited: [Bool] = [], status: [Int] = [], level: [Int] = [], parent: [Int] = [], parentEdge: [Int] = [], numbered: [[Int]: Int] = [:], head: Int = 0, current: Int = 0, edge: Int = 0, bestParent: Int = 0, bestEdge: Int = 0, found: Bool = false, walker: Int = 0, cycle: [Int] = [], cycleEdges: [Int] = []) {
             self.searching = searching
             self.graph = graph
@@ -627,15 +842,16 @@ struct FairCycleSearch {
             self.cycle = cycle
             self.cycleEdges = cycleEdges
         }
-
         public typealias Effects = OutputRequests
-
         public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
             [\State.searching: .init(swiftName: "searching", formalName: "searching"), \State.graph: .init(swiftName: "graph", formalName: "graph"), \State.ranks: .init(swiftName: "ranks", formalName: "ranks"), \State.fairness: .init(swiftName: "fairness", formalName: "fairness"), \State.required: .init(swiftName: "required", formalName: "required"), \State.root: .init(swiftName: "root", formalName: "root"), \State.node: .init(swiftName: "node", formalName: "node"), \State.visited: .init(swiftName: "visited", formalName: "visited"), \State.status: .init(swiftName: "status", formalName: "status"), \State.level: .init(swiftName: "level", formalName: "level"), \State.parent: .init(swiftName: "parent", formalName: "parent"), \State.parentEdge: .init(swiftName: "parentEdge", formalName: "parentEdge"), \State.numbered: .init(swiftName: "numbered", formalName: "numbered"), \State.head: .init(swiftName: "head", formalName: "head"), \State.current: .init(swiftName: "current", formalName: "current"), \State.edge: .init(swiftName: "edge", formalName: "edge"), \State.bestParent: .init(swiftName: "bestParent", formalName: "bestParent"), \State.bestEdge: .init(swiftName: "bestEdge", formalName: "bestEdge"), \State.found: .init(swiftName: "found", formalName: "found"), \State.walker: .init(swiftName: "walker", formalName: "walker"), \State.cycle: .init(swiftName: "cycle", formalName: "cycle"), \State.cycleEdges: .init(swiftName: "cycleEdges", formalName: "cycleEdges")]
         }
-
         public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
             [\State.searching: "searching", \State.graph: "graph", \State.ranks: "ranks", \State.fairness: "fairness", \State.required: "required", \State.root: "root", \State.node: "node", \State.visited: "visited", \State.status: "status", \State.level: "level", \State.parent: "parent", \State.parentEdge: "parentEdge", \State.numbered: "numbered", \State.head: "head", \State.current: "current", \State.edge: "edge", \State.bestParent: "bestParent", \State.bestEdge: "bestEdge", \State.found: "found", \State.walker: "walker", \State.cycle: "cycle", \State.cycleEdges: "cycleEdges"]
+        }
+        public func satisfies(_ invariant: Invariant) -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _value = FairCycleSearch(_swiftTLALoading: self)
+            return invariant._read(_value)
         }
     }
 
@@ -1926,11 +2142,18 @@ struct FairCycleSearch {
         public func matchedReachabilityProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property] {
             return []
         }
-        public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] {
+        @_documentation(visibility: internal)
+        public func _temporalBindings(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<SwiftTLA._TemporalPredicate<Snapshot>>] {
             return [:]
         }
+
+        public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] {
+            try _temporalBindings(checking: checking).mapValues {
+                $0._predicates()
+            }
+        }
         public func fairnessConditions() throws -> [MachineFairnessCondition<Snapshot, Action>] {
-            let _fairness: [(name: SwiftTLA.TLAValue.StringLiteralType, isStrong: SwiftTLA.TLAValue.BooleanLiteralType, matches: @Sendable (Action) -> SwiftTLA.TLAValue.BooleanLiteralType, changes: (@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType)?)] = [(name: "start or take or scan or startCycle or extendCycle or answer", isStrong: false, matches: { action in
+            let _fairness: [MachineFairnessCondition<Snapshot, Action>] = [(name: "start or take or scan or startCycle or extendCycle or answer", isStrong: false, matches: { action in
                         if case .start = action {
                             return true
                         };
@@ -2311,10 +2534,6 @@ struct FairCycleSearch {
             .init(1 ... 6)
         }
         @_documentation(visibility: internal)
-        public static func _heldMachine(_ _model: FairCycleSearch) -> Self {
-            Self(execution: Snapshot(state: State(searching: _model.searching, graph: _model.graph, ranks: _model.ranks, fairness: _model.fairness, required: _model.required, root: _model.root, node: _model.node, visited: _model.visited, status: _model.status, level: _model.level, parent: _model.parent, parentEdge: _model.parentEdge, numbered: _model.numbered, head: _model.head, current: _model.current, edge: _model.edge, bestParent: _model.bestParent, bestEdge: _model.bestEdge, found: _model.found, walker: _model.walker, cycle: _model.cycle, cycleEdges: _model.cycleEdges), _value__swiftTLA_effects_22: SwiftTLA._heldOutputs(_model._swiftTLAOutputs), _value_pc_23: Self._authoredLocation(_model._swiftTLAPosition)))
-        }
-        @_documentation(visibility: internal)
         public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout FairCycleSearch,
                                includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false)
             throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -2323,6 +2542,10 @@ struct FairCycleSearch {
             } catch is SwiftTLA.Refusal {
             return false
             }
+        }
+        @_documentation(visibility: internal)
+        public static func _heldMachine(_ _model: FairCycleSearch) -> Self {
+            Self(execution: Snapshot(state: State(searching: _model.searching, graph: _model.graph, ranks: _model.ranks, fairness: _model.fairness, required: _model.required, root: _model.root, node: _model.node, visited: _model.visited, status: _model.status, level: _model.level, parent: _model.parent, parentEdge: _model.parentEdge, numbered: _model.numbered, head: _model.head, current: _model.current, edge: _model.edge, bestParent: _model.bestParent, bestEdge: _model.bestEdge, found: _model.found, walker: _model.walker, cycle: _model.cycle, cycleEdges: _model.cycleEdges), _value__swiftTLA_effects_22: SwiftTLA._heldOutputs(_model._swiftTLAOutputs), _value_pc_23: Self._authoredLocation(_model._swiftTLAPosition)))
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout FairCycleSearch, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -2695,13 +2918,6 @@ struct FairCycleSearch {
         }
     }
 
-    public static func plan(of input: StepInput) -> SwiftTLA.StepPlan {
-        switch input {
-        case .`find`:
-            return .init(toHolder: 0)
-        }
-    }
-
     public typealias _Input = Machine.Action
 
     public typealias _Turn = SwiftTLA.TLAValue.IntegerLiteralType
@@ -2756,8 +2972,8 @@ struct FairCycleSearch {
     }
 
     public static func _sends(_ _input: _Input) -> SwiftTLA.LinkSlots {
-        if let _request = Self._stepInput(_input) {
-        return SwiftTLA.LinkSlots([Self.plan(of: _request).toHolder])
+        if case .`find` = _input {
+            return SwiftTLA.LinkSlots([0])
         }
         return SwiftTLA.LinkSlots([0])
     }
@@ -2886,6 +3102,163 @@ struct FairCycleSearch {
         SwiftTLA._LinkedFormal.message(_Outputs._observation(_output))
     }
 
+    init(searching: SwiftTLA.TLAValue.BooleanLiteralType = FairCycleSearch._swiftTLAStart_searching, graph: StateGraph = FairCycleSearch._swiftTLAStart_graph, ranks: [Int] = FairCycleSearch._swiftTLAStart_ranks, fairness: Fairness = FairCycleSearch._swiftTLAStart_fairness, required: [Bool] = FairCycleSearch._swiftTLAStart_required, root: Int = FairCycleSearch._swiftTLAStart_root, node: [Int] = FairCycleSearch._swiftTLAStart_node, visited: [Bool] = FairCycleSearch._swiftTLAStart_visited, status: [Int] = FairCycleSearch._swiftTLAStart_status, level: [Int] = FairCycleSearch._swiftTLAStart_level, parent: [Int] = FairCycleSearch._swiftTLAStart_parent, parentEdge: [Int] = FairCycleSearch._swiftTLAStart_parentEdge, numbered: [[Int]: Int] = FairCycleSearch._swiftTLAStart_numbered, head: Int = FairCycleSearch._swiftTLAStart_head, current: Int = FairCycleSearch._swiftTLAStart_current, edge: Int = FairCycleSearch._swiftTLAStart_edge, bestParent: Int = FairCycleSearch._swiftTLAStart_bestParent, bestEdge: Int = FairCycleSearch._swiftTLAStart_bestEdge, found: Bool = FairCycleSearch._swiftTLAStart_found, walker: Int = FairCycleSearch._swiftTLAStart_walker, cycle: [Int] = FairCycleSearch._swiftTLAStart_cycle, cycleEdges: [Int] = FairCycleSearch._swiftTLAStart_cycleEdges) {
+        self._swiftTLAState_searching = searching
+        self._swiftTLAState_graph = graph
+        self._swiftTLAState_ranks = ranks
+        self._swiftTLAState_fairness = fairness
+        self._swiftTLAState_required = required
+        self._swiftTLAState_root = root
+        self._swiftTLAState_node = node
+        self._swiftTLAState_visited = visited
+        self._swiftTLAState_status = status
+        self._swiftTLAState_level = level
+        self._swiftTLAState_parent = parent
+        self._swiftTLAState_parentEdge = parentEdge
+        self._swiftTLAState_numbered = numbered
+        self._swiftTLAState_head = head
+        self._swiftTLAState_current = current
+        self._swiftTLAState_edge = edge
+        self._swiftTLAState_bestParent = bestParent
+        self._swiftTLAState_bestEdge = bestEdge
+        self._swiftTLAState_found = found
+        self._swiftTLAState_walker = walker
+        self._swiftTLAState_cycle = cycle
+        self._swiftTLAState_cycleEdges = cycleEdges
+    }
+
+    private var _swiftTLAState_searching: SwiftTLA.TLAValue.BooleanLiteralType
+
+    private static var _swiftTLAStart_searching: SwiftTLA.TLAValue.BooleanLiteralType {
+        false
+    }
+
+    private var _swiftTLAState_graph: StateGraph
+
+    private static var _swiftTLAStart_graph: StateGraph {
+        StateGraph(count: 0, offsets: [0], targets: [], initial: [])
+    }
+
+    private var _swiftTLAState_ranks: [Int]
+
+    private static var _swiftTLAStart_ranks: [Int] {
+        []
+    }
+
+    private var _swiftTLAState_fairness: Fairness
+
+    private static var _swiftTLAStart_fairness: Fairness {
+        Fairness(strong: [], takes: [], enabled: [])
+    }
+
+    private var _swiftTLAState_required: [Bool]
+
+    private static var _swiftTLAStart_required: [Bool] {
+        []
+    }
+
+    private var _swiftTLAState_root: Int
+
+    private static var _swiftTLAStart_root: Int {
+        0
+    }
+
+    private var _swiftTLAState_node: [Int]
+
+    private static var _swiftTLAStart_node: [Int] {
+        []
+    }
+
+    private var _swiftTLAState_visited: [Bool]
+
+    private static var _swiftTLAStart_visited: [Bool] {
+        []
+    }
+
+    private var _swiftTLAState_status: [Int]
+
+    private static var _swiftTLAStart_status: [Int] {
+        []
+    }
+
+    private var _swiftTLAState_level: [Int]
+
+    private static var _swiftTLAStart_level: [Int] {
+        []
+    }
+
+    private var _swiftTLAState_parent: [Int]
+
+    private static var _swiftTLAStart_parent: [Int] {
+        []
+    }
+
+    private var _swiftTLAState_parentEdge: [Int]
+
+    private static var _swiftTLAStart_parentEdge: [Int] {
+        []
+    }
+
+    private var _swiftTLAState_numbered: [[Int]: Int]
+
+    private static var _swiftTLAStart_numbered: [[Int]: Int] {
+        [:]
+    }
+
+    private var _swiftTLAState_head: Int
+
+    private static var _swiftTLAStart_head: Int {
+        0
+    }
+
+    private var _swiftTLAState_current: Int
+
+    private static var _swiftTLAStart_current: Int {
+        0
+    }
+
+    private var _swiftTLAState_edge: Int
+
+    private static var _swiftTLAStart_edge: Int {
+        0
+    }
+
+    private var _swiftTLAState_bestParent: Int
+
+    private static var _swiftTLAStart_bestParent: Int {
+        0
+    }
+
+    private var _swiftTLAState_bestEdge: Int
+
+    private static var _swiftTLAStart_bestEdge: Int {
+        0
+    }
+
+    private var _swiftTLAState_found: Bool
+
+    private static var _swiftTLAStart_found: Bool {
+        false
+    }
+
+    private var _swiftTLAState_walker: Int
+
+    private static var _swiftTLAStart_walker: Int {
+        0
+    }
+
+    private var _swiftTLAState_cycle: [Int]
+
+    private static var _swiftTLAStart_cycle: [Int] {
+        []
+    }
+
+    private var _swiftTLAState_cycleEdges: [Int]
+
+    private static var _swiftTLAStart_cycleEdges: [Int] {
+        []
+    }
+
     static func _swiftTLAProject<_Source, _Result>(
         _ _carry: @escaping (_Source) -> Machine.Snapshot._Carried, searching _field0: @escaping (_Source) throws -> SwiftTLA.TLAValue.BooleanLiteralType, graph _field1: @escaping (_Source) throws -> StateGraph, ranks _field2: @escaping (_Source) throws -> [Int], fairness _field3: @escaping (_Source) throws -> Fairness, required _field4: @escaping (_Source) throws -> [Bool], root _field5: @escaping (_Source) throws -> Int, node _field6: @escaping (_Source) throws -> [Int], visited _field7: @escaping (_Source) throws -> [Bool], status _field8: @escaping (_Source) throws -> [Int], level _field9: @escaping (_Source) throws -> [Int], parent _field10: @escaping (_Source) throws -> [Int], parentEdge _field11: @escaping (_Source) throws -> [Int], numbered _field12: @escaping (_Source) throws -> [[Int]: Int], head _field13: @escaping (_Source) throws -> Int, current _field14: @escaping (_Source) throws -> Int, edge _field15: @escaping (_Source) throws -> Int, bestParent _field16: @escaping (_Source) throws -> Int, bestEdge _field17: @escaping (_Source) throws -> Int, found _field18: @escaping (_Source) throws -> Bool, walker _field19: @escaping (_Source) throws -> Int, cycle _field20: @escaping (_Source) throws -> [Int], cycleEdges _field21: @escaping (_Source) throws -> [Int],
         _ check: ([Machine], (_Source) throws -> Machine) throws -> _Result
@@ -2910,18 +3283,18 @@ struct FairCycleSearch {
         #else
         let _build = "release"
         #endif
-        return ("08324ce593d6a08a6897219fadb6b2293fdb0a1bf0eef8d6b22abb3b97b5f60b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("39993399d5320f1d3d5c037f1f7f32a18d4bba9c85d3c18559e37feed10357c7", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
     /// outputs answer each other without end.
     static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
         SwiftTLA.OwnedOutputGraph(
-        model: "FairCycleSearch",
-        outputs: ["answer"],
-        actions: ["find": .init(emits: [], calls: [])],
-        handlers: [],
-        members: [:]
+            model: "FairCycleSearch",
+            outputs: ["answer"],
+            actions: ["find": .init(emits: [], calls: [])],
+            handlers: [],
+            members: [:]
         )
     }
 
@@ -3012,36 +3385,33 @@ extension FairCycleSearch.Comparison: SwiftTLA._GeneratedRecordValue {
     }
 }
 
-extension FairCycleSearch.State: SwiftTLA._AuthoredModelState {
-}
-
 extension FairCycleSearch: SwiftTLA.ModelDefinition, SwiftTLA.SystemMemberModel {
 }
 
 extension FairCycleSearch {
     private init(_swiftTLALoading _swiftTLAState: State, position _swiftTLALoadedPosition: Position? = nil) {
-        self.`searching` = _swiftTLAState.`searching`
-        self.`graph` = _swiftTLAState.`graph`
-        self.`ranks` = _swiftTLAState.`ranks`
-        self.`fairness` = _swiftTLAState.`fairness`
-        self.`required` = _swiftTLAState.`required`
-        self.`root` = _swiftTLAState.`root`
-        self.`node` = _swiftTLAState.`node`
-        self.`visited` = _swiftTLAState.`visited`
-        self.`status` = _swiftTLAState.`status`
-        self.`level` = _swiftTLAState.`level`
-        self.`parent` = _swiftTLAState.`parent`
-        self.`parentEdge` = _swiftTLAState.`parentEdge`
-        self.`numbered` = _swiftTLAState.`numbered`
-        self.`head` = _swiftTLAState.`head`
-        self.`current` = _swiftTLAState.`current`
-        self.`edge` = _swiftTLAState.`edge`
-        self.`bestParent` = _swiftTLAState.`bestParent`
-        self.`bestEdge` = _swiftTLAState.`bestEdge`
-        self.`found` = _swiftTLAState.`found`
-        self.`walker` = _swiftTLAState.`walker`
-        self.`cycle` = _swiftTLAState.`cycle`
-        self.`cycleEdges` = _swiftTLAState.`cycleEdges`
+        self.`_swiftTLAState_searching` = _swiftTLAState.`searching`
+        self.`_swiftTLAState_graph` = _swiftTLAState.`graph`
+        self.`_swiftTLAState_ranks` = _swiftTLAState.`ranks`
+        self.`_swiftTLAState_fairness` = _swiftTLAState.`fairness`
+        self.`_swiftTLAState_required` = _swiftTLAState.`required`
+        self.`_swiftTLAState_root` = _swiftTLAState.`root`
+        self.`_swiftTLAState_node` = _swiftTLAState.`node`
+        self.`_swiftTLAState_visited` = _swiftTLAState.`visited`
+        self.`_swiftTLAState_status` = _swiftTLAState.`status`
+        self.`_swiftTLAState_level` = _swiftTLAState.`level`
+        self.`_swiftTLAState_parent` = _swiftTLAState.`parent`
+        self.`_swiftTLAState_parentEdge` = _swiftTLAState.`parentEdge`
+        self.`_swiftTLAState_numbered` = _swiftTLAState.`numbered`
+        self.`_swiftTLAState_head` = _swiftTLAState.`head`
+        self.`_swiftTLAState_current` = _swiftTLAState.`current`
+        self.`_swiftTLAState_edge` = _swiftTLAState.`edge`
+        self.`_swiftTLAState_bestParent` = _swiftTLAState.`bestParent`
+        self.`_swiftTLAState_bestEdge` = _swiftTLAState.`bestEdge`
+        self.`_swiftTLAState_found` = _swiftTLAState.`found`
+        self.`_swiftTLAState_walker` = _swiftTLAState.`walker`
+        self.`_swiftTLAState_cycle` = _swiftTLAState.`cycle`
+        self.`_swiftTLAState_cycleEdges` = _swiftTLAState.`cycleEdges`
         if let _swiftTLALoadedPosition {
             self._swiftTLAPosition = _swiftTLALoadedPosition
         }
@@ -3052,9 +3422,6 @@ extension FairCycleSearch: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }
 
 extension FairCycleSearch: SwiftTLA.Model, SwiftTLA._HeldFields {
-}
-
-extension FairCycleSearch: SwiftTLA._AuthoredStepAssertions {
 }
 
 extension FairCycleSearch: SwiftTLA._SaysOutputs {

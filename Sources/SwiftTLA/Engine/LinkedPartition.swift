@@ -28,8 +28,28 @@ package struct LinkedPartition {
     package let labels: [Int]
     package let targets: [Int]
     private(set) package var blocks: [Int]
-    private(set) package var next: [Int] = []
-    private(set) package var representatives: [Signature: Int] = [:]
+    private(set) package var next: [Int] {
+        get {
+            _swiftTLAState_next
+        }
+        set {
+            _swiftTLAState_next = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_next
+        }
+    }
+    private(set) package var representatives: [Signature: Int] {
+        get {
+            _swiftTLAState_representatives
+        }
+        set {
+            _swiftTLAState_representatives = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_representatives
+        }
+    }
     package enum Location: String, CaseIterable, Sendable {
         case classify, finishRound, done
 
@@ -75,9 +95,22 @@ package struct LinkedPartition {
             [.classify, .finishRound, .done]
         }
     }
-    private(set) package var pc: Location = .classify
+    private(set) package var pc: Location {
+        get {
+            _swiftTLAState_pc
+        }
+        set {
+            _swiftTLAState_pc = newValue
+        }
+        _modify {
+            yield &_swiftTLAState_pc
+        }
+    }
 
     init(observations: [Int], offsets: [Int], labels: [Int], targets: [Int]) {
+        self._swiftTLAState_next = Self._swiftTLAStart_next
+        self._swiftTLAState_representatives = Self._swiftTLAStart_representatives
+        self._swiftTLAState_pc = Self._swiftTLAStart_pc
         self.observations = observations
         self.offsets = offsets
         self.labels = labels
@@ -147,11 +180,24 @@ package struct LinkedPartition {
 
     var terminates: TemporalProperty { .eventually(pc == .done) }
 
-    package struct State {
+    package struct State : SwiftTLA._AuthoredModelState {
         package var blocks: [Int]
-        package var next: [Int] = []
-        package var representatives: [Signature: Int] = [:]
-        package var pc: Location = .classify
+        package var next: [Int]
+        package var representatives: [Signature: Int]
+        package var pc: Location
+        public init(blocks: [Int], next: [Int] = [], representatives: [Signature: Int] = [:], pc: Location = .classify) {
+            self.blocks = blocks
+            self.next = next
+            self.representatives = representatives
+            self.pc = pc
+        }
+        public typealias Effects = Never
+        public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
+            [\State.blocks: .init(swiftName: "blocks", formalName: "blocks"), \State.next: .init(swiftName: "next", formalName: "next"), \State.representatives: .init(swiftName: "representatives", formalName: "representatives"), \State.pc: .init(swiftName: "pc", formalName: "pc")]
+        }
+        public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
+            [\State.blocks: "blocks", \State.next: "next", \State.representatives: "representatives", \State.pc: "pc"]
+        }
         public func satisfies(_ invariant: Invariant, configuration: Configuration) -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _value = LinkedPartition(_swiftTLALoading: self, configuration: configuration)
             return invariant._read(_value)
@@ -166,23 +212,6 @@ package struct LinkedPartition {
                 _all = false
             }
             return _all
-        }
-
-        public init(blocks: [Int], next: [Int] = [], representatives: [Signature: Int] = [:], pc: Location = .classify) {
-            self.blocks = blocks
-            self.next = next
-            self.representatives = representatives
-            self.pc = pc
-        }
-
-        public typealias Effects = Never
-
-        public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
-            [\State.blocks: .init(swiftName: "blocks", formalName: "blocks"), \State.next: .init(swiftName: "next", formalName: "next"), \State.representatives: .init(swiftName: "representatives", formalName: "representatives"), \State.pc: .init(swiftName: "pc", formalName: "pc")]
-        }
-
-        public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
-            [\State.blocks: "blocks", \State.next: "next", \State.representatives: "representatives", \State.pc: "pc"]
         }
     }
 
@@ -368,10 +397,9 @@ package struct LinkedPartition {
         }
         private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "blocks")!, SwiftTLA._nativeFormalProjectionToken(validating: "next")!, SwiftTLA._nativeFormalProjectionToken(validating: "representatives")!, SwiftTLA._nativeFormalProjectionToken(validating: "pc")!]
         public func formalProjection(of snapshot: Snapshot) throws -> SwiftTLA.TLAStateProjection {
-            try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try Self._nativeFormalValue0(snapshot.state.blocks)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try Self._nativeFormalValue0(snapshot.state.next)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try Self._nativeFormalValue4(snapshot.state.representatives)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try Self._nativeFormalValue5(snapshot.state.pc))])
+            var sink = SwiftTLA._NativeProjectionCollector()
+            _ = try _visitFormalProjection(of: snapshot, into: &sink)
+            return try sink.projection()
         }
         public func _visitFormalProjection<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
             of snapshot: Snapshot, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -760,22 +788,27 @@ package struct LinkedPartition {
             return []
         }
         private static func _temporal2(in state: Snapshot, nextState: Snapshot, configuration: Configuration) throws -> TemporalCondition<SwiftTLA.TLAValue.BooleanLiteralType> {
-            try SwiftTLA._authoredTemporal(in: state, nextState: nextState) { state in
-                let _model = try Self._authoredModel(state, configuration: configuration)
-                return _model.`terminates`
-            }
+            let _model = try Self._authoredModel(state, configuration: configuration)
+            return _model.`terminates`
         }
-        public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] {
-            var result: [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] = [:]
+        @_documentation(visibility: internal)
+        public func _temporalBindings(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<SwiftTLA._TemporalPredicate<Snapshot>>] {
+            var result: [Property: TemporalCondition<SwiftTLA._TemporalPredicate<Snapshot>>] = [:]
             if SwiftTLA._nativeSetContains(checking, .terminates) {
-                result[.terminates] = SwiftTLA._authoredTemporalCondition(.eventually(false)) { [configuration] state, nextState in
+                result[.terminates] = SwiftTLA._TemporalPredicate<Snapshot>.bind(.eventually(.state)) { [configuration] state, nextState in
                     try Self._temporal2(in: state, nextState: nextState, configuration: configuration)
                 }
             }
             return result
         }
+
+        public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] {
+            try _temporalBindings(checking: checking).mapValues {
+                $0._predicates()
+            }
+        }
         public func fairnessConditions() throws -> [MachineFairnessCondition<Snapshot, Action>] {
-            let _fairness: [(name: SwiftTLA.TLAValue.StringLiteralType, isStrong: SwiftTLA.TLAValue.BooleanLiteralType, matches: @Sendable (Action) -> SwiftTLA.TLAValue.BooleanLiteralType, changes: (@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType)?)] = [(name: "Next", isStrong: false, matches: { _ in
+            let _fairness: [MachineFairnessCondition<Snapshot, Action>] = [(name: "Next", isStrong: false, matches: { _ in
                         true
                     }, changes: nil)]
 
@@ -924,14 +957,14 @@ package struct LinkedPartition {
             []
         }
         @_documentation(visibility: internal)
-        public static func _heldMachine(_ _model: LinkedPartition) -> Self {
-            Self(execution: Snapshot(state: State(blocks: _model.blocks, next: _model.next, representatives: _model.representatives, pc: _model.pc)), configuration: Configuration(observations: _model.`observations`, offsets: _model.`offsets`, labels: _model.`labels`, targets: _model.`targets`))
-        }
-        @_documentation(visibility: internal)
         public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout LinkedPartition,
                                includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false)
             throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             false
+        }
+        @_documentation(visibility: internal)
+        public static func _heldMachine(_ _model: LinkedPartition) -> Self {
+            Self(execution: Snapshot(state: State(blocks: _model.blocks, next: _model.next, representatives: _model.representatives, pc: _model.pc)), configuration: Configuration(observations: _model.`observations`, offsets: _model.`offsets`, labels: _model.`labels`, targets: _model.`targets`))
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout LinkedPartition, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1165,7 +1198,15 @@ package struct LinkedPartition {
     }
 
     public static func _sends(_ _input: _Input) -> SwiftTLA.LinkSlots {
-
+        if case .`classify` = _input {
+            return SwiftTLA.LinkSlots.none
+        }
+        if case .`finishRound` = _input {
+            return SwiftTLA.LinkSlots.none
+        }
+        if case .`Terminating` = _input {
+            return SwiftTLA.LinkSlots.none
+        }
         return SwiftTLA.LinkSlots([0])
     }
 
@@ -1266,9 +1307,27 @@ package struct LinkedPartition {
         self.labels = labels
         self.targets = targets
         self.blocks = blocks
-        self.next = next
-        self.representatives = representatives
-        self.pc = pc
+        self._swiftTLAState_next = next
+        self._swiftTLAState_representatives = representatives
+        self._swiftTLAState_pc = pc
+    }
+
+    private var _swiftTLAState_next: [Int]
+
+    private static var _swiftTLAStart_next: [Int] {
+        []
+    }
+
+    private var _swiftTLAState_representatives: [Signature: Int]
+
+    private static var _swiftTLAStart_representatives: [Signature: Int] {
+        [:]
+    }
+
+    private var _swiftTLAState_pc: Location
+
+    private static var _swiftTLAStart_pc: Location {
+        .classify
     }
 
     static func _swiftTLAProject<_Source, _Result, _Storage>(
@@ -1290,18 +1349,18 @@ package struct LinkedPartition {
         #else
         let _build = "release"
         #endif
-        return ("06959b5ab966805fa2f6c13a9736ed5045a3dac270319eea9447babd3c52741f", _build, [])
+        return ("365f46204ed1fa007cd8da0841261fca062aa98b0433b8e969f62049d7e1c52d", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
     /// outputs answer each other without end.
     static var _swiftTLAOutputGraph: SwiftTLA.OwnedOutputGraph {
         SwiftTLA.OwnedOutputGraph(
-        model: "LinkedPartition",
-        outputs: [],
-        actions: ["classify": .init(emits: [], calls: []), "finishRound": .init(emits: [], calls: []), "Terminating": .init(emits: [], calls: [])],
-        handlers: [],
-        members: [:]
+            model: "LinkedPartition",
+            outputs: [],
+            actions: ["classify": .init(emits: [], calls: []), "finishRound": .init(emits: [], calls: []), "Terminating": .init(emits: [], calls: [])],
+            handlers: [],
+            members: [:]
         )
     }
 
@@ -1446,9 +1505,6 @@ extension LinkedPartition.Signature: SwiftTLA._GeneratedRecordValue {
 extension LinkedPartition.Location: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
 }
 
-extension LinkedPartition.State: SwiftTLA._AuthoredModelState {
-}
-
 extension LinkedPartition.Configuration: SwiftTLA.GeneratedModelConfiguration {
 }
 
@@ -1458,9 +1514,9 @@ extension LinkedPartition: SwiftTLA.ModelDefinition, SwiftTLA.SystemMemberModel 
 extension LinkedPartition {
     init(_swiftTLALoading _swiftTLAState: State, configuration _swiftTLAConfiguration: Configuration) {
         self.`blocks` = _swiftTLAState.`blocks`
-        self.`next` = _swiftTLAState.`next`
-        self.`representatives` = _swiftTLAState.`representatives`
-        self.`pc` = _swiftTLAState.`pc`
+        self.`_swiftTLAState_next` = _swiftTLAState.`next`
+        self.`_swiftTLAState_representatives` = _swiftTLAState.`representatives`
+        self.`_swiftTLAState_pc` = _swiftTLAState.`pc`
         self.`observations` = _swiftTLAConfiguration.`observations`
         self.`offsets` = _swiftTLAConfiguration.`offsets`
         self.`labels` = _swiftTLAConfiguration.`labels`
@@ -1472,10 +1528,4 @@ extension LinkedPartition: SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {
 }
 
 extension LinkedPartition: SwiftTLA.Model, SwiftTLA._HeldFields {
-}
-
-extension LinkedPartition: SwiftTLA._AuthoredStepAssertions {
-}
-
-extension LinkedPartition: SwiftTLA._SaysOutputs {
 }

@@ -67,17 +67,13 @@ package enum Sampling {
         (property: Machine.Property, finite: FiniteSafety<Machine.Snapshot>)
     ]
 
-    private static func temporalSafetyFailures<Machine: StateMachine>(
-        _ safety: TemporalSafety<Machine>, from source: Machine?, to target: Machine
-    ) throws -> [Machine.Property] {
-        try safety.compactMap { property, finite in
-            try finite.firstFailure(from: source?.snapshot, to: target.snapshot) == nil ? nil : property
-        }
-    }
+    private typealias Arrival<Machine: StateMachine> = (
+        machine: Machine, ordinal: Int, readings: [Machine.Property: TemporalReadings]
+    )
 
     private static func candidateFailures<Machine: StateMachine>(
         from source: Machine?, to successor: Machine, checking properties: Set<Machine.Property>, level: Int,
-        temporalSafety: TemporalSafety<Machine>
+        temporalSafety: TemporalSafety<Machine>, readings: inout [Machine.Property: TemporalReadings]
     ) throws -> [Machine.Property] {
         var failures: [Machine.Property] = []
         for claim in AdmissionPolicy.sampledClaims() {
@@ -85,7 +81,12 @@ package enum Sampling {
             case .invariant:
                 failures.append(contentsOf: try successor.violatedInvariants(checking: properties, atLevel: level))
             case .temporal:
-                failures.append(contentsOf: try temporalSafetyFailures(temporalSafety, from: source, to: successor))
+                for (property, finite) in temporalSafety {
+                    let failure = try finite.firstFailure(from: source?.snapshot, to: successor.snapshot) {
+                        readings[property] = $0
+                    }
+                    if failure != nil { failures.append(property) }
+                }
             case .reachability:
                 throw ExplorationError.configurationMismatch
             }
@@ -106,7 +107,7 @@ package enum Sampling {
             throw ExplorationError.noInitialStates
         }
         let selectedFairness = behavior == .specification ? try (fairness ?? first.fairnessConditions()) : []
-        let temporal = try first.temporalProperties(checking: checking.properties)
+        let temporal = try first._temporalBindings(checking: checking.properties)
         if let unsupported = checking.properties.subtracting(Machine.invariantProperties).subtracting(temporal.keys)
             .map({ Machine.formalPropertyNames[$0] ?? String(reflecting: $0) }).sorted().first {
             throw ExplorationError.unsupportedValidationProperty(unsupported)
@@ -117,15 +118,16 @@ package enum Sampling {
         }
         let safety: TemporalSafety<Machine> = order.compactMap { property in
             guard let condition = temporal[property] else { return nil }
-            let finite = FiniteSafety<Machine.Snapshot>(condition)
+            let finite = FiniteSafety<Machine.Snapshot>(bound: condition)
             return finite.predicates.isEmpty ? nil : (property, finite)
         }
-        var eligibleInitial: [Machine] = []
+        var eligibleInitial: [Arrival<Machine>] = []
         for (index, machine) in initialMachines.enumerated() {
             guard machine.hasSameConfiguration(as: first) else { throw ExplorationError.configurationMismatch }
             try _FixedConfiguration.checkStart(machine, first: index == 0)
+            var readings: [Machine.Property: TemporalReadings] = [:]
             let failures = try candidateFailures(from: nil, to: machine, checking: checking.properties,
-                level: 1, temporalSafety: safety).map(SafetyViolation.invariant)
+                level: 1, temporalSafety: safety, readings: &readings).map(SafetyViolation.invariant)
             if AdmissionPolicy.sampledAfterClaims(failed: !failures.isEmpty, permitted: true) == .violation {
                 let result: NativeSimulationResult<Machine> = .counterexample(.init(
                     violations: failures, trace: [(nil, machine.snapshot)], checking: checking,
@@ -137,7 +139,7 @@ package enum Sampling {
             }
             if try machine.satisfiesStateConstraint() {
                 try control.step(.admitInitial)
-                eligibleInitial.append(machine)
+                eligibleInitial.append((machine, index, readings))
             } else {
                 exclusions?.initialStateCandidates += 1
             }
@@ -200,8 +202,8 @@ package enum Sampling {
         checking properties: Set<Machine.Property>, successorLevel: Int, temporalSafety: TemporalSafety<Machine>,
         exclusions: inout NativeConstraintExclusions?,
         raw: inout [Machine.Snapshot]?
-    ) throws -> (hasRawSuccessor: Bool, eligible: [(machine: Machine, ordinal: Int)], failure: (Machine.Snapshot, [Machine.Property])?) {
-        var eligible: [(machine: Machine, ordinal: Int)] = []
+    ) throws -> (hasRawSuccessor: Bool, eligible: [Arrival<Machine>], failure: (Machine.Snapshot, [Machine.Property])?) {
+        var eligible: [Arrival<Machine>] = []
         var failure: (Machine.Snapshot, [Machine.Property])?
         var admitted = Set<MachineStepKey<Machine>>()
         let hasRawSuccessor = try machine.visitVisible(for: action) { step in
@@ -212,8 +214,9 @@ package enum Sampling {
                 throw ExplorationError.configurationMismatch
             }
             raw?.append(successor.snapshot)
+            var readings: [Machine.Property: TemporalReadings] = [:]
             let failures = try candidateFailures(from: machine, to: successor, checking: properties,
-                level: successorLevel, temporalSafety: temporalSafety)
+                level: successorLevel, temporalSafety: temporalSafety, readings: &readings)
             switch AdmissionPolicy.sampledAfterClaims(failed: !failures.isEmpty, permitted: permitted) {
             case .violation:
                 failure = (successor.snapshot, failures)
@@ -221,7 +224,7 @@ package enum Sampling {
             case .stateConstraint:
                 if try successor.satisfiesStateConstraint() {
                     // Each binding gets its own observations, but only distinct steps get a draw.
-                    if admitted.insert(MachineStepKey(step)).inserted { eligible.append((successor, raw?.count ?? 0)) }
+                    if admitted.insert(MachineStepKey(step)).inserted { eligible.append((successor, raw?.count ?? 0, readings)) }
                 } else {
                     exclusions?.successorStateCandidates += 1
                 }
@@ -234,14 +237,14 @@ package enum Sampling {
     }
 
     private static func walk<Machine: StateMachine, Generator: RandomNumberGenerator>(
-        from initialMachines: [Machine], first: Machine, checking: ModelChecks<Machine.Property>,
+        from initialMachines: [Arrival<Machine>], first: Machine, checking: ModelChecks<Machine.Property>,
         claims: SampleClaims<Machine>,
         control: inout SimulationControl.Machine, exclusions: inout NativeConstraintExclusions?, using generator: inout Generator
     ) throws -> NativeSimulationResult<Machine> {
         let initialIndex = SimulationControl.sampleIndex(count: initialMachines.count,
             rank: Int.random(in: 0..<initialMachines.count, using: &generator))
-        var machine = initialMachines[initialIndex]
-        var path = SamplePath<Machine>(start: machine.snapshot)
+        var machine = initialMachines[initialIndex].machine
+        var path = SamplePath<Machine>(start: machine.snapshot, readings: initialMachines[initialIndex].readings)
         while SimulationControl.hasDepthRemaining(depth: control.state.depth, limit: control.configuration.maximumDepth) {
             try Task.checkCancellation()
             let (nextLevel, overflow) = control.state.depth.addingReportingOverflow(2)
@@ -249,7 +252,7 @@ package enum Sampling {
             let actions = try machine.actionCandidates()
             var visit = !claims.needsAnalysis || claims.fairness.isEmpty ? nil : SampledVisit(machine: machine, actions: actions)
             let order = actions.indices.shuffled(using: &generator)
-            var selected: (slot: Int, successors: [(machine: Machine, ordinal: Int)])?
+            var selected: (slot: Int, successors: [Arrival<Machine>])?
             for slot in order {
                 let action = actions[slot]
                 var raw: [Machine.Snapshot]? = visit == nil ? nil : []
@@ -289,7 +292,7 @@ package enum Sampling {
                 path.visits.append(visit)
             }
             machine = picked.machine
-            path.append(actions[selected.slot], machine.snapshot)
+            path.append(actions[selected.slot], machine.snapshot, readings: picked.readings)
             try control.step(.step)
         }
         if control.state.phase == .walking { try control.step(.reachMaximumDepth) }
@@ -306,12 +309,20 @@ package enum Sampling {
         private var moves: [(action: Machine.Action, target: Int)] = []
         var visits: [SampledVisit<Machine>] = []
 
-        init(start: Machine.Snapshot) {
+        private var observations: [[Machine.Property: TemporalReadings]] = []
+
+        init(start: Machine.Snapshot, readings: [Machine.Property: TemporalReadings]) {
+            if !readings.isEmpty { observations = [readings] }
             states = [start]
             ids = [start: 0]
         }
 
-        mutating func append(_ action: Machine.Action, _ state: Machine.Snapshot) {
+        mutating func append(_ action: Machine.Action, _ state: Machine.Snapshot,
+                             readings: [Machine.Property: TemporalReadings]) {
+            if !observations.isEmpty || !readings.isEmpty {
+                while observations.count <= moves.count { observations.append([:]) }
+                observations.append(readings)
+            }
             let from = moves.last?.target ?? 0
             let target = ids[state] ?? states.count
             if target == states.count {
@@ -321,6 +332,22 @@ package enum Sampling {
             }
             outgoing[from].append(moves.count)
             moves.append((action, target))
+        }
+
+        func receipt(for property: Machine.Property) -> FiniteSafetyReceipt {
+            var receipt = FiniteSafetyReceipt()
+            guard let first = observations.first else { return receipt }
+            if let root = first[property] { receipt.readings.admit(root, state: 1, move: nil) }
+            var ordinal = 0
+            for slots in outgoing {
+                for slot in slots {
+                    ordinal += 1
+                    if let arrival = observations[slot + 1][property] {
+                        receipt.readings.admit(arrival, state: moves[slot].target + 1, move: ordinal)
+                    }
+                }
+            }
+            return receipt
         }
 
         var trace: [(action: Machine.Action?, state: Machine.Snapshot)] {
@@ -367,7 +394,7 @@ package enum Sampling {
                     guard let condition = claims.conditions[property] else { throw ExplorationError.configurationMismatch }
                     // The controller would already have stopped before appending a failed
                     // finite candidate. A completed sample contains only positive finite observations.
-                    let analysis = try rows.evaluateClaim(condition, receipt: .init()).analysis
+                    let analysis = try rows.evaluateClaim(condition, receipt: path.receipt(for: property)).analysis
                     switch SimulationControl.temporalVerdict(available: analysis != nil && analysis?.status != .unavailable,
                                                               violated: analysis?.status == .violated) {
                     case .unavailable:

@@ -1246,59 +1246,59 @@ extension Reason: SwiftTLA.TLALinked {
 
 extension Verdict: SwiftTLA.TLAValueType {
     package static var defaultValue: Self {
-    .holds
+        .holds
     }
     package var tlaValue: SwiftTLA.TLAValue {
         switch self {
         case .holds:
-        return .record(SwiftTLA.TLARecord([.init("tag", .string("holds"))]))
-    case .broken(let _payload0):
-        return .record(SwiftTLA.TLARecord([.init("tag", .string("broken")), .init("trace", _payload0.tlaValue)]))
-    case .undecided(let _payload0):
-        return .record(SwiftTLA.TLARecord([.init("tag", .string("undecided")), .init("reason", _payload0.tlaValue)]))
+            return .record(SwiftTLA.TLARecord([.init("tag", .string("holds"))]))
+        case .broken(let _payload0):
+            return .record(SwiftTLA.TLARecord([.init("tag", .string("broken")), .init("trace", _payload0.tlaValue)]))
+        case .undecided(let _payload0):
+            return .record(SwiftTLA.TLARecord([.init("tag", .string("undecided")), .init("reason", _payload0.tlaValue)]))
         }
     }
     package init?(formalValue: SwiftTLA.TLAValue) {
         guard case .record(let record) = formalValue, let rawTag = record.value(named: "tag"),
               case .string(let tag) = rawTag else {
-        return nil
-    }
+            return nil
+        }
         switch tag {
         case "holds":
-        guard record.fields.count == 1 else {
+            guard record.fields.count == 1 else {
+                return nil
+            }
+            self = .holds
+        case "broken":
+            guard record.fields.count == 2 else {
+        return nil
+    }
+            func decode<P0: SwiftTLA.TLAValueType>(_ make: (P0) -> Self) -> Self? {
+                guard let raw0 = record.value(named: "trace"), let payload0 = P0(formalValue: raw0) else {
             return nil
         }
-        self = .holds
-    case "broken":
-        guard record.fields.count == 2 else {
+                return make(payload0)
+            }
+            guard let value = decode(Self.broken(trace:)) else {
         return nil
     }
-        func decode<P0: SwiftTLA.TLAValueType>(_ make: (P0) -> Self) -> Self? {
-            guard let raw0 = record.value(named: "trace"), let payload0 = P0(formalValue: raw0) else {
+            self = value
+        case "undecided":
+            guard record.fields.count == 2 else {
+        return nil
+    }
+            func decode<P0: SwiftTLA.TLAValueType>(_ make: (P0) -> Self) -> Self? {
+                guard let raw0 = record.value(named: "reason"), let payload0 = P0(formalValue: raw0) else {
             return nil
         }
-            return make(payload0)
-        }
-        guard let value = decode(Self.broken(trace:)) else {
+                return make(payload0)
+            }
+            guard let value = decode(Self.undecided(reason:)) else {
         return nil
     }
-        self = value
-    case "undecided":
-        guard record.fields.count == 2 else {
-        return nil
-    }
-        func decode<P0: SwiftTLA.TLAValueType>(_ make: (P0) -> Self) -> Self? {
-            guard let raw0 = record.value(named: "reason"), let payload0 = P0(formalValue: raw0) else {
-            return nil
-        }
-            return make(payload0)
-        }
-        guard let value = decode(Self.undecided(reason:)) else {
-        return nil
-    }
-        self = value
+            self = value
         default:
-        return nil
+            return nil
         }
     }
     package static func == (lhs: Self, rhs: Self) -> SwiftTLA._NativeMachineOperations.Equality {
