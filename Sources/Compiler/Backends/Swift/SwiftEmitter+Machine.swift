@@ -1352,15 +1352,13 @@ extension SwiftEmitter {
                 let type = try swiftType(program.variableTypes[variable.id]!)
                 return "guard let _decoded\(variable.id.ordinal) = _saved._restoringField(\(token), as: \(type).self) else { return nil }"
             }.joined(separator: "\n")
-            let fields = model.api.variables.map {
-                "\($0.swiftIdentifier): \(authoredStateValue($0.id, from: "_decoded\($0.id.ordinal)"))"
-            }.joined(separator: ", ")
+            let state = executionPublicState { "_decoded\($0.ordinal)" }
             declarations += try nativeDeclarations("""
             @_documentation(visibility: internal)
             public static func _recordedInitial(_ _saved: SwiftTLA.TLAStateProjection\(appendedParameters)) throws -> Self? {
                 guard _saved.entries.count == \(program.layout.variables.count) else { return nil }
                 \(bindings)
-                return try Self.makeMachine(State(\(fields))\(appendedArguments))
+                return try Self.makeMachine(\(state)\(appendedArguments))
             }
             """)
         }
@@ -1381,9 +1379,7 @@ extension SwiftEmitter {
             let _decoded\(variable.id.ordinal): \(try swiftType(type)) = \(try formalJSONValue("_json\(index)", type: type))
             """
         }.joined(separator: "\n")
-        let fields = model.api.variables.map {
-            "\($0.swiftIdentifier): \(authoredStateValue($0.id, from: "_decoded\($0.id.ordinal)"))"
-        }.joined(separator: ", ")
+        let state = executionPublicState { "_decoded\($0.ordinal)" }
         let appendedArguments = arguments.isEmpty ? "" : ", \(arguments)"
         return try nativeDeclarations("""
         @_documentation(visibility: internal)
@@ -1391,7 +1387,7 @@ extension SwiftEmitter {
             guard formalJSON.count == \(program.layout.variables.count) else { return nil }
             do {
                 \(decoded)
-                return try Self.makeMachine(State(\(fields))\(appendedArguments))
+                return try Self.makeMachine(\(state)\(appendedArguments))
             } catch is TLAStateProjectionDiagnostic {
                 return nil
             } catch GeneratedMachineError.invalidInitialState {
