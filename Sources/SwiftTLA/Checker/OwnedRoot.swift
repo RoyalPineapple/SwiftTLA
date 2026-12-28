@@ -9,6 +9,15 @@ struct OwnedRoot: Hashable, Sendable {
     func hash(into hasher: inout Hasher) { hasher.combine(value._linkedKey) }
 }
 
+extension SystemSnapshot {
+    /// A projected fairness condition reads the two actual roots of a system edge.
+    @_documentation(visibility: internal)
+    public func _model<Model>(as _: Model.Type) throws -> Model {
+        guard let model = owned?.value as? Model else { throw SystemMachineError.memberMismatch }
+        return model
+    }
+}
+
 extension SystemMachine {
     init(owned value: any _LinkedComposable, configuration: SystemConfiguration) {
         // Events live until the turn publishes. A restored business value

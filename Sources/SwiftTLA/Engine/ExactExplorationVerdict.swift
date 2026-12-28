@@ -435,9 +435,9 @@ package struct ExactExplorationVerdict {
         }
         private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "limit")!, SwiftTLA._nativeFormalProjectionToken(validating: "applies")!, SwiftTLA._nativeFormalProjectionToken(validating: "finished")!]
         public func formalProjection(of snapshot: Snapshot) throws -> SwiftTLA.TLAStateProjection {
-            try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try Self._nativeFormalValue0(snapshot.state.limit)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: SwiftTLA.TLAValue.bool(snapshot.state.applies)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: SwiftTLA.TLAValue.bool(snapshot.state.finished))])
+            var sink = SwiftTLA._NativeProjectionCollector()
+            _ = try _visitFormalProjection(of: snapshot, into: &sink)
+            return try sink.projection()
         }
         public func _visitFormalProjection<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
             of snapshot: Snapshot, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -778,7 +778,7 @@ package struct ExactExplorationVerdict {
             return result
         }
         public func fairnessConditions() throws -> [MachineFairnessCondition<Snapshot, Action>] {
-            let _fairness: [(name: SwiftTLA.TLAValue.StringLiteralType, isStrong: SwiftTLA.TLAValue.BooleanLiteralType, matches: @Sendable (Action) -> SwiftTLA.TLAValue.BooleanLiteralType, changes: (@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType)?)] = [(name: "Next", isStrong: false, matches: { _ in
+            let _fairness: [MachineFairnessCondition<Snapshot, Action>] = [(name: "Next", isStrong: false, matches: { _ in
                         true
                     }, changes: nil)]
 
@@ -929,14 +929,14 @@ package struct ExactExplorationVerdict {
             []
         }
         @_documentation(visibility: internal)
-        public static func _heldMachine(_ _model: ExactExplorationVerdict) -> Self {
-            Self(execution: Snapshot(state: State(limit: _model.limit, applies: _model.applies, finished: _model.finished)), configuration: Configuration(projected: _model.`projected`, fingerprints: _model.`fingerprints`, exhaustiveStarts: _model.`exhaustiveStarts`, configuredStarts: _model.`configuredStarts`, startsMatch: _model.`startsMatch`, exhausted: _model.`exhausted`, excluded: _model.`excluded`, traversalDependent: _model.`traversalDependent`, traversalAvailable: _model.`traversalAvailable`, missingProperties: _model.`missingProperties`, unknownProperties: _model.`unknownProperties`, needsDeadlock: _model.`needsDeadlock`, deadlockSelected: _model.`deadlockSelected`, deadlockDefinite: _model.`deadlockDefinite`))
-        }
-        @_documentation(visibility: internal)
         public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout ExactExplorationVerdict,
                                includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false)
             throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             false
+        }
+        @_documentation(visibility: internal)
+        public static func _heldMachine(_ _model: ExactExplorationVerdict) -> Self {
+            Self(execution: Snapshot(state: State(limit: _model.limit, applies: _model.applies, finished: _model.finished)), configuration: Configuration(projected: _model.`projected`, fingerprints: _model.`fingerprints`, exhaustiveStarts: _model.`exhaustiveStarts`, configuredStarts: _model.`configuredStarts`, startsMatch: _model.`startsMatch`, exhausted: _model.`exhausted`, excluded: _model.`excluded`, traversalDependent: _model.`traversalDependent`, traversalAvailable: _model.`traversalAvailable`, missingProperties: _model.`missingProperties`, unknownProperties: _model.`unknownProperties`, needsDeadlock: _model.`needsDeadlock`, deadlockSelected: _model.`deadlockSelected`, deadlockDefinite: _model.`deadlockDefinite`))
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout ExactExplorationVerdict, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1323,7 +1323,7 @@ package struct ExactExplorationVerdict {
         #else
         let _build = "release"
         #endif
-        return ("9c41495c3958dbaead1d7982472585a17542777e2dc5fd65f9bcdeed0d29c85d", _build, [])
+        return ("750ef8c9f921f82945f364aec5a1ebaaaa79deb268b092f650eadc777d6610ca", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

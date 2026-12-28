@@ -145,11 +145,9 @@ extension LinkedStorageExpansionTests {
         return try #require(loaders.first { $0.signature.parameterClause.parameters.first?.firstName.text == label })
     }
 
-    /// Swift requires an initializer to set every stored property. A member built in the author's
-    /// init has no starting value of its own.
-    @Test("A process turn's loader sets each member that the authored constructor builds")
-    func processLoaderSetsBuiltMembers() throws {
-        let loader = try loader("_swiftTLALoading", in: """
+    @Test("Loading a configured process installs the saved roles built in its initializer")
+    func processLoadsSuppliedMembers() throws {
+        let loader = try loader("_swiftTLASystemLoading", in: """
             @TLAModel
             struct Owner {
                 let limit: Int
@@ -169,8 +167,9 @@ extension LinkedStorageExpansionTests {
             }
             """)
         let body = try #require(loader.body).statements.map(\.trimmedDescription)
-        #expect(body.contains { $0.hasPrefix("self.`_journal` =") })
-        #expect(body.contains { $0.hasPrefix("self.`_button` =") }, "Swift rejects this loader:\n\(loader)")
+        #expect(body.contains("self.`limit` = _swiftTLAConfiguration.`limit`"))
+        #expect(body.contains("self.`_button` = _swiftTLAMember0"))
+        #expect(body.contains("self.`_journal` = _swiftTLAMember1"))
     }
 
     @Test("A configured model's loader takes a dictionary for its owned copies")

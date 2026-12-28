@@ -297,6 +297,20 @@ public protocol SystemSpecification: Sendable {
     static var name: String { get }
     /// The output of a request that left the system: `request`'s public name and values as a case of `Output`.
     static func output(_ request: TransitionEffectObservation) throws -> Output
+    /// Operations and fields on the enclosing value have no member slot.
+    static var _ownerInputs: [String: String] { get }
+    static var _ownerTurnCount: Int { get }
+    static var _ownerChecksDeadlock: Bool { get }
+    static func _ownAction(_ action: Action) -> OwnAction?
+    static func _ownerCall(_ action: OwnAction) throws -> FormalActionCall
+    static func _ownerLabels(_ action: OwnAction) -> [String]
+    static func _ownerReplies(_ action: OwnAction) -> Bool
+    static func _ownerLocation(_ name: String) -> AuthoredBranchLocation?
+    static func _ownerFairness(_ model: Model) throws -> [MachineFairnessCondition<SystemSnapshot, Action>]
+    static func _ownerFields(_ model: Model) -> [(name: String, value: String)]
+    static func _ownerProjection(_ model: Model, exported: Bool) throws -> TLAStateProjection
+    static var _ownerPosition: (field: String, constant: String?)? { get }
+    static var _ownerLocals: [String: Bool] { get }
     static var members: [SystemMember<Self>] { get }
     /// Source information used only when explaining a counterexample.
     static var _bindings: [SystemLinkReference] { get }
@@ -350,6 +364,19 @@ public protocol SystemSpecification: Sendable {
 }
 
 extension SystemSpecification {
+    public static var _ownerInputs: [String: String] { [:] }
+    public static var _ownerTurnCount: Int { 0 }
+    public static var _ownerChecksDeadlock: Bool { true }
+    public static func _ownAction(_ action: Action) -> OwnAction? { nil }
+    public static func _ownerCall(_ action: OwnAction) throws -> FormalActionCall { throw SystemMachineError.memberMismatch }
+    public static func _ownerLabels(_ action: OwnAction) -> [String] { [] }
+    public static func _ownerReplies(_ action: OwnAction) -> Bool { false }
+    public static func _ownerLocation(_ name: String) -> AuthoredBranchLocation? { nil }
+    public static func _ownerFairness(_ model: Model) throws -> [MachineFairnessCondition<SystemSnapshot, Action>] { [] }
+    public static func _ownerFields(_ model: Model) -> [(name: String, value: String)] { [] }
+    public static func _ownerProjection(_ model: Model, exported: Bool) throws -> TLAStateProjection { try _nativeFormalProjection([]) }
+    public static var _ownerPosition: (field: String, constant: String?)? { nil }
+    public static var _ownerLocals: [String: Bool] { [:] }
     public static func bindCaller<Caller>(_ model: inout Model, id: MemberID<Caller>) {}
     public static var _hasLinkedMembers: Bool { false }
     public static func _ownedInitialValues(configuration _: Configuration, checking _: inout _FixedConfiguration?) throws -> [Model] {

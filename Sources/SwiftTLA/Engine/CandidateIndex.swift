@@ -616,12 +616,9 @@ package struct CandidateIndex {
         }
         private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "phase")!, SwiftTLA._nativeFormalProjectionToken(validating: "consumed")!, SwiftTLA._nativeFormalProjectionToken(validating: "kept")!, SwiftTLA._nativeFormalProjectionToken(validating: "slots")!, SwiftTLA._nativeFormalProjectionToken(validating: "position")!, SwiftTLA._nativeFormalProjectionToken(validating: "rebuilding")!]
         public func formalProjection(of snapshot: Snapshot) throws -> SwiftTLA.TLAStateProjection {
-            try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try Self._nativeFormalValue1(snapshot.state.phase)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: SwiftTLA._nativeFormalInt(snapshot.state.consumed)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try Self._nativeFormalValue0(snapshot.state.kept)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try Self._nativeFormalValue0(snapshot.state.slots)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: SwiftTLA._nativeFormalInt(snapshot.state.position)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: SwiftTLA._nativeFormalInt(snapshot.state.rebuilding))])
+            var sink = SwiftTLA._NativeProjectionCollector()
+            _ = try _visitFormalProjection(of: snapshot, into: &sink)
+            return try sink.projection()
         }
         public func _visitFormalProjection<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
             of snapshot: Snapshot, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1138,7 +1135,7 @@ package struct CandidateIndex {
             return result
         }
         public func fairnessConditions() throws -> [MachineFairnessCondition<Snapshot, Action>] {
-            let _fairness: [(name: SwiftTLA.TLAValue.StringLiteralType, isStrong: SwiftTLA.TLAValue.BooleanLiteralType, matches: @Sendable (Action) -> SwiftTLA.TLAValue.BooleanLiteralType, changes: (@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType)?)] = [(name: "Next", isStrong: false, matches: { _ in
+            let _fairness: [MachineFairnessCondition<Snapshot, Action>] = [(name: "Next", isStrong: false, matches: { _ in
                         true
                     }, changes: nil)]
 
@@ -1308,14 +1305,14 @@ package struct CandidateIndex {
             []
         }
         @_documentation(visibility: internal)
-        public static func _heldMachine(_ _model: CandidateIndex) -> Self {
-            Self(execution: Snapshot(state: State(phase: _model.phase, consumed: _model.consumed, kept: _model.kept, slots: _model.slots, position: _model.position, rebuilding: _model.rebuilding)), configuration: Configuration(hashes: _model.`hashes`, identities: _model.`identities`, linearLimit: _model.`linearLimit`))
-        }
-        @_documentation(visibility: internal)
         public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout CandidateIndex,
                                includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false)
             throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             false
+        }
+        @_documentation(visibility: internal)
+        public static func _heldMachine(_ _model: CandidateIndex) -> Self {
+            Self(execution: Snapshot(state: State(phase: _model.phase, consumed: _model.consumed, kept: _model.kept, slots: _model.slots, position: _model.position, rebuilding: _model.rebuilding)), configuration: Configuration(hashes: _model.`hashes`, identities: _model.`identities`, linearLimit: _model.`linearLimit`))
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout CandidateIndex, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1771,7 +1768,7 @@ package struct CandidateIndex {
         #else
         let _build = "release"
         #endif
-        return ("34203d71f9418c4b52ca28c21e93b73753088ab0884207e811dcf2c3b5c24e0e", _build, [])
+        return ("aab5a991500ed566f816841edad71329ccb2ab559f1fab584c857b5a68081b05", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

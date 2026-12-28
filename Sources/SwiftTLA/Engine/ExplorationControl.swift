@@ -729,15 +729,9 @@ struct ExplorationControl {
         }
         private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "phase")!, SwiftTLA._nativeFormalProjectionToken(validating: "outcome")!, SwiftTLA._nativeFormalProjectionToken(validating: "discovered")!, SwiftTLA._nativeFormalProjectionToken(validating: "head")!, SwiftTLA._nativeFormalProjectionToken(validating: "layerStart")!, SwiftTLA._nativeFormalProjectionToken(validating: "layerEnd")!, SwiftTLA._nativeFormalProjectionToken(validating: "level")!, SwiftTLA._nativeFormalProjectionToken(validating: "visiting")!, SwiftTLA._nativeFormalProjectionToken(validating: "violationHeld")!]
         public func formalProjection(of snapshot: Snapshot) throws -> SwiftTLA.TLAStateProjection {
-            try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try Self._nativeFormalValue0(snapshot.state.phase)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try Self._nativeFormalValue1(snapshot.state.outcome)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: SwiftTLA._nativeFormalInt(snapshot.state.discovered)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: SwiftTLA._nativeFormalInt(snapshot.state.head)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: SwiftTLA._nativeFormalInt(snapshot.state.layerStart)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: SwiftTLA._nativeFormalInt(snapshot.state.layerEnd)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: SwiftTLA._nativeFormalInt(snapshot.state.level)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 7, value: SwiftTLA.TLAValue.bool(snapshot.state.visiting)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 8, value: SwiftTLA.TLAValue.bool(snapshot.state.violationHeld))])
+            var sink = SwiftTLA._NativeProjectionCollector()
+            _ = try _visitFormalProjection(of: snapshot, into: &sink)
+            return try sink.projection()
         }
         public func _visitFormalProjection<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
             of snapshot: Snapshot, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1550,7 +1544,7 @@ struct ExplorationControl {
             return result
         }
         public func fairnessConditions() throws -> [MachineFairnessCondition<Snapshot, Action>] {
-            let _fairness: [(name: SwiftTLA.TLAValue.StringLiteralType, isStrong: SwiftTLA.TLAValue.BooleanLiteralType, matches: @Sendable (Action) -> SwiftTLA.TLAValue.BooleanLiteralType, changes: (@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType)?)] = [(name: "Next", isStrong: false, matches: { _ in
+            let _fairness: [MachineFairnessCondition<Snapshot, Action>] = [(name: "Next", isStrong: false, matches: { _ in
                         true
                     }, changes: nil)]
 
@@ -1783,14 +1777,14 @@ struct ExplorationControl {
             []
         }
         @_documentation(visibility: internal)
-        public static func _heldMachine(_ _model: ExplorationControl) -> Self {
-            Self(execution: Snapshot(state: State(phase: _model.phase, outcome: _model.outcome, discovered: _model.discovered, head: _model.head, layerStart: _model.layerStart, layerEnd: _model.layerEnd, level: _model.level, visiting: _model.visiting, violationHeld: _model.violationHeld)), configuration: Configuration(budget: _model.`budget`))
-        }
-        @_documentation(visibility: internal)
         public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout ExplorationControl,
                                includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false)
             throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             false
+        }
+        @_documentation(visibility: internal)
+        public static func _heldMachine(_ _model: ExplorationControl) -> Self {
+            Self(execution: Snapshot(state: State(phase: _model.phase, outcome: _model.outcome, discovered: _model.discovered, head: _model.head, layerStart: _model.layerStart, layerEnd: _model.layerEnd, level: _model.level, visiting: _model.visiting, violationHeld: _model.violationHeld)), configuration: Configuration(budget: _model.`budget`))
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout ExplorationControl, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -2455,7 +2449,7 @@ struct ExplorationControl {
         #else
         let _build = "release"
         #endif
-        return ("3e4defcb3dd25dd2aed64d0ab316286bac6ee59b61ecd4b9a080db08b0762200", _build, [])
+        return ("b4da7aa84581af60e073ec577cd2f2725cc5466eca161ab0491242171f7892f1", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

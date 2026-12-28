@@ -245,7 +245,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
     public static var _systemLinkedRunners: [Set<Int>] { initialLayout.runners.map(\.steps) }
 
     static func layout(_ states: [SystemMemberState], _ wires: [SystemWire<Spec>]) -> SystemStepLayout {
-        var result = SystemStepLayout(count: wires.count)
+        var result = SystemStepLayout(count: wires.count + Spec._ownerTurnCount)
         for (index, wire) in wires.enumerated() {
             if wire.carried == nil { result.answers.insert(index + 1) }
         }
@@ -667,7 +667,7 @@ private let fixedSystemShapes = Locked<[ObjectIdentifier: any Sendable]>([:])
 private struct Changing: Sendable {}
 
 extension SystemMachine: ScheduledSystem {
-    static var declaresInput: Bool { Spec.passthroughs.contains { $0.input != nil } }
+    static var declaresInput: Bool { !Spec._ownerInputs.isEmpty || Spec.passthroughs.contains { $0.input != nil } }
 }
 
 /// Whether a step that waits for room on its links counts as taking a message: while `ignored`, the system machine

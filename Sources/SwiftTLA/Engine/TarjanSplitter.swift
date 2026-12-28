@@ -1387,7 +1387,7 @@ struct TarjanSplitter {
             return [:]
         }
         public func fairnessConditions() throws -> [MachineFairnessCondition<Snapshot, Action>] {
-            let _fairness: [(name: SwiftTLA.TLAValue.StringLiteralType, isStrong: SwiftTLA.TLAValue.BooleanLiteralType, matches: @Sendable (Action) -> SwiftTLA.TLAValue.BooleanLiteralType, changes: (@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType)?)] = [(name: "takeRequest or startWalk or walk or answer", isStrong: false, matches: { action in
+            let _fairness: [MachineFairnessCondition<Snapshot, Action>] = [(name: "takeRequest or startWalk or walk or answer", isStrong: false, matches: { action in
                         if case .takeRequest = action {
                             return true
                         };
@@ -1694,10 +1694,6 @@ struct TarjanSplitter {
             .init(1 ... 4)
         }
         @_documentation(visibility: internal)
-        public static func _heldMachine(_ _model: TarjanSplitter) -> Self {
-            Self(execution: Snapshot(state: State(graph: _model.graph, asked: _model.asked, nodes: _model.nodes, index: _model.index, lowlink: _model.lowlink, next: _model.next, slot: _model.slot, reached: _model.reached, base: _model.base, order: _model.order, tried: _model.tried, stack: _model.stack, height: _model.height, path: _model.path, groups: _model.groups), _value__swiftTLA_effects_15: SwiftTLA._heldOutputs(_model._swiftTLAOutputs), _value_pc_16: Self._authoredLocation(_model._swiftTLAPosition)))
-        }
-        @_documentation(visibility: internal)
         public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout TarjanSplitter,
                                includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false)
             throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1706,6 +1702,10 @@ struct TarjanSplitter {
             } catch is SwiftTLA.Refusal {
             return false
             }
+        }
+        @_documentation(visibility: internal)
+        public static func _heldMachine(_ _model: TarjanSplitter) -> Self {
+            Self(execution: Snapshot(state: State(graph: _model.graph, asked: _model.asked, nodes: _model.nodes, index: _model.index, lowlink: _model.lowlink, next: _model.next, slot: _model.slot, reached: _model.reached, base: _model.base, order: _model.order, tried: _model.tried, stack: _model.stack, height: _model.height, path: _model.path, groups: _model.groups), _value__swiftTLA_effects_15: SwiftTLA._heldOutputs(_model._swiftTLAOutputs), _value_pc_16: Self._authoredLocation(_model._swiftTLAPosition)))
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout TarjanSplitter, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -2226,7 +2226,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("6bd184421b03b4019acc37f21d4da8cd9a296d597c24c8a3b32c3d6d1636be26", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("8f1b9f53e22bfaa1d7f67b6f17e5e588c541a32e349de7db339e0bb111fa5132", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

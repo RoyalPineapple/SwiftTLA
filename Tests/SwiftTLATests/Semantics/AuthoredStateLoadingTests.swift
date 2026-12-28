@@ -45,9 +45,9 @@ struct AuthoredStateLoadingTests {
     func suppliedValueSkipsDefault() async {
         await #expect(processExitsWith: .success) {
             for value in [17, -4] {
-                let state = MissingStartElement.State(value: value)
+                let state = MissingStartPair.MissingStartElement.State(value: value)
                 precondition(state.satisfies(.nonnegative) == (value >= 0))
-                var restored = MissingStartElement.Machine._ownedModel(state)
+                var restored = MissingStartPair.MissingStartElement.Machine._ownedModel(state)
                 precondition(restored.value == value && restored.nonnegative == (value >= 0))
                 restored.clear()
                 precondition(restored.value == 0 && restored.nonnegative)
@@ -55,10 +55,30 @@ struct AuthoredStateLoadingTests {
         }
     }
 
+    @Test("A saved holder loads each occurrence of a trapping leaf without running either constructor")
+    func ownedValuesSkipDefaults() async {
+        await #expect(processExitsWith: .success) {
+            let state = MissingStartPair.OwnedState(first: .init(value: 17), second: .init(value: -4))
+            let restored = MissingStartPair.Machine._ownedModel(state)
+            precondition(restored.first.value == 17 && restored.second.value == -4)
+            let saved = MissingStartPair.Machine._ownedState(restored)
+            precondition(saved.first.value == 17 && saved.second.value == -4)
+        }
+    }
+
+    @Test("A real holder start still constructs its trapping child")
+    func ownedInitialDefaultFault() async throws {
+        let child = try await #require(processExitsWith: .failure, observing: [\.standardErrorContent]) {
+            _ = MissingStartPair()
+        }
+        let output = String(decoding: child.standardErrorContent, as: UTF8.self)
+        #expect(output.contains("Index out of range"))
+    }
+
     @Test("Actual construction still evaluates the invalid default")
     func initialDefaultFault() async throws {
         let child = try await #require(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-            _ = MissingStartElement()
+            _ = MissingStartPair.MissingStartElement()
         }
         let output = String(decoding: child.standardErrorContent, as: UTF8.self)
         #expect(output.contains("Index out of range"))

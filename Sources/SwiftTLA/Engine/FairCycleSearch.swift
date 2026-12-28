@@ -2146,7 +2146,7 @@ struct FairCycleSearch {
             return [:]
         }
         public func fairnessConditions() throws -> [MachineFairnessCondition<Snapshot, Action>] {
-            let _fairness: [(name: SwiftTLA.TLAValue.StringLiteralType, isStrong: SwiftTLA.TLAValue.BooleanLiteralType, matches: @Sendable (Action) -> SwiftTLA.TLAValue.BooleanLiteralType, changes: (@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType)?)] = [(name: "start or take or scan or startCycle or extendCycle or answer", isStrong: false, matches: { action in
+            let _fairness: [MachineFairnessCondition<Snapshot, Action>] = [(name: "start or take or scan or startCycle or extendCycle or answer", isStrong: false, matches: { action in
                         if case .start = action {
                             return true
                         };
@@ -2527,10 +2527,6 @@ struct FairCycleSearch {
             .init(1 ... 6)
         }
         @_documentation(visibility: internal)
-        public static func _heldMachine(_ _model: FairCycleSearch) -> Self {
-            Self(execution: Snapshot(state: State(searching: _model.searching, graph: _model.graph, ranks: _model.ranks, fairness: _model.fairness, required: _model.required, root: _model.root, node: _model.node, visited: _model.visited, status: _model.status, level: _model.level, parent: _model.parent, parentEdge: _model.parentEdge, numbered: _model.numbered, head: _model.head, current: _model.current, edge: _model.edge, bestParent: _model.bestParent, bestEdge: _model.bestEdge, found: _model.found, walker: _model.walker, cycle: _model.cycle, cycleEdges: _model.cycleEdges), _value__swiftTLA_effects_22: SwiftTLA._heldOutputs(_model._swiftTLAOutputs), _value_pc_23: Self._authoredLocation(_model._swiftTLAPosition)))
-        }
-        @_documentation(visibility: internal)
         public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout FairCycleSearch,
                                includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false)
             throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -2539,6 +2535,10 @@ struct FairCycleSearch {
             } catch is SwiftTLA.Refusal {
             return false
             }
+        }
+        @_documentation(visibility: internal)
+        public static func _heldMachine(_ _model: FairCycleSearch) -> Self {
+            Self(execution: Snapshot(state: State(searching: _model.searching, graph: _model.graph, ranks: _model.ranks, fairness: _model.fairness, required: _model.required, root: _model.root, node: _model.node, visited: _model.visited, status: _model.status, level: _model.level, parent: _model.parent, parentEdge: _model.parentEdge, numbered: _model.numbered, head: _model.head, current: _model.current, edge: _model.edge, bestParent: _model.bestParent, bestEdge: _model.bestEdge, found: _model.found, walker: _model.walker, cycle: _model.cycle, cycleEdges: _model.cycleEdges), _value__swiftTLA_effects_22: SwiftTLA._heldOutputs(_model._swiftTLAOutputs), _value_pc_23: Self._authoredLocation(_model._swiftTLAPosition)))
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout FairCycleSearch, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -3276,7 +3276,7 @@ struct FairCycleSearch {
         #else
         let _build = "release"
         #endif
-        return ("9ebd71675e3d88368ac3becb3d7853b379767be8b7b5ab0a20d02380faa2f768", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("a0a57661ea32ce4a2dc126dd9d9bfc14adcb8956fc28bc02fbb2512f1ba0c2b0", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

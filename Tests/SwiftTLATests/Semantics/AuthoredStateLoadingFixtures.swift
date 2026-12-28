@@ -81,9 +81,19 @@ struct DependentEmptyStart {
     }
 }
 
+/// One declaration default and one explicit assignment, both of which would
+/// evaluate the same trapping leaf if a load ran even part of the initializer.
 @TLAModel
-struct MissingStartElement {
-    private(set) var value: Int = [13][1]
-    @Action mutating func clear() { value = 0 }
-    @Invariant var nonnegative: Bool { value >= 0 }
+struct MissingStartPair {
+    @TLAModel
+    struct MissingStartElement {
+        private(set) var value: Int = [13][1]
+        @Action mutating func clear() { value = 0 }
+        @Invariant var nonnegative: Bool { value >= 0 }
+    }
+
+    @Owned private(set) var first = MissingStartElement()
+    @Owned private(set) var second: MissingStartElement
+
+    init() { second = MissingStartElement() }
 }

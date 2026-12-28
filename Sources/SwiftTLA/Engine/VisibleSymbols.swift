@@ -834,33 +834,9 @@ package struct VisibleSymbols {
         }
         private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "start")!, SwiftTLA._nativeFormalProjectionToken(validating: "members")!, SwiftTLA._nativeFormalProjectionToken(validating: "pairAtoms")!, SwiftTLA._nativeFormalProjectionToken(validating: "pairSymbols")!, SwiftTLA._nativeFormalProjectionToken(validating: "module")!, SwiftTLA._nativeFormalProjectionToken(validating: "local")!, SwiftTLA._nativeFormalProjectionToken(validating: "edge")!, SwiftTLA._nativeFormalProjectionToken(validating: "member")!, SwiftTLA._nativeFormalProjectionToken(validating: "fromEdge")!, SwiftTLA._nativeFormalProjectionToken(validating: "value")!, SwiftTLA._nativeFormalProjectionToken(validating: "high")!, SwiftTLA._nativeFormalProjectionToken(validating: "low")!, SwiftTLA._nativeFormalProjectionToken(validating: "clash")!, SwiftTLA._nativeFormalProjectionToken(validating: "pc")!]
         public func formalProjection(of snapshot: Snapshot) throws -> SwiftTLA.TLAStateProjection {
-            try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try Self._nativeFormalValue0(snapshot.state.start)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try Self._nativeFormalValue0(snapshot.state.members)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try Self._nativeFormalValue0(snapshot.state.pairAtoms)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try Self._nativeFormalValue0(snapshot.state.pairSymbols)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: SwiftTLA._nativeFormalInt(snapshot.state.module)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: SwiftTLA._nativeFormalInt(snapshot.state.local)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: SwiftTLA._nativeFormalInt(snapshot.state.edge)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 7, value: SwiftTLA._nativeFormalInt(snapshot.state.member)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 8, value: SwiftTLA.TLAValue.bool(snapshot.state.fromEdge)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 9, value: SwiftTLA._nativeFormalInt(snapshot.state.value)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 10, value: SwiftTLA._nativeFormalInt(snapshot.state.high)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 11, value: SwiftTLA._nativeFormalInt(snapshot.state.low)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 12, value: SwiftTLA._nativeFormalInt(snapshot.state.clash)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 13, value: try { () throws -> SwiftTLA.TLAValue in
-                            switch snapshot._value_pc_13 {
-                            case .location0:
-                                return SwiftTLA._nativeFormalString("nextModule")
-                            case .location1:
-                                return SwiftTLA._nativeFormalString("nextSymbol")
-                            case .location2:
-                                return SwiftTLA._nativeFormalString("qualify")
-                            case .location3:
-                                return SwiftTLA._nativeFormalString("insert")
-                            case .location4:
-                                return SwiftTLA._nativeFormalString("Done")
-                            }
-                        }())])
+            var sink = SwiftTLA._NativeProjectionCollector()
+            _ = try _visitFormalProjection(of: snapshot, into: &sink)
+            return try sink.projection()
         }
         public func _visitFormalProjection<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
             of snapshot: Snapshot, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1557,7 +1533,7 @@ package struct VisibleSymbols {
             return result
         }
         public func fairnessConditions() throws -> [MachineFairnessCondition<Snapshot, Action>] {
-            let _fairness: [(name: SwiftTLA.TLAValue.StringLiteralType, isStrong: SwiftTLA.TLAValue.BooleanLiteralType, matches: @Sendable (Action) -> SwiftTLA.TLAValue.BooleanLiteralType, changes: (@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType)?)] = [(name: "nextModule or nextSymbol or qualify or insert", isStrong: false, matches: { action in
+            let _fairness: [MachineFairnessCondition<Snapshot, Action>] = [(name: "nextModule or nextSymbol or qualify or insert", isStrong: false, matches: { action in
                         if case .nextModule = action {
                             return true
                         };
@@ -1847,10 +1823,6 @@ package struct VisibleSymbols {
             .init(1 ... 4)
         }
         @_documentation(visibility: internal)
-        public static func _heldMachine(_ _model: VisibleSymbols) -> Self {
-            Self(execution: Snapshot(state: State(start: _model.start, members: _model.members, pairAtoms: _model.pairAtoms, pairSymbols: _model.pairSymbols, module: _model.module, local: _model.local, edge: _model.edge, member: _model.member, fromEdge: _model.fromEdge, value: _model.value, high: _model.high, low: _model.low, clash: _model.clash), _value_pc_13: Self._authoredLocation(_model._swiftTLAPosition)), configuration: Configuration(atomCount: _model.`atomCount`, chainOffsets: _model.`chainOffsets`, chainAtoms: _model.`chainAtoms`, moduleCount: _model.`moduleCount`, localOffsets: _model.`localOffsets`, locals: _model.`locals`, edgeOffsets: _model.`edgeOffsets`, edgeTargets: _model.`edgeTargets`, edgeChains: _model.`edgeChains`))
-        }
-        @_documentation(visibility: internal)
         public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout VisibleSymbols,
                                includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false)
             throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1859,6 +1831,10 @@ package struct VisibleSymbols {
             } catch is SwiftTLA.Refusal {
             return false
             }
+        }
+        @_documentation(visibility: internal)
+        public static func _heldMachine(_ _model: VisibleSymbols) -> Self {
+            Self(execution: Snapshot(state: State(start: _model.start, members: _model.members, pairAtoms: _model.pairAtoms, pairSymbols: _model.pairSymbols, module: _model.module, local: _model.local, edge: _model.edge, member: _model.member, fromEdge: _model.fromEdge, value: _model.value, high: _model.high, low: _model.low, clash: _model.clash), _value_pc_13: Self._authoredLocation(_model._swiftTLAPosition)), configuration: Configuration(atomCount: _model.`atomCount`, chainOffsets: _model.`chainOffsets`, chainAtoms: _model.`chainAtoms`, moduleCount: _model.`moduleCount`, localOffsets: _model.`localOffsets`, locals: _model.`locals`, edgeOffsets: _model.`edgeOffsets`, edgeTargets: _model.`edgeTargets`, edgeChains: _model.`edgeChains`))
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout VisibleSymbols, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -2277,7 +2253,7 @@ package struct VisibleSymbols {
         #else
         let _build = "release"
         #endif
-        return ("50280e4c4da8faa6807d31d08805ec779c98f9b5fb5e16ade8acc5260b02d734", _build, [])
+        return ("a7eb9aad6b195ea62602f7aa61655301df515dd159d6c59d0000cdf47f18fd57", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

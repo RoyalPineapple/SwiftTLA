@@ -500,10 +500,9 @@ package struct OutcomeDispatch {
         }
         private static let __swifttlaFormalProjectionTokens: [SwiftTLA.TLAStateProjection.Token] = [SwiftTLA._nativeFormalProjectionToken(validating: "observations")!, SwiftTLA._nativeFormalProjectionToken(validating: "successes")!, SwiftTLA._nativeFormalProjectionToken(validating: "outcome")!, SwiftTLA._nativeFormalProjectionToken(validating: "phase")!]
         public func formalProjection(of snapshot: Snapshot) throws -> SwiftTLA.TLAStateProjection {
-            try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try Self._nativeFormalValue0(snapshot.state.observations)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: SwiftTLA._nativeFormalInt(snapshot.state.successes)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try Self._nativeFormalValue1(snapshot.state.outcome)),
-                    SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try Self._nativeFormalValue2(snapshot.state.phase))])
+            var sink = SwiftTLA._NativeProjectionCollector()
+            _ = try _visitFormalProjection(of: snapshot, into: &sink)
+            return try sink.projection()
         }
         public func _visitFormalProjection<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
             of snapshot: Snapshot, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -899,7 +898,7 @@ package struct OutcomeDispatch {
             return result
         }
         public func fairnessConditions() throws -> [MachineFairnessCondition<Snapshot, Action>] {
-            let _fairness: [(name: SwiftTLA.TLAValue.StringLiteralType, isStrong: SwiftTLA.TLAValue.BooleanLiteralType, matches: @Sendable (Action) -> SwiftTLA.TLAValue.BooleanLiteralType, changes: (@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType)?)] = [(name: "Next", isStrong: false, matches: { _ in
+            let _fairness: [MachineFairnessCondition<Snapshot, Action>] = [(name: "Next", isStrong: false, matches: { _ in
                         true
                     }, changes: nil)]
 
@@ -1064,14 +1063,14 @@ package struct OutcomeDispatch {
             []
         }
         @_documentation(visibility: internal)
-        public static func _heldMachine(_ _model: OutcomeDispatch) -> Self {
-            Self(execution: Snapshot(state: State(observations: _model.observations, successes: _model.successes, outcome: _model.outcome, phase: _model.phase)), configuration: Configuration(alternatives: _model.`alternatives`))
-        }
-        @_documentation(visibility: internal)
         public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout OutcomeDispatch,
                                includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false)
             throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             false
+        }
+        @_documentation(visibility: internal)
+        public static func _heldMachine(_ _model: OutcomeDispatch) -> Self {
+            Self(execution: Snapshot(state: State(observations: _model.observations, successes: _model.successes, outcome: _model.outcome, phase: _model.phase)), configuration: Configuration(alternatives: _model.`alternatives`))
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout OutcomeDispatch, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1479,7 +1478,7 @@ package struct OutcomeDispatch {
         #else
         let _build = "release"
         #endif
-        return ("bb24ff69df7568cb48563a6ea023d05bdd436966f613dfb12e772f2bb1ca176d", _build, [])
+        return ("16668dbdc26c4b3ddac297ea72fbb6cc96b912937afa929785d97a6ed143d98d", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

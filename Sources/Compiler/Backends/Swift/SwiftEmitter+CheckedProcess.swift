@@ -399,6 +399,15 @@ extension SwiftEmitter {
                   $0.declaration.name == waitingName
               }) else { throw unsupported("a linked process without its continuation storage") }
         let configured = program.layout.parameters.isEmpty ? "" : ", configuration: configuration"
+        // A linked holder and a queued box resume from the same checked
+        // continuation. Neither a role nor an output buffer is a saved local.
+        let controls = program.layout.variables.filter {
+            stateMemberNames[$0.id] == nil && $0.declaration.name != TransitionEffectCall.root
+        }
+        let shape = try controls.map { field -> String in
+            guard let type = program.variableTypes[field.id] else { throw unsupported("a missing continuation type") }
+            return "\(variable(field.id)): \(try swiftType(type))"
+        }.joined(separator: ", ")
         let counterValue = "state." + variable(counter.id)
         let waitingValue = "state." + variable(waiting.id)
         var cases: [String] = []
@@ -427,18 +436,16 @@ extension SwiftEmitter {
             let standing = key.map { "(try SwiftTLA._nativeFunctionValue(at: \($0), in: \(counterValue)))" } ?? counterValue
             let pending = waitingKey.map { "(try SwiftTLA._nativeFunctionValue(at: \($0), in: \(waitingValue)))" } ?? waitingValue
             var kept: [VariableID: String] = [:]
-            for field in program.layout.variables where stateMemberNames[field.id] == nil {
-                kept[field.id] = field.declaration.name == TransitionEffectCall.root ? "[]" : "state." + variable(field.id)
-            }
+            for field in controls { kept[field.id] = "state." + variable(field.id) }
             let decision = try checkedTurn(turn, process: 0, binding: binding, here: here, receiving: true, kept: &kept)
             kept[counter.id] = key.map { "SwiftTLA._nativeFunctionUpdated(\(counterValue), at: \($0), to: _to)" } ?? "_to"
             if let slots = process.procedureSlots {
                 kept.merge(try procedureVariables(slots, process: 0, destination: "_to", binding: binding)) { $1 }
             }
-            let hidden = try program.layout.variables.filter { stateMemberNames[$0.id] == nil }.map { field in
+            let updated = try controls.map { field in
                 guard let value = kept[field.id] else { throw unsupported("a missing linked process snapshot field") }
-                return ", \(variable(field.id)): \(value)"
-            }.joined()
+                return "\(variable(field.id)): \(value)"
+            }.joined(separator: ", ")
             cases.append("""
             case \(index):
                 \(family)
@@ -448,15 +455,44 @@ extension SwiftEmitter {
                 else { throw SwiftTLA.TransitionEffectError.invalidRequest }
                 let _received = try response.value(as: \(resultType).self)
                 \(decision.destination)
-                return Self(execution: Snapshot(state: state.state\(hidden))\(configured))
+                return (\(updated))
             """)
+        }
+        let slots = controls.map { "\(variable($0.id)): _execution.\(variable($0.id))" }.joined(separator: ", ")
+        let hidden = program.layout.variables.filter { stateMemberNames[$0.id] == nil }.map { field in
+            let value = field.declaration.name == TransitionEffectCall.root ? "[]" : "_next." + variable(field.id)
+            return ", \(variable(field.id)): \(value)"
+        }.joined()
+        let held: String
+        if model.surface.isOwnPart, usesCheckedHeldTurns, let fields = keptFields(), process.family == nil {
+            let reads = try controls.map { field in
+                guard let value = heldControl(field, on: "_model") else { throw unsupported("an unavailable reply slot") }
+                return "\(variable(field.id)): \(value)"
+            }.joined(separator: ", ")
+            let suffix = positionSuffix(of: 0)
+            let writes = fields.map { "_model.\($0.property) = _next.\(variable($0.variable))" }.joined(separator: "\n")
+            held = """
+            fileprivate static func _heldReceiving(_ response: SwiftTLA.TransitionEffectObservation,
+                address: SwiftTLA.LinkedReturnAddress, on _model: inout \(model.typeName)) throws {
+                let _next = try Self._resumed(response, address: address, state: (\(reads)))
+                _model._swiftTLAPosition\(suffix) = \(positionOwner)._authoredPosition\(suffix)(_next.\(variable(counter.id)))
+                \(writes)
+            }
+            """
+        } else {
+            held = ""
         }
         return try nativeDeclarations("""
         @_documentation(visibility: internal)
         public func _systemReceiving(_ response: SwiftTLA.TransitionEffectObservation, address: SwiftTLA.LinkedReturnAddress) throws -> Self {
+            let _next = try Self._resumed(response, address: address, state: (\(slots)))
+            return Self(execution: Snapshot(state: _execution.state\(hidden))\(configured))
+        }
+        \(held)
+        private static func _resumed(_ response: SwiftTLA.TransitionEffectObservation, address: SwiftTLA.LinkedReturnAddress,
+                                     state: (\(shape))) throws -> (\(shape)) {
             guard !address.retired, address.process == \(String(reflecting: process.formalName))
             else { throw SwiftTLA.TransitionEffectError.invalidRequest }
-            let state = _execution
             switch address.site {
             \(cases.joined(separator: "\n"))
             default: throw SwiftTLA.TransitionEffectError.invalidRequest

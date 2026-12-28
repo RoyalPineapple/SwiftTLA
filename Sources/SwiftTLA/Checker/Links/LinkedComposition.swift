@@ -270,7 +270,6 @@ struct LinkedComposition {
     let copies = LinkedCopyNumbering()
 
     /// Whether every member's fairness marks can be read: without them, no temporal claim is judged.
-    var fairnessReadable: Bool { members.allSatisfy { $0.fairnessOf != nil } }
 
     init(members: [LinkedMember], inputs: [AnyHashable]) {
         self.members = members

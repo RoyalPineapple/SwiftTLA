@@ -116,7 +116,7 @@ extension Gate {
         fileprivate var shapeModel: Model?
         /// Storage compatibility alone is safe to retain for an awaiting
         /// continuation. It supplies neither an action body nor a write proof.
-        fileprivate var attachedStorageFits = false
+        fileprivate var continuationFits = false
         /// A local storage surface keeps the checked owner's operation and field IDs.
         /// Its own storage ordinals belong only to the generated layout.
         package private(set) var resolvedOwner: Model?
@@ -249,9 +249,9 @@ extension Gate {
         /// ordinals and a generated return in a placeholder step can shift subsequent method keys.
         /// The original action domains, process plans and facts about writes stay on the owner.
         package func nativeSurface(
-            of declaration: StructDeclSyntax, keeping ordinals: [Int], in view: StructDeclSyntax
+            of declaration: StructDeclSyntax, keeping ordinals: [Int], in view: StructDeclSyntax, memberSteps: [String]
         ) throws(HeaderError) -> Self {
-            guard let header, let model else {
+            guard let header else {
                 throw HeaderError(message: "Resolve the holder with its members before generating its storage.", source: declaration.name)
             }
             let original = Array(declaration.memberBlock.members)
@@ -282,6 +282,17 @@ extension Gate {
             var result = Self(header: signature, model: nil, claimIndices: indices, processes: processes, receivers: receivers,
                 procedureNames: procedureNames, stepResults: stepResults, implicitSteps: implicitSteps, linkedCalls: linkedCalls,
                 diagnostics: diagnostics, unresolved: unresolved, bodyErrors: bodyErrors)
+            // A detached caller retains its continuation even if Swift hides a sibling.
+            // A member step runs on the whole holder, never on this storage view.
+            if model == nil, !memberSteps.isEmpty {
+                for index in result.processes.indices {
+                    guard var plan = result.processes[index].plan else { continue }
+                    for turn in plan.turns.indices where memberSteps.contains(plan.turns[turn].name) {
+                        plan.turns[turn].asksEnabledness = false
+                    }
+                    result.processes[index].plan = plan
+                }
+            }
             result.resolvedOwner = model
             result.sites = sites
             result.enabledSites = enabledSites.filter { $0.site.path.isEmpty }
@@ -289,27 +300,6 @@ extension Gate {
             result.inputs = self.inputs
             result.libraryBodies = libraryBodies
             result.serviceSteps = serviceSteps
-            return result
-        }
-
-        /// A detached expansion can have resolved the caller's continuation even when
-        /// Swift hides a sibling. Keep that signature without importing a proof of
-        /// stuttering or rollback safety from an empty method body.
-        package func attachedTurns(in storage: Self, memberSteps: [String]) -> Self {
-            guard storage.header != nil, header?.processes.isEmpty == false else { return storage }
-            var result = Self(header: storage.header, model: nil, claimIndices: storage.claimIndices,
-                processes: processes, receivers: receivers, procedureNames: procedureNames, stepResults: stepResults,
-                implicitSteps: implicitSteps, linkedCalls: linkedCalls, diagnostics: diagnostics,
-                unresolved: unresolved, bodyErrors: bodyErrors)
-            result.serviceSteps = serviceSteps
-            result.libraryBodies = libraryBodies
-            for index in result.processes.indices {
-                guard var plan = result.processes[index].plan else { continue }
-                for turn in plan.turns.indices where memberSteps.contains(plan.turns[turn].name) {
-                    plan.turns[turn].asksEnabledness = false
-                }
-                result.processes[index].plan = plan
-            }
             return result
         }
     }
@@ -343,17 +333,8 @@ extension Gate {
         }
     }
 
-    /// The attached storage view receives only the signatures of links that its
-    /// process awaits. The holder checks settings, constructors and actual services.
-    package static func check(ownPart declaration: StructDeclSyntax, awaiting links: [String: TypeSyntax]) -> DeclarationResult {
-        let shared = declarations()
-        return CompilerStack.run {
-            read(declaration: declaration, nestedInModel: false, attachedLinks: links, sharedSources: shared)
-        }
-    }
-
     private static func read(
-        declaration: StructDeclSyntax, nestedInModel: Bool, attachedLinks: [String: TypeSyntax] = [:],
+        declaration: StructDeclSyntax, nestedInModel: Bool,
         sharedSources declarations: [DeclSyntax]
     ) -> DeclarationResult {
         let header: ModelHeader
@@ -377,7 +358,6 @@ extension Gate {
         let shared = declarations.filter { $0.as(EnumDeclSyntax.self)?.attributes.has(Vocabulary.library) != true }
         var reader = ModelReader(file: declaration.name.text, shared: libraries)
         reader.declarationOnly = true
-        reader.attachedLinks = attachedLinks
         if !shared.isEmpty, let types = SharedTypes(module: "SwiftTLALinked", declarations: shared) { reader.imports = [types] }
         let result = readNested(folded, header: header, into: &reader)
         let unresolved = reader.refusals.map { refusal in diagnostic(refusal, in: declaration) }
@@ -390,23 +370,20 @@ extension Gate {
             case .writeOrder: true
             }
         }.map(\.1)
-        // The stripped view can describe a continuation, never an executable owner.
-        var checked = DeclarationResult(header: header, model: attachedLinks.isEmpty ? result?.model : nil, claimIndices: result?.claimIndices ?? [:],
+        var checked = DeclarationResult(header: header, model: result?.model, claimIndices: result?.claimIndices ?? [:],
             processes: reader.resolvedProcesses, receivers: receivers, procedureNames: reader.procedureNames,
             stepResults: reader.stepResults, implicitSteps: reader.implicitSteps,
             linkedCalls: reader.linkedCalls,
             diagnostics: definite, unresolved: unresolved, bodyErrors: definite)
-        if let result, checked.model != nil {
+        if let result {
             checked.effects = result.effects
             checked.bindSites(of: result.member, local: reader.resolvedSites)
         }
         checked.libraryBodies = reader.libraryBodies
         checked.serviceSteps = reader.serviceSteps
-        if !attachedLinks.isEmpty, let result {
-            checked.attachedStorageFits = checked.canStoreFields(of: result.model)
-        }
+        checked.continuationFits = reader.resolvedStorage
         // A name only another file declares stops the read here, though the steps' shape is plain. Read that shape.
-        if attachedLinks.isEmpty, result?.model == nil, !reader.refusals.isEmpty, reader.refusals.allSatisfy({ $0.evidence == .unresolved }) {
+        if result?.model == nil, !reader.refusals.isEmpty, reader.refusals.allSatisfy({ $0.evidence == .unresolved }) {
             var shape = ModelReader(file: declaration.name.text, shared: libraries)
             shape.declarationOnly = true
             shape.imports = reader.imports
@@ -490,30 +467,30 @@ extension Gate.DeclarationResult {
     /// keeps between its turns: its locals, procedure slots, stack and waiting flag (`SwiftEmitter.keptFields`).
     /// Forwarded results and process families still require other storage.
     package var loadsFromStruct: Bool {
-        if let model { return canStoreFields(of: model) }
-        return attachedStorageFits
+        guard diagnostics.isEmpty else { return false }
+        guard let model else { return continuationFits }
+        return Self.canStoreFields(model.fields, processes: processes, system: header?.isSystem == true)
     }
 
-    fileprivate func canStoreFields(of formal: Model) -> Bool {
-        guard diagnostics.isEmpty,
-              formal.fields.allSatisfy({ field in
-                  switch field.storage {
-                  case .state, .position, .carried, .effects: true
-                  case .queue, .linked, .owned: header?.isSystem == true
-                  }
-              }) else { return false }
-        let carried = Set(formal.fields.indices.filter { formal.fields[$0].storage == .carried })
+    static func canStoreFields(_ fields: [Model.Field], processes: [Model.Process], system: Bool) -> Bool {
+        for field in fields {
+            switch field.storage {
+            case .state, .position, .carried, .effects: continue
+            case .queue, .linked, .owned: if !system { return false }
+            }
+        }
+        let carried = Set(fields.indices.filter { fields[$0].storage == .carried })
         if !carried.isEmpty {
             let plans = processes.compactMap(\.plan)
             guard plans.count == processes.count,
                   plans.allSatisfy({ plan in plan.locals.allSatisfy {
-                      $0.start != nil || $0.storedAsArray || formal.fields[$0.field.index].type.isOptional
+                      $0.start != nil || $0.storedAsArray || fields[$0.field.index].type.isOptional
                   } }),
                   Set(plans.flatMap { $0.locals.map(\.field.index) + ($0.waiting.map { [$0.index] } ?? []) }) == carried
             else { return false }
         }
         return processes.allSatisfy { process in
-            let names = process.steps.map { formal.actions[$0].name }.map { $0.tla ?? $0.unescapedSwift } + ["finished"]
+            let names = process.positions.cases.map(\.text)
             return Set(names).count == names.count
         }
     }

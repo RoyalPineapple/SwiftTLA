@@ -123,7 +123,7 @@ extension SwiftEmitter {
                     return "case .`\(role)`(let _own): guard case .\(action.swiftIdentifier) = _own else { return nil }; _action = _own"
                 }
                 admission = """
-                    let _action: OwnMachine.Action
+                    let _action: Action
                     switch _input {
                     \(cases.joined(separator: "\n"))
                     default: return nil

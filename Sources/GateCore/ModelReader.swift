@@ -10,9 +10,6 @@ import SwiftTLAOutputGraph
 struct ModelReader {
     let file: String
     var declarationOnly = false
-    /// Awaited endpoints of the attached own view. These are signatures,
-    /// never extra stored roles or a proof that their implementations exist.
-    var attachedLinks: [String: TypeSyntax] = [:]
     /// Read a call on a type no visible declaration names as a placeholder (`ExprReader.opaqueTypeCalls`).
     var opaqueTypeCalls = false
     private(set) var refusals: [Refusal] = []
@@ -21,6 +18,7 @@ struct ModelReader {
     /// A declaration can resolve its own process even when its refinement
     /// target is in a different file. This never grants a model a success record.
     private(set) var resolvedProcesses: [Model.Process] = []
+    private(set) var resolvedStorage = false
     private(set) var resolvedSites: [Gate.OwnerSite] = []
     /// Swift also needs async signatures for procedures whose turns were inlined.
     private(set) var procedureNames: Set<String> = []
@@ -63,6 +61,7 @@ struct ModelReader {
     mutating func read(_ declaration: StructDeclSyntax, header: Gate.ModelHeader) -> Read? {
         let name = header.name
         resolvedProcesses = []
+        resolvedStorage = false
         resolvedSites = []
         procedureNames = []
         stepResults = [:]
@@ -137,7 +136,7 @@ struct ModelReader {
             var constructor: FunctionCallExprSyntax?
         }
         var owned: [Declared] = []
-        var requirements = attachedLinks.mapValues(\.trimmedDescription)
+        var requirements: [String: String] = [:]
         var bindings: [String: [String: String]] = [:]
         /// One immutable binding map for a constructed member role. A copy's
         /// runtime ID does not change the service referenced by its constructor.
@@ -950,7 +949,6 @@ struct ModelReader {
         // The process: where it waits is a field of the state, named `position`.
         var processes = ProcessReader(expressions: expressions, constants: constants, declaration: declaration, holding: holding,
             declarationOnly: declarationOnly)
-        processes.attachedLinks = attachedLinks
         processes.several = processFunctions.count > 1
         do {
             processes.serviceCalls = try Gate.serviceCalls(in: declaration)
@@ -1581,6 +1579,12 @@ struct ModelReader {
 
         for (entry, sites) in zip(ownProcesses, ownSites) {
             readProcess(entry.shape, position: entry.position, sites: sites)
+        }
+        // A missing sibling body can leave actions unresolved after the holder's
+        // own positions, carried locals and reply slots have all been bound.
+        if declarationOnly, header.isSystem, !refusals.isEmpty,
+           !resolvedProcesses.isEmpty, resolvedProcesses.count == header.processes.count {
+            resolvedStorage = Gate.DeclarationResult.canStoreFields(fields, processes: resolvedProcesses, system: true)
         }
         var actions = bodies.compactMap { $0 }
         guard actions.count == bodies.count else { return nil }

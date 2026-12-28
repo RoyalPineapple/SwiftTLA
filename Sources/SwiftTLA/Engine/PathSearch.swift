@@ -1861,7 +1861,7 @@ struct PathSearch {
             return [:]
         }
         public func fairnessConditions() throws -> [MachineFairnessCondition<Snapshot, Action>] {
-            let _fairness: [(name: SwiftTLA.TLAValue.StringLiteralType, isStrong: SwiftTLA.TLAValue.BooleanLiteralType, matches: @Sendable (Action) -> SwiftTLA.TLAValue.BooleanLiteralType, changes: (@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType)?)] = [(name: "start or take or scan or write", isStrong: false, matches: { action in
+            let _fairness: [MachineFairnessCondition<Snapshot, Action>] = [(name: "start or take or scan or write", isStrong: false, matches: { action in
                         if case .start = action {
                             return true
                         };
@@ -2267,10 +2267,6 @@ struct PathSearch {
             .init(1 ... 4)
         }
         @_documentation(visibility: internal)
-        public static func _heldMachine(_ _model: PathSearch) -> Self {
-            Self(execution: Snapshot(state: State(phase: _model.phase, graph: _model.graph, from: _model.from, collecting: _model.collecting, to: _model.to, within: _model.within, keeping: _model.keeping, parent: _model.parent, via: _model.via, queue: _model.queue, ends: _model.ends, started: _model.started, head: _model.head, current: _model.current, edge: _model.edge, found: _model.found, walker: _model.walker, path: _model.path), _value__swiftTLA_effects_18: SwiftTLA._heldOutputs(_model._swiftTLAOutputs), _value_pc_19: Self._authoredLocation(_model._swiftTLAPosition)))
-        }
-        @_documentation(visibility: internal)
         public static func _heldTake(_ _turn: SwiftTLA.TLAValue.IntegerLiteralType, on _model: inout PathSearch,
                                includeStutters _includeStutters: SwiftTLA.TLAValue.BooleanLiteralType = false)
             throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -2279,6 +2275,10 @@ struct PathSearch {
             } catch is SwiftTLA.Refusal {
             return false
             }
+        }
+        @_documentation(visibility: internal)
+        public static func _heldMachine(_ _model: PathSearch) -> Self {
+            Self(execution: Snapshot(state: State(phase: _model.phase, graph: _model.graph, from: _model.from, collecting: _model.collecting, to: _model.to, within: _model.within, keeping: _model.keeping, parent: _model.parent, via: _model.via, queue: _model.queue, ends: _model.ends, started: _model.started, head: _model.head, current: _model.current, edge: _model.edge, found: _model.found, walker: _model.walker, path: _model.path), _value__swiftTLA_effects_18: SwiftTLA._heldOutputs(_model._swiftTLAOutputs), _value_pc_19: Self._authoredLocation(_model._swiftTLAPosition)))
         }
         @_documentation(visibility: internal)
         public static func _heldApply(_ _input: Action, on _model: inout PathSearch, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -2945,7 +2945,7 @@ struct PathSearch {
         #else
         let _build = "release"
         #endif
-        return ("96318773bf2e06de197a159c729d2dc2c85b631ce44a7ea24085b33f24919e62", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("5d3d88b69bf44b3a931fff49e5e0e87ccaee0ee4d5c9a4c9648a715770fe1f81", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

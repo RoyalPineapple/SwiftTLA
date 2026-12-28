@@ -184,6 +184,11 @@ extension SystemMachine {
 
     /// The model's input `action` as a message through a `@Linked` door names it: its public name and its values.
     public static func _systemFormalCall(for action: Action) throws -> FormalActionCall {
+        if let own = Spec._ownAction(action) {
+            let call = try Spec._ownerCall(own)
+            guard let name = Spec._ownerInputs[call.name] else { throw LinkedDoorError.cannotSend(String(describing: Spec.Model.self)) }
+            return FormalActionCall(name: name, arguments: call.arguments)
+        }
         for passthrough in Spec.passthroughs {
             if let arguments = try passthrough.input?.sentArguments(action) {
                 return FormalActionCall(name: passthrough.name, arguments: arguments)
@@ -194,10 +199,15 @@ extension SystemMachine {
 
     /// The names of the arguments of the input `action`, as its member names them.
     public static func _systemFormalLabels(for action: Action) -> [String] {
-        Spec.passthroughs.lazy.compactMap { $0.input?.sentLabels(action) }.first ?? []
+        if let own = Spec._ownAction(action) { return Spec._ownerLabels(own) }
+        return Spec.passthroughs.lazy.compactMap { $0.input?.sentLabels(action) }.first ?? []
     }
 
     public func formalCall(for action: Action) throws -> FormalActionCall {
+        if let own = Spec._ownAction(action) {
+            let call = try Spec._ownerCall(own)
+            return FormalActionCall(name: Spec._ownerInputs[call.name] ?? call.name, arguments: call.arguments)
+        }
         let members = Spec.members
         for wire in wires {
             let sender = wire.carried == nil ? members[wire.linkedMember].role : "self"
@@ -261,8 +271,8 @@ extension SystemMachine {
         return names
     }
 
-    public static var checksDeadlock: Bool { Spec.members.allSatisfy(\.checksDeadlock) }
-    public static var hasProcess: Bool { Spec.members.contains(where: \.hasProcess) }
+    public static var checksDeadlock: Bool { Spec._ownerChecksDeadlock && Spec.members.allSatisfy(\.checksDeadlock) }
+    public static var hasProcess: Bool { Spec._ownerTurnCount > 0 || Spec.members.contains(where: \.hasProcess) }
     @_documentation(visibility: internal)
     public var _hasUnfinishedProcess: Bool {
         get throws {
@@ -421,8 +431,13 @@ extension SystemMachine {
                 + (wire.carried != nil ? wire.copyValue.map { "[\($0)]" } ?? "" : "")
             return (name: name, isStrong: false, matches: { $0 == delivery }, changes: nil)
         }
+        if let root = snapshot.owned {
+            guard let model = root.value as? Spec.Model else { throw SystemMachineError.memberMismatch }
+            conditions += try withIDPools { try Spec._ownerFairness(model) }
+        }
+        let states = snapshot.members
         for (index, member) in members.enumerated() {
-            conditions += try withIDPools { try member.fairness(snapshot.members[index], index) }
+            conditions += try withIDPools { try member.fairness(states[index], index) }
         }
         return conditions
     }
@@ -523,10 +538,28 @@ extension SystemMachine {
     func projection(of snapshot: SystemSnapshot, layout: SystemProjection) throws -> TLAStateProjection {
         let members = Spec.members
         var entries: [TLAStateProjection.Entry] = []
-        for (index, member) in members.enumerated() {
-            entries += try member.projection(snapshot.members[index], layout)
+        if let root = snapshot.owned {
+            guard let model = root.value as? Spec.Model else { throw SystemMachineError.memberMismatch }
+            let own = try Spec._ownerProjection(model, exported: layout != .flat)
+            if layout == .embedded {
+                let position = Spec._ownerPosition
+                let value = _LinkedFormal.record(own, position: position?.field, locals: Spec._ownerLocals)
+                guard case .record(let record) = try embeddedPosition(value, position) else { throw SystemMachineError.memberMismatch }
+                entries = try record.fields.map { try layout.entry($0.name, value: $0.value) }
+            } else if layout == .flat {
+                entries = try own.entries.map {
+                    let name = SystemFormalNames.variableName(role: "self", field: $0.token.description)
+                    return try layout.entry(name, value: $0.value)
+                }
+            } else {
+                entries = own.entries
+            }
         }
-        let bound = Self.wires(for: snapshot.members)
+        let states = snapshot.members
+        for (index, member) in members.enumerated() {
+            entries += try member.projection(states[index], layout)
+        }
+        let bound = Self.wires(for: states)
         for (position, wire) in Spec.wires.enumerated() {
             let name = "_queue_" + wire.senderRole(in: members) + "_" + wire.effect
             guard let token = TLAStateProjection.Token(validating: name) else {
@@ -551,8 +584,10 @@ extension SystemMachine {
     /// (`phone.pairRequest waiting`), as an empty list when none waits.
     public func describeFieldsForReport(_ snapshot: SystemSnapshot) throws -> [(name: String, value: String)] {
         let members = Spec.members
-        var fields = try members.indices.flatMap { try members[$0].fields(snapshot.members[$0]) }
-        for (position, wire) in Self.wires(for: snapshot.members).enumerated() {
+        var fields = (snapshot.owned?.value as? Spec.Model).map(Spec._ownerFields)?.map { (name: "self." + $0.name, value: $0.value) } ?? []
+        let states = snapshot.members
+        fields += try members.indices.flatMap { try members[$0].fields(states[$0]) }
+        for (position, wire) in Self.wires(for: states).enumerated() {
             let name = wire.path(in: members) + (wire.carried == nil ? ".outputs" : ".inputs")
             let waiting = try snapshot.queues[position].map { try wire.message($0, in: members).text }
             fields.append((name: name + " waiting", value: "[" + waiting.joined(separator: ", ") + "]"))
@@ -564,8 +599,16 @@ extension SystemMachine {
     /// system, with its dot.
     static func describe(_ snapshot: SystemSnapshot, prefix: String) throws -> [String] {
         let members = Spec.members
-        var parts = try members.indices.flatMap { try members[$0].describe(snapshot.members[$0], prefix) }
-        for (position, wire) in wires(for: snapshot.members).enumerated() where !snapshot.queues[position].isEmpty {
+        var parts: [String] = []
+        if let model = snapshot.owned?.value as? Spec.Model {
+            let fields = Spec._ownerFields(model)
+            if !fields.isEmpty {
+                parts.append(prefix + "self: " + fields.map { "\($0.name): \($0.value)" }.joined(separator: ", "))
+            }
+        }
+        let states = snapshot.members
+        parts += try members.indices.flatMap { try members[$0].describe(states[$0], prefix) }
+        for (position, wire) in wires(for: states).enumerated() where !snapshot.queues[position].isEmpty {
             let messages = try snapshot.queues[position].map { try wire.message($0, in: members).text }
             parts.append(prefix + wire.path(in: members) + " waits: " + messages.joined(separator: ", "))
         }
@@ -609,7 +652,7 @@ extension SystemMachine: SystemMemberMachine {
     /// The underlying box can have a different name. Its outputs are never inputs.
     @_documentation(visibility: internal)
     public static var _inputNames: [String: String] {
-        var names: [String: String] = [:]
+        var names = Dictionary(uniqueKeysWithValues: Spec._ownerInputs.values.map { ($0, $0) })
         for entry in Spec.passthroughs where entry.input != nil { names[entry.name] = entry.name }
         return names
     }
@@ -618,7 +661,8 @@ extension SystemMachine: SystemMemberMachine {
 
     /// Whether a caller awaits an answer to `action`: an own action that returns a value, as its own machine says.
     public static func _hasReply(_ action: Action) -> Bool {
-        Spec.passthroughs.contains { $0.input?.hasReply(action) == true }
+        if let own = Spec._ownAction(action) { return Spec._ownerReplies(own) }
+        return Spec.passthroughs.contains { $0.input?.hasReply(action) == true }
     }
 
     public static var _takesMemberTurns: Bool { Spec._takesMemberTurns }
@@ -750,10 +794,14 @@ extension SystemMemberMachine {
         let position = Self._embeddedPosition
         let value = try linked ?? _LinkedFormal.record(formalProjection(of: snapshot),
             position: position?.field, locals: Self._embeddedLocals)
-        guard let position, let label = position.constant else { return value }
-        guard case .record(let record) = value, record.value(named: position.field) == nil else {
-            throw SystemMachineError.memberMismatch
-        }
-        return .record(record.replacing(.string(label), for: position.field))
+        return try embeddedPosition(value, position)
     }
+}
+
+private func embeddedPosition(_ value: TLAValue, _ position: (field: String, constant: String?)?) throws -> TLAValue {
+    guard let position, let label = position.constant else { return value }
+    guard case .record(let record) = value, record.value(named: position.field) == nil else {
+        throw SystemMachineError.memberMismatch
+    }
+    return .record(record.replacing(.string(label), for: position.field))
 }

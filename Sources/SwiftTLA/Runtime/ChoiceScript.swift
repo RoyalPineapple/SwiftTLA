@@ -42,7 +42,7 @@ final class ChoiceScript: Sendable {
     /// Present only on the short scope that transfers checked starts into Swift.
     /// A child's property defaults can run inside its holder's initializer.
     /// Even identical value types cannot spend another declaration's bindings.
-    let starts: (owner: ObjectIdentifier, values: [_InitialBinding])?
+    let starts: (owner: ObjectIdentifier, values: [_InitialBinding], members: (any Sendable)?)?
 
     func takeStart<Value>() -> Value {
         let index = run.withLock {
@@ -107,7 +107,7 @@ final class ChoiceScript: Sendable {
 
     @usableFromInline init(picker: ChoicePicker? = nil, single: Bool = false, expectedSizes: [Int]? = nil,
                            expectedValues: [TLAValue]? = nil, expectedSite: Int? = nil,
-                           starts: (owner: ObjectIdentifier, values: [_InitialBinding])? = nil) {
+                           starts: (owner: ObjectIdentifier, values: [_InitialBinding], members: (any Sendable)?)? = nil) {
         self.starts = starts
         self.expectedValues = expectedValues
         self.expectedSite = expectedSite

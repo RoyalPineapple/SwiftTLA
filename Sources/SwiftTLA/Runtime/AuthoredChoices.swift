@@ -220,13 +220,25 @@ public struct _InitialChoices {
 
 /// Supply the checked choices to the initial construction of this model only.
 @_documentation(visibility: internal)
-public func _withInitialBindings<Model>(_ bindings: [_InitialBinding], _ build: () -> Model) -> Model {
-    let script = ChoiceScript(starts: (ObjectIdentifier(Model.self), bindings))
+public func _withInitialBindings<Model>(
+    _ bindings: [_InitialBinding], members: (any Sendable)? = nil, _ build: () -> Model
+) -> Model {
+    let script = ChoiceScript(starts: (ObjectIdentifier(Model.self), bindings, members))
     return ChoiceScript.$current.withValue(script) {
         let model = build()
         precondition(script.run.withLock { $0.consumedStarts } == bindings.count, "Missing #anyOf in model initializer")
         return model
     }
+}
+
+/// The same checked initializer scope carries a holder's statically typed member arguments.
+/// A normal application initializer evaluates the original child construction.
+@_documentation(visibility: internal)
+public func _initialOwnedMembers<Owner, Members>(for owner: Owner.Type, as _: Members.Type) -> Members? {
+    guard let starts = ChoiceScript.current?.starts, starts.owner == ObjectIdentifier(owner),
+          let supplied = starts.members else { return nil }
+    guard let members = supplied as? Members else { preconditionFailure("Mismatched owned start") }
+    return members
 }
 
 @_documentation(visibility: internal)

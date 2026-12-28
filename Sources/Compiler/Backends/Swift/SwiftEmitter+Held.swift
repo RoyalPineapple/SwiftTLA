@@ -109,7 +109,7 @@ extension SwiftEmitter {
                 if stack {
                     guard case .array(let frame) = value, let record = try? swiftType(frame) else { return nil }
                     property = "_swiftTLAStack"
-                    type = "[\(model.machineName).\(record)]"
+                    type = "[\(keptOwner).\(record)]"
                     initial = "[]"
                 } else {
                     guard let slot, let native = try? swiftType(value) else { return nil }
@@ -125,6 +125,12 @@ extension SwiftEmitter {
         return fields
     }
 
+    /// The kept fields live on the authored value. Their synthetic frame type and
+    /// family initializer live alongside the operation that resumes the process.
+    private var keptOwner: String {
+        model.surface.isOwnPart && model.surface.emitsValueStep ? model.typeName : model.machineName
+    }
+
     /// The struct's stored kept values (`keptFields`).
     func keptDeclarations() -> String {
         var fields = (keptFields() ?? []).map { "var \($0.property): \($0.type) = \($0.indexed ? "[:]" : $0.start)" }
@@ -134,7 +140,7 @@ extension SwiftEmitter {
                 var _swiftTLAFamiliesStarted: SwiftTLA.TLAValue.BooleanLiteralType = false
                 @_documentation(visibility: internal)
                 public mutating func _swiftTLAStartCopy() {
-                    if !_swiftTLAFamiliesStarted { \(model.machineName)._startFamilies(&self) }
+                    if !_swiftTLAFamiliesStarted { \(keptOwner)._startFamilies(&self) }
                 }
                 @_documentation(visibility: internal)
                 public static func _swiftTLAStartCopies(_ _copies: inout [SwiftTLA.MemberID<Self>: Self]) {
@@ -335,14 +341,11 @@ extension SwiftEmitter {
         }
     }
 
-    func heldSource(fields: String, stored: String, turns: Int) -> String {
-        let flag = nativeBoolType
+    /// The scheduling site is fixed even when no family member is currently bound.
+    /// Both a held leaf and a holder dispatch the chosen binding on the authored value.
+    func heldTurnSource(turns: Int) -> String {
         let type = model.typeName
-        // The struct's configuration passed `Configuration`'s checks when the model started, so they cannot fail here.
-        // An authored configuration's initializer throws only when it has checks.
-        let checks = model.authoredHeader?.configuration == nil || !model.constrainedConfigurationFields.isEmpty
-        let configuration = program.layout.parameters.isEmpty ? "" : ", configuration: \(checks ? "try! " : "")Configuration("
-            + program.layout.parameters.map { "\($0.reference.name): _model.`\($0.reference.name)`" }.joined(separator: ", ") + ")"
+        let flag = nativeBoolType
         let numbers = turns == 0 ? "[]" : ".init(1...\(turns))"
         let dispatch = hasTurnBindings ? "_turn.action" : "_turn"
         let take = turns == 0 ? "false" : """
@@ -352,6 +355,26 @@ extension SwiftEmitter {
                 return false
             }
             """
+        return """
+            @_documentation(visibility: internal)
+            public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] { \(numbers) }
+            @_documentation(visibility: internal)
+            public static func _heldTake(_ _turn: \(hasTurnBindings ? "SwiftTLA._BoundTurn<Action>" : nativeIntType), on _model: inout \(type),
+                                   includeStutters _includeStutters: \(flag) = false)
+                throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                \(take)
+            }
+            """
+    }
+
+    func heldSource(fields: String, stored: String, turns: Int) -> String {
+        let flag = nativeBoolType
+        let type = model.typeName
+        // The struct's configuration passed `Configuration`'s checks when the model started, so they cannot fail here.
+        // An authored configuration's initializer throws only when it has checks.
+        let checks = model.authoredHeader?.configuration == nil || !model.constrainedConfigurationFields.isEmpty
+        let configuration = program.layout.parameters.isEmpty ? "" : ", configuration: \(checks ? "try! " : "")Configuration("
+            + program.layout.parameters.map { "\($0.reference.name): _model.`\($0.reference.name)`" }.joined(separator: ", ") + ")"
         let modeled = Set(model.api.actions.map(\.swiftIdentifier))
         let uninhabited = !model.surface.actionCases.values.contains { !modeled.contains($0.identifier) }
         let admitted = "guard _admitted || \(admissionOwner)._admits(_input, on: _model) else { return false }\n"
@@ -416,17 +439,10 @@ extension SwiftEmitter {
         return """
             \(running)
             \(unmovedSource)
-            @_documentation(visibility: internal)
-            public static var _heldTurns: [SwiftTLA.TLAValue.IntegerLiteralType] { \(numbers) }
+            \(heldTurnSource(turns: turns))
             @_documentation(visibility: internal)
             public static func _heldMachine(_ _model: \(type)) -> Self {
                 Self(execution: Snapshot(state: State(\(fields))\(stored))\(configuration))
-            }
-            @_documentation(visibility: internal)
-            public static func _heldTake(_ _turn: \(hasTurnBindings ? "SwiftTLA._BoundTurn<Action>" : nativeIntType), on _model: inout \(type),
-                                   includeStutters _includeStutters: \(flag) = false)
-                throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                \(take)
             }
             @_documentation(visibility: internal)
             public static func _heldApply(_ _input: Action, on _model: inout \(type), admitted _admitted: \(flag) = false) -> \(flag) {

@@ -52,6 +52,9 @@ struct AuthoredStorageTests {
         equivalentState.label = decomposed
         #expect(machine.state == equivalentState)
         #expect(Set([machine.state, equivalentState]).count == 1)
+        let raw = AuthoredStringModel.Machine._machineForRefinement(equivalentState, configuration: configuration)
+        let label = try #require(TLAStateProjection.Token(validating: "label"))
+        #expect(try raw.formalProjection(of: raw.snapshot).value(for: label) == .string(composed))
         var formal = Hasher(), equivalentFormal = Hasher()
         String._formalHash(composed, into: &formal)
         String._formalHash(decomposed, into: &equivalentFormal)
