@@ -8,6 +8,12 @@ import Testing
 @testable import SwiftTLA
 
 struct SequenceIndexConversionTests {
+    @Test("Zero-based length counts positions, including repeated elements")
+    func typedLengthInSwift() {
+        #expect(ZeroBasedSequenceOperators.length(of: ZeroBasedSequence<Int>()) == 0)
+        #expect(ZeroBasedSequenceOperators.length(of: AuthoredSequenceStorageModel.initial.zero) == 3)
+    }
+
     @Test("direct Swift rotation preserves repeated values, negative offsets and empty input")
     func typedRotationInSwift() {
         let source: ZeroBasedSequence<Int> = [0: 3, 1: 1, 2: 3]
