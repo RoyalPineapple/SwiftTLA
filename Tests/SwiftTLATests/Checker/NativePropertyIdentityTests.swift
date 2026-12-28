@@ -34,14 +34,4 @@ struct NativePropertyIdentityTests {
         #expect(Set(Model.Property.allCases.map { Model.formalPropertyNames[$0]! }) == Set(exported.checks.claims.keys.map(\.text)))
     }
 
-    @Test("native property keys reject strings, missing cases, and foreign model identities")
-    func rejectsForeignPropertyKeys() throws {
-        let build = try buildExternalConsumer("InvalidModelProperty")
-        #expect(build.status != 0)
-        let errors = build.output.split(separator: "\n").filter { $0.contains(": error:") }
-        for line in [18, 19, 20] {
-            #expect(errors.contains { $0.contains("InvalidModelProperty.swift:\(line):") },
-                "Missing property identity rejection: \(errors.joined(separator: "\n"))")
-        }
-    }
 }

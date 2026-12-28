@@ -77,7 +77,15 @@ struct SystemInvariantQueryTests {
     @Test("Linked storage, private verdicts, goals, aliases and foreign tokens stay out of public queries")
     func hiddenSelectors() throws {
         let models = try String(contentsOf: testSourceFile("../CheckFixtures/SystemInvariantQueryFixtures.swift"), encoding: .utf8)
-        let client = """
+        let invalid = [
+            ("_ = state.device.received", "has no member 'device'"),
+            ("_ = try linked.satisfies(.recordedSend)", "has no member 'recordedSend'"),
+            ("_ = try linked.satisfiesAll", "property 'satisfiesAll' requires"),
+            ("_ = try owner.satisfies(.reviewing)", "has no member 'reviewing'"),
+            ("_ = try owner.satisfies(.ConsistentReview)", "has no member 'ConsistentReview'"),
+            ("_ = try owner.satisfies(ReviewOwner.Inspection.Invariant.probeWasRequested)", "cannot convert value of type 'ReviewOwner.Inspection.Invariant'")
+        ]
+        let setup = """
             import SwiftTLA
 
             @main struct Client {
@@ -85,19 +93,15 @@ struct SystemInvariantQueryTests {
                     let owner = try ReviewOwner.Machine.makeMachine()
                     let linked = try ReplyOwner.Machine.makeMachine()
                     let state = try linked.ownedState
-                    _ = state.device.received
-                    _ = try linked.satisfies(.recordedSend)
-                    _ = try linked.satisfiesAll
-                    _ = try owner.satisfies(.reviewing)
-                    _ = try owner.satisfies(.ConsistentReview)
-                    _ = try owner.satisfies(ReviewOwner.Inspection.Invariant.probeWasRequested)
-                }
-            }
             """
+        let lines = setup.components(separatedBy: "\n")
+        let client = (lines + invalid.map { $0.0 } + ["}", "}"]).joined(separator: "\n")
         let build = try runExternalGeneratedConsumer(files: [("Models.swift", models), ("InvalidOwners.swift", client)], run: false)
         try #require(build.status != 0)
-        for (index, line) in client.components(separatedBy: "\n").enumerated() where line.contains("_ = ") {
-            #expect(build.output.contains("InvalidOwners.swift:\(index + 1):"), "\(line)\n\(build.output)")
+        let errors = build.output.split(separator: "\n").filter { $0.contains(": error:") }
+        for (index, item) in invalid.enumerated() {
+            let atSite = errors.filter { $0.contains("InvalidOwners.swift:\(lines.count + index + 1):") }
+            #expect(atSite.contains { $0.contains(item.1) }, "\(item.0) expected \(item.1), got \(atSite)")
         }
     }
 

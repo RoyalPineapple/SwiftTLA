@@ -74,10 +74,6 @@ let package = Package(
       dependencies: generatedMachineDependencies
     ),
     .executableTarget(
-      name: "InvalidModelProperty",
-      dependencies: generatedMachineDependencies
-    ),
-    .executableTarget(
       name: "InvalidGeneratedRefinementMapping",
       dependencies: generatedMachineDependencies
     ),

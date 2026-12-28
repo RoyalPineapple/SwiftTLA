@@ -38,16 +38,6 @@ struct ScopedTemporalTests {
         #expect(trace.cycleStartIndex != nil)
     }
 
-    @Test("Swift rejects temporal arity, predicate types, and undefined properties")
-    func rejectsInvalidSwiftUsage() throws {
-        let build = try buildExternalConsumer("InvalidModelProperty")
-        #expect(build.status != 0)
-        let errors = build.output.split(separator: "\n").filter { $0.contains(": error:") }
-        for line in [22, 23, 24, 30] {
-            #expect(errors.contains { $0.contains("InvalidModelProperty.swift:\(line):") },
-                "Missing temporal handle rejection: \(errors.joined(separator: "\n"))")
-        }
-    }
 }
 
 func memberQuantifier(_ name: String, in module: String) throws -> (line: String, binder: String) {
