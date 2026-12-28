@@ -747,6 +747,7 @@ extension SwiftBackend {
         }
         var assumptions: [String] = []
         var constraints: [String] = []
+        var temporalSelections: [String] = []
         let claims = system.claims.enumerated().compactMap { index, claim -> String? in
             let temporal = ".temporal(.\(name(claim.name)), name: \(String(reflecting: claim.name)), "
                 + "observesSystem: \(claim.observesSystem)"
@@ -771,12 +772,27 @@ extension SwiftBackend {
             case .reachable:
                 return ".reachable(.\(name(claim.name)), name: \(String(reflecting: claim.name)), "
                     + "observesSystem: \(claim.observesSystem)) { $0.\(name(claim.name)) }"
-            case .temporal: return "\(temporal)) { $0.\(name(claim.name)) }"
+            case .temporal:
+                guard let observation = claim.observation else { return nil }
+                let selection: String
+                if observation.selections.isEmpty {
+                    selection = ""
+                } else {
+                    let method = "_swiftTLASelection\(index)"
+                    temporalSelections.append("""
+                        fileprivate func \(method)() -> [any Sendable] {
+                            [\(observation.selections.joined(separator: ", "))]
+                        }
+                        """)
+                    selection = ", selections: { $0.\(method)() }"
+                }
+                return "\(temporal), shape: \(observation.shape)\(selection)) { $0.\(name(claim.name)) }"
             case .marked(let word, _, perId: true):
                 return "\(temporal), eachId: { .\(word)($0) }) { $0.\(name(claim.name)) }"
             case .marked(let word, let source, perId: false):
                 let start = source.map { "$0.\(name($0)), " } ?? ""
-                return "\(temporal)) { .\(word)(\(start)$0.\(name(claim.name))) }"
+                let scopes = source == nil ? ".state" : ".state, .state"
+                return "\(temporal), shape: .\(word)(\(scopes))) { .\(word)(\(start)$0.\(name(claim.name))) }"
             case .refinement(let target, let behavior, let roles, let formalName):
                 let fields = roles.keys.sorted().map { "\(String(reflecting: $0)): \(String(reflecting: roles[$0]!))" }
                 let dictionary = fields.isEmpty ? "[:]" : "[" + fields.joined(separator: ", ") + "]"
@@ -980,6 +996,7 @@ extension SwiftBackend {
 
         \(queries.owner)
         \(system.own != nil ? "" : try initialValuesSource(system))
+        \(temporalSelections.joined(separator: "\n"))
 
         public enum \(specification): SwiftTLA.SystemSpecification, \(queries.conformances) {
             \(queries.specification)

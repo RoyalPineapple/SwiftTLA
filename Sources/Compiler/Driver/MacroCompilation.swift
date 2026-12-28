@@ -150,6 +150,9 @@ package struct GeneratedSurface: Sendable {
         package var claimSwiftNames: [String: String] = [:]
         /// The argument label of each parameter of each `@Temporal` method, `nil` for `_`, by formal name. A `@Temporal`
         /// property has no entry.
+        /// Typed successor selections for an authored step. The condition
+        /// itself always comes from the original Swift declaration.
+        package var temporalSelections: [String: String] = [:]
         package var temporalLabels: [String: [String?]] = [:]
         /// The claims marked with a temporal word, by formal name. The property is the formula's Bool leaf: the machine
         /// reads it as `.eventually(p)`, `.alwaysEventually(p)`, `.eventuallyAlways(p)` or `.leadsTo(source, p)`.

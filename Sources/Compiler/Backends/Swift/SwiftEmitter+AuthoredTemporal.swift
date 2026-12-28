@@ -1,11 +1,8 @@
 import SwiftTLA
 
 extension SwiftEmitter {
-    /// A `@Temporal` claim of a machine that loads the author's struct. The shape of the formula is the one the reader
-    /// took from the source, written once into the machine with every leaf `false`. Each leaf reads the author's own
-    /// property in the state the checker asks about and takes its own truth value; a step leaf also reads the state
-    /// after the step. Returns the declaration of the function that reads the property and the statement that adds the
-    /// claim to `result` in `temporalProperties(checking:)`.
+    /// The compiler supplies the checked nesting and scope of each predicate.
+    /// The author supplies the values in one Swift getter, including its enabledness context.
     mutating func authoredTemporalProperty(
         _ property: CompiledTemporal<CompiledStateQuery>, configurationParameters: String, arguments: String
     ) throws -> (declaration: String, check: String, ids: String?) {
@@ -34,7 +31,7 @@ extension SwiftEmitter {
             if mark.perId, let id = bound.first {
                 if case .eventuallyIfEver = property.expression {
                     // An id that ever shows up as a key is later a key whose Bool is true.
-                    read = "SwiftTLA.TemporalCondition.eventuallyIfEver(\(read)[\(id)] != nil, \(read)[\(id)] ?? false)"
+                    read = "(\(read)[\(id)]).map { SwiftTLA.TemporalCondition.eventuallyIfEver(true, $0) } ?? .eventuallyIfEver(false, false)"
                 } else {
                     read = "SwiftTLA.TemporalCondition.\(mark.word)(\(source)\(read)[\(id)])"
                 }
@@ -46,25 +43,43 @@ extension SwiftEmitter {
         // An `@Invariant` that reads `previous` is asked on each move, in the state after it, with the state before it
         // lent as `previous`.
         let moves = [declared, property.name].contains { $0.map(authored.moveClaims.contains) == true }
-        let declaration = moves ? """
-        private static func \(function)(in state: Snapshot, nextState: Snapshot\(configurationParameters)) \
-        throws -> TemporalCondition<\(nativeBoolType)> {
+        let body = authoredModelRead(read, needsEnabledness: !enabled.isEmpty, configurationArguments: arguments)
+        let observation: String
+        let select = declared.flatMap({ authored.temporalSelections[$0] }) ?? authored.temporalSelections[property.name]
+        if moves {
+            observation = """
             .always(try SwiftTLA._authoredMove(from: state, to: nextState, load: { try Self._authoredModel($0\(arguments)) }) {
                 $0.`\(name)`
             })
+            """
+        } else if let select {
+            let values = "_next.\(select)(\(bound.joined(separator: ", ")))"
+            observation = """
+            if state == nextState {
+                \(body)
+            }
+            let _next = try Self._authoredModel(nextState\(arguments))
+            return \(enabled.isEmpty ? "" : "try ")SwiftTLA._withTemporalSelections(\(values)) {
+                \(body)
+            }
+            """
+        } else {
+            observation = body
         }
-        """ : """
+        let declaration = """
         private static func \(function)(in state: Snapshot, nextState: Snapshot\(configurationParameters)\(boundParameters)) \
         throws -> TemporalCondition<\(nativeBoolType)> {
-            try SwiftTLA._authoredTemporal(in: state, nextState: nextState) { state in
-                \(authoredModelRead(read, needsEnabledness: !enabled.isEmpty, configurationArguments: arguments))
-            }
+            \(observation)
         }
         """
         let captures = machineCaptures + bound
         let captureList = captures.isEmpty ? "" : "[\(captures.joined(separator: ", "))] "
-        let shape = Self.temporalSource(property.expression.map { _ in "false" })
-        let condition = "SwiftTLA._authoredTemporalCondition(\(shape)) { \(captureList)state, nextState in "
+        let shape = Self.temporalSource(property.expression.map { leaf in
+            if moves { return ".move" }
+            if case .stutteringStep = leaf.expression.computation.operation { return ".move" }
+            return ".state"
+        })
+        let condition = "SwiftTLA._TemporalPredicate<Snapshot>.bind(\(shape)) { \(captureList)state, nextState in "
             + "try Self.\(function)(in: state, nextState: nextState\(arguments)\(boundArguments)) }"
         let propertyCase = propertyCases[property.id]!
         guard !property.bindings.isEmpty else {
@@ -76,7 +91,7 @@ extension SwiftEmitter {
         }.joined(separator: "\n")
         let check = """
         if SwiftTLA._nativeSetContains(checking, .\(propertyCase)) {
-        var \(members): [TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> \(nativeBoolType)>] = []
+        var \(members): [TemporalCondition<SwiftTLA._TemporalPredicate<Snapshot>>] = []
         \(loops)
         \(members).append(\(condition))
         \(String(repeating: "}\n", count: property.bindings.count))

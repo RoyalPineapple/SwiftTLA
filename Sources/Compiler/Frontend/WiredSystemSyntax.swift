@@ -85,6 +85,7 @@ package enum WiredSystemSyntax {
             package let kind: ClaimKind
             package let name: String
             package let formalName: String
+            package var observation: TemporalSyntax?
             package let declaration: VariableDeclSyntax
             package var observesSystem = false
             /// Nil when the attached expansion has no checked dependency row for this getter.
@@ -389,8 +390,12 @@ package enum WiredSystemSyntax {
         guard let body = variable.bindings.first?.accessorBlock?.getterBody, !body.isEmpty else {
             throw SourceParseDiagnostic(message: check.role.propertyForm, source: variable)
         }
-        if case .temporal = kind, ParserSession.singleExpression(in: body) == nil {
-            throw SourceParseDiagnostic(message: "Write the claim as one expression over the model's state.", source: variable)
+        var observation: TemporalSyntax?
+        if case .temporal = kind {
+            guard let expression = ParserSession.singleExpression(in: body), let checked = TemporalSyntax(expression) else {
+                throw SourceParseDiagnostic(message: "Write the claim as one temporal expression over the model's state.", source: variable)
+            }
+            observation = checked
         }
         if case .marked(_, _, perId: true) = kind {
             guard let map = ParserSession.singleExpression(in: body), Gate.PerIdClaim(totalMap: map) != nil else {
@@ -401,7 +406,7 @@ package enum WiredSystemSyntax {
             throw SourceParseDiagnostic(message: Gate.previousOnlyInChecks, source: variable)
         }
         let name = check.name.unescapedSwift
-        return .init(kind: kind, name: name, formalName: check.name.tla ?? name, declaration: variable)
+        return .init(kind: kind, name: name, formalName: check.name.tla ?? name, observation: observation, declaration: variable)
     }
 
     /// The names `@TLAModel` declares in a system. A member's type with one of them would be hidden by it.

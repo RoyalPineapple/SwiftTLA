@@ -71,6 +71,8 @@ public protocol StateMachine: Sendable {
     @_documentation(visibility: internal)
     static func _moves(from before: Snapshot, to after: Snapshot) -> Bool
     func temporalProperties(checking: Set<Property>) throws -> [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> Bool>]
+    @_documentation(visibility: internal)
+    func _temporalBindings(checking: Set<Property>) throws -> [Property: TemporalCondition<_TemporalPredicate<Snapshot>>]
     /// For a claim made once for each id, each id as a report shows it, in the order of the claim's conjunction.
     func temporalPropertyIds(checking: Set<Property>) throws -> [Property: [String]]
     /// `level` is the behavior length: 1 for an initial state, then one per transition.
@@ -160,6 +162,13 @@ extension StateMachine {
     /// A machine the compiler wrote no facts for swaps nothing.
     @_documentation(visibility: internal)
     public func _valueSymmetryFacts() throws -> ValueSymmetryModelFacts<Property> { .unknown }
+
+    /// Hand-written machines already supply independent closures. Macro-generated
+    /// machines preserve the common getter and give the judge its checked selectors.
+    @_documentation(visibility: internal)
+    public func _temporalBindings(checking: Set<Property>) throws -> [Property: TemporalCondition<_TemporalPredicate<Snapshot>>] {
+        try temporalProperties(checking: checking).mapValues { $0.bound() }
+    }
 
     /// A machine whose claims are each made once.
     public func temporalPropertyIds(checking: Set<Property>) throws -> [Property: [String]] { [:] }
@@ -624,11 +633,20 @@ struct CheckedEvidence<Machine: StateMachine>: ~Copyable {
     fileprivate var finiteReceipts: [Machine.Property: FiniteSafetyReceipt] = [:]
     private var rejected: [(property: Machine.Property, leaf: Int, move: Bool)] = []
 
+    private var siblings: [(Machine.Property, TemporalReadings)] = []
+
+    mutating func retainSiblings(_ readings: TemporalReadings, of property: Machine.Property) {
+        siblings.append((property, readings))
+    }
+
     mutating func reject(_ property: Machine.Property, leaf: Int, move: Bool) {
         rejected.append((property, leaf, move))
     }
 
     private mutating func bindFinite(state: Int, slot: Int?) {
+        for (claim, readings) in siblings {
+            finiteReceipts[claim, default: .init()].readings.admit(readings, state: state, move: slot)
+        }
         for failure in rejected {
             finiteReceipts[failure.property, default: .init()].record(
                 leaf: failure.leaf, state: state, move: failure.move ? slot : nil)
@@ -640,7 +658,7 @@ struct CheckedEvidence<Machine: StateMachine>: ~Copyable {
     private var firstBoundary: [Machine.Property: Int] = [:]
     func boundaryVisit(for property: Machine.Property) -> Int? { firstBoundary[property] }
     var claims: [Machine.Property] = []
-    var conditions: [Machine.Property: TemporalCondition<@Sendable (Machine.Snapshot, Machine.Snapshot) throws -> Bool>] = [:]
+    var conditions: [Machine.Property: TemporalCondition<_TemporalPredicate<Machine.Snapshot>>] = [:]
     private(set) var confirmedStarts: Set<Machine.Property> = []
 
     func excludedStart(for property: Machine.Property) -> Machine.Snapshot? {
@@ -669,6 +687,7 @@ struct CheckedEvidence<Machine: StateMachine>: ~Copyable {
     mutating func beginArrival(_ ordinal: Int, host: Int, receipt: TurnReceipt? = nil) {
         incomingReceipt = receipt
         rejected.removeAll(keepingCapacity: true)
+        siblings.removeAll(keepingCapacity: true)
         currentVisit = host
         pendingMove = ordinal
         currentArrival = nil
@@ -1529,7 +1548,7 @@ struct ClaimRows<Machine: StateMachine>: Sendable {
     var checker: TemporalGraphAdapter<Int, Machine.Action, Int>?
 
     typealias Report = TemporalAnalysis<Machine.Snapshot, Machine.Action?>
-    typealias Condition = TemporalCondition<@Sendable (Machine.Snapshot, Machine.Snapshot) throws -> Bool>
+    typealias Condition = TemporalCondition<_TemporalPredicate<Machine.Snapshot>>
 
     mutating func evaluateClaim(
         _ condition: Condition, prior: Report? = nil, safety: FiniteSafety<Machine.Snapshot>? = nil,
@@ -1539,7 +1558,7 @@ struct ClaimRows<Machine: StateMachine>: Sendable {
         let boundary = prior?.safetyPrefix
         let empty = Trace(path: [], loop: [], edges: [])
         let requested = TemporalObservations.request(traversal: traversalDependent, hasBoundary: boundary != nil)
-        let selected: TemporalCondition<@Sendable (Machine.Snapshot, Machine.Snapshot) throws -> Bool>
+        let selected: TemporalCondition<_TemporalPredicate<Machine.Snapshot>>
         switch requested {
         case .preserveBoundary: return (prior, empty)
         case .unavailable:
@@ -1553,13 +1572,13 @@ struct ClaimRows<Machine: StateMachine>: Sendable {
         guard let checker else { throw ExplorationError.configurationMismatch }
         let snapshots = self.snapshots
         let breadcrumbs = CheckBreadcrumbs.current
-        let indexed = selected.map { predicate -> @Sendable (Int, Int) throws -> Bool in
-            { source, target in
+        let indexed = selected.map { predicate -> _TemporalPredicate<Int> in
+            predicate.project { source, target in
                 breadcrumbs?.source(source)
-                return try predicate(snapshots[source], snapshots[target])
+                return (snapshots[source], snapshots[target])
             }
         }
-        let answer = try checker.evaluate(indexed, initialStates: topology.initial.map { $0 - 1 },
+        let answer = try checker.evaluate(bound: indexed, initialStates: topology.initial.map { $0 - 1 },
                                           checkSafetyPrefixes: true, finiteSafety: receipt,
             fairnessAvailable: fairnessAvailable, renderScope: { fairness[$0].name })
         let trace = answer.trace

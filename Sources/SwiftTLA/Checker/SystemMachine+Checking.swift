@@ -387,19 +387,28 @@ extension SystemMachine {
         return matched
     }
 
-    /// A temporal claim of the system is read from the author's struct: its shape at this state, and the truth value of
-    /// each of its leaves at each state the checker asks about, as a single model's machine reads one.
     public func temporalProperties(checking: Set<Property>)
         throws -> [Property: TemporalCondition<@Sendable (SystemSnapshot, SystemSnapshot) throws -> Bool>] {
-        var result: [Property: TemporalCondition<@Sendable (SystemSnapshot, SystemSnapshot) throws -> Bool>] = [:]
+        try _temporalBindings(checking: checking).mapValues { $0._predicates() }
+    }
+
+    @_documentation(visibility: internal)
+    public func _temporalBindings(checking: Set<Property>)
+        throws -> [Property: TemporalCondition<_TemporalPredicate<SystemSnapshot>>] {
+        var result: [Property: TemporalCondition<_TemporalPredicate<SystemSnapshot>>] = [:]
         for claim in Spec.claims where checking.contains(claim.property) {
             switch claim.kind {
-            case .move(_, let holds): result[claim.property] = .always(holds)
-            case .temporal(let formula):
-                result[claim.property] = try condition(formula, observing: claim.observesSystem)
-            case .temporalPerId(let ids):
+            case .move(_, let holds):
+                result[claim.property] = _TemporalPredicate.bind(.always(.move)) { .always(try holds($0, $1)) }
+            case .temporal(let shape, let selected, let formula):
+                // BOOTSTRAP: remove the nil case with the old generated declarations.
+                let checked = try shape ?? formula(Self.model(at: snapshot, observing: claim.observesSystem)).map { _ in .state }
+                result[claim.property] = Self.condition(checked, formula, selections: selected, observing: claim.observesSystem)
+            case .temporalPerId(let shape, let ids):
                 let model = try Self.model(at: snapshot, observing: claim.observesSystem)
-                result[claim.property] = .all(try ids(model).map { try condition($0.formula, observing: claim.observesSystem) })
+                result[claim.property] = .all(try ids(model).map {
+                    Self.condition(shape, $0.formula, observing: claim.observesSystem)
+                })
             case .invariant, .reachable, .refinement: continue
             }
         }
@@ -409,18 +418,22 @@ extension SystemMachine {
         return result
     }
 
-    private func condition(_ formula: @escaping @Sendable (Spec.Model) throws -> TemporalProperty, observing: Bool)
-        throws -> TemporalCondition<@Sendable (SystemSnapshot, SystemSnapshot) throws -> Bool> {
-        let read: @Sendable (SystemSnapshot, SystemSnapshot) throws -> TemporalCondition<Bool> = { state, nextState in
-            try _authoredTemporal(in: state, nextState: nextState) { try formula(Self.model(at: $0, observing: observing)) }
+    private static func condition(
+        _ shape: TemporalCondition<_TemporalScope>, _ formula: @escaping @Sendable (Spec.Model) throws -> TemporalProperty,
+        selections: (@Sendable (Spec.Model) -> [any Sendable])? = nil, observing: Bool
+    ) -> TemporalCondition<_TemporalPredicate<SystemSnapshot>> {
+        _TemporalPredicate.bind(shape) { state, nextState in
+            let model = try Self.model(at: state, observing: observing)
+            guard let selections, nextState != state else { return try formula(model) }
+            let next = try Self.model(at: nextState, observing: observing)
+            return try _withTemporalSelections(selections(next)) { try formula(model) }
         }
-        return _authoredTemporalCondition(try read(snapshot, snapshot), read)
     }
 
     public func temporalPropertyIds(checking: Set<Property>) throws -> [Property: [String]] {
         var result: [Property: [String]] = [:]
         for claim in Spec.claims where checking.contains(claim.property) {
-            guard case .temporalPerId(let ids) = claim.kind else { continue }
+            guard case .temporalPerId(_, let ids) = claim.kind else { continue }
             result[claim.property] = try ids(Self.model(at: snapshot, observing: claim.observesSystem)).map(\.id)
         }
         for (index, member) in Spec.members.enumerated() {
