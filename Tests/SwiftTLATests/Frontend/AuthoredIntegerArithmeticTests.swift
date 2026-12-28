@@ -109,10 +109,18 @@ import Testing
 
         let starts = try scenario.initialMachines()
         try #require(starts.count == 6)
+        try #require(starts.contains { $0.state.dividend == -7 && $0.state.divisor == 3 })
         for var start in starts {
             let lhs = start.state.dividend
             let rhs = start.state.divisor
             try start.send(.compute)
+            if lhs == -7 && rhs == 3 {
+                // Formal division rounds down. The authored action uses Swift's truncation toward zero.
+                #expect(try _NativeMachineOperations.divide(lhs, rhs) == -3)
+                #expect(try _NativeMachineOperations.modulo(lhs, rhs) == 2)
+                #expect(start.state.quotient == -2)
+                #expect(start.state.remainder == -1)
+            }
             try #require(start.state.quotient == lhs / rhs)
             try #require(start.state.remainder == lhs % rhs)
         }
