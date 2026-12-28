@@ -1490,35 +1490,36 @@ extension CheckerRun {
             }
         }
         func drive() throws -> Validation<Machine> {
-            next = try engine.ask(.start)
             do {
+                let question = try Self.collect(initialMachines, ask: { try engine.ask($0) }, initial: { machine in
+                    visit += 1
+                    breadcrumbs?.site("checking the initial states")
+                    guard sameConfiguration(machine) else { throw ExplorationError.configurationMismatch }
+                    guard try machine.assumptionsHold() else { throw ExplorationError.assumptionViolated }
+                    _ = try review(machine, level: 1)
+                    defer { next = nil }
+                    return next
+                }, expand: { id, probe in
+                    guard engine.level < Int.max else { throw ExplorationError.levelOverflow }
+                    let index = id - released
+                    guard waiting.indices.contains(index), let machine = waiting[index] else {
+                        throw ComposedRefusal(action: "unknown source")
+                    }
+                    waiting[index] = nil
+                    if index >= 65_536 && index * 2 >= waiting.count {
+                        waiting.removeFirst(index + 1)
+                        released += index + 1
+                    }
+                    breadcrumbs?.action(nil, at: id)
+                    try expand(id, machine, probe: probe)
+                    guard let reply = next else { throw ComposedRefusal(action: "missing expansion answer") }
+                    next = nil
+                    return reply
+                })
+                next = question
                 while let request = next {
                     next = nil
                     switch request {
-                    case .initialStates:
-                        for machine in initialMachines {
-                            visit += 1
-                            breadcrumbs?.site("checking the initial states")
-                            guard sameConfiguration(machine) else { throw ExplorationError.configurationMismatch }
-                            guard try machine.assumptionsHold() else { throw ExplorationError.assumptionViolated }
-                            if try !review(machine, level: 1) { break }
-                        }
-                        if next == nil { next = try engine.ask(.initialsDone) }
-                    case .expand(let state), .probeStop(let state):
-                        try Task.checkCancellation()
-                        guard engine.level < Int.max else { throw ExplorationError.levelOverflow }
-                        let id = state.number - 1
-                        let index = id - released
-                        guard waiting.indices.contains(index), let machine = waiting[index] else {
-                            throw ComposedRefusal(action: "unknown source")
-                        }
-                        waiting[index] = nil
-                        if index >= 65_536 && index * 2 >= waiting.count {
-                            waiting.removeFirst(index + 1)
-                            released += index + 1
-                        }
-                        breadcrumbs?.action(nil, at: id)
-                        if case .probeStop = request { try expand(id, machine, probe: true) } else { try expand(id, machine, probe: false) }
                     case .topology:
                         guard evidence != nil else { throw ExplorationError.configurationMismatch }
                         next = try evidence!.publish(to: &engine, starts: initialMachines)
