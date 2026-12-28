@@ -102,7 +102,7 @@ package struct ExplorationPrefix<Machine: StateMachine> {
     private var engine: CheckerRun
     private var source: Checker.Output
     private var seen: SeenIdentities<Machine.Snapshot>
-    private var waiting: [Machine?] = []
+    private var waiting: [PendingSource<Machine>?] = []
     private var expanded: [Machine.Snapshot: Bool] = [:]
     private var freeze: FreezeTraversal?
 
@@ -129,6 +129,12 @@ package struct ExplorationPrefix<Machine: StateMachine> {
     /// The replay consumes raw moves before admitting them, with no selected claims.
     private mutating func discover(_ machine: Machine, permitted: Bool = true) throws {
         guard machine.hasSameConfiguration(as: initial) else { throw ExplorationError.configurationMismatch }
+        let pending = PendingSource(machine)
+        try pending.collect { try discover(pending, permitted: permitted) }
+    }
+
+    private mutating func discover(_ pending: PendingSource<Machine>, permitted: Bool) throws {
+        let machine = pending.machine
         var lookup: SeenIdentities<Machine.Snapshot>.Lookup?
         let outcome = try engine.review(permitted: permitted, constraint: { try machine.satisfiesStateConstraint() },
             identity: {
@@ -142,7 +148,7 @@ package struct ExplorationPrefix<Machine: StateMachine> {
         case .admitted(let assigned):
             guard let lookup, assigned.number == seen.count + 1 else { throw ExplorationError.configurationMismatch }
             _ = seen.insert(machine.snapshot, at: lookup)
-            waiting.append(machine)
+            waiting.append(pending)
         case .finished(.stateLimit): throw ExplorationError.stateLimitExceeded(maximumStates)
         default: throw ComposedRefusal(action: "replay arrival")
         }
@@ -159,17 +165,18 @@ package struct ExplorationPrefix<Machine: StateMachine> {
         if let result = expanded[snapshot] { return result }
         while true {
             try Task.checkCancellation()
-            guard case .expand(let state) = source, let machine = waiting[state.number - 1] else {
+            guard case .expand(let state) = source, let pending = waiting[state.number - 1] else {
                 throw ExplorationError.traceTargetNotReachable
             }
             waiting[state.number - 1] = nil
+            let machine = pending.machine
             let key = machine.snapshot
             let requested = key == snapshot
             let level = engine.level
             guard level < Int.max else { throw ExplorationError.levelOverflow }
             var moved = false
             try begin(machine)
-            try machine.visitOutcomes(for: nil) { event in
+            try pending.visit { event in
                 guard case .step(let step) = event else { return true }
                 let action = step.action
                 let next = step.successor
@@ -905,7 +912,7 @@ extension CheckerRun {
                                                               requested: checking.stateComparison)
         let searchIdentity: NativeSearchIdentity = identityKind ?? (usesView ? .view : .fullSnapshot)
         var seen = SeenIdentities<Identity>(compareValues: stateComparison == .exact)
-        var waiting: [Machine?] = []
+        var waiting: [PendingSource<Machine>?] = []
         var released = 0
         var initialCount = 0
         var edgeCount = 0
@@ -1210,6 +1217,15 @@ extension CheckerRun {
         // than admit, retain or skip hands control back to the source loop immediately.
         func review(_ candidate: Machine, from parent: Machine? = nil, predecessor: Int? = nil,
                     action: Machine.Action? = nil, level: Int, permitted: Bool = true) throws -> Bool {
+            let pending = PendingSource(candidate)
+            return try pending.collect {
+                try reviewPending(pending, from: parent, predecessor: predecessor, action: action, level: level, permitted: permitted)
+            }
+        }
+
+        func reviewPending(_ pending: PendingSource<Machine>, from parent: Machine?, predecessor: Int?,
+                           action: Machine.Action?, level: Int, permitted: Bool) throws -> Bool {
+            let candidate = pending.machine
             let initial = predecessor == nil
             evidence?.beginArrival(visit, host: engine.checkedVisit + 1)
             var observedSafety = false
@@ -1328,7 +1344,7 @@ extension CheckerRun {
                 let id = seen.insert(value, at: lookup)
                 seenInsertTime.finish(started)
                 try evidence?.admit(snapshot, id: id, predecessor: predecessor)
-                waiting.append(candidate)
+                waiting.append(pending)
                 identityRepresentatives?.append(snapshot)
                 representativeIdentities?.append(value)
                 for scope in fairness.indices { fairnessEnabledness[scope].append(false) }
@@ -1352,7 +1368,7 @@ extension CheckerRun {
             }
         }
 
-        func candidates(at source: Int, of machine: Machine,
+        func candidates(at source: Int, of pending: PendingSource<Machine>,
                         _ accept: (MachineStep<Machine>) throws -> (Bool, Bool?)) throws -> Bool {
             var found = false
             var consumerFailed = false
@@ -1373,9 +1389,9 @@ extension CheckerRun {
             }
             func produce() throws {
                 if let replies = checking.serviceReplies, rows != nil || !replies.stutters {
-                    try replies.visit(machine, observe: deliver)
+                    try pending.collect { try replies.visit(pending.machine, observe: deliver) }
                 } else {
-                    try machine.visitOutcomes(for: nil) { try deliver($0).0 }
+                    try pending.visit { try deliver($0).0 }
                 }
             }
             do {
@@ -1397,7 +1413,8 @@ extension CheckerRun {
             guard next != nil else { throw ExplorationError.configurationMismatch }
         }
 
-        func expand(_ source: Int, _ machine: Machine, probe: Bool) throws {
+        func expand(_ source: Int, _ pending: PendingSource<Machine>, probe: Bool) throws {
+            let machine = pending.machine
             let successorStartedAt = DispatchTime.now().uptimeNanoseconds
             defer {
                 expansionNanoseconds += DispatchTime.now().uptimeNanoseconds - successorStartedAt
@@ -1405,7 +1422,7 @@ extension CheckerRun {
             }
 
             if probe {
-                let found = try candidates(at: source, of: machine) { _ in (false, nil) }
+                let found = try candidates(at: source, of: pending) { _ in (false, nil) }
                 guard next == nil else { return }
                 let stopped = try !found && machine._isStopped(hasSuccessor: false)
                 if stopped {
@@ -1428,7 +1445,7 @@ extension CheckerRun {
             retainedInRow = 0
             capture?.begin(machine)
             if shorterStops { heldFailures = [] }
-            let hasSuccessor = try candidates(at: source, of: machine) { step in
+            let hasSuccessor = try candidates(at: source, of: pending) { step in
                 let action = step.action
                 let successor = step.successor
                 visit += 1
@@ -1503,7 +1520,7 @@ extension CheckerRun {
                 }, expand: { id, probe in
                     guard engine.level < Int.max else { throw ExplorationError.levelOverflow }
                     let index = id - released
-                    guard waiting.indices.contains(index), let machine = waiting[index] else {
+                    guard waiting.indices.contains(index), let pending = waiting[index] else {
                         throw ComposedRefusal(action: "unknown source")
                     }
                     waiting[index] = nil
@@ -1512,7 +1529,7 @@ extension CheckerRun {
                         released += index + 1
                     }
                     breadcrumbs?.action(nil, at: id)
-                    try expand(id, machine, probe: probe)
+                    try expand(id, pending, probe: probe)
                     guard let reply = next else { throw ComposedRefusal(action: "missing expansion answer") }
                     next = nil
                     return reply

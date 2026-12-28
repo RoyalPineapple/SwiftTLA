@@ -111,6 +111,10 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         return (wires, Self.layout(members, wires))
     }
 
+    init(snapshot: SystemSnapshot) {
+        self.snapshot = snapshot
+    }
+
     init(members: [SystemMemberState], queues: [[TransitionEffectObservation]], configuration: SystemConfiguration) {
         snapshot = SystemSnapshot(members: members, queues: queues, configuration: configuration)
     }
@@ -433,7 +437,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
     public var isIdle: Bool {
         get throws {
             if let root = snapshot.owned {
-                return try Self.ownedReadiness(root.value, exhaustive: true).isIdle
+                return try observeOwned(root.value, exhaustive: true, reuse: collectedTurns).isIdle
             }
             var enabled: [Int] = []
             for number in 1..<(layout.count + 1) {

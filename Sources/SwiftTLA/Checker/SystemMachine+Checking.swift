@@ -135,7 +135,8 @@ extension SystemMachine {
 
     public func visitOutcomes(for selected: Action?, _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
         if let root = snapshot.owned {
-            try visitOwned(root.value, selected: selected, visit)
+            try visitOwned(root.value, selected: selected, reuse: selected == nil ? collectedTurns : nil,
+                           consuming: selected == nil, visit)
         } else {
             try visitNetwork(for: selected, visit)
         }
@@ -276,7 +277,9 @@ extension SystemMachine {
     static func model(at snapshot: SystemSnapshot, exhaustive: Bool = true) throws -> Spec.Model {
         if let root = snapshot.owned {
             var value = root.value
-            let readiness = try ownedReadiness(value, exhaustive: exhaustive)
+            let machine = Self(snapshot: snapshot)
+            let readiness = try machine.observeOwned(value, exhaustive: exhaustive,
+                                                     reuse: exhaustive ? machine.collectedTurns : nil)
             value._observeOwned(readiness)
             guard let model = value as? Spec.Model else { throw SystemMachineError.memberMismatch }
             return model
@@ -290,6 +293,10 @@ extension SystemMachine {
     }
 
     public func violatedInvariants(checking: Set<Property>, atLevel level: Int) throws -> [Property] {
+        try withClaimSource { try evaluateInvariants(checking: checking, atLevel: level) }
+    }
+
+    private func evaluateInvariants(checking: Set<Property>, atLevel level: Int) throws -> [Property] {
         var violated: [Property] = []
         var loaded: Spec.Model?
         func model(for claim: SystemClaim<Spec>) throws -> Spec.Model {
@@ -316,6 +323,10 @@ extension SystemMachine {
     }
 
     public func matchedReachabilityProperties(checking: Set<Property>) throws -> [Property] {
+        try withClaimSource { try evaluateReachability(checking: checking) }
+    }
+
+    private func evaluateReachability(checking: Set<Property>) throws -> [Property] {
         var matched: [Property] = []
         var loaded: Spec.Model?
         func model(for claim: SystemClaim<Spec>) throws -> Spec.Model {
