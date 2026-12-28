@@ -52,7 +52,7 @@ struct DiscoveryLevelProbe: GeneratedModelMachine {
             case .step(let move):
                 return try visit(.step(.init(action: move.action, successor: .init(machine: move.successor),
                     inside: move.inside, outputs: move.outputs, reply: move.reply,
-                    branch: move.branch, answered: move.answered)))
+                    branch: move.branch)))
             }
         }
     }
