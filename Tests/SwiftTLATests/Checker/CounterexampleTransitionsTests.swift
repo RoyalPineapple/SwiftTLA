@@ -65,7 +65,7 @@ struct CounterexampleTransitionsTests {
         #expect(choose.after == witness.trace[2].state)
     }
 
-    @Test("The view retains the recorded arm and coalesced checking yields")
+    @Test("The witness records only the decisive occurrence when two arms reach the same state")
     func recordedSourceAndYields() throws {
         let start = try ConstrainedReplayCounter.Machine.makeMachine()
         let report = try start.checkReport(properties: [.Safe], checkDeadlock: false, maximumStates: 4)
@@ -76,7 +76,8 @@ struct CounterexampleTransitionsTests {
         let step = try #require(witness.transitions.last)
         #expect(step.action == .finish)
         #expect(step.id == 2)
-        #expect(step.recordedYields.map(\.retained) == [true, false])
+        #expect(step.recordedYields == [NativeBranchYield(arm: nil)])
+        #expect(step.after.state.value == 3)
     }
 
     private func witness(from machine: Machine, trace: [(action: Machine.Action?, state: Machine.Snapshot)])

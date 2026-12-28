@@ -82,6 +82,9 @@ struct StateDeclarationNamesTests {
         #expect(next.state.`default` == 2)
 
         let configuration = EscapedStateNamesModel.Configuration(switch: 1)
+        let saved = try initial.formalProjection(of: initial.snapshot)
+        let restored = try EscapedStateNamesModel.Machine._recordedInitial(saved, configuration: configuration)
+        #expect(restored?.snapshot == initial.snapshot)
         let claim: EscapedStateNamesModel.Invariant = .`defer`
         #expect(initial.state.satisfies(claim, configuration: configuration))
         #expect(try next.snapshot.satisfies(claim, configuration: configuration))
