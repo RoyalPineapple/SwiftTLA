@@ -128,7 +128,7 @@ extension SwiftEmitter {
     /// The kept fields live on the authored value. Their synthetic frame type and
     /// family initializer live alongside the operation that resumes the process.
     private var keptOwner: String {
-        model.surface.isOwnPart && model.surface.emitsValueStep ? model.typeName : model.machineName
+        model.directOwner ? model.typeName : model.machineName
     }
 
     /// The struct's stored kept values (`keptFields`).
@@ -243,7 +243,7 @@ extension SwiftEmitter {
                 writes[field.variable].map { "\(target).\(field.property) = \($0)" }
             }.joined(separator: "\n")
             // Compare the actual continuation as well as the visible fields on self-loops.
-            let holder = model.surface.hasHolderKey
+            let holder = model.directOwner
             let identity = "SwiftTLA._HeldKey<\(model.surface.isOwnPart ? model.typeName : "Self")>"
             func effects(_ root: String) -> String? {
                 if holder { return holderSends(root) }
@@ -317,7 +317,7 @@ extension SwiftEmitter {
         let type = onHeldMachine ? "Action" : "\(model.machineName).Action"
         let receiver = onHeldMachine ? model.typeName : "Self"
         let target = onHeldMachine ? "" : model.machineName + "."
-        let probe = model.surface.isOwnPart && model.surface.emitsValueStep
+        let probe = model.directOwner
             ? "\(model.typeName)._swiftTLAEnabled(_action, on: _start)"
             : "\(target)_heldMachine(_start).isEnabled(_action)"
         return "try SwiftTLA._withAuthoredEnablednessInPlace({ (_action: \(type), _start: \(receiver)) in "

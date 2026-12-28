@@ -104,8 +104,6 @@ package enum WiredSystemSyntax {
             /// The struct with its members, its @Outputs methods and its claims blanked out. Every source offset is the
             /// author's, so a diagnostic of the own part points at the authored code.
             package let view: StructDeclSyntax
-            /// Owner turns and inputs read the enclosing settings.
-            package let carriesConfiguration: Bool
             /// The holder's authored process contributes internal turns.
             package let hasProcess: Bool
             /// The `@Action` methods, by Swift name, in the order written. Each is an input of the model.
@@ -853,7 +851,7 @@ package enum WiredSystemSyntax {
                 throw SourceParseDiagnostic(message: error.message, source: error.source)
             }
         }
-        return System.Own(view: view, carriesConfiguration: !settings.isEmpty, hasProcess: hasProcess,
+        return System.Own(view: view, hasProcess: hasProcess,
                           actions: names, actionLabels: labels, outputs: requests.found,
                           memberSteps: stepNames,
                           checked: checked, storage: layout, memberActions: reaching, chooses: requests.chooses)

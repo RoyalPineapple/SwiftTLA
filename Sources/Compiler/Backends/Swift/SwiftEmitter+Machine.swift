@@ -1836,7 +1836,7 @@ extension SwiftEmitter {
                 && onStruct ? """
 
                     private static func _authoredLocation\(suffix)(_ position: \(model.surface.typeName).\(process.positions.name))
-                        -> \(try writerType(.controlLocation)) {
+                        -> \(try swiftType(.controlLocation)) {
                         switch position {
                         \(positions.map { "case \($0.1): return .location\($0.0.ordinal)" }.joined(separator: "\n"))
                         \(positions.count < process.positions.cases.count
@@ -1849,10 +1849,10 @@ extension SwiftEmitter {
                let map = program.variableTypes[pc.id], let action = model.processTurnActions[ordinal].first,
                let binding = action.bindings.first?.binder, let type = nativeBinderTypes[binding] ?? program.bindingTypes[binding],
                let key = try processKey(binding, for: pc.id) {
-                let storage = try writerType(map)
+                let storage = try swiftType(map)
                 family = """
                     private static func _storedPositions\(suffix)(
-                        _ places: [\(try writerType(type)): \(model.surface.typeName).\(process.positions.name)]
+                        _ places: [\(try swiftType(type)): \(model.surface.typeName).\(process.positions.name)]
                     ) -> \(storage) {
                         SwiftTLA._nativeDictionary(places.map { \(binder(binding)), position in
                             (\(key), Self._authoredLocation\(suffix)(position))
@@ -1862,7 +1862,7 @@ extension SwiftEmitter {
             }
             let stored = back + (family.isEmpty ? "" : "\n" + family)
             return """
-            private static func _authoredPosition\(suffix)(_ location: \(try writerType(.controlLocation))) -> \
+            private static func _authoredPosition\(suffix)(_ location: \(try swiftType(.controlLocation))) -> \
             \(model.surface.typeName).\(process.positions.name) {
                 switch location {
                 \(arms.joined(separator: "\n"))

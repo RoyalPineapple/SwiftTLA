@@ -106,7 +106,7 @@ struct SwiftEmitter {
         } else {
             let body = try formalValueExpression("value", type: type)
             project = try sharedFunctionName("_nativeFormalValue", signature:
-                "(_ value: \(writerType(type))) throws -> SwiftTLA.TLAValue { return \(body) }", writer: true)
+                "(_ value: \(swiftType(type))) throws -> SwiftTLA.TLAValue { return \(body) }", writer: true)
             shared.projections[type] = project
         }
         return "try \(writerHome).\(project)(\(value))"
@@ -119,20 +119,12 @@ struct SwiftEmitter {
         if model.surface.isOwnPart { shared.ownerWriters.append(declaration) } else { shared.declarations.append(declaration) }
     }
 
-    /// The signatures on the author qualify only the synthetic payload types
-    /// that are still declared with the snapshot.
-    func writerType(_ type: CompiledValueType) throws -> String {
-        var emitter = self
-        if model.surface.isOwnPart && !model.surface.emitsValueStep { emitter.storageScope = model.machineName + "." }
-        return try emitter.swiftType(type)
-    }
-
     /// The generated formal visit of one type, shared by the state walk and VIEW values.
     /// `body` reads `value` and writes to `out`; it may request visits of component types first.
     func sharedFormalVisit(_ type: CompiledValueType, body: () throws -> String) throws -> String {
         if let prior = shared.formalVisits[type] { return "\(writerHome).\(prior)" }
         let content = try body()
-        let input = try writerType(type)
+        let input = try swiftType(type)
         var sink = "__SwiftTLAProjectionSink"
         while input.contains(sink) { sink += "_" }
         let name = "_nativeFormalVisit\(shared.declarationCount)"
@@ -187,7 +179,6 @@ struct SwiftEmitter {
     private var enclosingSharedOperator: ResolvedFunctionID?
     private var nextMembershipPredicate = 0
     var sourceNominalPrefix: String?
-    private var storageScope = ""
 
     init(model: MacroCompilation, sharedTypes: NativeTypeDeclarations? = nil) {
         self.model = model
@@ -259,8 +250,8 @@ struct SwiftEmitter {
         case .int: return nativeIntType
         case .bool: return nativeBoolType
         case .string: return nativeStringValueType
-        case .modelValue: return storageScope + "_ModelValue"
-        case .controlLocation: return storageScope + "_ControlLocation"
+        case .modelValue: return "_ModelValue"
+        case .controlLocation: return "_ControlLocation"
         // A nested type of a generic model sees the model's type parameter by name.
         case .parameter(let name): return CompiledValueType.memberIDModel(parameter: name).map { "SwiftTLA.MemberID<\($0)>" } ?? name
         case .named(let name):
@@ -269,7 +260,7 @@ struct SwiftEmitter {
             if model.sharedTypeNames.contains(name) { return name }
             return sourceNominalPrefix.map { name.contains(".") ? name : "\($0).`\(name)`" } ?? name
         case .oneOf(let first, let second):
-            if let name = typeDeclarations.names[type] { return storageScope + name }
+            if let name = typeDeclarations.names[type] { return name }
             return "OneOf<\(try swiftType(first)), \(try swiftType(second))>"
         case .nominalRecord(let name, _): return typeDeclarations.names[type] ?? name
         case .tuple(let elements) where NativeTypeDeclarations.usesPublicTuple(type, authoredRecords: model.authoredStorageRecords):
@@ -279,14 +270,10 @@ struct SwiftEmitter {
             guard let name = typeDeclarations.names[type] else {
                 throw unsupported("missing resolved type declaration")
             }
-            // An authored record may also supply the storage of a structural shape.
-            if !storageScope.isEmpty, case .record = type, !typeDeclarations.records.contains(type) {
-                return name
-            }
-            return storageScope + name
+            return name
         case .set(let element):
             if let index = nativeSetIdentity(for: type) {
-                return "SwiftTLA._NativeSet<\(storageScope)_SetIdentity\(index)>"
+                return "SwiftTLA._NativeSet<_SetIdentity\(index)>"
             }
             return "\(swiftCollectionName("Set"))<\(try swiftType(element))>"
         case .array(let element): return "[\(try swiftType(element))]"
@@ -295,7 +282,7 @@ struct SwiftEmitter {
                 return "SwiftTLA.ZeroBasedSequence<\(try swiftType(value))>"
             }
             if let ids = nativeDictionaryIdentities(for: type) {
-                return "SwiftTLA._NativeDictionary<\(storageScope)_SetIdentity\(ids.key), \(storageScope)_SetIdentity\(ids.value)>"
+                return "SwiftTLA._NativeDictionary<_SetIdentity\(ids.key), _SetIdentity\(ids.value)>"
             }
             return "[\(try swiftType(key)): \(try swiftType(value))]"
         case .unknown: throw unsupported("unresolved value type")
@@ -414,7 +401,7 @@ struct SwiftEmitter {
     }
 
     /// Owned conditions read the holder's authored fields and continuation directly.
-    var readsOwnedValue: Bool { model.surface.isOwnPart && model.surface.emitsValueStep }
+    var readsOwnedValue: Bool { model.directOwner }
 
     func stateValue(_ id: VariableID, prefix: String = "state.") throws -> String {
         guard !prefix.isEmpty else { return variable(id) }

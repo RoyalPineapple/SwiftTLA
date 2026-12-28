@@ -1,14 +1,25 @@
 import SwiftParser
 import SwiftSyntax
 import SwiftSyntaxMacroExpansion
+import SwiftTLAGateCore
 import Testing
 @testable import SwiftTLAModelExpansion
 
 @Suite("Linked doors in generated Swift")
 struct LinkedStorageExpansionTests {
-    private func expand(_ source: String) throws -> StructDeclSyntax {
+    private func expand(_ source: String, with children: [String] = []) throws -> StructDeclSyntax {
         let context = BasicMacroExpansionContext()
-        let expanded = try MacroExpansionHost.expandEngineSource(Parser.parse(source: source), in: context)
+        let model = Parser.parse(source: source)
+        let expanded: String
+        if children.isEmpty {
+            expanded = try MacroExpansionHost.expandEngineSource(model, in: context)
+        } else {
+            let inputs = children.enumerated().map { ("Child\($0.offset).swift", Parser.parse(source: $0.element)) }
+            let checked = Gate.engineDeclarations(in: inputs + [("Model.swift", model)])
+            try #require(checked.diagnostics.isEmpty, "\(checked.diagnostics)")
+            let owner = try #require(checked.declarations["Model.swift"])
+            expanded = try MacroExpansionHost.expandEngineModel(model, in: context, prepared: owner)
+        }
         try #require(context.diagnostics.isEmpty, "\(context.diagnostics.map(\.message))")
         let file = Parser.parse(source: expanded)
         try #require(!file.hasError)
@@ -39,7 +50,7 @@ struct LinkedStorageExpansionTests {
 
     @Test("An escaped member name gives plain storage, accessor and role names", arguments: [
         ("@Linked var `class` = Chime()", ["private var _class: SwiftTLA.LinkedDoor<Chime>",
-            "var $class: SwiftTLA.LinkedDoor<Chime> { _class }"], "_class = SwiftTLA.LinkedDoor(initialValue, role: \"class\")"),
+            "var $class: SwiftTLA.LinkedDoor<Chime> { _class }"], "Use the linked door $class"),
         ("@Owned private(set) var `class` = Bell()", ["private var _class: Bell"], "_swiftTLATakeOutputs_class()")
     ])
     func escapedMemberName(source: String, peers: [String], accessor: String) throws {
@@ -69,7 +80,9 @@ struct LinkedStorageExpansionTests {
                     try $inventory.send(.refresh)
                 }
             }
-            """)
+            """, with: [
+                "@TLAModel struct Inventory { private(set) var count = 0; @Action mutating func refresh() { count += 1 } }",
+            ])
         let backing = try storage("inventory", type: "Inventory", in: client)
         let call = try #require(backing.initializer?.value.as(FunctionCallExprSyntax.self))
         #expect(call.calledExpression.trimmedDescription == ".init")
@@ -109,7 +122,9 @@ struct LinkedStorageExpansionTests {
                     try $chime.send(.ring)
                 }
             }
-            """)
+            """, with: [
+                "@TLAModel struct Chime { private(set) var count = 0; @Action mutating func ring() { count += 1 } }",
+            ])
         for role in ["chime", "silent"] {
             let backing = try storage(role, type: "Chime", in: owner)
             #expect(backing.initializer == nil)
@@ -156,7 +171,10 @@ extension LinkedStorageExpansionTests {
                     receipt = try await journal.append(symbol: 1)
                 }
             }
-            """)
+            """, with: [
+                "@TLAModel struct Journal { let depth: Int; private(set) var count = 0; @Action mutating func append(@In(0...1) symbol: Int) -> Int { count += symbol; return count } }",
+                "@TLAModel struct Button { let limit: Int; private(set) var count = 0; @Action mutating func tap() { count += 1 } }",
+            ])
         let roots = try #require(owner.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }
             .first { $0.name.text == "_networkRoots" })
         let body = try #require(roots.body).trimmedDescription
@@ -196,7 +214,6 @@ extension LinkedStorageExpansionTests {
         #expect(roots.trimmedDescription.contains("_lamps: try _parts.copies(0, as: Lamp.Machine.self)"))
     }
 
-    /// Swift requires a switch over the own machine's actions to cover its process turns too.
     @Test("An own input beside a process leaves no own action out of the generated switches")
     func ownSwitchesCoverProcessTurns() throws {
         let owner = try expand("""
@@ -215,16 +232,22 @@ extension LinkedStorageExpansionTests {
                     receipt = try await journal.append()
                 }
             }
-            """)
+            """, with: [
+                "@TLAModel struct Journal { private(set) var count = 0; @Action mutating func append() -> Int { count += 1; return count } }",
+            ])
         let enums = owner.memberBlock.members.compactMap { $0.decl.as(EnumDeclSyntax.self) }
         let specification = try #require(enums.first { $0.name.text == "_SwiftTLASystem" })
         let functions = specification.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }
         let entry = try #require(functions.first { $0.name.text == "perform" })
         let body = try #require(entry.body)
         let tokens = body.tokens(viewMode: .sourceAccurate).map(\.text).joined()
-        #expect(tokens.contains("case.`poke`:trySwiftTLA._authoredStep(_model.`poke`())"))
-        #expect(tokens.contains("default:throwSwiftTLA.SystemMachineError.memberMismatch"),
-                "Only inputs may enter the dispatch. The process turn must be rejected.\n\(body)")
+        #expect(tokens.contains("guardlet_request=Owner._stepInput(_action)else{throwSwiftTLA.SystemMachineError.memberMismatch}"))
+        #expect(tokens.contains("try_model._performStep(_request)"))
+        let inputs = try #require(functions.first { $0.name.text == "_visitOwnerInputs" })
+        let offered = inputs.tokens(viewMode: .sourceAccurate).map(\.text).joined()
+        #expect(offered.contains("ifcase.poke=_own{try_visit(.`_input_poke`(_own))}"))
+        let turns = try field("_wholeTurns", in: specification.memberBlock)
+        #expect(turns.trimmedDescription.contains("Owner._heldTake("))
     }
 
     @Test("An input that writes before it picks still runs with a choice script")

@@ -39,13 +39,18 @@ struct GeneratorDriverAgreementTests {
             sourceFiles: [file: .init(moduleName: "Model", fullFilePath: absolutePath)])
         let generated = try MacroExpansionHost.expandEngineModel(file, in: context)
         #expect(context.diagnostics.isEmpty, "\(context.diagnostics.map(\.message))")
-        let model = try #require(file.statements.compactMap { $0.item.as(StructDeclSyntax.self) }.first)
-        // The stock in-process expander can lose the enclosing name on a synthesized State.
-        // Require the real generator to target the nested State and correct only the simulated host.
-        let target = "extension \(model.name.text).State: SwiftTLA._AuthoredModelState"
-        #expect(generated.components(separatedBy: target).count == 2)
-        let compiler = expand(file, uniqueNamePrefix: compilerNames)
-            .replacingOccurrences(of: "extension State: SwiftTLA._AuthoredModelState", with: target)
+        let decl = try #require(Parser.parse(source: generated).statements.compactMap { $0.item.as(StructDeclSyntax.self) }.first)
+        let state = try #require(decl.memberBlock.members.compactMap { $0.decl.as(StructDeclSyntax.self) }.first {
+            $0.name.text == "State"
+        })
+        #expect(state.inheritanceClause?.inheritedTypes.map { $0.type.trimmedDescription } == ["SwiftTLA._AuthoredModelState"])
+        // SwiftSyntax lacks the compiler's type inference for accessors.
+        // Supply the authored literal types independently of the generated storage.
+        var compiler = expand(file, uniqueNamePrefix: compilerNames)
+        for (field, type) in [("on", "Boolean"), ("cursor", "Integer"), ("total", "Integer")] {
+            compiler = compiler.replacingOccurrences(of: "private(set) var \(field) {",
+                with: "private(set) var \(field): SwiftTLA.TLAValue.\(type)LiteralType {")
+        }
         return (generated, compiler)
     }
 
