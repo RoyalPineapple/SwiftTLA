@@ -139,7 +139,7 @@ public struct NativeTraversalCoverage: Equatable, Sendable {
     public let viewOmittedSnapshots: Bool?
     /// Whether a fingerprint collision omitted a snapshot. Nil if fingerprint hits were not compared.
     public let fingerprintOmittedSnapshots: Bool?
-    public let checkingContextAccess: NativeCheckingContextAccess
+    public let dependsOnLevel: Bool
     public let exclusions: NativeConstraintExclusions
     /// Steps refused because a wire's queue was full, for a model with wires. Nil for other machines.
     public let queueCapacityRejections: Int?
@@ -242,7 +242,7 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
                     configuredStarts: context.startingSelection == .configuredCandidates, startsMatch: exhaustedStartsMatch,
                     exhausted: stopReason == .exhausted, excluded: traversal.map { $0.exclusions != NativeConstraintExclusions() } == true)
                 let claimLimit = ExactExplorationVerdict.claimLimitApplies(limit,
-                    traversalDependent: traversal?.checkingContextAccess.mayDependOnTraversal == true, traversalAvailable: traversalMatchesOutcome,
+                    traversalDependent: traversal?.dependsOnLevel == true, traversalAvailable: traversalMatchesOutcome,
                     missingProperties: !missing.isEmpty, unknownProperties: !undetermined.isEmpty, needsDeadlock: checkDeadlock,
                     deadlockSelected: deadlockResult != nil, deadlockDefinite: deadlockResult?.observed != nil)
                 guard scopeLimit || claimLimit else { return nil }
@@ -310,7 +310,7 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
             }
             scope.append(stateComparison?.description ?? "state comparison unavailable")
             if context.traversal?.fingerprintOmittedSnapshots == true { scope.append("fingerprints omitted snapshots") }
-            if context.traversal?.checkingContextAccess.mayDependOnTraversal == true { scope.append("checking traversal scope") }
+            if context.traversal?.dependsOnLevel == true { scope.append("checking traversal scope") }
             if let capacity = context.wireQueueCapacity {
                 var bound = "queue capacity at most \(capacity) per wire"
                 if let rejected = context.traversal?.queueCapacityRejections { bound += ", \(rejected) capacity rejections" }
@@ -500,6 +500,7 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
     public let outcome: Outcome
     public let selectionSummary: SelectionSummary
     /// The actual candidate starts supplied to the traversal, before state constraints or VIEW deduplication.
+    package private(set) var runs: RunEvidence<Machine>?
     public let startingSnapshots: [Machine.Snapshot]
     public let context: Context
     public let maximumStates: Int
@@ -519,6 +520,7 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
     public let effectiveFairness: [FairnessScope]?
     public let publicActions: [PublicActionResult]
     public let description: String
+    package let goalReceipts: [Machine.Property: [Int: TurnReceipt]]
     private let describeStartingSnapshot: @Sendable (Machine.Snapshot) throws -> String
     private let exhaustedStartsMatch: Bool
 
@@ -586,17 +588,18 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
         var traversal: NativeTraversalCoverage?
         var traversalFairness: [FairnessScope] = []
         var fairnessResolution = NativeFairnessResolution.notRequested
-        var partialFindings: ReachabilityGraph<Machine>.PartialFindings = (goals: [:], temporalSafety: [:])
+        var partialFindings: ReachabilityGraph<Machine>.PartialFindings = (goals: [:], temporalSafety: [:], receipts: [:])
         let observation = ReachabilityGraph<Machine>.CheckObservation(resolveFairness: fairness,
             fairnessResolved: { fairnessResolution = $0 ? .resolved : .unavailable },
             partialFindings: { partialFindings = $0 })
         do {
             switch try ReachabilityGraph.check(initialMachines: initial, maximumStates: maximumStates,
-                checking: checking, behavior: behavior, fairness: nil, search: { checks, stopOnViolation, stopOnReachability, scopes, emit in
+                checking: checking, behavior: behavior, fairness: nil,
+                search: { checks, stopOnViolation, stopOnReachability, scopes, retaining, observe in
                     traversalFairness = scopes.map(FairnessScope.init)
-                    let result = try search.run(checks.retainingInvocationScope, stopOnViolation, stopOnReachability, scopes, emit)
-                    traversalSummary = result
-                    traversal = result.traversal
+                    let result = try search.run(checks.retainingInvocationScope, stopOnViolation, stopOnReachability, scopes, retaining, observe)
+                    traversalSummary = result.summary
+                    traversal = result.summary.traversal
                     return result
                 }, observation: observation) {
             case .counterexample(let witness): outcome = .counterexample(witness)
@@ -606,6 +609,7 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
             outcome = .incomplete
             traversal = limit.traversal
         }
+        runs = traversalSummary?.runEvidence as? RunEvidence<Machine>
         searchIdentity = traversal?.identity ?? traversalSummary?.searchIdentity ?? search.identity
         stateComparison = traversal?.stateComparison ?? traversalSummary?.stateComparison
         selectedViewOperator = searchIdentity == .view ? search.viewOperator : nil
@@ -647,18 +651,12 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
             if let selectedViewOperator { lines.append("VIEW operator · \(selectedViewOperator)") }
             if let selectedViewName { lines.append("VIEW name · \(selectedViewName)") }
         }
-        let contextAccess = traversal?.checkingContextAccess ?? traversalSummary?.checkingContextAccess
-        let reportsTraversalContext = contextAccess?.mayDependOnTraversal == true
-        let traceStart = contextAccess?.accessed == true ? "Observed traversal path from" : "From"
-        if contextAccess?.readsRegisters == true {
-            lines.append("Checked transitions read shared checking registers")
-        } else if contextAccess?.registerMutationMayRead == true {
-            lines.append("Checked transitions mutated registers and may have read their prior values")
-        } else if contextAccess?.writesRegisters == true {
-            lines.append("Checked transitions wrote checking registers")
-        }
-        if contextAccess?.readsLevel == true { lines.append("Checked transitions read the checking level") }
+        let dependsOnLevel = traversal?.dependsOnLevel ?? traversalSummary?.dependsOnLevel ?? false
+        let reportsTraversalContext = dependsOnLevel
+        let traceStart = dependsOnLevel ? "Observed traversal path from" : "From"
+        if dependsOnLevel { lines.append("Checked transitions read the checking level") }
         var goals: [Machine.Property: Goal] = [:]
+        var goalReceipts: [Machine.Property: [Int: TurnReceipt]] = [:]
         let selected = checking.properties.sorted { name($0) < name($1) }
         let selectedGoals = Set(Machine.reachabilityProperties).intersection(checking.properties)
         var summary = SelectionSummary.noRequirements
@@ -696,6 +694,7 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
         }
         func appendPriorFinding(_ property: Machine.Property) throws -> Bool {
             if let path = partialFindings.goals[property] {
+                if let receipts = partialFindings.receipts[property] { goalReceipts[property] = receipts }
                 try appendReachedGoal(property, path: path, boundary: nil)
             } else if let path = partialFindings.temporalSafety[property], let first = path.first {
                 appendResult(property, observed: .violated, verdict: "VIOLATED · outside the retained graph",
@@ -756,7 +755,9 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
                 if selectedGoals.contains(property) {
                     switch graph.reachabilityResults[property] {
                     case .reached(let state):
-                        try appendReachedGoal(property, path: graph.trace(to: state), boundary: !graph.contains(state))
+                        let path = try graph.reportPath(to: state)
+                        if !path.receipts.isEmpty { goalReceipts[property] = path.receipts }
+                        try appendReachedGoal(property, path: path.steps, boundary: !graph.contains(state))
                     case .unreachable:
                         goals[property] = .unreachable
                         appendResult(property, observed: .violated, verdict: "UNREACHABLE")
@@ -782,7 +783,7 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
                     if let prefix = result.safetyPrefix {
                         if prefix.isOutsideRetainedGraph { lines.append("The failing arrival is outside the retained graph") }
                         if let first = prefix.states.first {
-                            let label = contextAccess?.accessed == true ? "Observed traversal prefix from" : "Prefix from"
+                            let label = dependsOnLevel ? "Observed traversal prefix from" : "Prefix from"
                             lines.append(try "\(label) \(describeTraceState(first))")
                         }
                         for (action, state) in zip(prefix.actions, prefix.states.dropFirst()) { lines.append(try step(action, state)) }
@@ -818,7 +819,7 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
                         let detail = switch reason {
                         case .viewOmittedSnapshots: "VIEW omitted snapshots"
                         case .fingerprintOmittedSnapshots: "fingerprints omitted snapshots"
-                        case .traversalContext: "checking traversal used shared registers or level"
+                        case .traversalContext: "checking traversal used the checking level"
                         case .fairnessUnavailable: "fairness unavailable"
                         case .noFairBehavior: "no reachable fair behavior"
                         }
@@ -917,6 +918,7 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
         lines.append("Selected requirements · \(summary.label)")
         self.propertyResults = propertyResults
         self.goals = goals
+        self.goalReceipts = goalReceipts
         description = lines.joined(separator: "\n")
     }
 }

@@ -47,7 +47,7 @@ func observeSimulation<Machine: StateMachine, Generator: RandomNumberGenerator>(
     var reported: [SampledEnding] = []
     var observed = ObservedSimulation<Machine>()
     do {
-        observed.result = try MachineSimulator.runConfigured(initialMachines: initial, maximumDepth: maximumDepth,
+        observed.result = try Sampling.run(initialMachines: initial, maximumDepth: maximumDepth,
             traceCount: traceCount, checking: checking, behavior: .specification, fairness: nil,
             onTrace: { result in
                 reported.append(sampledEnding(result))

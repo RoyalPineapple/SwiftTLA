@@ -1,0 +1,102 @@
+import Foundation
+@testable import SwiftTLA
+import Testing
+
+struct RecordedInitialStateTests {
+    private struct Recorder: CheckSiteRecorder {
+        enum Event: Equatable, Sendable {
+            case begin
+            case binding(Int, Int)
+        }
+
+        let events = Locked<[Event]>([])
+        func startingInitial() { events.withLock { $0.append(.begin) } }
+        func startingChoice(_ selected: Int, of count: Int) {
+            events.withLock { $0.append(.binding(selected, count)) }
+        }
+        let directory: URL
+        func beginSearch(retaining: Bool) -> URL? { retaining ? directory : nil }
+        func source(_ id: Int) {}
+        func site(_ phase: String) {}
+        func action(_ value: (any Sendable)?, at source: Int) {}
+        func fairness(_ names: [String]) {}
+        func temporal(_ property: any Sendable, at id: Int?) {}
+    }
+
+    @Test("The checked offer cursor ends on the first invalid binding even when a sibling succeeded")
+    func stopsAtFirstFault() throws {
+        for order in [[1, 0], [0, 1], [0, 1, 2]] {
+            let recorder = Recorder(directory: FileManager.default.temporaryDirectory)
+            do {
+                _ = try CheckBreadcrumbs.$current.withValue(recorder) {
+                    try CheckedOfferStart.Machine.initialMachines(configuration: .init(order: order))
+                }
+                Issue.record("The checked add must overflow")
+            } catch let event as InitialEvaluationFailure {
+                #expect(event.site == .initializer(1))
+                #expect(event.failure == .integerOverflow(.addition, operands: [1, Int.max]))
+            }
+            // Prefix 0 also binds the singleton second offer. Prefix 1 faults while
+            // computing that offer, before it can bind anything or advance to 2.
+            var expected: [Recorder.Event] = []
+            if order.first == 0 { expected = [.begin, .binding(0, order.count), .binding(0, 1)] }
+            expected += [.begin, .binding(order.first == 0 ? 1 : 0, order.count)]
+            let observed = recorder.events.withLock { $0 }
+            #expect(observed == expected)
+        }
+    }
+
+    @Test("An empty inner offer skips just that prefix and leaves no stale second pick")
+    func skipsEmptyPrefix() throws {
+        let recorder = Recorder(directory: FileManager.default.temporaryDirectory)
+        let starts = try CheckBreadcrumbs.$current.withValue(recorder) {
+            try DependentEmptyStart.Machine.initialMachines()
+        }
+        #expect(starts.map { [$0.state.bound, $0.state.value] } == [[2, 0], [2, 1], [1, 0]])
+        let expected: [Recorder.Event] = [
+            .begin, .binding(0, 3),
+            .begin, .binding(1, 3), .binding(0, 2),
+            .begin, .binding(1, 3), .binding(1, 2),
+            .begin, .binding(2, 3), .binding(0, 1)
+        ]
+        let observed = recorder.events.withLock { $0 }
+        #expect(observed == expected)
+    }
+
+    @Test("The selected root uses its recorded bindings even when the ordinal exceeds the admitted count")
+    func selectedReceipt() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false,
+                                                attributes: [.posixPermissions: 0o700])
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let root = try DividingStartModel.Machine.makeMachine(.init(divisor: 1, quotient: 1, steps: 0))
+        try CheckBreadcrumbs.$current.withValue(Recorder(directory: directory)) {
+            var discovery = Discovery.Writer(maximumStates: 1, directory: CheckBreadcrumbs.current?.beginSearch(retaining: true))
+            try discovery.append(id: 0, source: nil, slot: 0, occurrence: 2, machine: root, action: nil)
+        }
+        let path = try DiscoveryReceipt.path(in: directory, source: 0)
+        let bytes = try PropertyListEncoder().encode(path)
+        let recorded = try PropertyListDecoder().decode([DiscoveryReceipt].self, from: bytes)
+        let first = try #require(recorded.first)
+        #expect(first.occurrence == 2)
+        let saved = try #require(try first.start)
+        let expected = try root.formalProjection(of: root.snapshot)
+        #expect(saved == expected)
+        let selected = try #require(try DividingStartModel.Machine._recordedInitial(saved))
+        #expect(selected.snapshot == root.snapshot)
+    }
+
+    @Test("Recovery selects one typed start even when a sibling divides by zero")
+    func selectedOnly() throws {
+        typealias Machine = DividingStartModel.Machine
+        var root = try Machine.makeMachine(.init(divisor: 1, quotient: 1, steps: 0))
+        let saved = try root.formalProjection(of: root.snapshot)
+        let selected = try #require(try Machine._recordedInitial(saved))
+        #expect(selected.snapshot == root.snapshot)
+        #expect(try Machine._recordedInitial(.init(validating: [])) == nil)
+
+        try root.step(.step)
+        let later = try root.formalProjection(of: root.snapshot)
+        #expect(throws: GeneratedMachineError.invalidInitialState) { try Machine._recordedInitial(later) }
+    }
+}

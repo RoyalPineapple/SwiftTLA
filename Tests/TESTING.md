@@ -6,8 +6,8 @@ memory pressure. Hosted CI remains the admission authority; local runs are
 diagnostic.
 
 `LinkedCompositionTests` depends only on the SwiftTLA runtime. Its
-`LivenessRootSkipTests` suite runs on the `ordinary-temporal` runner in both
-regular and TLC-backed CI. This keeps all 122,880 three-state judgments and
+`LivenessRootSkipTests` suite runs on the `ordinary-temporal` runner in full CI.
+The TLC supplement does not repeat it. This keeps all 122,880 three-state judgments and
 the four-state sample separate from building the compiler fixtures.
 
 `SwiftTLATests` is the fast semantic-core target. Use it for parser, scope, operator, simultaneous-update,
@@ -121,11 +121,14 @@ Dispatch `ci.yml` with `upstream_examples=true` to include the ports:
   `SWIFTTLA_FULL_DIAGNOSTICS=1` for the original exhaustion and expectation
   checks on these five inputs. The independent TLC comparison is unchanged.
 
-The product tests run on two Linux runners, each building only what it tests from the shared dependency
-cache: `ordinary` (SwiftTLATests, SwiftTLAGateTests, SwiftTLAExportTests and SwiftTLACheckedModelTests, then
-LinkedRunTests alone and one test at a time from the same build, because the parallel suite starves its linked
-runs, then the semantic probes) and `ordinary-testing` (SwiftTLATestingTests and CompositionShapeTests). Each test
-product runs in exactly one of them, and each must pass at least one test.
+Full CI distributes the product tests across three Linux runners using the shared dependency cache.
+Each product runs in exactly one group and must pass at least one test.
+
+- `ordinary` runs SwiftTLATests, SwiftTLAGateTests, SwiftTLAExportTests and SwiftTLACheckedModelTests.
+  It runs LinkedRunTests and ConcurrentNativeCheckTests serially from the same build to keep their
+  deadlines independent of the parallel queue, then runs the semantic probes.
+- `ordinary-testing` runs SwiftTLATestingTests and CompositionShapeTests.
+- `ordinary-temporal` runs LivenessRootSkipTests with the runtime alone.
 
 A draft pull request runs only the cheap checks: documentation, SwiftLint, `portable-spec` and the engine
 machines. The three test jobs, `portable-clients` and `apple-platform-examples` start when it is marked
@@ -192,15 +195,24 @@ to find the broken result and refused message in the mutated services.
 - **Train.** Run the remaining pinned-tool unit cases on the integrated
   candidate when their subsystem changes. `pinnedTLCIsInstalled` and
   `FINITE_GRAPH_TOOL_ROOT` identify the tool-conditional tests. A manual run of
-  ci.yml with `tlc_backed_tests` runs every one of them: its `tlc-backed` leg
-  runs SwiftTLATests and SwiftTLAGateTests with the pinned TLC installed.
-  After the parallel tests it runs LinkedRunTests and the four scheduling model
-  comparisons separately, one case at a time, from the same build.
-  - Whole Checker termination. `CheckerTerminationTLCTests` compares the
-    composed Checker's graph and both progress claims with pinned TLC. It also
-    removes fairness and withholds a replay confirmation in separate runs.
-    `CheckerSelfCheckTests` checks all 4,128 configurations natively and
-    compares batch totals with TLC when the pinned tools are installed.
+  ci.yml with `tlc_backed_tests` builds only SwiftTLATests and SwiftTLAGateTests
+  and retains the full tool-enabled selection during coverage qualification,
+  except for the ordinary-only liveness partitions. Record Swift Testing
+  function and case events for comparison with the ordinary run on the
+  same tree. Ordinary CI runs the 137 required probe observations separately
+  from its native methods. Both runs isolate LinkedRunTests and
+  ConcurrentNativeCheckTests. The tool-enabled run checks scheduling and the 34 Checker
+  batches together in one serial invocation. It cannot replace a full CI result.
+  - `LivenessSelfCheckTests` splits 512 masks across 16 ranges. Each mask
+    keeps all eight goals. The ordinary job checks all 4,096 row identities.
+  - `CheckerSelfCheckTests` checks all 4,128 inputs natively. Compare the 34 ordered
+    input vectors and state counts from both runs with the existing
+    `reconcile` check in `scripts/check-semantic-probes.py`. Both progress claims and all invariants must pass.
+    `CheckerTerminationTLCTests` also removes fairness and withholds a replay
+    confirmation in separate runs.
+  - `LinkedBoundaryTests` checks the reduced nested relay in TLC.
+    `PublicActionExpectationTests` checks configured overflow, the fold
+    outcomes and operand order with the same exports as the native tests.
   - `NestedInitialChoicePortTests` compares the nested owned starts, labels and
     transitions with pinned TLC. A negative control removes one initial tuple and
     preserves the reachable graph.
@@ -209,9 +221,14 @@ to find the broken result and refused message in the mutated services.
     an edge.
   - `TemporalJudgeSelfCheckTests` compares six composed temporal searches with pinned TLC,
     including a weak exit, a strong exit and an impossible fairness assumption.
+  - `InsideRunTests` compares the settling search on internal moves with pinned TLC.
   - `LiveClaimsSelfCheckTests` sends two real temporal claims through the Checker
     and TemporalJudge. It compares the responsive run with pinned TLC and checks
     that withholding a replay confirmation prevents the answer after exploration ends.
+  - `PublishedRowsSelfCheckTests` checks all four combinations of a forged
+    stored destination and a dishonest confirmation in Swift and pinned TLC.
+    Storage corruption fails at handoff. Publishing the false trace requires
+    both faults. The terminal state must refuse further replies.
   - `ClaimOrderSelfCheckTests` checks two supplied judgments through the Checker.
     It withholds a judgment on a terminal graph and an explicit confirmation
     on parallel self-loops. Replay must preserve each slot and the first verdict's witness.

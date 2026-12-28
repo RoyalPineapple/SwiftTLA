@@ -50,10 +50,10 @@ struct TemporalConjunctionCompilationTests {
         let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
         let property = try #require(program.behavior.temporalProperties.first)
         #expect(property.expression.predicates.count == 2)
-        #expect(throws: SourceParseDiagnostic.self) {
-            _ = try authoredPropertyDeclarations("Recurring",
-                temporal: ".all([.alwaysEventually(value == 0), .all([.alwaysEventually(value == 1)])])")
-        }
+        let declarations = try authoredPropertyDeclarations("Recurring",
+            temporal: ".all([.alwaysEventually(value == 0), .all([.alwaysEventually(value == 1)])])")
+        let tokens = declarations.filter { !$0.isWhitespace }
+        #expect(tokens.contains(".all([.alwaysEventually(false),.all([.alwaysEventually(false)])])"))
     }
 
     @Test("empty temporal conjunction exports true and generates no predicate evaluator")
@@ -65,8 +65,7 @@ struct TemporalConjunctionCompilationTests {
         let property = try #require(program.behavior.temporalProperties.first)
         #expect(property.expression.predicates.isEmpty)
         #expect(SwiftTLAExport.TLA.conjunction([]).text == "TRUE")
-        #expect(throws: SourceParseDiagnostic.self) {
-            _ = try authoredPropertyDeclarations("Empty", temporal: ".all([])")
-        }
+        let declarations = try authoredPropertyDeclarations("Empty", temporal: ".all([])")
+        #expect(declarations.filter { !$0.isWhitespace }.contains(".all([])"))
     }
 }

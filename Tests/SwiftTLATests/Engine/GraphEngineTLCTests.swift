@@ -66,13 +66,25 @@ struct GraphEngineTLCTests {
 
     @Test("TLC agrees on accepted and rejected abstract observations, including fairness", .enabled(if: pinnedTLCIsInstalled))
     func refinementSearch() throws {
-        typealias Model = SwiftTLAEngineModels.RefinementSearch
+        typealias Model = SwiftTLAEngineModels.ProjectionReview
         // The environment can accept or reject a nonstuttering transition and the abstract fairness checks.
         let scenario = CheckRequest<Model.Machine>("refinementSearch", configuration: .init(
-            initialAllowed: [true], offsets: [0, 2, 3], targets: [0, 1, 1], projections: [0, 1],
+            initialAllowed: [true], offsets: [0, 2, 3], targets: [1, 2, 2], redirects: [], projections: [0, 1],
             fairnessCount: 1, scope: .full, fairnessUnavailable: false),
             checking: Set(Model.Machine.Property.allCases), deadlock: nil)
-        try compareEngineWithTLC(scenario, declaration: "RefinementSearch", id: "engine-refinement-search")
+        try compareEngineWithTLC(scenario, declaration: "ProjectionReview", id: "engine-refinement-search",
+            importing: ["TemporalObservations"])
+    }
+
+    @Test("Physical slots survive redirection and the owned projection answers", .enabled(if: pinnedTLCIsInstalled))
+    func ownedClaims() throws {
+        typealias Model = SwiftTLAEngineModels.RetainedClaims
+        let scenario = CheckRequest<Model.Machine>("projection", configuration: .init(
+            initialAllowed: [true], offsets: [0, 3, 3], targets: [2, 1, 2], redirects: [0], projections: [0, 1],
+            fairnessCount: 1, scope: .view, fairnessUnavailable: false),
+            checking: Set(Model.Machine.Property.allCases), deadlock: nil)
+        try compareEngineWithTLC(scenario, declaration: "RetainedClaims", id: "retained-claims",
+            importing: ["TemporalObservations", "ProjectionReview"])
     }
 
     @Test("TLC agrees on the shortest trace with repeated initial states and ordered parallel edges", .enabled(if: pinnedTLCIsInstalled))

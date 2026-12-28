@@ -104,15 +104,15 @@ struct ReducedInventoryTests {
 
         func row(_ snapshot: SystemSnapshot, in graph: ReachabilityGraph<Machine>) throws -> Set<Edge> {
             let machine = Machine(members: snapshot.members, queues: snapshot.queues, configuration: snapshot.configuration)
-            var context = CheckingContext(registers: Machine.CheckingRegisters())
-            let steps = try machine.steps(checking: &context)
+            let steps = try machine.observedTurns()
             let actual = try Set(steps.map { GraphEdge(action: $0.action, target: try plan.key($0.machine.snapshot)) })
             let recorded = try Set((graph.transitions[snapshot] ?? []).map {
                 GraphEdge(action: $0.action, target: try plan.key($0.target))
             })
             #expect(actual == recorded)
             return try Set(steps.map { step in
-                let recordedTurn = try step.machine._recordedTurn(step.action, from: snapshot, to: step.machine.snapshot)
+                let recordedTurn = try step.machine._recordedTurn(step.action, from: snapshot, to: step.machine.snapshot,
+                    receipt: step.receipt)
                 let turn = try #require(recordedTurn)
                 return Edge(action: step.action, events: turn.events, outputs: step.outputs,
                             target: try plan.key(step.machine.snapshot))

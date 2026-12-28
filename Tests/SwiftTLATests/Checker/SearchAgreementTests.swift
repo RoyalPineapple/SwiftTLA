@@ -2,7 +2,7 @@ import Testing
 @_spi(Checking) @testable import SwiftTLA
 @testable import SwiftTLACompiler
 
-/// `MachineValidator` is the one exhaustive search. `ReachabilityGraph`, `check`, `checkReport` and
+/// `CheckerRun` is the one exhaustive search. `ReachabilityGraph`, `check`, `checkReport` and
 /// `explore` keep a graph from its events. These tests pin, against hand-written values, the
 /// behaviours where the graph-keeping search of before differed, and that the author routes and the
 /// streaming search see the same graph.
@@ -23,8 +23,8 @@ struct SearchAgreementTests {
         checking.capturesIdentityEvidence = keepsEvidence
         var values: [Int] = []
         var failure: Int?
-        let summary = try MachineValidator.run(
-            initialOutcomes: .init(states: [start, start], failures: []), maximumStates: 3, checking: checking,
+        let summary = try CheckerRun.run(
+            initialMachines: [start, start], maximumStates: 3, checking: checking,
             stopOnViolation: true, identity: { machine, _ in identity(machine) }, _generatedView: generatedView
         ) { event in
             switch event {
@@ -76,8 +76,8 @@ struct SearchAgreementTests {
           arguments: [NativeStateComparison.exact, .fingerprint64])
     func fingerprintWidth(_ comparison: NativeStateComparison) throws {
         let start = try WideCounter.Machine.makeMachine()
-        let summary = try MachineValidator.run(
-            initialOutcomes: .init(states: [start], failures: []), maximumStates: 4_096,
+        let summary = try CheckerRun.run(
+            initialMachines: [start], maximumStates: 4_096,
             checking: .init(properties: [], checkDeadlock: false, stateComparison: comparison),
             stopOnViolation: false, identity: { machine, _ in machine.state.value }, _generatedView: true
         ) { _ in }
@@ -93,7 +93,7 @@ struct SearchAgreementTests {
 
         var stateEvents = 0
         var edgeEvents = 0
-        let streamed = try MachineValidator.run(initialMachines: [initial], maximumStates: 100,
+        let streamed = try CheckerRun.run(initialMachines: [initial], maximumStates: 100,
             checking: checks, stopOnViolation: false) { event in
             switch event {
             case .state: stateEvents += 1
@@ -156,7 +156,7 @@ struct SearchAgreementTests {
 
         for (limit, expectedEvents) in [(1, ["initial", "failure"]), (2, ["initial", "successor", "edge", "failure"])] {
             var events: [String] = []
-            let summary = try MachineValidator.run(initialMachines: [initial], maximumStates: limit,
+            let summary = try CheckerRun.run(initialMachines: [initial], maximumStates: limit,
                 checking: checks, stopOnViolation: true) { event in
                 switch event {
                 case .state(_, _, let initial, _, _): events.append(initial ? "initial" : "successor")
@@ -173,16 +173,19 @@ struct SearchAgreementTests {
             #expect(events == expectedEvents)
         }
 
-        var observed: [MachineActionEvaluationFailure<Machine.Action>] = []
-        #expect(throws: ExplorationError.stateLimitExceeded(1)) {
-            try MachineValidator.run(initialMachines: [initial], maximumStates: 1,
+        for limit in [1, 2] {
+            var observed: [MachineActionEvaluationFailure<Machine.Action>] = []
+            let summary = try CheckerRun.run(initialMachines: [initial], maximumStates: limit,
                 checking: checks, stopOnViolation: false) { event in
                 if case .evaluationFailure(_, let action, let reason) = event {
                     observed.append(.init(action: action, reason: reason))
                 }
             }
+            #expect(summary.completion == .evaluationFailure(.divisionByZero))
+            #expect(summary.states == limit)
+            #expect(summary.edges == limit - 1)
+            #expect(observed == [failure])
         }
-        #expect(observed == [failure])
     }
 
     // The graph keeps every state that matches a goal; the result names the first one found.
@@ -193,7 +196,7 @@ struct SearchAgreementTests {
         let checks = ModelChecks<Machine.Property>(properties: [.Positive], checkDeadlock: false)
 
         var matches: [Int] = []
-        let streamed = try MachineValidator.run(initialMachines: [initial], maximumStates: 10,
+        let streamed = try CheckerRun.run(initialMachines: [initial], maximumStates: 10,
             checking: checks, stopOnViolation: false) { event in
             if case .reachability(.Positive, let snapshot, _, _) = event { matches.append(snapshot.state.value) }
         }

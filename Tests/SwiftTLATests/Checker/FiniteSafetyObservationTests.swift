@@ -1,0 +1,387 @@
+@_spi(Checking) @testable import SwiftTLA
+import Testing
+
+private struct SafetyOccurrence: StateMachine {
+    typealias Snapshot = Int
+    enum Action: Hashable, Sendable { case stay }
+    enum Property: String, CaseIterable, Sendable { case finite }
+    let snapshot: Int
+    let claim: TemporalCondition<@Sendable (Int, Int) throws -> Bool>
+
+    enum Tail { case excluded, admitted, overBudget, fault }
+    var tail: Tail = .excluded
+
+    static var formalPropertyNames: [Property: String] {
+        Dictionary(uniqueKeysWithValues: Property.allCases.map { ($0, $0.rawValue) })
+    }
+    static var propertyDisplayNames: [Property: String] { formalPropertyNames }
+    static var checksDeadlock: Bool { false }
+    static var invariantProperties: [Property] { [] }
+    static var reachabilityProperties: [Property] { [] }
+    static var refinementProperties: [Property] { [] }
+
+    func hasSameConfiguration(as other: Self) -> Bool { true }
+    func assumptionsHold() throws -> Bool { true }
+    func satisfiesStateConstraint() throws -> Bool { tail != .excluded || snapshot != 2 }
+
+    func fairnessConditions() throws -> [MachineFairnessCondition<Snapshot, Action>] { [] }
+    func temporalProperties(checking: Set<Property>) throws -> [Property: TemporalCondition<@Sendable (Int, Int) throws -> Bool>] {
+        checking.contains(.finite) ? [.finite: claim] : [:]
+    }
+    func _visitRefinements(checking: Set<Property>, _ visitor: some _RefinementVisitor<Self>) throws {}
+    func violatedInvariants(checking: Set<Property>, atLevel level: Int) throws -> [Property] { [] }
+    func matchedReachabilityProperties(checking: Set<Property>) throws -> [Property] { [] }
+    func actionCandidates() throws -> [Action] { [.stay] }
+    func successors() throws -> [(action: Action, machine: Self)] { throw ProbeFault.replayed }
+    func visitOutcomes(for selected: Action?, _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
+        guard selected == nil || selected == .stay else { return }
+        guard try visit(.attempt(.stay)) else { return }
+        func send(_ next: Self) throws -> Bool {
+            try visit(.step(.init(action: .stay, successor: next)))
+        }
+        if tail == .overBudget || tail == .fault {
+            if snapshot == 0 {
+                _ = try send(.init(snapshot: 1, claim: claim, tail: tail))
+            } else if snapshot == 1, try send(.init(snapshot: 0, claim: claim, tail: tail)) {
+                if tail == .fault { throw ProbeFault.unselected }
+                _ = try send(.init(snapshot: 2, claim: claim, tail: tail))
+            }
+            return
+        }
+        // Two equal explicit arrivals, a possible boundary, a move back to the root and a
+        // physical self-loop, which is not the implicit state observation.
+        for value in (snapshot == 0 ? [1, 1, 2] : [0, 1]) {
+            if try !send(.init(snapshot: value, claim: claim, tail: tail)) { break }
+        }
+    }
+    func formalProjection(of snapshot: Snapshot) throws -> TLAStateProjection { throw ExplorationError.configurationMismatch }
+    func formalCall(for action: Action) throws -> FormalActionCall { throw ExplorationError.configurationMismatch }
+}
+
+private enum ProbeFault: Error, Equatable { case repeated, unselected, replayed }
+
+struct FiniteSafetyObservationTests {
+    private typealias Graph = ReachabilityGraph<SafetyOccurrence>
+    private typealias Claim = TemporalCondition<@Sendable (Int, Int) throws -> Bool>
+
+    private func retained(_ claim: Claim) throws -> Graph {
+        try Graph(initialMachines: [.init(snapshot: 0, claim: claim)], maximumStates: 2,
+                  checking: .init(properties: [.finite], checkDeadlock: false))
+    }
+
+    @Test("A failing edge to the root precedes a later state limit or fault")
+    func backEdge() {
+        for tail in [SafetyOccurrence.Tail.overBudget, .fault] {
+            #expect(throws: Never.self) {
+                let start = SafetyOccurrence(snapshot: 0, claim: .always { $0 != 1 || $1 != 0 }, tail: tail)
+                let result = try Graph.check(initialMachines: [start], maximumStates: 2,
+                                             checking: .init(properties: [.finite], checkDeadlock: false))
+                guard case .counterexample(let violation) = result else {
+                    Issue.record("Lost the first conclusive transition")
+                    return
+                }
+                #expect(violation.trace.map { $0.state } == [0, 1, 0])
+                #expect(violation.trace.compactMap { $0.action } == [.stay, .stay])
+            }
+        }
+    }
+
+    @Test("An exhaustive traversal still observes a fault after a failing back edge")
+    func faultAfterRepeat() {
+        let start = SafetyOccurrence(snapshot: 0, claim: .always { $0 != 1 || $1 != 0 }, tail: .fault)
+        #expect(throws: ProbeFault.unselected) {
+            _ = try Graph(initialMachines: [start], maximumStates: 2,
+                          checking: .init(properties: [.finite], checkDeadlock: false))
+        }
+    }
+
+    @Test("The same physical row serves arrival, all-only temporal judgment and reporting")
+    func parallel() throws {
+        let work = Locked<[Int]>([])
+        let leaf = Claim.always { before, after in
+            work.withLock { $0.append(10 * before + after) }
+            return true
+        }
+        let graph = try retained(.all([.eventually { _, after in after == 0 }, .all([leaf])]))
+        #expect(graph.temporalResults[.finite]?.status == .satisfied)
+        // The rejected 2 is tested raw. Number 1 supplies two distinct parallel
+        // edges and a real self move. The repeated 0 has already been expanded.
+        #expect(work.withLock { $0 } == [0, 11, 1, 11, 1, 22, 2, 0, 10, 11, 11])
+    }
+
+    @Test("A transition to an existing identity can fail, yet no new state is needed")
+    func existing() throws {
+        let visits = Locked(0)
+        let graph = try retained(.always { before, after in
+            guard before == 1 && after == 0 else { return true }
+            return visits.withLock { $0 += 1; return false }
+        })
+        let prefix = try #require(graph.temporalResults[.finite]?.safetyPrefix)
+        #expect(prefix.states == [0, 1, 0])
+        #expect(prefix.actions.count == 2)
+        #expect(!prefix.isOutsideRetainedGraph)
+        #expect(visits.withLock { $0 } == 1)
+    }
+
+    @Test("Equal VIEW roots each have an arrival, including the root retained directly by identity")
+    func repeatedRoots() throws {
+        let reads = Locked<[Int]>([])
+        let root = SafetyOccurrence(snapshot: 0, claim: .always { before, after in
+            reads.withLock { $0.append(10 * before + after) }
+            return true
+        })
+        let starts = [root, root]
+        let graph = try Graph(initialMachines: starts, maximumStates: 2,
+            checking: .init(properties: [.finite], checkDeadlock: false),
+            behavior: .specification, fairness: []) { checking, safety, reachability, fairness, retain, observe in
+            try CheckerRun.validate(initialMachines: starts, maximumStates: 2, checking: checking,
+                stopOnViolation: safety, stopOnReachability: reachability, fairness: fairness,
+                retaining: retain, identity: { machine, _ in machine.snapshot }, observe: observe)
+        }
+        #expect(graph.stateCount == 2)
+        // The first two zeros are the two initial evaluations. The next zero
+        // is the arrival on 1 → 0, immediately followed by that physical move.
+        let actual = reads.withLock { $0 }
+        #expect(actual == [0, 0, 11, 1, 11, 1, 22, 2, 0, 10, 11, 11])
+        #expect(graph.temporalResults[.finite]?.status == .satisfied)
+    }
+
+    @Test("A later edge can disprove an earlier declaration after a shallower sibling already failed")
+    func declarationOrder() throws {
+        let graph = try retained(.all([
+            .all([.always { before, after in before != 1 || after != 0 }]),
+            .always { before, after in before != 0 || after != 1 }
+        ]))
+        let prefix = try #require(graph.temporalResults[.finite]?.safetyPrefix)
+        #expect(prefix.states == [0, 1, 0])
+        #expect(prefix.actions == [.stay, .stay])
+        #expect(!prefix.isOutsideRetainedGraph)
+    }
+
+    @Test("An omitted move binds to its concrete arrival and has no retained slot")
+    func excluded() throws {
+        let observed = Locked(0)
+        let graph = try retained(.always { before, after in
+            guard before == 0 && after == 2 else { return true }
+            return observed.withLock { $0 += 1; return false }
+        })
+        let prefix = try #require(graph.temporalResults[.finite]?.safetyPrefix)
+        #expect(prefix.states == [0, 2])
+        #expect(prefix.actions == [.stay])
+        #expect(prefix.isOutsideRetainedGraph)
+        #expect(observed.withLock { $0 } == 1)
+    }
+
+    @Test("A conditional stays in its selected behavior, even beside an unconditional finite leaf")
+    func conditional() throws {
+        let selected = Locked<[Int]>([])
+        let claim = Claim.conditional({ _, _ in true }, then: .always { _, after in
+            selected.withLock { $0.append(after) }
+            return true
+        }, else: .always { _, _ in throw ProbeFault.unselected })
+        let graph = try retained(.all([.always { _, _ in true }, claim]))
+        #expect(graph.temporalResults[.finite]?.status == .satisfied)
+        let reads = selected.withLock { $0 }
+        #expect(!reads.isEmpty)
+        #expect(!reads.contains(2))
+    }
+
+    @Test("A throwing safety probe stops at the original ordinal, before the next sibling")
+    func rawFault() throws {
+        let reads = Locked<[Int]>([])
+        #expect(throws: ProbeFault.repeated) {
+            _ = try retained(.always { before, after in
+                let visits = reads.withLock { values in values.append(10 * before + after); return values.count }
+                if visits == 5 { throw ProbeFault.repeated }
+                return true
+            })
+        }
+        #expect(reads.withLock { $0 } == [0, 11, 1, 11, 1])
+    }
+
+    @Test("A nested finite conjunction stops at admission without consulting another sibling")
+    func nestedStop() throws {
+        let start = SafetyOccurrence(snapshot: 0, claim: .all([
+            .always { _, _ in true },
+            .all([.always { _, after in after == 0 }, .always { _, after in
+                if after == 1 { throw ProbeFault.unselected }
+                return true
+            }])
+        ]))
+        let result = try Graph.check(initialMachines: [start], maximumStates: 1,
+                                     checking: .init(properties: [.finite], checkDeadlock: false))
+        guard case .counterexample(let violation) = result else {
+            Issue.record("Lost the first conclusive state leaf")
+            return
+        }
+        #expect(violation.trace.map { $0.state } == [0, 1])
+        #expect(violation.trace.compactMap { $0.action } == [.stay])
+    }
+
+    @Test("A concrete excluded target keeps its finite receipt without ending the graph check")
+    func excludedDoesNotStop() throws {
+        let root = SafetyOccurrence(snapshot: 0, claim: .always { _, after in after != 2 })
+        let result = try Graph.check(initialMachines: [root], maximumStates: 2,
+                                     checking: .init(properties: [.finite], checkDeadlock: false))
+        guard case .exhausted(let graph) = result else {
+            Issue.record("A rejected edge replaced graph completion")
+            return
+        }
+        let prefix = try #require(graph.temporalResults[.finite]?.safetyPrefix)
+        #expect(prefix.isOutsideRetainedGraph)
+        #expect(prefix.states == [0, 2])
+    }
+
+    @Test("A finite leaf cannot replace an earlier fair violation of the same claim")
+    func fairSiblingWins() throws {
+        let root = SafetyOccurrence(snapshot: 0, claim: .all([
+            .eventually { _, _ in false },
+            .always { _, after in after != 0 }
+        ]))
+        let result = try Graph.check(initialMachines: [root], maximumStates: 2,
+                                     checking: .init(properties: [.finite], checkDeadlock: false))
+        guard case .exhausted(let graph) = result else {
+            Issue.record("The finite suffix seized a mixed conjunction")
+            return
+        }
+        let answer = try #require(graph.temporalResults[.finite])
+        #expect(answer.status == .violated)
+        #expect(answer.reason == .violatingFairLasso)
+        #expect(answer.witness != nil)
+        #expect(answer.safetyPrefix == nil)
+    }
+
+    @Test("The first false leaf preempts a faulting suffix on the same arrival")
+    func stopsAtFinding() throws {
+        let start = SafetyOccurrence(snapshot: 0, claim: .all([
+            .always { _, _ in false },
+            .always { _, _ in throw ProbeFault.unselected }
+        ]))
+        let result = try Graph.check(initialMachines: [start], maximumStates: 2,
+                                     checking: .init(properties: [.finite], checkDeadlock: false))
+        guard case .counterexample(let violation) = result else {
+            Issue.record("The first raw initial was not decisive")
+            return
+        }
+        #expect(violation.trace.map { $0.state } == [0])
+    }
+
+    @Test("The first false answer forbids reading an out-of-budget suffix")
+    func decisiveStep() throws {
+        let start = SafetyOccurrence(snapshot: 0, claim: .always { before, after in
+            if after == 2 { throw ProbeFault.unselected }
+            return before == after
+        })
+        let result = try Graph.check(initialMachines: [start], maximumStates: 1,
+                                     checking: .init(properties: [.finite], checkDeadlock: false))
+        guard case .counterexample(let violation) = result else {
+            Issue.record("A forbidden transition used the destination's budget")
+            return
+        }
+        #expect(violation.trace.map { $0.state } == [0, 1])
+    }
+
+    @Test("A redirect keeps its concrete failure outside the retained graph")
+    func redirect() throws {
+        let root = SafetyOccurrence(snapshot: 0, claim: .always { _, after in after != 1 })
+        let graph = try Graph(initialMachines: [root], maximumStates: 2,
+            checking: .init(properties: [.finite], checkDeadlock: false),
+            behavior: .specification, fairness: []) { checking, safety, reachability, fairness, retain, observe in
+            try CheckerRun.validate(initialMachines: [root], maximumStates: 2, checking: checking,
+                stopOnViolation: safety, stopOnReachability: reachability, fairness: fairness,
+                retaining: retain, identity: { _, _ in 0 }, observe: observe)
+        }
+        let prefix = try #require(graph.temporalResults[.finite]?.safetyPrefix)
+        #expect(prefix.states == [0, 1])
+        #expect(prefix.isOutsideRetainedGraph)
+        #expect(graph.initialStates == [0])
+    }
+
+    @Test("Sampling tests each candidate before clipping and discharges successful safety without a rescan")
+    func sample() throws {
+        let reads = Locked<[Int]>([])
+        let root = SafetyOccurrence(snapshot: 0, claim: .always { before, after in
+            reads.withLock { $0.append(10 * before + after) }
+            return true
+        })
+        var generator = SystemRandomNumberGenerator()
+        _ = try MachineSimulator.run(initialMachines: [root], maximumDepth: 1,
+            checking: .init(properties: [.finite], checkDeadlock: false), using: &generator)
+        #expect(reads.withLock { $0 } == [0, 11, 1, 11, 1, 22, 2])
+    }
+
+    @Test("Two equal arrivals do not increase the odds of selecting their destination")
+    func sampleDistinct() throws {
+        struct Draw: RandomNumberGenerator {
+            var count = 0
+            mutating func next() -> UInt64 {
+                count += 1
+                return 0xA000_0000_0000_0000
+            }
+        }
+        let root = SafetyOccurrence(snapshot: 0, claim: .always { _, _ in true }, tail: .admitted)
+        #expect(try root.successors(for: .stay).map(\.snapshot) == [1, 2])
+        // A draw at 5/8 selects index 1 in [1, 2] and also in [1, 1, 2].
+        var generator = Draw()
+        let result = try MachineSimulator.run(initialMachines: [root], maximumDepth: 1,
+            checking: .init(properties: [.finite], checkDeadlock: false), using: &generator)
+        guard case .inconclusive(let path, .maximumDepth) = result else {
+            Issue.record("Expected one sampled transition")
+            return
+        }
+        #expect(path.map(\.state) == [0, 2])
+        #expect(generator.count == 2)
+    }
+
+    @Test("Nested leaves keep their order and separate state and move reads on equal explicit slots")
+    func orderedLeafReads() throws {
+        let work = Locked<[Int]>([])
+        func leaf(_ number: Int) -> Claim {
+            .always { before, after in
+                work.withLock { $0.append(100 * number + 10 * before + after) }
+                return true
+            }
+        }
+        let claim = Claim.all([leaf(1), .all([leaf(2)])])
+        let start = SafetyOccurrence(snapshot: 0, claim: claim)
+        var generator = SystemRandomNumberGenerator()
+        _ = try MachineSimulator.run(initialMachines: [start], maximumDepth: 1,
+            checking: .init(properties: [.finite], checkDeadlock: false), using: &generator)
+        // Each candidate supplies its arrival and move to leaf one before leaf two.
+        // The two parallel slots precede the rejected destination in both runs.
+        let first = [100, 200, 111, 101, 211, 201, 111, 101, 211, 201, 122, 102, 222, 202]
+        let sampled = work.withLock { log in
+            defer { log.removeAll() }
+            return log
+        }
+        #expect(sampled == first)
+
+        let graph = try retained(claim)
+        #expect(graph.temporalResults[.finite]?.status == .satisfied)
+        // The back edge and explicit self-loop supply two more complete pairs.
+        let actual = work.withLock { $0 }
+        #expect(actual == first + [100, 110, 200, 210, 111, 111, 211, 211])
+    }
+
+    @Test("A conditional never consumes a root receipt. Equal labels preserve original one-based failure slots")
+    func permutedReceipt() throws {
+        let checker = TemporalGraphAdapter<Int, Int, Int>(
+            graph: .init(count: 2, offsets: [0, 4, 5], targets: [2, 2, 2, 2, 2], initial: [1]),
+            actions: [9, 3, 3, 7, 5], redirects: [1], fairness: [],
+            takes: { _, _, _ in
+                Issue.record("No fairness obligation was supplied")
+                return false
+            }, actionOrder: { $0 < $1 })
+        var receipt = FiniteSafetyReceipt()
+        receipt.record(leaf: 0, state: 2, move: 3)
+        let condition = Claim.all([
+            .conditional({ _, _ in true }, then: .always { _, _ in true },
+                         else: .always { _, _ in throw ProbeFault.unselected }),
+            .always { _, _ in throw ProbeFault.repeated }
+        ])
+        let result = try checker.evaluate(condition, initialStates: [0], checkSafetyPrefixes: true,
+                                          finiteSafety: receipt, renderScope: { "scope \($0)" })
+        #expect(result.report.status == .violated)
+        #expect(result.trace == SwiftTLA.Trace(path: [1, 2], loop: [], edges: [3]))
+    }
+}

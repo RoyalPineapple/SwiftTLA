@@ -80,11 +80,11 @@ public struct CheckReport: Sendable, Equatable, Codable, CustomStringConvertible
         case undetermined
     }
 
-    /// Where the model's code stopped the process. The traced rerun names what was running; Swift's message and the
+    /// Where the model's code stopped the process. Its last published site names what was running. Swift's message and the
     /// line it names come from what the Swift runtime wrote. Each is nil when it was not found.
     public struct Crash: Sendable, Equatable, Codable {
         /// What was running: `action sell(seat: 3)`, `the action constraint on a step of sell(seat: 3)`, `the claims and
-        /// constraints of a state` or `building the initial states`. Nil when the traced rerun did not crash.
+        /// constraints of a state` or `building the initial states`. Nil when the original child left no usable site.
         public let during: String?
         /// What Swift said, such as `Unexpectedly found nil while unwrapping an Optional value`.
         public let message: String?

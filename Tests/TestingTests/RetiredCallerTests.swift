@@ -25,17 +25,13 @@ struct RetiredCallerTests {
     }
 
     private func take(_ action: Machine.Action, on machine: inout Machine, recording turns: inout [RecordedTurn]) throws {
-        let before = machine.snapshot
-        try machine.step(action)
-        let recorded = try machine._recordedTurn(action, from: before, to: machine.snapshot)
-        turns.append(try #require(recorded))
+        turns.append(try machine.takeObserved(action))
     }
 
     private func takeInside(_ machine: inout Machine, recording turns: inout [RecordedTurn],
                             matching matches: (Machine) throws -> Bool) throws {
-        var context = CheckingContext(registers: Machine.CheckingRegisters())
         let alternatives = try (1...machine.layout.count).flatMap {
-            try machine.insideStep($0, checking: &context)
+            try machine.insideStep($0)
         }.filter { try matches($0.machine) }
         let step = try #require(alternatives.first)
         #expect(alternatives.count == 1)
@@ -102,7 +98,7 @@ struct RetiredCallerTests {
             $0.carried == nil && $0.senderRole(in: RetiredCallerStore._SwiftTLASystem.members) == "inventory"
         })
         let originalHop = try #require(oldReply.address?.hops.first)
-        let validRetirement = try outbox.receiverSteps(machine.snapshot.members, configuration: machine.snapshot.configuration,
+        let validRetirement = try outbox.receiverBindings(machine.snapshot.members, configuration: machine.snapshot.configuration,
                                                        front: oldReply)
         try #require(validRetirement.count == 1)
         var forged = oldReply
@@ -110,7 +106,7 @@ struct RetiredCallerTests {
         #expect(forged.address?.retired == true)
         #expect(forged.baseName == oldReply.baseName)
         #expect(throws: SystemMachineError.memberMismatch) {
-            _ = try outbox.receiverSteps(machine.snapshot.members, configuration: machine.snapshot.configuration, front: forged)
+            _ = try outbox.receiverBindings(machine.snapshot.members, configuration: machine.snapshot.configuration, front: forged)
         }
 
         try takeInside(&machine, recording: &turns) {
@@ -193,8 +189,7 @@ extension RetiredCallerTests {
         let fair = conditions.filter { $0.name.hasPrefix(prefix) }
         let other = conditions.filter { $0.name.hasPrefix(otherPrefix) }
         try #require(!fair.isEmpty && !other.isEmpty)
-        var registers = CheckingContext(registers: Machine.CheckingRegisters())
-        let candidates = try machine.steps(checking: &registers).filter {
+        let candidates = try machine.steps().filter {
             self.messages($0.machine, replies: false).contains { $0.address?.copy == id.number && $0.address?.retired == false }
         }
         let send = try #require(candidates.first)

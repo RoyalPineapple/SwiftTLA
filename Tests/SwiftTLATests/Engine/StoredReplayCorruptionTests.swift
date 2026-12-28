@@ -76,27 +76,67 @@ struct StoredReplayCorruptionTests {
             shorterStops: original.shorterStops, stopOnViolation: original.stopOnViolation,
             stopOnReachability: original.stopOnReachability, retainGraph: original.retainGraph,
             temporalClaims: original.temporalClaims, explore: original.explore, paths: original.paths,
-            replay: mutated, pendingClaim: original.pendingClaim, temporalBroken: original.temporalBroken,
-            graph: original.graph, findings: original.findings, searchedAll: original.searchedAll,
-            tracing: original.tracing, leadTrace: original.leadTrace, temporalTrace: original.temporalTrace,
-            temporalBrokeAny: original.temporalBrokeAny, temporalOpen: original.temporalOpen,
-            temporalVacuous: original.temporalVacuous)
+            replay: mutated, claim: original.claim, acceptsFinite: original.acceptsFinite,
+            checksMoves: original.checksMoves, boundaryVisit: original.boundaryVisit,
+            boundarySource: original.boundarySource, visits: original.visits,
+            projected: original.projected, graph: original.graph,
+            tracing: original.tracing, leadTrace: original.leadTrace,
+            temporalStatus: original.temporalStatus, temporalTrace: original.temporalTrace)
     }
 
-    private func waiting(for graph: StateGraph) -> Checker {
-        let state = Checker.State(pendingClaim: 1, graph: graph, searchedAll: true)
-        return Checker(_swiftTLALoading: state, configuration: .init(
-            budget: graph.count, goals: 1, invariants: 1, usesView: false, frozenFields: 0, shorterStops: false,
-            stopOnViolation: false, stopOnReachability: false, retainGraph: true, temporalClaims: 1))
+    /// Drive the real owner to the claim, so its completion status follows the explored rows.
+    private func waiting(for graph: StateGraph) throws -> Checker {
+        var owner = Checker(budget: graph.count, goals: 1, invariants: 1, usesView: false, frozenFields: 0,
+                            shorterStops: false, stopOnViolation: false, stopOnReachability: false,
+                            retainGraph: true, temporalClaims: 1)
+        let arrive = Checker.StepInput.arrive(changed: .init(members: []), containsGoal: .init(members: []), permitted: true)
+        func send(_ input: Checker.StepInput) throws {
+            owner._said.removeAll()
+            _ = try owner._performStep(input)
+        }
+        try send(.start)
+        for _ in graph.initial {
+            try send(arrive)
+            try send(.constraint(holds: true))
+            try send(.observedGoals(found: .init(members: [false])))
+            try send(.safety(broken: .init(members: [false])))
+            try send(.identity(seen: 0, moved: false))
+        }
+        try send(.initialsDone)
+        var known = graph.initial.count
+        for source in 1...graph.count {
+            try #require(owner._said == [.expand(state: .init(number: source))])
+            for slot in graph.offsets[source - 1]..<graph.offsets[source] {
+                let target = graph.targets[slot]
+                try send(arrive)
+                if target <= known {
+                    try send(.identity(seen: target, moved: false))
+                    try #require(owner._said == [.retained(state: .init(number: target))])
+                } else {
+                    try send(.identity(seen: 0, moved: false))
+                    try send(.constraint(holds: true))
+                    try send(.observedGoals(found: .init(members: [false])))
+                    try send(.safety(broken: .init(members: [false])))
+                    try #require(owner._said == [.admitted(state: .init(number: target))])
+                    known += 1
+                }
+            }
+            try send(.expanded(stoppedWithMoves: false, stoppedWithout: false))
+        }
+        try #require(owner._said == [.topology])
+        try send(.sealed(graph: graph, projected: []))
+        try #require(owner._said.last == .temporalClaim(number: .init(number: 1)))
+        owner._said.removeAll()
+        return owner
     }
 
     @Test(arguments: [0, 2])
     func aTemporalWitnessMustStartAtAnInitialState(_ loop: Int) throws {
         let graph = StateGraph(count: 2, offsets: [0, 1, 2], targets: [2, 2], initial: [1])
-        var owner = waiting(for: graph)
+        var owner = try waiting(for: graph)
         let wrong = Trace(path: [2], loop: [2], edges: [loop])
         #expect(throws: Refusal.self) { try owner.judged(status: .violated, trace: wrong) }
-        #expect(owner.pendingClaim == 1 && !owner.replay.replaying && owner._said.isEmpty)
+        #expect(owner.claim == 1 && !owner.replay.replaying && owner._said.isEmpty)
         let right = Trace(path: [1, 2], loop: [2], edges: [1, loop])
         try owner.judged(status: .violated, trace: right)
         #expect(owner._said == [.confirm(from: .init(number: 1), to: .init(number: 2), edge: 1)])
@@ -104,12 +144,12 @@ struct StoredReplayCorruptionTests {
 
     private func pending(_ item: Case) throws -> Checker {
         let graph = item.graph
-        var owner = waiting(for: graph)
+        var owner = try waiting(for: graph)
         let trace = Trace(path: item.path, loop: [graph.count], edges: [item.slot, 0])
         try owner.judged(status: .violated, trace: trace)
         let expected = Checker.Output.confirm(from: .init(number: 1), to: .init(number: graph.count), edge: item.slot)
         try #require(owner._said == [expected])
-        try #require(owner.replay.replaying && owner.replay.step == 0)
+        try #require(owner.claim == -1 && owner.replay.replaying && owner.replay.step == 0)
         return owner
     }
 
@@ -135,11 +175,19 @@ struct StoredReplayCorruptionTests {
         let item = try #require(cases.first)
         let owner = try pending(item)
         var state = Replay.Machine._heldMachine(owner.replay).state
-        try #require(state.path == [1, 2, 2])
-        state.path[1] = 1
+        let trace = state.trace
+        try #require(trace == Trace(path: [1, 2], loop: [2], edges: [1, 0]))
+        // Change just the last prefix state. The requested head no longer names slot 1,
+        // and the loop does not close on the end of the prefix.
+        state.trace = Trace(path: [1, 1], loop: trace.loop, edges: trace.edges)
         let disconnected = Replay(_swiftTLALoading: state)
         #expect(!disconnected.asksOnlyMoves)
-        state.path = [1, 2, 2]
+        #expect(!replacingReplay(in: owner, with: disconnected).confirmationMatchesGraph)
+        state.trace = Trace(path: [1, 1], loop: [1], edges: trace.edges)
+        let forged = Replay(_swiftTLALoading: state)
+        #expect(forged.asksOnlyMoves)
+        #expect(!replacingReplay(in: owner, with: forged).confirmationMatchesGraph)
+        state.trace = trace
         state.step = 1
         let stutter = Replay(_swiftTLALoading: state)
         #expect(!stutter.asksOnlyMoves)

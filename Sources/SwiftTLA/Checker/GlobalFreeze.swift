@@ -38,12 +38,10 @@ public struct GlobalFreeze: Sendable, Equatable {
 package struct FreezeTraversal {
     private let policy: GlobalFreeze
     private let tokens: [TLAStateProjection.Token]
-    private let observations: CheckingContextObservations?
     private var hitLevels: [Int]
 
-    package init(_ policy: GlobalFreeze, observations: CheckingContextObservations? = nil) throws {
+    package init(_ policy: GlobalFreeze) throws {
         self.policy = policy
-        self.observations = observations
         hitLevels = Array(repeating: 0, count: policy.fields.count)
         tokens = try policy.fields.map {
             guard let token = TLAStateProjection.Token(validating: $0.formalName) else {
@@ -67,7 +65,6 @@ package struct FreezeTraversal {
     func observedFields<Machine: StateMachine>(
         from source: Machine, to target: Machine, successorLevel: Int, hits hitLevels: [Int]
     ) throws -> (changed: [Bool], containsGoal: [Bool]) {
-        observations?.recordLevelRead()
         let after = try target.formalProjection(of: target.snapshot)
         var before: TLAStateProjection?
         var changed = Array(repeating: false, count: tokens.count)

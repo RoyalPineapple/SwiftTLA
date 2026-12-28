@@ -10,10 +10,11 @@ struct LiveClaimsSelfCheck {
     @Owned private(set) var checker: Checker
     @Owned private(set) var judge = TemporalJudge()
 
-    // The first ten author actions finish the graph. The judge then takes its own internal steps.
+    // The first ten author actions close the row. The next seals it. The judge then takes its own internal steps.
     private(set) var turn = 0
     private(set) var publications = 0
-    private(set) var graph = StateGraph(count: 0, offsets: [0], targets: [], initial: [])
+    private(set) var slots: [Int] = []
+    var offered: StateGraph { StateGraph(count: 1, offsets: [0, slots.count], targets: slots, initial: [1]) }
     private(set) var claim = 0
     private(set) var requested = false
     private(set) var answered = false
@@ -38,10 +39,10 @@ struct LiveClaimsSelfCheck {
     /// The author supplies the graph through ordinary discovery and the two predicate tables
     /// through the judge's actual requests. Only the judge can supply a status and witness.
     @Fair @Action mutating func advance() throws {
-        try #when(turn <= 10 || turn == 13
-                  || ((turn == 11 || turn == 14) && requested)
-                  || ((turn == 12 || turn == 15) && answered)
-                  || (turn == 16 && waiting && !withholdConfirmation))
+        try #when(turn <= 11 || turn == 14
+                  || ((turn == 12 || turn == 15) && requested)
+                  || ((turn == 13 || turn == 16) && answered)
+                  || (turn == 17 && waiting && !withholdConfirmation))
         if turn == 0 {
             try checker.start()
         } else if turn == 1 {
@@ -62,16 +63,18 @@ struct LiveClaimsSelfCheck {
             try checker.identity(seen: 1, moved: false)
         } else if turn == 9 {
             try checker.expanded(stoppedWithMoves: false, stoppedWithout: false)
-        } else if turn == 10 || turn == 13 {
+        } else if turn == 10 {
+            try checker.sealed(graph: offered, projected: [])
+        } else if turn == 11 || turn == 14 {
             let fairness = Fairness(strong: [false], takes: [true], enabled: [true])
-            let input = TemporalGraph(graph: graph, fairness: fairness, stateRanks: [1], actionRanks: [2, 1])
+            let input = TemporalGraph(graph: offered, fairness: fairness, stateRanks: [1], actionRanks: [2, 1])
             judge.judge(input: input, formula: [TemporalClause(kind: .eventually, children: 0)],
                         safetyPrefixes: false, fairnessAvailable: true)
             requested = false
             answered = false
-        } else if turn == 11 || turn == 14 {
-            try judge.evaluated(TemporalNode(kind: .eventually, children: 0, states: [claim == 1], moves: [], trigger: []))
         } else if turn == 12 || turn == 15 {
+            try judge.evaluated(TemporalNode(kind: .eventually, children: 0, states: [claim == 1], moves: [], trigger: []))
+        } else if turn == 13 || turn == 16 {
             try checker.judged(status: status, trace: trace)
         } else {
             try checker.stepped(taken: waiting)
@@ -106,32 +109,34 @@ struct LiveClaimsSelfCheck {
         case .reachability: record(publications == 2)
         case .invariants: record(publications == 3)
         case .lookUpIdentity: record(publications == 4 || publications == 7)
-        case .retained: record(publications == 8)
+        case .retained(let state):
+            record(publications == 8 && state.number == 1)
+            slots.append(state.number)
         case .admitted(let state): record(publications == 5 && state.number == 1)
         case .expand(let state): record(publications == 6 && state.number == 1)
+        case .topology: record(publications == 9 && slots == [1])
         case .findings(let found):
-            record(publications == 9 && found.sources.isEmpty && found.firstBreaks == [0]
+            record(publications == 10 && found.sources.isEmpty && found.firstBreaks == [0]
                    && found.stop == 0 && found.lead == 0 && found.leadStop == 0)
         case .fairness(let explored):
-            record(publications == 10 && explored.count == 1 && explored.initial == [1]
+            record(publications == 11 && explored.count == 1 && explored.initial == [1]
                    && explored.offsets == [0, 1] && explored.targets == [1])
-            graph = explored
         case .temporalClaim(let number):
-            record((publications == 11 && number.number == 1) || (publications == 13 && number.number == 2))
+            record((publications == 12 && number.number == 1) || (publications == 14 && number.number == 2))
             claim = number.number
         case .confirm(let from, let to, let edge):
-            record(publications == 14 && answered && !waiting && delivered == 1 && claim == 2
+            record(publications == 15 && answered && !waiting && delivered == 1 && claim == 2
                    && from.number == 1 && to.number == 1 && edge == 1 && trace == expected)
             waiting = from.number == 1 && to.number == 1 && edge == 1
         case .temporalVerdict(let number, let decision, let replayed):
             record(answered && number.number == claim && claim == delivered + 1
                    && decision == status && replayed == trace
-                   && ((publications == 12 && claim == 1) || (publications == 15 && claim == 2 && waiting)))
+                   && ((publications == 13 && claim == 1) || (publications == 16 && claim == 2 && waiting)))
             delivered += 1
         case .verdict(let verdict, let goals):
             switch verdict {
             case .broken(let witness):
-                record(publications == 16 && !reported && delivered == 2 && witness == expected
+                record(publications == 17 && !reported && delivered == 2 && witness == expected
                        && goals.searchedAll && goals.reached.members == [false])
                 reported = true
             case .holds, .undecided: fault = true
@@ -148,14 +153,14 @@ struct LiveClaimsSelfCheck {
     }
 
     @Invariant var exactAnswers: Bool {
-        !fault && delivered == (turn == 17 ? 2 : (turn >= 13 ? 1 : 0)) && reported == (turn == 17)
-            && (turn < 10 || checker.searchedAll)
+        !fault && delivered == (turn == 18 ? 2 : (turn >= 14 ? 1 : 0)) && reported == (turn == 18)
+            && (turn < 10 || (turn == 10 ? checker.graph.count == 0 && !(checker.graph.count > 0 && checker.explore.exploration.outcome == .exhausted)
+                : (checker.graph.count > 0 && checker.explore.exploration.outcome == .exhausted) && checker.graph == offered))
     }
 
     @Invariant var confirmsBeforeReporting: Bool {
-        checker.temporalBrokeAny == confirmed && checker.temporalTrace == (confirmed ? expected : emptyTrace)
-            && !checker.temporalOpen && !checker.temporalVacuous
-            && (turn != 16 || (waiting && checker.pendingClaim == 0 && checker.temporalBroken == 2
+        checker.temporalStatus == (confirmed ? .violated : .satisfied) && checker.temporalTrace == (confirmed ? expected : emptyTrace)
+            && (turn != 17 || (waiting && checker.claim == -2
                 && checker.replay.replaying && checker.replay.step == 0 && checker.replay.trace == expected))
     }
 

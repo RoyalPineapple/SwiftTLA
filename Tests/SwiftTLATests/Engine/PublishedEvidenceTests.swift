@@ -18,6 +18,9 @@ struct PublishedEvidenceTests {
             stopOnReachability: false, retainGraph: true, temporalClaims: 0))
         var state = 0
         var source = 0
+        var initial: [Int] = []
+        var targets: [Int] = []
+        var offsets = [0]
         var observed: [Observation] = []
         var pending: [Checker.Output] = []
         func send(_ input: Checker.StepInput) throws {
@@ -29,7 +32,10 @@ struct PublishedEvidenceTests {
         }
         func endRow() throws {
             if source == 0 { try send(.initialsDone) }
-            else { try send(.expanded(stoppedWithMoves: false, stoppedWithout: bad == nil)) }
+            else {
+                try send(.expanded(stoppedWithMoves: false, stoppedWithout: bad == nil))
+                offsets.append(targets.count)
+            }
         }
 
         try send(.start)
@@ -44,7 +50,20 @@ struct PublishedEvidenceTests {
             case .probeTemporal, .temporal: try send(.probed)
             case .reachability: try send(.observedGoals(found: .init(members: [false])))
             case .invariants: try send(.safety(broken: .init(members: [state == bad])))
-            case .admitted, .retained, .skipped: try endRow()
+            case .admitted(let assigned):
+                try #require(assigned.number == state)
+                if source == 0 { initial.append(state) } else { targets.append(state) }
+                try endRow()
+            case .retained(let assigned):
+                try #require(assigned.number == state)
+                if source > 0 { targets.append(state) }
+                try endRow()
+            case .skipped: try endRow()
+            case .topology:
+                // The budget case can stop before the current row is closed.
+                let admitted = min(count, budget)
+                offsets.append(contentsOf: repeatElement(targets.count, count: admitted + 1 - offsets.count))
+                try send(.sealed(graph: .init(count: admitted, offsets: offsets, targets: targets, initial: initial), projected: []))
             case .found(let number): observed.append(.found(number))
             case .findings: break
             case .confirm(let from, let to, let edge):
@@ -96,13 +115,19 @@ extension PublishedEvidenceTests {
             _ = try run.send(.identity(seen: 0, moved: false))
         }
         _ = try run.send(.initialsDone)
-        for row in [[2, 1], [1]] {
+        let rows = [[2, 1], [1]]
+        for row in rows {
             for target in row {
                 _ = try run.send(arrive)
                 let reply = try run.send(.identity(seen: target, moved: false))
-                try #require(reply == [.retained])
+                try #require(reply == [.retained(state: .init(number: target))])
             }
-            _ = try run.send(.expanded(stoppedWithMoves: false, stoppedWithout: false))
+            let done = try run.send(.expanded(stoppedWithMoves: false, stoppedWithout: false))
+            if done == [.topology] {
+                let snapshot = StateGraph(count: 2, offsets: [0, 2, 3], targets: rows.flatMap { $0 }, initial: [1, 2])
+                let claims = try run.send(.sealed(graph: snapshot, projected: []))
+                try #require(claims.last == .temporalClaim(number: .init(number: 1)))
+            }
         }
         try #require(run.exploredGraph.offsets == [0, 2, 3])
         try #require(run.exploredGraph.targets == [2, 1, 1])
@@ -140,5 +165,74 @@ extension PublishedEvidenceTests {
                 #expect(refused == [.checkerBug])
             }
         }
+    }
+
+    @Test("The first stop and later shorter stop follow the finding, even when the last row exhausts the budget",
+          arguments: [3, 4])
+    func distinctStops(_ budget: Int) throws {
+        var machine = CheckerRun(configuration: .init(budget: budget, goals: 1, invariants: 1,
+            usesView: false, frozenFields: 0, shorterStops: true, stopOnViolation: false,
+            stopOnReachability: false, retainGraph: true, temporalClaims: 0))
+        let arrival = Checker.StepInput.arrive(changed: .init(members: []), containsGoal: .init(members: []), permitted: true)
+        func review(_ bad: Bool) throws -> [Checker.Output] {
+            _ = try machine.send(.constraint(holds: true))
+            _ = try machine.send(.observedGoals(found: .init(members: [false])))
+            return try machine.send(.safety(broken: .init(members: [bad])))
+        }
+        _ = try machine.send(.start)
+        _ = try machine.send(arrival)
+        _ = try review(false)
+        _ = try machine.send(.identity(seen: 0, moved: false))
+        _ = try machine.send(.initialsDone)
+        for _ in 0..<2 {
+            _ = try machine.send(arrival)
+            _ = try machine.send(.identity(seen: 0, moved: false))
+            _ = try review(false)
+        }
+        _ = try machine.send(.expanded(stoppedWithMoves: false, stoppedWithout: false))
+        _ = try machine.send(arrival)
+        _ = try machine.send(.identity(seen: 0, moved: false))
+        let broken = try review(true)
+        // The child's admission is synchronous. Budget deferral is resolved after the finding.
+        let found = Checker.Output.found(number: 1)
+        let expected: [Checker.Output] = budget == 3 ? [found, .skipped] : [.admitted(state: .init(number: 4)), found]
+        try #require(broken == expected)
+        _ = try machine.send(.expanded(stoppedWithMoves: true, stoppedWithout: false))
+        var reports = try machine.send(.expanded(stoppedWithMoves: false, stoppedWithout: true))
+        if budget == 4 {
+            try #require(reports == [.expand(state: .init(number: 4))])
+            reports = try machine.send(.expanded(stoppedWithMoves: false, stoppedWithout: false))
+        }
+
+        try #require(reports == [.topology])
+        let graph = StateGraph(count: budget, offsets: budget == 4 ? [0, 2, 3, 3, 3] : [0, 2, 2, 2],
+                               targets: budget == 4 ? [2, 3, 4] : [2, 3], initial: [1])
+        reports = try machine.send(.sealed(graph: graph, projected: []))
+        let root = StateID(number: 1)
+        let two = StateID(number: 2), three = StateID(number: 3)
+        let first = Trace(path: [1, 2], loop: [], edges: [1])
+        let shorter = Trace(path: [1, 3], loop: [], edges: [2])
+        let move = Checker.Output.confirm(from: root, to: two, edge: 1)
+        try #require(reports == [
+            .findings(findings: .init(sources: [2], firstBreaks: [1], stop: 2, lead: 0, leadStop: 3)), move
+        ])
+        let initialReport = machine.checker
+        try #require(initialReport.tracing == 1)
+        let finding = try machine.send(.stepped(taken: true))
+        try #require(finding == [.finding(number: 1, trace: first), move])
+        let firstStop = machine.checker
+        try #require(firstStop.tracing == -2)
+        let stop = try machine.send(.stepped(taken: true))
+        try #require(stop == [.stopped(at: two, trace: first), .confirm(from: root, to: three, edge: 2)])
+        let secondStop = machine.checker
+        try #require(secondStop.tracing == -3)
+        let final = try machine.send(.stepped(taken: true))
+        #expect(final == [
+            .stopped(at: three, trace: shorter),
+            .verdict(verdict: .broken(trace: shorter), goals: .init(reached: .init(members: [false]), searchedAll: budget == 4))
+        ])
+        let done = machine.checker
+        #expect(done.tracing == 0 && done.leadTrace == shorter)
+        #expect(done.explore.exploration.outcome == (budget == 4 ? .exhausted : .stateLimit))
     }
 }

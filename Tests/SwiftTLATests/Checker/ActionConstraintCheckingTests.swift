@@ -20,7 +20,7 @@ struct ActionConstraintCheckingTests {
         #expect(graph.transitions.values.flatMap { $0 }.count == 1)
         #expect(graph.deadlockedStates.isEmpty)
 
-        let result = try MachineValidator.run(initialMachines: [initial], maximumStates: 4,
+        let result = try CheckerRun.run(initialMachines: [initial], maximumStates: 4,
             checking: .init(properties: [], checkDeadlock: true), stopOnViolation: false) { _ in }
         #expect(result.states == 2)
         #expect(result.edges == 1)
@@ -63,7 +63,7 @@ struct ActionConstraintCheckingTests {
         #expect(graph.transitions[boundary] == nil)
         #expect(try graph.trace(to: boundary).map { $0.state.state.count } == [0, 1, 2])
 
-        let result = try MachineValidator.run(initialMachines: [initial], maximumStates: 4,
+        let result = try CheckerRun.run(initialMachines: [initial], maximumStates: 4,
             checking: selected, stopOnViolation: false) { _ in }
         #expect(result.states == 2)
         #expect(result.edges == 1)
@@ -125,13 +125,11 @@ struct ActionConstraintCheckingTests {
         }
     }
 
-    // With an action constraint the search collects every outcome of a step before it admits any, so the state limit
-    // cannot end the search first: the later branch's division by zero stops the process even with room for one state.
-    @Test("With an action constraint, the later branch traps before the state limit is seen")
-    func constrainedSearchEvaluatesEveryBranchBeforeTheStateLimit() async {
-        await #expect(processExitsWith: .failure) {
-            // A thrown error returns normally, so only a stop of the process fails the child.
-            _ = try? ReachabilityGraph(initialMachines: [ActionConstrainedMixedOutcomeModel.Machine.makeMachine()], maximumStates: 1)
+    @Test("An enabled action constraint preserves the earlier state cutoff")
+    func constrainedSearchStopsAtTheStateLimit() throws {
+        let start = try ActionConstrainedMixedOutcomeModel.Machine.makeMachine()
+        #expect(throws: ExplorationError.stateLimitExceeded(1)) {
+            _ = try ReachabilityGraph(initialMachines: [start], maximumStates: 1)
         }
     }
     #endif

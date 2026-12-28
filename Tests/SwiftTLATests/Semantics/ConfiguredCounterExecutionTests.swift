@@ -102,7 +102,7 @@ struct ConfiguredCounterExecutionTests {
             try ReachabilityGraph(initialMachines: recordMachines, maximumStates: 10)
         }
         #expect(throws: ExplorationError.configurationMismatch) {
-            try MachineValidator.run(initialMachines: recordMachines, maximumStates: 10,
+            try CheckerRun.run(initialMachines: recordMachines, maximumStates: 10,
                 checking: .init(properties: [], checkDeadlock: false), stopOnViolation: false) { _ in }
         }
     }

@@ -10,10 +10,6 @@ enum Gap: Sendable {
     /// The system machine does not run copies that hold members of their own: it refuses to build them
     /// (`copiesNotBuilt`), or, for a member given a link, cannot resolve that link inside a copy (`unresolvedLink`).
     case copiesThatHoldMembers
-    /// The system machine delivers to a linked member while one of the member's owned members can still take a turn;
-    /// the member's own export, and TLC's graph, hold the message back until the member is idle. The system machine
-    /// keeps its old meaning until it is deleted; the composer gives TLC's graph.
-    case deliversToABusyMember
     /// A holder whose process awaits a linked member's answer: `#check`'s search on the system machine throws
     /// `memberMismatch` routing the answer back, so `#check` gives no verdict, and the runs have no check graph to be
     /// confirmed against (no run evidence yet). The composer gives TLC's graph (ComposedShapeTests). Goes with the system
@@ -43,7 +39,7 @@ struct CompiledShape: Sendable, CustomTestStringConvertible {
             typealias M = SystemMachine<Spec>
             let starts = try M.initialMachines(copies: copies ?? [:])
             let report = try CheckRequest<M>(name, checking: [], deadlock: nil,
-                starts: { _ in .init(states: starts, failures: []) })
+                starts: { _ in starts })
                 .checkReport(maximumStates: 100_000)
             guard case .exhausted(let graph) = report.outcome else { throw Unfinished(description: "\(report)") }
             return (starts, graph)
@@ -69,6 +65,9 @@ struct CompiledShape: Sendable, CustomTestStringConvertible {
             for (source, targets) in graph.transitions {
                 let from = try node(source)
                 for edge in targets { edges.append((from, try node(edge.target))) }
+            }
+            if name == "WL_OC_PNS" || name == "WL_OC_POS" {
+                try checkQueuedCopy(graph, observed: { states[try #require(index[$0])] })
             }
             return ShapeGraph(states: states, starts: starts, edges: edges)
         }
@@ -111,6 +110,9 @@ struct CompositionShapeTests {
     @Test func anEmptyOwnedDictionaryChecksTheTypeOfFutureCopies() throws {
         let refusal = SystemMachineError.copiesNotBuilt("ms", "copies that hold members of their own")
         #expect(throws: refusal) { _ = try T_OC_NON.Machine.initialMachines(copies: ["ms": 1]) }
+        // A linked child has its own runner, even when the holder supplies another link.
+        #expect(throws: refusal) { _ = try T_OC_NLN.Machine.initialMachines(copies: ["ms": 1]) }
+        #expect(throws: refusal) { _ = try T_OC_NLS.Machine.initialMachines(copies: ["ms": 1]) }
 
         let nested = SystemMachineError.copiesNotBuilt("shelves", "copies that hold members of their own")
         #expect(throws: nested) { _ = try FamilyShelfCopies.Machine.initialMachines(copies: ["shelves": 1]) }
@@ -147,10 +149,36 @@ struct CompositionShapeTests {
             } catch {
                 #expect("\(error)".contains("memberMismatch"), "\(shape.name): \(error)")
             }
-        case .deliversToABusyMember:
-            let expected = try #require(held, "no TLC graph for \(shape.name)")
-            #expect(!(try shape.graph(shape.copies)).isIsomorphic(to: expected),
-                "\(shape.name) now holds a message back from a busy member: remove its gap")
         }
     }
+}
+
+/// A second request waits for the first copy's finish. Once it finishes,
+/// the service queue can still withhold room, independently of priority.
+private func checkQueuedCopy<Spec: SystemSpecification>(
+    _ graph: ReachabilityGraph<SystemMachine<Spec>>, observed: (SystemSnapshot) throws -> [String]
+) throws {
+    #expect(graph.stateCount == 63)
+    #expect(graph.edgeCount == 116)
+    var waiting = 0
+    var ready = 0
+    for (state, edges) in graph.transitions {
+        let machine = SystemMachine<Spec>(snapshot: state)
+        let inbox = try #require(machine.wires.firstIndex { $0.carried != nil })
+        guard !state.queues[inbox].isEmpty else { continue }
+        let fields = try observed(state)
+        guard fields.contains("heard={}"), fields.filter({ $0 == "rung=TRUE" }).count == 1 else { continue }
+        waiting += 1
+        let request = machine.wires[inbox].delivery
+        #expect(!edges.contains { $0.action == request })
+        #expect(try machine.successors(for: request).isEmpty)
+        #expect(try !machine.refusesAFront())
+        let finishes = try edges.filter { try !observed($0.target).contains("heard={}") }
+        try #require(finishes.count == 1)
+        let next = finishes[0].target
+        #expect(state.queues[inbox] == next.queues[inbox])
+        if graph.actions(leaving: next).contains(request) { ready += 1 }
+    }
+    #expect(waiting == 6)
+    #expect(ready == 4)
 }

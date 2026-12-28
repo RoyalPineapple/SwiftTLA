@@ -54,14 +54,13 @@ struct DistinctInventoryAnalysisTests {
         #expect(leftStart.state.available && rightStart.state.available)
         #expect(leftStart.state.debug == 0 && rightStart.state.debug == 0)
 
-        var context = CheckingContext(registers: Machine.CheckingRegisters())
-        let starts = try start.steps(checking: &context)
+        let starts = try start.steps()
         try #require(starts.count == 2)
         for (role, other, caller) in [("leftStock", "rightStock", "leftBuyer"), ("rightStock", "leftStock", "rightBuyer")] {
             let enqueued = try #require(starts.first { step in
                 step.machine.snapshot.queues.flatMap { $0 }.contains { $0.address?.caller == caller }
             })
-            let alternatives = try enqueued.machine.steps(checking: &context)
+            let alternatives = try enqueued.machine.observedTurns()
             var outcomes: [Machine] = []
             for step in alternatives {
                 let stock = try inventory(step.machine, role: role)
@@ -69,7 +68,8 @@ struct DistinctInventoryAnalysisTests {
                 #expect(untouched.state.available && untouched.state.debug == 0)
                 if !stock.state.available {
                     outcomes.append(step.machine)
-                    let recorded = try step.machine._recordedTurn(step.action, from: enqueued.machine.snapshot, to: step.machine.snapshot)
+                    let recorded = try step.machine._recordedTurn(step.action, from: enqueued.machine.snapshot, to: step.machine.snapshot,
+                    receipt: step.receipt)
                     let turn = try #require(recorded)
                     #expect(turn.events.delivered.first?.sender == caller)
                     #expect(turn.events.delivered.first?.receiver == role)

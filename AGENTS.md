@@ -27,7 +27,7 @@ Then discover that it really is.
 6. **Delete before abstracting.**
    The best implementation is often the one we no longer need. Every replacement should retire the machinery it supersedes.
 7. **Trust through independent evidence.**
-   Challenge the compiler with independent formal execution, hand-derived expectations, adversarial examples and deliberate mutations. Two implementations agreeing can still mean both are wrong.
+   Challenge the compiler with independent formal execution, hand-derived expectations, adversarial examples and failing models. Two implementations agreeing can still mean both are wrong.
 8. **Be precise about what we know.**
    Distinguish exhaustive, bounded, projected and probabilistic results. Preserve the difference between what happened and what the developer expected.
 9. **Make correctness part of ordinary development.**
@@ -59,7 +59,7 @@ Then discover that it really is.
 - Never hand-edit the generated engines in `Sources/SwiftTLA/Engine`. Change the engine model in `Sources/EngineModels` and regenerate with `scripts/generate-engine-machines.sh`; CI checks the result with `--check`.
 - When a problem appears, stop and question it before you plan a fix. A failing test, a timeout or a slow run is first a question: why does this happen, and should it happen at all? Compare against what the design says must be true. For example, a native check that is slower than TLC is a bug, not a slow case. Name the assumption behind the symptom and check it in the code or with a measurement. Prefer the systemic fix: treat the sickness, not the symptom. Fix the cause once, where every case benefits, rather than patching each case that shows it. Propose exemptions, longer limits, skips or workarounds only after the cause is known and cannot be fixed.
 - A background run with a time limit must stop its whole process tree, not only the parent.
-- A deletion must not lose a row of the seed table (`scripts/seeds.py`) silently. A seed that mutates deleted code goes in the same change, and the pull request names it.
+- Test behavior with real inputs, invalid source, failing models, replay fixtures and independent TLC comparisons. Do not patch product code to inject defects, even in a disposable build. When deleting an implementation, preserve its behavioral coverage at the remaining public boundary.
 
 ## One Way
 
@@ -85,7 +85,7 @@ Then discover that it really is.
 These stay as they are, each for the reason given. A change that turns one of them into a model, or removes it, updates this list in the same pull request.
 
 - **Compiler passes stay hand-written Swift** (parser, desugaring, linker, lowerer, type checker, specializer and the emitters; see [the compiler](Documentation/Compiler.md)). This includes the algorithms inside them: type inference and joins, expression rewriting, argument membership and function inlining. They work on the compiler's own types, the type tree (`CompiledValueType`) and the expression tree (`IRExpr`, about 85 cases, with value and identity payloads). A model cannot name those types. It would need its own copy of each type and a conversion at every call, which is the mirror pattern that "One Way" forbids. Type joins also run inside the type checker's inner loops, where a machine per call would cost speed. Recursive data in models (enums with payloads) does not change this. Revisit only if the compiler's own types become model types. A pass still follows "Compiler Passes and Validation" below.
-- **`MachineSimulator`**: a random walk is a different job from exhaustive checking. The random source and evaluation of the authored model remain here; `SimulationControl` owns the sampled decisions.
+- **`MachineSimulator.run`** delegates to `Sampling.run` for random draws and evaluation of the authored model. `SimulationControl` owns sampled decisions. A partial walk cannot establish that a claim holds.
 - **`swifttla-generate`**: the bootstrap driver that runs the macro expansion outside the compiler, so the engine machines can be generated and committed. It links the same model and declaration expansions as the two compiler plugins, so every macro runs the same code. Only the one-line macro types are declared twice: swift-syntax finds a macro by the type's full name (`SwiftTLAModelPlugin.ModelMacro`), so the plugin module must declare them, and an executable cannot be imported. `MacroExpansionHost` holds the generator's copies. A test checks that the macro declarations, the plugin's list and the host's table name the same macros with the same roles and conformances, and the two hosts behave the same.
 - **The macro roles**: one generator, split across roles because a member macro cannot write into nested types.
 

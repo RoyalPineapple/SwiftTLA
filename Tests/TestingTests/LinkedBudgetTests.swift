@@ -37,6 +37,41 @@ struct LinkedBudgetTests {
         #expect(restored.discoveryStates == 0)
     }
 
+    @Test("The linked plan identifies concrete redirects with or without parent recording")
+    func captureDoesNotDetermineRedirects() throws {
+        typealias Machine = WideBudgetOwner.Machine
+        let starts = try Machine.initialMachines(configuration: .init(alternatives: 3, wrongReplyAt: -1))
+        let selection = try ClaimSelection<Machine>(model: "WideBudgetOwner", selection: [])
+        let request = CheckRequest<Machine>("WideBudgetOwner", checking: selection.checked, deadlock: nil, starts: { _ in starts })
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let limit = defaultCheckStateLimit
+        let plan = try request.linkedSearch(initial: starts, maximumStates: limit, storage: ReductionStorage(root: directory))
+        try #require(plan.reduced)
+        let preparation = LinkedCapture<Machine>.prepare(request, initial: starts, maximumStates: limit, plan: plan)
+        guard case .capture(let observer) = preparation else {
+            Issue.record("Recording must be available for the configured owner: \(preparation)")
+            return
+        }
+        var rows: [[Machine.Action]] = []
+        var redirected: [Set<Int>] = []
+        for recorder in [nil, observer] {
+            var actions: [Machine.Action] = []
+            let search = CheckerRun.linkedSearch(plan, initial: starts, maximumStates: limit, capture: recorder)
+            let result = try search(request.checking, false, false, [], true) { item in
+                if case .edge(_, let action, _) = item.event { actions.append(action) }
+            }
+            let identity = try #require(result.summary.identityEvidence)
+            // All three asks return true. Only the first concrete choice is
+            // the stored representative of that service class.
+            #expect(identity.redirectedEdges.count == 2)
+            rows.append(actions)
+            redirected.append(identity.redirectedEdges)
+        }
+        #expect(rows[0] == rows[1])
+        #expect(redirected[0] == redirected[1])
+    }
+
     private func prepared<Spec: SystemSpecification>(
         _: SystemMachine<Spec>.Type, name: String, starts: [SystemMachine<Spec>],
         expectedStates: Int, expectedEdges: Int, expectedClasses: Int, reply: TLAValue
@@ -44,9 +79,7 @@ struct LinkedBudgetTests {
         typealias Machine = SystemMachine<Spec>
         let root = try #require(starts.first)
         let selection = try ClaimSelection<Machine>(model: name, selection: [])
-        let request = CheckRequest<Machine>(name, checking: selection.checked, deadlock: nil, starts: { _ in
-            .init(states: starts, failures: [])
-        })
+        let request = CheckRequest<Machine>(name, checking: selection.checked, deadlock: nil, starts: { _ in starts })
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
         let storage = ReductionStorage(root: directory)
@@ -69,9 +102,11 @@ struct LinkedBudgetTests {
         #expect(cached.handle == handle && cached.behavior == built.behavior)
         #expect(cached.loaded && !cached.built && !cached.partitioned)
 
-        let concrete = try request.checkReport(initial: starts, maximumStates: 1_000)
-        let reduced = try request.checkReport(initial: starts, maximumStates: 1_000, plan: cold)
-        let reused = try request.checkReport(initial: starts, maximumStates: 1_000, plan: warm)
+        let (concrete, reduced, reused) = try TurnReceipt.recording(for: Machine.self) {
+            (try request.checkReport(initial: starts, maximumStates: 1_000),
+             try request.checkReport(initial: starts, maximumStates: 1_000, plan: cold),
+             try request.checkReport(initial: starts, maximumStates: 1_000, plan: warm))
+        }
         guard case .exhausted(let full) = concrete.outcome,
               case .exhausted(let projected) = reduced.outcome,
               case .exhausted(let loaded) = reused.outcome else {
@@ -94,6 +129,7 @@ struct LinkedBudgetTests {
             #expect(report.claims["completed"] == .reached)
             let witness = try #require(report.witnesses["completed"])
             let turns = witness.steps.compactMap(\.turn)
+            try #require(turns.count == witness.steps.count)
             let replies = turns.flatMap(\.events.delivered).filter { $0.sender == "service" }
             #expect(replies.count == 1)
             #expect(replies.map(\.receiver) == ["client"])
@@ -223,9 +259,7 @@ struct LinkedBudgetTests {
     func cancelledWideDiscovery() async throws {
         typealias Machine = WideBudgetOwner.Machine
         let starts = try Machine.initialMachines(configuration: .init(alternatives: 80, wrongReplyAt: -1))
-        let request = CheckRequest<Machine>("WideBudgetOwner", checking: Set(Machine.Property.allCases), deadlock: nil, starts: { _ in
-            .init(states: starts, failures: [])
-        })
+        let request = CheckRequest<Machine>("WideBudgetOwner", checking: Set(Machine.Property.allCases), deadlock: nil, starts: { _ in starts })
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
         let entered = DispatchSemaphore(value: 0)

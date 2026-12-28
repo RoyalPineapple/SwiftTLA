@@ -20,24 +20,11 @@ extension AssignmentFamilyTests {
                 }
 
                 typealias Initial = AssignmentFamilyInitialization
-                let accepted = try Initial.Machine.initialOutcomes(configuration: .init(overflow: 0))
-                guard accepted.failures.isEmpty, accepted.states.count == 1, let start = accepted.states.first else {
+                let accepted = try Initial.Machine.initialMachines(configuration: .init(overflow: 0))
+                guard accepted.count == 1, let start = accepted.first else {
                     fatalError("Expected one initialized state")
                 }
                 print("initial=\(start.state.x),\(start.state.y),\(start.state.z)")
-                let rejected = try Initial.Machine.initialOutcomes(configuration: .init(overflow: 1))
-                guard rejected.states.isEmpty, rejected.failures.count == 1, let failure = rejected.failures.first,
-                      case .initializer(let site) = failure.site,
-                      case .integerOverflow(.addition, let initialOperands) = failure.failure else {
-                    fatalError("Expected a single reached initializer failure and no start")
-                }
-                let initialized = try failure.formalBindingsBeforeFailure().entries.map { entry in
-                    guard case .int(let value) = entry.value else {
-                        fatalError("Expected an integer in the initializer failure prefix")
-                    }
-                    return "\(entry.token)=\(value)"
-                }.joined(separator: ",")
-                print("initialOverflow=\(site):\(initialOperands.map(String.init).joined(separator: ",")):\(initialized)")
             }
         }
         """#

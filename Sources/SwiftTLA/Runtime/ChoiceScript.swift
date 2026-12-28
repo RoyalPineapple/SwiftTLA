@@ -7,10 +7,15 @@
 /// picker shuffles, so the first run that is not refused takes each value with the chance `randomElement()` gives it.
 @usableFromInline
 final class ChoiceScript: Sendable {
+    enum RecordedAttempt { case waiting, running, delivered, invalid }
+
     @usableFromInline
     struct Run: Sendable {
+        var attempt = RecordedAttempt.waiting
+        var settling = false
         @usableFromInline var script: [Int] = []
         @usableFromInline var taken: [Int] = []
+        var consumedStarts = 0
         @usableFromInline var sizes: [Int] = []
         /// For each choice among values without an order of their own, the order this step gave them.
         @usableFromInline var orders: [(any _AnyChoiceOrder)?] = []
@@ -34,6 +39,63 @@ final class ChoiceScript: Sendable {
     }
 
     @usableFromInline let run = Locked(Run())
+    /// Present only on the short scope that transfers checked starts into Swift.
+    /// A child's property defaults can run inside its holder's initializer.
+    /// Even identical value types cannot spend another declaration's bindings.
+    let starts: (owner: ObjectIdentifier, values: [_InitialBinding])?
+
+    func takeStart<Value>() -> Value {
+        let index = run.withLock {
+            let position = $0.consumedStarts
+            $0.consumedStarts += 1
+            return position
+        }
+        guard let values = starts?.values, values.indices.contains(index), let value = values[index].value as? Value else {
+            preconditionFailure("An authored #anyOf did not match its checked binding")
+        }
+        return value
+    }
+
+    /// Set only around a typed, single-action visit during checker replay.
+    @TaskLocal @usableFromInline static var selected: ChoiceScript?
+    @usableFromInline let expectedSite: Int?
+    @usableFromInline let expectedSizes: [Int]?
+    @usableFromInline let expectedValues: [TLAValue]?
+
+    @usableFromInline
+    func beginRecordedAttempt() throws {
+        try run.withLock {
+            guard $0.attempt == .waiting else {
+                $0.attempt = .invalid
+                throw RecordedChoiceError.mismatch
+            }
+            $0.attempt = .running
+        }
+    }
+
+    /// The sender only owns a prefix. Its enclosing network verifies the complete
+    /// turn after synchronous outputs settle, before delivering any successor.
+    func settlingOutputs() {
+        run.withLock { $0.settling = true }
+    }
+
+    @usableFromInline
+    func verifyRecordedAttempt(settled: Bool = false) throws {
+        try run.withLock {
+            if $0.settling && !settled { return }
+            guard $0.attempt == .running, $0.taken == $0.script, $0.sizes == expectedSizes else {
+                $0.attempt = .invalid
+                throw RecordedChoiceError.mismatch
+            }
+            $0.attempt = .delivered
+        }
+    }
+
+    @usableFromInline
+    func invalidateRecordedAttempt() {
+        run.withLock { $0.attempt = .invalid }
+    }
+
     /// The shuffles of an application's run; nil for a check, which takes every combination.
     @usableFromInline let picker: ChoicePicker?
     /// Set for a run that may take only a step with one outcome (`_pickInPlace` without a picker): a choice among
@@ -43,7 +105,13 @@ final class ChoiceScript: Sendable {
     /// The script of the action that the current task is running, if a check or a machine is running one.
     @TaskLocal @usableFromInline static var current: ChoiceScript?
 
-    @usableFromInline init(picker: ChoicePicker? = nil, single: Bool = false) {
+    @usableFromInline init(picker: ChoicePicker? = nil, single: Bool = false, expectedSizes: [Int]? = nil,
+                           expectedValues: [TLAValue]? = nil, expectedSite: Int? = nil,
+                           starts: (owner: ObjectIdentifier, values: [_InitialBinding])? = nil) {
+        self.starts = starts
+        self.expectedValues = expectedValues
+        self.expectedSite = expectedSite
+        self.expectedSizes = expectedSizes
         self.picker = picker
         self.single = single
     }
@@ -65,8 +133,11 @@ final class ChoiceScript: Sendable {
             throw Refusal(reason: "A step with several outcomes ran without a picker.")
         }
         let picker = picker
-        return run.withLock {
+        let selectedIndex: Int? = run.withLock {
             let position = $0.taken.count
+            if let expectedSizes, !expectedSizes.indices.contains(position) || expectedSizes[position] != count {
+                return nil
+            }
             let index = Self.choiceIndex(script: $0.script, position: position)
             precondition(index < count, "A scripted choice names a value that this run of the action does not offer.")
             $0.taken.append(index)
@@ -76,6 +147,11 @@ final class ChoiceScript: Sendable {
             precondition($0.shuffles[position].count == count, "A choice point offers another number of values.")
             return $0.shuffles[position][index]
         }
+        guard let selectedIndex else {
+            invalidateRecordedAttempt()
+            throw Refusal(reason: "The recorded choice no longer matches this step.")
+        }
+        return selectedIndex
     }
 
     /// The next choice from `values`, which have no order of their own, such as the members of a `Set`.
@@ -93,6 +169,15 @@ final class ChoiceScript: Sendable {
         if order.count > 1, let areInIncreasingOrder { order.sort(by: areInIncreasingOrder) }
         let index = try choose(among: order.count, empty: empty)
         let kept = _ChoiceOrder(order)
+        // The same index in a rebuilt collection can name a different value. Verify
+        // before returning to the action, which may trap on a different arm.
+        if let expectedValues {
+            let position = run.withLock { $0.taken.count - 1 }
+            guard expectedValues.indices.contains(position), kept.binding(at: index) == expectedValues[position] else {
+                invalidateRecordedAttempt()
+                throw Refusal(reason: "The recorded choice no longer names this value.")
+            }
+        }
         run.withLock {
             let position = $0.taken.count - 1
             let count = Self.rememberedOrders(orders: $0.orders.count, position: position)
@@ -127,13 +212,37 @@ final class ChoiceScript: Sendable {
     /// The engine model `ChoiceEnumeration` decides the next script: what the last run took, with its last choice
     /// that has another value moved on and the choices after it dropped.
     @usableFromInline
-    func advance() -> Bool {
-        run.withLock { run in
+    func advance(after prefix: Run? = nil) -> Bool {
+        guard expectedSizes == nil else { return false }
+        return run.withLock { run in
             guard ChoiceEnumeration.hasNext(taken: run.taken, sizes: run.sizes) else { return false }
-            run.script = ChoiceEnumeration.nextScript(taken: run.taken, sizes: run.sizes)
+            let next = ChoiceEnumeration.nextScript(taken: run.taken, sizes: run.sizes)
+            // A carry into the sender belongs to its visitor, after this handler returns.
+            if let prefix, next.count <= prefix.taken.count { return false }
+            run.script = next
             run.begin()
+            if let prefix {
+                run.taken = prefix.taken
+                run.sizes = prefix.sizes
+            }
             return true
         }
+    }
+
+    /// Siblings see the original sender's choices. Receipt validation belongs to
+    /// the complete turn and must survive the unwind, including a failed visit.
+    @usableFromInline
+    func restoreSender(_ prefix: Run) {
+        run.withLock {
+            let attempt = $0.attempt
+            $0 = prefix
+            $0.attempt = attempt
+        }
+    }
+
+    /// The script offset and width of the start binding just accepted.
+    var lastChoice: (index: Int, count: Int) {
+        run.withLock { ($0.taken.last!, $0.sizes.last!) }
     }
 
     /// Starts this run again with the same choices. The orders it gave its choices so far still hold: the run asks
@@ -295,11 +404,20 @@ extension ChoiceEnumeration {
 
 /// The values of one choice in the order a step gave them, with the values' own type.
 @usableFromInline
-protocol _AnyChoiceOrder: AnyObject, Sendable {}
+protocol _AnyChoiceOrder: AnyObject, Sendable {
+    func binding(at index: Int) -> TLAValue?
+}
 
 @usableFromInline
 final class _ChoiceOrder<Element: Sendable>: _AnyChoiceOrder {
     @usableFromInline let values: [Element]
+
+    @usableFromInline
+    func binding(at index: Int) -> TLAValue? {
+        guard values.indices.contains(index), let value = values[index] as? any TLAValueConvertible,
+              value.sourceIssue == nil else { return nil }
+        return value.tlaValue
+    }
 
     @inlinable
     init(_ values: [Element]) { self.values = values }

@@ -12,6 +12,7 @@ package protocol GraphSpecification: Sendable {
     var tlaBundle: TLAModuleBundle { get }
     var actions: [RenderedAction] { get }
     var positionProjection: PositionProjection? { get }
+    var projectionStartFailure: InitialEvaluationFailure? { get }
     var compiledValidation: (name: String, model: CompilationIdentity)? { get }
     var publicActionChecks: [RenderedPublicActionCheck] { get }
     func initialEvaluationFailureBundle(capturingRecord: Bool) throws -> TLAModuleBundle?
@@ -33,8 +34,19 @@ package protocol GraphSpecification: Sendable {
 }
 
 extension GraphSpecification {
+    package var projectionStartFailure: InitialEvaluationFailure? { nil }
+
+    /// Recompute the checked source and configuration identity without creating a graph.
+    func startupIdentity() throws -> String {
+        guard let model = compiledValidation?.model.value, let probe = try initialEvaluationFailureBundle() else {
+            throw ValidationEvidenceComparisonError.invalidEvidence("unmapped initial failure source")
+        }
+        let identity: [String: Any] = ["compiled": model, "configuration": probe.cfg, "inputs": bundleInputJSON(probe)]
+        return SHA256.hex(try JSONSerialization.data(withJSONObject: identity, options: [.sortedKeys]))
+    }
+
     package func initialEvaluationFailureBundle() throws -> TLAModuleBundle? {
-        try initialEvaluationFailureBundle(capturingRecord: false)
+        try initialEvaluationFailureBundle(capturingRecord: true) ?? initialEvaluationFailureBundle(capturingRecord: false)
     }
 
     package func tlaBundle(
@@ -60,6 +72,7 @@ struct CheckedGraphSpecification: GraphSpecification {
     let tlaBundle: TLAModuleBundle
     let actions: [RenderedAction]
     let positionProjection: PositionProjection?
+    let projectionStartFailure: InitialEvaluationFailure?
     let checksDeadlock: Bool
     var isAssumptionsOnly: Bool { module.checks.assumptionsOnly }
     let behavior: ModelBehavior
@@ -71,7 +84,7 @@ struct CheckedGraphSpecification: GraphSpecification {
     let publicActionChecks: [RenderedPublicActionCheck]
 
     func initialEvaluationFailureBundle(capturingRecord: Bool) throws -> TLAModuleBundle? {
-        guard let probe = module.initialProbe(capturingRecord: capturingRecord) else { return nil }
+        guard let probe = module.initialProbe(capturingEvents: capturingRecord) else { return nil }
         return try tlaBundle.withProbe(.init(name: probe.name, tla: probe.tla, cfg: probe.configuration))
     }
 
@@ -125,7 +138,7 @@ struct CheckedGraphSpecification: GraphSpecification {
         try self.init(result: result, declaration: name,
             selection: selection, deadlock: scenario.checking.checkDeadlock, behavior: scenario.behavior,
             validation: (scenario.name, identity), settings: settings, nativeStart: {
-                guard let first = try scenario.initialOutcomes().states.first else { return nil }
+                guard let first = try scenario.initialMachines().first else { return nil }
                 return try first.exportedProjection(of: first.snapshot)
             },
             interactions: scenario.formalInteractions(), symmetry: scenario.selectedSymmetry, view: scenario.selectedViewName,
@@ -221,7 +234,16 @@ struct CheckedGraphSpecification: GraphSpecification {
         checksDeadlock = deadlock
         self.behavior = behavior
         module = exported
-        positionProjection = try PositionProjection(model: model, names: exported.identifiers, nativeStart: nativeStart)
+        // Process projection may already have requested a start. Preserve its terminal
+        // error so validation cannot repeat a failing initializer to recover evidence.
+        do {
+            let position = try PositionProjection(model: model, names: exported.identifiers, nativeStart: nativeStart)
+            positionProjection = position
+            projectionStartFailure = nil
+        } catch let failure as InitialEvaluationFailure {
+            positionProjection = nil
+            projectionStartFailure = failure
+        }
         var labels = try Self.actions(model, exported)
         let heldPosition = model.processes.contains { !$0.path.isEmpty }
         if heldPosition || positionProjection?.storesPosition == true, let end = exported.identifiers.terminating {
@@ -260,7 +282,8 @@ struct CheckedGraphSpecification: GraphSpecification {
             return calls.map { arguments in
                 let invocation = FormalActionCall(name: key.text, arguments: arguments)
                 return RenderedAction(sourceName: procedures[index] ?? name, emittedBaseName: key.text,
-                    arguments: arguments, renderedName: invocation.description)
+                    arguments: arguments, renderedName: invocation.description,
+                    replyWitness: exported.identifiers.replyWitnesses[key]?.text)
             }
         }
     }

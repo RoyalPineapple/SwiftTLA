@@ -47,10 +47,9 @@ struct FramedLinkedProcedureTests {
     }
 
     @Test func aDeliveredResultResumesItsProcedureBeforeTheCallerFinishes() throws {
-        var context = CheckingContext(registers: Machine.CheckingRegisters())
         var machine = try Machine.makeMachine()
         func advance() throws {
-            let steps = try machine.steps(checking: &context)
+            let steps = try machine.steps()
             try #require(steps.count == 1)
             let step = try #require(steps.first)
             machine = step.machine

@@ -32,7 +32,7 @@ struct SwappedCheck<Machine: StateMachine> {
 
     /// The report of every search, or nil when a `#choose` had two values to pick from during a search with swaps:
     /// its pick follows the order of the values, which a swap changes, so the check must search without swaps.
-    mutating func report() throws -> CheckReport? {
+    mutating func report(runs: inout RunEvidence<Machine>?) throws -> CheckReport? {
         guard let first = initial.first else { throw ExplorationError.noInitialStates }
         var parts: [CheckReport] = []
         var searches: [CheckReport.SwappedSearch] = []
@@ -45,6 +45,9 @@ struct SwappedCheck<Machine: StateMachine> {
             if ambiguous {
                 unavailable = "a #choose had more than one value to pick from, and its pick follows the order of the values"
                 return nil
+            }
+            if let coverage = result.runs {
+                if runs == nil { runs = coverage } else { runs?.include(coverage) }
             }
             let part = try CheckReport(model: scenario.name, search: result, describedBy: first, claims: selection)
             parts.append(part)

@@ -37,7 +37,7 @@ public protocol _LinkedComposable: _LinkedModel {
     /// The ordered observation that leaves the root on this turn.
     static func _ownedObservation(_ output: _Said) -> TransitionEffectObservation?
     /// The top model's outside inputs, in generated order, with each argument domain read at this value.
-    func _visitLinkedInputs(_ visit: (_Input) -> Void) throws
+    func _visitLinkedInputs(_ visit: (_Input) throws -> Void) throws
     /// The claims the author marks on the model, in declaration order, each read from the model's value.
     static var _linkedClaims: [_LinkedClaim<Self>] { get }
     /// Whether every process of the model has finished: a state where nothing can run is stuck only if some process

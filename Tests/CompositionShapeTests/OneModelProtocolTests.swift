@@ -139,7 +139,7 @@ where Spec.Model: _LinkedComposable, Spec.Model._Action == SystemMachine<Spec>.A
             // A holder of single members starts from the system machine, which every input of it ranges over.
             let machine = try #require(try SystemMachine<Spec>.initialMachines(copies: copies).first)
             let inputs = try machine.withIDPools {
-                try Spec.inputs(at: machine.snapshot.members, configuration: machine.snapshot.configuration).map(\.action)
+                try machine.offeredInputs()
             }
             composition = try #require(LinkedComposition(composing: try machine._systemModel(), inputs: inputs.map(Spec.Model._linkedInput)))
         }

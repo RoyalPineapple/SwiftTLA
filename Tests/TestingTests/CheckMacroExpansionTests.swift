@@ -7,7 +7,7 @@ import SwiftSyntaxMacros
 import SwiftTLAModelPluginMacro
 import Testing
 
-/// `#check` writes the check, recovery and trace calls at the test, copies its arguments into the children's code, and points
+/// `#check` writes the check and linked recovery calls at the test, copies its arguments into the children's code, and points
 /// its issue at the line that names the model.
 @Suite("The check macro writes the child processes at the test and returns the report")
 struct CheckMacroExpansionTests {
@@ -20,20 +20,22 @@ struct CheckMacroExpansionTests {
         return try CheckMacro.expansion(of: node, in: context).description
     }
 
-    @Test("the expansion runs the check and the traced rerun as exit tests and returns the first child's report")
+    @Test("only linked discovery has a recovery call and no exit test repeats a crashing claim")
     func expansion() throws {
         let expanded = try expand("#check(TicketOffice.self)")
         let check = "await #expect(processExitsWith: .failure, observing: [\\.standardOutputContent, \\.standardErrorContent])"
-        let trace = "await #expect(processExitsWith: .failure, observing: [\\.standardErrorContent])"
+        let launch = "await #expect(processExitsWith:"
         #expect(expanded.ranges(of: check).count == 2)
         #expect(expanded.contains("_runCheckInChild(recovering: true,"))
-        #expect(expanded.ranges(of: trace).count == 1)
+        #expect(expanded.ranges(of: launch).count == 3)
+        #expect(expanded.ranges(of: "_replayDiscovery(").count == 1)
+        #expect(expanded.contains("TicketOffice.Machine._recordedInitial("))
         #expect(expanded.hasPrefix("SwiftTLATesting._checkReport({ () async throws(SwiftTLATesting.CheckReportUnavailable) -> SwiftTLATesting.CheckReport in"))
         #expect(expanded.contains("return try await SwiftTLATesting._checkModel("))
         let child = #"(named: "TicketOffice", claims: [], failing: [], fairness: nil, maximumStates: 1_000_000, "#
             + "{ try TicketOffice.Machine.initialMachines() })"
         #expect(expanded.contains("SwiftTLATesting._runCheckInChild" + child))
-        #expect(expanded.contains("SwiftTLATesting._runTracedCheckInChild" + child))
+        #expect(!expanded.contains("_runTracedCheckInChild"))
         #expect(expanded.contains(#"_checkModel(named: "TicketOffice", failing: [], maximumStates: 1_000_000, "#))
         #expect(expanded.contains("gateRecorded: TicketOffice._swiftTLAGateRecorded"))
         #expect(expanded.contains("#if os(macOS) || os(Linux)"))
@@ -42,19 +44,21 @@ struct CheckMacroExpansionTests {
         #expect(!Parser.parse(source: "let _ = " + expanded).hasError)
     }
 
-    @Test("a configuration and a state limit are copied into all three children")
+    @Test("a configuration and a state limit are copied into the check and discovery recovery")
     func arguments() throws {
         let expanded = try expand("#check(DraftSave.self, configuration: .init(acknowledgeEveryEdit: false), maximumStates: 64)")
         let child = #"named: "DraftSave", claims: [], failing: [], fairness: nil, maximumStates: 64, "#
             + "{ try DraftSave.Machine.initialMachines(configuration: .init(acknowledgeEveryEdit: false)) }"
-        #expect(expanded.ranges(of: child).count == 3)
+        #expect(expanded.ranges(of: child).count == 2)
+        #expect(expanded.contains("DraftSave.Machine._recordedInitial("))
     }
 
-    @Test("a configuration and copies are passed together to all three children")
+    @Test("a configuration and copies are passed together to the check and discovery recovery")
     func configurationAndCopies() throws {
         let expanded = try expand(#"#check(Street.self, configuration: .init(menu: [.reuben]), copies: [\.customers: 2])"#)
         let setup = #"{ try Street.Machine.initialMachines(configuration: .init(menu: [.reuben]), copies: ["customers": 2]) }"#
-        #expect(expanded.ranges(of: setup).count == 3)
+        #expect(expanded.ranges(of: setup).count == 2)
+        #expect(expanded.contains("{ _ in nil as Street.Machine? }"))
     }
 
     @Test("without maximumStates: the expansion passes defaultCheckStateLimit")
@@ -70,7 +74,7 @@ struct CheckMacroExpansionTests {
             #"#check(TicketOffice.self, claims: \.noDoubleSale, \.phone.paired, TicketOffice.respondsToEveryone)"#)
         let child = #"named: "TicketOffice", claims: ["noDoubleSale", "phone.paired", "respondsToEveryone"], "#
             + "failing: [], fairness: nil, maximumStates: 1_000_000, "
-        #expect(expanded.ranges(of: child).count == 3)
+        #expect(expanded.ranges(of: child).count == 2)
         #expect(expanded.contains(#"_checkModel(named: "TicketOffice", failing: [], maximumStates: 1_000_000, "#))
     }
 

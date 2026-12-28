@@ -5,7 +5,7 @@ import Testing
 /// A simulation run returns the same result, throws the same error and tells its observer the
 /// same things in the same order, for every way a walk and a run can end.
 ///
-/// Each expected value follows from reading `MachineSimulator.runConfigured` and the fixture models.
+/// The fixture models specify the expected outcomes of these sampled runs.
 struct SimulationRunOutcomeTests {
     /// Counts 0, 1, 2 and then has no enabled action. Its only property is `EventuallyThree`.
     private typealias Counter = SampledTemporalViolationModel.Machine

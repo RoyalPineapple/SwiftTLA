@@ -265,7 +265,7 @@ struct ModuleFrameAssemblyTests {
     func frameWritesInitialFailureProbe() throws {
         let scenario = try #require(ParameterizedRefinementCounter.scenarios().first)
         let rendered = try renderCorpusValidation(scenario)
-        let probe = try #require(try rendered.initialEvaluationFailureBundle())
+        let probe = try #require(try rendered.initialEvaluationFailureBundle(capturingRecord: false))
         let recording = try #require(try rendered.initialEvaluationFailureBundle(capturingRecord: true))
         let base = rendered.tlaBundle.root.name
         let name = base + "__InitialFailureCheck"
@@ -285,8 +285,14 @@ struct ModuleFrameAssemblyTests {
             ====
 
             """)
-        #expect(recording.tla.hasPrefix("---- MODULE \(name) ----\nEXTENDS \(base), TLC\n"))
-        #expect(recording.tla.contains("ASSUME PrintT(__SwiftTLASelectedInitialFailureRecord) /\\ ~__SwiftTLAAnyInitialEvaluationFailure"))
+        let events = "__SwiftTLAInitialFailureEvents"
+        #expect(rendered.tlaBundle.tla.contains("\n\(events) == "))
+        #expect(recording.tla == probe.tla
+            .replacingOccurrences(of: "EXTENDS \(base)\n", with: "EXTENDS \(base), TLC\n")
+            .replacingOccurrences(of: "ASSUME ~", with: "ASSUME PrintT(\(events)) /\\ ~"))
+        let diagnostic = try #require(try rendered.initialEvaluationFailureBundle())
+        #expect(diagnostic.tla == recording.tla && diagnostic.cfg == recording.cfg)
+        try probe.validateDeclaredClosure()
         #expect(probe.cfg == (["INIT \(name)__ProbeInit", "NEXT \(name)__ProbeNext"] + constants.map(String.init)
             + ["CHECK_DEADLOCK FALSE"]).joined(separator: "\n") + "\n")
         #expect(recording.cfg == probe.cfg)

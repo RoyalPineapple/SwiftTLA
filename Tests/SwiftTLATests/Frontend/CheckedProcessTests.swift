@@ -17,13 +17,13 @@ import Testing
 
     @Test func aSystemAndALiveMachineNumberTurnsInAwaitOrder() throws {
         let start = try CheckedStepOrder.Machine.makeMachine()
-        #expect(try start._systemInsideSteps(2).isEmpty)
-        let first = try #require(try start._systemInsideSteps(1).first)
+        #expect(try start.siteBindings(2).isEmpty)
+        let first = try #require(try start.siteBindings(1).first)
         #expect(first.action == .first)
         #expect(first.member.state.value == 1)
         #expect(try start._liveInsideOutcomes(1).map { $0.machine.snapshot } == [first.member.snapshot])
-        #expect(try first.member._systemInsideSteps(1).isEmpty)
-        let second = try #require(try first.member._systemInsideSteps(2).first)
+        #expect(try first.member.siteBindings(1).isEmpty)
+        let second = try #require(try first.member.siteBindings(2).first)
         #expect(second.action == .second)
         #expect(second.member.state.value == 2)
         #expect(try first.member._liveInsideOutcomes(2).map { $0.machine.snapshot } == [second.member.snapshot])

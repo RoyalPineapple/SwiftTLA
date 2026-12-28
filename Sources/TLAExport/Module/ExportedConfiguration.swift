@@ -37,6 +37,7 @@ package struct ExportedConfiguration: Equatable, Sendable {
     package let next: TLAName
     package internal(set) var profiles: [TLAName] = []
     package internal(set) var views: [TLAName] = []
+    var witnessedViews: [TLAName: TLAName] = [:]
     package internal(set) var symmetries: [TLAName]
     package internal(set) var derivedSymmetry: TLAName?
     var primitiveSymmetries: Set<TLAName> = []
@@ -118,6 +119,7 @@ package struct ExportedConfiguration: Equatable, Sendable {
     var temporalPartitions: [TLAName: [Partition]] = [:]
     var initialFailure: TLAName?
     var initialFailureRecord: TLAName?
+    var initialFailureEvents: TLAName?
     /// One condition per source assertion, in declaration order, quantified over every input.
     package internal(set) var assertionChecks: [TLAName: [TLAName]] = [:]
     /// Unlike the safety invariant over all inputs, these take the actual arguments of a send.
@@ -171,7 +173,7 @@ package struct ExportedConfiguration: Equatable, Sendable {
         lines += constraints.map { "CONSTRAINT \($0.text)" }
         lines += actionConstraints.map { "ACTION_CONSTRAINT \($0.text)" }
         if let symmetry { lines.append("SYMMETRY \(symmetry.text)") }
-        if let view { lines.append("VIEW \(view.text)") }
+        if let view { lines.append("VIEW \((witnessedViews[view] ?? view).text)") }
         lines += probes.map { "INVARIANT \($0.text)" }
         lines.append(deadlock ? "CHECK_DEADLOCK TRUE" : "CHECK_DEADLOCK FALSE")
         return lines.joined(separator: "\n") + "\n"

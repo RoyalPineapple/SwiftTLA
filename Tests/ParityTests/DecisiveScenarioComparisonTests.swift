@@ -23,6 +23,36 @@ struct DecisiveScenarioComparisonTests {
         }
     }
 
+    @Test("decisive checks keep earlier goal occurrences and cannot certify a later goal")
+    func preservesGoalsAtTheStop() throws {
+        let scenario = try #require(TraceReplayQueries.scenarios().first)
+        let rendered = try checkedFixture(scenario, in: "DecisiveScenarioFixtures.swift")
+        let run = try NativeScenarioRun(scenario, rendered: rendered, maximumStates: 5)
+        guard case .counterexample(let native) = run.native else {
+            Issue.record("Expected to stop when x reaches three")
+            return
+        }
+        func trace(through last: Int) throws -> Data {
+            let states: [[Any]] = (0...last).map { [$0 + 1, ["x": $0]] }
+            let moves: [[Any]] = (0..<last).map { [states[$0], ["name": "Next"], states[$0 + 1]] }
+            return try JSONSerialization.data(withJSONObject: [
+                "vars": ["x"], "counterexample": ["state": states, "action": moves]
+            ] as [String: Any])
+        }
+        let comparison = try native.compare(data: trace(through: 2), outcome: .safetyViolation,
+            stdout: "Error: Invariant \(rendered.violationOperator(for: "ReachedTwo")) is violated.\n")
+        try run.validateReachability(comparison)
+        guard case .reached(let witness) = comparison.swiftResult else {
+            Issue.record("Missing native goal witness")
+            return
+        }
+        #expect(witness.steps.map(\.action) == [nil, "Next", "Next"])
+        #expect(throws: EvidenceFormatError.invalidField(record: "Later", field: "unconfirmed reachability witness")) {
+            try native.compare(data: trace(through: 4), outcome: .safetyViolation,
+                stdout: "Error: Invariant \(rendered.violationOperator(for: "Later")) is violated.\n")
+        }
+    }
+
     @Test("initial invariant failures use the pinned TLC diagnostic and retain the full one-state witness")
     func comparesInitialFailure() throws {
         let scenario = try #require(TraceReplayInitialFailure.scenarios().first)

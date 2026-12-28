@@ -380,7 +380,7 @@ extension SwiftEmitter {
             opening = """
                 guard !\(pending) else {
                     SwiftTLA._noteRefusal("The process is waiting for an answer")
-                    return \(storage == nil ? "[]" : "false")
+                    return \(storage == nil ? "()" : "false")
                 }
 
                 """ + opening

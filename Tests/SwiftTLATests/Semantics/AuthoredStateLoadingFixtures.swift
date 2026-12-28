@@ -46,3 +46,38 @@ struct DividingStartProcessModel {
 
     @Invariant var visitsFollowPosition: Bool { visits == 2 || position != .finished }
 }
+
+
+@TLAModel
+struct CheckedOfferStart {
+    let order: [Int]
+    private(set) var prefix: Int
+    private(set) var value: Int
+
+    init(order: [Int]) {
+        self.order = order
+        prefix = #anyOf(order)
+        value = #anyOf([prefix + 9_223_372_036_854_775_807])
+    }
+
+    @Action mutating func clear() throws {
+        try #when(value > 0)
+        value = 0
+    }
+}
+
+@TLAModel
+struct DependentEmptyStart {
+    private(set) var bound: Int
+    private(set) var value: Int
+
+    init() {
+        bound = #anyOf([0, 2, 1])
+        value = #anyOf(0..<bound)
+    }
+
+    @Action mutating func clear() throws {
+        try #when(value > 0)
+        value = 0
+    }
+}

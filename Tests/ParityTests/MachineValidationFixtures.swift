@@ -9,7 +9,7 @@ struct CollidingReachabilityMachine: StateMachine {
 
     typealias Action = ReachabilityExportModel.Action
     typealias Property = ReachabilityExportModel.Machine.Property
-    typealias CheckingRegisters = ReachabilityExportModel.Machine.CheckingRegisters
+
 
     let base: ReachabilityExportModel.Machine
 
@@ -41,22 +41,18 @@ struct CollidingReachabilityMachine: StateMachine {
     func successors() throws -> [(action: Action, machine: Self)] {
         try base.successors().map { ($0.action, Self(base: $0.machine)) }
     }
-    func initialCheckingRegisters() throws -> CheckingRegisters { try base.initialCheckingRegisters() }
+
     func actionCandidates() throws -> [Action] { try base.actionCandidates() }
-    func visitSuccessors(for action: Action, checking context: inout CheckingContext<CheckingRegisters>,
-                         _ visit: (Self) throws -> Bool) throws -> Bool {
-        try base.visitSuccessors(for: action, checking: &context) { machine in
-            try visit(Self(base: machine))
-        }
-    }
-    func successors(checking context: inout CheckingContext<CheckingRegisters>) throws
-        -> [(action: Action, machine: Self)] {
-        try base.successors(checking: &context).map { ($0.action, Self(base: $0.machine)) }
-    }
-    func visitSuccessors(checking context: inout CheckingContext<CheckingRegisters>,
-                         _ visit: (Action, Self) throws -> Bool) throws -> Bool {
-        try base.visitSuccessors(checking: &context) { action, machine in
-            try visit(action, Self(base: machine))
+    func visitOutcomes(for selected: Action?, _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
+        try base.visitOutcomes(for: selected) { outcome in
+            switch outcome {
+            case .attempt(let action): return try visit(.attempt(action))
+            case .capacityRejected(let action): return try visit(.capacityRejected(action))
+            case .step(let move):
+                return try visit(.step(.init(action: move.action, successor: .init(base: move.successor),
+                    inside: move.inside, outputs: move.outputs, reply: move.reply,
+                    branch: move.branch)))
+            }
         }
     }
 }

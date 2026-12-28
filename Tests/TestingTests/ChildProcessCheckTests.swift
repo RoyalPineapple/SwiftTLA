@@ -2,6 +2,8 @@
 import SwiftTLATesting
 import Testing
 
+private let receipt = "x"
+
 /// `#check` runs the model in a child process and returns its full report: a model that holds passes with its counts,
 /// a finding fails with the report's text and still returns the report with the trace to the finding, and a crash in
 /// the author's code returns a report that names what was running and the trace to it.
@@ -195,24 +197,153 @@ struct ChildProcessCheckTests {
         #expect(report?.trace?.steps.first?.action == nil)
     }
 
+    @Test("a late overflow names the source and preserves the actual three increments")
+    func lateFailure() async throws {
+        var report: CheckReport?
+        try await withKnownIssue {
+            report = try await #check(LateOverflow.self)
+        } matching: { issue in
+            issue.comments.contains { $0.rawValue.hasPrefix("LateOverflow crashed in action increment") }
+        }
+        guard case .crashed(let crash) = report?.outcome else {
+            Issue.record("expected an overflow, got \(String(describing: report?.outcome))")
+            return
+        }
+        #expect(crash.during == "action increment")
+        let path = try #require(report?.trace)
+        #expect(path.steps.map(\.action) == [nil, "increment", "increment", "increment"])
+        #expect(path.steps.map { $0.state["count"] } == (0...3).map { String(Int.max - 3 + $0) })
+    }
+
+    @Test("An action constraint preserves the admitted second choice during streaming admission")
+    func bufferedOverflow() async throws {
+        var report: CheckReport?
+        try await withKnownIssue {
+            report = try await #check(BufferedOverflow.self)
+        } matching: { issue in
+            issue.comments.contains { $0.rawValue.hasPrefix("BufferedOverflow crashed in action increment") }
+        }
+        guard case .crashed(let crash) = report?.outcome else {
+            Issue.record("Expected an overflow")
+            return
+        }
+        #expect(crash.during == "action increment")
+        let path = try #require(report?.trace)
+        #expect(path.steps.map(\.action) == [nil, "increment"])
+        #expect(path.steps.map { $0.state["count"] } == [String(Int.max - 1), String(Int.max)])
+    }
+
+    @Test("The replay receipt cannot shadow a name in the original configuration")
+    func configuredDivision() async throws {
+        var report: CheckReport?
+        try await withKnownIssue {
+            report = try await #check(ConfiguredDivision.self, configuration: .init(stride: receipt.count))
+        } matching: { issue in
+            issue.comments.contains { $0.rawValue.hasPrefix("ConfiguredDivision crashed in action increment") }
+        }
+        guard case .crashed(let crash) = report?.outcome else {
+            Issue.record("Expected a division by zero")
+            return
+        }
+        #expect(crash.during == "action increment")
+        let path = try #require(report?.trace)
+        #expect(path.steps.map(\.action) == [nil, "increment"])
+        #expect(path.steps.map { $0.state["count"] } == ["0", "1"])
+    }
+
+    @Test("An input domain trap after a refusal cannot be attributed to the previous action")
+    func failingInputDomain() async throws {
+        var report: CheckReport?
+        try await withKnownIssue {
+            report = try await #check(FailingInputDomain.self, configuration: .init(upper: 0))
+        } matching: { issue in
+            issue.comments.contains { $0.rawValue.hasPrefix("FailingInputDomain crashed") }
+        }
+        guard case .crashed(let crash) = report?.outcome else {
+            Issue.record("Expected an invalid range")
+            return
+        }
+        #expect(crash.message?.contains("Range requires lowerBound <= upperBound") == true)
+        let path = try #require(report?.trace)
+        #expect(path.steps.map { $0.state["value"] } == ["0"])
+        #expect(crash.during?.contains("action previous") == false)
+        #expect(crash.during?.contains("enumerating actions") == true || crash.during?.contains("select") == true)
+    }
+
+    @Test("An arrival constraint trap retains the predecessor admitted in the original child")
+    func arrivalConstraintTrap() async throws {
+        var report: CheckReport?
+        try await withKnownIssue {
+            report = try await #check(ArrivalConstraintTrap.self)
+        } matching: { issue in
+            issue.comments.contains { $0.rawValue.hasPrefix("ArrivalConstraintTrap crashed in the state constraint") }
+        }
+        guard case .crashed(let crash) = report?.outcome else {
+            Issue.record("Expected a division by zero")
+            return
+        }
+        #expect(!crash.signal.isEmpty)
+        let path = try #require(report?.trace)
+        #expect(path.steps.map(\.action) == [nil, "increment"])
+        #expect(path.steps.map { $0.state["value"] } == ["0", "1"])
+    }
+
+    @Test("a fault aborts startup even with valid choices before or after it")
+    func firstFaultAtStart() async throws {
+        for order in [[0, 1], [1, 0], [1, 0, 2]] {
+            let selected = try BranchingStart.Machine.makeMachine(
+                .init(divisor: 1, quotient: 1), configuration: .init(order: order))
+            #expect(selected.state.divisor == 1 && selected.state.quotient == 1)
+        }
+        let offered = try BranchingStart.Machine.initialMachines(configuration: .init(order: [2, 1, 2]))
+        #expect(offered.map(\.state.divisor) == [2, 1])
+        try await expectStartupCrash("[0/2]") {
+            try await #check(BranchingStart.self, configuration: .init(order: [0, 1]))
+        }
+        try await expectStartupCrash("[1/2]") {
+            try await #check(BranchingStart.self, configuration: .init(order: [1, 0]))
+        }
+        try await expectStartupCrash("[1/3]") {
+            try await #check(BranchingStart.self, configuration: .init(order: [1, 0, 2]))
+        }
+    }
+
+    private func expectStartupCrash(_ prefix: String, _ run: () async throws -> CheckReport) async throws {
+        var report: CheckReport?
+        try await withKnownIssue {
+            report = try await run()
+        } matching: { issue in
+            issue.comments.contains { $0.rawValue.hasPrefix("BranchingStart crashed in building the initial states") }
+        }
+        guard case .crashed(let crash) = report?.outcome else {
+            Issue.record("Expected a crash, got \(String(describing: report?.outcome))")
+            return
+        }
+        #expect(crash.during == "building the initial states \(prefix)")
+        #expect(report?.distinctStates == nil)
+        #expect(report?.transitions == nil)
+        #expect(report?.depth == nil)
+        #expect(report?.trace == nil)
+        #expect(report?.claims["nonUnit"] == .undetermined)
+    }
+
     @Test("a model whose own init traps is reported as a crash while building the starting states, not started")
     func trappingInit() async throws {
-        // The check starts from the compiled formula, not the author's init, so today it says held. When the struct's
-        // own init builds the start, this known issue stops being recorded and the wrapper must go.
-        await withKnownIssue("the check builds its start from the compiled formula, not the author's init") {
-            var report: CheckReport?
-            try await withKnownIssue {
-                report = try await #check(TrappingStart.self, configuration: .init(length: 0))
-            } matching: { issue in
-                issue.comments.contains { $0.rawValue.hasPrefix("TrappingStart crashed in building the initial states") }
-            }
-            guard case .crashed(let crash) = report?.outcome else {
-                Issue.record("expected a crash, got \(String(describing: report?.outcome))")
-                return
-            }
-            #expect(crash.during == "building the initial states")
-            #expect(report?.distinctStates == nil)
+        let start = try #require(TrappingStart.Machine.initialMachines(configuration: .init(length: 3)).first)
+        #expect(start.state.doubled == [2, 4, 6])
+
+        var report: CheckReport?
+        try await withKnownIssue {
+            report = try await #check(TrappingStart.self, configuration: .init(length: 0))
+        } matching: { issue in
+            issue.comments.contains { $0.rawValue.hasPrefix("TrappingStart crashed in building the initial states") }
         }
+        guard case .crashed(let crash) = report?.outcome else {
+            Issue.record("expected a crash, got \(String(describing: report?.outcome))")
+            return
+        }
+        #expect(crash.during == "building the initial states")
+        #expect(report?.distinctStates == nil)
     }
 
     @Test("a missing dictionary key names the action's arguments and what Swift said, at the author's line")

@@ -120,13 +120,14 @@ func missingGateRecord(_ model: String) -> String {
 /// Runs the check in a child process, records one issue when it finds something and returns the report. `#check`
 /// writes the call.
 ///
-/// `checking` and `tracing` are the two `#expect(processExitsWith:)` calls, which Swift Testing accepts only outside
-/// generic code. `tracing` runs only when the first child crashed: it names what was running and the trace to it.
+/// Swift Testing expands the exit tests at a non-generic call site. Only a stop in linked discovery
+/// can request a concrete search. A signal in the check itself is final.
 @_documentation(visibility: internal)
 public func _checkModel(
     named model: String, failing: Set<String>, maximumStates: Int, location: SourceLocation,
     gateRecorded: Bool, sentByHolder: String?, checking: @Sendable () async -> ExitTest.Result?,
-    recovering: @Sendable () async -> ExitTest.Result?, tracing: @Sendable () async -> ExitTest.Result?
+    recovering: @Sendable () async -> ExitTest.Result?,
+    replaying: @Sendable (String) async -> ExitTest.Result? = { _ in nil }
 ) async throws(CheckReportUnavailable) -> CheckReport {
     disableErrorBacktraces()
     // The macro reads one declaration. Code elsewhere in the module, such as an extension's method, a helper that
@@ -144,10 +145,14 @@ public func _checkModel(
     }
     // Without a result Swift Testing could not run the child, and it has already recorded why.
     guard var checked = await checking() else { throw CheckReportUnavailable(model: model) }
+    var site = CheckSite(from: ChildOutput(checked.standardErrorContent).text)
+    defer { site?.remove() }
     if case .signal = checked.exitStatus {
         let output = String(decoding: checked.standardOutputContent, as: UTF8.self)
         if output.contains(ReportOutput.discovery), !output.contains(ReportOutput.discovered) {
             guard let result = await recovering() else { throw CheckReportUnavailable(model: model) }
+            site?.remove()
+            site = CheckSite(from: ChildOutput(result.standardErrorContent).text)
             checked = result
         }
     }
@@ -161,8 +166,11 @@ public func _checkModel(
         }
         report = written
     case .signal(let signal):
-        report = await crashReport(model: model, maximumStates: maximumStates, signal: signal,
-                                   checked: checked, traced: tracing())
+        let text = ChildOutput(checked.standardErrorContent).text
+        let location = site?.read()
+        let trace = await recoveryTrace(location: location, replaying: replaying)
+        report = TraceLog(text).report(model: model, maximumStates: maximumStates, signal: signalName(signal),
+                                       failure: RuntimeFailure(text), location: location, trace: trace)
     case .exitCode(CheckChildExit.failed.rawValue):
         Issue.record(Comment(rawValue: ChildOutput(checked.standardErrorContent).message), sourceLocation: location)
         throw CheckReportUnavailable(model: model)
@@ -191,17 +199,6 @@ private func disableErrorBacktraces() {
     let name = "SWT_SWIFT_ERROR_BACKTRACING_ENABLED"
     // Another test's thread may read the environment at the same time, so write it only once.
     if getenv(name).map({ String(cString: $0) }) != "0" { _ = setenv(name, "0", 1) }
-}
-
-/// The report of a check whose first child crashed, built from the traced rerun: what was running and the trace to it.
-/// Swift's message comes from the rerun when it crashed too, else from the first child.
-private func crashReport(model: String, maximumStates: Int, signal: CInt, checked: ExitTest.Result,
-                         traced: ExitTest.Result?) -> CheckReport {
-    let crashed: Bool = if case .signal = traced?.exitStatus { true } else { false }
-    let failureText = ChildOutput(crashed ? traced?.standardErrorContent ?? [] : checked.standardErrorContent).text
-    return TraceLog(traced.map { ChildOutput($0.standardErrorContent).text } ?? "")
-        .report(model: model, maximumStates: maximumStates, signal: signalName(signal),
-                failure: RuntimeFailure(failureText), crashed: crashed)
 }
 
 private func signalName(_ signal: CInt) -> String {

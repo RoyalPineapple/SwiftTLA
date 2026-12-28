@@ -25,17 +25,21 @@ struct InitialBranchFailureTests {
         let exported = try #require(checked.models.first).exportedForComparison()
         let recording = try #require(exported.initialProbe(capturingRecord: true))
         #expect(recording.tla.contains("PrintT(__SwiftTLASelectedInitialFailureRecord)"))
-        let generated = try CheckedAdditionPrefixInitialModel.Machine.initialOutcomes()
-        #expect(generated.states.isEmpty)
-        #expect(generated.firstFailure == .integerOverflow(.addition,
-            operands: [3, Int.max]))
-        let event = try #require(generated.failures.count == 1 ? generated.failures.first : nil)
-        #expect(event.site == .initializer(2))
+        // A checked domain can throw before Swift enters init. Preserve its typed site and captured prefix.
         let prefix = try TLAStateProjection(validating: [
             .init(token: try #require(TLAStateProjection.Token(validating: "first")), value: .int(1)),
             .init(token: try #require(TLAStateProjection.Token(validating: "second")), value: .int(3))
         ])
-        #expect(try event.formalBindingsBeforeFailure() == prefix)
+        do {
+            _ = try _checkedInitialValue(at: 2, projectingBefore: { prefix }) {
+                try _nativeIntAdd(3, Int.max)
+            }
+            Issue.record("The checked initial binding produced a value after overflow")
+        } catch let event as InitialEvaluationFailure {
+            #expect(event.failure == .integerOverflow(.addition, operands: [3, Int.max]))
+            #expect(event.site == .initializer(2))
+            #expect(try event.formalBindingsBeforeFailure() == prefix)
+        }
 
         let rendered = exported.tla
         let record = try #require(rendered.split(separator: "\n").first {
@@ -55,30 +59,24 @@ struct InitialBranchFailureTests {
         #expect(!rendered.contains("ASSUME ~\(aggregateName)"))
         let last = try #require(program.layout.variables.first { $0.declaration.name == "last" })
         #expect(record.components(separatedBy: "site |-> \(last.id.ordinal)").count == 2)
-        #expect(generated.firstFailureInitializerOrdinal == last.id.ordinal)
     }
 
-    @Test("Generated validation reports an initial overflow when no state exists")
-    func checksFailureOnlyInitialOutcome() throws {
-        let scenario = try #require(CheckedAdditionPrefixInitialModel.scenarios().first)
-        var emitted = false
-        let result = try scenario.runValidation(maximumStates: 4, checking: scenario.checking,
-            stopOnViolation: false, stopOnReachability: false) { _ in emitted = true }
-        #expect(!emitted)
-        #expect(result.initialStates == 0 && result.states == 0 && result.edges == 0)
-        #expect(result.firstEvaluationFailure == .integerOverflow(.addition, operands: [3, Int.max]))
-        #expect(result.fairnessEnabledness == nil)
-        #expect(result.completion == .evaluationFailure(.integerOverflow(.addition,
-            operands: [3, Int.max])))
+    #if os(macOS) || os(Linux)
+    @Test("The authored addition traps before it can return a starting state")
+    func checksFailureOnlyInitialOutcome() async {
+        await #expect(processExitsWith: .failure) {
+            do {
+                _ = try CheckedAdditionPrefixInitialModel.Machine.initialMachines()
+            } catch { return }
+        }
     }
+    #endif
 
     @Test("Internal errors and collection capacity limits are not relabeled as model failures")
     func rejectsUnmappedFailure() {
         #expect(throws: EvalError.expected(.integer, actual: [])) {
-            try _visitNativeInitialBranch {
+            try _checkedInitialValue(at: 0, projectingBefore: { try _nativeFormalProjection([]) }) {
                 throw EvalError.expected(.integer, actual: [])
-            } onEvaluationFailure: { _ in
-                Issue.record("An internal value-shape error must not become an initial outcome")
             }
         }
         let count = Int.bitWidth - 1
@@ -99,15 +97,11 @@ struct InitialBranchFailureTests {
         ]
         for entry in cases {
             #expect(throws: entry.native) {
-                try _visitNativeInitialBranch(entry.operation) { _ in
-                    Issue.record("A native collection capacity limit became a completed model failure")
-                }
+                try _checkedInitialValue(at: 0, projectingBefore: { try _nativeFormalProjection([]) }, entry.operation)
             }
             #expect(throws: entry.compiled) {
-                try _visitNativeInitialBranch {
+                try _checkedInitialValue(at: 0, projectingBefore: { try _nativeFormalProjection([]) }) {
                     _ = try compiledValue(entry.expression)
-                } onEvaluationFailure: { _ in
-                    Issue.record("A compiled collection capacity limit became a completed model failure")
                 }
             }
         }

@@ -5,8 +5,8 @@ import SwiftTLAMacros
 ///
 /// Out loud: ask for the initial states and review each one as it arrives. Then take the states in the order they
 /// were found. For each one, ask for its successors and review each of them. A new state is admitted and waits its
-/// turn. A graph check keeps the moves for replay and temporal judgment. A streaming check keeps only the frontier
-/// counts and findings and can end at the first violation or goal. A full check goes on so that every claim is
+/// turn. The caller records the retained moves once in expansion order.
+/// A streaming check can end at the first violation or goal. A full check goes on so that every claim is
 /// decided: the first arrival to break each invariant, and the first state the model stops in. It ends when every
 /// admitted state has been expanded, or at the full budget.
 ///
@@ -30,12 +30,11 @@ struct Explore {
         case checkConstraint, lookUpIdentity, probeTemporal, reachability, invariants, temporal
         /// What happened to the arrival. A new state takes the next number.
         case admitted(state: StateID)
-        case retained, skipped
+        case retained(state: StateID), skipped
         /// The arrival is finding `number`: it is the first to break some invariant.
         case found(number: Int)
-        /// The end of exploring, with the graph and what was found: after every state, or at the budget.
-        case explored(graph: StateGraph, findings: Findings)
-        case stateLimit(graph: StateGraph, findings: Findings)
+        /// The owner may now seal the rows, even when the budget left a partial search.
+        case explored, stateLimit
         case noInitialStates
     }
 
@@ -62,10 +61,10 @@ struct Explore {
     private(set) var phase: Phase = .idle
     /// The budget is full and the arrival that found it so is not yet reported.
     private(set) var limited = false
-    /// The graph so far: the initial states, and for each expanded state the end of its moves in `targets`.
-    private(set) var initial: [Int] = []
-    private(set) var offsets: [Int] = [0]
-    private(set) var targets: [Int] = []
+    /// The receipt checks the sizes of the published topology. Only the caller assigns physical slots.
+    private(set) var roots = 0
+    private(set) var occurrences = 0
+    private(set) var redirects = 0
     /// The goals some arrival has met so far. A goal past the end of `reached` has not been met.
     private(set) var reached = GoalSet(members: [])
     /// For each watched field, the level where it first held the freeze's goal, or zero. A field past the end has none.
@@ -74,8 +73,6 @@ struct Explore {
     private(set) var unfrozenMove = false
     /// The source being expanded has had an arrival.
     private(set) var moved = false
-    /// A failed evaluation prevents a source with no successful move from proving deadlock.
-    private(set) var sourceFailed = false
     /// What was found so far, as `Findings` says. `window`: the last source of the first finding's level, while a
     /// stop there could lead instead of it; zero otherwise. `stopLeads`: the first stop came before any finding.
     private(set) var sources: [Int] = []
@@ -143,9 +140,14 @@ struct Explore {
 
     /// `seen`: the state the arrival is, or zero for a new one. Only a state already found can be seen again.
     @Action mutating func identity(@In(0...3) seen: Int, @In([false, true]) moved: Bool) throws {
-        try #when(seen <= exploration.discovered)
+        try #when(seen >= 0 && seen <= exploration.discovered)
         try arrival.identity(state: seen, moved: moved)
         resolveArrival()
+    }
+
+    @Action mutating func reviewMove(@In(1...3) seen: Int) throws {
+        try #when(invariants > 0 && seen > 0 && seen <= exploration.discovered)
+        try arrival.reviewMove(state: seen)
     }
 
     @Action mutating func probed() throws {
@@ -157,18 +159,21 @@ struct Explore {
     @Action mutating func observedGoals(@In([GoalSet(members: [false]), GoalSet(members: [true])]) found: GoalSet) throws {
         try #when(found.members.count == goals)
         try arrival.observedGoal(found: found.members.contains(true))
-        reached = GoalSet(members: (0..<goals).map { goal in met.members[goal] || found.members[goal] })
+        let prior = met
+        reached = GoalSet(members: (0..<goals).map { goal in prior.members[goal] || found.members[goal] })
         resolveArrival()
     }
 
     /// Each goal, and whether some arrival has met it.
     var met: GoalSet {
-        GoalSet(members: (0..<goals).map { goal in goal < reached.members.count && reached.members[goal] })
+        EngineGraphs.met(reached, goals: goals)
     }
 
     /// The invariants the arrival breaks. The first arrival to break an invariant is a finding.
     @Action mutating func safety(@In([InvariantSet(members: [false]), InvariantSet(members: [true])]) broken: InvariantSet) throws {
         try #when(broken.members.count == invariants)
+        try #when(arrival.phase != .move || (invariants > 0
+            && (0..<(invariants - 1)).allSatisfy { claim in !broken.members[claim] }))
         let from = source
         let expanding = phase == .expanding
         try arrival.safety(violation: broken.members.contains(true))
@@ -216,7 +221,7 @@ struct Explore {
     }
 
     private mutating func reportBudget() {
-        if retainGraph { outputs.stateLimit(graph: graph, findings: findings) } else { finish() }
+        if retainGraph { outputs.stateLimit() } else { finish() }
     }
 
     private mutating func finish() {
@@ -232,7 +237,7 @@ struct Explore {
         }
     }
 
-    /// A failed evaluation counts as evidence of a move during this probe, so it cannot establish a stop.
+    /// Only a completed probe can establish a shorter deadlock.
     @Action mutating func checkedStop(@In([false, true]) stopped: Bool) throws {
         try #when(phase == .expanding && exploration.violationHeld)
         if stopped {
@@ -244,16 +249,13 @@ struct Explore {
         stopOrAsk()
     }
 
-    /// Record a failed initial alternative or action. If exploration continues, a decisive claim can still win.
-    @Action mutating func evaluationFailed(@In([false, true]) stopNow: Bool) throws {
-        try #when(arrival.phase == .idle && !exploration.violationHeld)
+    /// A fault ends the run at its first occurrence, including during a shorter-stop probe.
+    /// Keep prior observations and leave the unfinished source open in the caller's evidence.
+    @Action mutating func evaluationFailed() throws {
+        try #when(arrival.phase == .idle)
         try #when(phase == .admitting || (phase == .expanding && exploration.visiting))
-        exploration.recordEvaluationFailure()
-        sourceFailed = phase == .expanding
-        if stopNow {
-            if phase == .admitting { exploration.initialEvaluationFailure() } else { exploration.successorEvaluationFailure() }
-            finish()
-        }
+        exploration.evaluationFailed()
+        finish()
     }
 
     /// Some invariant in `broken` is broken for the first time.
@@ -264,20 +266,10 @@ struct Explore {
     /// The finding that first broke invariant `claim` (from zero), or zero.
     func firstBreak(_ claim: Int) -> Int { claim < firstBreaks.count ? firstBreaks[claim] : 0 }
 
-    /// What was found so far.
-    var findings: Findings {
-        Findings(sources: sources, firstBreaks: (0..<invariants).map { claim in firstBreak(claim) }, stop: stop,
-                 lead: stopLeads || shorterStop != 0 ? 0 : (sources.isEmpty ? 0 : 1),
-                 leadStop: stopLeads ? stop : shorterStop)
-    }
-
     /// Every initial state has arrived.
     @Action mutating func initialsDone() throws {
         try #when(phase == .admitting && arrival.phase == .idle)
-        if exploration.discovered == 0 && exploration.failureRecorded {
-            exploration.initialEvaluationFailure()
-            finish()
-        } else if exploration.discovered == 0 {
+        if exploration.discovered == 0 {
             exploration.noInitialStates()
             phase = .done
             outputs.noInitialStates()
@@ -295,7 +287,7 @@ struct Explore {
     @Action mutating func expanded(@In([false, true]) stoppedWithMoves: Bool,
                                    @In([false, true]) stoppedWithout: Bool) throws {
         try #when(phase == .expanding && exploration.visiting && arrival.phase == .idle && !exploration.violationHeld)
-        let stops = !sourceFailed && (unfrozenMove ? stoppedWithMoves : stoppedWithout)
+        let stops = unfrozenMove ? stoppedWithMoves : stoppedWithout
         if stops && stop == 0 {
             stop = exploration.head
             stopLeads = sources.isEmpty
@@ -308,16 +300,8 @@ struct Explore {
             finish()
         } else {
             exploration.finishSource()
-            if retainGraph { offsets.append(targets.count) }
             expandNext()
         }
-    }
-
-    /// The graph so far. States not yet expanded have no moves.
-    var graph: StateGraph {
-        StateGraph(count: exploration.discovered,
-                   offsets: offsets + Array(repeating: targets.count, count: exploration.discovered + 1 - offsets.count),
-                   targets: targets, initial: initial)
     }
 
     private mutating func expandNext() {
@@ -338,13 +322,12 @@ struct Explore {
             exploration.takeSource()
             unfrozenMove = false
             moved = false
-            sourceFailed = false
             outputs.expand(state: StateID(number: exploration.head))
         } else {
-            if exploration.failureRecorded { exploration.exhaustAfterFailure() } else { exploration.exhaust() }
+            exploration.exhaust()
             phase = .done
-            if retainGraph && !exploration.failureRecorded {
-                outputs.explored(graph: graph, findings: findings)
+            if retainGraph {
+                outputs.explored()
             } else {
                 finish()
             }
@@ -366,8 +349,11 @@ struct Explore {
         case .temporal: outputs.temporal()
         case .skip: outputs.skipped()
         case .retain(let state):
-            if retainGraph && !initialArrival { targets.append(state) }
-            outputs.retained()
+            if retainGraph && !initialArrival {
+                occurrences += 1
+                if arrival.redirected { redirects += 1 }
+            }
+            outputs.retained(state: StateID(number: state))
         case .admit:
             if exploration.discovered >= budget && !initialArrival && exploration.head <= window {
                 // Inside the first finding's level: the arrival is not kept, and the level goes on.
@@ -384,7 +370,7 @@ struct Explore {
                 if initialArrival { exploration.admitInitial() } else { exploration.discoverSuccessor() }
                 let admitted = exploration.discovered
                 if retainGraph {
-                    if initialArrival { initial.append(admitted) } else { targets.append(admitted) }
+                    if initialArrival { roots += 1 } else { occurrences += 1 }
                 }
                 outputs.admitted(state: StateID(number: admitted))
             }
@@ -395,7 +381,7 @@ struct Explore {
     }
 
     @Invariant var streamsWithoutEdges: Bool {
-        retainGraph || (targets.isEmpty && initial.isEmpty && offsets.count == 1)
+        retainGraph || (roots == 0 && occurrences == 0 && redirects == 0)
     }
 
     /// Exploring is over exactly when the exploration has an outcome.

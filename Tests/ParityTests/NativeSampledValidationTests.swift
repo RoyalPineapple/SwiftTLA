@@ -233,12 +233,10 @@ struct NativeSampledValidationTests {
         let start = try #require(try scenario.initialMachines().first)
         if includeBoundary {
             // Replace the first two legal advances with a raw jump to the same admitted state.
-            var context = CheckingContext(registers: try start.initialCheckingRegisters())
-            try context.advanceLevel()
-            let jump = try #require(try start.successors(for: .jump, checking: &context).first)
+            let jump = try #require(try start.successors(for: .jump).first)
             try #require(jump.state.x == 2)
             try #require(try jump.satisfiesStateConstraint())
-            try #require(try !start.satisfiesActionConstraint(to: jump, checking: &context))
+            try #require(try !start.satisfiesActionConstraint(to: jump))
             let call = try start.formalCall(for: .jump)
             try #require(call.arguments.isEmpty)
             steps[2]["action"] = ["name": call.name, "arguments": [String]()]

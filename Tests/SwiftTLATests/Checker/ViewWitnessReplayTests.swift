@@ -293,9 +293,9 @@ struct ViewWitnessReplayTests {
 
         for initial in [[terminal, terminal], [terminal, start], [start, terminal]] {
             let result = try ReachabilityGraph<Machine>.check(initialMachines: initial, maximumStates: 4,
-                checking: run.checking, behavior: run.behavior, fairness: nil) { checking, stop, goal, fairness, emit in
+                checking: run.checking, behavior: run.behavior, fairness: nil) { checking, stop, goal, fairness, retaining, observe in
                     try run.runValidation(initialMachines: initial, maximumStates: 4, checking: checking,
-                        stopOnViolation: stop, stopOnReachability: goal, fairness: fairness, emit: emit)
+                        stopOnViolation: stop, stopOnReachability: goal, fairness: fairness, retaining: retaining, observe: observe)
                 }
             guard case .exhausted(let graph) = result else {
                 Issue.record("Expected the VIEW graph to exhaust")

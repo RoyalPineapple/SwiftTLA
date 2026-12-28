@@ -43,14 +43,14 @@ struct CheckerTerminationBatch {
         try #require(hasBugCheck)
     }
 
-    func compare(_ inputs: [Configuration], states: Int, id: String) throws {
+    func compare(_ inputs: [Configuration], id: String) throws -> Int {
         func select(_ operation: String) -> String {
             "CASE " + inputs.indices.map { "sample = \($0) -> C\($0)!\(operation)" }.joined(separator: " [] ")
         }
         let instances = inputs.enumerated().map { i, c in
             "C\(i) == INSTANCE CheckerSelfCheck WITH size <- \(c.size), edges <- \(c.edges), " +
             "initial <- \(c.initial), bad <- \(c.bad), goal <- \(c.goal), deadlock <- \(c.deadlock ? "TRUE" : "FALSE"), " +
-            "budget <- \(c.budget), withholdConfirmation <- FALSE"
+            "budget <- \(c.budget), withholdConfirmation <- \(c.withholdConfirmation ? "TRUE" : "FALSE")"
         }
         let operations = ["begin", "arrive(state)", "noMoreArrivals", "answer", "checker_paths_start",
                           "checker_paths_take", "checker_paths_scan", "checker_paths_write"]
@@ -80,7 +80,11 @@ struct CheckerTerminationBatch {
             modules: [("CheckerFamily", source), ("CheckerSelfCheck", module)], root: "CheckerFamily", cfg: config, id: id,
             dependencies: [.init(importingModule: "CheckerFamily", importedModule: "CheckerSelfCheck", structuralPath: [])])
         try #require(outcome == .completed, "\(id) \(log.suffix(3000))")
-        try #require(log.contains(" \(states) distinct states found, 0 states left on queue."), "\(id) \(log.suffix(1000))")
-        print("\(id): \(inputs.count) configurations, \(states) states, both termination claims held in Swift and TLC")
+        let marker = " distinct states found, 0 states left on queue."
+        let summary = try #require(log.components(separatedBy: marker).dropLast().last, "\(id) \(log.suffix(1000))")
+        let number = try #require(summary.split(separator: " ").last)
+        let states = try #require(Int(number))
+        try #require(states > 0)
+        return states
     }
 }

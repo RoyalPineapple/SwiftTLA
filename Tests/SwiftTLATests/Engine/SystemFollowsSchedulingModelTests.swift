@@ -34,13 +34,17 @@ struct SystemFollowsSchedulingModelTests {
         -> [SystemBoxStep] {
         if number <= Spec.wires.count {
             let wire = Spec.wires[number - 1]
-            return try wire.receiverSteps(system.snapshot.members, configuration: system.snapshot.configuration,
+            return try wire.receiverBindings(system.snapshot.members, configuration: system.snapshot.configuration,
                 front: system.snapshot.queues[number - 1].first)
         }
         var rest = number - Spec.wires.count
         for (box, member) in Spec.members.enumerated() {
             if rest <= member.insideStepCount {
-                return try member.inside(system.snapshot.members[box], rest).map { SystemBoxStep(box: box, $0.step) }
+                var steps: [SystemBoxStep] = []
+                try member.inside(system.snapshot.members[box], box, rest, nil) { _, event in
+                    if case .step(let step, _, _, _) = event { steps.append(step) }
+                }
+                return steps
             }
             rest -= member.insideStepCount
         }
@@ -92,9 +96,8 @@ struct SystemFollowsSchedulingModelTests {
         let configuration = Self.configuration(Spec.self)
         for snapshot in graph.transitions.keys {
             let system = SystemMachine<Spec>(members: snapshot.members, queues: snapshot.queues, configuration: snapshot.configuration)
-            var context = CheckingContext(registers: SystemMachine<Spec>.CheckingRegisters())
             let count = SystemMachine<Spec>._systemInsideStepCount
-            let taken = try (1..<count + 1).map { try system.insideStep($0, checking: &context) }
+            let taken = try (1..<count + 1).map { try system.insideStep($0) }
             let answers = try Self.answers(system)
             let wires = Spec.wires.count
             let accepting = Set(answers.indices.filter { $0 < wires && answers[$0].taken }.map { $0 + 1 })
@@ -103,7 +106,7 @@ struct SystemFollowsSchedulingModelTests {
                                              replies: answers.map(\.reply), ready: ready,
                                              processes: configuration.processes, capacities: configuration.capacities)
             let state = try system.describeForReport(snapshot)
-            #expect(SystemMachine<Spec>.numbers(of: taken) == enabled, "\(state)")
+            #expect(taken.indices.filter { !taken[$0].isEmpty }.map { $0 + 1 } == enabled, "\(state)")
             // A receiver refuses the message at the front exactly when the model calls it unaccepted.
             let lengths = snapshot.queues.map(\.count)
             #expect(try system.refusesAFront() == (1..<wires + 1).contains {

@@ -86,6 +86,20 @@ struct NativeReportCommandTests {
         try expectReportedSearch(scenario, override: .fingerprint64, identity: .fullSnapshot, comparison: .fingerprint64)
     }
 
+    @Test("native scenario checking keeps the two VIEW representatives and redirected edge")
+    func preservesViewAndLastConcreteEdge() throws {
+        let run = try PortCatalog.$current.withValue(nativeReportCommandCatalog) {
+            let selected = try modelValidationScenarios(caseID: "diagnostic-report-history-byphase")
+            let scenario = try #require(selected.first).scenario
+            return try NativeScenarioRun(scenario, maximumStates: 2)
+        }
+        let graph = try #require(run.native.graph)
+        #expect(graph.usesView)
+        #expect(graph.graph.states.count == 2)
+        #expect(graph.graph.edges.count == 2)
+        #expect(run.native.checks.properties["historyBelowTwo"] == .satisfied)
+    }
+
     @Test("The retained VIEW search uses fingerprints unless exact equality is requested")
     func viewComparisonPolicy() throws {
         let scenario = CheckRequest<ReportCommandHistory.Machine>(

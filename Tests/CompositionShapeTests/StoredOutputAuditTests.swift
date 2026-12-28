@@ -10,7 +10,7 @@ struct StoredOutputAuditTests {
         try #require(pending._said == [.heard])
         let start = try NestedMiddle.Machine.makeMachine()
         let stored = try start._systemStored(pending)
-        let outcomes = try stored._systemSteps(for: .open)
+        let outcomes = try stored.inputBindings(for: .open)
         try #require(outcomes.count == 1)
         #expect(outcomes[0].requests.isEmpty)
         #expect(try outcomes[0].member._systemModelForStep().opened)

@@ -960,10 +960,10 @@ extension ModelExpansion {
             "public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {}"
         ]
         members.append("""
-            public func _visitLinkedInputs(_ _visit: (_Input) -> ()) throws {
+            public func _visitLinkedInputs(_ _visit: (_Input) throws -> ()) throws {
                 \(inputs.isEmpty ? "" : """
                 try Machine._visitActionCandidates(model: .success(self)) { _candidate in
-                    if Machine._isInput(_candidate) { _visit(_candidate) }
+                    if Machine._isInput(_candidate) { try _visit(_candidate) }
                 }
                 """)
             }

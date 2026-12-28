@@ -22,7 +22,7 @@ struct StrictOwnedPickTests {
         ready.start()
         var machine = try StrictPickRoom.Machine.makeMachine()._systemStored(ready)
         let before = machine.snapshot
-        let row = try machine._systemInsideSteps(1)
+        let row = try machine.siteBindings(1)
         try #require(row.count == 2)
         #expect(row.filter { $0.member.snapshot == before }.count == 1)
         #expect(row.filter { $0.member.snapshot != before }.count == 1)

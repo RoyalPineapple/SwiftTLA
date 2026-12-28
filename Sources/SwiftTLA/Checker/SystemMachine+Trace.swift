@@ -74,6 +74,9 @@ public struct RecordedTurn: Codable, Equatable, Sendable {
     package let call: FormalActionCall?
     package let state: [Field]
     package let configuration: [Field]?
+    package var choice: RecordedChoice?
+    package var inside: Int?
+    package var emitted: [Message]?
 
     package struct Field: Codable, Equatable, Sendable {
         let name: String
@@ -102,6 +105,17 @@ extension SystemWire {
 
 extension SystemMachine {
     public func _recordedTurn(_ action: Action?, from before: Snapshot?, to after: Snapshot) throws -> RecordedTurn? {
+        try recordedTurn(action, from: before, to: after, receipt: nil)
+    }
+
+    func record(_ input: any Hashable & Sendable, from before: SystemSnapshot, to after: SystemSnapshot,
+                receipt: TurnReceipt?) throws -> RecordedTurn? {
+        guard let action = input as? Action else { throw SystemMachineError.memberMismatch }
+        return try recordedTurn(action, from: before, to: after, receipt: receipt)
+    }
+
+    private func recordedTurn(_ action: Action?, from before: Snapshot?, to after: Snapshot,
+                              receipt: TurnReceipt?) throws -> RecordedTurn? {
         var events = RecordedTurn.Events()
         let members = Spec.members
         let selected = action.flatMap { Self.memberAction($0) }
@@ -112,17 +126,25 @@ extension SystemMachine {
             return machine
         }
         func record(_ events: RecordedTurn.Events) throws -> RecordedTurn {
-            try RecordedTurn(events: events, call: action.map { try (start ?? self).formalCall(for: $0) },
+            var turn = try RecordedTurn(events: events, call: action.map { try (start ?? self).formalCall(for: $0) },
                              state: formalProjection(of: after).entries.map(RecordedTurn.Field.init),
                              configuration: before == nil ? try? configuration.formalParameters().entries.map(RecordedTurn.Field.init) : nil)
+            turn.choice = receipt?.choice
+            turn.inside = receipt?.inside
+            if let outputs = receipt?.outputs, !outputs.isEmpty {
+                turn.emitted = try outputs.map { try .output($0, from: "self") }
+            }
+            return turn
         }
         if after.owned != nil {
             if let action, let start {
-                guard let observed = try start.ownedEvents(action, after: after) else { return nil }
-                events = observed
+                guard let receipt else { return nil }
+                events = try start.ownedLabel(action)
+                events.moves += try receipt.taken.map { try $0.move() }
             }
             return try record(events)
         }
+        if action != nil, receipt == nil { return nil }
         let previous = start?.wires ?? []
         let delivery = previous.firstIndex { $0.delivery == action }
         for (index, member) in members.enumerated() {
@@ -133,11 +155,9 @@ extension SystemMachine {
             // A dictionary of copies shows its changes in its fields; only a member that is one model has moves.
             guard let machine = after.members[index].base else { continue }
             events.append(try Self.memberEvents(machine, role: member.role,
-                before: before?.members[index], action: input, delivered: message))
+                before: before?.members[index], action: input, delivered: message, receipt: receipt?.nested[index]))
         }
-        if let action, let start {
-            events.moves += try start.handlers(action, selected, delivery, after)
-        }
+        if let receipt { events.moves += try receipt.taken.map { try $0.move() } }
         if let delivery, let head = before?.queues[delivery].first {
             events.delivered.append(try previous[delivery].message(head, in: members))
         }

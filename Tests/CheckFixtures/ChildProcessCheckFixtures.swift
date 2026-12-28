@@ -47,6 +47,75 @@ struct OverflowingCounter {
     }
 }
 
+/// The action returns three times. Its fourth call traps in the same child.
+@TLAModel
+struct LateOverflow {
+    private(set) var count = Int.max - 3
+
+    @Action mutating func increment() throws {
+        count += 1
+    }
+}
+
+/// Both picks reach the row buffer. Only the second is admitted and becomes the next source.
+@TLAModel
+struct BufferedOverflow {
+    private(set) var count = Int.max - 1
+
+    @Action mutating func increment() throws {
+        if try #oneOf([false, true]) {
+            count += 1
+        }
+    }
+
+    @ActionConstraint func changes(next: Self) -> Bool { next.count != count }
+}
+
+/// The second step divides by zero. The original source is exactly the configured stride.
+@TLAModel
+struct ConfiguredDivision {
+    let stride: Int
+    private(set) var count = 0
+
+    @Action mutating func increment() throws {
+        if count == 0 {
+            count = stride
+        } else {
+            count = stride / (stride - count)
+        }
+    }
+}
+
+/// Arrivals at 0 and 1 satisfy the constraint. Testing 2 divides by zero.
+@TLAModel
+struct ArrivalConstraintTrap {
+    private(set) var value = 0
+
+    @Action mutating func increment() throws {
+        value += 1
+    }
+
+    @Constraint var admitted: Bool { 2 / (2 - value) > 0 }
+}
+
+/// The first candidate refuses. The next domain traps before a concrete action exists.
+@TLAModel
+struct FailingInputDomain {
+    let upper: Int
+    private(set) var value = 0
+
+    @Action mutating func previous() throws {
+        try #when(value == 1)
+        value = 0
+    }
+
+    var numbers: ClosedRange<Int> { 1...upper }
+
+    @Action mutating func select(@In(\Self.numbers) number: Int) throws {
+        value = number
+    }
+}
+
 /// Seat 3 is offered but has no entry, so `sold[3]!` traps.
 @TLAModel
 struct TicketOffice {
@@ -346,4 +415,48 @@ struct TrappingStart {
         try #when(!doubled.isEmpty)
         doubled = []
     }
+}
+
+
+/// Neither a valid prefix nor a valid suffix can turn a fault during startup into a held report.
+@TLAModel
+struct BranchingStart {
+    let order: [Int]
+    private(set) var divisor: Int
+    private(set) var quotient: Int
+
+    init(order: [Int]) {
+        self.order = order
+        divisor = #anyOf(order)
+        quotient = 1 / divisor
+    }
+
+    // Checking the first good root while still constructing its siblings would decide this claim.
+    @Invariant var nonUnit: Bool { divisor != 1 }
+
+    @Action mutating func clear() throws {
+        try #when(quotient != 0)
+        quotient = 0
+    }
+}
+
+/// Two initial states: `pick == 0` evaluates and the constraint leaves it out; `pick == 1` overflows.
+@TLAModel
+struct InitialFailureBehindConstraint {
+    private static let maximum = 9_223_372_036_854_775_807
+
+    private(set) var pick: Int
+    private(set) var total: Int
+
+    init() {
+        pick = #anyOf(0...1)
+        total = pick + Self.maximum
+    }
+
+    @Action mutating func reset() throws {
+        try #when(pick == 1)
+        pick = 0
+    }
+
+    @Constraint var leavesOutTheGoodStart: Bool { pick == 1 }
 }

@@ -27,7 +27,7 @@ package struct TLCTraceParser: Sendable {
 
     package func parseCounterexample(_ data: Data, states knownStates: some Collection<CanonicalState>,
         renderedActions: [RenderedAction] = []) throws -> GraphTrace {
-        try parseCounterexample(data, renderedActions: renderedActions) { bindings, index, _ in
+        try parseCounterexample(data, renderedActions: renderedActions) { bindings, index, _, _ in
             let matches = Array(knownStates.lazy.filter { matchesBindings(bindings, state: $0) }.prefix(2))
             guard let match = matches.first else { throw TLCTraceError.invalidState(index) }
             guard matches.count == 1 else { throw TLCTraceError.ambiguousState(index) }
@@ -46,28 +46,39 @@ package struct TLCTraceParser: Sendable {
         let actionNames = Dictionary(uniqueKeysWithValues: renderedActions.map {
             ($0.sourceInvocationName, $0.renderedName)
         })
-        let trace = try parseCounterexample(data, renderedActions: renderedActions) { bindings, index, last in
-            let candidates: [(action: Machine.Action?, machine: Machine)]
+        typealias Matches = [Machine.Snapshot: (Machine, CanonicalState)]
+        // A later step can name a row already visited en route to this one.
+        // Retain only matches for positions in this particular trace.
+        var evidence: [Machine.Snapshot: [Int: (states: Matches, actions: Set<String>)]] = [:]
+        let trace = try parseCounterexample(data, renderedActions: renderedActions) { bindings, index, last, path in
+            var matches: Matches = [:]
+            var actions: Set<String> = []
             if let previous = machines.last {
                 guard try previous.satisfiesStateConstraint() else { throw TLCTraceError.invalidState(index - 1) }
-                // Only a final safety or reachability observation can occur on an excluded move.
-                let moves = try exploration.successors(of: previous.snapshot)
-                candidates = moves.filter { $0.permitted || (last && !checkingDeadlock) }.map { ($0.action, $0.machine) }
-            } else {
-                candidates = initialMachines.map { (nil, $0) }
-            }
-            var matches: [Machine.Snapshot: (Machine, CanonicalState)] = [:]
-            var actions: Set<String> = []
-            for candidate in candidates {
-                if let first = initialMachines.first {
-                    guard candidate.machine.hasSameConfiguration(as: first) else { throw ExplorationError.configurationMismatch }
+                var positions: [Int] = []
+                var origin = previous.snapshot
+                try exploration.visit(from: origin, terminal: last && !checkingDeadlock, begin: { source in
+                    origin = source.snapshot
+                    let state = try CanonicalState(source.exportedProjection(of: origin))
+                    positions = (index..<path.count).filter { matchesBindings(path[$0 - 1], state: state) }
+                }, observe: { action, next, permitted in
+                    guard !positions.isEmpty else { return }
+                    let state = try CanonicalState(next.exportedProjection(of: next.snapshot))
+                    for position in positions where permitted || (!checkingDeadlock && position == path.count - 1) {
+                        guard matchesBindings(path[position], state: state) else { continue }
+                        let name = try next.formalCall(for: action).description
+                        evidence[origin, default: [:]][position, default: ([:], [])].states[next.snapshot] = (next, state)
+                        evidence[origin, default: [:]][position, default: ([:], [])].actions.insert(actionNames[name] ?? name)
+                    }
+                })
+                if let result = evidence[previous.snapshot]?.removeValue(forKey: index) {
+                    matches = result.states
+                    actions = result.actions
                 }
-                let state = try CanonicalState(candidate.machine.exportedProjection(of: candidate.machine.snapshot))
-                guard matchesBindings(bindings, state: state) else { continue }
-                matches[candidate.machine.snapshot] = (candidate.machine, state)
-                if let action = candidate.action {
-                    let name = try candidate.machine.formalCall(for: action).description
-                    actions.insert(actionNames[name] ?? name)
+            } else {
+                for machine in initialMachines {
+                    let state = try CanonicalState(machine.exportedProjection(of: machine.snapshot))
+                    if matchesBindings(bindings, state: state) { matches[machine.snapshot] = (machine, state) }
                 }
             }
             guard let match = matches.values.first else { throw TLCTraceError.invalidState(index) }
@@ -84,7 +95,8 @@ package struct TLCTraceParser: Sendable {
                 throw TLCTraceError.invalidAction(index - 1)
             }
         }
-        let finalIsDeadlocked = checkingDeadlock ? try exploration.successors(of: final.snapshot).isEmpty : nil
+        let finalIsDeadlocked = checkingDeadlock ? try !exploration.visit(from: final.snapshot,
+            terminal: true, checkingDeadlock: true, begin: { _ in }, observe: { _, _, _ in }) : nil
         return (trace, final, finalIsDeadlocked)
     }
 
@@ -95,43 +107,40 @@ package struct TLCTraceParser: Sendable {
     ) throws -> (trace: GraphTrace, final: Machine, finalIsDeadlocked: Bool?) {
         guard maximumDepth > 0 else { throw ExplorationError.invalidSimulationDepth(maximumDepth) }
         guard let initial = initialMachines.first else { throw ExplorationError.noInitialStates }
-        var context = CheckingContext(registers: try initial.initialCheckingRegisters())
-        try context.advanceLevel()
         var machines: [Machine] = []
         var allowedActions: [Set<String>] = []
         let actionNames = Dictionary(uniqueKeysWithValues: renderedActions.map {
             ($0.sourceInvocationName, $0.renderedName)
         })
-        let trace = try parseCounterexample(data, renderedActions: renderedActions) { bindings, index, _ in
-            let candidates: [(action: Machine.Action?, machine: Machine)]
-            if let previous = machines.last {
-                candidates = try previous.successors(checking: &context).map { ($0.action, $0.machine) }
-            } else {
-                let selected = try (try? TLAJSONStateProjection(validatingJSON: bindings))
-                    .flatMap { try initial.selectedInitialMachine(from: $0) }
-                candidates = initialMachines.map { (nil, $0) } + (selected.map { [(nil, $0)] } ?? [])
-            }
+        let trace = try parseCounterexample(data, renderedActions: renderedActions) { bindings, index, _, _ in
             var matches: [Machine.Snapshot: (Machine, CanonicalState)] = [:]
             var actions = Set<String>()
-            for candidate in candidates {
-                guard candidate.machine.hasSameConfiguration(as: initial) else {
-                    throw ExplorationError.configurationMismatch
-                }
-                guard try candidate.machine.satisfiesStateConstraint() else { continue }
-                let state = try CanonicalState(candidate.machine.exportedProjection(of: candidate.machine.snapshot))
-                guard matchesBindings(bindings, state: state) else { continue }
-                matches[candidate.machine.snapshot] = (candidate.machine, state)
-                if let action = candidate.action {
-                    let name = try candidate.machine.formalCall(for: action).description
+            func consider(_ machine: Machine, action: Machine.Action? = nil) throws {
+                guard machine.hasSameConfiguration(as: initial) else { throw ExplorationError.configurationMismatch }
+                guard try machine.satisfiesStateConstraint() else { return }
+                let state = try CanonicalState(machine.exportedProjection(of: machine.snapshot))
+                guard matchesBindings(bindings, state: state) else { return }
+                matches[machine.snapshot] = (machine, state)
+                if let action {
+                    let name = try machine.formalCall(for: action).description
                     actions.insert(actionNames[name] ?? name)
                 }
+            }
+            if let previous = machines.last {
+                _ = try previous.visitSuccessors { action, next in
+                    try consider(next, action: action)
+                    return true
+                }
+            } else {
+                for root in initialMachines { try consider(root) }
+                if let projection = try? TLAJSONStateProjection(validatingJSON: bindings),
+                   let selected = try initial.selectedInitialMachine(from: projection) { try consider(selected) }
             }
             guard let match = matches.values.first else { throw TLCTraceError.invalidState(index) }
             guard matches.count == 1 else { throw TLCTraceError.ambiguousState(index) }
             guard try match.0.assumptionsHold() else { throw ExplorationError.assumptionViolated }
             machines.append(match.0)
             allowedActions.append(actions)
-            if index > 0 { try context.advanceLevel() }
             return match.1
         }
         guard trace.cycleStartIndex == nil, trace.steps.count == machines.count,
@@ -142,7 +151,7 @@ package struct TLCTraceParser: Sendable {
                 throw TLCTraceError.invalidAction(index - 1)
             }
         }
-        let finalIsDeadlocked = checkingDeadlock ? try final.successors(checking: &context).isEmpty : nil
+        let finalIsDeadlocked = checkingDeadlock ? try !final.visitSuccessors({ _, _ in false }) : nil
         return (trace, final, finalIsDeadlocked)
     }
 
@@ -153,7 +162,7 @@ package struct TLCTraceParser: Sendable {
     }
 
     private func parseCounterexample(_ data: Data, renderedActions: [RenderedAction],
-                                     resolve: ([String: Any], Int, Bool) throws -> CanonicalState) throws -> GraphTrace {
+                                     resolve: ([String: Any], Int, Bool, [[String: Any]]) throws -> CanonicalState) throws -> GraphTrace {
         guard let source = String(data: data, encoding: .utf8) else { throw TLCTraceError.invalidUTF8 }
         let trimmed = source.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.hasPrefix("digraph"), !trimmed.hasPrefix("strict graph") else {
@@ -167,15 +176,27 @@ package struct TLCTraceParser: Sendable {
               let rawStates = counterexample["state"] as? [Any], !rawStates.isEmpty,
               let rawActions = counterexample["action"] as? [Any]
         else { throw TLCTraceError.missingStates }
-        let states = try rawStates.enumerated().map { index, state in
-            let bindings = try parseBindings(state, variables: variables, index: index)
-            return try resolve(bindings, index, index == rawStates.count - 1)
+        let replies = ReplyWitnesses(renderedActions)
+        var bits: [ReplyWitnesses.Bits] = []
+        let path = try rawStates.enumerated().map { index, state in
+            var bindings = try parseBindings(state, variables: variables, index: index)
+            if !replies.fields.isEmpty {
+                let actual = try replyBits(bindings, replies: replies, index: index)
+                guard index != 0 || !actual.values.contains(true) else { throw TLCTraceError.invalidState(index) }
+                bits.append(actual)
+                for field in replies.fields { bindings.removeValue(forKey: field) }
+            }
+            return bindings
+        }
+        let states = try path.enumerated().map { index, bindings in
+            try resolve(bindings, index, index == path.count - 1, path)
         }
         guard rawActions.count == states.count - 1 || rawActions.count == states.count else {
             throw TLCTraceError.invalidAction(rawActions.count)
         }
         let actions = try rawActions.enumerated().map { index, action in
-            try parseAction(action, variables: variables, index: index, states: states, renderedActions: renderedActions)
+            try parseAction(action, variables: variables, index: index, states: states,
+                            renderedActions: renderedActions, replies: replies, bits: bits)
         }
         for (index, action) in actions.enumerated() where index < states.count - 1 {
             guard action.targetIndex == index + 1 else { throw TLCTraceError.invalidAction(index) }
@@ -194,8 +215,25 @@ package struct TLCTraceParser: Sendable {
         return try position?.traceBindings(bindings, at: index) ?? bindings
     }
 
+    private func replyBits(_ bindings: [String: Any], replies: ReplyWitnesses, index: Int) throws -> ReplyWitnesses.Bits {
+        var bits: ReplyWitnesses.Bits = [:]
+        func read(_ value: Any?, field: String, copies: [String]) throws {
+            if let raw = value as? NSNumber, CFGetTypeID(raw) == CFBooleanGetTypeID() {
+                bits[.init(field: field, copies: copies)] = raw.boolValue
+            } else if let entries = value as? [String: Any], !entries.isEmpty {
+                for (id, flag) in entries { try read(flag, field: field, copies: copies + [id]) }
+            } else {
+                throw TLCTraceError.invalidState(index)
+            }
+        }
+        for name in replies.fields { try read(bindings[name], field: name, copies: []) }
+        guard replies.complete(bits) else { throw TLCTraceError.invalidState(index) }
+        return bits
+    }
+
     private func parseAction(
-        _ raw: Any, variables: [String], index: Int, states: [CanonicalState], renderedActions: [RenderedAction]
+        _ raw: Any, variables: [String], index: Int, states: [CanonicalState], renderedActions: [RenderedAction],
+        replies: ReplyWitnesses, bits: [ReplyWitnesses.Bits]
     ) throws -> (targetIndex: Int, step: GraphTraceStep) {
         guard let triple = raw as? [Any], triple.count == 3,
               let metadata = triple[1] as? [String: Any], let name = metadata["name"] as? String, !name.isEmpty
@@ -213,6 +251,15 @@ package struct TLCTraceParser: Sendable {
         guard states[targetIndex].bindings.allSatisfy({ name, value in
             target[name].map { matchesJSON($0, value: value) } ?? false
         }) else { throw TLCTraceError.invalidAction(index) }
+        func validated(_ action: String?) throws -> (Int, GraphTraceStep) {
+            if !bits.isEmpty {
+                guard try replyBits(source, replies: replies, index: index) == bits[index],
+                      try replyBits(target, replies: replies, index: targetIndex) == bits[targetIndex],
+                      replies.agrees(action: action, before: bits[index], after: bits[targetIndex])
+                else { throw TLCTraceError.invalidAction(index) }
+            }
+            return (targetIndex, GraphTraceStep(state: states[targetIndex].key, action: action))
+        }
         if let location = metadata["location"] as? [String: Any],
            location["module"] as? String == "--TLA+ BUILTINS--" {
             let coordinates = ["beginLine", "beginColumn", "endLine", "endColumn"]
@@ -223,7 +270,7 @@ package struct TLCTraceParser: Sendable {
                   }), states[index].key == states[targetIndex].key else {
                 throw TLCTraceError.invalidAction(index)
             }
-            return (targetIndex, GraphTraceStep(state: states[targetIndex].key, action: nil))
+            return try validated(nil)
         }
         let parameters: [String]
         let context: [String: Any]
@@ -257,7 +304,7 @@ package struct TLCTraceParser: Sendable {
             guard matches.count == 1 else { throw TLCTraceError.ambiguousAction(index) }
             action = match.renderedName
         }
-        return (targetIndex, GraphTraceStep(state: states[targetIndex].key, action: action))
+        return try validated(action)
     }
 
     private func matchesJSON(_ raw: Any, value: CanonicalValue) -> Bool {

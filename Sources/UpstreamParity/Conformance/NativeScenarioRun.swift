@@ -54,30 +54,20 @@ package struct NativeScenarioRun: Sendable {
         expectations = Dictionary(uniqueKeysWithValues: bindings)
         deadlockExpectation = scenario.deadlockExpectation
         coverage = checkCoverage
+        // A finite prefix may decide a temporal property before later claims
+        // are evaluated. Exhaustive parity needs the graph and every answer.
+        if scenario.checkingMode == .exhaustive && !rendered.temporalNames.isEmpty {
+            native = .exhausted(try NativeModelRun(scenario.explore(maximumStates: maximumStates), rendered: rendered))
+            return
+        }
         let initial = try scenario.initialMachines()
         let fairness = scenario.behavior == .specification
             ? try initial.first.map { try scenario.fairnessConditions(on: $0) } : nil
-        let search = scenario.usesView
-            ? scenario.search(initial, maximumStates: maximumStates)
-            : ReachabilityGraph.search(initial, maximumStates: maximumStates)
-        switch try ReachabilityGraph.check(initialMachines: initial, maximumStates: maximumStates,
-            checking: scenario.checking, behavior: scenario.behavior, fairness: fairness, search: search) {
+        switch try scenario.check(initialMachines: initial, maximumStates: maximumStates,
+            checking: scenario.checking, behavior: scenario.behavior, fairness: fairness) {
         case .exhausted(let graph):
-            native = .exhausted(try NativeModelRun(graph, rendered: rendered, viewStarts: scenario.usesView ? initial : nil))
+            native = .exhausted(try NativeModelRun(graph, rendered: rendered))
         case .counterexample(let result):
-            if scenario.usesView {
-                guard let start = initial.first(where: { $0.snapshot == result.trace.first?.state }) else {
-                    throw ExplorationError.replayMismatch(step: 0)
-                }
-                // VIEW merges states, so each reported step must still be a real successor of the complete state.
-                var current = start
-                for step in result.transitions {
-                    guard let action = step.action, let next = try current.successor(for: action, matching: step.after) else {
-                        throw ExplorationError.replayMismatch(step: step.id)
-                    }
-                    current = next
-                }
-            }
             native = .counterexample(try NativeCounterexampleRun(result, initialMachines: initial,
                 rendered: rendered, maximumStates: maximumStates))
         }

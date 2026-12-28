@@ -7,12 +7,15 @@ package struct TemporalGraphAdapter<State: Hashable & Sendable, Action: Hashable
     private let ordered: [State]
     private let numbers: [State: Int]
     private let offsets: [Int]
-    private let edges: [GraphEdge<State, Action>]
+    /// One-based physical slot for each judge move whose row needed filtering or ordering.
+    /// The common, unchanged view borrows the numbered columns without a permutation.
+    private let slots: [Int]?
+    private let actionAt: @Sendable (Int) -> Action?
     private let targets: [Int]
     private let stateRanks: [Int]
     private let actionRanks: [Int]
     private let promises: Fairness
-    private let enabled: [Scope: [State: Bool]]
+    private let scopes: [Scope]
 
     package init(
         states: Set<State>,
@@ -24,12 +27,10 @@ package struct TemporalGraphAdapter<State: Hashable & Sendable, Action: Hashable
         stateOrder: @escaping @Sendable (State, State) -> Bool,
         enabledness: [Scope: [State: Bool]]? = nil
     ) {
-        self.stateOrder = stateOrder
 
         // Equal ordering ranks never merge distinct identities. Row sorting is stable on exact ties.
         let ordered = states.sorted(by: stateOrder)
         let numbers = Dictionary(uniqueKeysWithValues: ordered.enumerated().map { ($0.element, $0.offset + 1) })
-        stateRanks = Self.ranks(ordered, by: stateOrder)
         let actions = Set(transitions.values.joined().compactMap(\.action)).sorted(by: actionOrder)
         let actionRanks = Dictionary(uniqueKeysWithValues: zip(actions, Self.ranks(actions, by: actionOrder)))
         let stutter = actions.count + 1
@@ -55,40 +56,116 @@ package struct TemporalGraphAdapter<State: Hashable & Sendable, Action: Hashable
             }
             offsets.append(edges.count)
         }
+        let rowActions = edges.map(\.action)
+        self.init(ordered: ordered, numbers: numbers, offsets: offsets, targets: targets,
+                  valid: valid, known: known, stateOrder: stateOrder, actionRanks: [stutter] + rowActions.map { move in
+                      move.flatMap { actionRanks[$0] } ?? stutter
+                  }, slots: nil, actionAt: { rowActions[$0] }, fairness: fairness,
+                  enabledness: enabledness.map { table in { scope, state in table[scope]?[state] == true } },
+                  takes: { slot, source, target, scope in
+                      rowActions[slot].map { matches($0, scope) && changes(source, target, scope) } ?? false
+                  })
+    }
+
+    /// Explore already numbered the states and stored each occurrence. A VIEW redirect
+    /// stays in the public graph but cannot supply a concrete successor or a replay.
+    package init(
+        graph: StateGraph, actions: [Action], redirects: Set<Int>,
+        fairness: [(scope: Scope, isStrong: Bool)],
+        takes: (_ slot: Int, _ source: Int, _ scope: Scope) throws -> Bool,
+        actionOrder: @escaping @Sendable (Action, Action) -> Bool,
+        enabledness: ((Scope, Int) -> Bool)? = nil
+    ) rethrows where State == Int {
+        let valid = graph.count >= 0 && graph.offsets.count > 0 && graph.count == graph.offsets.count - 1
+            && graph.offsets.first == 0 && graph.offsets.last == graph.targets.count
+            && graph.offsets.indices.dropFirst().allSatisfy { graph.offsets[$0 - 1] <= graph.offsets[$0] }
+            && graph.targets.allSatisfy { $0 > 0 && $0 <= graph.count }
+            && redirects.allSatisfy { graph.targets.indices.contains($0) }
+        let known = graph.targets.count == actions.count
+        let states = Array(0..<max(0, graph.count))
+        let numbers = Dictionary(uniqueKeysWithValues: states.map { ($0, $0 + 1) })
+        let labels = Set(actions).sorted(by: actionOrder)
+        let ranks = Dictionary(uniqueKeysWithValues: zip(labels, Self.ranks(labels, by: actionOrder)))
+        // Judge rows follow the same stable order as graph queries. Find the first
+        // change before allocating any projected rows. Exact duplicates keep both slots.
+        let grades = actions.map { ranks[$0]! }
+        func precedes(_ left: Int, _ right: Int) -> Bool {
+            grades[left] == grades[right] ? graph.targets[left] < graph.targets[right] : grades[left] < grades[right]
+        }
+        let usable = valid && known
+        var slots: [Int]?
+        var rows: [Int] = [0]
+        if usable {
+            for source in states {
+                let row = graph.offsets[source]..<graph.offsets[source + 1]
+                if slots == nil {
+                    let changed = row.contains { slot in
+                        redirects.contains(slot) || (slot > row.lowerBound && precedes(slot, slot - 1))
+                    }
+                    guard changed else { continue }
+                    slots = Array(0..<row.lowerBound)
+                    rows = Array(graph.offsets.prefix(source + 1))
+                }
+                slots?.append(contentsOf: row.filter { !redirects.contains($0) }.sorted(by: precedes))
+                rows.append(slots?.count ?? 0)
+            }
+        }
+        // Zero remains the implicit stutter. The original arrays still own action identity.
+        let order = slots
+        let stutter = labels.count + 1
+        try self.init(ordered: states, numbers: numbers,
+                  offsets: usable ? (order == nil ? graph.offsets : rows) : Array(repeating: 0, count: states.count + 1),
+                  targets: usable ? (order?.map { graph.targets[$0] } ?? graph.targets) : [],
+                  valid: valid, known: known, stateOrder: { $0 < $1 },
+                  actionRanks: [stutter] + (order?.map { grades[$0] } ?? grades), slots: order,
+                  actionAt: { actions[order?[$0] ?? $0] }, fairness: fairness, enabledness: enabledness,
+                  takes: { slot, source, _, scope in try takes(slot, source, scope) })
+    }
+
+    private init(
+        ordered: [State], numbers: [State: Int], offsets: [Int], targets: [Int],
+        valid: Bool, known: Bool, stateOrder: @escaping @Sendable (State, State) -> Bool,
+        actionRanks: [Int], slots: [Int]?, actionAt: @escaping @Sendable (Int) -> Action?,
+        fairness: [(scope: Scope, isStrong: Bool)], enabledness: ((Scope, State) -> Bool)?,
+        takes: (Int, State, State, Scope) throws -> Bool
+    ) rethrows {
         self.ordered = ordered
         self.numbers = numbers
+        self.stateOrder = stateOrder
         self.offsets = offsets
-        self.edges = edges
         self.targets = targets
+        self.slots = slots
+        self.actionAt = actionAt
+        self.stateRanks = Self.ranks(ordered, by: stateOrder)
+        self.actionRanks = actionRanks
         topologyValid = valid
         actionsValid = known
-        self.actionRanks = [stutter] + edges.map { edge in edge.action.flatMap { actionRanks[$0] } ?? stutter }
 
-        // A retained edge supplies its promise bits once. A caller that saw more
-        // raw moves than it retained supplies its own enabledness at that boundary.
-        var takes: [Bool] = []
-        var derived: [Scope: [State: Bool]] = [:]
-        if !fairness.isEmpty {
-            takes.reserveCapacity(edges.count * fairness.count)
-            for (slot, source) in ordered.enumerated() {
-                if enabledness == nil {
-                    for condition in fairness { derived[condition.scope, default: [:]][source] = false }
+        scopes = fairness.map(\.scope)
+        let width = fairness.count
+        var taking = Array(repeating: false, count: targets.count * width)
+        var enabled = Array(repeating: false, count: ordered.count * width)
+        // The judge numbers a row by action rank. Observe in declaration and
+        // physical order so this numbering can never choose the first error.
+        for (index, rule) in fairness.enumerated() {
+            let scope = rule.scope
+            for (row, source) in ordered.enumerated() {
+                let state = row * width + index
+                enabled[state] = enabledness?(scope, source) == true
+                func inspect(_ edge: Int) throws {
+                    let fact = try takes(slots?[edge] ?? edge, source, ordered[targets[edge] - 1], scope)
+                    taking[edge * width + index] = fact
+                    if fact && enabledness == nil { enabled[state] = true }
                 }
-                for edge in edges[offsets[slot]..<offsets[slot + 1]] {
-                    for condition in fairness {
-                        let taking = edge.action.map {
-                            matches($0, condition.scope) && changes(source, edge.target, condition.scope)
-                        } ?? false
-                        takes.append(taking)
-                        if taking && enabledness == nil { derived[condition.scope, default: [:]][source] = true }
-                    }
+                let range = offsets[row]..<offsets[row + 1]
+                if let slots, range.count > 1 {
+                    for edge in range.sorted(by: { slots[$0] < slots[$1] }) { try inspect(edge) }
+                } else {
+                    for edge in range { try inspect(edge) }
                 }
             }
         }
-        enabled = enabledness ?? derived
-        let table = enabled
-        promises = Fairness(strong: fairness.map(\.isStrong), takes: takes,
-            enabled: ordered.flatMap { state in fairness.map { table[$0.scope]?[state] == true } })
+        promises = Fairness(strong: fairness.map(\.isStrong), takes: taking, enabled: enabled)
     }
 
     /// Number the caller's order. Distinct values may compare equally; they receive the same rank.
@@ -120,8 +197,24 @@ package struct TemporalGraphAdapter<State: Hashable & Sendable, Action: Hashable
         fairnessAvailable: Bool = true,
         renderScope: (Scope) throws -> String
     ) throws -> TemporalAnalysis<State, Action?> {
+        try evaluate(property, initialStates: initialStates, isComplete: isComplete,
+                     checkSafetyPrefixes: checkSafetyPrefixes, fairnessAvailable: fairnessAvailable,
+                     renderScope: renderScope).report
+    }
+
+    /// Keep the exact occurrence selected by the authored judge. Repeated equal
+    /// actions and endpoints cannot reconstruct an edge's physical ordinal.
+    package func evaluate(
+        _ property: TemporalCondition<@Sendable (State, State) throws -> Bool>,
+        initialStates: [State],
+        isComplete: Bool = true,
+        checkSafetyPrefixes: Bool = false,
+        finiteSafety: FiniteSafetyReceipt? = nil,
+        fairnessAvailable: Bool = true,
+        renderScope: (Scope) throws -> String
+    ) throws -> (report: TemporalAnalysis<State, Action?>, trace: Trace) {
         if let reason = invalidGraph(initialStates: initialStates, isComplete: isComplete) {
-            return .init(status: .unavailable, reason: reason)
+            return (.init(status: .unavailable, reason: reason), Trace(path: [], loop: [], edges: []))
         }
         let questions = Self.preorder(property)
         // Scope names belong to the graph. Resolve them once, when an evaluated
@@ -129,18 +222,32 @@ package struct TemporalGraphAdapter<State: Hashable & Sendable, Action: Hashable
         var names: [String: [State: Bool]]?
         func scopeNames() throws -> [String: [State: Bool]] {
             if let names { return names }
-            let table = try renderedEnabledness(enabled, renderScope: renderScope)
+            let table = try renderedEnabledness(renderScope: renderScope)
             names = table
             return table
         }
+        var finiteLeaf = 0
         let result = try judge(initialStates, formula: questions.map(\.clause),
                                safetyPrefixes: checkSafetyPrefixes,
                                fairnessAvailable: fairnessAvailable) { index, region, safety, trigger in
+            // The authored judge carries safety through all-only scopes, never under a
+            // conditional. That same order addresses the finite leaves bound on arrival.
+            if safety, case .always = questions[index - 1], let finiteSafety {
+                defer { finiteLeaf += 1 }
+                let rejected = finiteSafety.values(for: finiteLeaf)
+                let states = ordered.indices.map { region.members[$0] && !rejected.states.contains($0 + 1) }
+                let moves = targets.indices.map { slot in !rejected.moves.contains((slots?[slot] ?? slot) + 1) }
+                return .init(kind: .always, children: 0, states: states, moves: moves, trigger: [])
+            }
             let node = try observe(questions[index - 1], on: region, safety: safety, triggerOnly: trigger)
             if node.kind != .conditional && !(safety && node.kind == .always) { _ = try scopeNames() }
             return node
         }
-        return analysis(result, enabledActions: result.reportsFairness ? try scopeNames() : [:])
+        let report = try analysis(result, enabledActions: result.reportsFairness ? scopeNames() : [:])
+        let trace = result.trace
+        guard let slots else { return (report, trace) }
+        let moves = trace.edges.map { edge in edge == 0 ? 0 : slots[edge - 1] + 1 }
+        return (report, Trace(path: trace.path, loop: trace.loop, edges: moves))
     }
 
     package func hasFairBehavior(initialStates: [State]) throws -> Bool {
@@ -159,7 +266,9 @@ package struct TemporalGraphAdapter<State: Hashable & Sendable, Action: Hashable
         let result = try judge(initialStates, formula: [.init(kind: kind, children: 0)]) { _, _, _, _ in
             .init(kind: kind, children: 0,
                   states: ordered.map { enabledStates.contains($0) },
-                  moves: edges.map { takesAction($0.source, $0.target) },
+                  moves: ordered.indices.flatMap { row in
+                      (offsets[row]..<offsets[row + 1]).map { slot in takesAction(ordered[row], state(targets[slot])) }
+                  },
                   trigger: ordered.map { takesAction($0, $0) })
         }
         return witness(result.trace)
@@ -237,7 +346,7 @@ package struct TemporalGraphAdapter<State: Hashable & Sendable, Action: Hashable
         switch property {
         case .always(let predicate):
             var states = Array(repeating: false, count: ordered.count)
-            var moves = Array(repeating: false, count: edges.count)
+            var moves = Array(repeating: false, count: targets.count)
             for slot in ordered.indices where region.members[slot] {
                 let source = ordered[slot]
                 if safety {
@@ -245,7 +354,7 @@ package struct TemporalGraphAdapter<State: Hashable & Sendable, Action: Hashable
                     if !states[slot] { continue }
                 }
                 for edge in offsets[slot]..<offsets[slot + 1] {
-                    moves[edge] = try predicate(source, edges[edge].target)
+                    moves[edge] = try predicate(source, state(targets[edge]))
                     if safety && !moves[edge] { break }
                 }
                 if !safety { states[slot] = try predicate(source, source) }
@@ -274,7 +383,7 @@ package struct TemporalGraphAdapter<State: Hashable & Sendable, Action: Hashable
     }
 
     private func state(_ number: Int) -> State { ordered[number - 1] }
-    private func action(_ number: Int) -> Action? { number == 0 ? nil : edges[number - 1].action }
+    private func action(_ number: Int) -> Action? { number == 0 ? nil : actionAt(number - 1) }
 
     private func analysis(_ result: TemporalResult, enabledActions: [String: [State: Bool]])
         -> TemporalAnalysis<State, Action?> {
@@ -305,12 +414,14 @@ package struct TemporalGraphAdapter<State: Hashable & Sendable, Action: Hashable
     }
 
     private func renderedEnabledness(
-        _ enabled: [Scope: [State: Bool]],
         renderScope: (Scope) throws -> String
     ) throws -> [String: [State: Bool]] {
         var rendered: [String: [State: Bool]] = [:]
-        for entry in enabled {
-            rendered[try renderScope(entry.key)] = entry.value
+        for (index, scope) in scopes.enumerated() {
+            let name = try renderScope(scope)
+            rendered[name] = Dictionary(uniqueKeysWithValues: ordered.enumerated().map { row, state in
+                (state, promises.enabled[row * scopes.count + index])
+            })
         }
         return rendered
     }

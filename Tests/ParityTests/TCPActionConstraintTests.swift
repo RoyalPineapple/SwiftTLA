@@ -29,10 +29,8 @@ struct TCPActionConstraintTests {
             #expect(received.state.phase[listener] == .synReceived)
             #expect(received.state.inbox[sender] == [.synAck])
 
-            var context = CheckingContext(registers: try initial.initialCheckingRegisters())
-            try context.advanceLevel()
-            #expect(try !initial.satisfiesActionConstraint(to: sent, checking: &context))
-            #expect(try initial.satisfiesActionConstraint(to: received, checking: &context))
+            #expect(try !initial.satisfiesActionConstraint(to: sent))
+            #expect(try initial.satisfiesActionConstraint(to: received))
         }
     }
 }

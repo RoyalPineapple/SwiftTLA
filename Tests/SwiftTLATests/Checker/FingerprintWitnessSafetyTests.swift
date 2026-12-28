@@ -86,7 +86,7 @@ private struct CollidingFingerprintMachine: GeneratedModelMachine {
     typealias Generated = FingerprintCollisionModel.Machine
     typealias Action = Generated.Action
     typealias Property = Generated.Property
-    typealias CheckingRegisters = Generated.CheckingRegisters
+
     typealias Predicate = @Sendable (Snapshot, Snapshot) throws -> Bool
 
     struct Snapshot: Hashable, Sendable {
@@ -109,7 +109,7 @@ private struct CollidingFingerprintMachine: GeneratedModelMachine {
     func formalCall(for action: Action) throws -> FormalActionCall { try generated.formalCall(for: action) }
     func assumptionsHold() throws -> Bool { try generated.assumptionsHold() }
     func satisfiesStateConstraint() throws -> Bool { try generated.satisfiesStateConstraint() }
-    func initialCheckingRegisters() throws -> CheckingRegisters { try generated.initialCheckingRegisters() }
+
     func actionCandidates() throws -> [Action] { try generated.actionCandidates() }
     func matchedReachabilityProperties(checking: Set<Property>) throws -> [Property] {
         try generated.matchedReachabilityProperties(checking: checking)
@@ -136,15 +136,16 @@ private struct CollidingFingerprintMachine: GeneratedModelMachine {
     func successors() throws -> [(action: Action, machine: Self)] {
         try generated.successors().map { ($0.action, Self(generated: $0.machine)) }
     }
-    func visitSuccessors(checking context: inout CheckingContext<CheckingRegisters>,
-                         _ visit: (Action, Self) throws -> Bool) throws -> Bool {
-        try generated.visitSuccessors(checking: &context) { action, machine in try visit(action, .init(generated: machine)) }
-    }
-    func visitValidationOutcomes(checking context: inout CheckingContext<CheckingRegisters>,
-                                 _ visit: (Action, Self) throws -> Bool,
-                                 onEvaluationFailure: (Action, NativeMachineEvaluationError) throws -> Bool) throws -> Bool {
-        try generated.visitValidationOutcomes(checking: &context, { action, machine in
-            try visit(action, .init(generated: machine))
-        }, onEvaluationFailure: onEvaluationFailure)
+    func visitOutcomes(for selected: Action?, _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
+        try generated.visitOutcomes(for: selected) { outcome in
+            switch outcome {
+            case .attempt(let action): return try visit(.attempt(action))
+            case .capacityRejected(let action): return try visit(.capacityRejected(action))
+            case .step(let move):
+                return try visit(.step(.init(action: move.action, successor: .init(generated: move.successor),
+                    inside: move.inside, outputs: move.outputs, reply: move.reply,
+                    branch: move.branch)))
+            }
+        }
     }
 }

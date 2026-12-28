@@ -40,6 +40,7 @@ struct EmbeddedPositionTests {
         let judge = try SwiftTLAEngineModels.TemporalJudge.Machine.makeMachine()
         let root = try judge.exportedProjection(of: judge.snapshot)
         #expect(!root.entries.contains { $0.token.description == "position" })
+        #expect(!root.entries.contains { $0.token.description == "requestedEffects" })
         guard case .record(let state) = try judge.exportedRecord(),
               case .record(let loops)? = state.value(named: "loops"),
               case .record(let splitter)? = loops.value(named: "splitter"),

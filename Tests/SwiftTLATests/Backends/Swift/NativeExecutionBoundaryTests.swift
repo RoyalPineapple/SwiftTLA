@@ -75,12 +75,18 @@ import UpstreamParity
         var duplicate = try DuplicateExecutionPaths.Machine.makeMachine()
         #expect(try duplicate.enabledActions() == [.advance])
         #expect(try duplicate.successors(for: .advance).count == 1)
-        var context = CheckingContext(registers: try duplicate.initialCheckingRegisters())
-        context.startRecordingBranchYields()
-        let checked = try duplicate.successors(checking: &context)
-        _ = try duplicate.successors(checking: &context)
-        // Each exploration yields the first arm's successor and coalesces the second arm's equal one.
-        #expect(context.finishRecordingBranchYields().map(\.retained) == [true, false, true, false])
+        var physical: [DuplicateExecutionPaths.Machine.Snapshot] = []
+        for _ in 0..<2 {
+            try duplicate.visitOutcomes(for: nil) { outcome in
+                if case .step(let step) = outcome {
+                    _ = try #require(step.branch)
+                    physical.append(step.successor.snapshot)
+                }
+                return true
+            }
+        }
+        #expect(physical.count == 4 && Set(physical).count == 1)
+        let checked = try duplicate.successors()
         try #require(checked.count == 1)
         let selected = try #require(checked.first)
         try duplicate.step(.advance)
@@ -219,7 +225,7 @@ import UpstreamParity
         let callbackError = NativeMachineEvaluationError.integerOverflow(.addition, operands: [1, 2])
         var modelFailureEvents = 0
         #expect(throws: callbackError) {
-            _ = try MachineValidator.run(initialMachines: [machine], maximumStates: 3,
+            _ = try CheckerRun.run(initialMachines: [machine], maximumStates: 3,
                 checking: .init(properties: [], checkDeadlock: false), stopOnViolation: false) { event in
                 if case .evaluationFailure = event { modelFailureEvents += 1 }
                 if case .edge = event { throw callbackError }
@@ -313,7 +319,7 @@ extension NativeExecutionBoundaryTests {
     func additionOverflowStopsDuringChecking() async {
         await #expect(processExitsWith: .failure) {
             guard let machine = try? CheckedExecutionOverflow.Machine.makeMachine() else { return }
-            _ = try? MachineValidator.run(initialMachines: [machine], maximumStates: 2,
+            _ = try? CheckerRun.run(initialMachines: [machine], maximumStates: 2,
                 checking: .init(properties: [], checkDeadlock: false), stopOnViolation: false) { _ in }
         }
     }

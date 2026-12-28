@@ -5,6 +5,7 @@ import SwiftTLAMacros
 /// returns to zero. `onlyClimbs` fails on the step back to zero.
 @TLAModel
 struct ClimbingCounter {
+    let allowReset: Bool
     private(set) var count = 0
 
     @Fair @Action mutating func advance() {
@@ -16,7 +17,7 @@ struct ClimbingCounter {
     }
 
     @Temporal var onlyClimbs: TemporalProperty {
-        .alwaysStep(on: count) { before, after in after > before }
+        .alwaysStep(on: count) { before, after in after > before || (allowReset && after == 0) }
     }
 
     /// One claim for each count: the count comes back to it forever.
@@ -39,4 +40,12 @@ struct DividingTemporal {
     }
 
     @Temporal var divides: TemporalProperty { .always(value / divisor == 0) }
+}
+
+/// Packet 6, case 201. Only the initial state is reachable. The temporal graph has no physical moves.
+@TLAModel
+struct StationaryArrival {
+    private(set) var vertex = 1
+
+    @Temporal var arrives: TemporalProperty { .eventually(vertex == 1) }
 }

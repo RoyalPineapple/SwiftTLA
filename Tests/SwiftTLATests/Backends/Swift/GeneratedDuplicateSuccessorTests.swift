@@ -19,15 +19,20 @@ struct GeneratedDuplicateSuccessorTests {
         #expect(machine.state.selected == 1)
 
         let initial = try GeneratedDuplicateSuccessor.Machine.makeMachine()
-        var context = CheckingContext(registers: try initial.initialCheckingRegisters())
-        let listed = try initial.successors(checking: &context)
+        var raw: [GeneratedDuplicateSuccessor.Machine.Snapshot] = []
+        try initial.visitOutcomes(for: nil) { outcome in
+            if case .step(let move) = outcome { raw.append(move.successor.snapshot) }
+            return true
+        }
+        let listed = try initial.successors()
         var visited: [GeneratedDuplicateSuccessor.Machine.Snapshot] = []
-        let found = try initial.visitSuccessors(checking: &context) { _, successor in
+        let found = try initial.visitSuccessors { _, successor in
             visited.append(successor.snapshot)
             return true
         }
         #expect(found)
-        #expect(listed.count == 1)
+        try #require(listed.count == 1)
+        #expect(raw.count > 1 && raw.allSatisfy { $0 == listed[0].machine.snapshot })
         #expect(visited == [listed[0].machine.snapshot])
         #expect(visited[0].state == machine.state)
     }

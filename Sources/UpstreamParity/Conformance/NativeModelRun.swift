@@ -81,8 +81,7 @@ package struct NativeModelRun: Sendable {
 
   package init<Machine: StateMachine>(
     _ native: ReachabilityGraph<Machine>,
-    rendered: any GraphSpecification, checkingDeadlock: Bool = false, for finiteGraphCase: FiniteGraphCase? = nil,
-    viewStarts: [Machine]? = nil
+    rendered: any GraphSpecification, checkingDeadlock: Bool = false, for finiteGraphCase: FiniteGraphCase? = nil
   ) throws {
     guard native.safetyViolations.keys.allSatisfy(native.contains),
           native.reachabilityTargets.values.allSatisfy({ $0.allSatisfy(native.contains) }) else {
@@ -120,41 +119,13 @@ package struct NativeModelRun: Sendable {
     func stateKey(_ snapshot: Machine.Snapshot) throws -> CanonicalStateKey {
       try projectedStates.key(for: snapshot, in: native)
     }
-    // A VIEW edge may point at a representative that the recorded action did not produce.
-    func validateConcreteReplay(_ steps: [(action: Machine.Action?, state: Machine.Snapshot)]) throws {
-      guard let viewStarts else { return }
-      guard let first = steps.first, first.action == nil,
-            var machine = viewStarts.first(where: { $0.snapshot == first.state }) else {
-        throw ExplorationError.replayMismatch(step: 0)
-      }
-      for index in steps.indices.dropFirst() {
-        let step = steps[index]
-        if let action = step.action {
-          guard let next = try machine.successor(for: action, matching: step.state) else {
-            throw ExplorationError.replayMismatch(step: index)
-          }
-          machine = next
-        } else if machine.snapshot != step.state {
-          throw ExplorationError.replayMismatch(step: index)
-        }
-      }
-    }
+    // The checker certifies concrete occurrences before projection, including under VIEW.
     func path(_ steps: [(action: Machine.Action?, state: Machine.Snapshot)]) throws -> GraphTrace {
-      try validateConcreteReplay(steps)
-      return GraphTrace(id: "native-path", steps: try steps.map {
+      GraphTrace(id: "native-path", steps: try steps.map {
         GraphTraceStep(state: try stateKey($0.state), action: try $0.action.map(actionName))
       })
     }
-    func lasso(_ witness: FairLassoWitness<Machine.Snapshot, Machine.Action?>) throws -> GraphTrace {
-      let trace = try GraphTrace(id: "native-lasso", witness: witness, stateKey: stateKey, actionName: actionName)
-      if viewStarts != nil {
-        let prefix = zip([nil] + witness.prefixActions, witness.prefix)
-        let cycle = zip(witness.cycleActions, witness.cycle.dropFirst())
-        try validateConcreteReplay((Array(prefix) + Array(cycle)).map { (action: $0.0, state: $0.1) })
-      }
-      return trace
-    }
-    let noFinding: PropertyResult = native.checkingContextAccess?.mayDependOnTraversal == true ? .unavailable : .satisfied
+    let noFinding: PropertyResult = native.dependsOnLevel ? .unavailable : .satisfied
     var properties = Dictionary(uniqueKeysWithValues: invariantNames.map { ($0, noFinding) })
     var deadlock: PropertyResult? = native.checking.checkDeadlock || checkingDeadlock ? noFinding : nil
     var paths: [Machine.Snapshot: GraphTrace] = [:]
@@ -208,10 +179,13 @@ package struct NativeModelRun: Sendable {
       case .violated(let failure):
         let witness: GraphTrace
         switch failure {
-        case .initialState(let snapshot): witness = try trace(to: snapshot)
-        case .transition(let source, let action, let target):
-          witness = try path(native.trace(to: source) + [(action, target)])
-        case .fairness(_, let cycle): witness = try lasso(cycle)
+        case .initialState, .transition:
+          guard let steps = try native.refinementTrace(for: property) else {
+            throw EvidenceFormatError.invalidField(record: name, field: "missing native refinement witness")
+          }
+          witness = try path(steps)
+        case .fairness(_, let cycle):
+          witness = try GraphTrace(id: "native-lasso", witness: cycle, stateKey: stateKey, actionName: actionName)
         }
         properties[name] = .violated(witness)
       }
@@ -232,7 +206,8 @@ package struct NativeModelRun: Sendable {
           let steps = zip([nil] + prefix.actions, prefix.states).map { (action: $0.0, state: $0.1) }
           properties[name] = .violated(try path(steps))
         } else if let witness = analysis.witness {
-          properties[name] = .violated(try lasso(witness))
+          properties[name] = .violated(try GraphTrace(id: "native-lasso", witness: witness,
+            stateKey: stateKey, actionName: actionName))
         } else {
           throw EvidenceFormatError.invalidField(record: name, field: "missing native temporal witness")
         }
@@ -241,7 +216,7 @@ package struct NativeModelRun: Sendable {
     let canonical = try CanonicalGraph(native, projectedStates: projectedStates,
       renderedActionNames: renderedNames)
     let graph = try GraphRun(isComplete: true, graph: canonical,
-      observableActions: canonical.observedActions, outcome: .noViolation, usesView: viewStarts != nil)
+      observableActions: canonical.observedActions, outcome: .noViolation, usesView: native.searchIdentity == .view)
     try self.init(rendered: rendered, graph: graph, checks: .init(properties: properties, deadlock: deadlock),
       reachabilityTargets: reachabilityTargets)
   }

@@ -14,7 +14,7 @@ extension DroppedOutputTests {
             #expect(!observed.isIdle)
             // Leaf values have no isIdle property. Inspect the same root readiness
             // that feeds observations, keeping each physical copy distinct.
-            let ready = try BellCopies.Machine.ownedReadiness(observed, exhaustive: true)
+            let ready = try machine.observeOwned(observed, exhaustive: true)
             #expect(ready.turns.map(\.copy) == [active])
             #expect(observed.bells[first]?.ringing == (active == 1))
             #expect(observed.bells[second]?.ringing == (active == 2))

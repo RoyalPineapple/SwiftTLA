@@ -6,55 +6,6 @@ package enum MachineValidationEvidenceError: Error, Equatable {
     case invalidPropertyName
 }
 
-private struct RecordedActionFailure: Encodable {
-    let source: Int
-    struct Binding: Encodable {
-        let binding: Int
-        let target: Int
-        let value: TLAValue
-
-        private enum CodingKeys: String, CodingKey { case binding, target, value }
-
-        func encode(to encoder: Encoder) throws {
-            var fields = encoder.container(keyedBy: CodingKeys.self)
-            try fields.encode(binding, forKey: .binding)
-            try fields.encode(target, forKey: .target)
-            switch value {
-            case .int(let number): try fields.encode(number, forKey: .value)
-            case .bool(let flag): try fields.encode(flag, forKey: .value)
-            default:
-                throw EncodingError.invalidValue(value, .init(codingPath: encoder.codingPath + [CodingKeys.value],
-                    debugDescription: "Expected an integer or Boolean assignment value."))
-            }
-        }
-    }
-
-    let action: Int
-    let branch: Int?
-    let phase: String?
-    let site: Int
-    let target: Int
-    let before: [Binding]
-    let payload: BinaryEvaluationFailure
-
-    init(_ occurrence: ValidationActionFailureOccurrence) {
-        source = occurrence.source
-        action = occurrence.failure.action
-        switch occurrence.failure.location {
-        case .arm(let ordinal):
-            branch = ordinal
-            phase = nil
-        case .sharedPrefix:
-            branch = nil
-            phase = "sharedPrefix"
-        }
-        site = occurrence.failure.site
-        target = occurrence.failure.target
-        before = occurrence.failure.before.map { Binding(binding: $0.binding, target: $0.target, value: $0.value) }
-        payload = BinaryEvaluationFailure(occurrence.failure.reason)
-    }
-}
-
 private struct MachineValidationProfile: Encodable {
     let schema: String
     let caseID: String
@@ -79,7 +30,6 @@ private struct MachineValidationProfile: Encodable {
     let estimatedCanonicalEncodingSeconds: Double
     let estimatedStateWriteSeconds: Double
     let estimatedEdgeWriteSeconds: Double
-    let orderedActionFailureHistory: [RecordedActionFailure]?
 }
 
 /// Append-only evidence from the generated Swift machine. TLC is never read by this checker.
@@ -90,9 +40,8 @@ package enum MachineValidationEvidence {
         stopOnReachability: Bool = false,
         checking: ModelChecks<Scenario.Property>? = nil,
         fairness: [MachineFairnessCondition<Scenario.Machine.Snapshot, Scenario.Machine.Action>] = [],
-        to output: URL,
-        observe: ((MachineValidationEvent<Scenario.Machine>) throws -> Void)? = nil
-    ) throws -> MachineValidationSummary<Scenario.Property> {
+        fairnessFailure: (any Error)? = nil, retaining: Bool = false, to output: URL
+    ) throws -> (summary: MachineValidationSummary<Scenario.Property>, graph: CheckedGraph<Scenario.Machine>?) {
         let startedAt = DispatchTime.now().uptimeNanoseconds
         let propertyNames = scenario.formalPropertyNames
         guard Set(propertyNames.keys) == Set(Scenario.Property.allCases),
@@ -198,10 +147,11 @@ package enum MachineValidationEvidence {
             return representativeEncoder.bytes
         }
 
-        let result = try scenario.captureValidation(initialMachines: initialMachines,
+        let validation = try scenario.runValidation(initialMachines: initialMachines,
             maximumStates: maximumStates,
             checking: checking, stopOnViolation: stopOnViolation,
-            stopOnReachability: stopOnReachability, fairness: fairness
+            stopOnReachability: stopOnReachability, fairness: fairness,
+            fairnessFailure: fairnessFailure, retaining: retaining
         ) { observation in
             let event = observation.event
             switch event {
@@ -248,13 +198,13 @@ package enum MachineValidationEvidence {
                     predecessor: predecessor.map(UInt64.init), action: action,
                     representative: full)
             case .temporalSafetyProbeFailure:
-                // The observer retains this finding. The binary graph contains only admitted topology.
+                // The retained result carries this finding. The binary graph contains only admitted topology.
                 break
             case .evaluationFailure(let source, let action, let reason):
                 try writer.evaluationFailure(source: UInt64(source), action: actionID(action), reason: reason)
             }
-            try observe?(event)
         }
+        let result = validation.summary
         let completion: UInt8 = switch result.completion {
         case .exhausted: 0
         case .decisiveViolation: 1
@@ -267,15 +217,8 @@ package enum MachineValidationEvidence {
             guard samples > 0 else { return 0 }
             return seconds(nanoseconds) * Double(total) / Double(samples)
         }
-        let history = result.orderedActionFailureHistory?.map(RecordedActionFailure.init)
-        let hasBooleanPrefix = history?.contains { event in
-            event.before.contains { binding in
-                if case .bool = binding.value { return true }
-                return false
-            }
-        } ?? false
         let profile = MachineValidationProfile(
-            schema: hasBooleanPrefix ? "swifttla.native-validation-profile.v4" : "swifttla.native-validation-profile.v3",
+            schema: "swifttla.native-validation-profile.v3",
             caseID: caseID,
             elapsedSeconds: seconds(DispatchTime.now().uptimeNanoseconds - startedAt),
             explorationSeconds: seconds(result.timing.elapsedNanoseconds),
@@ -299,10 +242,9 @@ package enum MachineValidationEvidence {
             estimatedStateWriteSeconds: estimatedSeconds(
                 stateWriteNanoseconds, samples: sampledStates, total: stateEvents),
             estimatedEdgeWriteSeconds: estimatedSeconds(
-                edgeWriteNanoseconds, samples: sampledEdges, total: edgeEvents),
-            orderedActionFailureHistory: history)
+                edgeWriteNanoseconds, samples: sampledEdges, total: edgeEvents))
         try JSONEncoder().encode(profile).write(
             to: output.deletingPathExtension().appendingPathExtension("profile.json"), options: .atomic)
-        return result
+        return validation
     }
 }

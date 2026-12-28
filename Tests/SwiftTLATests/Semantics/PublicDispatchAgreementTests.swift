@@ -4,6 +4,23 @@ import Testing
 struct PublicDispatchAgreementTests {
     private typealias Choice = DispatchChoiceMatrix
 
+    @Test("A recorded action consumes its exact typed argument list, including arity zero")
+    func recordedArity() throws {
+        let start = try Choice.Machine.makeMachine(.init(mode: 3))
+        for action in [Choice.Action.choose, .chooseExplicitly(branch: 1)] {
+            let call = try start.formalCall(for: action)
+            let selected = try start._recordedAction(call)
+            #expect(selected == action)
+            let extra = FormalActionCall(name: call.name, arguments: call.arguments + [.int(2)])
+            #expect(try start._recordedAction(extra) == nil)
+        }
+        let call = try start.formalCall(for: .chooseExplicitly(branch: 1))
+        #expect(try start._recordedAction(.init(name: call.name)) == nil)
+        #expect(throws: ExplorationError.configurationMismatch) {
+            try start._recordedAction(.init(name: call.name, arguments: [.bool(true)]))
+        }
+    }
+
     @Test("An authored payload resolves one choice without changing what the unrestricted action can yield",
           arguments: [0, 1, 2, 3])
     func explicitSelection(mode: Int) throws {
@@ -24,25 +41,26 @@ struct PublicDispatchAgreementTests {
 
         var permitted: [Choice.Action: [Choice.Machine.Snapshot]] = [:]
         for (action, receipts) in outcomes {
-            var context = CheckingContext(registers: try entry.initialCheckingRegisters())
-            context.startRecordingBranchYields()
             var visited: [Choice.Machine] = []
-            let found = try entry.visitSuccessors(for: action, checking: &context) { candidate in
-                visited.append(candidate)
+            var yields: [NativeBranchYield] = []
+            try entry.visitOutcomes(for: action) { outcome in
+                guard case .step(let move) = outcome else { return true }
+                yields.append(try #require(move.branch))
+                visited.append(move.successor)
                 return true
             }
-            let yields = context.finishRecordingBranchYields()
+            let found = !visited.isEmpty
             let expected = receipts.map { Choice.State(mode: mode, receipt: $0, unchanged: 17) }
             #expect(found == !expected.isEmpty)
-            #expect(visited.map(\.state).sorted { $0.receipt < $1.receipt } == expected)
-            let snapshots = visited.map(\.snapshot)
+            #expect(try entry.successors(for: action).map(\.state).sorted { $0.receipt < $1.receipt } == expected)
+            let snapshots = try entry.successors(for: action).map(\.snapshot)
             permitted[action] = snapshots
-            #expect(try entry.successors(for: action).map(\.snapshot) == snapshots)
+            #expect(Set(visited.map(\.snapshot)) == Set(snapshots))
             #expect(try entry.isEnabled(action) == !expected.isEmpty)
 
             if action == .choose {
-                let retained = [[], [true], [true, false], [true, true]][mode]
-                #expect(yields.map(\.retained) == retained)
+                #expect(yields.count == first.count + second.count)
+                #expect(visited.map { $0.state.receipt } == first + second)
             }
 
             var app = entry
@@ -106,11 +124,14 @@ struct PublicDispatchAgreementTests {
         ]
         #expect(starts.map(\.state.mode).sorted() == [0, 1, 2, 3])
         #expect(graph.states.count == 8)
-        #expect(graph.edgeCount == 9)
+        #expect(graph.edgeCount == 10)
         for start in starts {
             let expected = expectations[start.state.mode]
             let actual = graph.transitions[start.snapshot, default: []]
-            #expect(actual.count == expected.count)
+            // Mode 2 has two distinct choices of choose with the same receipt.
+            let choices = actual.filter { $0.action == .choose }
+            #expect(choices.count == [0, 1, 2, 2][start.state.mode])
+            #expect(actual.count == expected.count + (start.state.mode == 2 ? 1 : 0))
             #expect(Set(actual.map { Edge(action: $0.action, receipt: $0.target.state.receipt) }) == expected)
             #expect(actual.allSatisfy { $0.target.state.mode == start.state.mode && $0.target.state.unchanged == 17 })
         }

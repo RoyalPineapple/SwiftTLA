@@ -55,9 +55,7 @@ public struct ModelChecks<Property: Hashable & Sendable>: Equatable, Sendable {
     package private(set) var capturesInvocationScope = false
     /// Also used by graph consumers that stream through all evaluation failures.
     package var capturesIdentityEvidence = false
-    package var capturesCheckingContextAccess = false
-    package var serviceReplies: ServiceReplyEvidence?
-    package private(set) var retainsOrderedActionFailureHistory = true
+    package var collectRuns = false
     package var boundaryTemporalProperties: Set<Property> = []
 
     public let globalFreeze: GlobalFreeze?
@@ -91,12 +89,6 @@ public struct ModelChecks<Property: Hashable & Sendable>: Equatable, Sendable {
         return checks
     }
 
-    /// The caller consumes traversal outcomes without retaining the reached write diagnostics.
-    package var omittingOrderedActionFailureHistory: Self {
-        var checks = self
-        checks.retainsOrderedActionFailureHistory = false
-        return checks
-    }
 }
 
 package protocol ModelValidationScenario: Sendable {
@@ -110,7 +102,6 @@ package protocol ModelValidationScenario: Sendable {
     var expectations: [Property: ValidationExpectation] { get }
     var deadlockExpectation: ValidationExpectation? { get }
     func initialMachines() throws -> [Machine]
-    func initialOutcomes() throws -> InitialEvaluationOutcomes<Machine>
     func fairnessConditions(on machine: Machine) throws -> [MachineFairnessCondition<Machine.Snapshot, Machine.Action>]
     var formalPropertyNames: [Property: String] { get }
     var usesView: Bool { get }
@@ -126,20 +117,14 @@ package protocol ModelValidationScenario: Sendable {
     func externalRunParameters() throws -> TLAStateProjection?
     func formalInteractions() throws -> [FormalPublicActionContract]
     func checkPublicActions() throws -> [PublicActionResult]
-    /// Custom implementations that delegate to native traversal must forward the supplied
-    /// checks and fairness scopes so a report can retain its actual invocation evidence.
-    func runValidation(initialMachines: [Machine], maximumStates: Int, checking: ModelChecks<Property>,
-        stopOnViolation: Bool, stopOnReachability: Bool,
-        fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>],
-        emit: (MachineValidationEvent<Machine>) throws -> Void) throws -> MachineValidationSummary<Property>
-    func runValidation(initialOutcomes: InitialEvaluationOutcomes<Machine>, maximumStates: Int,
+    /// The same conversation supplies streaming events and, when requested, the retained rows.
+    func runValidation(
+        initialMachines: [Machine], maximumStates: Int,
         checking: ModelChecks<Property>, stopOnViolation: Bool, stopOnReachability: Bool,
-        fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>],
-        emit: (MachineValidationEvent<Machine>) throws -> Void) throws -> MachineValidationSummary<Property>
-    func captureValidation(initialMachines: [Machine], maximumStates: Int, checking: ModelChecks<Property>,
-        stopOnViolation: Bool, stopOnReachability: Bool,
-        fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>],
-        observe: (MachineValidationObservation<Machine>) throws -> Void) throws -> MachineValidationSummary<Property>
+        fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>], fairnessFailure: (any Error)?,
+        recording: (retainGraph: Bool, projectIdentity: Bool),
+        observe: (MachineValidationObservation<Machine>) throws -> Void
+    ) throws -> (summary: MachineValidationSummary<Property>, graph: CheckedGraph<Machine>?)
     func formalIdentityProjection(of snapshot: Machine.Snapshot, using machine: Machine,
         atLevel level: Int) throws -> TLAStateProjection
 }
@@ -266,10 +251,6 @@ extension ModelValidationScenario {
     package static var modelDeclarationName: String { String(describing: Machine.self) }
     package func externalRunParameters() throws -> TLAStateProjection? { nil }
 
-    package func initialOutcomes() throws -> InitialEvaluationOutcomes<Machine> {
-        try .init(states: initialMachines(), failures: [])
-    }
-
     package var checkingMode: ValidationCheckingMode { .exhaustive }
     package var usesView: Bool { false }
     package var selectedViewOperator: String? { nil }
@@ -284,69 +265,61 @@ extension ModelValidationScenario {
         stopOnViolation: Bool, stopOnReachability: Bool,
         fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>] = [],
         emit: (MachineValidationEvent<Machine>) throws -> Void) throws -> MachineValidationSummary<Property> {
-        try runValidation(initialOutcomes: initialOutcomes(), maximumStates: maximumStates,
+        try runValidation(initialMachines: initialMachines(), maximumStates: maximumStates,
             checking: checking, stopOnViolation: stopOnViolation,
             stopOnReachability: stopOnReachability, fairness: fairness, emit: emit)
     }
 
-    package func runValidation(initialOutcomes: InitialEvaluationOutcomes<Machine>, maximumStates: Int,
+    package func runValidation(
+        initialMachines: [Machine], maximumStates: Int,
         checking: ModelChecks<Property>, stopOnViolation: Bool, stopOnReachability: Bool,
         fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>] = [],
         emit: (MachineValidationEvent<Machine>) throws -> Void) throws -> MachineValidationSummary<Property> {
-        if initialOutcomes.firstFailure == nil {
-            return try runValidation(initialMachines: initialOutcomes.states, maximumStates: maximumStates,
-                checking: checking, stopOnViolation: stopOnViolation,
-                stopOnReachability: stopOnReachability, fairness: fairness, emit: emit)
-        }
-        guard !usesView else { throw ExplorationError.viewRequiresStreamingValidation }
-        return try MachineValidator.run(initialOutcomes: initialOutcomes, maximumStates: maximumStates,
-            checking: checking, stopOnViolation: stopOnViolation,
-            stopOnReachability: stopOnReachability, fairness: fairness, emit: emit)
+        try runValidation(initialMachines: initialMachines, maximumStates: maximumStates,
+            checking: checking, stopOnViolation: stopOnViolation, stopOnReachability: stopOnReachability,
+            fairness: fairness, fairnessFailure: nil, recording: (retainGraph: false, projectIdentity: false)) {
+            try emit($0.event)
+        }.summary
     }
 
-    package func runValidation(initialMachines: [Machine], maximumStates: Int, checking: ModelChecks<Property>,
-        stopOnViolation: Bool, stopOnReachability: Bool,
-        fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>] = [],
-        emit: (MachineValidationEvent<Machine>) throws -> Void) throws -> MachineValidationSummary<Property> {
-        try MachineValidator.run(initialMachines: initialMachines, maximumStates: maximumStates,
-            checking: checking, stopOnViolation: stopOnViolation,
-            stopOnReachability: stopOnReachability, fairness: fairness, emit: emit)
-    }
-
-    /// Custom scenarios may implement only the event stream. Keep their traversal and recover
-    /// the discovery level at this boundary. Generated captures get the level from the checker.
     package func captureValidation(initialMachines: [Machine], maximumStates: Int, checking: ModelChecks<Property>,
         stopOnViolation: Bool, stopOnReachability: Bool,
         fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>],
         observe: (MachineValidationObservation<Machine>) throws -> Void) throws -> MachineValidationSummary<Property> {
-        var levels: [Int] = []
-        func level(after predecessor: Int?) throws -> Int {
-            guard let predecessor else { return 1 }
-            guard levels.indices.contains(predecessor) else { throw ExplorationError.configurationMismatch }
-            let (level, overflow) = levels[predecessor].addingReportingOverflow(1)
-            guard !overflow else { throw ExplorationError.levelOverflow }
-            return level
-        }
-        return try runValidation(initialMachines: initialMachines, maximumStates: maximumStates, checking: checking,
-            stopOnViolation: stopOnViolation, stopOnReachability: stopOnReachability, fairness: fairness) { event in
-            let observedLevel: Int?
-            switch event {
-            case .state(let id, _, let initial, let predecessor, _):
-                guard id == levels.count, initial == (predecessor == nil) else { throw ExplorationError.configurationMismatch }
-                let discovered = try level(after: predecessor)
-                levels.append(discovered)
-                observedLevel = discovered
-            case .invariantFailure(_, _, let predecessor, _), .reachability(_, _, let predecessor, _):
-                observedLevel = try level(after: predecessor)
-            default: observedLevel = nil
-            }
-            try observe(.init(event: event, checkingLevel: observedLevel, identity: nil))
-        }
+        try runValidation(initialMachines: initialMachines, maximumStates: maximumStates,
+            checking: checking, stopOnViolation: stopOnViolation, stopOnReachability: stopOnReachability,
+            fairness: fairness, retaining: false, observe: observe).summary
+    }
+
+    package func runValidation(
+        initialMachines: [Machine], maximumStates: Int, checking: ModelChecks<Property>,
+        stopOnViolation: Bool, stopOnReachability: Bool,
+        fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>],
+        fairnessFailure: (any Error)? = nil, retaining: Bool, projectIdentity: Bool = true,
+        observe: (MachineValidationObservation<Machine>) throws -> Void
+    ) throws -> (summary: MachineValidationSummary<Property>, graph: CheckedGraph<Machine>?) {
+        try runValidation(initialMachines: initialMachines, maximumStates: maximumStates,
+            checking: checking, stopOnViolation: stopOnViolation, stopOnReachability: stopOnReachability,
+            fairness: fairness, fairnessFailure: fairnessFailure,
+            recording: (retainGraph: retaining, projectIdentity: projectIdentity), observe: observe)
+    }
+
+    package func runValidation(
+        initialMachines: [Machine], maximumStates: Int,
+        checking: ModelChecks<Property>, stopOnViolation: Bool, stopOnReachability: Bool,
+        fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>], fairnessFailure: (any Error)?,
+        recording: (retainGraph: Bool, projectIdentity: Bool),
+        observe: (MachineValidationObservation<Machine>) throws -> Void
+    ) throws -> (summary: MachineValidationSummary<Property>, graph: CheckedGraph<Machine>?) {
+        // The default traversal uses concrete snapshots. A bound VIEW supplies its own identity in CheckRequest.
+        try CheckerRun.validate(initialMachines: initialMachines, maximumStates: maximumStates,
+            checking: checking, stopOnViolation: stopOnViolation, stopOnReachability: stopOnReachability,
+            fairness: fairness, fairnessFailure: fairnessFailure, retaining: recording.retainGraph, observe: observe)
     }
 
     package func formalIdentityProjection(of snapshot: Machine.Snapshot, using machine: Machine,
         atLevel level: Int) throws -> TLAStateProjection {
-        return try machine.formalProjection(of: snapshot)
+        try machine.formalProjection(of: snapshot)
     }
 
     package func fairnessConditions(on machine: Machine) throws -> [MachineFairnessCondition<Machine.Snapshot, Machine.Action>] {
@@ -361,10 +334,20 @@ extension ModelValidationScenario {
 
     /// The scenario's own run of the search, so a selected VIEW decides state identity.
     package func search(_ initial: [Machine], maximumStates: Int) -> ReachabilityGraph<Machine>.Search {
-        { checking, stopOnViolation, stopOnReachability, fairness, emit in
+        { checking, stopOnViolation, stopOnReachability, fairness, retaining, observe in
             try runValidation(initialMachines: initial, maximumStates: maximumStates, checking: checking,
-                stopOnViolation: stopOnViolation, stopOnReachability: stopOnReachability, fairness: fairness, emit: emit)
+                stopOnViolation: stopOnViolation, stopOnReachability: stopOnReachability, fairness: fairness,
+                retaining: retaining, projectIdentity: false, observe: observe)
         }
+    }
+
+    package func check(
+        initialMachines: [Machine], maximumStates: Int, checking: ModelChecks<Property>,
+        behavior: ModelBehavior, fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>]?
+    ) throws -> NativeCheckResult<Machine> {
+        try ReachabilityGraph.check(initialMachines: initialMachines, maximumStates: maximumStates,
+            checking: checking, behavior: behavior, fairness: fairness,
+            search: search(initialMachines, maximumStates: maximumStates))
     }
 
     package func check(maximumStates: Int) throws -> NativeCheckResult<Machine> {
@@ -373,9 +356,8 @@ extension ModelValidationScenario {
         if let failure = try checkPublicActions().first(where: { $0.verdict != .passed }) {
             throw PublicActionCheckFailure(result: failure)
         }
-        return try ReachabilityGraph.check(initialMachines: initial, maximumStates: maximumStates,
-            checking: checking, behavior: behavior, fairness: fairness,
-            search: search(initial, maximumStates: maximumStates))
+        return try check(initialMachines: initial, maximumStates: maximumStates, checking: checking,
+            behavior: behavior, fairness: fairness)
     }
 
     package func checkReport(maximumStates: Int, stateComparison: NativeStateComparison? = nil) throws -> CheckReport<Machine> {
@@ -393,11 +375,11 @@ extension ModelValidationScenario {
             guard !usesView, stateComparison == nil, plan == nil, capture == nil,
                   checking.properties.isSubset(of: Set(Machine.invariantProperties + Machine.reachabilityProperties))
             else { throw ExplorationError.configurationMismatch }
-            run = MachineValidator.symmetricSearch(group, initial: initial, maximumStates: maximumStates)
+            run = CheckerRun.symmetricSearch(group, initial: initial, maximumStates: maximumStates)
         } else if let capture, !usesView, stateComparison == nil, plan?.reduced != true {
-            run = MachineValidator.recordingSearch(capture, initial: initial, maximumStates: maximumStates)
+            run = CheckerRun.recordingSearch(capture, initial: initial, maximumStates: maximumStates)
         } else if let plan, plan.reduced, !usesView, stateComparison == nil {
-            run = MachineValidator.linkedSearch(plan, initial: initial, maximumStates: maximumStates, capture: capture)
+            run = CheckerRun.linkedSearch(plan, initial: initial, maximumStates: maximumStates, capture: capture)
         } else {
             run = search(initial, maximumStates: maximumStates)
         }
@@ -426,7 +408,7 @@ extension ModelValidationScenario {
     ) throws -> NativeSimulationResult<Machine> {
         let initial = try initialMachines()
         let fairness = behavior == .specification ? try initial.first.map { try fairnessConditions(on: $0) } : nil
-        return try MachineSimulator.runConfigured(initialMachines: initial, maximumDepth: maximumDepth,
+        return try Sampling.run(initialMachines: initial, maximumDepth: maximumDepth,
             traceCount: traceCount, checking: checking, behavior: behavior, fairness: fairness, using: &generator)
     }
 
@@ -447,7 +429,7 @@ extension ModelValidationScenario {
         let limits = try configuredSimulationLimits()
         let fairness = behavior == .specification
             ? try initialMachines.first.map { try fairnessConditions(on: $0) } : nil
-        return try MachineSimulator.runConfigured(initialMachines: initialMachines,
+        return try Sampling.run(initialMachines: initialMachines,
             maximumDepth: limits.maximumDepth, traceCount: limits.traces, checking: checking,
             behavior: behavior, fairness: fairness, onTrace: onTrace, using: &generator)
     }

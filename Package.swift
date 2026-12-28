@@ -241,7 +241,7 @@ if hasPorts {
         // Corpus and conformance tests.
         .testTarget(name: "SwiftTLAParityTests", dependencies: [
             "SwiftTLA", "SwiftTLATesting", "SwiftTLAGateCore", "SwiftTLAExport",
-            "SwiftTLAMacros", "ModelRunSupport",
+            "SwiftTLAMacros",
             "SwiftTLAPortChecker", "PortRegistry", "GermanProtocolTypes",
             "UpstreamPorts",
             "UpstreamParity", "ParityModels",
@@ -282,7 +282,7 @@ if FileManager.default.fileExists(atPath: Context.packageDirectory + "/Tests/Swi
     let portTestDependencies: [Target.Dependency] = hasPorts ? ["PortTestScope", "UpstreamPorts"] : []
     package.targets.append(
         .testTarget(name: "SwiftTLATests", dependencies: [
-            "SwiftTLA",
+            "SwiftTLA", "SwiftTLATesting",
             "SwiftTLAMacros", "ModelRunSupport",
             "SwiftTLADeclarationExpansion", "SwiftTLAModelExpansion", "SwiftTLAEngineModels", "SortedMergeExampleModel", "SortAlgorithmsExampleModel",
             "SharedTypeFixtures", "LibraryFixturePlugin", "AccessoryPolicy", "AccessoryModelPlugin",

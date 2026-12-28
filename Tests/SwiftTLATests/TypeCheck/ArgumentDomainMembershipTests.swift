@@ -84,7 +84,6 @@ struct ArgumentDomainMembershipTests {
             let machine = try Shapes.Machine.makeMachine(configuration: .init(limit: limit, skip: skip, wide: wide))
             let built = Set(try machine.actionCandidates()).subtracting([.probeUnion])
             let yielded = Dictionary(grouping: try machine.successors()) { $0.action }
-            var context = CheckingContext(registers: try machine.initialCheckingRegisters())
             var members = 0
             for (action, number, member) in shapedActions(limit: limit, skip: skip, wide: wide) {
                 let expected = member ? [number] : []
@@ -92,7 +91,7 @@ struct ArgumentDomainMembershipTests {
                 #expect(try machine.isEnabled(action) == member, "\(action)")
                 #expect(yielded[action, default: []].map { $0.machine.state.last } == expected, "\(action)")
                 var visited: [Shapes.Machine.Snapshot] = []
-                #expect(try machine.visitSuccessors(for: action, checking: &context) {
+                #expect(try machine.visitSuccessors(for: action) {
                     visited.append($0.snapshot)
                     return true
                 } == member, "\(action)")

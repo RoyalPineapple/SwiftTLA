@@ -51,6 +51,7 @@ struct Names {
     let next: TLAName
     let specification: TLAName
     let variables: TLAName
+    let replyWitnesses: [TLAName: TLAName]
     let typeInvariant: TLAName
     /// The step that keeps everything as it is once every process has returned.
     let terminating: TLAName
@@ -294,6 +295,11 @@ struct Names {
             probes[index] = own(claims[index].text + "_unreached")
         }
         unreached = probes
+        var witnesses: [TLAName: TLAName] = [:]
+        for (index, action) in model.actions.enumerated() where action.isServiceReply && action.fairness != .none {
+            witnesses[actions[index]] = own(actions[index].text + "_reply")
+        }
+        replyWitnesses = witnesses
         self.taken = taken
     }
 }

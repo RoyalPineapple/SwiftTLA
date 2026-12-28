@@ -34,6 +34,48 @@ package struct NativeValidationSearch: Codable, Equatable, Sendable {
     }
 }
 
+/// Native evidence in the vocabulary of Translator.initialEvent. Operands and
+/// binding names are part of the proof. A textual Swift description is insufficient.
+package struct InitialFaultRecord: Codable, Sendable, Equatable {
+    struct Binding: Codable, Sendable, Equatable {
+        let name: String
+        let value: TLAValue
+    }
+
+    let site: Int
+    let kind: String
+    let operands: [Int]
+    let before: [Binding]
+
+    init(_ event: InitialEvaluationFailure) throws {
+        guard case .initializer(let ordinal) = event.site else {
+            throw NativeValidationRunnerError.unavailable("initial failure site")
+        }
+        site = ordinal
+        switch event.failure {
+        case .integerOverflow(let operation, let values):
+            kind = "integerOverflow." + operation.rawValue
+            operands = values
+        case .divisionByZero: kind = "divisionByZero"; operands = [0]
+        case .noSatisfyingChoice: kind = "noSatisfyingChoice"; operands = []
+        default: throw NativeValidationRunnerError.unavailable("unmapped initial operation: \(event.failure)")
+        }
+        before = try event.formalBindingsBeforeFailure().entries.map {
+            Binding(name: $0.token.description, value: $0.value)
+        }
+    }
+
+    func formalEvent() throws -> CanonicalValue {
+        .record([
+            "site": .integer(site), "kind": .string(kind),
+            "operands": .tuple(operands.map(CanonicalValue.integer)),
+            "before": .tuple(try before.map {
+                .record(["name": .string($0.name), "value": try CanonicalValue($0.value)])
+            })
+        ])
+    }
+}
+
 package struct NativeValidationReport: Codable, Sendable {
     package var publicActions: [PublicActionResult]?
     package let schema: String
@@ -52,6 +94,9 @@ package struct NativeValidationReport: Codable, Sendable {
     package let deadlockSelected: Bool
     /// Fingerprints kept for states a `@Constraint` turned away. Nil when the search kept none.
     package var excludedFingerprints: Int?
+    package var initialFault: InitialFaultRecord?
+    /// A graphless fault is still specific to this run of this checked declaration and configuration.
+    package var startupInput: String?
 }
 
 package enum NativeValidationRunnerError: Error, Equatable {
@@ -69,18 +114,16 @@ package struct NativeCheckMeasurement: Sendable {
     package let searchNanoseconds: UInt64
 }
 
-/// One generated-machine pass records either a complete graph or a decisive witness.
+/// One generated-machine pass records a terminal start fault, a complete graph or a decisive witness.
 package enum NativeValidationRunner {
     /// Selected checks, initial states and fairness, shared by the evidence run and the plain check.
     private struct Preparation<Scenario: ModelValidationScenario> {
         let names: [Scenario.Property: String]
-        let initialOutcomes: InitialEvaluationOutcomes<Scenario.Machine>
+        let initialMachines: [Scenario.Machine]
         let initialFailureChecked: Bool
-        let first: Scenario.Machine
         let invariant: Set<Scenario.Property>
         let reachability: Set<Scenario.Property>
         let refinement: Set<Scenario.Property>
-        let safety: Set<Scenario.Property>
         let decisive: Bool
         let needsGraph: Bool
         let checking: ModelChecks<Scenario.Property>
@@ -110,19 +153,10 @@ package enum NativeValidationRunner {
         _ scenario: Scenario, rendered: any GraphSpecification, stateComparison: NativeStateComparison?
     ) throws -> Preparation<Scenario> {
         let names = scenario.formalPropertyNames
-        let initialOutcomes = try scenario.initialOutcomes()
-        let initial = initialOutcomes.states
+        if let failure = rendered.projectionStartFailure { throw failure }
+        let initial = try scenario.initialMachines()
         let initialFailureCheck = try rendered.initialEvaluationFailureBundle()
-        guard initialOutcomes.firstFailure == nil || initialFailureCheck != nil else {
-            throw NativeValidationRunnerError.invalidCoverage("unrendered initial evaluation failure")
-        }
-        guard let first = initial.first else {
-            if initialOutcomes.firstFailure != nil {
-                // shortcut: graph evidence needs a valid seed; add failure-only evidence before admitting this case.
-                throw NativeValidationRunnerError.unavailable("initial failure without a valid initial state")
-            }
-            throw ExplorationError.noInitialStates
-        }
+        guard let first = initial.first else { throw ExplorationError.noInitialStates }
         let invariant = Set(Scenario.Machine.invariantProperties)
         let reachability = Set(Scenario.Machine.reachabilityProperties)
         let temporal = Set(try first.temporalProperties(checking: scenario.checking.properties).keys)
@@ -137,34 +171,33 @@ package enum NativeValidationRunner {
             throw NativeValidationRunnerError.unavailable("decisive mode requires one selected safety check")
         }
         let needsGraph = !scenario.checking.properties.intersection(temporal.union(refinement)).isEmpty
-        var checking = ModelChecks(properties: safety, checkDeadlock: scenario.checking.checkDeadlock,
+        var checking = ModelChecks(properties: scenario.checking.properties, checkDeadlock: scenario.checking.checkDeadlock,
             globalFreeze: scenario.checking.globalFreeze,
             stateComparison: stateComparison ?? scenario.checking.stateComparison)
         checking.capturesIdentityEvidence = needsGraph || (scenario.usesView && !safety.isDisjoint(with: reachability))
-        checking.capturesCheckingContextAccess = true
-        checking.boundaryTemporalProperties = scenario.checking.properties.subtracting(safety).subtracting(refinement)
         var fairness: [MachineFairnessCondition<Scenario.Machine.Snapshot, Scenario.Machine.Action>] = []
         var fairnessFailure: (any Error)?
         if needsGraph && scenario.behavior == .specification {
             do { fairness = try scenario.fairnessConditions(on: first) }
             catch { fairnessFailure = error }
         }
-        return .init(names: names, initialOutcomes: initialOutcomes,
-            initialFailureChecked: initialFailureCheck != nil, first: first,
+        return .init(names: names, initialMachines: initial,
+            initialFailureChecked: initialFailureCheck != nil,
             invariant: invariant, reachability: reachability, refinement: refinement,
-            safety: safety, decisive: decisive, needsGraph: needsGraph, checking: checking,
+            decisive: decisive, needsGraph: needsGraph, checking: checking,
             fairness: fairness, fairnessFailure: fairnessFailure)
     }
 
-    /// Verdicts from a finished search; `capture` holds the graph when a selected check needs one.
     private static func report<Scenario: ModelValidationScenario>(
         scenario: Scenario, preparation: Preparation<Scenario>,
         batch: MachineValidationSummary<Scenario.Property>,
-        capture: ReachabilityGraphCapture<Scenario.Machine>, maximumStates: Int
+        graph rows: CheckedGraph<Scenario.Machine>?, maximumStates: Int
     ) throws -> NativeValidationReport {
         let names = preparation.names
         let decisive = preparation.decisive
+        let rejectedStarts = batch.initialStates == 0 && batch.completion == .decisiveViolation
         switch (scenario.checkingMode, batch.completion) {
+        case (.exhaustive, .decisiveViolation) where rejectedStarts: break
         case (.exhaustive, .exhausted),
              (.decisiveCounterexample, .decisiveViolation),
              (.decisiveCounterexample, .decisiveReachability): break
@@ -180,41 +213,40 @@ package enum NativeValidationRunner {
         if !decisive && batch.stateComparison == .fingerprint64 && batch.identityEvidence?.fingerprintCollided == true {
             throw NativeValidationRunnerError.unavailable("distinct snapshots share a fingerprint")
         }
+        if preparation.needsGraph && rows == nil {
+            throw NativeValidationRunnerError.unavailable("retained validation result")
+        }
         let graph: ReachabilityGraph<Scenario.Machine>?
-        if preparation.needsGraph {
-            guard let enabledness = batch.fairnessEnabledness else {
-                throw NativeValidationRunnerError.unavailable("fairness enabledness")
-            }
-            if batch.searchIdentity == .view || batch.stateComparison == .fingerprint64 {
-                guard batch.identityEvidence != nil else {
-                    throw NativeValidationRunnerError.unavailable("concrete graph edges")
-                }
-            }
-            // The properties that need the whole graph: the selected ones that are neither invariants nor goals.
-            graph = try ReachabilityGraph(machine: preparation.first, capture: capture,
-                checking: .init(properties: scenario.checking.properties.subtracting(preparation.safety),
-                    checkDeadlock: false, globalFreeze: scenario.checking.globalFreeze),
-                behavior: scenario.behavior, fairness: preparation.fairness, enabledness: enabledness,
-                fairnessFailure: preparation.fairnessFailure, identityEvidence: batch.identityEvidence,
-                checkingContextAccess: batch.checkingContextAccess, stateComparison: batch.stateComparison,
-                searchIdentity: batch.searchIdentity)
+        if rejectedStarts {
+            graph = nil
+        } else if let rows, let machine = preparation.initialMachines.first {
+            graph = try rows.project(machine: machine, starts: preparation.initialMachines, checking: preparation.checking,
+                behavior: scenario.behavior, fairness: preparation.fairness,
+                fairnessFailure: preparation.fairnessFailure, summary: batch)
         } else {
+            guard !preparation.needsGraph else { throw NativeValidationRunnerError.unavailable("initial machine") }
             graph = nil
         }
         var properties: [String: ValidationVerdict] = [:]
         for property in scenario.checking.properties.sorted(by: { names[$0]! < names[$1]! }) {
             let name = names[property]!
             let verdict: ValidationVerdict
-            if preparation.invariant.contains(property) {
+            if rejectedStarts {
+                if batch.violatedInvariants.contains(property) || rows?.confirmedStarts.contains(property) == true {
+                    verdict = .violated
+                } else {
+                    verdict = batch.reachedProperties.contains(property) ? .reached : .unavailable
+                }
+            } else if preparation.invariant.contains(property) {
                 if batch.violatedInvariants.contains(property) {
                     verdict = .violated
                 } else {
-                    verdict = batch.checkingContextAccess?.mayDependOnTraversal == true ? .unavailable : .satisfied
+                    verdict = batch.dependsOnLevel ? .unavailable : .satisfied
                 }
             } else if preparation.reachability.contains(property) {
                 if batch.reachedProperties.contains(property) {
                     verdict = .reached
-                } else if batch.completion != .exhausted || batch.checkingContextAccess?.mayDependOnTraversal == true
+                } else if batch.completion != .exhausted || batch.dependsOnLevel
                     || (scenario.usesView && batch.identityEvidence?.omittedSnapshots != false) {
                     verdict = .unavailable
                 } else {
@@ -245,7 +277,7 @@ package enum NativeValidationRunner {
         }
         let deadlock: ValidationVerdict?
         if scenario.checking.checkDeadlock {
-            let completeWithoutContextDependence = !decisive && batch.checkingContextAccess?.mayDependOnTraversal != true
+            let completeWithoutContextDependence = batch.completion == .exhausted && !batch.dependsOnLevel
             deadlock = batch.deadlockFound ? .violated : completeWithoutContextDependence ? .satisfied : .unavailable
         } else {
             deadlock = nil
@@ -255,12 +287,12 @@ package enum NativeValidationRunner {
             publicActions: interactions.isEmpty ? nil : interactions,
             schema: "swifttla.native-validation-report", scenario: scenario.name,
             maximumStates: maximumStates,
-            graphComplete: !decisive,
+            graphComplete: batch.completion == .exhausted,
             search: .init(identity: batch.searchIdentity, comparison: batch.stateComparison),
             initialStates: batch.initialStates,
             states: batch.states, edges: batch.edges,
             initialEvaluationFailure: !preparation.initialFailureChecked ? nil
-                : (preparation.initialOutcomes.firstFailure == nil ? .satisfied : .violated),
+                : .satisfied,
             properties: properties, deadlock: deadlock,
             deadlockSelected: scenario.checking.checkDeadlock,
             excludedFingerprints: batch.rememberedExclusions.fingerprints == 0
@@ -280,21 +312,44 @@ package enum NativeValidationRunner {
                 maximumStates: maximumStates, traces: traces, maximumDepth: maximumDepth,
                 to: directory)
         }
-        let preparation = try prepare(scenario, rendered: rendered, stateComparison: stateComparison)
-        var capture = ReachabilityGraphCapture<Scenario.Machine>()
-        let observe: ((MachineValidationEvent<Scenario.Machine>) throws -> Void)? = preparation.needsGraph ? { event in
-            try capture.observe(event)
-        } : nil
+        let preparation: Preparation<Scenario>
+        do {
+            preparation = try prepare(scenario, rendered: rendered, stateComparison: stateComparison)
+        } catch let failure as InitialEvaluationFailure {
+            let report = try startupFailure(failure, scenario: scenario, rendered: rendered,
+                                            maximumStates: maximumStates, stateComparison: stateComparison)
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+            return try publish(report, to: directory)
+        }
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
-        let batch = try MachineValidationEvidence.write(
-            scenario: scenario, initialMachines: preparation.initialOutcomes.states, caseID: caseID,
+        let (batch, graph) = try MachineValidationEvidence.write(
+            scenario: scenario, initialMachines: preparation.initialMachines, caseID: caseID,
             maximumStates: maximumStates, stopOnViolation: preparation.decisive,
             stopOnReachability: preparation.decisive,
             checking: preparation.checking,
-            fairness: preparation.fairness,
-            to: directory.appendingPathComponent("machine.bin.gz"), observe: observe)
+            fairness: preparation.fairness, fairnessFailure: preparation.fairnessFailure,
+            retaining: preparation.needsGraph, to: directory.appendingPathComponent("machine.bin.gz"))
         let report = try report(scenario: scenario, preparation: preparation, batch: batch,
-            capture: capture, maximumStates: maximumStates)
+            graph: graph, maximumStates: maximumStates)
+        return try publish(report, to: directory)
+    }
+
+    private static func startupFailure<Scenario: ModelValidationScenario>(
+        _ failure: InitialEvaluationFailure, scenario: Scenario, rendered: any GraphSpecification,
+        maximumStates: Int, stateComparison: NativeStateComparison?
+    ) throws -> NativeValidationReport {
+        let properties = Dictionary(uniqueKeysWithValues:
+            scenario.checking.properties.map { (scenario.formalPropertyNames[$0]!, ValidationVerdict.unavailable) })
+        return NativeValidationReport(
+            schema: "swifttla.native-validation-report", scenario: scenario.name, maximumStates: maximumStates,
+            graphComplete: false, search: .expected(for: scenario, stateComparison: stateComparison),
+            initialStates: 0, states: 0, edges: 0, initialEvaluationFailure: .violated,
+            properties: properties, deadlock: scenario.checking.checkDeadlock ? .unavailable : nil,
+            deadlockSelected: scenario.checking.checkDeadlock, initialFault: try InitialFaultRecord(failure),
+            startupInput: try rendered.startupIdentity())
+    }
+
+    private static func publish(_ report: NativeValidationReport, to directory: URL) throws -> NativeValidationReport {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .prettyPrinted]
         try encoder.encode(report).write(to: directory.appendingPathComponent("report.json"), options: .atomic)
@@ -316,20 +371,25 @@ package enum NativeValidationRunner {
             throw NativeValidationRunnerError.unavailable(
                 "native check runs exhaustive scenarios only; \(scenario.checkingMode.rawValue) needs native run")
         }
-        let preparation = try prepare(scenario, rendered: rendered, stateComparison: stateComparison)
-        var capture = ReachabilityGraphCapture<Scenario.Machine>()
-        let needsGraph = preparation.needsGraph
-        let checking = preparation.checking.omittingOrderedActionFailureHistory
-        let searchStartedAt = DispatchTime.now().uptimeNanoseconds
-        let batch = try scenario.runValidation(
-            initialMachines: preparation.initialOutcomes.states, maximumStates: maximumStates,
-            checking: checking,
-            stopOnViolation: false, stopOnReachability: false, fairness: preparation.fairness) { event in
-            if needsGraph { try capture.observe(event) }
+        let preparation: Preparation<Scenario>
+        do {
+            preparation = try prepare(scenario, rendered: rendered, stateComparison: stateComparison)
+        } catch let failure as InitialEvaluationFailure {
+            let report = try startupFailure(failure, scenario: scenario, rendered: rendered,
+                                            maximumStates: maximumStates, stateComparison: stateComparison)
+            return .init(report: report, preparationNanoseconds: DispatchTime.now().uptimeNanoseconds - preparationStartedAt,
+                         searchNanoseconds: 0)
         }
+        let checking = preparation.checking
+        let searchStartedAt = DispatchTime.now().uptimeNanoseconds
+        let (batch, graph) = try scenario.runValidation(
+            initialMachines: preparation.initialMachines, maximumStates: maximumStates,
+            checking: checking,
+            stopOnViolation: false, stopOnReachability: false, fairness: preparation.fairness,
+            fairnessFailure: preparation.fairnessFailure, retaining: preparation.needsGraph, observe: { _ in })
         let searchFinishedAt = DispatchTime.now().uptimeNanoseconds
         let report = try report(scenario: scenario, preparation: preparation, batch: batch,
-            capture: capture, maximumStates: maximumStates)
+            graph: graph, maximumStates: maximumStates)
         return .init(report: report,
             preparationNanoseconds: searchStartedAt - preparationStartedAt,
             searchNanoseconds: searchFinishedAt - searchStartedAt)

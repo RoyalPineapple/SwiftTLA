@@ -501,10 +501,12 @@ struct NativeCodeGenerationTests {
         let model = try ModelSourceCompiler.parseForExpansion(declaration).model
         var emitter = SwiftEmitter(model: model)
         let generated = try emitter.machineMembers().map(\.description).joined(separator: "\n")
-        #expect(generated.contains("func enabledActions()"))
+        #expect(generated.contains("func actionCandidates() throws -> [Action] { [] }"))
+        #expect(generated.contains("func enabledActions() throws -> [Action] { [] }"))
         #expect(!generated.contains("func isEnabled("))
-        #expect(generated.contains("func successors()"))
-        #expect(!generated.contains("func successors(for:"))
+        #expect(generated.contains("func visitOutcomes(for selected: Action?, _ visit: (SwiftTLA.MachineOutcome<Self>) "
+            + "throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws {}"))
+        #expect(!generated.contains("func successors("))
         #expect(!generated.contains("func send("))
         #expect(!generated.contains("switch action"))
     }
@@ -606,8 +608,13 @@ struct NativeCodeGenerationTests {
         let value = try #require(model.program.layout.variables.first { $0.declaration.name == "value" })
         #expect(model.program.variableTypes[value.id] == .oneOf(.named("Left"), .named("Right")))
         #expect(!NativeTypeDeclarations(model: model).finiteValues.contains([.constant("left"), .constant("right")]))
-        let slot = try #require(nativeVariableSlots(model.program.layout)[value.id])
-        #expect(generated.contains("let \(slot): OneOf<Left, Right> = "))
+        // Startup uses the authored initializer. Restoring that same field must decode both declared alternatives.
+        #expect(generated.contains("let _model = NativeUnion()"))
+        #expect(generated.contains("let _start = State(value: _model.value)"))
+        #expect(generated.contains("guard let _decoded0 = _saved._restoringField("
+            + "SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), "
+            + "as: OneOf<Left, Right>.self) else { return nil }"))
+        #expect(generated.contains("return try Self.makeMachine(State(value: _decoded0))"))
         #expect(!generated.contains("case member_outside"))
         #expect(!generated.contains("public let value: _ModelValue"))
         #expect(!Parser.parse(source: "struct Expansion {\n\(generated)\n}").hasError)

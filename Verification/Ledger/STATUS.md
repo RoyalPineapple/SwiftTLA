@@ -108,7 +108,7 @@ These IDs are retained for historical reference.
 | `I6` | Reconcile implementation coverage with the accepted-constructor inventory. | open | 0/0 |  | Whole row is open: Reconcile implementation coverage with the accepted-constructor inventory. |
 | `M0a` | Extend the existing integer-enumeration guard to unbounded sequence enumeration. | closed | 1/1 | ledger-tests | Does not complete the observation contract (M0.1). |
 | `M0b` | Propagate finite collection representation limits through the same branch handler. | closed | 1/1 | ledger-tests | Does not complete the observation contract (M0.1). |
-| `M0c` | Separate call-depth and missing-context errors from logical recursive-domain failures in existing initial recovery. | closed | 1/1 | ledger-tests | Not a completion of the observation or checking proofs. |
+| `M0c` | Distinguish recursion and representation limits from model faults at the first required evaluation. | closed | 1/1 | ledger-tests | Not a completion of the observation or checking proofs. |
 | `M0d` | Check the existing zero-variable initial function with the complete output contract. | retired | 0/0 |  | Output-check result only; complete initialization proof remains open. |
 | `M0.1` | Define complete observations in the existing outcome rules. | open | 0/0 |  | Whole row is open: Define complete observations in the existing outcome rules. |
 | `M0.2` | Resolve the failure-set and event-trace relationship. | open | 0/0 |  | Whole row is open: Resolve the failure-set and event-trace relationship. |

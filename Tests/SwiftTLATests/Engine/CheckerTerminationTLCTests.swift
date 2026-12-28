@@ -7,7 +7,7 @@ import UpstreamParity
 struct CheckerTerminationTLCTests {
     private typealias Machine = CheckerSelfCheck.Machine
     static let imports = [
-        "EngineGraphs", "AdmissionRules", "FreezeRules", "ExplorationControl", "ClaimInspection", "ClaimResolution",
+        "EngineGraphs", "AdmissionRules", "FreezeRules", "ExplorationControl", "ClaimInspection",
         "ClaimReview", "ArrivalReview", "Explore", "PathSearch", "Replay", "Checker"
     ]
     static let subject = "SelfChecks/CheckerSelfCheck"

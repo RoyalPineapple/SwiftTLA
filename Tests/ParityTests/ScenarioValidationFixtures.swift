@@ -22,7 +22,7 @@ extension DeadlockScenarios {
 }
 
 @TLAModel
-struct InitialFailureWithSiblingModel {
+struct TrappingSiblingModel {
     private(set) var divisor: Int = #anyOf(Set([0, 1]))
     private(set) var quotient: Int
 
@@ -35,8 +35,24 @@ struct InitialFailureWithSiblingModel {
     @TLAName("stay") @Step private mutating func stay() {}
 }
 
+/// Bind a finite, checked offer before entering the nonthrowing Swift initializer.
+@TLAModel
+struct InitialFailureWithSiblingModel {
+    private(set) var divisor: Int = #anyOf(Set([0, 1]))
+    private(set) var quotient: Int
+
+    init() { quotient = #anyOf([1 / divisor]) }
+
+    @Invariant var definedQuotient: Bool { quotient == 1 }
+
+    @Action mutating func clear() throws {
+        try #when(quotient > 0)
+        quotient = 0
+    }
+}
+
 extension InitialFailureWithSiblingModel {
     static func scenarios() -> [CheckRequest<Machine>] {
-        [.init("validation", label: "Initial outcomes", checking: [])]
+        [.init("validation", label: "Initial outcomes", checking: [.definedQuotient])]
     }
 }

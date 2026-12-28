@@ -110,8 +110,14 @@ struct CollectionDomainTests {
         let empty = try Model.Machine.initialMachines(configuration: .init(alphabet: [], lengths: [0, 1]))
         #expect(empty.map { $0.state.row } == [[]])
         #expect(try Model.Machine.initialMachines(configuration: .init(alphabet: [1], lengths: [])).isEmpty)
-        #expect(throws: NativeMachineEvaluationError.noMatchingCase) {
-            try Model.Machine.initialMachines(configuration: .init(alphabet: [1], lengths: [-1, 0]))
+        do {
+            _ = try Model.Machine.initialMachines(configuration: .init(alphabet: [1], lengths: [-1, 0]))
+            Issue.record("Startup accepted a negative sequence length")
+        } catch let event as InitialEvaluationFailure {
+            #expect(event.site == .initializer(0))
+            #expect(event.failure == .noMatchingCase)
+            let prefix = try event.formalBindingsBeforeFailure()
+            #expect(prefix.entries.isEmpty)
         }
     }
 

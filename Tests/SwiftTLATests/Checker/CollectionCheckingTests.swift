@@ -39,26 +39,30 @@ struct CollectionCheckingTests {
             #expect(outgoing.contains { $0.action == .append && $0.target.state.values == target })
         }
         var committed = try ArrayStepMachine.Machine.makeMachine()
-        var checking = CheckingContext(registers: try committed.initialCheckingRegisters())
         for expected in [[1], [1, 1]] {
-            checking.startRecordingBranchYields()
             var reached: [ArrayStepMachine.Machine.Snapshot] = []
-            #expect(try committed.visitSuccessors(for: .append, checking: &checking) {
-                reached.append($0.snapshot)
+            var yields: [NativeBranchYield] = []
+            try committed.visitOutcomes(for: .append) { outcome in
+                guard case .step(let step) = outcome else { return true }
+                reached.append(step.successor.snapshot)
+                yields.append(try #require(step.branch))
                 return true
-            })
-            #expect(checking.finishRecordingBranchYields() == [.init(arm: nil, retained: true)])
+            }
+            #expect(yields == [.init(arm: nil)])
             try committed.send(.append)
             #expect(reached == [committed.snapshot])
             #expect(committed.snapshot.state.values == expected)
         }
         let full = committed.snapshot
-        checking.startRecordingBranchYields()
-        #expect(try !committed.visitSuccessors(for: .append, checking: &checking) { _ in
-            Issue.record("A full collection should leave no successor")
+        var offered: [ArrayStepMachine.Action] = []
+        try committed.visitOutcomes(for: .append) { outcome in
+            switch outcome {
+            case .attempt(let action): offered.append(action)
+            case .step, .capacityRejected: Issue.record("A full collection must refuse")
+            }
             return true
-        })
-        #expect(checking.finishRecordingBranchYields().isEmpty)
+        }
+        #expect(offered == [.append])
         #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "values.count < 2 does not hold")) { try committed.send(.append) }
         #expect(committed.snapshot == full)
         let bundle = try CheckedTurn(machine: ArrayStepMachine.Machine.self, in: "CollectionCheckingFixtures.swift").bundle

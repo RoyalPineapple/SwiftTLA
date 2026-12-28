@@ -8,7 +8,7 @@ struct LinkedCopiesTests {
     func independentQueues() throws {
         for count in [1, 2] {
             let report = try CheckRequest<Machine>("linked", checking: Set(Machine.Property.allCases), deadlock: nil,
-                starts: { _ in .init(states: try Machine.initialMachines(copies: ["lights": count]), failures: []) })
+                starts: { _ in try Machine.initialMachines(copies: ["lights": count]) })
                 .checkReport(maximumStates: 200)
             guard case .exhausted(let graph) = report.outcome else { Issue.record("\(report)"); return }
             #expect(graph.states.count == (count == 1 ? 9 : 81))
@@ -72,13 +72,22 @@ extension LinkedCopiesTests {
         #expect(try !machine.refusesAFront())
     }
 
-    @Test("A dictionary of doors carried to another role keeps the sender its owner marked")
+    @Test("A reassigned dictionary keeps the sending owner separate from the destination copy")
     func reassignedSender() throws {
         let id = MemberID<HubLight>(number: 1)
-        var copies = LinkedCopies([id: HubLight()], role: "lights")
-        copies._mark(3)
+        let copies = LinkedCopies([id: HubLight()], role: "lights")
         let door = try #require(copies._assigned(to: "lamps")[id])
         #expect(door.role == "lamps")
-        #expect(door.sender == 3)
+        let log = _AuthoredEffectLog()
+        try _AuthoredEffectLog.$current.withValue(log) {
+            _enterOwned("hub")
+            defer { _leaveOwned() }
+            try door.send(.toggle)
+        }
+        let requests = log.takeRequests()
+        #expect(requests.map { Array($0.owner) } == [["hub"]])
+        #expect(requests.map(\.output.baseName) == ["_send_lamps"])
+        #expect(requests.map(\.output.copyNumber) == [1])
+        #expect(requests.allSatisfy { $0.callerCopy == nil })
     }
 }

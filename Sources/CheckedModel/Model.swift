@@ -108,6 +108,7 @@ public struct Model: Hashable, Sendable {
         public enum Shape: Hashable, Sendable {
             case always(Expr), eventually(Expr), alwaysEventually(Expr), eventuallyAlways(Expr)
             case leadsTo(Expr, Expr)
+            case all([Shape])
             /// If the first holds in some state, the second holds in some state: `(<>first) => <>second`. A claim per
             /// id over ids read from state: the id is present, then the id is present and its Bool is true.
             case eventuallyIfEver(Expr, Expr)
@@ -121,6 +122,7 @@ public struct Model: Hashable, Sendable {
                 switch self {
                 case .always(let one), .eventually(let one), .alwaysEventually(let one), .eventuallyAlways(let one): [one]
                 case .leadsTo(let from, let to), .eventuallyIfEver(let from, let to): [from, to]
+                case .all(let claims): claims.flatMap(\.conditions)
                 case .conditional(let test, let yes, let no): [test] + yes.conditions + no.conditions
                 case .alwaysStep(_, _, _, let predicate): [predicate]
                 }
@@ -216,6 +218,14 @@ public struct Model: Hashable, Sendable {
 
     public struct Action: Hashable, Sendable {
         public let name: Name, parameters: [Parameter], fairness: Fairness, body: [Stmt], span: SourceSpan
+        /// This checked process action consumes a service reply, including a silent one.
+        package private(set) var isServiceReply = false
+        package init(name: Name, parameters: [Parameter], fairness: Fairness, body: [Stmt], span: SourceSpan,
+                     fairnessProjection: Expr? = nil, result: Expr? = nil, isServiceReply: Bool) {
+            self.init(name: name, parameters: parameters, fairness: fairness, body: body, span: span,
+                fairnessProjection: fairnessProjection, result: result)
+            self.isServiceReply = isServiceReply
+        }
         public let fairnessProjection: Expr?
         /// A synchronous action returns this expression after the accepted body, in its local scope.
         public let result: Expr?

@@ -18,13 +18,15 @@ struct GeneratedInitialStateNestingTests {
         let initialStates = try #require(members.lazy.compactMap {
             InitialStatesFinder.find(in: $0)
         }.first)
-        // `func _initialStates(...) throws -> Outcomes<Snapshot> {` is two levels; the branch
-        // closure, a local branch function, its `for` loop and the visit call inside it, and the
-        // widest binding projection, `{ [...] in f([g(_, value: h(x))]) }`, add the rest.
-        #expect(Self.maximumNesting(initialStates) <= 9)
+        // The generated loop binds checked choices in sequence. More fields may widen the
+        // initializer and the prefix projection, but must not deepen the syntax tree.
+        let depth = Self.maximumNesting(initialStates)
+        #expect(depth <= 9, "Initial syntax nests \(depth) levels")
         // What the tool parses again: each member as its own text, with the default limit.
         for member in members {
-            #expect(!Parser.parse(source: member.description).hasMaximumNestingLevelOverflow)
+            let syntax = Parser.parse(source: member.description)
+            #expect(!syntax.hasMaximumNestingLevelOverflow)
+            #expect(!syntax.hasError, "\(member.description.prefix(220))")
         }
     }
 
@@ -74,7 +76,7 @@ struct GeneratedInitialStateNestingTests {
     }
 }
 
-private final class InitialStatesFinder: SyntaxVisitor {
+final class InitialStatesFinder: SyntaxVisitor {
     private var found: FunctionDeclSyntax?
 
     static func find(in node: some SyntaxProtocol) -> FunctionDeclSyntax? {

@@ -20,7 +20,7 @@ struct DroppedOutputTests {
         #expect(try !machine.isIdle)
         #expect(try !machine._systemModel().isIdle)
         #expect(try machine.isEnabled(.accept))
-        let row = try machine._systemInsideSteps(1)
+        let row = try machine.siteBindings(1)
         try #require(row.count == 1)
         #expect(row[0].member.snapshot == machine.snapshot)
         #expect(row[0].requests.isEmpty)

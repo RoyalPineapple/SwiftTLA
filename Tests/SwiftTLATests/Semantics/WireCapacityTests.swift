@@ -1,4 +1,4 @@
-@_spi(Checking) import SwiftTLA
+@_spi(Checking) @testable import SwiftTLA
 import Testing
 
 /// A linked member's capacity bounds its messages in flight, each way: a step that would overfill the queue is no step, and the
@@ -27,6 +27,20 @@ struct WireCapacityTests {
             try #require(report.coverage.propertyResults[property]?.observed == .violated)
             print("Semantic probe · wire-capacity-\(capacity) · three pushes · violated")
         }
+    }
+
+    @Test("The selected invariant sees the third queued output until the receiver takes it")
+    func readsWaitingOutputs() throws {
+        var machine = try WireCapacityThree.Interleaving.makeMachine()
+        for number in 1...3 {
+            try machine.step(.push)
+            try machine.step(.deliver_self__send_sender)
+            try #require(machine.snapshot.queues.map(\.count) == [number, 0])
+            let failed = try machine.violatedInvariants(checking: [.noThreeWaiting], atLevel: 2 * number)
+            #expect(failed == (number == 3 ? [.noThreeWaiting] : []))
+        }
+        try machine.step(.deliver_sender_outputs)
+        #expect(try machine.violatedInvariants(checking: [.noThreeWaiting], atLevel: 7).isEmpty)
     }
 
     @Test("The first violation needs three outputs in flight before any is taken")

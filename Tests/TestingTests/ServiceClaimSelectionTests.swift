@@ -1,0 +1,81 @@
+@testable import SwiftTLA
+import SwiftTLATesting
+import Testing
+
+struct ServiceClaimSelectionTests {
+    @Test("A silent reply preserves a genuine hold and leaves unselected formulas unread")
+    func reportsOnlySelectedTemporalClaims() throws {
+        let machine = ReplyProbe()
+        let report = try checkReport(named: "ReplyProbe", claims: ["safe", "startsHere", "steady"],
+                                     failing: [], fairness: nil, maximumStates: 4) { [machine] }
+
+        #expect(report.claims == ["safe": .held, "startsHere": .reached, "steady": .held])
+        #expect(report.outcome == .held)
+        #expect(report.claimsLeftOut == ["unselected"])
+        #expect(report.claimsNotJudged == nil)
+        let reads = machine.bindings.withLock { $0 }
+        #expect(reads == 1)
+        let attempts = machine.entries.withLock { $0 }
+        #expect(attempts == 1)
+    }
+}
+
+/// One service answer stutters. A generated temporal leaf can be lazy, so
+/// put the fault at formula binding, where rediscovering kinds would read it.
+private struct ReplyProbe: ServiceMachine {
+    enum Property: String, CaseIterable, Sendable { case safe, startsHere, steady, unselected }
+    enum Action: Hashable, Sendable { case answer }
+    enum Fault: Error { case unselected, replayed }
+
+    let bindings = Locked(0)
+    let entries = Locked(0)
+    let snapshot = 0
+
+    static var formalPropertyNames: [Property: String] {
+        Dictionary(uniqueKeysWithValues: Property.allCases.map { ($0, $0.rawValue) })
+    }
+    static var propertyDisplayNames: [Property: String] { [.steady: "Repeated reply"] }
+    static var claimSwiftNames: [Property: String] { formalPropertyNames }
+    static var checksDeadlock: Bool { false }
+    static var invariantProperties: [Property] { [.safe] }
+    static var reachabilityProperties: [Property] { [.startsHere] }
+    static var refinementProperties: [Property] { [] }
+
+    func temporalProperties(checking: Set<Property>) throws -> [Property: TemporalCondition<@Sendable (Int, Int) throws -> Bool>] {
+        if checking.contains(.unselected) { throw Fault.unselected }
+        guard checking.contains(.steady) else { return [:] }
+        bindings.withLock { $0 += 1 }
+        return [.steady: .always { _, _ in true }]
+    }
+
+    func visitOutcomes(for selected: Action?, _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
+        guard try visit(.attempt(.answer)) else { return }
+        entries.withLock { $0 += 1 }
+        _ = try visit(.step(.init(action: .answer, successor: self, inside: 1)))
+    }
+
+    func hasSameConfiguration(as other: Self) -> Bool { true }
+    func assumptionsHold() throws -> Bool { true }
+    func satisfiesStateConstraint() throws -> Bool { true }
+    func fairnessConditions() throws -> [MachineFairnessCondition<Int, Action>] { [] }
+    func _visitRefinements(checking: Set<Property>, _ visitor: some _RefinementVisitor<Self>) throws {}
+    func violatedInvariants(checking: Set<Property>, atLevel level: Int) throws -> [Property] { [] }
+    func matchedReachabilityProperties(checking: Set<Property>) throws -> [Property] { checking.contains(.startsHere) ? [.startsHere] : [] }
+    func actionCandidates() throws -> [Action] { [.answer] }
+    func successors() throws -> [(action: Action, machine: Self)] { throw Fault.replayed }
+    func formalProjection(of snapshot: Int) throws -> TLAStateProjection { throw ExplorationError.configurationMismatch }
+    func formalCall(for action: Action) throws -> FormalActionCall { throw ExplorationError.configurationMismatch }
+
+    typealias Output = Never
+    var _liveState: Int { snapshot }
+    static var _liveInsideStepCount: Int { 1 }
+    static func _isInput(_ action: Action) -> Bool { false }
+    func _acceptsArguments(_ action: Action) throws -> Bool { false }
+    func isEnabled(_ action: Action) throws -> Bool { true }
+    func enabledActions() throws -> [Action] { [] }
+    func _liveInputOutcomes(_ action: Action) throws -> [(machine: Self, requests: [TransitionEffectObservation])] { [] }
+    func _liveInsideOutcomes(_ number: Int) throws -> [(machine: Self, requests: [TransitionEffectObservation])] {
+        throw Fault.replayed
+    }
+    static func _liveOutput(_ request: TransitionEffectObservation) throws -> Never { throw Fault.replayed }
+}

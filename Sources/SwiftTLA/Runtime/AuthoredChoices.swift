@@ -8,11 +8,17 @@
 /// A generated machine steps through this function, so the step it checks is the author's compiled method.
 @inlinable
 func forEachSuccessor<Model>(
-    of state: Model, onEvaluationFailure: (NativeMachineEvaluationError) throws -> Void = { throw $0 },
+    of state: Model, continuingOutput: Bool = false,
     _ body: (inout Model) throws -> Void, _ visit: (Model) throws -> Void
 ) throws {
+    let sender = continuingOutput ? ChoiceScript.current : nil
+    let prefix = sender?.run.withLock { $0 }
+    defer { if let prefix { sender?.restoreSender(prefix) } }
     let picker = ChoicePicker.picking
-    let script = ChoiceScript(picker: picker)
+    // A nested enabledness probe has its own choices, outside the recorded outer action.
+    let selected = picker == nil && ChoiceScript.current == nil ? ChoiceScript.selected : nil
+    try selected?.beginRecordedAttempt()
+    let script = sender ?? selected ?? ChoiceScript(picker: picker)
     try ChoiceScript.$current.withValue(script) {
         // A new script starts at the first run: no choices yet.
         var running = true
@@ -27,17 +33,12 @@ func forEachSuccessor<Model>(
                 }
             } catch let refusal as Refusal {
                 RefusalReasons.note(refusal.reason)
-                running = script.advance()
-                continue
-            } catch let reason as NativeMachineEvaluationError where picker == nil && reason.isModelEvaluationFailure {
-                // The choice script still knows which alternatives follow this failed run. Keep consumer
-                // throws outside the catch so they cannot be mistaken for another model outcome.
-                try onEvaluationFailure(reason)
-                running = script.advance()
+                running = script.advance(after: prefix)
                 continue
             }
+            try selected?.verifyRecordedAttempt()
             try visit(copy)
-            running = picker == nil && script.advance()
+            running = picker == nil && script.advance(after: prefix)
         }
     }
 }
@@ -140,4 +141,111 @@ extension SystemMemberModel {
     /// its own answer from its checked inputs and its concrete children.
     @_documentation(visibility: internal)
     public static var _inputCanChoose: Bool { true }
+}
+
+/// The physical choices from one attempt, including singleton choices and duplicate values.
+package struct RecordedChoice: Codable, Equatable, Sendable {
+    package let taken: [Int]
+    package let sizes: [Int]
+
+    package let inside: Int?
+    package let values: [TLAValue]
+
+    package init(taken: [Int], sizes: [Int], values: [TLAValue] = [], inside: Int? = nil) {
+        self.inside = inside
+        self.values = values
+        self.taken = taken
+        self.sizes = sizes
+    }
+}
+
+package enum RecordedChoiceError: Error, Equatable {
+    case mismatch
+}
+
+/// Capture this at the successful callback, before the next odometer advance.
+package func recordedChoice(inside: Int? = nil) -> RecordedChoice? {
+    guard let script = ChoiceScript.current, script.picker == nil else { return nil }
+    let run = script.run.withLock { $0 }
+    var values: [TLAValue] = []
+    for (position, index) in run.taken.enumerated() {
+        guard run.orders.indices.contains(position), let value = run.orders[position]?.binding(at: index) else { return nil }
+        values.append(value)
+    }
+    return RecordedChoice(taken: run.taken, sizes: run.sizes, values: values, inside: inside)
+}
+
+/// Run one typed checker visit, refusing invalid evidence before delivering a successor.
+package func withRecordedChoice<Result>(_ choice: RecordedChoice, _ body: () throws -> Result) throws -> Result {
+    guard ChoiceScript.selected == nil, ChoicePicker.picking == nil,
+          choice.taken.count == choice.sizes.count, choice.values.count == choice.taken.count,
+          zip(choice.taken, choice.sizes).allSatisfy({ $0 >= 0 && $0 < $1 }) else {
+        throw RecordedChoiceError.mismatch
+    }
+    let script = ChoiceScript(expectedSizes: choice.sizes, expectedValues: choice.values, expectedSite: choice.inside)
+    script.start(choice.taken)
+    let result = try ChoiceScript.$selected.withValue(script, operation: body)
+    guard script.run.withLock({ $0.attempt == .delivered }) else { throw RecordedChoiceError.mismatch }
+    return result
+}
+
+/// One checked offer. Only its selected Swift value crosses into the nonthrowing author initializer.
+@_documentation(visibility: internal)
+public struct _InitialBinding: Sendable {
+    let value: any Sendable
+    public init(_ value: some Sendable) { self.value = value }
+}
+
+/// Enumerate prefixes with the same odometer as a step. An empty offer ends this prefix
+/// before Swift needs a value. A thrown domain error or a trap stops the entire enumeration.
+@_documentation(visibility: internal)
+public struct _InitialChoices {
+    private let script = ChoiceScript()
+    private let checking: Bool
+
+    public init(checking: Bool) { self.checking = checking }
+
+    public func begin() {
+        if checking { CheckBreadcrumbs.current?.startingInitial() }
+    }
+
+    public func next<Value: Sendable>(_ domain: () throws -> [Value]) throws -> Value? {
+        if let values = script.knownOrder(of: Value.self) {
+            return try script.choose(fromKnown: values)
+        }
+        let values = try domain()
+        guard !values.isEmpty else { return nil }
+        return try script.choose(from: values)
+    }
+
+    public func binding<Value: Sendable, State>(_ value: Value, for _: KeyPath<State, Value>) -> _InitialBinding {
+        let choice = script.lastChoice
+        if checking { CheckBreadcrumbs.current?.startingChoice(choice.index, of: choice.count) }
+        return _InitialBinding(value)
+    }
+
+    public func advance() -> Bool { script.advance() }
+}
+
+/// A stored default runs in every initializer, including restoration. Restrict the transfer
+/// to this one constructor call. A loading initializer gets the saved stored defaults.
+@_documentation(visibility: internal)
+public func _withInitialBindings<Model>(_ bindings: [_InitialBinding], _ build: () -> Model) -> Model {
+    let script = ChoiceScript(starts: (ObjectIdentifier(Model.self), bindings))
+    return ChoiceScript.$current.withValue(script) {
+        let model = build()
+        precondition(script.run.withLock { $0.consumedStarts } == bindings.count, "Missing #anyOf in model initializer")
+        return model
+    }
+}
+
+@_documentation(visibility: internal)
+public func _hasInitialBindings<Model>(_: Model.Type) -> Bool {
+    ChoiceScript.current?.starts?.owner == ObjectIdentifier(Model.self)
+}
+
+@_documentation(visibility: internal)
+public func _takeInitialBinding<Value>() -> Value {
+    guard let script = ChoiceScript.current else { preconditionFailure("Missing initial bindings") }
+    return script.takeStart()
 }

@@ -37,14 +37,12 @@ public struct AuthoredBranchLocation: Codable, Hashable, Sendable, CustomStringC
     }
 }
 
-/// One native yield before equal destinations are coalesced by the successor visitor.
+/// One native yield at a physical occurrence.
 public struct NativeBranchYield: Equatable, Sendable {
     public let arm: Int?
-    public let retained: Bool
 
     @_documentation(visibility: internal)
-    public init(arm: Int?, retained: Bool) {
+    public init(arm: Int?) {
         self.arm = arm
-        self.retained = retained
     }
 }

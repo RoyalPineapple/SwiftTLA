@@ -6,7 +6,7 @@ struct MixedOwnedChoiceTests {
         var pending = MixedHolder()
         pending.start(moving: true)
         let machine = try MixedHolder.Machine.makeMachine()._systemStored(pending)
-        let outcomes = try machine._systemInsideSteps(1)
+        let outcomes = try machine.siteBindings(1)
         try #require(outcomes.count == 2)
         #expect(outcomes.allSatisfy { $0.requests.isEmpty })
         #expect(outcomes[0].action == outcomes[1].action)

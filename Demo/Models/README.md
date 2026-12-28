@@ -103,7 +103,7 @@ case .requestLink: central.linkRequested()
 case .connectionsLost: if device.phase != .disconnected { try device.disconnect() }
 ```
 
-[The check](Tests/DemoModelsTests/BluetoothLinkCheckTests.swift) tries every order of the two members' steps. It holds one rule over both: a device that is not disconnected needs a powered radio. Delete `outputs.connectionsLost()` from the central's `resetting` step and each model still passes alone, but the check of `BluetoothLink` fails: the radio turns on, the device connects, the central takes its request, the radio resets, and the device keeps its connection.
+[The check](Tests/DemoModelsTests/BluetoothLinkCheckTests.swift) explores every ordering of the two members' steps. When the radio powers on, the device can connect and the central receives its request. When the radio resets, the central sends `connectionsLost` and the device disconnects in that same step. The combined invariant `liveDeviceNeedsRadio` requires a powered radio in every device phase except `disconnected`.
 
 The last four lines of `--exercise` run `BluetoothLink` as one machine: `central poweredOff → connect enabled` shows the notice that reached the device, because the device is disconnected again. The app itself has one central and many devices, and the checked model holds one device. So [Bluetooth.swift](../MacApps/Sources/BluetoothCentral/Bluetooth.swift) still passes these two messages by hand, once for each device.
 

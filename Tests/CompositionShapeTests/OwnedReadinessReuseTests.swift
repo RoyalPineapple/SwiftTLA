@@ -1,0 +1,268 @@
+@_spi(Checking) @testable import SwiftTLA
+import Testing
+
+struct OwnedReadinessReuseTests {
+    private typealias Machine = SystemMachine<Polling>
+    private typealias Claim = Polling.Property
+
+    private func start(failAt: Int = 2) throws -> Machine {
+        var tree = ReadinessTree()
+        tree.arm(failAt: failAt)
+        return try Machine._ownedProjection(CountedTree(tree: tree))
+    }
+
+    private func binding(_ index: Int) -> RecordedChoice {
+        .init(taken: [index], sizes: [2], values: [.int(index)], inside: 1)
+    }
+
+    @Test func resumedTurnKeepsBothChoiceReceiptsAndReplayIsIndependent() throws {
+        let machine = try start()
+        let root = try machine._systemModelForStep()
+        let reuse = OwnedReadinessReuse<Polling>()
+        func observe() throws -> RecordedChoice {
+            let found = try machine.hasOwnedBinding(root, selected: 1, inside: 1, reuse: reuse)
+            #expect(found)
+            return try #require(root.firstWitness)
+        }
+        let first = try observe()
+        let repeated = try observe()
+        #expect(first == repeated)
+        #expect(first == binding(0))
+        #expect(root.attempts == [1])
+
+        var actions: [Int] = []
+        var receipts: [RecordedChoice] = []
+        try machine.visitOwned(root, selected: nil, reuse: reuse, consuming: true) { event in
+            switch event {
+            case .attempt(let action): actions.append(action)
+            case .step(let step):
+                let receipt = try #require(recordedChoice(inside: step.inside))
+                receipts.append(receipt)
+            case .capacityRejected: Issue.record("No wires in this owner")
+            }
+            return true
+        }
+        #expect(actions == [1, 1, 2])
+        try #require(receipts.count == 2)
+        #expect(receipts[0] == first)
+        #expect(receipts[1] == binding(1))
+        #expect(root.attempts == [1, 1, 2])
+
+        var replayed: [RecordedChoice] = []
+        try withRecordedChoice(receipts[1]) {
+            try machine.visitOwned(root, selected: 1, inside: 1, inputs: false, quiet: false, reuse: reuse) { event in
+                if case .step(let step) = event {
+                    let receipt = try #require(recordedChoice(inside: step.inside))
+                    replayed.append(receipt)
+                }
+                return true
+            }
+        }
+        #expect(replayed == [receipts[1]])
+        #expect(root.attempts == [1, 1, 2, 1])
+    }
+
+    @Test func fieldsAndShortCircuitAskNothing() throws {
+        for property in [Claim.field, .guarded] {
+            let machine = try start(failAt: 0)
+            let root = try machine._systemModelForStep()
+            let failures = try machine.violatedInvariants(checking: [property], atLevel: 1)
+            #expect(failures.isEmpty)
+            #expect(root.attempts.isEmpty)
+            #expect(root.answers.isEmpty)
+        }
+    }
+
+    @Test func repeatedSelectedReadsStopAtTheSameSilentWitness() throws {
+        let machine = try start(failAt: 1)
+        let root = try machine._systemModelForStep()
+        let failures = try machine.violatedInvariants(checking: [.twice], atLevel: 1)
+        #expect(failures.isEmpty)
+        #expect(root.answers == [true, true])
+        #expect(root.attempts == [1])
+    }
+
+    // Readiness.tla: resume, disabled, observed and late. An observer can
+    // disconnect after the first notification without changing the trace.
+    @Test(arguments: [false, true])
+    func admissionAndExpansionShareTheSamePhysicalChoices(stayConnected: Bool) throws {
+        try expand(.twice, attempts: [1, 1, 2], answers: [true, true], connected: stayConnected)
+        try expand(.disabled, attempts: [2, 1, 1], answers: [false, false], connected: stayConnected)
+        try expand(.observed, attempts: [1, 1, 2], answers: [true, true, false], connected: stayConnected)
+        try expand(.twice, attempts: [1, 1], answers: [true, true], connected: stayConnected, lateFault: true)
+    }
+
+    private func expand(_ claim: Claim, attempts: [Int], answers: [Bool], connected: Bool, lateFault: Bool = false) throws {
+        let machine = try start(failAt: lateFault ? 1 : 2)
+        let root = try machine._systemModelForStep()
+        var edges: [RecordedChoice] = []
+        var faults: [Int] = []
+        let result = try CheckerRun.run(initialMachines: [machine], maximumStates: 2,
+            checking: .init(properties: [claim], checkDeadlock: false), stopOnViolation: true) { event in
+            guard connected || edges.isEmpty else { return }
+            switch event {
+            case .edge(let source, let action, let target):
+                #expect(source == target && action == 1)
+                edges.append(try #require(recordedChoice(inside: action)))
+            case .evaluationFailure(_, let action, .assertionFailed): faults.append(action)
+            default: break
+            }
+        }
+        let count = lateFault ? 1 : 2
+        #expect(root.firstWitness == binding(0))
+        #expect(root.answers == answers)
+        #expect(root.attempts == attempts)
+        #expect(result.states == 1 && result.edges == count)
+        #expect(result.violatedInvariants.isEmpty)
+        #expect(edges == (connected ? (0..<count).map(binding) : [binding(0)]))
+        if lateFault {
+            guard case .evaluationFailure(.assertionFailed) = result.completion else {
+                Issue.record("The second physical poll must fail during expansion")
+                return
+            }
+        } else {
+            #expect(result.completion == .exhausted)
+        }
+        #expect(faults == (connected && lateFault ? [1] : []))
+    }
+
+    @Test func exhaustiveIdleFailsBeforeAdmissionOrExpansion() throws {
+        let machine = try start(failAt: 1)
+        let root = try machine._systemModelForStep()
+        var published = 0
+        do {
+            _ = try CheckerRun.run(initialMachines: [machine], maximumStates: 2,
+                checking: .init(properties: [.observed], checkDeadlock: false), stopOnViolation: true) { _ in
+                published += 1
+            }
+            Issue.record("A silent witness cannot discharge an exhaustive idle observation")
+        } catch NativeMachineEvaluationError.assertionFailed {}
+        #expect(published == 0)
+        #expect(root.attempts == [1, 1])
+        #expect(root.firstWitness == binding(0))
+        #expect(root.answers.isEmpty)
+    }
+
+    @Test func liveAndExhaustiveObservationsHaveSeparateLifetimes() throws {
+        let machine = try start(failAt: 1)
+        let live = try machine._liveState
+        #expect(!live.tree.isIdle && !live.tree.left.isIdle && live.tree.right.isIdle)
+        #expect(live.attempts == [1, 2])
+        do {
+            _ = try machine.isIdle
+            Issue.record("The second binding should have failed")
+        } catch NativeMachineEvaluationError.assertionFailed {}
+        #expect(live.attempts == [1, 2, 1, 1])
+    }
+}
+
+/// Log actual turn entries on the generated tree. Setup supplies its fields.
+/// The checked run has no further inputs. The log stays outside state identity.
+private struct CountedTree: _LinkedComposable {
+    var tree: ReadinessTree
+    private let calls = Locked<[Int]>([])
+    var attempts: [Int] { calls.withLock { $0 } }
+    // A later failure aborts idle projection before the getter can return.
+    private let witness = Locked<RecordedChoice?>(nil)
+    var firstWitness: RecordedChoice? { witness.withLock { $0 } }
+
+    private let reads = Locked<[Bool]>([])
+    var answers: [Bool] { reads.withLock { $0 } }
+
+    init(tree: ReadinessTree) {
+        self.tree = tree
+    }
+
+    func answer(_ result: Bool) -> Bool {
+        reads.withLock { $0.append(result) }
+        return result
+    }
+
+    func enabled(_ site: Int) throws -> Bool {
+        answer(try SystemMachine<Polling>._ownedEnabled(site, on: self))
+    }
+
+    typealias _Said = Never
+    typealias _Action = Int
+    typealias _Input = Int
+    typealias _Turn = _OwnedTurn
+    typealias _Output = Never
+    var _said: [Never] = []
+    static var _strong: Bool { false }
+    var _linkedKey: AnyHashable { tree._linkedKey }
+    var _linkedFormal: TLAValue { tree._linkedFormal }
+    static var _linkedFairness: [_LinkedFairness<Self>]? { [] }
+    static func _holdsActions(_ turn: _Turn) -> Bool { ReadinessTree._holdsActions(turn) }
+    static func _ownedAction(_ turn: _Turn) -> Int? { turn.number }
+    func _turns<E: Error>(_ visit: (_Turn) throws(E) -> Void) throws(E) { try tree._turns(visit) }
+    mutating func _observeOwned(_ enabled: _OwnedReadiness) { tree._observeOwned(enabled) }
+    mutating func _take(_ turn: _Turn, includeStutters: Bool) throws -> Bool {
+        calls.withLock { $0.append(turn.number) }
+        let accepted = try tree._take(turn, includeStutters: includeStutters)
+        if accepted {
+            witness.withLock { value in
+                if value == nil { value = recordedChoice(inside: turn.number) }
+            }
+        }
+        return accepted
+    }
+    mutating func _take(_ turn: _Turn) -> Bool {
+        calls.withLock { $0.append(turn.number) }
+        return tree._take(turn)
+    }
+    static func _sends(_ turn: _Turn) -> LinkSlots { ReadinessTree._sends(turn) }
+    static func _sends(_ input: Int) -> LinkSlots { .none }
+    static func _port(_ said: Never) -> Int {}
+    static func _linkedOutput(_ said: Never) -> Never? {}
+    static func _linkedOutputFormal(_ output: Never) -> TLAValue {}
+    static func _linkedInput(_ action: Int) -> Int { action }
+    static func _linkedFormal(_ input: Int) -> TLAValue { .int(input) }
+    static func _linkedName(_ input: Int) -> String { String(input) }
+    func _visitLinkedInputs(_: (Int) throws -> Void) throws {}
+    mutating func _apply(_: Int) -> Bool { false }
+    func _compose(_: inout _LinkWiring<Self>) {}
+}
+
+private enum Polling: SystemSpecification {
+    typealias Model = CountedTree
+    typealias Action = Int
+    typealias Output = Never
+    typealias SystemEffects = NoWiredEffects
+    typealias SystemActions = Never
+    enum Property: CaseIterable { case field, guarded, twice, disabled, observed }
+    static var claims: [SystemClaim<Self>] {
+        [
+            .invariant(.field, name: "field", observesSystem: false) { $0.tree.left.witness.armed },
+            .invariant(.guarded, name: "guarded", observesSystem: false) { tree in
+                try tree.tree.left.witness.failAt == 0 || tree.enabled(1)
+            },
+            .invariant(.twice, name: "twice", observesSystem: false) { tree in
+                try tree.enabled(1) && tree.enabled(1)
+            },
+            .invariant(.disabled, name: "disabled", observesSystem: false) { tree in
+                try !tree.enabled(2) && !tree.enabled(2)
+            },
+            .invariant(.observed, name: "observed") { root in
+                root.answer(!root.tree.isIdle)
+                    && root.answer(!root.tree.left.isIdle)
+                    && !root.answer(!root.tree.right.isIdle)
+            },
+        ]
+    }
+    static var name: String { "Polling" }
+    static var members: [SystemMember<Self>] { [] }
+    static var _outputSites: [SystemOutputSite<Self>] { [] }
+    static func _insideAction(_ action: Action) -> (Int, any Hashable & Sendable)? { (action, action) }
+    static var wires: [SystemWire<Self>] { [] }
+    static var handlers: [SystemHandler<Self>] { [] }
+    static var ownedOutputGraph: OwnedOutputGraph {
+        .init(model: name, outputs: [], actions: [:], handlers: [], members: [:])
+    }
+    static var passthroughs: [SystemPassthrough<Self>] { [] }
+    static var queueOverfill: Property? { nil }
+    static var unacceptedMessage: Property? { nil }
+    static func output(_: TransitionEffectObservation) throws -> Output { throw SystemMachineError.memberMismatch }
+    static func load(_: SystemModels) throws -> Model { throw SystemMachineError.memberMismatch }
+    static func perform(_: Never, on _: inout Model) throws {}
+    static func store(_: Model, into _: SystemModels) throws -> [SystemMemberState] { [] }
+}

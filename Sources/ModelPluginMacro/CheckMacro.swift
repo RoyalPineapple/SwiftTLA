@@ -4,11 +4,9 @@ import SwiftSyntaxMacros
 
 /// `#check(Model.self)` checks a model in a child process at the test that names it and returns the child's report.
 ///
-/// Swift Testing starts a child process only from `#expect(processExitsWith:)` written in code that is not generic, so
-/// the call cannot live in a library function over any model. This expansion writes the two calls at the test, where
-/// the model's type is known, and hands everything else to library functions in `SwiftTLATesting`: the first child runs
-/// the check, and only when it dies by a signal does the second child repeat the search, naming each step before it
-/// runs. The child cannot see the test's local values, so every argument is copied into the child's code as written.
+/// Swift Testing needs a non-generic exit test, so the expansion places it at the call site and copies its
+/// arguments into the child. Only failed linked discovery can ask for the concrete child. Each child
+/// publishes its own current location before the corresponding call.
 /// A claim named by `claims:` is copied as its name: the macro sees `\.noDoubleSale` as syntax and writes
 /// `"noDoubleSale"`.
 ///
@@ -52,6 +50,16 @@ public struct CheckMacro: ExpressionMacro {
             "[" + names.map { StringLiteralExprSyntax(content: $0).description }.joined(separator: ", ") + "]"
         }
         let setup = [configuration, copies].compactMap { $0 }.joined(separator: ", ")
+        // A leading $ in a closure parameter denotes a projected property wrapper.
+        func parameter(_ name: String) -> String {
+            String(context.makeUniqueName(name).text.map { $0 == "$" ? "_" : $0 })
+        }
+        let receipt = parameter("receipt")
+        let projection = parameter("projection")
+        let replayArguments = configuration.map { ", " + $0 } ?? ""
+        let selectRoot = copies == nil
+            ? "{ \(projection) in try \(model).Machine._recordedInitial(\(projection)\(replayArguments)) }"
+            : "{ _ in nil as \(model).Machine? }"
         let name = StringLiteralExprSyntax(content: model).description
         let unsupportedSite = "named: \(name), " + location(of: node, in: context)
         let site = "named: \(name), failing: \(literals(failing)), maximumStates: \(limit), location: .init(\(location(of: node, in: context)))"
@@ -62,6 +70,22 @@ public struct CheckMacro: ExpressionMacro {
         // holds, so Swift Testing never records an issue of its own and the library records one issue for the outcome.
         // The first child writes its report on standard output; `_checkReport` makes the result discardable.
         let records = "gateRecorded: \(model)._swiftTLAGateRecorded, sentByHolder: \(model)._swiftTLASentByHolder"
+        #if compiler(>=6.3)
+        let replay = """
+        return await #expect(processExitsWith: .failure, observing: [\\.standardOutputContent]) { [\(receipt) = \(receipt) as String] in
+            SwiftTLATesting._replayDiscovery(\(receipt)) \(selectRoot)
+        }
+        """
+        #else
+        let replay = """
+        return await SwiftTLATesting._withReplayReceipt(\(receipt)) {
+            await #expect(processExitsWith: .failure, observing: [\\.standardOutputContent]) {
+                let \(receipt) = SwiftTLATesting._readReplayReceipt()
+                SwiftTLATesting._replayDiscovery(\(receipt)) \(selectRoot)
+            }
+        }
+        """
+        #endif
         let source = """
             SwiftTLATesting._checkReport({ () async throws(SwiftTLATesting.CheckReportUnavailable) -> SwiftTLATesting.CheckReport in
                 #if os(macOS) || os(Linux)
@@ -73,10 +97,8 @@ public struct CheckMacro: ExpressionMacro {
                     await #expect(processExitsWith: .failure, observing: [\\.standardOutputContent, \\.standardErrorContent]) {
                         SwiftTLATesting._runCheckInChild(recovering: true, \(child))
                     }
-                }, tracing: {
-                    await #expect(processExitsWith: .failure, observing: [\\.standardErrorContent]) {
-                        SwiftTLATesting._runTracedCheckInChild(\(child))
-                    }
+                }, replaying: { (\(receipt): String) in
+                    \(replay)
                 })
                 #else
                 return try SwiftTLATesting._recordUnsupportedModelCheck(\(unsupportedSite))
@@ -157,8 +179,7 @@ struct CheckMacroError: Error, CustomStringConvertible {
 }
 
 /// `#check(Model.self)` for an assumption-only model: the child process runs the author's `@Assumption` getters and
-/// writes their report. When it dies by a signal, a second child runs them again and names each before it runs, so the
-/// crash report says which assumption trapped.
+/// writes their report. A getter's name precedes its evaluation in that same process.
 public struct AssumptionCheckMacro: ExpressionMacro {
     public static func expansion(
         of node: some FreestandingMacroExpansionSyntax, in context: some MacroExpansionContext
@@ -182,11 +203,7 @@ public struct AssumptionCheckMacro: ExpressionMacro {
                     await #expect(processExitsWith: .failure, observing: [\\.standardOutputContent, \\.standardErrorContent]) {
                         \(child)
                     }
-                }, recovering: { nil }, tracing: {
-                    await #expect(processExitsWith: .failure, observing: [\\.standardErrorContent]) {
-                        \(child)
-                    }
-                })
+                }, recovering: { nil })
                 #else
                 return try SwiftTLATesting._recordUnsupportedModelCheck(named: \(name), \(place))
                 #endif

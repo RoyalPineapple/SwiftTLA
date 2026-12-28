@@ -673,6 +673,10 @@ struct ModelReader {
                     func carried(_ shape: Model.Temporal.Shape) throws(Refusal) -> Model.Temporal.Shape {
                         func moved(_ value: Expr) -> Expr { held.carried(value, parameters: parameters, &scope) }
                         switch shape {
+                        case .all(let children):
+                            var result: [Model.Temporal.Shape] = []
+                            for child in children { result.append(try carried(child)) }
+                            return .all(result)
                         case .always(let one): return .always(moved(one))
                         case .eventually(let one): return .eventually(moved(one))
                         case .alwaysEventually(let one): return .alwaysEventually(moved(one))
@@ -1437,7 +1441,8 @@ struct ModelReader {
                     // In copies, the step runs for the copy whose queue it takes from, under that copy's id.
                     let step = try held.addressed(.init(name: Name("\(name).\(action.name.swift)",
                         tla: "\(name)_\(action.name.tla ?? action.name.swift)"),
-                        parameters: action.parameters, fairness: action.fairness, body: body, span: action.span))
+                        parameters: action.parameters, fairness: action.fairness, body: body, span: action.span,
+                        isServiceReply: action.isServiceReply))
                     actions.append(step)
                     guard let position = held.member.positions[take.field.index] else {
                         throw Refusal(message: "A member's queue is not in its state.", span: take.span)
@@ -1518,7 +1523,7 @@ struct ModelReader {
                 let enqueue = try invocation.enqueue(to: target)
                 actions[invocation.action] = .init(name: action.name, parameters: action.parameters, fairness: action.fairness,
                     body: enqueuing(enqueue, after: action.body), span: action.span,
-                    fairnessProjection: action.fairnessProjection, result: action.result)
+                    fairnessProjection: action.fairnessProjection, result: action.result, isServiceReply: action.isServiceReply)
             } catch { refusals.append(error) }
         }
         // A carried handler named receive can already own e.g. relay_receive.
@@ -1549,7 +1554,8 @@ struct ModelReader {
                 var body = action.body
                 body.insert(contentsOf: idle, at: held.copies == nil ? 0 : 2)
                 actions[index] = .init(name: action.name, parameters: action.parameters, fairness: action.fairness,
-                    body: body, span: action.span, fairnessProjection: action.fairnessProjection, result: action.result)
+                    body: body, span: action.span, fairnessProjection: action.fairnessProjection,
+                    result: action.result, isServiceReply: action.isServiceReply)
                 let take = takes[takeIndex]
                 takes[takeIndex] = .init(name: take.name, field: take.field, path: [], address: action.parameters.first,
                     idle: idle, body: action.body, span: action.span)
@@ -1793,7 +1799,7 @@ struct ModelReader {
                     }
                     return .init(name: action.name, parameters: action.parameters, fairness: action.fairness,
                         body: waits + before + action.body + checks, span: action.span,
-                        fairnessProjection: action.fairnessProjection, result: action.result)
+                        fairnessProjection: action.fairnessProjection, result: action.result, isServiceReply: action.isServiceReply)
                 }
                 // The members' queues are held by their own carried claims.
                 var within: [Expr] = []
@@ -1820,7 +1826,7 @@ struct ModelReader {
                     let action = admitted[index]
                     admitted[index] = .init(name: action.name, parameters: action.parameters, fairness: action.fairness,
                         body: quiet + action.body, span: action.span, fairnessProjection: action.fairnessProjection,
-                        result: action.result)
+                        result: action.result, isServiceReply: action.isServiceReply)
                 }
             }
         } catch { refusals.append(error) }

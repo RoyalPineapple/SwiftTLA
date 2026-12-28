@@ -118,18 +118,6 @@ package struct TransitionEffectCall {
     }
 }
 
-/// The answer contributes to outcome identity only until the wire takes it.
-@_documentation(visibility: internal)
-public struct _LinkedCandidate<Snapshot: Hashable>: Hashable {
-    let snapshot: Snapshot
-    let reply: TransitionEffectObservation?
-
-    public init(snapshot: Snapshot, reply: TransitionEffectObservation?) {
-        self.snapshot = snapshot
-        self.reply = reply
-    }
-}
-
 @_documentation(visibility: internal)
 public func _linkedResult<Value: TLAValueType>(_ value: Value, operation: String) throws -> TransitionEffectObservation {
     TransitionEffectObservation(value, named: "_return_" + operation, fields: [OutputField("result", value)])

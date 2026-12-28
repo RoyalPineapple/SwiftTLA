@@ -29,7 +29,7 @@ struct ExplorationDriverProbe: StateMachine {
         }
         return snapshot != .outside
     }
-    func initialCheckingRegisters() throws {}
+
     func fairnessConditions() throws -> [MachineFairnessCondition<Snapshot, Action>] { [] }
     func temporalProperties(checking: Set<Property>) throws -> [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> Bool>] { [:] }
     func _visitRefinements(checking: Set<Property>, _ visitor: some _RefinementVisitor<Self>) throws {}
@@ -42,9 +42,7 @@ struct ExplorationDriverProbe: StateMachine {
         snapshot == .terminal && checking.contains(.reachedTerminal) ? [.reachedTerminal] : []
     }
 
-    func visitValidationOutcomes(checking context: inout CheckingContext<Void>,
-        _ visit: (Action, Self) throws -> Bool,
-        onEvaluationFailure: (Action, NativeMachineEvaluationError) throws -> Bool) throws -> Bool {
+    func visitOutcomes(for selected: Action?, _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
         expansion?(snapshot)
         let callbacks: [(Action, Snapshot)]
         switch snapshot {
@@ -57,18 +55,16 @@ struct ExplorationDriverProbe: StateMachine {
         case .outside:
             throw Failure.unexpectedBoundary
         }
-        for (action, target) in callbacks {
+        for (action, target) in callbacks where selected == nil || selected == action {
+            guard try visit(.attempt(action)) else { return }
             let successor = Self(snapshot: target, includesReturn: includesReturn,
                                  constraintFailureAtMiddle: constraintFailureAtMiddle, expansion: expansion)
-            if try !visit(action, successor) { break }
+            if try !visit(.step(.init(action: action, successor: successor))) { return }
         }
-        return !callbacks.isEmpty
     }
 
     func actionCandidates() throws -> [Action] { throw Failure.unexpectedBoundary }
     func successors() throws -> [(action: Action, machine: Self)] { throw Failure.unexpectedBoundary }
-    func visitSuccessors(checking context: inout CheckingContext<Void>,
-        _ visit: (Action, Self) throws -> Bool) throws -> Bool { throw Failure.unexpectedBoundary }
     func formalProjection(of snapshot: Snapshot) throws -> TLAStateProjection { throw Failure.unexpectedBoundary }
     func formalCall(for action: Action) throws -> FormalActionCall { throw Failure.unexpectedBoundary }
 }

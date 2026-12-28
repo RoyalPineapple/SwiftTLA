@@ -17,7 +17,7 @@ import SwiftTLAMacros
 ///
 /// `ArrivalReview` owns the exhaustive admission protocol. The driver in `MachineValidation.swift` supplies the observations
 /// and calls this model’s identity and evaluation helpers. `decide` checks the full policy for one set of observations.
-/// `MachineSimulation.swift` also uses the helper for the order of its sampled claims and to decide whether to test the state constraint.
+/// `Sampling.swift` also uses the helper for the order of its sampled claims and to decide whether to test the state constraint.
 ///
 /// A VIEW defines a search identity that can combine different complete snapshots into one representative state.
 /// A fingerprint is a 64-bit hash of the search identity, a complete snapshot or a VIEW value.
@@ -138,8 +138,6 @@ package struct AdmissionPolicy {
 
     static func canAdmitIdentity(admitted: Bool, known: Bool) -> Bool { admitted && !known }
 
-    static func stopsOnEvaluationFailure(stopOnViolation: Bool, retainsGraph: Bool) -> Bool { stopOnViolation || retainsGraph }
-
     static func needsExcludedEvaluation(alreadyInspected: Bool) -> Bool { !alreadyInspected }
 
     static func needsFailingArrivalEvaluation(excluded: Bool, failed: Bool, stopOnViolation: Bool) -> Bool {
@@ -202,8 +200,6 @@ package struct AdmissionPolicy {
             && Self.needsFailingArrivalEvaluation(excluded: !stateAdmitted, failed: failed, stopOnViolation: stopOnViolation)
                 == (stateAdmitted && failed && stopOnViolation)
             && Self.sampledClaims() == [Claim.invariant, Claim.temporal]
-            && Self.stopsOnEvaluationFailure(stopOnViolation: stopOnViolation, retainsGraph: knownIdentity)
-                == (stopOnViolation || knownIdentity)
     }
 
     @Temporal var terminates: TemporalProperty { .eventually(finished) }

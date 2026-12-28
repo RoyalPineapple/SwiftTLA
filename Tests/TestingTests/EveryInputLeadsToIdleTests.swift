@@ -1,4 +1,5 @@
 @testable import CheckFixtures
+@_spi(Checking) @testable import SwiftTLA
 import SwiftTLATesting
 import Testing
 
@@ -7,7 +8,7 @@ import Testing
 struct EveryInputLeadsToIdleTests {
     @Test("A process that runs for ever after an input is a finding, with the cycle it repeats")
     func runawayProcess() async throws {
-        var report: CheckReport?
+        var report: SwiftTLATesting.CheckReport?
         try await withKnownIssue {
             report = try await #check(RunawayPump.self)
         } matching: { issue in
@@ -34,7 +35,7 @@ struct EveryInputLeadsToIdleTests {
 
     @Test("A step that may pick its way round again for ever is a finding, as for every claim the checker decides")
     func randomPickThatMayLoop() async throws {
-        var report: CheckReport?
+        var report: SwiftTLATesting.CheckReport?
         try await withKnownIssue {
             report = try await #check(CoinFlipper.self)
         } matching: { issue in
@@ -55,7 +56,7 @@ struct EveryInputLeadsToIdleTests {
 
     @Test("A model with an input whose process runs from its start is a finding: its actor never finishes starting")
     func runsFromStart() async throws {
-        var report: CheckReport?
+        var report: SwiftTLATesting.CheckReport?
         try await withKnownIssue {
             report = try await #check(StartPump.self)
         } matching: { issue in
@@ -90,25 +91,20 @@ struct EveryInputLeadsToIdleTests {
         #expect(await probe.calls.count >= 2)
     }
 
-    @Test("A claim whose fairness rests on a service reply that changes something is not judged")
+    @Test("A fair probe can answer false forever")
     func serviceReplyMayChangeNothing() async throws {
-        var report: CheckReport?
-        await withKnownIssue {
-            report = try await #check(ServicePoll.self)
-        }
-        let checked = try #require(report)
-        #expect(checked.claims["eventuallyMarked"] == .undetermined)
-        #expect(checked.claimsNotJudged?.contains("eventuallyMarked") == true)
+        let report = try await #check(ServicePoll.self, claims: \.eventuallyMarked, failing: \.eventuallyMarked)
+        let replies = try serviceRefutation(report, claim: "eventuallyMarked", initial: ServicePoll.Machine.makeMachine(),
+                                            property: .eventuallyMarked)
+        #expect(replies.map(\.values) == [[.bool(false)]])
     }
 
-    @Test("The same holds for a service that can fail")
+    @Test("A repeating false answer is neither success with true nor a typed failure")
     func throwingServiceReplyMayChangeNothing() async throws {
-        var report: CheckReport?
-        await withKnownIssue {
-            report = try await #check(ThrowingPoll.self)
-        }
-        let checked = try #require(report)
-        #expect(checked.claims["eventuallyDone"] == .undetermined)
-        #expect(checked.claimsNotJudged?.contains("eventuallyDone") == true)
+        let report = try await #check(ThrowingPoll.self, claims: \.eventuallyDone, failing: \.eventuallyDone)
+        let replies = try serviceRefutation(report, claim: "eventuallyDone", initial: ThrowingPoll.Machine.makeMachine(),
+                                            property: .eventuallyDone)
+        // The first choice selects the nonthrowing arm. The second selects false.
+        #expect(replies.map(\.values) == [[.bool(false), .bool(false)]])
     }
 }

@@ -74,4 +74,130 @@ struct LiveReadinessTests {
         #expect(committed == 1)
         #expect(rows == [[false, false, true]])
     }
+
+    @Test("Each physical choice keeps its site and script with or without a recording")
+    func equalLabelsAcrossSites() throws {
+        var member = try ReadinessWitness.Machine.makeMachine()
+        try member.step(.arm(failAt: 2))
+        let start = SystemMachine<TwinSites>(members: [.init(member), .init(member)], queues: [],
+                                               configuration: .init(value: EmptyModelConfiguration()))
+        typealias Machine = SystemMachine<TwinSites>
+        var steps: [MachineStep<Machine>] = []
+        var tapes: [RecordedChoice] = []
+        try start.visitOutcomes(for: nil) { event in
+            if case .step(let step) = event {
+                steps.append(step)
+                tapes.append(try #require(recordedChoice(inside: step.inside)))
+            }
+            return true
+        }
+        let first = try #require(steps.first)
+        #expect(steps.map(\.inside) == [1, 1, 2, 2])
+        #expect(tapes.map(\.taken) == [[0], [1], [0], [1]])
+        #expect(steps.allSatisfy { $0.action == first.action && $0.outputs.isEmpty })
+        #expect(steps.allSatisfy { $0.successor.snapshot == start.snapshot })
+        var child: [[Int]] = []
+        try member.visitOutcomes(for: first.action) { event in
+            if case .step = event { child.append(try #require(recordedChoice()).taken) }
+            return true
+        }
+        #expect(child == [[0], [1]])
+
+        #expect(try start.successors().map(\.action) == [first.action, first.action])
+        #expect(try start.successors(for: first.action).count == 2)
+        let physical = steps.map(MachineStepKey<Machine>.init)
+        #expect(physical.compactMap { physical.firstIndex(of: $0) } == [0, 0, 2, 2])
+        for collect in [false, true] {
+            var checks = ModelChecks<Machine.Property>(properties: [], checkDeadlock: false)
+            checks.collectRuns = collect
+            let run = try CheckerRun.validate(initialMachines: [start], maximumStates: 2,
+                checking: checks.retainingGraph, stopOnViolation: false,
+                stopOnReachability: false, fairness: [], retaining: true, observe: { _ in })
+            #expect(run.summary.states == 1)
+            #expect(run.summary.edges == 4)
+            let graph = try #require(run.graph)
+            #expect(graph.topology.offsets == [0, 4])
+            #expect(graph.topology.targets == [1, 1, 1, 1])
+            let typed = try graph.project(machine: start, starts: [start], checking: checks,
+                behavior: .initialAndNext, fairness: [], summary: run.summary)
+            let transitions = try #require(typed.transitions[start.snapshot])
+            #expect(transitions.map(\.action) == physical.map(\.action))
+            #expect(transitions.map(\.target) == physical.map(\.snapshot))
+            if collect {
+                let evidence = try #require(run.summary.runEvidence as? RunEvidence<Machine>)
+                #expect(!evidence.incomplete)
+                // A quiet self-loop is a real validation slot but no live actor turn.
+                #expect(evidence.turns.isEmpty)
+            } else {
+                #expect(run.summary.runEvidence == nil)
+            }
+        }
+        for (index, tape) in tapes.enumerated() {
+            let n = index + 1
+            var replay = try ConcreteReplay(start)
+            let choice = ChoiceReceipt(slot: n, visit: n, ordinal: n, script: tape)
+            #expect(try replay.confirm(from: start.snapshot, action: first.action, target: start.snapshot,
+                                       ordinal: n, choice: choice, at: (n, n)))
+        }
+
+        // Hold visible source, action and target constant. Only a genuine repeat
+        // has the same site, ordered batch, reply and addressed copy.
+        let a = TransitionEffectObservation(1, named: "a", fields: [])
+        let b = TransitionEffectObservation(2, named: "b", fields: [])
+        var copy = a
+        copy.copyNumber = 2
+        func key(_ site: Int, _ batch: [TransitionEffectObservation],
+                 _ reply: TransitionEffectObservation) -> MachineStepKey<Machine> {
+            MachineStepKey(.init(action: first.action, successor: start, inside: site, outputs: batch, reply: reply))
+        }
+        let keys = [key(1, [a, b], a), key(2, [a, b], a), key(1, [a, b], a),
+                    key(1, [b, a], a), key(1, [a, b], b), key(1, [copy, b], a)]
+        #expect(keys.compactMap { keys.firstIndex(of: $0).map { $0 + 1 } } == [1, 2, 1, 4, 5, 6])
+        for length in 1...4 {
+            var prefix: [Int?] = []
+            try start.visitOutcomes(for: first.action) { event in
+                if case .step(let step) = event { prefix.append(step.inside) }
+                return prefix.count < length
+            }
+            #expect(prefix == Array([1, 1, 2, 2].prefix(length)))
+        }
+    }
+}
+
+/// Generated actions normally include the member path. This manual specification
+/// deliberately gives two real turns the same action to isolate the production key.
+protocol AliasedSites: SystemSpecification where Configuration == EmptyModelConfiguration,
+    Action == ReadinessWitness.Machine.Action, Property == ReadinessWitness.Machine.Property, Output == Never,
+    SystemEffects == NoWiredEffects, SystemActions == Never, OwnAction == Never {}
+
+extension AliasedSites {
+    static var name: String { "TwinSites" }
+    static var members: [SystemMember<Self>] {
+        ["left", "right"].map { role in
+            SystemMember(ReadinessWitness.Machine.self, role: role, linked: true,
+                         action: { $0 }, memberAction: { $0 }, property: { $0 })
+        }
+    }
+    static var _links: [SystemLink] { [] }
+    static var _outputSites: [SystemOutputSite<Self>] { [] }
+    static func _insideAction(_: Action) -> (Int, any Hashable & Sendable)? { nil }
+    static var wires: [SystemWire<Self>] { [] }
+    static var handlers: [SystemHandler<Self>] { [] }
+    static var ownedOutputGraph: OwnedOutputGraph {
+        .init(model: name, outputs: [], actions: [:], handlers: [], members: [:])
+    }
+    static var _valueSymmetry: ValueSymmetryRecord? { nil }
+    static var passthroughs: [SystemPassthrough<Self>] { [] }
+    static var claims: [SystemClaim<Self>] { [] }
+    static var queueOverfill: Property? { nil }
+    static var unacceptedMessage: Property? { nil }
+    static func output(_: TransitionEffectObservation) throws -> Output { throw SystemMachineError.memberMismatch }
+    static func load(_: SystemModels) throws -> Model { throw SystemMachineError.memberMismatch }
+    static func perform(_: Never, on _: inout Model) throws {}
+    static func store(_: Model, into _: SystemModels) throws -> [SystemMemberState] { throw SystemMachineError.memberMismatch }
+}
+
+private enum TwinSites: AliasedSites {
+    typealias Model = ReadinessTree
+    static var _hasLinkedMembers: Bool { true }
 }

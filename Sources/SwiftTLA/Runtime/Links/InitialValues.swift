@@ -6,8 +6,7 @@ public extension SystemMemberModel where Machine: GeneratedModelMachine {
 
     @_documentation(visibility: internal)
     static func _initialValues(configuration: Machine.Configuration) throws -> [Self] {
-        let outcomes = try Machine._starts(configuration: configuration, sampled: false)
-        return try _completeNativeInitialOutcomes(outcomes).map { try $0._systemStep().member._systemModel() }
+        try Machine._starts(configuration: configuration, sampled: false).map { try $0._systemStep().member._systemModel() }
     }
 }
 

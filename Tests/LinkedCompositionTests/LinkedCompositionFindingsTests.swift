@@ -29,7 +29,7 @@ struct LinkedCompositionFindingsTests {
         #expect(graph.overfilled.isEmpty && graph.unaccepted.isEmpty && graph.stuck.isEmpty)
     }
 
-    @Test func anUncountableStepRefusesTheCheckEvenWhenAnotherMoveIsAvailable() throws {
+    @Test func anUncountableStepLeavesTheRowIncompleteEvenWhenAnotherMoveIsAvailable() throws {
         var composition = LinkedComposition(Feeder(uncountable: true), inputs: [], ports: [
             .to(.inbox(of: 1)) { LinkedMessage(to: 1, $0) }
         ])
@@ -39,13 +39,11 @@ struct LinkedCompositionFindingsTests {
         #expect(graph.uncountable.allSatisfy { $0.step == "unknown" })
         #expect(graph.edges.contains { $0.step == "one" })
         // After one, the sink can still receive, but the checker cannot decide whether the second batch fits.
-        let side = CompositionSide(composition, checkDeadlock: true)
-        do {
-            _ = try ComposedCheck(side, budget: 100)
-            Issue.record("The checker judged an incomplete graph.")
-        } catch let refusal as ComposedRefusal {
-            #expect(refusal.action == "step unknown because its message count is unbounded")
-        }
+        let afterOne = try #require(graph.edges.first { $0.step == "one" }?.to)
+        #expect(graph.uncountable.contains { $0.state == afterOne && $0.step == "unknown" })
+        #expect(graph.edges.contains { $0.from == afterOne && $0.step == "sink_receive" })
+        #expect(graph.edges.contains { $0.step == "unknown" && graph.starts.contains($0.from) })
+        #expect(!graph.edges.contains { $0.from == afterOne && $0.step == "unknown" })
     }
 
     @Test func anEmptyMailboxTakesAStepThatOverfillsItAndTheOverfillIsAFinding() throws {
@@ -54,13 +52,11 @@ struct LinkedCompositionFindingsTests {
         #expect(graph.edges.contains { $0.step == "two" })
         #expect(!graph.overfilled.isEmpty)
         #expect(graph.overfilled.allSatisfy { Self.queued(composition, graph.states[$0]) == 2 })
-        let run = try ComposedCheck(CompositionSide(composition, checkDeadlock: false), budget: 100)
-        #expect(run.verdict == "broken")
-        #expect(run.violated == ["NoQueueOverfill"])
-        #expect(run.trace.count == 2)
-        let arrival = try #require(run.trace.last)
-        #expect(Self.queued(composition, arrival) == 2)
-        #expect(graph.overfilled.contains { graph.states[$0] == arrival })
+        let edge = try #require(graph.edges.first { $0.step == "two" && graph.starts.contains($0.from) })
+        #expect(graph.overfilled.contains(edge.to))
+        #expect(Self.queued(composition, graph.states[edge.to]) == 2)
+        #expect(graph.unaccepted.isEmpty)
+        #expect(graph.edges.contains { $0.from == edge.to && $0.step == "sink_receive" })
     }
 
     @Test func aRefusedFrontMessageIsAFindingAndLeavesTheSystemStuck() throws {
@@ -72,37 +68,45 @@ struct LinkedCompositionFindingsTests {
         #expect(graph.states.count == 3)
         #expect(Set(graph.stuck.map { Self.queued(composition, graph.states[$0]) }) == [1, 2])
         #expect(!graph.edges.contains { $0.step == "sink_receive" })
-        let side = CompositionSide(composition, checkDeadlock: true)
-        let run = try ComposedCheck(side, budget: 100)
-        #expect(run.broken.contains("NoUnacceptedMessage"))
-        let check = try ComposedCheck(CompositionSide(composition, checkDeadlock: false), budget: 100)
-        #expect(check.verdict == "broken")
-        #expect(check.violated == ["NoUnacceptedMessage"])
-        let arrival = try #require(check.trace.last)
-        #expect(graph.unaccepted.contains { graph.states[$0.state] == arrival })
-        #expect(side.stopped(arrival, hasMove: false))
-        #expect(!side.stopped(arrival, hasMove: true))
-        #expect(!side.stopped(composition.initial, hasMove: false))
-        #expect(!check.side.stopped(arrival, hasMove: false))
+        #expect(Set(graph.unaccepted.map(\.state)) == Set(graph.stuck))
+        #expect(!graph.stuck.contains { graph.starts.contains($0) })
+        for state in graph.stuck {
+            #expect(graph.edges.contains { graph.starts.contains($0.from) && $0.to == state })
+            #expect(!graph.edges.contains { $0.from == state })
+        }
+        #expect(graph.overfilled.isEmpty)
     }
 
     @Test func aRefusalIsReportedEvenWhenTheSenderCanStillRun() throws {
         let composition = Self.feeding(capacity: 3, accepts: false)
-        let run = try ComposedCheck(CompositionSide(composition, checkDeadlock: true), budget: 100)
-        #expect(run.verdict == "broken")
-        #expect(run.violated == ["NoUnacceptedMessage"])
-        let arrival = try #require(run.trace.last)
-        let moves = try run.side.moves(from: arrival)
-        #expect(!moves.isEmpty)
+        let graph = try composition.explore(maximumStates: 100)
+        let first = try #require(graph.edges.first { $0.step == "one" && graph.starts.contains($0.from) })
+        #expect(graph.unaccepted.contains { $0.state == first.to && $0.box == LinkedBox.inbox(of: 1).index })
+        #expect(!graph.stuck.contains(first.to))
+        #expect(graph.edges.contains { $0.from == first.to && $0.step == "two" })
+        #expect(!graph.edges.contains { $0.from == first.to && $0.step == "sink_receive" })
+        #expect(graph.overfilled.isEmpty)
     }
 
     @Test func waitingForRoomIsNotARefusal() throws {
         let composition = Self.feeding(capacity: 2)
-        let run = try ComposedCheck(CompositionSide(composition, checkDeadlock: true), budget: 100)
-        #expect(run.verdict == "holds")
-        #expect(run.broken.isEmpty)
-        let graph = try composition.explore()
-        #expect(run.stored.count == graph.states.count)
+        let graph = try composition.explore(maximumStates: 100)
+        let one = try #require(graph.edges.first { $0.step == "one" && graph.starts.contains($0.from) })
+        let row = graph.edges.filter { $0.from == one.to }
+        // After both sends the sink has already taken at least one of the three
+        // messages. Otherwise its inbox of capacity two would have overflowed.
+        let afterBoth = try graph.states.compactMap { state -> Int? in
+            let feeder = try #require(state.values[0].base as? Feeder)
+            guard feeder.one && feeder.two else { return nil }
+            let sink = try #require(state.values[1].base as? Sink)
+            #expect(sink.got + Self.queued(composition, state) == 3)
+            return sink.got
+        }
+        #expect(afterBoth.sorted() == [1, 2, 3])
+        #expect(graph.states.count == 1 + 2 + 3 + 3)
+        #expect(row.map(\.step) == ["sink_receive"])
+        #expect(graph.failedAsserts.isEmpty && graph.uncountable.isEmpty)
+        #expect(graph.overfilled.isEmpty && graph.unaccepted.isEmpty && graph.stuck.isEmpty)
     }
 
     @Test func aFalseAssertInAMemberIsAFindingAtItsLine() throws {
@@ -112,8 +116,17 @@ struct LinkedCompositionFindingsTests {
         let graph = try composition.explore()
         // The third message the sink takes fails its assert: that delivery is a finding, and no state has it taken.
         let failure = try #require(graph.failedAsserts.first)
-        let side = CompositionSide(composition, checkDeadlock: true)
-        #expect(throws: failure.reason) { _ = try ComposedCheck(side, budget: 100) }
+        #expect((graph.states[failure.state].values[1].base as? Sink)?.got == 2)
+        #expect(Self.queued(composition, graph.states[failure.state]) == 1)
+        #expect(!graph.edges.contains { $0.from == failure.state && $0.step == failure.step })
+        #expect(graph.edges.contains { $0.to == failure.state && $0.step == "sink_receive" })
+        #expect(!graph.stuck.contains(failure.state))
+        var sink = try #require(graph.states[failure.state].values[1].base as? Sink)
+        let box = LinkedBox.inbox(of: 1).index
+        let actual = try #require(graph.states[failure.state].queues[box].first?.input.base as? Sink.Input)
+        let (_, recorded) = _firstFailedAssert { sink._apply(actual) }
+        #expect(recorded == failure.reason)
+        #expect(!graph.unaccepted.contains { $0.state == failure.state })
         #expect(graph.failedAsserts.allSatisfy { $0.step == "sink_receive" })
         #expect(graph.failedAsserts.allSatisfy {
             "\($0.reason)".hasPrefix("assert failed at LinkedCompositionTests/LinkedCompositionFindingsTests.swift:")

@@ -87,6 +87,7 @@ package enum WiredSystemSyntax {
             package let formalName: String
             package let body: ExprSyntax
             package let declaration: VariableDeclSyntax
+            package var observesSystem = false
         }
 
         /// The model's own state, actions and effects: the box `self`.
@@ -496,7 +497,17 @@ package enum WiredSystemSyntax {
         let receivers = checked.map { Set($0.receivers.keys) } ?? Gate.processReceivers(in: system)
         let sendSites = try checkLinkedReachedByFrontDoor(system, peers: Set(members.filter(\.isLinked).map(\.handle)), handlers: handlers,
             removed: removed.subtracting(handlers.map { Syntax($0.declaration).id } + claims.map { Syntax($0.declaration).id }), receivers: receivers)
+        // Include claims in the same transitive dependency analysis as the
+        // actions. A field-only getter must not evaluate an unrelated turn.
+        let claimIDs = Set(claims.map { $0.declaration.id })
+        // SyntaxCollection.filter reparents the declarations. Keep the original IDs for both lookups below.
+        let code = Array(system.memberBlock.members).filter { !removed.contains($0.decl.id) || claimIDs.contains($0.decl.id) }
+        let observationUsers = try memberUsers(in: code, handles: observedNames, receivers: receivers)
+        for index in claims.indices {
+            claims[index].observesSystem = observationUsers.helpers.contains(claims[index].declaration.id)
+        }
         var own = try ownPart(of: system, members: members, removed: removed, handlers: handlers,
+                              observing: observationUsers.actions,
                               receivers: receivers, settings: Set(configuration.map(\.site)))
         let asked = Set(members.filter { $0.requiresLink && awaited.contains($0.handle) }.map(\.site.id))
         // A member the model constructs and awaits reads, for the gate, as a link given to it of the member's type:
@@ -707,7 +718,8 @@ package enum WiredSystemSyntax {
     /// The own part of `system`: the struct with `removed` (its members, its @Outputs methods and its claims) blanked
     /// out, its actions and the effects it requests. Nil when nothing is left but helpers and types.
     private static func ownPart(of system: StructDeclSyntax, members: [System.Member], removed: Set<SyntaxIdentifier>,
-                                handlers: [Handler], receivers: Set<SyntaxIdentifier>, settings: Set<SyntaxIdentifier>) throws -> System.Own? {
+                                handlers: [Handler], observing: Set<SyntaxIdentifier>, receivers: Set<SyntaxIdentifier>,
+                                settings: Set<SyntaxIdentifier>) throws -> System.Own? {
         let kept = Array(system.memberBlock.members).filter { !removed.contains($0.decl.id) }
         let functions = kept.compactMap { $0.decl.as(FunctionDeclSyntax.self) }
         let actions = functions.filter { StructModelSyntax.attribute(named: "Action", in: $0.attributes) != nil }
@@ -727,7 +739,6 @@ package enum WiredSystemSyntax {
         try refuseHiddenSelf(in: kept, model: system)
         // `pendingDeliveries` and `isIdle` are for the claims. Own code that reads them is checked by Swift, like code
         // that reads a member, and an action reads neither: a step does not depend on what waits or on what can run.
-        let observing = try memberUsers(in: kept, handles: observedNames, receivers: receivers).actions
         if let function = kept.first(where: { observing.contains($0.decl.id) })?.decl.as(FunctionDeclSyntax.self) {
             throw SourceParseDiagnostic(message: "The action '\(function.name.text)' reads pendingDeliveries or isIdle. "
                 + "They are for the model's claims: an action does not read them.", source: function.name)
@@ -1054,7 +1065,8 @@ package enum WiredSystemSyntax {
         override func visit(_ node: DeclReferenceExprSyntax) -> SyntaxVisitorContinueKind {
             let name = node.baseName.sourceIdentifierName
             guard found == nil, handles.contains(name), !receivers.contains(node.baseName.id) else { return .visitChildren }
-            if let access = node.parent?.as(MemberAccessExprSyntax.self), access.declName.id == node.id,
+            if !observedNames.contains(name),
+               let access = node.parent?.as(MemberAccessExprSyntax.self), access.declName.id == node.id,
                access.base?.as(DeclReferenceExprSyntax.self)?.baseName.tokenKind != .keyword(.self) {
                 return .visitChildren
             }

@@ -222,12 +222,11 @@ def gap(s):
     if s["count"] == "C":
         # Owned copies whose process awaits an answer on a link their holder gives them stay refused too: their holder
         # would take an input before the copy's call is made (WL_OC_PNA gave 59 states, TLC 58).
-        if s["mark"] == "O" and (s["i"] != "N" or s["k"] != "N"):
+        # A supplied send-only link is supported when the copy has no linked child.
+        if s["mark"] == "O" and member not in ("NNN", "PNN", "NNS", "NOS", "PNS", "POS"):
             return "copiesThatHoldMembers"            # runtime throws copiesNotBuilt
         if s["mark"] == "L" and s["i"] != "N" and member not in ("NOS", "POS", "POA"):
             return "copiesThatHoldMembers"
-    if s["name"] in ("WL_OC_PNN", "WL_O1_PNA", "WL_O1_PLA", "WL_O1_POA"):
-        return "deliversToABusyMember"           # the system machine delivers while an owned turn can run
     return None
 
 # An owned copy that holds or needs a link has no composer view. For an unwrapped holder

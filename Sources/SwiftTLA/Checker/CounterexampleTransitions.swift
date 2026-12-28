@@ -15,7 +15,7 @@ public struct CounterexampleTransitions<Machine: StateMachine>: RandomAccessColl
         public let after: Machine.Snapshot
         /// The recorded arm's location, when available. It says nothing about dispatch uniqueness.
         public let sourceLocation: AuthoredBranchLocation?
-        /// Yields attributed to this arrival by the check, including coalesced occurrences.
+        /// Yields attributed to this arrival by the check.
         public let recordedYields: [NativeBranchYield]
         public let hasCompleteYieldEvidence: Bool
     }

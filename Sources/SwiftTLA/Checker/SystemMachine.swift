@@ -79,18 +79,13 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
     public typealias Action = Spec.Action
     public typealias Property = Spec.Property
 
-    /// A system keeps no checking registers of its own. Each box's step runs with its own.
-    public struct CheckingRegisters: Sendable {
-        public init() {}
-    }
-
     /// For each wire, the number of messages its queue holds: its `capacity:`, or 1.
     public static var capacities: [Int] { Spec.wires.map(\.capacity) }
 
     public internal(set) var snapshot: SystemSnapshot
     var wires: [SystemWire<Spec>] { snapshot.owned == nil ? shape.wires : [] }
     var layout: SystemStepLayout {
-        if let root = snapshot.owned { return SystemStepLayout(count: root.value._turnSites { _ in }) }
+        if let root = snapshot.owned { return SystemStepLayout.owned(root.value) }
         return shape.layout
     }
 
@@ -116,6 +111,10 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         return (wires, Self.layout(members, wires))
     }
 
+    init(snapshot: SystemSnapshot) {
+        self.snapshot = snapshot
+    }
+
     init(members: [SystemMemberState], queues: [[TransitionEffectObservation]], configuration: SystemConfiguration) {
         snapshot = SystemSnapshot(members: members, queues: queues, configuration: configuration)
     }
@@ -134,36 +133,99 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         var inside: Int?
     }
 
-    // MARK: The steps
+    /// Stop crosses member and handler boundaries, including enumerators whose
+    /// continuation is throwing and which would otherwise advance a choice.
+    private enum EndOfNetwork: Error {
+        case stop
+        case observer(any Error)
+    }
 
-    /// Every step from this state: each outside input (each passed-through action), then each inside step. The model's
-    /// actor takes an input only between two runs, so only when it is quiet: none of its own inside steps can run. Steps
-    /// another actor takes do not count, and neither do the deliveries of a `@Linked` member's outputs to the model's
-    /// `@Outputs` methods: a member's actor may make one at any time, also after the model's last run ended.
-    func steps(checking context: inout CheckingContext<CheckingRegisters>,
-               inputs: [SystemPassthrough<Spec>.Turn]? = nil, forInput: Bool = false,
-               failed: (Action, NativeMachineEvaluationError) throws -> Void = { _, reason in throw reason }) throws -> [Step] {
-        if let root = snapshot.owned {
-            let row = try ownedRow(root.value)
-            for action in row.candidates {
-                if let failure = row.failures[action] { try failed(action, failure) }
+    /// The actor can accept outside actions between its own turns. A linked
+    /// runner and a return handler also leave input admission alone. Evaluate
+    /// each holding site once, before the point at which it can admit inputs.
+    func visitNetwork(for selected: Action?, quiet: Bool = true, supplied: Bool = false,
+                      inputsOnly: Bool = false, qualified: Bool = false,
+                      _ receive: (MachineOutcome<Self>) throws -> Bool) throws {
+        let replay = (qualified || ChoiceScript.current != nil) ? nil : ChoiceScript.selected
+        replay?.settlingOutputs()
+        // A consumer error must pass through model evaluation untouched.
+        func visit(_ event: MachineOutcome<Self>) throws -> Bool {
+            if qualified { return try receive(event) }
+            if case .step = event { try replay?.verifyRecordedAttempt(settled: true) }
+            do { return try receive(event) } catch { throw EndOfNetwork.observer(error) }
+        }
+        let inputOnly = inputsOnly || selected.map { action in
+            Spec.passthroughs.contains { $0.input?.memberAction(action) != nil }
+        } == true
+        let offer = selected == nil || inputOnly
+        let layout = self.layout
+        let sites = 1..<(layout.count + 1)
+        var holdingSites = quiet && offer ? layout.holding[...] : []
+        let last = holdingSites.last
+        // Pull forward only the receiver turns needed by a queued request.
+        // Consume their occurrences here, in order, and skip their later slots.
+        var visited: [Int: Bool] = [:]
+        let full = selected == nil && replay == nil && !inputOnly
+        var busy = false
+        func outside() throws {
+            guard offer && !busy else { return }
+            if let replay, replay.expectedSite != nil { return }
+            try withIDPools {
+                try Spec.visitInputs(at: snapshot.members, configuration: snapshot.configuration,
+                                     selected: selected, supplied: supplied) { action, event in
+                    try publish(event, onto: snapshot.queues, as: action, site: nil, visit)
+                }
             }
-            return row.steps
         }
-        let (inside, busy) = try insideSteps(checking: &context, forInput: forInput, failed: failed)
-        guard !busy else { return inside }
-        var steps: [Step] = []
-        let alternatives = try withIDPools {
-            try Spec.inputs(at: snapshot.members, configuration: snapshot.configuration, turns: inputs, failed: failed)
-        }
-        for input in alternatives {
-            do {
-                steps += try sending(input.step, onto: snapshot.queues, as: input.action, checking: &context)
-            } catch let reason as NativeMachineEvaluationError where reason.isModelEvaluationFailure {
-                try failed(input.action, reason)
+        do {
+            if last == nil {
+                try outside()
+                if inputOnly { return }
             }
+            for site in sites {
+                if visited[site] != nil { continue }
+                if full, let turns = layout.dependencies[site], !snapshot.queues[site - 1].isEmpty {
+                    let blocked = try turns.contains { turn in
+                        if let moved = visited[turn] { return moved }
+                        let moved = try visitHoldingTurn(turn, stopOnMove: false, visit)
+                        visited[turn] = moved
+                        return moved
+                    }
+                    if !blocked { try delivery(on: site - 1, wire: wires[site - 1], visit) }
+                    continue
+                }
+                let holding = holdingSites.first == site
+                if holding { holdingSites = holdingSites.dropFirst() }
+                let requested = !inputOnly && (replay == nil || replay?.expectedSite == site)
+                if requested || holding {
+                    func take(_ event: MachineOutcome<Self>) throws -> Bool {
+                        if holding, case .step(let step) = event, SystemScheduling.isMove(
+                            changed: step.successor.snapshot != snapshot, said: !step.outputs.isEmpty) {
+                            busy = true
+                            if inputOnly { return false }
+                        }
+                        return try !requested || visit(event)
+                    }
+                    if requested {
+                        try visitInside(site, for: selected, take)
+                    } else {
+                        // A quietness probe is not part of the selected input's choice script.
+                        try ChoiceScript.$selected.withValue(nil) {
+                            try ChoicePicker.$current.withValue(nil) { try visitInside(site, for: nil, take) }
+                        }
+                        if busy { return }
+                    }
+                }
+                if site == last {
+                    try outside()
+                    if inputOnly { return }
+                }
+            }
+        } catch EndOfNetwork.stop where !qualified {
+            return
+        } catch EndOfNetwork.observer(let error) where !qualified {
+            throw error
         }
-        return steps + inside
     }
 
     /// Runs `body` with the check's id pools: a `MemberID` parameter ranges over its pool. A model held by another takes
@@ -171,35 +233,6 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
     func withIDPools<Result>(_ body: () throws -> Result) rethrows -> Result {
         let pools = snapshot.configuration.pools.sizes.isEmpty ? MemberIDPools.current : snapshot.configuration.pools
         return try MemberIDPools.$current.withValue(pools, operation: body)
-    }
-
-    /// Every inside step, and whether one that keeps the model from taking an input can run.
-    func insideSteps(checking context: inout CheckingContext<CheckingRegisters>, forInput: Bool = false,
-                     failed: (Action, NativeMachineEvaluationError) throws -> Void = { _, reason in throw reason }) throws
-        -> (steps: [Step], busy: Bool) {
-        var inside: [Step] = [], busy = false
-        let layout = self.layout
-        // The model's own process turns hold no input back (`_LinkedModel._holdsActions`): its actor takes an input
-        // between two of them, as the export's busy guard and the run on the struct do. Only its members' turns and
-        // the deliveries on its wires do.
-        let ownTurns: Range<Int> = Spec.members.firstIndex { $0.role == "self" }.map { own in
-            let start = snapshot.queues.count + layout.memberCounts[..<own].reduce(0, +) + 1
-            return start..<(start + layout.memberCounts[own])
-        } ?? 0..<0
-        for number in 1..<layout.count + 1 {
-            // An input only depends on the turns that keep the system busy.
-            if forInput && (layout.exempt.contains(number) || ownTurns.contains(number)) { continue }
-            var taken = try insideStep(number, checking: &context, failed: failed)
-            if context.linkedStepRecorder != nil {
-                for index in taken.indices { taken[index].inside = number }
-            }
-            // A turn that is no step (`SystemScheduling.isMove`), such as one waiting with `.pending`, keeps no one busy.
-            if !layout.exempt.contains(number), !ownTurns.contains(number), taken.contains(where: {
-                SystemScheduling.isMove(changed: $0.machine.snapshot != snapshot, said: !$0.outputs.isEmpty)
-            }) { busy = true }
-            inside += taken
-        }
-        return (inside, busy)
     }
 
     /// Static metadata describes the empty start. Each snapshot binds the same declarations to its live ids.
@@ -219,10 +252,11 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         for (box, member) in Spec.members.enumerated() {
             let state = states.isEmpty ? nil : states[box]
             let start = result.count
-            let numbers: [Int?] = member.isCopies ? state?.copies.map(\.number) ?? [] : [nil]
-            for number in numbers {
+            let instances: [(Int?, (any SystemMemberMachine)?)] = member.isCopies
+                ? state?.copies.map { ($0.number, $0.machine) } ?? [] : [(nil, state?.base)]
+            for (number, instance) in instances {
                 let key = [box] + (number.map { [$0] } ?? [])
-                let nested = (state?.base as? any ScheduledSystem)?.layout
+                let nested = (instance as? any ScheduledSystem)?.layout
                 let count = nested?.count ?? member.insideStepCount
                 let offset = result.count
                 let runners = nested?.runners ?? member.linkedRunners.enumerated().map { ([$0.offset], $0.element) }
@@ -232,8 +266,14 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
                     for (index, wire) in wires.enumerated()
                         where wire.linkedMember == box && wire.carried != nil && wire.copyNumber == number {
                         own.insert(index + 1)
+                        if let nested, !nested.holding.isEmpty {
+                            result.dependencies[index + 1] = nested.holding.map { offset + $0 }
+                        }
                     }
                     result.runners.append((key, own))
+                }
+                if !member.isLinked && member.role != "self" {
+                    result.holding.append(contentsOf: (offset + 1)..<(offset + count + 1))
                 }
                 result.runners += children
                 result.answers.formUnion((nested?.answers ?? member.answerSteps).map { offset + $0 })
@@ -242,6 +282,8 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
             result.memberCounts.append(result.count - start)
         }
         result.exempt = result.answers.union(result.runners.flatMap(\.steps))
+        let exempt = result.exempt
+        result.holding.removeAll { exempt.contains($0) }
         return result
     }
 
@@ -261,54 +303,43 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         return next.map { previous[$0.delivery] ?? [] }
     }
 
-    /// The inside step numbered `number`: the delivery on its wire, or the member's own inside step.
-    func insideStep(_ number: Int, checking context: inout CheckingContext<CheckingRegisters>,
-                    includeStutters: Bool = true,
-                    failed: (Action, NativeMachineEvaluationError) throws -> Void = { _, reason in throw reason }) throws -> [Step] {
-        if let root = snapshot.owned {
-            let row = try ownedRow(root.value, inside: number, inputs: false, includeStutters: includeStutters)
-            for action in row.candidates {
-                if let failure = row.failures[action] { try failed(action, failure) }
-            }
-            return row.steps
-        }
-        func evaluate(_ action: Action, _ body: () throws -> [Step]) throws -> [Step] {
-            do { return try body() } catch let reason as NativeMachineEvaluationError where reason.isModelEvaluationFailure {
-                try failed(action, reason)
-                return []
-            }
-        }
+    /// The site is resolved before execution, even when two boxes lift to the same action.
+    func visitInside(_ number: Int, for selected: Action?, _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
         guard number > snapshot.queues.count else {
             let wire = wires[number - 1]
-            return try evaluate(wire.delivery) { try delivery(on: number - 1, wire: wire, checking: &context) }
+            guard selected == nil || selected == wire.delivery else { return }
+            if !snapshot.queues[number - 1].isEmpty, try waiting(number - 1) { return }
+            return try delivery(on: number - 1, wire: wire, visit)
         }
         var rest = number - snapshot.queues.count
-        let layout = self.layout
+        let counts = layout.memberCounts
         for (box, member) in Spec.members.enumerated() {
-            guard rest > layout.memberCounts[box] else {
-                // A step that touches an owned member has to see the entire holder. Its own box
-                // carries the process position but cannot execute the step on its own.
-                if box == 0, let turns = Spec._wholeTurns {
-                    let bindings = turns(try _systemModelForStep())
-                    return try bindings.filter { $0.binding.site == rest }.flatMap { turn in
-                        let action = turn.binding.action
-                        return try evaluate(action) {
-                            let outcomes = try Spec.ownSteps(snapshot.members, snapshot.configuration) {
-                                try Spec.takeWholeTurn(turn, on: &$0)
-                            }
-                            return try outcomes.flatMap { try sending($0, onto: snapshot.queues, as: action, checking: &context) }
+            if rest > counts[box] { rest -= counts[box]; continue }
+            // The own box carries the process position. A turn touching an
+            // owned member executes on the whole holder.
+            if box == 0, let turns = Spec._wholeTurns {
+                for turn in turns(try _systemModelForStep()) where turn.binding.site == rest {
+                    let action = turn.binding.action
+                    guard selected == nil || selected == action else { continue }
+                    try evaluating(action) {
+                        try Spec.visitOwn(snapshot.members, snapshot.configuration, { try Spec.takeWholeTurn(turn, on: &$0) }) {
+                            try publish($0, onto: snapshot.queues, as: action, site: number, visit)
                         }
                     }
                 }
-                return try member.inside(snapshot.members[box], rest, failed: failed).flatMap { inside in
-                    try evaluate(inside.action) {
-                        try sending(SystemBoxStep(box: box, inside.step), onto: snapshot.queues, as: inside.action, checking: &context)
-                    }
+            } else {
+                try member.inside(snapshot.members[box], box, rest, selected) { action, event in
+                    try publish(event, onto: snapshot.queues, as: action, site: number, visit)
                 }
             }
-            rest -= layout.memberCounts[box]
+            return
         }
-        return []
+    }
+
+    private func evaluating(_ action: Action, _ body: () throws -> Void) throws {
+        do { try body() } catch let reason as NativeMachineEvaluationError where reason.isModelEvaluationFailure {
+            throw MachineActionEvaluationFailure(action: action, reason: reason)
+        }
     }
 
     /// Takes the inside step `number` in place when it is a member's turn that runs in place
@@ -332,41 +363,87 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         return nil
     }
 
-    /// The delivery on the wire at `index`, as the model decides it from the queue, the receiver's answer and the wire.
-    private func delivery(on index: Int, wire: SystemWire<Spec>, checking context: inout CheckingContext<CheckingRegisters>) throws -> [Step] {
-        let queue = snapshot.queues[index]
-        let front = SystemScheduling.frontIndex(queued: queue.count)
-        let message = front == 0 ? nil : queue[front - 1]
-        let taken = try wire.receiverSteps(snapshot.members, configuration: snapshot.configuration, front: message)
-        // A refused message waits, and `NoUnacceptedMessage` fails in this state. A receiver that only waits for room
-        // to send in takes the message: it waits too, but refuses nothing.
-        switch SystemScheduling.delivery(queued: queue.count, accepted: try accepts(wire, front: message, taking: taken)) {
-        case .deliver:
-            var rest = snapshot.queues
-            rest[index].remove(at: front - 1)
-            return try taken.flatMap { try sending($0, onto: rest, as: wire.delivery, checking: &context) }
-        case .wait:
-            return []
+    private func visitHoldingTurn(_ site: Int, stopOnMove: Bool,
+                                  _ visit: (MachineOutcome<Self>) throws -> Bool) throws -> Bool {
+        var moved = false
+        do {
+            try visitInside(site, for: nil) { event in
+                if !moved, case .step(let step) = event {
+                    moved = SystemScheduling.isMove(changed: step.successor.snapshot != snapshot, said: !step.outputs.isEmpty)
+                }
+                if moved && stopOnMove { return false }
+                return try visit(event)
+            }
+        } catch EndOfNetwork.stop where stopOnMove && moved {}
+        return moved
+    }
+
+    /// For a single delivery, stop at the first blocker without consuming
+    /// the request's choice script or the actor's random draw.
+    private func waiting(_ index: Int) throws -> Bool {
+        guard let turns = layout.dependencies[index + 1] else { return false }
+        return try ChoiceScript.$selected.withValue(nil) {
+            try ChoicePicker.$current.withValue(nil) {
+                try turns.contains { turn in try visitHoldingTurn(turn, stopOnMove: true) { _ in true } }
+            }
         }
     }
 
-    /// The system after `step`, from `queues`: each box it changed, and each request at the end of its wire's queue,
-    /// out of the system when it is passed through, or dropped when it is ignored. No step when the model does not
-    /// admit the queues it would leave.
-    func sending(_ step: SystemBoxStep, onto queues: [[TransitionEffectObservation]], as action: Action,
-                 checking context: inout CheckingContext<CheckingRegisters>) throws -> [Step] {
-        var steps: [Step] = []
-        // An `@Owned` member's outputs are taken inside the step, by the model's `@Outputs` methods, before the rest is
-        // routed.
-        let most = Spec._mostSends(action)
-        for settled in try Spec.settled(step, from: snapshot.members, configuration: snapshot.configuration) {
-            guard let routed = try routing(settled, onto: queues, reserving: most) else {
-                context._recordQueueCapacityRejection()
-                continue
+    private func delivery(on index: Int, wire: SystemWire<Spec>, _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
+        let queue = snapshot.queues[index]
+        let front = SystemScheduling.frontIndex(queued: queue.count)
+        guard try visit(.attempt(wire.delivery)) else { throw EndOfNetwork.stop }
+        guard front != 0 else { return }
+        var rest = snapshot.queues
+        rest[index].remove(at: front - 1)
+        try evaluating(wire.delivery) {
+            try wire.visitReceiver(snapshot.members, configuration: snapshot.configuration, front: queue[front - 1]) { event in
+                if case .attempt = event { return }
+                if case .step = event {
+                    guard case .deliver = SystemScheduling.delivery(queued: queue.count, accepted: true) else { return }
+                }
+                try publish(event, onto: rest, as: wire.delivery, site: index + 1, visit)
             }
-            steps.append(Step(action: action, machine: routed.member, outputs: routed.outputs))
         }
-        return steps
+    }
+
+    private func publish(_ event: SystemBoxEvent, onto queues: [[TransitionEffectObservation]], as action: Action,
+                         site: Int?, _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
+        func yield(_ event: MachineOutcome<Self>) throws {
+            if try !visit(event) { throw EndOfNetwork.stop }
+        }
+        switch event {
+        case .attempt: try yield(.attempt(action))
+        case .capacityRejected: try yield(.capacityRejected(action))
+        case .step(let step, let branch, let taken, let nested):
+            try evaluating(action) {
+                try sending(step, onto: queues, as: action) { routed, consumed in
+                    guard let routed else { return try yield(.capacityRejected(action)) }
+                    // Network projections include explicit silent turns. Only movement
+                    // after routing occupies the holder for input admission.
+                    var result = MachineStep<Self>(action: action, successor: routed.member, inside: site,
+                                                   outputs: routed.outputs, branch: branch)
+                    if _TakenOutputs.recording {
+                        result.receipt = TurnReceipt(taken: consumed.isEmpty ? taken : taken + consumed, nested: nested,
+                                                     inside: site, outputs: routed.outputs)
+                    }
+                    try yield(.step(result))
+                }
+            }
+        }
+    }
+
+    /// Settle each handler binding and admit its complete batch before asking for the next binding.
+    func sending(_ step: SystemBoxStep, onto queues: [[TransitionEffectObservation]], as action: Action,
+                 _ visit: (((member: Self, outputs: [TransitionEffectObservation])?, [HandlerInvocation]) throws -> Void)) throws {
+        let most = Spec._mostSends(action)
+        try Spec.settle(step, from: snapshot.members, configuration: snapshot.configuration) { event in
+            switch event {
+            case .attempt: break
+            case .capacityRejected: try visit(nil, [])
+            case .step(let settled, _, let taken, _): try visit(routing(settled, onto: queues, reserving: most), taken)
+            }
+        }
     }
 
     /// Nested and top-level turns commit the same complete batch or roll it back.
@@ -406,23 +483,25 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
     // A running system is a `LiveMachine` (Runtime/LiveMachine.swift): `send` takes an outside input, then the inside
     // steps `SystemScheduling` picks until none can run, through `_liveInputOutcomes` and `_liveInsideOutcomes` below.
 
-    /// The numbers of the inside steps that the model enables: those with a step.
-    static func numbers(of inside: [[Step]]) -> [Int] {
-        inside.indices.filter { !inside[$0].isEmpty }.map { $0 + 1 }
-    }
-
     /// Whether the system is idle, as the model decides it: no message waits on any of its wires, no inside step is
     /// enabled, and every member is idle, so no message waits at any depth inside it.
     public var isIdle: Bool {
         get throws {
-            var context = CheckingContext(registers: CheckingRegisters())
             if let root = snapshot.owned {
-                return try Self.ownedReadiness(root.value, exhaustive: true).isIdle
+                return try observeOwned(root.value, exhaustive: true, reuse: collectedTurns).isIdle
             }
-            let inside = try (1..<layout.count + 1).map { try insideStep($0, checking: &context) }
+            var enabled: [Int] = []
+            for number in 1..<(layout.count + 1) {
+                var ready = false
+                try visitInside(number, for: nil) { event in
+                    if case .step = event { ready = true }
+                    return true
+                }
+                if ready { enabled.append(number) }
+            }
             let members = Spec.members
             let membersIdle = try members.indices.allSatisfy { try members[$0].idle(snapshot.members[$0]) }
-            return SystemScheduling.isIdle(length: snapshot.queues.map(\.count), enabled: Self.numbers(of: inside),
+            return SystemScheduling.isIdle(length: snapshot.queues.map(\.count), enabled: enabled,
                                            membersIdle: membersIdle)
         }
     }
@@ -434,19 +513,18 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         return try wires.indices.contains { index in
             let queue = snapshot.queues[index]
             let front = SystemScheduling.frontIndex(queued: queue.count)
-            let message = front == 0 ? nil : queue[front - 1]
-            let taken = try wires[index].receiverSteps(snapshot.members, configuration: snapshot.configuration, front: message)
-            return SystemScheduling.isUnaccepted(queued: queue.count, accepted: try accepts(wires[index], front: message, taking: taken))
+            guard front != 0, try !waiting(index) else { return false }
+            let message = queue[front - 1]
+            // This claim asks about refusal, irrespective of available room. Probe under
+            // that policy directly instead of executing a disabled delivery twice.
+            var accepted = false
+            try SystemRoom.$ignored.withValue(true) {
+                try wires[index].visitReceiver(snapshot.members, configuration: snapshot.configuration, front: message) { event in
+                    if case .step = event { accepted = true }
+                }
+            }
+            return SystemScheduling.isUnaccepted(queued: queue.count, accepted: accepted)
         }
-    }
-
-    /// Whether the receiver on `wire` takes `front`: it has a step for it, or it would have one once the links it
-    /// sends on have room (`SystemRoom`).
-    func accepts(_ wire: SystemWire<Spec>, front: TransitionEffectObservation?, taking taken: [SystemBoxStep]) throws -> Bool {
-        guard taken.isEmpty, front != nil, !SystemRoom.ignored else { return !taken.isEmpty }
-        return try !SystemRoom.$ignored.withValue(true) {
-            try wire.receiverSteps(snapshot.members, configuration: snapshot.configuration, front: front)
-        }.isEmpty
     }
 }
 
@@ -481,30 +559,42 @@ extension SystemMachine: LiveMachine {
 
     private func allTurnOutcomes(_ action: Action, inputOnly: Bool, quiet: Bool) throws
         -> [(machine: Self, requests: [TransitionEffectObservation])] {
-        var context = CheckingContext(registers: CheckingRegisters())
-        if let root = snapshot.owned {
-            if inputOnly && !Self._isInput(action) { throw Self._notAnInput(action) }
-            let row = try ownedRow(root.value, selected: action, quiet: quiet, supplied: true)
-            if let error = row.failures[action] { throw error }
-            return row.steps.map { ($0.machine, $0.outputs) }
+        var result: [(machine: Self, requests: [TransitionEffectObservation])] = []
+        try visitLive(action, inputOnly: inputOnly, quiet: quiet) { step in
+            result.append((step.successor, step.outputs))
+            return true
         }
-        // The app's input, as sent: its arguments need not be in any domain a check lists, such as an id the app made.
-        guard let sent = try Spec.sent(action, at: snapshot.members, configuration: snapshot.configuration) else {
-            guard !inputOnly else { throw LinkedDoorError.cannotSend(String(describing: Spec.Model.self)) }
-            return try selectedSteps(for: action, checking: &context).map { (machine: $0.machine, requests: $0.outputs) }
-        }
-        // Busy is decided over every outcome of the inside steps, with no random pick: one pick that is no step would
-        // let the input in while another pick keeps the model running.
-        if quiet, try ChoicePicker.$current.withValue(nil, operation: { try insideSteps(checking: &context).busy }) {
-            return []
-        }
-        return try sent.flatMap { try sending($0, onto: snapshot.queues, as: action, checking: &context) }
-            .map { (machine: $0.machine, requests: $0.outputs) }
+        return result
     }
 
-    /// Whether the input `action` would have an outcome from this state if the model were quiet, while it is busy.
+    func visitLive(_ action: Action, inputOnly: Bool, quiet: Bool,
+                   _ accept: (MachineStep<Self>) throws -> Bool) throws {
+        func visit(_ event: MachineOutcome<Self>) throws -> Bool {
+            guard case .step(let step) = event, step.visible else { return true }
+            return try accept(step)
+        }
+        do {
+            if let root = snapshot.owned {
+                guard !inputOnly || Self._isInput(action) else { throw Self._notAnInput(action) }
+                try visitOwned(root.value, selected: action, quiet: quiet, supplied: true, visit)
+            } else {
+                let external = Spec.passthroughs.contains { $0.input?.memberAction(action) != nil }
+                guard !inputOnly || external else { throw Self._notAnInput(action) }
+                try visitNetwork(for: action, quiet: quiet, supplied: external, inputsOnly: inputOnly, visit)
+            }
+        } catch let failure as MachineActionEvaluationFailure<Action> { throw failure.reason }
+    }
+
+    /// Whether this input would be possible if the model were quiet.
     public func _liveInputWaitsForQuiet(_ action: Action) throws -> Bool {
-        try !turnOutcomes(action, inputOnly: true, quiet: false).isEmpty
+        var possible = false
+        try withoutPicking {
+            try visitLive(action, inputOnly: true, quiet: false) { _ in
+                possible = true
+                return false
+            }
+        }
+        return possible
     }
 
     public mutating func _liveTakeInPlace(_ number: Int) throws -> Bool? {
@@ -513,10 +603,16 @@ extension SystemMachine: LiveMachine {
 
     /// Every outcome, as `turnOutcomes` works them out; the run picks among them.
     public func _liveInsideOutcomes(_ number: Int) throws -> [(machine: Self, requests: [TransitionEffectObservation])] {
-        var context = CheckingContext(registers: CheckingRegisters())
-        return try withoutPicking {
-            try insideStep(number, checking: &context, includeStutters: false)
-        }.map { (machine: $0.machine, requests: $0.outputs) }
+        try withoutPicking {
+            var result: [(machine: Self, requests: [TransitionEffectObservation])] = []
+            do {
+                try _visitSystemInside(number, for: nil) { event in
+                    if case .step(let move) = event, move.visible { result.append((move.successor, move.outputs)) }
+                    return true
+                }
+            } catch let failure as MachineActionEvaluationFailure<Action> { throw failure.reason }
+            return result
+        }
     }
 
     public static func _liveOutput(_ request: TransitionEffectObservation) throws -> Spec.Output {
@@ -534,6 +630,18 @@ struct SystemStepLayout: Sendable {
     var runners: [(key: [Int], steps: Set<Int>)] = []
     var answers: Set<Int> = []
     var exempt: Set<Int> = []
+    var holding: [Int] = []
+    var dependencies: [Int: [Int]] = [:]
+
+    static func owned<Root: _LinkedComposable>(_ root: Root) -> Self {
+        var holding: [Int] = []
+        let count = root._turnSites { turn in
+            if Root._holdsActions(turn), let site = turn as? _OwnedTurn, holding.last != site.number {
+                holding.append(site.number)
+            }
+        }
+        return Self(count: count, holding: holding)
+    }
 }
 
 protocol ScheduledSystem {

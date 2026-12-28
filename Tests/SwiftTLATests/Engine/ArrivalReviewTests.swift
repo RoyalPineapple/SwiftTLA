@@ -17,7 +17,7 @@ private struct ArrivalCase {
     }
 }
 
-/// The questions `MachineValidator` asks for one successor and what it decides, written from its `inspect` with the
+/// The questions `CheckerRun` asks for one successor and what it decides, written from its `inspect` with the
 /// same `AdmissionPolicy` rules, and independent of `ArrivalReview`.
 private func validator(_ a: ArrivalCase) -> [ArrivalReview.Machine.Output] {
     var asked: [ArrivalReview.Machine.Output] = []
@@ -101,5 +101,22 @@ struct ArrivalReviewTests {
             counts.append(reached.stateCount)
         }
         print("arrival review states per policy: \(counts)")
+    }
+
+    @Test("An arrival rejected before identity cannot carry the prior state's number")
+    func clearIdentity() throws {
+        var review = try ArrivalReview.Machine.makeMachine(configuration: .init(
+            usesView: false, stopOnViolation: false, stopOnReachability: false))
+        for state in [1, 3] {
+            _ = try review.send(.arrive(frozen: false, permitted: true))
+            let retained = try review.send(.identity(state: state, moved: false))
+            try #require(retained == [.retain(state: state)])
+            let seen = try review._liveState
+            try #require(seen.seenState == state && seen.known)
+            let skipped = try review.send(.arrive(frozen: true, permitted: true))
+            try #require(skipped == [.skip])
+            let reset = try review._liveState
+            #expect(reset.seenState == 0 && !reset.known)
+        }
     }
 }

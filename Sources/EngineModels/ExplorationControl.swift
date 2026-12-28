@@ -21,7 +21,6 @@ import SwiftTLAMacros
 /// `layerStart` is the first source ID of the current level. `layerEnd` is one past its last source ID.
 /// `level` is the number of levels that have started. Zero means that expansion has not begun.
 /// `visiting` means the driver currently visits the successors of the source it just selected.
-/// `failureRecorded` means that an evaluation failure occurred but the search continued.
 ///
 /// ## Search steps
 ///
@@ -30,7 +29,7 @@ import SwiftTLAMacros
 /// - `takeSource` advances `head` and starts a successor visit. Only one source can be active at a time.
 /// - `discoverSuccessor` admits a new successor and increments the count. `finishSource` ends the visit of that source.
 /// - Once `head` reaches `layerEnd`, the next level can start if unexpanded states remain.
-/// - If every admitted state has been expanded, `exhaust` or `exhaustAfterFailure` produces the terminal result.
+/// - If every admitted state has been expanded, `exhaust` produces the terminal result.
 ///
 /// A violation, a reachability finding, or an evaluation failure can stop the run early. Admission stops at the budget, and a search with no initial states cannot start expansion.
 /// The driver reports the appropriate observation to the model. No step refuses: a holder calls them from inside its own
@@ -40,9 +39,8 @@ import SwiftTLAMacros
 /// ## What the invariants check
 ///
 /// The invariants check the ordering of source and level boundaries and the state budget. They also check that a visiting source belongs to a nonempty active level.
-/// A state-limit outcome requires a full budget. No initial states means zero admissions and no recorded failure.
+/// A state-limit outcome requires a full budget. No initial states means zero admissions.
 /// If evaluating an initial state failed, that failure takes precedence over an empty set of starts.
-/// `exhaustedMeansNoRecordedFailure` distinguishes normal exhaustion from an earlier evaluation failure. The terminal state cannot have an active source.
 /// With `@Fair`, `terminates` requires that every run of the bounded control model eventually ends. The driver supplies every external observation.
 @Fair
 @TLAModel
@@ -65,8 +63,6 @@ struct ExplorationControl {
     private(set) var level: Int = 0
     /// A source has been taken and its successors are being visited.
     private(set) var visiting: Bool = false
-    /// An evaluation failure was recorded and the run went on. It decides how an exhausted run ends.
-    private(set) var failureRecorded: Bool = false
     /// A violation at an arrival waits while the rest of its level is checked for a stop.
     private(set) var violationHeld: Bool = false
 
@@ -91,11 +87,6 @@ struct ExplorationControl {
     @Action mutating func initialReachability() {
         phase = .done
         outcome = .reachability
-    }
-
-    @Action mutating func initialEvaluationFailure() {
-        phase = .done
-        outcome = .evaluationFailure
     }
 
     @Action mutating func finishAdmission() {
@@ -166,14 +157,13 @@ struct ExplorationControl {
         visiting = false
     }
 
-    @Action mutating func successorEvaluationFailure() {
+    /// A fault closes admission, an active source or a probe. A previously observed
+    /// finding remains in Explore, but there is no further source to inspect.
+    @Action mutating func evaluationFailed() {
         phase = .done
         outcome = .evaluationFailure
         visiting = false
-    }
-
-    @Action mutating func recordEvaluationFailure() {
-        failureRecorded = true
+        violationHeld = false
     }
 
     @Action mutating func finishSource() {
@@ -183,11 +173,6 @@ struct ExplorationControl {
     @Action mutating func exhaust() {
         phase = .done
         outcome = .exhausted
-    }
-
-    @Action mutating func exhaustAfterFailure() {
-        phase = .done
-        outcome = .evaluationFailure
     }
 
     @Invariant var ordered: Bool {
@@ -212,8 +197,8 @@ struct ExplorationControl {
         outcome != .exhausted || head == discovered
     }
 
-    @Invariant var exhaustedMeansNoRecordedFailure: Bool {
-        outcome != .exhausted || !failureRecorded
+    @Invariant var failureClosesTheSearch: Bool {
+        outcome != .evaluationFailure || (phase == .done && !visiting && !violationHeld)
     }
 
     @Invariant var visitingOnlyWhileExpanding: Bool {
@@ -230,7 +215,7 @@ struct ExplorationControl {
     }
 
     @Invariant var initialAbsenceHasNoAdmissions: Bool {
-        outcome != .noInitialStates || (discovered == 0 && head == 0 && level == 0 && !failureRecorded)
+        outcome != .noInitialStates || (discovered == 0 && head == 0 && level == 0)
     }
 
     @Invariant var stateLimitRequiresFullBudget: Bool {

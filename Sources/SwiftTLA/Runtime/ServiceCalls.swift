@@ -28,7 +28,6 @@ public func _serviceAnswer<Domain: Collection>(
 /// (it picks, `ChoicePicker`) never makes one up: without a gateway it stops, naming the call.
 private func _checkTriesEveryReply(site: String) throws {
     guard ChoicePicker.current == nil else { throw ServiceWithoutGateway(call: site) }
-    ServiceReads.note()
 }
 
 /// A run of the app reached a service call with no gateway to answer it.
@@ -41,29 +40,6 @@ public struct ServiceWithoutGateway: Error, CustomStringConvertible {
 }
 
 /// Notes that a step the checker works out read a service's answer.
-enum ServiceReads {
-    /// One candidate can try several choices. A refused attempt has no callback, so its read must
-    /// expire both when the script advances and when the next action starts a fresh script.
-    struct Attempt: Sendable {
-        private let candidate: ChoiceScript
-        private let choices: [Int]
-
-        init?() {
-            guard let script = ChoiceScript.current else { return nil }
-            candidate = script
-            choices = script.run.withLock { $0.script }
-        }
-
-        var isCurrent: Bool {
-            candidate === ChoiceScript.current && candidate.run.withLock { $0.script == choices }
-        }
-    }
-
-    @TaskLocal static var current: Locked<Attempt?>?
-
-    static func note() { current?.withLock { $0 = Attempt() } }
-}
-
 /// A gateway's reply that the check never tried stops the actor: the model would go where no check went.
 struct ServiceReplyOutsideDomain: Error, CustomStringConvertible {
     let site: String

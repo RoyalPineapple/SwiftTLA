@@ -9,13 +9,19 @@ struct ProcessCopiesTests {
         try machine.step(.hire(id: ids[1]))
         #expect(machine.layout.count == 2)
         for _ in 0..<2 {
-            let steps = try machine.successors()
+            var steps: [MachineStep<OwnedShift.Machine>] = []
+            try TurnReceipt.recording(for: OwnedShift.Machine.self) {
+                _ = try machine.visitVisible(for: nil) { step in
+                    steps.append(step)
+                    return true
+                }
+            }
             #expect(steps.count == 1)
             let turn = try #require(steps.first)
             #expect(try machine.formalCall(for: turn.action).arguments.first == ids[1].tlaValue)
             let before = machine.snapshot
-            try machine.step(turn.action)
-            let recorded = try machine._recordedTurn(turn.action, from: before, to: machine.snapshot)
+            machine = turn.successor
+            let recorded = try machine._recordedTurn(turn.action, from: before, to: machine.snapshot, receipt: turn.receipt)
             #expect(recorded?.call?.arguments.first == ids[1].tlaValue)
         }
         #expect(machine.layout.count == 0)

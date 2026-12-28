@@ -63,6 +63,47 @@ struct ExactExplorationEvidenceTests {
         }
     }
 
+    @Test("One retained search projects the same temporal witness twice across other searches")
+    func independentProjections() throws {
+        let checks = ModelChecks<Machine.Property>(properties: [.ReturnsBelowTwo], checkDeadlock: false)
+        let starts = try Machine.initialMachines()
+        let first = try #require(starts.first)
+        let retained = try CheckerRun.validate(initialMachines: starts, maximumStates: 3, checking: checks,
+            stopOnViolation: false, stopOnReachability: false, fairness: [], retaining: true, observe: { _ in })
+        let rows = try #require(retained.graph)
+        func project() throws -> ReachabilityGraph<Machine> {
+            try rows.project(machine: first, starts: starts, checking: checks, behavior: .initialAndNext,
+                             fairness: [], summary: retained.summary)
+        }
+        let before = try project()
+        let finding = try #require(before.temporalResults[.ReturnsBelowTwo])
+        let witness = try #require(finding.witness)
+        #expect(finding.status == .violated)
+        #expect(witness.prefix.map(\.state.value) == [1, 2])
+        #expect(witness.cycle.map(\.state.value) == [2, 2])
+        #expect(witness.prefixActions == [.advance])
+        #expect(witness.cycleActions == [nil])
+
+        let scenario = Scenario("bounded temporal", checking: [.ReturnsBelowTwo], deadlock: nil)
+        let partial = try scenario.checkReport(maximumStates: 2, stateComparison: .exact)
+        #expect(partial.coverage.stopReason == .stateLimit)
+        #expect(partial.propertyResults[.ReturnsBelowTwo]?.observed == nil)
+        let single = try Machine.makeMachine(.init(value: 0))
+        let independent = try ReachabilityGraph(initialMachines: [single], maximumStates: 3, checking: checks)
+        #expect(independent.initialStates == [single.snapshot])
+        #expect(independent.temporalResults[.ReturnsBelowTwo]?.witness?.prefix.map(\.state.value) == [0, 1, 2])
+
+        let again = try project()
+        #expect(again.initialStates == Set(starts.map(\.snapshot)))
+        #expect(again.temporalResults[.ReturnsBelowTwo]?.witness == witness)
+        #expect(again.temporalResults[.ReturnsBelowTwo]?.status == .violated)
+        #expect(again.stateCount == 3)
+        #expect(again.edgeCount == 2)
+        let path = try again.trace(to: witness.cycle[0])
+        #expect(path.map(\.state) == witness.prefix)
+        #expect(path.dropFirst().map(\.action) == witness.prefixActions)
+    }
+
     @Test("A decisive expected violation is preserved even when strict exploration is incomplete")
     func expectedViolation() throws {
         let scenario = Scenario("expected counterexample", checking: [], expectingViolations: [.BelowTwo], deadlock: nil)
@@ -109,13 +150,15 @@ struct ExactExplorationEvidenceTests {
 
         func initialMachines() throws -> [Machine] { try Machine.initialMachines() }
 
-        func runValidation(initialMachines: [Machine], maximumStates: Int, checking: ModelChecks<Property>,
-                           stopOnViolation: Bool, stopOnReachability: Bool,
-                           fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>],
-                           emit: (MachineValidationEvent<Machine>) throws -> Void) throws -> MachineValidationSummary<Property> {
-            try MachineValidator.run(initialMachines: Array(initialMachines.prefix(1)), maximumStates: maximumStates,
+        func runValidation(initialMachines: [Machine], maximumStates: Int,
+            checking: ModelChecks<Property>, stopOnViolation: Bool, stopOnReachability: Bool,
+            fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>],
+            fairnessFailure: (any Error)?, recording: (retainGraph: Bool, projectIdentity: Bool),
+            observe: (MachineValidationObservation<Machine>) throws -> Void
+        ) throws -> (summary: MachineValidationSummary<Property>, graph: CheckedGraph<Machine>?) {
+            return try CheckerRun.validate(initialMachines: Array(initialMachines.prefix(1)), maximumStates: maximumStates,
                 checking: checking, stopOnViolation: stopOnViolation, stopOnReachability: stopOnReachability,
-                fairness: fairness, emit: emit)
+                fairness: fairness, fairnessFailure: fairnessFailure, retaining: recording.retainGraph, observe: observe)
         }
     }
 }
@@ -131,5 +174,6 @@ struct ExactExplorationCounter {
 
     @TLAName("Bounded") @Invariant var bounded: Bool { value <= 2 }
     @TLAName("BelowTwo") @Invariant var belowTwo: Bool { value < 2 }
+    @TLAName("ReturnsBelowTwo") @Temporal var returnsBelowTwo: TemporalProperty { .alwaysEventually(value < 2) }
     @StateView var parity: Int { value % 2 }
 }

@@ -47,6 +47,12 @@ struct CheckerSelfCheck {
     private(set) var stopFirst = false
     private(set) var edgeSources: [Int] = []
     private(set) var edgeTargets: [Int] = []
+    /// The caller commits roots, physical slots and completed rows at the protocol boundary.
+    /// The author's concrete states in edgeSources and edgeTargets remain independent.
+    private(set) var roots: [Int] = []
+    private(set) var slots: [Int] = []
+    private(set) var ends: [Int] = [0]
+    private(set) var publications = 0
     private(set) var summaries = 0
     private(set) var reportedFindings: [Int] = []
     private(set) var reportedStops: [Int] = []
@@ -100,6 +106,7 @@ struct CheckerSelfCheck {
             try checker.initialsDone()
         } else {
             try checker.expanded(stoppedWithMoves: false, stoppedWithout: deadlock)
+            ends.append(slots.count)
             if deadlock && firstStop == 0 && !movesFrom(expanding) {
                 firstStop = expanding
                 stopFirst = badSource == -1
@@ -111,7 +118,7 @@ struct CheckerSelfCheck {
     /// The Checker's questions the edge answers, as the edge keeps them.
     enum Question: Hashable, Sendable {
         case initialStates, expand(state: Int), checkConstraint, lookUpIdentity, probe, reachability, invariants
-        case admitted, nextArrival, confirm(from: Int, to: Int, edge: Int)
+        case admitted, nextArrival, topology, confirm(from: Int, to: Int, edge: Int)
     }
 
     /// Answer the oldest question.
@@ -138,11 +145,20 @@ struct CheckerSelfCheck {
             stored.append(current)
             choosing = true
         case .nextArrival: choosing = true
+        case .topology:
+            try checker.sealed(graph: offered, projected: [])
+            publications += 1
         case .confirm(let from, let to, let edge):
             try #when(!withholdConfirmation)
             try checker.stepped(taken: matchesMove(from, to, edge))
         }
         questions.removeFirst()
+    }
+
+    /// A limit can interrupt any row, even before the first expansion.
+    var offered: StateGraph {
+        StateGraph(count: stored.count, offsets: ends + Array(repeating: slots.count, count: stored.count + 1 - ends.count),
+                   targets: slots, initial: roots)
     }
 
     /// Each retained move has a global one-based position in arrival order.
@@ -174,13 +190,18 @@ struct CheckerSelfCheck {
         case .probeTemporal, .temporal: questions.append(.probe)
         case .reachability: questions.append(.reachability)
         case .invariants: questions.append(.invariants)
-        case .admitted:
+        case .admitted(let state):
+            if state.number != stored.count + 1 || seenNumber != 0 { bug = true }
+            if expanding == 0 { roots.append(state.number) } else { slots.append(state.number) }
             recordMove()
             questions.append(.admitted)
-        case .retained:
+        case .retained(let state):
+            if state.number != seenNumber { bug = true }
+            if expanding > 0 { slots.append(state.number) }
             recordMove()
             questions.append(.nextArrival)
         case .skipped: questions.append(.nextArrival)
+        case .topology: questions.append(.topology)
         case .confirm(let from, let to, let edge):
             questions.append(.confirm(from: from.number, to: to.number, edge: edge))
         case .found: findingStates.append(current)
@@ -220,8 +241,10 @@ struct CheckerSelfCheck {
 
     /// The Checker's number for the current state, or 0 when it is new. The last candidate, one past the stored states,
     /// is always there and stands for "not stored".
-    var seenNumber: Int {
-        (1...stored.count + 1).filter { $0 > stored.count || stored[$0 - 1] == current }.min()! % (stored.count + 1)
+    var seenNumber: Int { numberOf(current) }
+
+    func numberOf(_ state: Int) -> Int {
+        (1...stored.count + 1).filter { $0 > stored.count || stored[$0 - 1] == state }.min()! % (stored.count + 1)
     }
 
     func isInitial(_ state: Int) -> Bool { bit(initial, state - 1) }
@@ -259,6 +282,19 @@ struct CheckerSelfCheck {
 
     /// The Checker never contradicts itself on a graph the edge plays faithfully.
     @Invariant var neverABug: Bool { !bug }
+
+    /// The oracle counts committed arrivals by authored source. It never uses the
+    /// offsets or target IDs offered by the writer to reconstruct its answer.
+    @Invariant var publicationMatchesArrivals: Bool {
+        publications == 0 ? summaries == 0 && verdict == 0 && checker.graph.count == 0
+            : publications == 1 && checker.graph.count == stored.count
+                && checker.graph.initial == (1..<stored.count + 1).filter { number in isInitial(stored[number - 1]) }
+                && checker.graph.offsets == (0..<stored.count + 1).map { number in
+                    edgeSources.filter { source in numberOf(source) <= number }.count
+                }
+                && checker.graph.targets == edgeTargets.map { state in numberOf(state) }
+                && edgeSources.count == edgeTargets.count
+    }
 
     /// Once the Checker answers, an empty start and an ordinary verdict are mutually exclusive.
     @Invariant var noInitialStatesRight: Bool {
