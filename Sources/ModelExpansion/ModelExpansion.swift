@@ -77,10 +77,7 @@ extension ModelExpansion {
             let names = declaration.memberBlock.members.compactMap(Gate.StoredProperty.init).compactMap { field -> String? in
                 // A role initialized in the body takes its checked argument at the
                 // written assignment, rather than installing a stored default.
-                let owned = field.isMember && field.variable.attributes.contains {
-                    $0.as(AttributeSyntax.self).map(SourceDeclarationTypes.attributeName) == "Owned"
-                }
-                guard field.binding.initializer != nil || owned else { return nil }
+                guard field.binding.initializer != nil || field.isMember else { return nil }
                 let storage = field.binding.initializer == nil ? "" : field.backingName
                 return String(reflecting: field.name) + ": " + String(reflecting: storage)
             }
@@ -730,38 +727,6 @@ extension ModelExpansion {
             }
             if executable, let system, !system.holdsOnlyOwned, !system.holdsOnlyLinked {
                 extensions.append(try ExtensionDeclSyntax("extension \(type): SwiftTLA._HeldFields {}"))
-            }
-            // Bind the entire saved state together, without constructing temporary children.
-            if let system {
-                func name(_ identifier: String) -> String { "`" + identifier + "`" }
-                let configuration = system.configuration.isEmpty
-                    ? "_swiftTLASystemLoading _: Swift.Void"
-                    : "_swiftTLASystemLoading _swiftTLAConfiguration: Configuration"
-                let parameters = [configuration]
-                    + (system.own == nil ? [] : ["_state _swiftTLAState: State"])
-                    + system.members.enumerated().map { index, member in
-                        let wrapper = member.isCopies ? "LinkedCopies" : "LinkedDoor"
-                        let owned = member.isCopies ? "[MemberID<\(member.typeName)>: \(member.typeName)]" : member.typeName
-                        let stored = member.isLinked ? "SwiftTLA.\(wrapper)<\(member.typeName)>" : owned
-                        return "\(member.handle) _swiftTLAMember\(index): \(stored)"
-                    }
-                let state = system.own.map { Gate.NativeStorage($0.view, checked: $0.storage) }
-                let assignments = (state.map { storage in
-                    storage.state.map { "self.\(name(storage.storedName($0))) = _swiftTLAState.\(name($0))" }
-                } ?? [])
-                    + system.configuration.map { "self.\(name($0.name)) = _swiftTLAConfiguration.\(name($0.name))" }
-                    // A member's property stores the member in `_name`, which an initializer in an extension sets.
-                    + system.members.enumerated().map { "self.\(name("_" + $1.handle)) = _swiftTLAMember\($0)" }
-                extensions.append(try loadingExtension(of: type, members: [
-                    "fileprivate init(\(parameters.joined(separator: ", "))) {\n\(assignments.joined(separator: "\n"))\n}"
-                ]))
-            }
-            if let system, !system.holdsOnlyOwned, let own = system.own {
-                // The own machine loads its state and settings for its turns and its input domains. The members it
-                // does not hold keep stand-ins until the system loads the whole model.
-                let storage = Gate.NativeStorage(own.view, checked: own.storage)
-                let loading = loadingInitializer(storage, members: system.members)
-                extensions.append(try loadingExtension(of: type, members: [loading]))
             }
             return extensions
         }

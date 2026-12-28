@@ -136,18 +136,9 @@ struct LinkedStorageExpansionTests {
 
 /// Generated members that Swift must accept for the kinds of member a model with settings holds.
 extension LinkedStorageExpansionTests {
-    private func loader(_ label: String, in source: String) throws -> InitializerDeclSyntax {
-        let owner = try #require(Parser.parse(source: source).statements.first?.item.as(StructDeclSyntax.self))
-        let extensions = try MacroExpansionHost.ModelMacro.expansion(
-            of: AttributeSyntax("@TLAModel"), attachedTo: owner, providingExtensionsOf: TypeSyntax("Owner"),
-            conformingTo: ["SystemMemberModel"], in: BasicMacroExpansionContext())
-        let loaders = extensions.flatMap(\.memberBlock.members).compactMap { $0.decl.as(InitializerDeclSyntax.self) }
-        return try #require(loaders.first { $0.signature.parameterClause.parameters.first?.firstName.text == label })
-    }
-
-    @Test("Loading a configured process installs the saved roles built in its initializer")
-    func processLoadsSuppliedMembers() throws {
-        let loader = try loader("_swiftTLASystemLoading", in: """
+    @Test("A configured process receives its real roles at their authored assignments")
+    func processStartsWithSuppliedMembers() throws {
+        let owner = try expand("""
             @TLAModel
             struct Owner {
                 let limit: Int
@@ -166,15 +157,21 @@ extension LinkedStorageExpansionTests {
                 }
             }
             """)
-        let body = try #require(loader.body).statements.map(\.trimmedDescription)
-        #expect(body.contains("self.`limit` = _swiftTLAConfiguration.`limit`"))
-        #expect(body.contains("self.`_button` = _swiftTLAMember0"))
-        #expect(body.contains("self.`_journal` = _swiftTLAMember1"))
+        let roots = try #require(owner.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }
+            .first { $0.name.text == "_networkRoots" })
+        let body = try #require(roots.body).trimmedDescription
+        #expect(body.contains("_button: try _parts.model(0, as: Button.Machine.self)"))
+        #expect(body.contains("_journal: try _parts.model(1, as: Journal.Machine.self)"))
+        #expect(body.contains("try _parts._configuration(as: Configuration.self)"))
+        for role in ["button", "journal"] {
+            let start = try field("_swiftTLAStart_" + role, in: owner.memberBlock)
+            #expect(getter(start)?.trimmedDescription.hasSuffix("?._" + role) == true)
+        }
     }
 
-    @Test("A configured model's loader takes a dictionary for its owned copies")
-    func configuredLoaderTakesOwnedCopies() throws {
-        let loader = try loader("_swiftTLASystemLoading", in: """
+    @Test("A configured holder receives its owned copies by identity")
+    func configuredStartTakesOwnedCopies() throws {
+        let owner = try expand("""
             @TLAModel
             struct Owner {
                 let limit: Int
@@ -190,8 +187,13 @@ extension LinkedStorageExpansionTests {
                 }
             }
             """)
-        let parameter = try #require(loader.signature.parameterClause.parameters.first { $0.firstName.text == "lamps" })
-        #expect(parameter.type.trimmedDescription.filter { !$0.isWhitespace } == "[MemberID<Lamp>:Lamp]")
+        let roles = try #require(owner.memberBlock.members.compactMap { $0.decl.as(StructDeclSyntax.self) }
+            .first { $0.name.text == "_SwiftTLAInitialMembers" })
+        let lamps = try field("_lamps", in: roles.memberBlock)
+        #expect(lamps.typeAnnotation?.type.trimmedDescription.filter { !$0.isWhitespace } == "[MemberID<Lamp>:Lamp]")
+        let roots = try #require(owner.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }
+            .first { $0.name.text == "_networkRoots" })
+        #expect(roots.trimmedDescription.contains("_lamps: try _parts.copies(0, as: Lamp.Machine.self)"))
     }
 
     /// Swift requires a switch over the own machine's actions to cover its process turns too.

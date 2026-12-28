@@ -35,7 +35,6 @@ package enum WiredSystemSyntax {
             /// the app makes.
             package var isCopies = false
             package var requiresLink = false
-            package var initializedInInit = false
             package var bindings: [Binding] = []
         }
 
@@ -680,7 +679,7 @@ package enum WiredSystemSyntax {
         }
         return .init(handle: name, typeName: typeName, site: Syntax(variable), configuration: configuration,
             isLinked: role.isLinked, capacity: role.capacity,
-            initializedInInit: built != nil, bindings: links)
+            bindings: links)
     }
 
     /// A stored dictionary of copies of one model: `@Owned private(set) var devices: [MemberID<Device>: Device] = [:]`.

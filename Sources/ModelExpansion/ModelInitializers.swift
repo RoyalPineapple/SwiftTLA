@@ -5,13 +5,6 @@ import SwiftTLACompilerSupport
 import enum SwiftTLAGateCore.Gate
 
 extension ModelExpansion {
-    static func memberDefaults(_ members: [WiredSystemSyntax.System.Member]) -> [String] {
-        members.compactMap { member in
-            guard member.site.as(VariableDeclSyntax.self)?.bindings.first?.initializer != nil else { return nil }
-            return "self._\(member.handle) = Self._swiftTLAStart_\(member.handle)"
-        }
-    }
-
     /// A refinement builds a value of another model in the module, with each setting and state property
     /// in declaration order. Use Swift's memberwise initializer whenever it is available to the caller.
     static func modelInitializers(
@@ -193,25 +186,12 @@ private struct InitializerField {
 extension ModelExpansion {
     /// Load a snapshot without running the authored initializer or choosing a new start.
     /// The extension preserves Swift's memberwise initializer on the original struct.
-    static func loadingInitializer(_ storage: Gate.NativeStorage, members: [WiredSystemSyntax.System.Member] = []) -> String {
+    static func loadingInitializer(_ storage: Gate.NativeStorage) -> String {
         var parameters = ["_swiftTLALoading _swiftTLAState: State"]
         var assignments = storage.state.map { "self.`\(storage.storedName($0))` = _swiftTLAState.`\($0)`" }
         if !storage.settings.isEmpty {
             parameters.append("configuration _swiftTLAConfiguration: Configuration")
             assignments += storage.settings.map { "self.`\($0)` = _swiftTLAConfiguration.`\($0)`" }
-        }
-        // The own machine holds no member. The system replaces each one from its snapshot when it loads the whole
-        // model. Until then a member that the authored init builds is a stand-in: a linked member gets an empty door,
-        // and an owned member is built with the same arguments as in the authored init.
-        assignments += memberDefaults(members)
-        for member in members where member.initializedInInit {
-            if member.isLinked {
-                assignments.append("self.`_\(member.handle)` = .init(_requiring: \(String(reflecting: member.handle)))")
-                continue
-            }
-            let arguments = (member.configuration ?? []).map { $0.swift(reading: "_swiftTLAConfiguration") }
-                + member.bindings.map { "\($0.label): \\Self.$\($0.target)" }
-            assignments.append("self.`_\(member.handle)` = \(member.typeName)(\(arguments.joined(separator: ", ")))")
         }
         for position in storage.positions {
             let loaded = "_swiftTLALoaded" + position.label.prefix(1).uppercased() + position.label.dropFirst()

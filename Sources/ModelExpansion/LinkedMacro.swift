@@ -74,32 +74,32 @@ extension LinkedExpansion {
 extension ModelExpansion {
     static func linkedStorage(_ system: WiredSystemSyntax.System) -> [DeclSyntax] {
         var defaults: [DeclSyntax] = []
-        if system.holdsOnlyOwned {
-            let fields = system.members.map { member in
-                let type = member.isCopies ? "[MemberID<\(member.typeName)>: \(member.typeName)]" : member.typeName
-                return "let _\(member.handle): \(type)"
-            }
-            defaults.append("private struct _SwiftTLAInitialMembers: Swift.Sendable { \(raw: fields.joined(separator: "\n")) }")
+        let fields = system.members.map { member in
+            let type = member.isCopies ? "[MemberID<\(member.typeName)>: \(member.typeName)]" : member.typeName
+            return "let _\(member.handle): \(type)"
         }
+        defaults.append("private struct _SwiftTLAInitialMembers: Swift.Sendable { \(raw: fields.joined(separator: "\n")) }")
         for member in system.members {
             let expression = member.site.as(VariableDeclSyntax.self)?.bindings.first?.initializer?.value
             let name = member.handle
             let type = member.typeName
-            if member.isLinked {
-                guard let expression else { continue }
-                let wrapper = member.isCopies ? "LinkedCopies" : "LinkedDoor"
-                let stored = "SwiftTLA.\(wrapper)<\(type)>"
-                defaults.append("private static var _swiftTLAStart_\(raw: name): \(raw: stored) { .init(\(expression), role: \(literal: name)) }")
-                continue
-            }
-            let stored = member.isCopies ? "[MemberID<\(type)>: \(type)]" : type
-            let selected = system.holdsOnlyOwned
-                ? "SwiftTLA._initialOwnedMembers(for: Self.self, as: _SwiftTLAInitialMembers.self)?._\(name)" : "nil"
+            // The chosen value is the actual member. Use the same typed door
+            // and declaration role for checked and ordinary construction.
+            let value = member.isCopies ? "[MemberID<\(type)>: \(type)]" : type
+            let selected = "SwiftTLA._initialOwnedMembers(for: Self.self, as: _SwiftTLAInitialMembers.self)?._\(name)"
             if let expression {
-                let read = system.holdsOnlyOwned ? "\(selected) ?? " : ""
-                defaults.append("private static var _swiftTLAStart_\(raw: name): \(raw: stored) { \(raw: read)\(expression) }")
+                let storage: String, build: String
+                if member.isLinked {
+                    let wrapper = member.isCopies ? "LinkedCopies" : "LinkedDoor"
+                    storage = "SwiftTLA.\(wrapper)<\(type)>"
+                    build = ".init(\(selected) ?? \(expression), role: \(String(reflecting: name)))"
+                } else {
+                    storage = value
+                    build = "\(selected) ?? \(expression)"
+                }
+                defaults.append("private static var _swiftTLAStart_\(raw: name): \(raw: storage) { \(raw: build) }")
             } else {
-                defaults.append("private static var _swiftTLAStart_\(raw: name): \(raw: stored)? { \(raw: selected) }")
+                defaults.append("private static var _swiftTLAStart_\(raw: name): \(raw: value)? { \(raw: selected) }")
             }
         }
         return defaults + (system.members + system.requirements).compactMap { member in

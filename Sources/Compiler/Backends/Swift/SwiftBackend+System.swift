@@ -170,15 +170,66 @@ extension SwiftBackend {
             """
     }
 
+    private static func networkStart(_ system: WiredSystemSyntax.System) -> String {
+        let receives = system.own?.checked.processes.first?.plan?.turns.contains { $0.call != nil } == true
+        let delivery = receives ? """
+            public static func _receive(_ response: SwiftTLA.TransitionEffectObservation,
+                address: SwiftTLA.LinkedReturnAddress, on _model: inout Model) throws {
+                try Model._heldReceiving(response, address: address, on: &_model)
+            }
+            """ : ""
+        return """
+            public static func _networkRoots(_ _parts: SwiftTLA.SystemModels) throws -> [Model] {
+                try Model._networkRoots(_parts)
+            }
+            \(delivery)
+            """
+    }
+
     /// One offer per role, in declaration order. The initializer receives the
     /// chosen child values instead of constructing defaults and replacing them.
     static func initialValuesSource(
         _ system: WiredSystemSyntax.System, ownerStart: (String) throws -> String? = { _ in nil }
     ) throws -> String {
-        guard system.holdsOnlyOwned else {
-            return "public static var _hasLinkedMembers: \(nativeBoolType) { true }"
-        }
         let configuration = system.configuration.isEmpty ? "SwiftTLA.EmptyModelConfiguration" : "Configuration"
+        // A linked product has already selected the real child occurrences.
+        // Consume them at the same authored initialization sites as owned choices.
+        let reads = system.members.enumerated().map { index, member in
+            let read = member.isCopies ? "copies" : "model"
+            return "_\(member.handle): try _parts.\(read)(\(index), as: \(member.typeName).Machine.self)"
+        }
+        let settings = system.configuration.isEmpty ? ".init()" : "try _parts._configuration(as: Configuration.self)"
+        let selected = "guard let _members = try _select(_choices) else { continue }"
+        let start: String
+        if let initial = try ownerStart(selected) {
+            start = initial
+        } else {
+            let inputs = system.configuration.map { "\($0.name): _configuration.`\($0.name)`" }.joined(separator: ", ")
+            start = """
+            \(selected)
+            result.append(SwiftTLA._withInitialBindings([], members: _members) { Self(\(inputs)) })
+            """
+        }
+        let construction = """
+            fileprivate static func _networkRoots(_ _parts: SwiftTLA.SystemModels) throws -> [Self] {
+                let _members = _SwiftTLAInitialMembers(\(reads.joined(separator: ", ")))
+                return try _holderStarts(configuration: \(settings)) { _ in _members }
+            }
+
+            private static func _holderStarts(configuration _configuration: \(configuration),
+                selecting _select: (SwiftTLA._InitialChoices) throws -> _SwiftTLAInitialMembers?) throws -> [Self] {
+                var result: [Self] = []
+                let _choices = SwiftTLA._InitialChoices(checking: true)
+                repeat {
+                    _choices.begin()
+                    \(start)
+                } while _choices.advance()
+                return result
+            }
+            """
+        guard system.holdsOnlyOwned else {
+            return "public static var _hasLinkedMembers: \(nativeBoolType) { true }\n" + construction
+        }
         var domains: [String] = []
         var selections: [String] = []
         var argumentsForRoles: [String] = []
@@ -201,24 +252,15 @@ extension SwiftBackend {
                     return _values
                 }
                 """)
-            selections.append("guard let _chosen\(index) = try _choices.next(_offers\(index)) else { continue }")
+            selections.append("guard let _chosen\(index) = try _choices.next(_offers\(index)) else { return nil }")
             remaining.append("if _part\(index) == nil { _ = try _offers\(index)() }")
             argumentsForRoles.append("_\(member.handle): _chosen\(index)")
         }
-        let selected = selections.joined(separator: "\n") + "\nlet _members = _SwiftTLAInitialMembers("
+        let selection = selections.joined(separator: "\n") + "\nreturn _SwiftTLAInitialMembers("
             + argumentsForRoles.joined(separator: ", ") + ")\n"
-        let start: String
-        if let initial = try ownerStart(selected) {
-            start = initial
-        } else {
-            let inputs = system.configuration.map { "\($0.name): _configuration.`\($0.name)`" }.joined(separator: ", ")
-            start = """
-            \(selected)
-            result.append(SwiftTLA._withInitialBindings([], members: _members) { Self(\(inputs)) })
-            """
-        }
         let links = system.members.map { "\($0.typeName)._hasLinkedMembers" }.joined(separator: " || ")
         return """
+            \(construction)
             @_documentation(visibility: internal)
             public static var _hasLinkedMembers: \(nativeBoolType) { \(links) }
             @_documentation(visibility: internal)
@@ -230,12 +272,9 @@ extension SwiftBackend {
             public static func _initialValues(configuration _configuration: \(configuration),
                                               checking _checking: inout SwiftTLA._FixedConfiguration?) throws -> [Self] {
                 \(domains.joined(separator: "\n"))
-                var result: [Self] = []
-                let _choices = SwiftTLA._InitialChoices(checking: true)
-                repeat {
-                    _choices.begin()
-                    \(start)
-                } while _choices.advance()
+                let result = try _holderStarts(configuration: _configuration) { _choices in
+                    \(selection)
+                }
                 // An empty domain must not hide a disjoint fixed assumption.
                 \(remaining.joined(separator: "\n"))
                 try _checking?.checkHolder(_SwiftTLASystem.self, starts: result) { $0 }
@@ -946,7 +985,7 @@ extension SwiftBackend {
         public typealias Machine = \(checked)
 
         \(queries.owner)
-        \(system.holdsOnlyOwned && system.own != nil ? "" : try initialValuesSource(system))
+        \(system.own != nil ? "" : try initialValuesSource(system))
 
         public enum \(specification): SwiftTLA.SystemSpecification, \(queries.conformances) {
             \(queries.specification)
@@ -957,6 +996,7 @@ extension SwiftBackend {
             \(configured ? "public typealias Configuration = \(typeName).Configuration" : "")
             \(refinementConfiguration)
             \(ownedStarts)
+            \(networkStart(system))
             \(ownTypes)
             \(owner)
 
