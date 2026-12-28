@@ -80,7 +80,7 @@ extension ModelExpansion {
         }
         defaults.append("private struct _SwiftTLAInitialMembers: Swift.Sendable { \(raw: fields.joined(separator: "\n")) }")
         for member in system.members {
-            let expression = member.site.as(VariableDeclSyntax.self)?.bindings.first?.initializer?.value
+            let expression = member.site.as(VariableDeclSyntax.self)?.bindings.first?.initializer?.value.trimmed
             let name = member.handle
             let type = member.typeName
             // The chosen value is the actual member. Use the same typed door

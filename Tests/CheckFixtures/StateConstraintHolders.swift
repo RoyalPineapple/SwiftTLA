@@ -28,8 +28,8 @@ struct GuardedPanel {
         @Action mutating func toggle() { on = !on }
     }
 
-    @Owned private(set) var lamp = Lamp()
-    private(set) var locked = false
+    @Owned private(set) var lamp = Lamp()  // Supplied by the owner at startup.
+    private(set) var locked = false  // The press query must see this original value.
 
     @Action mutating func lock() throws {
         try #when(!locked)
