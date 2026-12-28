@@ -2,7 +2,6 @@ import PortRegistry
 import PortTestScope
 @testable import UpstreamParity
 import SwiftTLA
-import ModelRunSupport
 import Testing
 import UpstreamPorts
 
@@ -11,7 +10,7 @@ struct SpanningTreeCorpusConfigurationTests {
     @Test func graphInputsObeyThePublishedAssumptions() throws {
         func accepts(root: APSpanTreeModel.Node = .west, bound: Int = 2,
                      edges: Set<Set<APSpanTreeModel.Node>> = [[.east, .west]]) throws -> Bool {
-            let machine = ModelRun(APSpanTreeModel(
+            let machine = try APSpanTreeModel.Machine.makeMachine(configuration: .init(
                 nodes: [.east, .west], root: root, maxCardinality: bound, edges: edges))
             return try machine.assumptionsHold()
         }
