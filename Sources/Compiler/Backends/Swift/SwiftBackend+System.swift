@@ -597,7 +597,7 @@ extension SwiftBackend {
             public static func _ownAction(_ action: Action) -> OwnAction? {
                 switch action {
                 \(cases.joined(separator: "\n"))
-                default: return nil
+                \(cases.count < actionCount ? "default: return nil" : "")
                 }
             }
             public static func _ownerCall(_ action: OwnAction) throws -> SwiftTLA.FormalActionCall {
