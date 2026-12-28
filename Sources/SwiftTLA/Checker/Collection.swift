@@ -207,7 +207,7 @@ extension CheckerRun {
         }
         let graph = try topology.finish(count: columns.states.count, complete: true)
         try columns.verify(graph)
-        return SettlingGraph(graph: graph, columns: columns, discovery: discovery.finish(),
+        return SettlingGraph(graph: graph, columns: columns, discovery: try discovery.finish(),
                                  counts: turns.turnCounts, turnCount: turns.turns.count, leavesScope: turns.leavesScope)
     }
 }
