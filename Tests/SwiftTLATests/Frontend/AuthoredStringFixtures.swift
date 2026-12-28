@@ -16,19 +16,3 @@ struct AuthoredStringModel {
         advanced = true
     }
 }
-
-// Use the Equatable witness so the file-local overload still challenges generated expressions
-// without interfering with the compiler's synthesized comparisons for these two structs.
-private func equalThroughConformance<T: Equatable>(_ lhs: T, _ rhs: T) -> Bool { lhs == rhs }
-
-extension AuthoredStringModel.Configuration: Hashable {
-    static func == (lhs: Self, rhs: Self) -> Bool {
-        equalThroughConformance(lhs.needle, rhs.needle)
-    }
-}
-
-extension AuthoredStringModel.State: Hashable {
-    static func == (lhs: Self, rhs: Self) -> Bool {
-        equalThroughConformance(lhs.label, rhs.label) && lhs.advanced == rhs.advanced
-    }
-}

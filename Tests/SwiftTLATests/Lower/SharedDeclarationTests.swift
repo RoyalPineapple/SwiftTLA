@@ -130,18 +130,18 @@ struct SharedDeclarationTests {
         #expect(try Self.export(queue) == Self.export("import SharedTypeFixtures\n" + queue))
     }
 
-    @Test("two models in different modules name one shared type")
-    func twoModelsShareOneType() throws {
-        let first = try CompiledModel(fixtureSource: Self.queue(named: "FirstQueue"), declarationNamed: "FirstQueue",
-            linked: Self.linked)
-        let second = try CompiledModel(fixtureSource: Self.queue(named: "SecondQueue"), declarationNamed: "SecondQueue",
-            linked: Self.linked)
-        for model in [first, second] {
-            let swift = try model.nativeMembers().map(\.description).joined(separator: "\n")
-            #expect(swift.contains("SharedPhase"))
-            #expect(!swift.contains("enum SharedPhase"))
-            #expect(!swift.contains("struct SharedTicket"))
+    @Test("Both models use the shared enum and record at top level without redeclaring them",
+          arguments: ["FirstQueue", "SecondQueue"])
+    func twoModelsShareOneType(name: String) throws {
+        let model = try CompiledModel(fixtureSource: Self.queue(named: name), declarationNamed: name, linked: Self.linked)
+        let swift = try model.nativeMembers().map(\.description).joined(separator: "\n")
+        for shared in ["SharedPhase", "SharedTicket"] {
+            try #require(swift.contains(shared))
+            #expect(!swift.contains("\(name).\(shared)"))
+            #expect(!swift.contains("\(name).`\(shared)`"))
         }
+        #expect(!swift.contains("enum SharedPhase"))
+        #expect(!swift.contains("struct SharedTicket"))
     }
 
     @Test("two models build and switch over one shared enum with payloads by its declared cases", arguments: ["FirstGauge", "SecondGauge"])
@@ -170,16 +170,6 @@ struct SharedDeclarationTests {
         #expect(tla.contains(#"[tag |-> "level", amount |-> 1, limit |-> 3]"#), "\(tla)")
         let (limit, value) = try RecursiveDataContractTests.definition(of: "limit", in: tla)
         #expect(limit.contains("IF \(value).tag = \"none\" THEN 0 ELSE LET bound == \(value).limit IN bound"), "\(tla)")
-    }
-
-    @Test("generated Swift names a shared type at top level, not as a member of the model")
-    func namesSharedTypeAtTopLevel() throws {
-        let swift = try CompiledModel(fixtureSource: Self.queue(named: "TopLevelQueue"), declarationNamed: "TopLevelQueue",
-            linked: Self.linked).nativeMembers().map(\.description).joined(separator: "\n")
-        #expect(!swift.contains("TopLevelQueue.`SharedPhase`"))
-        #expect(!swift.contains("TopLevelQueue.SharedPhase"))
-        #expect(!swift.contains("TopLevelQueue.`SharedTicket`"))
-        #expect(!swift.contains("TopLevelQueue.SharedTicket"))
     }
 
     @Test("a model that does not name a linked type compiles as if it were not linked")

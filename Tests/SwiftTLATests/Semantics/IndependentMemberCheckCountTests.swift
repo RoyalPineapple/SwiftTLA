@@ -17,7 +17,9 @@ struct IndependentMemberCheckCountTests {
         var machine = try LampAndCounter.Machine.makeMachine()
         _ = try machine.send(.press)
         _ = try machine.send(.press)
-        #expect(throws: (any Error).self) { _ = try machine.send(.press) }
+        let before = machine.snapshot
+        #expect { try machine.send(.press) } throws: { isRefusal($0) }
+        #expect(machine.snapshot == before)
         #expect(try machine._liveState.lamp.flips == 2)
         #expect(try machine._liveState.counter.count == 2)
     }
@@ -31,7 +33,9 @@ struct IndependentMemberCheckCountTests {
         var machine = try CountedPress.Machine.makeMachine()
         _ = try machine.send(.press)
         _ = try machine.send(.press)
-        #expect(throws: (any Error).self) { _ = try machine.send(.press) }
+        let before = machine.snapshot
+        #expect { try machine.send(.press) } throws: { isRefusal($0) }
+        #expect(machine.snapshot == before)
         #expect(try machine._liveState.presses == 2)
         #expect(try machine._liveState.counter.count == 2)
     }

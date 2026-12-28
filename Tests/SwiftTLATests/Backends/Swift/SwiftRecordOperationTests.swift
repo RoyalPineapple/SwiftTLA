@@ -82,8 +82,9 @@ struct SwiftRecordOperationTests {
         #expect(field == 0 && operands[1].kind == .int(1))
         #expect(arguments[1].kind == .bool(true))
         var emitter = SwiftEmitter(model: model)
-        let swift = try emitter.machineMembers().map(\.description).joined(separator: "\n")
-        #expect(!swift.contains("struct NativeRecord"))
+        let members = try emitter.machineMembers()
+        #expect(!members.flatMap { recordShapes(in: $0) }.contains(["count", "ready"]))
+        let swift = members.map(\.description).joined(separator: "\n")
         #expect(!swift.contains(".compile("))
         let formal = try CheckedTurn(source: swiftRecordSource(), declaration: "RecordMachine").bundle.tla
         #expect(formal.contains("count |->"))

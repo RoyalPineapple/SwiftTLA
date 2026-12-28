@@ -32,9 +32,10 @@ struct GeneratedInitialStateNestingTests {
 
     @Test("Initial states of a sixteen-variable model come in candidate order")
     func initialStatesKeepCandidateOrder() throws {
-        let starts = try Model.Machine.initialMachines().map { [$0.state.c0, $0.state.c1, $0.state.c2] }
+        let machines = try Model.Machine.initialMachines()
+        let starts = machines.map { [$0.state.c0, $0.state.c1, $0.state.c2] }
         #expect(starts == [[0, 0, 0], [0, 0, 1], [0, 1, 0], [0, 1, 1], [1, 0, 1], [1, 1, 1]])
-        #expect(try Model.Machine.initialMachines().allSatisfy { $0.state.v12 == 0 && $0.state.v5 == 0 })
+        #expect(machines.allSatisfy { $0.state.v12 == 0 && $0.state.v5 == 0 })
     }
 
     @Test("A selected start of a sixteen-variable model is checked against every initializer")

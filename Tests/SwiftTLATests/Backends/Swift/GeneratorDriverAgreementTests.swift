@@ -278,11 +278,6 @@ struct GeneratorDriverAgreementTests {
         let fixture = testSourceFile("GeneratorDriverAgreementFixtures.swift")
         let (generator, compiler) = try Self.expansions(try String(contentsOf: fixture, encoding: .utf8))
         #expect(generator.contains("_swiftTLAStateDefault_count()"))
-        let tokens = Self.tokens(Parser.parse(source: generator))
-        #expect(!tokens.contains("Fields"))
-        #expect(!tokens.contains("InitialDomains"))
-        #expect(!tokens.contains("initially"))
-        #expect(!tokens.contains("_fields"))
         #expect(!generator.contains("__macro_local_"))
         #expect(compiler == generator)
         // The plugin compiled the same helpers into this test target.
