@@ -51,7 +51,7 @@ private struct ReplyProbe: ServiceMachine {
     func visitOutcomes(for selected: Action?, _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
         guard try visit(.attempt(.answer)) else { return }
         entries.withLock { $0 += 1 }
-        _ = try visit(.step(.init(action: .answer, successor: self, inside: 1, answered: true)))
+        _ = try visit(.step(.init(action: .answer, successor: self, inside: 1)))
     }
 
     func hasSameConfiguration(as other: Self) -> Bool { true }
