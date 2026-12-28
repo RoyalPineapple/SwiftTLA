@@ -179,7 +179,8 @@ struct OrderedValidationVisitorTests {
         var evidence = try #require(summary.runEvidence as? RunEvidence<OrderedChoiceProbe>)
         #expect(summary.completion == .exhausted && summary.edges == 1)
         #expect(!evidence.stutters && !evidence.incomplete)
-        #expect(try CheckerRun.service(from: [root], maximumStates: 1, evidence: &evidence) == false)
+        let negative = try CheckerRun.service(from: [root], maximumStates: 1, evidence: &evidence)
+        #expect(negative == false)
         #expect(root.expansions.withLock { $0 } == [0])
     }
 
@@ -271,7 +272,7 @@ struct OrderedValidationVisitorTests {
         var reached: [Int] = []
         let result = try CheckerRun.run(initialMachines: [root], maximumStates: 3, checking: checks,
                                         stopOnViolation: true) { event in
-            if case .state(_, let state, false, _, _) = event { reached.append(state) }
+            if case .invariantFailure(.allowed, let state, _, _) = event { reached.append(state) }
         }
         #expect(result.completion == .decisiveViolation)
         #expect(reached == [1])
@@ -288,7 +289,7 @@ struct OrderedValidationVisitorTests {
         #expect(root.expansions.withLock { $0 } == [0, 1])
     }
 
-    @Test("Repeated concrete requests share one ordered row per source")
+    @Test("Repeated service requests expand only the missing concrete source")
     func concreteRows() throws {
         var root = start()
         root.refuseReply = true
@@ -367,7 +368,10 @@ struct OrderedValidationVisitorTests {
         #expect(result.edges == 1)
         var evidence = try #require(result.runEvidence as? RunEvidence<OrderedChoiceProbe>)
         #expect(!evidence.incomplete)
-        #expect(try CheckerRun.service(from: [root], maximumStates: 2, evidence: &evidence) == false)
+        let negative = try CheckerRun.service(from: [root], maximumStates: 2, evidence: &evidence)
+        #expect(negative == false)
+        let first = try evidence.holds(root)
+        #expect(first)
         #expect(root.stateReads.withLock { $0 } == [0])
         #expect(root.decisions.withLock { $0 } == [false, true, false])
         #expect(root.expansions.withLock { $0 } == [0, 1])

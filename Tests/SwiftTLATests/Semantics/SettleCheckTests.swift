@@ -228,7 +228,8 @@ struct SettleCheckTests {
         let start = try Machine.makeMachine()
         var checking = ModelChecks<Machine.Property>(properties: [], checkDeadlock: false)
         checking.collectRuns = true
-        let result = try CheckerRun.validate(initialMachines: [start], maximumStates: 100, checking: checking.retainingGraph,
+        let result = try CheckerRun.validate(initialMachines: [start], maximumStates: 100,
+            checking: checking.retainingGraph,
             stopOnViolation: false, stopOnReachability: false, fairness: [], retaining: true) { _ in }
         let retained = try #require(result.graph)
         let graph = try retained.project(machine: start, starts: [start], checking: checking,
