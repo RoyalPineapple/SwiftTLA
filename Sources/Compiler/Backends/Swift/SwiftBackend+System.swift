@@ -172,7 +172,9 @@ extension SwiftBackend {
 
     /// One offer per role, in declaration order. The initializer receives the
     /// chosen child values instead of constructing defaults and replacing them.
-    static func initialValuesSource(_ system: WiredSystemSyntax.System, ownerStart: ((String) throws -> String)? = nil) throws -> String {
+    static func initialValuesSource(
+        _ system: WiredSystemSyntax.System, ownerStart: (String) throws -> String? = { _ in nil }
+    ) throws -> String {
         guard system.holdsOnlyOwned else {
             return "public static var _hasLinkedMembers: \(nativeBoolType) { true }"
         }
@@ -206,8 +208,8 @@ extension SwiftBackend {
         let selected = selections.joined(separator: "\n") + "\nlet _members = _SwiftTLAInitialMembers("
             + argumentsForRoles.joined(separator: ", ") + ")\n"
         let start: String
-        if let ownerStart {
-            start = try ownerStart(selected)
+        if let initial = try ownerStart(selected) {
+            start = initial
         } else {
             let inputs = system.configuration.map { "\($0.name): _configuration.`\($0.name)`" }.joined(separator: ", ")
             start = """
