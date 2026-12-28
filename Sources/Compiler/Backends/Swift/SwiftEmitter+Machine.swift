@@ -166,14 +166,7 @@ extension SwiftEmitter {
         let invariantQueries = queries.machine
         if !invariantQueries.isEmpty { declarations += try nativeDeclarations(invariantQueries) }
         declarations += actorMembers()
-        if !program.layout.controlLocations.isEmpty {
-            declarations += try nativeDeclarations("""
-            @_documentation(visibility: internal)
-            public enum _ControlLocation: \(nativeIntType), Hashable, Sendable {
-                \(program.layout.controlLocations.map { "case location\($0.id.ordinal) = \($0.id.ordinal)" }.joined(separator: "\n"))
-            }
-            """)
-        }
+        declarations += try controlDeclarations()
         declarations += try valueTypeDeclarations()
         if model.isSystemMember {
             declarations += try systemMemberDeclarations()
@@ -183,6 +176,53 @@ extension SwiftEmitter {
         declarations += try sharedHelperDeclarations()
         domains += try ownerWriterDeclarations()
         return declarations
+    }
+
+    private func controlDeclarations() throws -> [DeclSyntax] {
+        var declarations: [DeclSyntax] = []
+        if !program.layout.controlLocations.isEmpty {
+            declarations += try nativeDeclarations("""
+            @_documentation(visibility: internal)
+            public enum _ControlLocation: \(nativeIntType), Hashable, Sendable {
+                \(program.layout.controlLocations.map { "case location\($0.id.ordinal) = \($0.id.ordinal)" }.joined(separator: "\n"))
+            }
+            """)
+        }
+        return declarations
+    }
+
+    /// The holder owns its process positions and saved locals. Dispatch a bound
+    /// turn against that same value, including any calls through member accessors.
+    func ownerTurnDeclarations() throws -> [DeclSyntax] {
+        try verifyAuthoredRecordFields()
+        var declarations = try controlDeclarations()
+        declarations += try valueTypeDeclarations()
+        if let positions = try authoredProcessDeclarations() {
+            declarations += try nativeDeclarations(positions)
+        }
+        let fields = keptDeclarations()
+        if !fields.isEmpty { declarations += try nativeDeclarations(fields) }
+        let turns = try checkedMemberTurns()
+        if !turns.isEmpty {
+            let turn = try authoredTurnSource()
+            guard turn.complete else { throw unsupported("a process turn without a held call") }
+            declarations += try nativeDeclarations(turn.source)
+            let family = try familyTurnSource()
+            if !family.isEmpty { declarations += try nativeDeclarations(family) }
+            declarations += try nativeDeclarations(heldTurnSource(turns: turns.count))
+        }
+        declarations += try finiteDomainDeclarations()
+        declarations += try sharedHelperDeclarations()
+        declarations += try ownerWriterDeclarations()
+        return declarations
+    }
+
+    private func checkedMemberTurns() throws -> [GeneratedMachineAPI.Action] {
+        let turns = model.insideTurnActions
+        guard turns.count == authoredProcesses.reduce(0, { $0 + $1.turns.count }) else {
+            throw unsupported("a process turn of a system member without its action")
+        }
+        return turns
     }
 
     /// The parent projects the very same fields that storing a member writes.
@@ -237,10 +277,7 @@ extension SwiftEmitter {
         }.joined()
         let fields = model.api.variables.map { "\($0.argumentLabel): _model.\($0.swiftIdentifier)" }.joined(separator: ", ")
         // One inside step for each turn of the process, in the order of its turns: each candidate of the turn's action.
-        let turns = model.insideTurnActions
-        if turns.count != authoredProcesses.reduce(0, { $0 + $1.turns.count }) {
-            throw unsupported("a process turn of a system member without its action")
-        }
+        let turns = try checkedMemberTurns()
         // A turn without parameters is its own one candidate: listing every candidate would enumerate the domains of
         // the model's inputs, which can be every subset of a set, to find it.
         let insideCases = turns.enumerated().map { index, action in

@@ -124,7 +124,7 @@ struct SwiftEmitter {
     /// that are still declared with the snapshot.
     func writerType(_ type: CompiledValueType) throws -> String {
         var emitter = self
-        if model.surface.isOwnPart { emitter.storageScope = model.machineName + "." }
+        if model.surface.isOwnPart && !model.surface.emitsValueStep { emitter.storageScope = model.machineName + "." }
         return try emitter.swiftType(type)
     }
 

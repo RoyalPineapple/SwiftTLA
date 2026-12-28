@@ -78,7 +78,9 @@ extension SwiftBackend {
                 + "an earlier turn kept or that follows a branch on a step's answer. Such a model cannot be built yet.",
                 source: host.name)
         }
-        return try members(for: part) + nativeDeclarations(source)
+        guard system.holdsOnlyOwned else { return try members(for: part) + nativeDeclarations(source) }
+        let emitter = SwiftEmitter(model: part)
+        return try emitter.ownerTurnDeclarations() + nativeDeclarations(source)
     }
 
     /// Reuse the same action lift as the scheduler. A process case never enters
@@ -897,7 +899,7 @@ extension SwiftBackend {
 
             \(returnSites.joined(separator: "\n"))
             public static var _requirements: [String] { [\(list(requirements))] }
-            \(whole ? wholeTurns(turns: turns, hasTurnBindings: hasTurnBindings) : "")
+            \(whole ? wholeTurns(on: system.holdsOnlyOwned ? "Model" : ownMachineName, turns: turns, hasTurnBindings: hasTurnBindings) : "")
             public static var _bindings: [SwiftTLA.SystemLinkReference] { [\(list(bindings))] }
             public static var _links: [SwiftTLA.SystemLink] {
                 [\(list(linkedDeclarations(system, wires: wires, layout: layout)))]
@@ -1106,10 +1108,10 @@ extension SwiftBackend {
         }
         if system.own?.hasProcess == true {
             if hasTurnBindings {
-                take.insert("case 0: return try OwnMachine._heldTake(.init(site: _turn.turn, action: "
-                    + "SwiftTLA._boundAction(_turn, as: OwnMachine.Action.self)), on: &self, includeStutters: _includeStutters)", at: 0)
+                take.insert("case 0: return try Self._heldTake(.init(site: _turn.turn, action: "
+                    + "SwiftTLA._boundAction(_turn, as: Self.Action.self)), on: &self, includeStutters: _includeStutters)", at: 0)
             } else {
-                take.insert("case 0: return try OwnMachine._heldTake(_turn.turn, on: &self, includeStutters: _includeStutters)", at: 0)
+                take.insert("case 0: return try Self._heldTake(_turn.turn, on: &self, includeStutters: _includeStutters)", at: 0)
             }
         }
 
@@ -1135,16 +1137,16 @@ extension SwiftBackend {
 
     /// One scheduling site can have several bindings. Keep the concrete action
     /// that selected the process instance with its in-place call for replay.
-    private static func wholeTurns(turns: [GeneratedMachineAPI.Action],
+    private static func wholeTurns(on owner: String, turns: [GeneratedMachineAPI.Action],
                                    hasTurnBindings: Bool) -> String {
         let inside = WiredSystemSyntax.insideCaseName(WiredSystemSyntax.ownRole)
         let type = "(@Sendable (Model) -> [SwiftTLA.SystemWholeTurn<\(systemSpecificationName)>])?"
         if hasTurnBindings {
             return """
                 public static let _wholeTurns: \(type) = { _model in
-                    OwnMachine._boundTurns(on: _model).map { _turn in
+                    \(owner)._boundTurns(on: _model).map { _turn in
                         (.init(site: _turn.site, action: .\(inside)(_turn.action)),
-                         { @Sendable _value in try OwnMachine._authoredTurn(_turn.action, on: &_value, includeStutters: false) })
+                         { @Sendable _value in try \(owner)._authoredTurn(_turn.action, on: &_value, includeStutters: false) })
                     }
                 }
                 """
@@ -1152,7 +1154,7 @@ extension SwiftBackend {
         let entries = turns.enumerated().map { index, turn in
             let site = index + 1
             return "(.init(site: \(site), action: .\(inside)(.\(turn.swiftIdentifier))), "
-                + "{ try OwnMachine._authoredTurn(\(site), on: &$0, includeStutters: false) })"
+                + "{ try \(owner)._authoredTurn(\(site), on: &$0, includeStutters: false) })"
         }
         return """
             public static let _wholeTurns: \(type) = { _ in
@@ -1216,7 +1218,7 @@ extension SwiftBackend {
         if !own.isEmpty {
             let name = WiredSystemSyntax.insideCaseName(WiredSystemSyntax.ownRole)
             if hasTurnBindings {
-                cases.append("case 0: return .`\(name)`(SwiftTLA._boundAction(_turn, as: OwnMachine.Action.self))")
+                cases.append("case 0: return .`\(name)`(SwiftTLA._boundAction(_turn, as: Self.Action.self))")
             } else {
                 let steps = own.enumerated().map { site, action in
                     "case \(site + 1): return .`\(name)`(.\(action.swiftIdentifier))"
@@ -1246,19 +1248,19 @@ extension SwiftBackend {
         let first = system.own == nil ? 0 : 1
         let hasCopies = system.members.contains(where: \.isCopies)
         let own = system.own?.hasProcess == true
-        var fixed = own ? ["for _turn in OwnMachine._heldTurns { _list.append(_Turn(number: _turn, box: 0, turn: _turn)) }"] : []
+        var fixed = own ? ["for _turn in Self._heldTurns { _list.append(_Turn(number: _turn, box: 0, turn: _turn)) }"] : []
         var visits = own ? ["""
-            for _turn in OwnMachine._heldTurns {
+            for _turn in Self._heldTurns {
                 try _visit(_Turn(number: _number, box: 0, turn: _turn))
                 _number += 1
             }
             """] : []
         if hasTurnBindings {
             visits = ["""
-                for _turn in OwnMachine._boundTurns(on: self) {
+                for _turn in Self._boundTurns(on: self) {
                     try _visit(_turn.owned(number: _number, box: 0))
                 }
-                _number += OwnMachine._heldTurns.count
+                _number += Self._heldTurns.count
                 """]
         }
         for (offset, member) in system.members.enumerated() {
