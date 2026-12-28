@@ -38,12 +38,11 @@ extension ExecutableFieldIdentityTests {
         #expect(arrival.state.value == 3)
         #expect(try arrival.enabledActions().isEmpty)
 
-        var context = CheckingContext(registers: try first.initialCheckingRegisters())
         var actual: [Counter.Action: [Counter.Machine.Snapshot]] = [:]
-        let found = try first.visitValidationOutcomes(checking: &context) { label, next in
+        let found = try first.visitSuccessors { label, next in
             actual[label, default: []].append(next.snapshot)
             return true
-        } onEvaluationFailure: { _, failure in throw failure }
+        }
         #expect(found)
         #expect(Set(actual.keys) == [registered])
         #expect(actual[registered] == [accepted])

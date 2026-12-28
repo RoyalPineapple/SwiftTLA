@@ -29,7 +29,7 @@ struct DynamicFamilyGraphTests {
     @Test func checkerMatchesEveryBoundMoveOfTheTwoCopyDesk() throws {
         let starts = try Root.initialMachines(copies: ["workers": 2])
         let report = try CheckRequest<Root>("DynamicFamilyDesk", checking: [], deadlock: nil,
-            starts: { _ in .init(states: starts, failures: []) }).checkReport(maximumStates: 128)
+            starts: { _ in starts }).checkReport(maximumStates: 128)
         guard case .exhausted(let graph) = report.outcome else {
             Issue.record("Expected an exhaustive dynamic family search")
             return

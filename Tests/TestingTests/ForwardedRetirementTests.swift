@@ -36,9 +36,8 @@ struct ForwardedRetirementTests {
 
     private func takeInside(_ machine: inout Machine, recording turns: inout [RecordedTurn],
                             matching matches: (Machine) throws -> Bool) throws {
-        var context = CheckingContext(registers: Machine.CheckingRegisters())
         let alternatives = try (1...machine.layout.count).flatMap {
-            try machine.insideStep($0, checking: &context)
+            try machine.insideStep($0)
         }.filter { try matches($0.machine) }
         let step = try #require(alternatives.first)
         #expect(alternatives.count == 1)
@@ -52,7 +51,7 @@ struct ForwardedRetirementTests {
         })
         let address = try #require(reply.address)
         try #require(address.retired && address.hops.count == 2)
-        let valid = try outbox.receiverSteps(machine.snapshot.members, configuration: machine.snapshot.configuration, front: reply)
+        let valid = try outbox.receiverBindings(machine.snapshot.members, configuration: machine.snapshot.configuration, front: reply)
         let retirement = try #require(valid.first)
         #expect(valid.count == 1)
         #expect(retirement.members.isEmpty && retirement.requests.isEmpty)
@@ -66,7 +65,7 @@ struct ForwardedRetirementTests {
         #expect(forged.address?.retired == true)
         #expect(forged.baseName == reply.baseName)
         #expect(throws: SystemMachineError.memberMismatch) {
-            _ = try outbox.receiverSteps(machine.snapshot.members, configuration: machine.snapshot.configuration, front: forged)
+            _ = try outbox.receiverBindings(machine.snapshot.members, configuration: machine.snapshot.configuration, front: forged)
         }
     }
 
@@ -83,16 +82,14 @@ struct ForwardedRetirementTests {
         let nested = try shop(start)
         #expect(start.copyBounds == ["shop.buyers": 2])
         #expect(nested.copyBounds == ["buyers": 2])
-        var context = CheckingContext(registers: Machine.CheckingRegisters())
-        let choices = try start.steps(checking: &context)
+        let choices = try start.steps()
         #expect(Set(choices.map(\.action)) == [.add(id: first), .add(id: second)])
 
         let zeroStarts = try Machine.initialMachines(copies: ["shop.buyers": 0])
         let zero = try #require(zeroStarts.first)
         let emptyShop = try shop(zero)
         #expect(emptyShop.copyBounds == ["buyers": 0])
-        var zeroContext = CheckingContext(registers: Machine.CheckingRegisters())
-        let zeroChoices = try zero.steps(checking: &zeroContext)
+        let zeroChoices = try zero.steps()
         #expect(zeroChoices.isEmpty)
 
         var live = try Machine.makeMachine()

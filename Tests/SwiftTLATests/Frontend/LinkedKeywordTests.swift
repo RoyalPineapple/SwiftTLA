@@ -11,7 +11,7 @@ struct LinkedKeywordTests {
         let formal = try machine.formalCall(for: action)
         #expect(formal.name == "RecordSample")
         #expect(formal.arguments == [.int(2), .int(4)])
-        let outcome = try #require(try machine._systemSteps(for: action).first)
+        let outcome = try #require(try machine.inputBindings(for: action).first)
         #expect(outcome.member.state.consumed == 6)
         #expect(outcome.requests.count == 1)
         let reply = try #require(outcome.requests.first)
@@ -21,18 +21,16 @@ struct LinkedKeywordTests {
         #expect(machine.state.consumed == 0)
     }
 
-    private func advance(_ machine: LinkedKeywordCaller.Machine,
-                         checking context: inout CheckingContext<LinkedKeywordCaller.Machine.CheckingRegisters>) throws -> LinkedKeywordCaller.Machine {
-        let steps = try machine.steps(checking: &context)
+    private func advance(_ machine: LinkedKeywordCaller.Machine) throws -> LinkedKeywordCaller.Machine {
+        let steps = try machine.steps()
         try #require(steps.count == 1)
         return try #require(steps.first).machine
     }
 
     @Test func escapedServiceMethodReturnsThroughTheDirectCaller() throws {
         typealias Machine = LinkedKeywordCaller.Machine
-        var context = CheckingContext(registers: Machine.CheckingRegisters())
         let start = try Machine.makeMachine()
-        let sent = try advance(start, checking: &context)
+        let sent = try advance(start)
         let request = try #require(sent.snapshot.queues.flatMap { $0 }.first)
         let address = try #require(request.address)
         #expect(address.operation == "RecordSample")
@@ -41,7 +39,7 @@ struct LinkedKeywordTests {
         let arguments = try request.arguments.map { try $0.formalValue }
         #expect(arguments == [.string("RecordSample"), .int(2), .int(4)])
 
-        let served = try advance(sent, checking: &context)
+        let served = try advance(sent)
         let reply = try #require(served.snapshot.queues.flatMap { $0 }.first)
         #expect(reply.baseName == "_return_RecordSample")
         #expect(reply.address == address)
@@ -51,13 +49,13 @@ struct LinkedKeywordTests {
         let waiting = try served._systemModel()
         #expect(!waiting.answered && waiting.recorded == 0)
 
-        let delivered = try advance(served, checking: &context)
+        let delivered = try advance(served)
         let drained = delivered.snapshot.queues.allSatisfy(\.isEmpty)
         #expect(drained)
         let beforeResume = try delivered._systemModel()
         #expect(!beforeResume.answered && beforeResume.recorded == 0)
 
-        let resumed = try advance(delivered, checking: &context)
+        let resumed = try advance(delivered)
         let afterResume = try resumed._systemModel()
         #expect(afterResume.answered && afterResume.recorded == 6)
     }
@@ -66,10 +64,9 @@ struct LinkedKeywordTests {
     /// takes three more, for eight states in a row.
     @Test func aGuardOnAReplyTakesNoTurnOfItsOwn() throws {
         typealias Machine = GuardedReplyCaller.Machine
-        var context = CheckingContext(registers: Machine.CheckingRegisters())
         var machine = try Machine.makeMachine()
         var states = 1
-        while states < 20, let next = try machine.steps(checking: &context).first(where: { $0.machine.snapshot != machine.snapshot }) {
+        while states < 20, let next = try machine.steps().first(where: { $0.machine.snapshot != machine.snapshot }) {
             machine = next.machine
             states += 1
         }

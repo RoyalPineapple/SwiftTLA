@@ -71,7 +71,7 @@ struct ReductionStateTests {
         #expect(configuration != otherPermission)
         #expect(otherAmount != otherPermission)
 
-        let steps = try start._systemSteps(for: .advance)
+        let steps = try start.inputBindings(for: .advance)
         let outcome = try #require(steps.first)
         let reply = try #require(outcome.requests.first)
         let result = try reply.value(as: Int.self)
@@ -89,7 +89,7 @@ struct ReductionStateTests {
         #expect(!start.state.advanced)
 
         // The restored machine retains its configuration for future action execution.
-        let nextSteps = try restored._systemSteps(for: .advance)
+        let nextSteps = try restored.inputBindings(for: .advance)
         let next = try #require(nextSteps.first)
         #expect(next.member.state.count == 6)
         let nextReply = try #require(next.requests.first)

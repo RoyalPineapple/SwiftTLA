@@ -122,8 +122,9 @@ struct ClaimOrderSelfCheck {
 
     @Invariant var singlePublication: Bool {
         turn < (parallelMoves ? 12 : 8)
-            || (turn == (parallelMoves ? 12 : 8) ? checker.graph.count == 0 && !checker.searchedAll
-                : checker.graph == offered && checker.searchedAll)
+            || (turn == (parallelMoves ? 12 : 8) ? checker.graph.count == 0
+                && !(checker.graph.count > 0 && checker.explore.exploration.outcome == .exhausted)
+                : checker.graph == offered && (checker.graph.count > 0 && checker.explore.exploration.outcome == .exhausted))
     }
 
     @Invariant var ordered: Bool {

@@ -25,12 +25,14 @@ struct EffectDeliveryOrderTests {
     @Test("Dispatch distinguishes snapshots whose only difference is the requested effect")
     func selectsHiddenEffectSnapshots() throws {
         let start = try EnumEffectDelivery.Machine.makeMachine()
-        var context = CheckingContext(registers: try start.initialCheckingRegisters())
-        context.startRecordingBranchYields()
-        let alternatives = try start.successors(for: .split, checking: &context)
-        let yields = context.finishRecordingBranchYields()
+        var yields: [NativeBranchYield] = []
+        try start.visitOutcomes(for: .split) { outcome in
+            if case .step(let step) = outcome, let branch = step.branch { yields.append(branch) }
+            return true
+        }
+        let alternatives = try start.successors(for: .split)
         // The machine runs the author's method, which records no branch number.
-        #expect(yields.map(\.retained) == [true, true])
+        #expect(yields.count == 2 && yields.allSatisfy { $0.arm == nil })
         try #require(alternatives.count == 2)
         #expect(alternatives.allSatisfy { $0.state == start.state })
         #expect(Set(alternatives.map(\.snapshot)).count == 2)
@@ -72,12 +74,14 @@ struct EffectDeliveryOrderTests {
     func equalYieldsCommitOneRequest() throws {
         typealias Model = AlternativeEffectCommit
         let start = try Model.Machine.makeMachine()
-        var context = CheckingContext(registers: try start.initialCheckingRegisters())
-        context.startRecordingBranchYields()
-        let duplicate = try start.successors(for: .duplicate, checking: &context)
-        let yields = context.finishRecordingBranchYields()
+        var yields: [NativeBranchYield] = []
+        try start.visitOutcomes(for: .duplicate) { outcome in
+            if case .step(let step) = outcome, let branch = step.branch { yields.append(branch) }
+            return true
+        }
+        let duplicate = try start.successors(for: .duplicate)
         // The machine runs the author's method, which records no branch number.
-        #expect(yields.map(\.retained) == [true, false])
+        #expect(yields.count == 2 && yields.allSatisfy { $0.arm == nil })
         try #require(duplicate.count == 1)
         let destination = duplicate[0].snapshot
         #expect(duplicate[0].state.count == 7)

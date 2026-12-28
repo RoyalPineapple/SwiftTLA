@@ -98,14 +98,19 @@ extension SystemMachine: RecordedSystem {
         var events = try ownedLabel(action)
         let marked = Spec.requesting(try _systemModelForStep(), base: 0)
         guard let root = marked as? any _LinkedComposable else { throw SystemMachineError.memberMismatch }
-        let row = try ownedRow(root, selected: action, quiet: false, supplied: true,
-                               includeStutters: true, recording: after)
-        guard let first = row.recorded.first else { throw SystemMachineError.memberMismatch }
-        for other in row.recorded.dropFirst() {
-            guard first.outputs == other.outputs, first.taken.elementsEqual(other.taken, by: {
-                $0.requester == $1.requester && $0.output == $1.output
-            }) else { return nil }
-        }
+        var observation: (taken: [_AuthoredRequest], outputs: [TransitionEffectObservation])?
+        var ambiguous = false
+        do {
+            try visitOwned(root, selected: action, quiet: false, supplied: true, recording: after,
+                           recorded: { taken, outputs in
+                guard let first = observation else { observation = (taken, outputs); return }
+                if first.outputs != outputs || !first.taken.elementsEqual(taken, by: {
+                    $0.requester == $1.requester && $0.output == $1.output
+                }) { ambiguous = true }
+            }) { _ in true }
+        } catch let failure as MachineActionEvaluationFailure<Action> { throw failure.reason }
+        guard let first = observation else { throw SystemMachineError.memberMismatch }
+        guard !ambiguous else { return nil }
         for request in first.taken {
             guard let move = try handler(request) else { throw SystemMachineError.memberMismatch }
             events.moves.append(move)
@@ -158,22 +163,27 @@ extension SystemMachine: RecordedSystem {
               let handler = Spec.handlers.first(where: { $0.sender == index }) else { return [] }
         // An owned process emits its requests outside the parent's accessor.
         for number in 1..<(layout.memberCounts[index] + 1) {
-            for inside in try Spec.members[index].inside(snapshot.members[index], number) where inside.action == action {
-                let step = SystemBoxStep(box: index, inside.step)
-                if try reaches(after, via: step, action, snapshot.queues) {
-                    return try inside.step.requests.filter {
-                        !LinkedDoorSend.isDoorMessage($0) && !handler.dropped.contains($0.baseName)
-                    }.map(site.move)
+            var match: [RecordedTurn.Move]?
+            try Spec.members[index].inside(snapshot.members[index], index, number, action) { turn, event in
+                guard match == nil, case .step(let step) = event, try reaches(after, via: step, turn, snapshot.queues) else { return }
+                match = try step.requests.compactMap { sent in
+                    guard !LinkedDoorSend.isDoorMessage(sent.request),
+                          !handler.dropped.contains(sent.request.baseName) else { return nil }
+                    return try site.move(sent.request)
                 }
             }
+            if let match { return match }
         }
         return []
     }
 
     private func reaches(_ after: Snapshot, via step: SystemBoxStep, _ action: Action,
                          _ queues: [[TransitionEffectObservation]]) throws -> Bool {
-        var context = CheckingContext(registers: CheckingRegisters())
-        return try sending(step, onto: queues, as: action, checking: &context).contains { $0.machine.snapshot == after }
+        var found = false
+        try sending(step, onto: queues, as: action) { next in
+            if next?.member.snapshot == after { found = true }
+        }
+        return found
     }
 
     /// The graph keeps the first edge to each distinct arrival. Match that edge before keeping any
@@ -195,9 +205,8 @@ extension SystemMachine: RecordedSystem {
             if let failure = observed.log.takeFailure() { throw failure }
         }, { model in
             guard match == nil else { return }
-            var steps: [SystemBoxStep] = []
-            try Spec.appendSteps(model, observed.log.takeRequests(), models, to: &steps)
-            if try steps.contains(where: { try reaches(after, via: $0, action, queues) }) {
+            try Spec.visitStored(model, observed.log.takeRequests(), models) { event in
+                guard match == nil, case .step(let step) = event, try reaches(after, via: step, action, queues) else { return }
                 match = try observed.taken.withLock { $0 }.map { request in
                     guard let move = try handler(request) else { throw SystemMachineError.memberMismatch }
                     return move

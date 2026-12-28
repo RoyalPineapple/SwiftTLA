@@ -240,6 +240,23 @@ final class ChildSite<Machine: StateMachine>: CheckSiteRecorder, @unchecked Send
         }
     }
 
+    func startingInitial() {
+        lock.withLock {
+            publish {
+                current = -1
+                active = 0
+                phase = "building the initial states"
+            }
+        }
+    }
+
+    func startingChoice(_ selected: Int, of count: Int) {
+        lock.withLock {
+            guard phase.utf8.count <= CheckSite.sealOffset - CheckSite.header - 64 else { return }
+            publish { phase += " [\(selected)/\(count)]" }
+        }
+    }
+
     func site(_ phase: String) {
         lock.withLock {
             publish {

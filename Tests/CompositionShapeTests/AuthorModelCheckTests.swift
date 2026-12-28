@@ -43,8 +43,7 @@ struct AuthorModelShape: Sendable, CustomTestStringConvertible {
             guard let start = try? SystemMachine<Spec>.initialMachines(copies: copies).first,
                   let model = try? start._systemModel(),
                   let inputs = try? start.withIDPools({
-                      try Spec.inputs(at: start.snapshot.members, configuration: start.snapshot.configuration)
-                          .map(\.action)
+                      try start.offeredInputs()
                   })
             else { return nil }
             return LinkedComposition(composing: model, inputs: inputs)
@@ -229,7 +228,7 @@ struct BrokenTwin: Sendable, CustomTestStringConvertible {
         systemTrace = {
             typealias System = SystemMachine<Spec>
             let report = try CheckRequest<System>(name, checking: Set(System.Property.allCases), deadlock: nil,
-                starts: { _ in .init(states: try System.initialMachines(copies: [:]), failures: []) })
+                starts: { _ in try System.initialMachines(copies: [:]) })
                 .checkReport(maximumStates: 100_000)
             guard case .counterexample(let counterexample) = report.outcome else { return -1 }
             return counterexample.trace.count
@@ -250,7 +249,7 @@ struct UnfairTwin: Sendable, CustomTestStringConvertible {
         systemReport = {
             typealias System = SystemMachine<Spec>
             let report = try CheckRequest<System>(name, checking: Set(System.Property.allCases), deadlock: nil,
-                starts: { _ in .init(states: try System.initialMachines(copies: copies), failures: []) })
+                starts: { _ in try System.initialMachines(copies: copies) })
                 .checkReport(maximumStates: 100_000)
             return report.propertyResults.map { "\($0.key) \($0.value.observed.map { "\($0)" } ?? "none")" }
                 .sorted().joined(separator: ", ")

@@ -23,7 +23,7 @@ struct ReplyEnablednessTests {
             let before = machine.snapshot
             #expect(try machine.isEnabled(.inspect(requested: 2)) == expected)
             #expect(try machine.isEnabled(.ask))
-            let outcomes = try machine._systemSteps(for: .ask)
+            let outcomes = try machine.inputBindings(for: .ask)
             try #require(outcomes.count == 1)
             let outcome = try #require(outcomes.first)
             #expect(outcome.member.snapshot == before)

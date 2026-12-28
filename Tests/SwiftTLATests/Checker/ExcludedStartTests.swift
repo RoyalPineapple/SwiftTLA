@@ -19,7 +19,7 @@ private struct CandidateStart: StateMachine {
     func hasSameConfiguration(as other: Self) -> Bool { true }
     func assumptionsHold() throws -> Bool { true }
     func satisfiesStateConstraint() throws -> Bool { snapshot == 0 }
-    func initialCheckingRegisters() throws {}
+
     func fairnessConditions() throws -> [MachineFairnessCondition<Snapshot, Action>] { [] }
     func temporalProperties(checking: Set<Property>) throws -> [Property: TemporalCondition<@Sendable (Int, Int) throws -> Bool>] {
         typealias Claim = TemporalCondition<@Sendable (Int, Int) throws -> Bool>
@@ -38,8 +38,7 @@ private struct CandidateStart: StateMachine {
     func matchedReachabilityProperties(checking: Set<Property>) throws -> [Property] { [] }
     func actionCandidates() throws -> [Action] { [] }
     func successors() throws -> [(action: Action, machine: Self)] { [] }
-    func visitSuccessors(checking context: inout CheckingContext<Void>,
-                         _ visit: (Action, Self) throws -> Bool) throws -> Bool { false }
+    func visitOutcomes(for selected: Action?, _ visit: (MachineOutcome<Self>) throws -> Bool) throws {}
     func formalProjection(of snapshot: Snapshot) throws -> TLAStateProjection { throw ExplorationError.configurationMismatch }
     func formalCall(for action: Action) throws -> FormalActionCall { throw ExplorationError.configurationMismatch }
 }

@@ -10,15 +10,14 @@ import Synchronization
 @inlinable
 public func _forEachAuthoredSuccessor<Model>(
     of model: Model, sites: [AuthoredBranchLocation]? = [],
-    onEvaluationFailure: (NativeMachineEvaluationError) throws -> Void = { throw $0 },
     _ body: (inout Model) throws -> Void,
     _ visit: (Model) throws -> Void
 ) throws {
     guard !_AuthoredAssertions.live else {
-        return try forEachSuccessor(of: model, onEvaluationFailure: onEvaluationFailure, body, visit)
+        return try forEachSuccessor(of: model, body, visit)
     }
     let log = _AuthoredAssertions(sites: sites)
-    try forEachSuccessor(of: model, onEvaluationFailure: onEvaluationFailure, { model in try _checkingAssertions(log) { try body(&model) } }, visit)
+    try forEachSuccessor(of: model, { model in try _checkingAssertions(log) { try body(&model) } }, visit)
 }
 
 /// Runs `load`, the loading initializer of an author's struct, with every `#anyOf` at its first value. Swift runs a stored
@@ -141,17 +140,16 @@ public func _recordAuthoredEffect(_ request: TransitionEffectObservation, reques
 @inline(never)
 public func _forEachAuthoredSuccessor<Model>(
     of model: Model, sites: [AuthoredBranchLocation]? = [],
-    onEvaluationFailure: (NativeMachineEvaluationError) throws -> Void = { throw $0 },
     _ body: (inout Model) throws -> Void,
     said: (inout Model) -> [TransitionEffectObservation], effects visit: (Model, [TransitionEffectObservation]) throws -> Void
 ) throws {
     let requests = { (model: Model, requests: [_AuthoredRequest]) in try visit(model, requests.map(\.output)) }
     guard !_AuthoredAssertions.live else {
-        return try _forEachAuthoredSuccessor(of: model, onEvaluationFailure: onEvaluationFailure, body,
+        return try _forEachAuthoredSuccessor(of: model, body,
                                          said: said, requests: requests)
     }
     let log = _AuthoredAssertions(sites: sites)
-    try _forEachAuthoredSuccessor(of: model, onEvaluationFailure: onEvaluationFailure,
+    try _forEachAuthoredSuccessor(of: model,
                                   { model in try _checkingAssertions(log) { try body(&model) } },
                                   said: said, requests: requests)
 }
@@ -159,12 +157,12 @@ public func _forEachAuthoredSuccessor<Model>(
 /// `_forEachAuthoredSuccessor` that gives `visit` each request of the run with the model that made it. What the model
 /// itself said (`said`) is the model's own, requester 0.
 func _forEachAuthoredSuccessor<Model>(
-    of model: Model, onEvaluationFailure: (NativeMachineEvaluationError) throws -> Void = { throw $0 },
+    of model: Model, continuingOutput: Bool = false,
     _ body: (inout Model) throws -> Void, said: (inout Model) -> [TransitionEffectObservation],
     requests visit: (Model, [_AuthoredRequest]) throws -> Void
 ) throws {
     let log = _AuthoredEffectLog()
-    try forEachSuccessor(of: model, onEvaluationFailure: onEvaluationFailure, { model in
+    try forEachSuccessor(of: model, continuingOutput: continuingOutput, { model in
         // Discard any requests left by a refused attempt. Arrival claims run outside the recording scope.
         _ = log.takeRequests()
         _ = log.takeFailure()

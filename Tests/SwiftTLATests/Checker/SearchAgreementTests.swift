@@ -24,7 +24,7 @@ struct SearchAgreementTests {
         var values: [Int] = []
         var failure: Int?
         let summary = try CheckerRun.run(
-            initialOutcomes: .init(states: [start, start], failures: []), maximumStates: 3, checking: checking,
+            initialMachines: [start, start], maximumStates: 3, checking: checking,
             stopOnViolation: true, identity: { machine, _ in identity(machine) }, _generatedView: generatedView
         ) { event in
             switch event {
@@ -77,7 +77,7 @@ struct SearchAgreementTests {
     func fingerprintWidth(_ comparison: NativeStateComparison) throws {
         let start = try WideCounter.Machine.makeMachine()
         let summary = try CheckerRun.run(
-            initialOutcomes: .init(states: [start], failures: []), maximumStates: 4_096,
+            initialMachines: [start], maximumStates: 4_096,
             checking: .init(properties: [], checkDeadlock: false, stateComparison: comparison),
             stopOnViolation: false, identity: { machine, _ in machine.state.value }, _generatedView: true
         ) { _ in }
@@ -173,16 +173,19 @@ struct SearchAgreementTests {
             #expect(events == expectedEvents)
         }
 
-        var observed: [MachineActionEvaluationFailure<Machine.Action>] = []
-        #expect(throws: ExplorationError.stateLimitExceeded(1)) {
-            try CheckerRun.run(initialMachines: [initial], maximumStates: 1,
+        for limit in [1, 2] {
+            var observed: [MachineActionEvaluationFailure<Machine.Action>] = []
+            let summary = try CheckerRun.run(initialMachines: [initial], maximumStates: limit,
                 checking: checks, stopOnViolation: false) { event in
                 if case .evaluationFailure(_, let action, let reason) = event {
                     observed.append(.init(action: action, reason: reason))
                 }
             }
+            #expect(summary.completion == .evaluationFailure(.divisionByZero))
+            #expect(summary.states == limit)
+            #expect(summary.edges == limit - 1)
+            #expect(observed == [failure])
         }
-        #expect(observed == [failure])
     }
 
     // The graph keeps every state that matches a goal; the result names the first one found.

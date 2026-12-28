@@ -16,12 +16,14 @@ struct NativeCounterReportTests {
             static func main() throws {
                 let machine = try ConfiguredCounter.Machine.makeMachine(configuration: .init(limit: 2, stopAtLimit: true))
                 precondition(ConfiguredCounter.Machine.authoredBranchLocations.isEmpty)
-                var context = CheckingContext(registers: try machine.initialCheckingRegisters())
-                context.startRecordingBranchYields()
-                let step = try machine.successors(checking: &context)
-                let yields = context.finishRecordingBranchYields()
+                var yields: [NativeBranchYield] = []
+                try machine.visitOutcomes(for: nil) { outcome in
+                    if case .step(let move) = outcome, let branch = move.branch { yields.append(branch) }
+                    return true
+                }
+                let step = try machine.successors()
                 precondition(step.count == 1 && step[0].action == .advance(process: .only), "Expected one complete counter successor")
-                precondition(yields == [.init(arm: nil, retained: true)], "Expected one retained yield without an authored arm, got \(yields)")
+                precondition(yields == [.init(arm: nil)], "Expected one successful yield without an authored arm, got \(yields)")
                 var committed = machine
                 do {
                     try committed.send(.advance(process: .only))

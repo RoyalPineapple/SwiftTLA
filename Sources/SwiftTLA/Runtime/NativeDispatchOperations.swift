@@ -1,20 +1,28 @@
+/// Strict send distinguishes the first result from any different result.
+/// Continue after ambiguity so a later evaluation fault still surfaces.
 @_documentation(visibility: internal)
-@inlinable public func _nativeCandidateSet<Candidate: Hashable>(_: Candidate.Type) -> _NativeMachineOperations.CandidateSet<Candidate> {
-    _NativeMachineOperations.CandidateSet()
-}
-
-@_documentation(visibility: internal)
-@inlinable public func _nativeInsertCandidate<Candidate: Hashable>(
-    _ candidates: inout _NativeMachineOperations.CandidateSet<Candidate>, _ candidate: Candidate
-) -> Bool {
-    candidates.insert(candidate)
-}
-
-@_documentation(visibility: internal)
-public func _nativeCollectSendOutcome<Snapshot: Sendable>(
-    _ visit: ((Snapshot) -> Void) throws -> [NativeMachineEvaluationError]
+public func _nativeCollectSendOutcome<Snapshot: Sendable & Equatable>(
+    _ produce: ((Snapshot, TransitionEffectObservation?) -> Void) throws -> Void
 ) throws -> _NativeSendOutcome<Snapshot> {
-    try _NativeSendOutcome.collect(visit)
+    var first: (snapshot: Snapshot, reply: TransitionEffectObservation?)?
+    var successes = 0
+    // A throwing producer stops here, including after ambiguity. Only a
+    // completed traversal can publish its multiplicity.
+    try produce { snapshot, reply in
+        if let first {
+            guard successes < 2, first.snapshot != snapshot || first.reply != reply else { return }
+        } else {
+            first = (snapshot, reply)
+        }
+        successes = OutcomeDispatch.recordSuccess(successes)
+    }
+    switch OutcomeDispatch.classify(successes: successes) {
+    case .missing: return .none
+    case .one:
+        guard let first else { preconditionFailure("A single result requires a first snapshot.") }
+        return .one(first.snapshot)
+    case .ambiguous: return .many
+    }
 }
 
 @_documentation(visibility: internal)
@@ -40,21 +48,4 @@ public func _nativeInitialCandidates<Value: Sendable>(
     selecting selected: Value?, enumerate: () throws -> [Value], contains: (Value) throws -> Bool
 ) throws -> [Value] {
     try _NativeMachineOperations.initialCandidates(selecting: selected, enumerate: enumerate, contains: contains)
-}
-
-@_documentation(visibility: internal)
-@inlinable public func _nativeBranchYieldBuffer<Registers: Sendable>(_ context: CheckingContext<Registers>?) -> [NativeBranchYield]? {
-    context?._recordsBranchYields == true ? [] : nil
-}
-
-@_documentation(visibility: internal)
-@inlinable public func _nativeAppendBranchYield(_ yields: inout [NativeBranchYield]?, arm: Int?, retained: Bool) {
-    yields?.append(.init(arm: arm, retained: retained))
-}
-
-@_documentation(visibility: internal)
-@inlinable public func _nativePublishBranchYields<Registers: Sendable>(
-    _ context: inout CheckingContext<Registers>?, _ yields: [NativeBranchYield]?
-) {
-    if let yields { context?._appendBranchYields(yields) }
 }

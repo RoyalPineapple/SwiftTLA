@@ -641,9 +641,9 @@ package struct ValueNumbering {
             "dd1ef6a0d7ac7418d61d168bd8147600d77f00ed68a16e4fdc293ba027b289e5"
         }
         public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
-            throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
+            throws -> [Self] {
 
-            return try Self.initialOutcomes(configuration: configuration)
+            return try Self.initialMachines(configuration: configuration)
         }
         private static func __swifttlaInteractionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
             try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "visited")!, value: try ValueNumbering.Machine._nativeFormalValue1(state.visited)),
@@ -668,35 +668,8 @@ package struct ValueNumbering {
         public static func _interactionMachine(_ state: State, configuration: Configuration) throws -> Self {
             try Self.makeMachine(state, configuration: configuration)
         }
-        public struct CheckingRegisters: Sendable {
-        }
-        public func initialCheckingRegisters() throws -> CheckingRegisters {
-            return CheckingRegisters()
-        }
-        public func visitSuccessors(checking context: inout CheckingContext<CheckingRegisters>,
-                                    _ visit: (Action, Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            var run: CheckingContext<CheckingRegisters>? = context
-            defer {
-                context = run!
-            }
-            return try _visitSuccessors(checking: &run, visit)
-        }
-        public func visitValidationOutcomes(checking context: inout CheckingContext<CheckingRegisters>,
-                                            _ visit: (Action, Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType,
-                                                onEvaluationFailure: (Action, NativeMachineEvaluationError) throws -> SwiftTLA.TLAValue.BooleanLiteralType)
-            throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            var run: CheckingContext<CheckingRegisters>? = context
-            defer {
-                context = run!
-            }
-            return try _visitSuccessors(checking: &run, visit, onEvaluationFailure: onEvaluationFailure)
-        }
-        public func _checkArrivalEvaluation(checking context: inout CheckingContext<CheckingRegisters>) throws {
-            var probe: CheckingContext<CheckingRegisters>? = context
-            defer {
-                context = probe!
-            }
-            _ = try _visitSuccessors(checking: &probe) { _, _ in
+        public func _checkArrivalEvaluation() throws {
+            try visitOutcomes(for: nil) { _ in
                 true
             }
         }
@@ -892,174 +865,28 @@ package struct ValueNumbering {
                 "price": .init(file: "ValueNumbering.swift", line: 214, column: 5, endLine: 223, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift"),
                 "startWalk": .init(file: "ValueNumbering.swift", line: 133, column: 5, endLine: 145, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift")]
         }
-        private static func _initialStates(_selectedInitial: State? = nil, configuration: Configuration) throws -> SwiftTLA.InitialEvaluationOutcomes<Snapshot> {
+        private static func _initialStates(_selectedInitial: State? = nil, _checking: SwiftTLA.TLAValue.BooleanLiteralType = false, configuration: Configuration) throws -> [Snapshot] {
             var result: [Snapshot] = []
-            var failures: [SwiftTLA.InitialEvaluationFailure] = []
-            var evaluatingInitializerOrdinal: SwiftTLA.TLAValue.IntegerLiteralType?
-            var evaluatingInitialBindings: @Sendable () throws -> SwiftTLA.TLAStateProjection = {
-                try SwiftTLA._nativeFormalProjection([])
-            }
-            try SwiftTLA._visitNativeInitialBranch({
-                    evaluatingInitialBindings = {
+            let _choices = SwiftTLA._InitialChoices(checking: _checking)
+            repeat {
+                _choices.begin()
+                let _model = ValueNumbering(count: configuration.`count`, code: configuration.`code`, offsets: configuration.`offsets`, targets: configuration.`targets`, roots: configuration.`roots`)
+                let _start = State(visited: _model.visited, value: _model.value, frames: _model.frames, cursors: _model.cursors, admitted: _model.admitted, classes: _model.classes, counts: _model.counts, costs: _model.costs, order: _model.order, node: _model.node, number: _model.number, edge: _model.edge)
+                guard SwiftTLA._nativeInitialMatches(_selectedInitial, _start) else {
+                    continue
+                }
+                let _value_pc_12: _ControlLocation = try SwiftTLA._checkedInitialValue(at: 12, projectingBefore: {
                         try SwiftTLA._nativeFormalProjection([])
-                    }
-                    evaluatingInitializerOrdinal = 0
-                    let _value_visited_0: [SwiftTLA.TLAValue.BooleanLiteralType] = (try { () throws -> [SwiftTLA.TLAValue.BooleanLiteralType] in
-                            var ___binder_4_1_17_0_4_1_5_0_0_2_2_0_e0_5Value: SwiftTLA.TLAValue.BooleanLiteralType?
-                            func ___binder_4_1_17_0_4_1_5_0_0_2_2_0_e0_5() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                                if let value = ___binder_4_1_17_0_4_1_5_0_0_2_2_0_e0_5Value {
-                                    return value
-                                }
-                                let value = false
-                                ___binder_4_1_17_0_4_1_5_0_0_2_2_0_e0_5Value = value
-                                return value
-                            }
-                            return (try SwiftTLA._nativeMap(SwiftTLA._nativeSequenceOffsets(length: configuration.`count`)) { (_: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                                    (try ___binder_4_1_17_0_4_1_5_0_0_2_2_0_e0_5())
-                                })
-                        }())
-                    evaluatingInitializerOrdinal = nil
-                    guard _selectedInitial == nil || _selectedInitial!.visited == _value_visited_0 else {
-                        return
-                    }
-                    evaluatingInitialBindings = { [_value_visited_0] in
-                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try ValueNumbering.Machine._nativeFormalValue1(_value_visited_0))])
-                    }
-                    evaluatingInitializerOrdinal = 1
-                    let _value_value_1: [SwiftTLA.TLAValue.IntegerLiteralType] = (try { () throws -> [SwiftTLA.TLAValue.IntegerLiteralType] in
-                            var ___binder_4_1_17_0_4_1_6_0_0_2_2_0_e0_7Value: SwiftTLA.TLAValue.IntegerLiteralType?
-                            func ___binder_4_1_17_0_4_1_6_0_0_2_2_0_e0_7() throws -> SwiftTLA.TLAValue.IntegerLiteralType {
-                                if let value = ___binder_4_1_17_0_4_1_6_0_0_2_2_0_e0_7Value {
-                                    return value
-                                }
-                                let value = 0
-                                ___binder_4_1_17_0_4_1_6_0_0_2_2_0_e0_7Value = value
-                                return value
-                            }
-                            return (try SwiftTLA._nativeMap(SwiftTLA._nativeSequenceOffsets(length: configuration.`count`)) { (_: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    (try ___binder_4_1_17_0_4_1_6_0_0_2_2_0_e0_7())
-                                })
-                        }())
-                    evaluatingInitializerOrdinal = nil
-                    guard _selectedInitial == nil || _selectedInitial!.value == _value_value_1 else {
-                        return
-                    }
-                    evaluatingInitialBindings = { [_value_visited_0, _value_value_1] in
-                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try ValueNumbering.Machine._nativeFormalValue1(_value_visited_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try ValueNumbering.Machine._nativeFormalValue0(_value_value_1))])
-                    }
-                    evaluatingInitializerOrdinal = 2
-                    let _value_frames_2: [SwiftTLA.TLAValue.IntegerLiteralType] = [SwiftTLA.TLAValue.IntegerLiteralType]()
-                    evaluatingInitializerOrdinal = nil
-                    guard _selectedInitial == nil || _selectedInitial!.frames == _value_frames_2 else {
-                        return
-                    }
-                    evaluatingInitialBindings = { [_value_visited_0, _value_value_1, _value_frames_2] in
-                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try ValueNumbering.Machine._nativeFormalValue1(_value_visited_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try ValueNumbering.Machine._nativeFormalValue0(_value_value_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try ValueNumbering.Machine._nativeFormalValue0(_value_frames_2))])
-                    }
-                    evaluatingInitializerOrdinal = 3
-                    let _value_cursors_3: [SwiftTLA.TLAValue.IntegerLiteralType] = [SwiftTLA.TLAValue.IntegerLiteralType]()
-                    evaluatingInitializerOrdinal = nil
-                    guard _selectedInitial == nil || _selectedInitial!.cursors == _value_cursors_3 else {
-                        return
-                    }
-                    evaluatingInitialBindings = { [_value_visited_0, _value_value_1, _value_frames_2, _value_cursors_3] in
-                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try ValueNumbering.Machine._nativeFormalValue1(_value_visited_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try ValueNumbering.Machine._nativeFormalValue0(_value_value_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try ValueNumbering.Machine._nativeFormalValue0(_value_frames_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try ValueNumbering.Machine._nativeFormalValue0(_value_cursors_3))])
-                    }
-                    evaluatingInitializerOrdinal = 4
-                    let _value_admitted_4: SwiftTLA.TLAValue.IntegerLiteralType = 0
-                    evaluatingInitializerOrdinal = nil
-                    guard SwiftTLA._nativeIntInitialMatches(_selectedInitial?.admitted, _value_admitted_4) else {
-                        return
-                    }
-                    evaluatingInitialBindings = { [_value_visited_0, _value_value_1, _value_frames_2, _value_cursors_3, _value_admitted_4] in
-                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try ValueNumbering.Machine._nativeFormalValue1(_value_visited_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try ValueNumbering.Machine._nativeFormalValue0(_value_value_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try ValueNumbering.Machine._nativeFormalValue0(_value_frames_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try ValueNumbering.Machine._nativeFormalValue0(_value_cursors_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: SwiftTLA._nativeFormalInt(_value_admitted_4))])
-                    }
-                    evaluatingInitializerOrdinal = 5
-                    let _value_classes_5: [[SwiftTLA.TLAValue.IntegerLiteralType]: SwiftTLA.TLAValue.IntegerLiteralType] = [[SwiftTLA.TLAValue.IntegerLiteralType]: SwiftTLA.TLAValue.IntegerLiteralType]()
-                    evaluatingInitializerOrdinal = nil
-                    guard _selectedInitial == nil || _selectedInitial!.classes == _value_classes_5 else {
-                        return
-                    }
-                    evaluatingInitialBindings = { [_value_visited_0, _value_value_1, _value_frames_2, _value_cursors_3, _value_admitted_4, _value_classes_5] in
-                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try ValueNumbering.Machine._nativeFormalValue1(_value_visited_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try ValueNumbering.Machine._nativeFormalValue0(_value_value_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try ValueNumbering.Machine._nativeFormalValue0(_value_frames_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try ValueNumbering.Machine._nativeFormalValue0(_value_cursors_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: SwiftTLA._nativeFormalInt(_value_admitted_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: try ValueNumbering.Machine._nativeFormalValue2(_value_classes_5))])
-                    }
-                    evaluatingInitializerOrdinal = 6
-                    let _value_counts_6: [SwiftTLA.TLAValue.IntegerLiteralType] = [SwiftTLA.TLAValue.IntegerLiteralType]()
-                    evaluatingInitializerOrdinal = nil
-                    guard _selectedInitial == nil || _selectedInitial!.counts == _value_counts_6 else {
-                        return
-                    }
-                    evaluatingInitialBindings = { [_value_visited_0, _value_value_1, _value_frames_2, _value_cursors_3, _value_admitted_4, _value_classes_5, _value_counts_6] in
-                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try ValueNumbering.Machine._nativeFormalValue1(_value_visited_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try ValueNumbering.Machine._nativeFormalValue0(_value_value_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try ValueNumbering.Machine._nativeFormalValue0(_value_frames_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try ValueNumbering.Machine._nativeFormalValue0(_value_cursors_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: SwiftTLA._nativeFormalInt(_value_admitted_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: try ValueNumbering.Machine._nativeFormalValue2(_value_classes_5)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: try ValueNumbering.Machine._nativeFormalValue0(_value_counts_6))])
-                    }
-                    evaluatingInitializerOrdinal = 7
-                    let _value_costs_7: [SwiftTLA.TLAValue.IntegerLiteralType] = [SwiftTLA.TLAValue.IntegerLiteralType]()
-                    evaluatingInitializerOrdinal = nil
-                    guard _selectedInitial == nil || _selectedInitial!.costs == _value_costs_7 else {
-                        return
-                    }
-                    evaluatingInitialBindings = { [_value_visited_0, _value_value_1, _value_frames_2, _value_cursors_3, _value_admitted_4, _value_classes_5, _value_counts_6, _value_costs_7] in
-                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try ValueNumbering.Machine._nativeFormalValue1(_value_visited_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try ValueNumbering.Machine._nativeFormalValue0(_value_value_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try ValueNumbering.Machine._nativeFormalValue0(_value_frames_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try ValueNumbering.Machine._nativeFormalValue0(_value_cursors_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: SwiftTLA._nativeFormalInt(_value_admitted_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: try ValueNumbering.Machine._nativeFormalValue2(_value_classes_5)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: try ValueNumbering.Machine._nativeFormalValue0(_value_counts_6)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 7, value: try ValueNumbering.Machine._nativeFormalValue0(_value_costs_7))])
-                    }
-                    evaluatingInitializerOrdinal = 8
-                    let _value_order_8: [SwiftTLA.TLAValue.IntegerLiteralType] = [SwiftTLA.TLAValue.IntegerLiteralType]()
-                    evaluatingInitializerOrdinal = nil
-                    guard _selectedInitial == nil || _selectedInitial!.order == _value_order_8 else {
-                        return
-                    }
-                    evaluatingInitialBindings = { [_value_visited_0, _value_value_1, _value_frames_2, _value_cursors_3, _value_admitted_4, _value_classes_5, _value_counts_6, _value_costs_7, _value_order_8] in
-                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try ValueNumbering.Machine._nativeFormalValue1(_value_visited_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try ValueNumbering.Machine._nativeFormalValue0(_value_value_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try ValueNumbering.Machine._nativeFormalValue0(_value_frames_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try ValueNumbering.Machine._nativeFormalValue0(_value_cursors_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: SwiftTLA._nativeFormalInt(_value_admitted_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: try ValueNumbering.Machine._nativeFormalValue2(_value_classes_5)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: try ValueNumbering.Machine._nativeFormalValue0(_value_counts_6)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 7, value: try ValueNumbering.Machine._nativeFormalValue0(_value_costs_7)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 8, value: try ValueNumbering.Machine._nativeFormalValue0(_value_order_8))])
-                    }
-                    evaluatingInitializerOrdinal = 9
-                    let _value_node_9: SwiftTLA.TLAValue.IntegerLiteralType = 0
-                    evaluatingInitializerOrdinal = nil
-                    guard SwiftTLA._nativeIntInitialMatches(_selectedInitial?.node, _value_node_9) else {
-                        return
-                    }
-                    evaluatingInitialBindings = { [_value_visited_0, _value_value_1, _value_frames_2, _value_cursors_3, _value_admitted_4, _value_classes_5, _value_counts_6, _value_costs_7, _value_order_8, _value_node_9] in
-                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try ValueNumbering.Machine._nativeFormalValue1(_value_visited_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try ValueNumbering.Machine._nativeFormalValue0(_value_value_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try ValueNumbering.Machine._nativeFormalValue0(_value_frames_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try ValueNumbering.Machine._nativeFormalValue0(_value_cursors_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: SwiftTLA._nativeFormalInt(_value_admitted_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: try ValueNumbering.Machine._nativeFormalValue2(_value_classes_5)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: try ValueNumbering.Machine._nativeFormalValue0(_value_counts_6)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 7, value: try ValueNumbering.Machine._nativeFormalValue0(_value_costs_7)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 8, value: try ValueNumbering.Machine._nativeFormalValue0(_value_order_8)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 9, value: SwiftTLA._nativeFormalInt(_value_node_9))])
-                    }
-                    evaluatingInitializerOrdinal = 10
-                    let _value_number_10: SwiftTLA.TLAValue.IntegerLiteralType = 0
-                    evaluatingInitializerOrdinal = nil
-                    guard SwiftTLA._nativeIntInitialMatches(_selectedInitial?.number, _value_number_10) else {
-                        return
-                    }
-                    evaluatingInitialBindings = { [_value_visited_0, _value_value_1, _value_frames_2, _value_cursors_3, _value_admitted_4, _value_classes_5, _value_counts_6, _value_costs_7, _value_order_8, _value_node_9, _value_number_10] in
-                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try ValueNumbering.Machine._nativeFormalValue1(_value_visited_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try ValueNumbering.Machine._nativeFormalValue0(_value_value_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try ValueNumbering.Machine._nativeFormalValue0(_value_frames_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try ValueNumbering.Machine._nativeFormalValue0(_value_cursors_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: SwiftTLA._nativeFormalInt(_value_admitted_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: try ValueNumbering.Machine._nativeFormalValue2(_value_classes_5)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: try ValueNumbering.Machine._nativeFormalValue0(_value_counts_6)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 7, value: try ValueNumbering.Machine._nativeFormalValue0(_value_costs_7)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 8, value: try ValueNumbering.Machine._nativeFormalValue0(_value_order_8)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 9, value: SwiftTLA._nativeFormalInt(_value_node_9)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 10, value: SwiftTLA._nativeFormalInt(_value_number_10))])
-                    }
-                    evaluatingInitializerOrdinal = 11
-                    let _value_edge_11: SwiftTLA.TLAValue.IntegerLiteralType = 0
-                    evaluatingInitializerOrdinal = nil
-                    guard SwiftTLA._nativeIntInitialMatches(_selectedInitial?.edge, _value_edge_11) else {
-                        return
-                    }
-                    evaluatingInitialBindings = { [_value_visited_0, _value_value_1, _value_frames_2, _value_cursors_3, _value_admitted_4, _value_classes_5, _value_counts_6, _value_costs_7, _value_order_8, _value_node_9, _value_number_10, _value_edge_11] in
-                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try ValueNumbering.Machine._nativeFormalValue1(_value_visited_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try ValueNumbering.Machine._nativeFormalValue0(_value_value_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try ValueNumbering.Machine._nativeFormalValue0(_value_frames_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try ValueNumbering.Machine._nativeFormalValue0(_value_cursors_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: SwiftTLA._nativeFormalInt(_value_admitted_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: try ValueNumbering.Machine._nativeFormalValue2(_value_classes_5)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: try ValueNumbering.Machine._nativeFormalValue0(_value_counts_6)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 7, value: try ValueNumbering.Machine._nativeFormalValue0(_value_costs_7)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 8, value: try ValueNumbering.Machine._nativeFormalValue0(_value_order_8)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 9, value: SwiftTLA._nativeFormalInt(_value_node_9)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 10, value: SwiftTLA._nativeFormalInt(_value_number_10)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 11, value: SwiftTLA._nativeFormalInt(_value_edge_11))])
-                    }
-                    evaluatingInitializerOrdinal = 12
-                    let _value_pc_12: _ControlLocation = _ControlLocation.location0
-                    evaluatingInitializerOrdinal = nil
-                    SwiftTLA._appendNativeOutcome(&result, Snapshot(state: State(visited: _value_visited_0, value: _value_value_1, frames: _value_frames_2, cursors: _value_cursors_3, admitted: _value_admitted_4, classes: _value_classes_5, counts: _value_counts_6, costs: _value_costs_7, order: _value_order_8, node: _value_node_9, number: _value_number_10, edge: _value_edge_11), _value_pc_12: _value_pc_12))
-                }, onEvaluationFailure: { failure in
-                SwiftTLA._appendNativeOutcome(&failures, SwiftTLA._nativeInitialFailure(
-                    evaluatingInitializerOrdinal,
-                    failure: failure, projectingBefore: evaluatingInitialBindings))
-                })
-            return SwiftTLA._nativeInitialOutcomes(states: result, failures: failures)
-        }
-        private static func _completedInitialStates(_selectedInitial: State? = nil, configuration: Configuration) throws -> [Snapshot] {
-            let outcome: SwiftTLA.InitialEvaluationOutcomes<Snapshot> = try Self._initialStates(_selectedInitial: _selectedInitial, configuration: configuration)
-            return try SwiftTLA._completeNativeInitialOutcomes(outcome)
-        }
-        public static func initialOutcomes(configuration: Configuration) throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
-            let outcome: SwiftTLA.InitialEvaluationOutcomes<Snapshot> = try Self._initialStates(_selectedInitial: nil as State?, configuration: configuration)
-            return SwiftTLA._mapNativeInitialOutcomes(outcome) {
-                Self(execution: $0, configuration: configuration)
-            }
+                    }) {
+                    _ControlLocation.location0
+                }
+                SwiftTLA._appendNativeOutcome(&result, Snapshot(state: _start, _value_pc_12: _value_pc_12))
+
+            } while _choices.advance()
+            return result
         }
         public static func initialMachines(configuration: Configuration) throws -> [Self] {
-            SwiftTLA._mapNativeOutcomes(try Self._completedInitialStates(_selectedInitial: nil as State?, configuration: configuration) as [Snapshot]) {
+            SwiftTLA._mapNativeOutcomes(try Self._initialStates(_selectedInitial: nil as State?, _checking: true, configuration: configuration) as [Snapshot]) {
                 Self(execution: $0, configuration: configuration)
             }
         }
@@ -1071,12 +898,14 @@ package struct ValueNumbering {
         public static func makeMachine(configuration: Configuration, using generator:
             inout some SwiftTLA._NativeRandomNumberGenerator) throws -> Self {
             let execution = try SwiftTLA._randomNativeOutcome(
-                Self._completedInitialStates(_selectedInitial: nil as State?, configuration: configuration) as [Snapshot], missing: .noInitialState, using: &generator)
+                Self._initialStates(_selectedInitial: nil as State?, configuration: configuration) as [Snapshot],
+            missing: .noInitialState, using: &generator)
             return Self(execution: execution, configuration: configuration)
         }
         public static func makeMachine(_ initial: State, configuration: Configuration) throws -> Self {
             let execution = try SwiftTLA._singleNativeOutcome(
-                Self._completedInitialStates(_selectedInitial: initial as State?, configuration: configuration) as [Snapshot], missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
+                Self._initialStates(_selectedInitial: initial as State?, configuration: configuration) as [Snapshot],
+                missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
             return Self(execution: execution, configuration: configuration)
         }
         private struct _StopSuccessorTraversal: Error {
@@ -1086,24 +915,15 @@ package struct ValueNumbering {
             }
         }
         private static func _visitSuccessors0(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<ValueNumbering>,
-                                                      checking context: inout CheckingContext<CheckingRegisters>?,
-                                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
-                throw $0
-            },
-                                                      _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
+                                                      _ visit: (Snapshot, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
             guard SwiftTLA._nativeEqual(state._value_pc_12, _ControlLocation.location0) else {
             SwiftTLA._noteRefusal("The process is not at this step")
-            return []
+            return
             }
             var _turn: (Bool)?
             let _model = try _loaded.get()
-            var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
-            var yields = SwiftTLA._nativeBranchYieldBuffer(context)
-            defer {
-                SwiftTLA._nativePublishBranchYields(&context, yields)
-            }
 
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, onEvaluationFailure: onAlternativeFailure, {
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     _turn = .some(try SwiftTLA._authoredResult($0.`nextRoot`()))
                 }) { _next in
                 let _to: _ControlLocation
@@ -1113,34 +933,20 @@ package struct ValueNumbering {
                 _to = _ControlLocation.location6
             }
                 let candidate = Snapshot(state: State(visited: _next.visited, value: _next.value, frames: _next.frames, cursors: _next.cursors, admitted: _next.admitted, classes: _next.classes, counts: _next.counts, costs: _next.costs, order: _next.order, node: _next.node, number: _next.number, edge: _next.edge), _value_pc_12: _to)
-                let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
-                SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
-                if retained {
-                try visit(candidate)
-            }
+                try visit(candidate, nil)
             }
 
-            return []
         }
         private static func _visitSuccessors1(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<ValueNumbering>,
-                                                      checking context: inout CheckingContext<CheckingRegisters>?,
-                                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
-                throw $0
-            },
-                                                      _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
+                                                      _ visit: (Snapshot, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
             guard SwiftTLA._nativeEqual(state._value_pc_12, _ControlLocation.location1) else {
             SwiftTLA._noteRefusal("The process is not at this step")
-            return []
+            return
             }
             var _turn: (Bool)?
             let _model = try _loaded.get()
-            var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
-            var yields = SwiftTLA._nativeBranchYieldBuffer(context)
-            defer {
-                SwiftTLA._nativePublishBranchYields(&context, yields)
-            }
 
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, onEvaluationFailure: onAlternativeFailure, {
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     _turn = .some(try SwiftTLA._authoredResult($0.`startWalk`()))
                 }) { _next in
                 let _to: _ControlLocation
@@ -1150,34 +956,20 @@ package struct ValueNumbering {
                 _to = _ControlLocation.location0
             }
                 let candidate = Snapshot(state: State(visited: _next.visited, value: _next.value, frames: _next.frames, cursors: _next.cursors, admitted: _next.admitted, classes: _next.classes, counts: _next.counts, costs: _next.costs, order: _next.order, node: _next.node, number: _next.number, edge: _next.edge), _value_pc_12: _to)
-                let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
-                SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
-                if retained {
-                try visit(candidate)
-            }
+                try visit(candidate, nil)
             }
 
-            return []
         }
         private static func _visitSuccessors2(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<ValueNumbering>,
-                                                      checking context: inout CheckingContext<CheckingRegisters>?,
-                                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
-                throw $0
-            },
-                                                      _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
+                                                      _ visit: (Snapshot, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
             guard SwiftTLA._nativeEqual(state._value_pc_12, _ControlLocation.location2) else {
             SwiftTLA._noteRefusal("The process is not at this step")
-            return []
+            return
             }
             var _turn: (Bool)?
             let _model = try _loaded.get()
-            var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
-            var yields = SwiftTLA._nativeBranchYieldBuffer(context)
-            defer {
-                SwiftTLA._nativePublishBranchYields(&context, yields)
-            }
 
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, onEvaluationFailure: onAlternativeFailure, {
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     _turn = .some(try SwiftTLA._authoredResult($0.`descend`()))
                 }) { _next in
                 let _to: _ControlLocation
@@ -1187,34 +979,20 @@ package struct ValueNumbering {
                 _to = _ControlLocation.location3
             }
                 let candidate = Snapshot(state: State(visited: _next.visited, value: _next.value, frames: _next.frames, cursors: _next.cursors, admitted: _next.admitted, classes: _next.classes, counts: _next.counts, costs: _next.costs, order: _next.order, node: _next.node, number: _next.number, edge: _next.edge), _value_pc_12: _to)
-                let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
-                SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
-                if retained {
-                try visit(candidate)
-            }
+                try visit(candidate, nil)
             }
 
-            return []
         }
         private static func _visitSuccessors3(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<ValueNumbering>,
-                                                      checking context: inout CheckingContext<CheckingRegisters>?,
-                                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
-                throw $0
-            },
-                                                      _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
+                                                      _ visit: (Snapshot, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
             guard SwiftTLA._nativeEqual(state._value_pc_12, _ControlLocation.location3) else {
             SwiftTLA._noteRefusal("The process is not at this step")
-            return []
+            return
             }
             var _turn: (Bool)?
             let _model = try _loaded.get()
-            var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
-            var yields = SwiftTLA._nativeBranchYieldBuffer(context)
-            defer {
-                SwiftTLA._nativePublishBranchYields(&context, yields)
-            }
 
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, onEvaluationFailure: onAlternativeFailure, {
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     _turn = .some(try SwiftTLA._authoredResult($0.`leave`()))
                 }) { _next in
                 let _to: _ControlLocation
@@ -1224,34 +1002,20 @@ package struct ValueNumbering {
                 _to = _ControlLocation.location0
             }
                 let candidate = Snapshot(state: State(visited: _next.visited, value: _next.value, frames: _next.frames, cursors: _next.cursors, admitted: _next.admitted, classes: _next.classes, counts: _next.counts, costs: _next.costs, order: _next.order, node: _next.node, number: _next.number, edge: _next.edge), _value_pc_12: _to)
-                let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
-                SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
-                if retained {
-                try visit(candidate)
-            }
+                try visit(candidate, nil)
             }
 
-            return []
         }
         private static func _visitSuccessors4(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<ValueNumbering>,
-                                                      checking context: inout CheckingContext<CheckingRegisters>?,
-                                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
-                throw $0
-            },
-                                                      _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
+                                                      _ visit: (Snapshot, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
             guard SwiftTLA._nativeEqual(state._value_pc_12, _ControlLocation.location4) else {
             SwiftTLA._noteRefusal("The process is not at this step")
-            return []
+            return
             }
             var _turn: (Bool)?
             let _model = try _loaded.get()
-            var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
-            var yields = SwiftTLA._nativeBranchYieldBuffer(context)
-            defer {
-                SwiftTLA._nativePublishBranchYields(&context, yields)
-            }
 
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, onEvaluationFailure: onAlternativeFailure, {
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     _turn = .some(try SwiftTLA._authoredResult($0.`numberNode`()))
                 }) { _next in
                 let _to: _ControlLocation
@@ -1261,34 +1025,20 @@ package struct ValueNumbering {
                 _to = _ControlLocation.location2
             }
                 let candidate = Snapshot(state: State(visited: _next.visited, value: _next.value, frames: _next.frames, cursors: _next.cursors, admitted: _next.admitted, classes: _next.classes, counts: _next.counts, costs: _next.costs, order: _next.order, node: _next.node, number: _next.number, edge: _next.edge), _value_pc_12: _to)
-                let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
-                SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
-                if retained {
-                try visit(candidate)
-            }
+                try visit(candidate, nil)
             }
 
-            return []
         }
         private static func _visitSuccessors5(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<ValueNumbering>,
-                                                      checking context: inout CheckingContext<CheckingRegisters>?,
-                                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
-                throw $0
-            },
-                                                      _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
+                                                      _ visit: (Snapshot, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
             guard SwiftTLA._nativeEqual(state._value_pc_12, _ControlLocation.location5) else {
             SwiftTLA._noteRefusal("The process is not at this step")
-            return []
+            return
             }
             var _turn: (Bool)?
             let _model = try _loaded.get()
-            var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
-            var yields = SwiftTLA._nativeBranchYieldBuffer(context)
-            defer {
-                SwiftTLA._nativePublishBranchYields(&context, yields)
-            }
 
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, onEvaluationFailure: onAlternativeFailure, {
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     _turn = .some(try SwiftTLA._authoredResult($0.`price`()))
                 }) { _next in
                 let _to: _ControlLocation
@@ -1298,42 +1048,23 @@ package struct ValueNumbering {
                 _to = _ControlLocation.location2
             }
                 let candidate = Snapshot(state: State(visited: _next.visited, value: _next.value, frames: _next.frames, cursors: _next.cursors, admitted: _next.admitted, classes: _next.classes, counts: _next.counts, costs: _next.costs, order: _next.order, node: _next.node, number: _next.number, edge: _next.edge), _value_pc_12: _to)
-                let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
-                SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
-                if retained {
-                try visit(candidate)
-            }
+                try visit(candidate, nil)
             }
 
-            return []
         }
         private static func _visitSuccessors6(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<ValueNumbering>,
-                                                      checking context: inout CheckingContext<CheckingRegisters>?,
-                                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
-                throw $0
-            },
-                                                      _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
+                                                      _ visit: (Snapshot, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
             let _model = try _loaded.get()
-            var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
-            var yields = SwiftTLA._nativeBranchYieldBuffer(context)
-            defer {
-                SwiftTLA._nativePublishBranchYields(&context, yields)
-            }
 
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, onEvaluationFailure: onAlternativeFailure, {
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`_swiftTLATerminating`())
                 }) { _next in
 
                 let candidate = Snapshot(state: State(visited: _next.visited, value: _next.value, frames: _next.frames, cursors: _next.cursors, admitted: _next.admitted, classes: _next.classes, counts: _next.counts, costs: _next.costs, order: _next.order, node: _next.node, number: _next.number, edge: _next.edge), _value_pc_12: state._value_pc_12)
-                let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
-                SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
-                if retained {
-                    try visit(candidate)
-                }
+                try visit(candidate, nil)
             }
 
-            return []
         }
         private static func _authoredModel(_ state: Snapshot, configuration: Configuration) throws -> ValueNumbering {
             return ValueNumbering(_swiftTLALoading: state.state, configuration: configuration, position: Self._authoredPosition(state._value_pc_12))
@@ -1375,27 +1106,6 @@ package struct ValueNumbering {
                 return .location6
 
             }
-        }
-        public func visitSuccessors(for action: Action, checking context: inout CheckingContext<CheckingRegisters>,
-                                    _ visit: (Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            var run: CheckingContext<CheckingRegisters>? = context
-            defer {
-                context = run!
-            }
-            var found = false
-            do {
-                let failures = try _visitSuccessors(for: action, model: _loadedModel(), checking: &run) { execution in
-                    found = true
-                    if try !visit(Self(execution: execution, configuration: configuration)) {
-                        throw _StopSuccessorTraversal()
-                    }
-                }
-                if let failure = SwiftTLA._firstNativeEvaluationFailure(failures) {
-                    throw failure
-                }
-            } catch is _StopSuccessorTraversal {
-            }
-            return found
         }
         @_documentation(visibility: internal)
         public func _recordedAction(_ call: SwiftTLA.FormalActionCall) throws -> Action? {
@@ -1460,59 +1170,36 @@ package struct ValueNumbering {
                 []
             }
         }
-        private func _successors(for action: Action) throws -> [Snapshot] {
-            var context: CheckingContext<CheckingRegisters>?
-            return try _successors(for: action, checking: &context)
-        }
-        private func _successors(for action: Action, checking context: inout CheckingContext<CheckingRegisters>?) throws -> [Snapshot] {
-            var result: [Snapshot] = []
-            let failures = try _visitSuccessors(for: action, model: _loadedModel(), checking: &context) {
-                SwiftTLA._appendNativeOutcome(&result, $0)
-            }
-            if let failure = SwiftTLA._firstNativeEvaluationFailure(failures) {
-                throw failure
-            }
-            return result
-        }
         private func _loadedModel() -> SwiftTLA._AuthoredLoad<ValueNumbering> {
             SwiftTLA._authoredLoad {
                 try Self._authoredModel(_execution, configuration: configuration)
             }
         }
-        private func _visitSuccessors(for action: Action, model _loaded: SwiftTLA._AuthoredLoad<ValueNumbering>, checking context: inout CheckingContext<CheckingRegisters>?,
-                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
-                throw $0
-            },
-                                      _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
+
+        private func _visitOutcomes(for action: Action, model _loaded: SwiftTLA._AuthoredLoad<ValueNumbering>,
+                                    _ visit: (Snapshot, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
             switch action {
                 case .nextRoot:
 
-            return try Self._visitSuccessors0(from: _execution, configuration: configuration, model: _loaded, checking: &context,
-                onAlternativeFailure: onAlternativeFailure, visit)
+            return try Self._visitSuccessors0(from: _execution, configuration: configuration, model: _loaded, visit)
             case .startWalk:
 
-                return try Self._visitSuccessors1(from: _execution, configuration: configuration, model: _loaded, checking: &context,
-                    onAlternativeFailure: onAlternativeFailure, visit)
+                return try Self._visitSuccessors1(from: _execution, configuration: configuration, model: _loaded, visit)
             case .descend:
 
-                return try Self._visitSuccessors2(from: _execution, configuration: configuration, model: _loaded, checking: &context,
-                    onAlternativeFailure: onAlternativeFailure, visit)
+                return try Self._visitSuccessors2(from: _execution, configuration: configuration, model: _loaded, visit)
             case .leave:
 
-                return try Self._visitSuccessors3(from: _execution, configuration: configuration, model: _loaded, checking: &context,
-                    onAlternativeFailure: onAlternativeFailure, visit)
+                return try Self._visitSuccessors3(from: _execution, configuration: configuration, model: _loaded, visit)
             case .numberNode:
 
-                return try Self._visitSuccessors4(from: _execution, configuration: configuration, model: _loaded, checking: &context,
-                    onAlternativeFailure: onAlternativeFailure, visit)
+                return try Self._visitSuccessors4(from: _execution, configuration: configuration, model: _loaded, visit)
             case .price:
 
-                return try Self._visitSuccessors5(from: _execution, configuration: configuration, model: _loaded, checking: &context,
-                    onAlternativeFailure: onAlternativeFailure, visit)
+                return try Self._visitSuccessors5(from: _execution, configuration: configuration, model: _loaded, visit)
             case .Terminating:
 
-                return try Self._visitSuccessors6(from: _execution, configuration: configuration, model: _loaded, checking: &context,
-                    onAlternativeFailure: onAlternativeFailure, visit)
+                return try Self._visitSuccessors6(from: _execution, configuration: configuration, model: _loaded, visit)
             }
         }
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1523,29 +1210,6 @@ package struct ValueNumbering {
         public static func _admits(_ _input: Action, on _model: ValueNumbering) -> SwiftTLA.TLAValue.BooleanLiteralType {
 
             return true
-        }
-        public func successors(for action: Action) throws -> [Self] {
-            try SwiftTLA._nativeMap(_successors(for: action)) { execution in
-                return Self(execution: execution, configuration: configuration)
-            }
-        }
-        public func successor(for action: Action, matching target: Snapshot) throws -> Self? {
-            var context: CheckingContext<CheckingRegisters>?
-            var match: Self?
-            do {
-                let failures = try _visitSuccessors(for: action, model: _loadedModel(), checking: &context) { execution in
-                    if SwiftTLA._nativeEqual(execution, target) {
-                        match = Self(execution: execution, configuration: configuration)
-                        throw _StopSuccessorTraversal()
-                    }
-                }
-                if let failure = SwiftTLA._firstNativeEvaluationFailure(failures) {
-                    throw failure
-                }
-            } catch is _StopSuccessorTraversal {
-                return match
-            }
-            return nil
         }
         fileprivate static func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<ValueNumbering>, _ visit: (Action) throws -> Void) throws {
 
@@ -1585,81 +1249,40 @@ package struct ValueNumbering {
             }
             return result
         }
-        public func successors() throws -> [(action: Action, machine: Self)] {
-            var context: CheckingContext<CheckingRegisters>?
-            var result: [(action: Action, machine: Self)] = []
-            _ = try _visitSuccessors(checking: &context) { action, machine in
-                SwiftTLA._appendNativeOutcome(&result, (action, machine))
-                return true
-            }
-            return result
-        }
-        private func _visitSuccessors(checking context: inout CheckingContext<CheckingRegisters>?,
-                                      _ visit: (Action, Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try _visitSuccessors(checking: &context, visit, streamFailures: false, onEvaluationFailure: { action, reason in
-                throw MachineActionEvaluationFailure(action: action, reason: reason)
-            })
-        }
-        private func _visitSuccessors(checking context: inout CheckingContext<CheckingRegisters>?,
-                                      _ visit: (Action, Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType,
-                                      streamFailures: SwiftTLA.TLAValue.BooleanLiteralType = true,
-                                      onEvaluationFailure: (Action, NativeMachineEvaluationError) throws -> SwiftTLA.TLAValue.BooleanLiteralType)
-            throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            var found = false
+        public func visitOutcomes(for selected: Action?, _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws {
             let _loaded = _loadedModel()
             do {
                 func _visitAction(_ action: Action) throws {
-                    context?._checkingAction?(action)
-                    defer {
-                        context?._checkingAction?(nil)
+                    guard try visit(.attempt(action)) else {
+                        throw _StopSuccessorTraversal()
                     }
-                    context?._prepareArrivalEvaluationAction()
                     var callbackFailed = false
-                    func _alternativeFailed(_ reason: NativeMachineEvaluationError) throws {
-                        // Arrival probes need the action's recorded history before they throw.
-                        guard streamFailures else {
-                            throw reason
-                        }
-                        do {
-                            if try !onEvaluationFailure(action, reason) {
-                                throw _StopSuccessorTraversal()
-                            }
-                        } catch {
-                            callbackFailed = true
-                            throw error
-                        }
-                    }
-                    var failures: [NativeMachineEvaluationError] = []
                     do {
-                        failures = try _visitSuccessors(for: action, model: _loaded, checking: &context, onAlternativeFailure: _alternativeFailed) { execution in
-                            found = true
+                        try _visitOutcomes(for: action, model: _loaded, { execution, reply in
+                            let next = Self(execution: execution, configuration: configuration)
+                            let branch = SwiftTLA.NativeBranchYield(arm: nil)
                             do {
-                                if try !visit(action, Self(execution: execution, configuration: configuration)) {
+                                guard try visit(.step(.init(action: action, successor: next, outputs: [],
+                                    reply: reply, branch: branch))) else {
                                     throw _StopSuccessorTraversal()
                                 }
                             } catch {
                                 callbackFailed = true
                                 throw error
                             }
-                        }
+                        })
                     } catch let reason as NativeMachineEvaluationError where !callbackFailed && SwiftTLA._nativeIsModelEvaluationFailure(reason) {
-                        SwiftTLA._appendNativeOutcome(&failures, reason)
-                    } catch {
-                        throw error
-                    }
-                    if !SwiftTLA._nativeIsEmpty(failures), let arrival = context?._arrivalEvaluationFailure(action: action, failures: failures) {
-            throw arrival
-                    }
-                    for reason in failures {
-                        if try !onEvaluationFailure(action, reason) {
-                            throw _StopSuccessorTraversal()
-                        }
+                        throw MachineActionEvaluationFailure(action: action, reason: reason)
                     }
                 }
-                try Self._visitActionCandidates(model: _loaded, _visitAction)
+                if let selected {
+                    try _visitAction(selected)
+                }
+                else {
+                    try Self._visitActionCandidates(model: _loaded, _visitAction)
+                }
             } catch is _StopSuccessorTraversal {
             }
-            return found
         }
         public func enabledActions() throws -> [Action] {
             try SwiftTLA._nativeFilter(actionCandidates()) {
@@ -1667,9 +1290,10 @@ package struct ValueNumbering {
             }
         }
         private func _sendOutcome(for action: Action) throws -> SwiftTLA._NativeSendOutcome<Snapshot> {
-            var context: CheckingContext<CheckingRegisters>?
-            return try SwiftTLA._nativeCollectSendOutcome { visit in
-                try _visitSuccessors(for: action, model: _loadedModel(), checking: &context, visit)
+            try SwiftTLA._nativeCollectSendOutcome { visit in
+                try _visitOutcomes(for: action, model: _loadedModel(), { execution, reply in
+                    visit(execution, reply)
+                })
             }
         }
         private mutating func _applySelected(_ action: Action) throws {
@@ -1959,8 +1583,7 @@ package struct ValueNumbering {
         public func satisfiesStateConstraint() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             true
         }
-        public func satisfiesActionConstraint(to successor: Self,
-            checking context: inout CheckingContext<CheckingRegisters>) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        public func satisfiesActionConstraint(to successor: Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             true
         }
         fileprivate static func _readInvariant0(_ _model: ValueNumbering) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -2200,24 +1823,23 @@ package struct ValueNumbering {
             6
         }
         @_documentation(visibility: internal)
-        public func _systemInsideSteps(_ number: SwiftTLA.TLAValue.IntegerLiteralType,
-                                       failed: (Action, SwiftTLA.NativeMachineEvaluationError) throws -> ()) throws
-            -> [(action: Action, member: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
+        public func _visitSystemInside(_ number: SwiftTLA.TLAValue.IntegerLiteralType, for selected: Action?,
+                                         _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> Swift.Bool) throws {
             switch number {
             case 1:
-                return try _systemTurnSteps(of: .nextRoot, failed: failed)
+                return try _visitSystemTurn(of: .nextRoot, for: selected, visit)
             case 2:
-                return try _systemTurnSteps(of: .startWalk, failed: failed)
+                return try _visitSystemTurn(of: .startWalk, for: selected, visit)
             case 3:
-                return try _systemTurnSteps(of: .descend, failed: failed)
+                return try _visitSystemTurn(of: .descend, for: selected, visit)
             case 4:
-                return try _systemTurnSteps(of: .leave, failed: failed)
+                return try _visitSystemTurn(of: .leave, for: selected, visit)
             case 5:
-                return try _systemTurnSteps(of: .numberNode, failed: failed)
+                return try _visitSystemTurn(of: .numberNode, for: selected, visit)
             case 6:
-                return try _systemTurnSteps(of: .price, failed: failed)
+                return try _visitSystemTurn(of: .price, for: selected, visit)
             default:
-                return []
+                return
             }
         }
         @_documentation(visibility: internal)
@@ -2801,7 +2423,7 @@ package struct ValueNumbering {
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
     }
 
-    public func _visitLinkedInputs(_ _visit: (_Input) -> ()) throws {
+    public func _visitLinkedInputs(_ _visit: (_Input) throws -> ()) throws {
 
     }
 
@@ -2906,7 +2528,7 @@ package struct ValueNumbering {
         #else
         let _build = "release"
         #endif
-        return ("292bcad8e2bbd3c9fbf1d92ed0fcce0d3fa52a575bd2f5666a35b297abd40812", _build, [])
+        return ("02b326afc3258c241edf388cc2b0887e7a43d36d06ca6504ed555ceab3cd435b", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

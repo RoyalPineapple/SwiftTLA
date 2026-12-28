@@ -36,6 +36,24 @@ package struct GeneratedTLCOracleReport: Codable, Sendable {
         }
     }
 
+    /// Bind the exact assumption diagnostic, its formal observations and its process receipt to this run.
+    struct StartupCapture: Codable, Equatable, Sendable {
+        let evaluations: String
+        let process: String
+        let diagnostic: String
+
+        init(in root: URL) throws {
+            func digest(_ name: String) throws -> String {
+                let url = try RetainedFiles.resolve(root.appendingPathComponent(name), beneath: root)
+                return SHA256.hex(try Data(contentsOf: url))
+            }
+            evaluations = try digest("tlc-evaluation.bin")
+            process = try digest("tlc-process.json")
+            diagnostic = try digest("logs/tlc.stdout.log")
+        }
+    }
+
+    var startupCapture: StartupCapture?
     var capture: Capture?
     package var publicActions: [String: ValidationVerdict]?
     package let schema: String
@@ -152,7 +170,8 @@ package enum GeneratedTLCOracle {
         ]
         if let bundle = try rendered.initialEvaluationFailureBundle() {
             identity["initialFailureInput"] = try inputIdentity(bundle: bundle, pin: pin,
-                arguments: ["-workers", "1", "-fp", "1"], invocation: .propertyCheck)
+                arguments: ["-workers", "1", "-fp", "1"], invocation: .propertyCheck,
+                captureEvaluations: rendered.initialEvaluationFailureBundle(capturingRecord: true) != nil)
         }
         return try reportIdentity(identity)
     }
@@ -181,6 +200,31 @@ package enum GeneratedTLCOracle {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
         let work = directory.appendingPathComponent("work")
         try FileManager.default.createDirectory(at: work, withIntermediateDirectories: false)
+        let initialEvaluationFailure = try captureInitialEvaluationFailure(
+            rendered: rendered, id: id, maximumStates: maximumStates, timeout: timeout,
+            tools: tools, pin: pin, directory: directory, work: work, process: process)
+        if initialEvaluationFailure == .violated {
+            let probe = try rendered.initialEvaluationFailureBundle(capturingRecord: true)
+            guard let bundle = try probe ?? rendered.initialEvaluationFailureBundle() else {
+                throw Error.invalidOutcome("missing initialization probe")
+            }
+            // No Init, property run, or graph for a failed startup. The independent
+            // invocation identity is the check of the actual generated obligation.
+            let identity = try inputIdentity(bundle: bundle, pin: pin, arguments: ["-workers", "1", "-fp", "1"],
+                invocation: .propertyCheck, captureEvaluations: probe != nil)
+            let retained = directory.appendingPathComponent("tlc-initial-failure")
+            let report = GeneratedTLCOracleReport(
+                startupCapture: probe == nil ? nil : try .init(in: retained),
+                schema: "swifttla.generated-tlc-oracle", caseID: id, scenario: scenario.name,
+                maximumStates: maximumStates, graphComplete: false, graphInputSHA256: identity,
+                initialEvaluationFailure: .violated,
+                properties: Dictionary(uniqueKeysWithValues: selected.map { ($0, ValidationVerdict.unavailable) }),
+                deadlock: rendered.checksDeadlock ? .unavailable : nil, deadlockSelected: rendered.checksDeadlock)
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.sortedKeys, .prettyPrinted]
+            try encoder.encode(report).write(to: directory.appendingPathComponent("oracle.json"), options: .atomic)
+            return report
+        }
         var interactions: [String: ValidationVerdict] = [:]
         for (index, check) in rendered.publicActionChecks.enumerated() {
             try retainGeneratedInputs(check.bundle, in: directory.appendingPathComponent("expect-\(index)-generated"))
@@ -233,9 +277,6 @@ package enum GeneratedTLCOracle {
             return report
         }
 
-        let initialEvaluationFailure = try captureInitialEvaluationFailure(
-            rendered: rendered, id: id, maximumStates: maximumStates, timeout: timeout,
-            tools: tools, pin: pin, directory: directory, work: work, process: process)
         let graphChecks = selected.intersection(rendered.invariantNames.union(rendered.reachabilityNames))
         let decisive = scenario.checkingMode == .decisiveCounterexample
         guard !decisive || (graphChecks.count == 1 && selected == graphChecks) else {
@@ -393,14 +434,48 @@ package enum GeneratedTLCOracle {
         timeout: TimeInterval, tools: ResolvedTLCToolchain, pin: TLCReferencePin,
         directory: URL, work: URL, process: TLCProcessAdapter
     ) throws -> ValidationVerdict? {
-        guard let bundle = try rendered.initialEvaluationFailureBundle() else { return nil }
+        let recording = try rendered.initialEvaluationFailureBundle(capturingRecord: true)
+        guard let bundle = try recording ?? rendered.initialEvaluationFailureBundle() else { return nil }
         try retainGeneratedInputs(bundle, in: directory.appendingPathComponent("initial-failure-generated"))
         let retained = directory.appendingPathComponent("tlc-initial-failure")
         let outcome = try run(bundle: bundle, id: id, maximumStates: maximumStates,
             timeout: timeout, tools: tools, pin: pin, workRoot: work,
             retained: retained,
-            invocation: .propertyCheck, renderedActions: [], process: process)
+            invocation: .propertyCheck, renderedActions: [], process: process,
+            captureEvaluations: recording != nil)
         return try initialFailureVerdict(outcome: outcome, retained: retained, module: bundle.root.name)
+    }
+
+    /// One framed PrintT from the probe, before its own failing assumption. Reject
+    /// free text, partial logs, or a second PrintT masquerading as evidence of this site.
+    static func initialEvents(in directory: URL, bundle: TLAModuleBundle) throws -> [CanonicalValue] {
+        let captured = try TLCEvaluationOutput(reading: directory.appendingPathComponent("tlc-evaluation.bin"))
+        guard captured.prints.count == 1, case .value(let raw) = captured.prints[0],
+              case .orderedSet(let events) = try raw.decodingConfiguredValues(
+                formalStrings: false, int64: bundle.usesConfiguredInt64), !events.isEmpty else {
+            throw Error.invalidOutcome("missing initialization events")
+        }
+        return try events.map { event in
+            guard case .orderedRecord(let entries) = event, entries.count == 4,
+                  Set(entries.map(\.name)) == ["site", "kind", "operands", "before"],
+                  let before = entries.first(where: { $0.name == "before" }),
+                  case .orderedTuple(let fields) = before.value else {
+                throw Error.invalidOutcome("malformed initialization event")
+            }
+            // Tokens and cause labels are compiler metadata. Decode only authored values.
+            let prefix: [CanonicalValue] = try fields.map { item in
+                guard case .orderedRecord(let pair) = item, pair.count == 2,
+                      let name = pair.first(where: { $0.name == "name" }),
+                      let value = pair.first(where: { $0.name == "value" }) else {
+                    throw Error.invalidOutcome("malformed initialization prefix")
+                }
+                return .record(["name": name.value, "value": try value.value.decodingConfiguredValues(
+                    formalStrings: bundle.usesFormalStringEncoding, int64: false)])
+            }
+            var record = Dictionary(uniqueKeysWithValues: entries.map { ($0.name, $0.value) })
+            record["before"] = .tuple(prefix)
+            return .record(record)
+        }
     }
 
     package static func initialFailureVerdict(

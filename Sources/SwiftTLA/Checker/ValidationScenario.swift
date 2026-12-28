@@ -55,9 +55,7 @@ public struct ModelChecks<Property: Hashable & Sendable>: Equatable, Sendable {
     package private(set) var capturesInvocationScope = false
     /// Also used by graph consumers that stream through all evaluation failures.
     package var capturesIdentityEvidence = false
-    package var capturesCheckingContextAccess = false
     package var serviceReplies: ServiceReplyEvidence?
-    package private(set) var retainsOrderedActionFailureHistory = true
     package var boundaryTemporalProperties: Set<Property> = []
 
     public let globalFreeze: GlobalFreeze?
@@ -91,12 +89,6 @@ public struct ModelChecks<Property: Hashable & Sendable>: Equatable, Sendable {
         return checks
     }
 
-    /// The caller consumes traversal outcomes without retaining the reached write diagnostics.
-    package var omittingOrderedActionFailureHistory: Self {
-        var checks = self
-        checks.retainsOrderedActionFailureHistory = false
-        return checks
-    }
 }
 
 package protocol ModelValidationScenario: Sendable {
@@ -110,7 +102,6 @@ package protocol ModelValidationScenario: Sendable {
     var expectations: [Property: ValidationExpectation] { get }
     var deadlockExpectation: ValidationExpectation? { get }
     func initialMachines() throws -> [Machine]
-    func initialOutcomes() throws -> InitialEvaluationOutcomes<Machine>
     func fairnessConditions(on machine: Machine) throws -> [MachineFairnessCondition<Machine.Snapshot, Machine.Action>]
     var formalPropertyNames: [Property: String] { get }
     var usesView: Bool { get }
@@ -128,7 +119,7 @@ package protocol ModelValidationScenario: Sendable {
     func checkPublicActions() throws -> [PublicActionResult]
     /// The same conversation supplies streaming events and, when requested, the retained rows.
     func runValidation(
-        initialOutcomes: InitialEvaluationOutcomes<Machine>, maximumStates: Int,
+        initialMachines: [Machine], maximumStates: Int,
         checking: ModelChecks<Property>, stopOnViolation: Bool, stopOnReachability: Bool,
         fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>], fairnessFailure: (any Error)?,
         recording: (retainGraph: Bool, projectIdentity: Bool),
@@ -260,10 +251,6 @@ extension ModelValidationScenario {
     package static var modelDeclarationName: String { String(describing: Machine.self) }
     package func externalRunParameters() throws -> TLAStateProjection? { nil }
 
-    package func initialOutcomes() throws -> InitialEvaluationOutcomes<Machine> {
-        try .init(states: initialMachines(), failures: [])
-    }
-
     package var checkingMode: ValidationCheckingMode { .exhaustive }
     package var usesView: Bool { false }
     package var selectedViewOperator: String? { nil }
@@ -278,31 +265,21 @@ extension ModelValidationScenario {
         stopOnViolation: Bool, stopOnReachability: Bool,
         fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>] = [],
         emit: (MachineValidationEvent<Machine>) throws -> Void) throws -> MachineValidationSummary<Property> {
-        try runValidation(initialOutcomes: initialOutcomes(), maximumStates: maximumStates,
+        try runValidation(initialMachines: initialMachines(), maximumStates: maximumStates,
             checking: checking, stopOnViolation: stopOnViolation,
             stopOnReachability: stopOnReachability, fairness: fairness, emit: emit)
     }
 
     package func runValidation(
-        initialOutcomes: InitialEvaluationOutcomes<Machine>, maximumStates: Int,
+        initialMachines: [Machine], maximumStates: Int,
         checking: ModelChecks<Property>, stopOnViolation: Bool, stopOnReachability: Bool,
         fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>] = [],
         emit: (MachineValidationEvent<Machine>) throws -> Void) throws -> MachineValidationSummary<Property> {
-        try runValidation(initialOutcomes: initialOutcomes, maximumStates: maximumStates,
+        try runValidation(initialMachines: initialMachines, maximumStates: maximumStates,
             checking: checking, stopOnViolation: stopOnViolation, stopOnReachability: stopOnReachability,
             fairness: fairness, fairnessFailure: nil, recording: (retainGraph: false, projectIdentity: false)) {
             try emit($0.event)
         }.summary
-    }
-
-    package func runValidation(
-        initialMachines: [Machine], maximumStates: Int, checking: ModelChecks<Property>,
-        stopOnViolation: Bool, stopOnReachability: Bool,
-        fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>] = [],
-        emit: (MachineValidationEvent<Machine>) throws -> Void) throws -> MachineValidationSummary<Property> {
-        try runValidation(initialOutcomes: .init(states: initialMachines, failures: []), maximumStates: maximumStates,
-            checking: checking, stopOnViolation: stopOnViolation, stopOnReachability: stopOnReachability,
-            fairness: fairness, emit: emit)
     }
 
     package func captureValidation(initialMachines: [Machine], maximumStates: Int, checking: ModelChecks<Property>,
@@ -321,21 +298,21 @@ extension ModelValidationScenario {
         fairnessFailure: (any Error)? = nil, retaining: Bool, projectIdentity: Bool = true,
         observe: (MachineValidationObservation<Machine>) throws -> Void
     ) throws -> (summary: MachineValidationSummary<Property>, graph: CheckedGraph<Machine>?) {
-        try runValidation(initialOutcomes: .init(states: initialMachines, failures: []), maximumStates: maximumStates,
+        try runValidation(initialMachines: initialMachines, maximumStates: maximumStates,
             checking: checking, stopOnViolation: stopOnViolation, stopOnReachability: stopOnReachability,
             fairness: fairness, fairnessFailure: fairnessFailure,
             recording: (retainGraph: retaining, projectIdentity: projectIdentity), observe: observe)
     }
 
     package func runValidation(
-        initialOutcomes: InitialEvaluationOutcomes<Machine>, maximumStates: Int,
+        initialMachines: [Machine], maximumStates: Int,
         checking: ModelChecks<Property>, stopOnViolation: Bool, stopOnReachability: Bool,
         fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>], fairnessFailure: (any Error)?,
         recording: (retainGraph: Bool, projectIdentity: Bool),
         observe: (MachineValidationObservation<Machine>) throws -> Void
     ) throws -> (summary: MachineValidationSummary<Property>, graph: CheckedGraph<Machine>?) {
         guard !usesView else { throw ExplorationError.viewRequiresStreamingValidation }
-        return try CheckerRun.validate(initialOutcomes: initialOutcomes, maximumStates: maximumStates,
+        return try CheckerRun.validate(initialMachines: initialMachines, maximumStates: maximumStates,
             checking: checking, stopOnViolation: stopOnViolation, stopOnReachability: stopOnReachability,
             fairness: fairness, fairnessFailure: fairnessFailure, retaining: recording.retainGraph, observe: observe)
     }

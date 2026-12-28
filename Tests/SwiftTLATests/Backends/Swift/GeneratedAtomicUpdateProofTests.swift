@@ -196,15 +196,14 @@ struct GeneratedAtomicUpdateProofTests {
         let initials = try #require(members.first {
             $0.as(FunctionDeclSyntax.self)?.name.text == "_initialStates"
         })
-        let values = try #require(try checkedInitialValues(initials.description))
-        #expect(values.first == 0 && values.second == 1)
-        _ = try #require(members.first { declaration in
-            guard let function = declaration.as(FunctionDeclSyntax.self) else { return false }
-            return function.name.text == "_visitSuccessors"
-                && function.signature.parameterClause.parameters.contains {
-                    $0.firstName.text == "onEvaluationFailure"
-                }
-        })
+        let source = initials.trimmedDescription.filter { !$0.isWhitespace }
+        #expect(source.components(separatedBy: "GeneratedAtomicCopyProofModel()").count == 2)
+        #expect(source.contains("State(first:_model.first,second:_model.second)"))
+        let start = try GeneratedAtomicCopyProofModel.Machine.makeMachine()
+        #expect(start.state.first == 0 && start.state.second == 1)
+        let visitor = try #require(members.first { $0.as(FunctionDeclSyntax.self)?.name.text == "visitOutcomes" })
+        #expect(visitor.trimmedDescription.contains("MachineOutcome<Self>"))
+        #expect(!visitor.trimmedDescription.contains("onEvaluationFailure"))
     }
 
     @Test("A captured Boolean equality uses its compiled operands and operator")
@@ -392,49 +391,6 @@ struct GeneratedAtomicUpdateProofTests {
         #expect(dispatched.first?.action == .copy)
         #expect(dispatched.first?.machine.state.first == 1)
         #expect(dispatched.first?.machine.state.second == 1)
-    }
-
-    private func checkedInitialValues(_ source: String) throws -> (first: Int, second: Int)? {
-        let integerType = NSRegularExpression.escapedPattern(for: nativeIntType)
-        let pattern = #"""
-        \A private \s+ static \s+ func \s+ _initialStates
-        \( _selectedInitial: \s* State\? \s* = \s* nil \)
-        \s* throws \s* -> \s* SwiftTLA\.InitialEvaluationOutcomes \s* < \s* Snapshot \s* > \s* \{
-        \s* var \s+ result: \s* \[Snapshot\] \s* = \s* \[\]
-        \s* var \s+ failures: \s* \[SwiftTLA\.InitialEvaluationFailure\] \s* = \s* \[\]
-        \s* var \s+ evaluatingInitializerOrdinal: \s* \#(integerType)\?
-        \s* var \s+ evaluatingInitialBindings: \s* @Sendable \s* \(\) \s* throws \s* -> \s* SwiftTLA\.TLAStateProjection
-        \s* = \s* \{ \s* try \s+ SwiftTLA\._nativeFormalProjection \( \s* \[\] \) \s* \}
-        \s* try \s+ SwiftTLA\._visitNativeInitialBranch \s* \( \s* \{
-        \s* evaluatingInitialBindings \s* = \s* \{ \s* try \s+ SwiftTLA\._nativeFormalProjection \( \s* \[\] \) \s* \}
-        \s* evaluatingInitializerOrdinal \s* = \s* 0
-        \s* let \s+ _value_first_0: \s* \#(integerType) \s* = \s* (-?[0-9]+)
-        \s* evaluatingInitializerOrdinal \s* = \s* nil
-        \s* guard \s+ SwiftTLA\._nativeIntInitialMatches \( _selectedInitial\?\.first, \s* _value_first_0 \) \s* else \s* \{ \s* return \s* \}
-        \s* evaluatingInitialBindings \s* = \s* \{ \s* \[_value_first_0\] \s+ in
-        \s* try \s+ SwiftTLA\._nativeFormalProjection \( \s* \[
-        SwiftTLA\._nativeFormalProjectionEntry\(Self\.__swifttlaFormalProjectionTokens,\s*at:\s*0,
-        \s* value: \s* SwiftTLA\._nativeFormalInt\(_value_first_0\) \) \] \) \s* \}
-        \s* evaluatingInitializerOrdinal \s* = \s* 1
-        \s* let \s+ _value_second_1: \s* \#(integerType) \s* = \s* (-?[0-9]+)
-        \s* evaluatingInitializerOrdinal \s* = \s* nil
-        \s* guard \s+ SwiftTLA\._nativeIntInitialMatches \( _selectedInitial\?\.second, \s* _value_second_1 \) \s* else \s* \{ \s* return \s* \}
-        \s* SwiftTLA\._appendNativeOutcome \( &result, \s* Snapshot \( state: \s* State \( first: \s* _value_first_0, \s* second: \s* _value_second_1 \) \) \)
-        \s* \}, \s* onEvaluationFailure: \s* \{ \s* failure \s+ in
-        \s* SwiftTLA\._appendNativeOutcome \( &failures, \s* SwiftTLA\._nativeInitialFailure \(
-        \s* evaluatingInitializerOrdinal,
-        \s* failure: \s* failure, \s* projectingBefore: \s* evaluatingInitialBindings \) \)
-        \s* \} \s* \)
-        \s* return \s+ SwiftTLA\._nativeInitialOutcomes \s* \( \s* states: \s* result, \s* failures: \s* failures \)
-        \s* \} \s* \z
-        """#
-        let regex = try NSRegularExpression(pattern: pattern, options: .allowCommentsAndWhitespace)
-        let text = source as NSString
-        guard let match = regex.firstMatch(in: source, range: NSRange(location: 0, length: text.length)),
-              match.range == NSRange(location: 0, length: text.length),
-              let first = Int(text.substring(with: match.range(at: 1))),
-              let second = Int(text.substring(with: match.range(at: 2))) else { return nil }
-        return (first, second)
     }
 
     private func compiledProofModel(named name: String = "GeneratedAtomicCopyProofModel") throws -> MacroCompilation {

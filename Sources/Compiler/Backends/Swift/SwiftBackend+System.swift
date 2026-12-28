@@ -520,8 +520,10 @@ extension SwiftBackend {
             switch claim.kind {
             case .invariant:
                 return ".invariant(.\(name(claim.name)), name: \(String(reflecting: claim.formalName)), "
-                    + "swiftName: \(String(reflecting: claim.name))) { Self._readInvariant\(index)($0) }"
-            case .reachable: kind = "reachable"
+                    + "swiftName: \(String(reflecting: claim.name)), observesSystem: \(claim.observesSystem)) { Self._readInvariant\(index)($0) }"
+            case .reachable:
+                return ".reachable(.\(name(claim.name)), name: \(String(reflecting: claim.name)), "
+                    + "observesSystem: \(claim.observesSystem)) { $0.\(name(claim.name)) }"
             case .temporal: kind = "temporal"
             case .marked(let word, _, perId: true):
                 return ".temporal(.\(name(claim.name)), name: \(String(reflecting: claim.name)), "
@@ -1335,7 +1337,7 @@ extension SwiftBackend {
         let actions = system.own?.actions ?? []
         let cases = actions.map { action in
             let input = WiredSystemSyntax.inputCaseName(action)
-            return "if case .`\(action)` = _own { _visit(Self._linkedInput(.`\(input)`(_own))) }"
+            return "if case .`\(action)` = _own { try _visit(Self._linkedInput(.`\(input)`(_own))) }"
         }
         let body = actions.isEmpty ? "" : """
             try OwnMachine._visitActionCandidates(model: .success(self)) { _own in
@@ -1344,7 +1346,7 @@ extension SwiftBackend {
             """
         return """
             @_documentation(visibility: internal)
-            public func _visitLinkedInputs(_ _visit: (_Input) -> ()) throws {
+            public func _visitLinkedInputs(_ _visit: (_Input) throws -> ()) throws {
                 \(body)
             }
             """

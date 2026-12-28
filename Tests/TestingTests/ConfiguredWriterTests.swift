@@ -11,9 +11,8 @@ struct ConfiguredWriterTests {
     }
 
     private func take(_ machine: Machine, matching: (Taken) throws -> Bool) throws -> Taken {
-        var context = CheckingContext(registers: Machine.CheckingRegisters())
         var matches: [Taken] = []
-        for step in try machine.steps(checking: &context) {
+        for step in try machine.steps() {
             let recorded = try step.machine._recordedTurn(step.action, from: machine.snapshot, to: step.machine.snapshot)
             let turn = try #require(recorded)
             let candidate = Taken(machine: step.machine, turn: turn)

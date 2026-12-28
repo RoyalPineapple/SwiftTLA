@@ -7,11 +7,10 @@ struct DirectedCallsTests {
     @Test("Store claims can observe a serviced request before its caller receives the answer")
     func pendingReply() throws {
         let start = try Store.Machine.makeMachine()
-        var context = CheckingContext(registers: Store.Machine.CheckingRegisters())
-        let starts = try start.steps(checking: &context)
+        let starts = try start.steps()
         try #require(starts.count == 2)
         for send in starts {
-            let choices = try send.machine.steps(checking: &context)
+            let choices = try send.machine.steps()
             let served = try #require(choices.first { !$0.machine.snapshot.queues[1].isEmpty })
             #expect(served.machine.snapshot.queues.map(\.count) == [0, 1])
             let model = try served.machine._systemModel()
@@ -42,8 +41,7 @@ struct DirectedCallsTests {
     }
 
     private func advanceMeter(_ machine: MeterOwner.Machine) throws -> MeterOwner.Machine {
-        var context = CheckingContext(registers: MeterOwner.Machine.CheckingRegisters())
-        let steps = try machine.steps(checking: &context)
+        let steps = try machine.steps()
         try #require(steps.count == 1)
         let step = try #require(steps.first)
         return step.machine
@@ -52,10 +50,10 @@ struct DirectedCallsTests {
     @Test("The result uses the value at the return point and requires a waiting caller")
     func results() throws {
         let start = try Inventory.Machine.makeMachine()
-        let first = try #require(try start._systemSteps(for: .reserve).first)
+        let first = try #require(try start.inputBindings(for: .reserve).first)
         #expect(try first.requests.first?.value(as: Bool.self) == true)
         #expect(first.member.state.available == false)
-        let second = try #require(try first.member._systemSteps(for: .reserve).first)
+        let second = try #require(try first.member.inputBindings(for: .reserve).first)
         #expect(try second.requests.first?.value(as: Bool.self) == false)
         let door = LinkedDoor(Inventory(), role: "inventory")
         #expect(throws: LinkedDoorError.requiresCaller) { try door.send(.reserve) }

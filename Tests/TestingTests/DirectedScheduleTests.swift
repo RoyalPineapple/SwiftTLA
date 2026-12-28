@@ -51,8 +51,7 @@ struct DirectedScheduleTests {
             }
             states.insert(current.snapshot)
             let before = try observe(current._systemModel())
-            var context = CheckingContext(registers: M.CheckingRegisters())
-            let steps = try current.steps(checking: &context)
+            let steps = try current.steps()
             if steps.isEmpty {
                 try #require(depth == 8 && accepted.count == 2 && resumed.count == 2)
                 #expect(returned == accepted)

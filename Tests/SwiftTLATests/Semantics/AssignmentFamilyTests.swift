@@ -55,16 +55,29 @@ struct AssignmentFamilyTests {
             "\(name)=\(try committed(turn).description),\(Expected.entryTail)"
         }
 
-        guard case .initialized(let state) = Expected.initialSuccess.outcome,
-              case .overflow(let initializer, _, let initialOperands) = Expected.initialOverflow.outcome else {
-            Issue.record("Missing authored initializer outcomes")
+        guard case .initialized(let state) = Expected.initialSuccess.outcome else {
+            Issue.record("Missing authored initializer state")
             return
         }
         expected.append("initial=\(state.description)")
-        let initialOrdinal = initializer - 1
-        let initialPrefix = Expected.initialOverflow.writes.map { "\($0.field.rawValue)=\($0.value)" }.joined(separator: ",")
-        expected.append("initialOverflow=\(initialOrdinal):\(initialOperands.map(String.init).joined(separator: ",")):\(initialPrefix)")
         #expect(output.output.split(whereSeparator: \.isNewline).map(String.init) == expected)
+    }
+
+    @Test("A reached Swift overflow terminates the client before it returns any starts")
+    func trappingClient() throws {
+        let initialization = try expand(AssignmentFamilyFixtures.initialization, fileName: "Initialization.swift")
+        let output = try runExternalGeneratedConsumer(files: [
+            ("Initialization.swift", initialization), ("Client.swift", """
+            @main struct Client {
+                static func main() {
+                    do {
+                        _ = try AssignmentFamilyInitialization.Machine.initialMachines(configuration: .init(overflow: 1))
+                    } catch { return }
+                }
+            }
+            """)
+        ])
+        #expect(output.status != 0, "\(output.output)")
     }
 
     @Test("The fourth read names the third assignment even when the first assignment has the same value")

@@ -73,8 +73,6 @@ struct Explore {
     private(set) var unfrozenMove = false
     /// The source being expanded has had an arrival.
     private(set) var moved = false
-    /// A failed evaluation prevents a source with no successful move from proving deadlock.
-    private(set) var sourceFailed = false
     /// What was found so far, as `Findings` says. `window`: the last source of the first finding's level, while a
     /// stop there could lead instead of it; zero otherwise. `stopLeads`: the first stop came before any finding.
     private(set) var sources: [Int] = []
@@ -238,7 +236,7 @@ struct Explore {
         }
     }
 
-    /// A failed evaluation counts as evidence of a move during this probe, so it cannot establish a stop.
+    /// Only a completed probe can establish a shorter deadlock.
     @Action mutating func checkedStop(@In([false, true]) stopped: Bool) throws {
         try #when(phase == .expanding && exploration.violationHeld)
         if stopped {
@@ -250,16 +248,13 @@ struct Explore {
         stopOrAsk()
     }
 
-    /// Record a failed initial alternative or action. If exploration continues, a decisive claim can still win.
-    @Action mutating func evaluationFailed(@In([false, true]) stopNow: Bool) throws {
-        try #when(arrival.phase == .idle && !exploration.violationHeld)
+    /// A fault ends the run at its first occurrence, including during a shorter-stop probe.
+    /// Keep prior observations and leave the unfinished source open in the caller's evidence.
+    @Action mutating func evaluationFailed() throws {
+        try #when(arrival.phase == .idle)
         try #when(phase == .admitting || (phase == .expanding && exploration.visiting))
-        exploration.recordEvaluationFailure()
-        sourceFailed = phase == .expanding
-        if stopNow {
-            if phase == .admitting { exploration.initialEvaluationFailure() } else { exploration.successorEvaluationFailure() }
-            finish()
-        }
+        exploration.evaluationFailed()
+        finish()
     }
 
     /// Some invariant in `broken` is broken for the first time.
@@ -270,22 +265,10 @@ struct Explore {
     /// The finding that first broke invariant `claim` (from zero), or zero.
     func firstBreak(_ claim: Int) -> Int { claim < firstBreaks.count ? firstBreaks[claim] : 0 }
 
-    var lead: Int { stopLeads || shorterStop != 0 ? 0 : (sources.isEmpty ? 0 : 1) }
-    var leadStop: Int { stopLeads ? stop : shorterStop }
-
-    /// What was found so far.
-    var findings: Findings {
-        Findings(sources: sources, firstBreaks: (0..<invariants).map { claim in firstBreak(claim) }, stop: stop,
-                 lead: lead, leadStop: leadStop)
-    }
-
     /// Every initial state has arrived.
     @Action mutating func initialsDone() throws {
         try #when(phase == .admitting && arrival.phase == .idle)
-        if exploration.discovered == 0 && exploration.failureRecorded {
-            exploration.initialEvaluationFailure()
-            finish()
-        } else if exploration.discovered == 0 {
+        if exploration.discovered == 0 {
             exploration.noInitialStates()
             phase = .done
             outputs.noInitialStates()
@@ -303,7 +286,7 @@ struct Explore {
     @Action mutating func expanded(@In([false, true]) stoppedWithMoves: Bool,
                                    @In([false, true]) stoppedWithout: Bool) throws {
         try #when(phase == .expanding && exploration.visiting && arrival.phase == .idle && !exploration.violationHeld)
-        let stops = !sourceFailed && (unfrozenMove ? stoppedWithMoves : stoppedWithout)
+        let stops = unfrozenMove ? stoppedWithMoves : stoppedWithout
         if stops && stop == 0 {
             stop = exploration.head
             stopLeads = sources.isEmpty
@@ -338,12 +321,11 @@ struct Explore {
             exploration.takeSource()
             unfrozenMove = false
             moved = false
-            sourceFailed = false
             outputs.expand(state: StateID(number: exploration.head))
         } else {
-            if exploration.failureRecorded { exploration.exhaustAfterFailure() } else { exploration.exhaust() }
+            exploration.exhaust()
             phase = .done
-            if retainGraph && !exploration.failureRecorded {
+            if retainGraph {
                 outputs.explored()
             } else {
                 finish()

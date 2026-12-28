@@ -323,13 +323,12 @@ struct MachineRun<Machine: LiveMachine> {
     /// The outcome of a step the run takes: its one outcome, or a random one of several when the run picks.
     /// Each choice point picks on its own, so several outcomes are left only where a step offers them some other way.
     func pick(_ outcomes: [Outcome], missing: GeneratedMachineError) throws -> Outcome {
-        switch OutcomeDispatch.classify(successes: outcomes.count, failures: 0) {
+        switch OutcomeDispatch.classify(successes: outcomes.count) {
         case .missing: throw missing
         case .one: return outcomes[0]
         case .ambiguous:
             guard let picker else { throw GeneratedMachineError.ambiguousAction }
             return outcomes[picker.index(below: outcomes.count)]
-        case .failed: preconditionFailure("The supplied outcomes have no failure.")
         }
     }
 
@@ -427,11 +426,10 @@ extension StateMachine {
     @_documentation(visibility: internal)
     public func _liveTurnOutcomes(_ isTurn: (Action) -> Bool, requests: (Self) throws -> [TransitionEffectObservation])
         throws -> [(machine: Self, requests: [TransitionEffectObservation])] {
-        var context = CheckingContext(registers: try initialCheckingRegisters())
         var seen: Set<Snapshot> = []
         var outcomes: [(machine: Self, requests: [TransitionEffectObservation])] = []
         for candidate in try actionCandidates() where isTurn(candidate) {
-            _ = try visitSuccessors(for: candidate, checking: &context) { next in
+            _ = try visitSuccessors(for: candidate) { next in
                 if seen.insert(next.snapshot).inserted { outcomes.append((machine: next, requests: try requests(next))) }
                 return true
             }

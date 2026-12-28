@@ -121,14 +121,12 @@ package enum Sampling {
             let finite = FiniteSafety<Machine.Snapshot>(condition)
             return finite.predicates.isEmpty ? nil : (property, finite)
         }
-        var initialContext = CheckingContext(registers: try first.initialCheckingRegisters())
-        try initialContext.advanceLevel()
         var eligibleInitial: [Machine] = []
         for machine in initialMachines {
             guard machine.hasSameConfiguration(as: first) else { throw ExplorationError.configurationMismatch }
             guard try machine.assumptionsHold() else { throw ExplorationError.assumptionViolated }
             let failures = try candidateFailures(from: nil, to: machine, checking: checking.properties,
-                level: initialContext.level, temporalSafety: safety).map(SafetyViolation.invariant)
+                level: 1, temporalSafety: safety).map(SafetyViolation.invariant)
             if AdmissionPolicy.sampledAfterClaims(failed: !failures.isEmpty, permitted: true) == .violation {
                 let result: NativeSimulationResult<Machine> = .counterexample(.init(
                     violations: failures, trace: [(nil, machine.snapshot)], checking: checking,
@@ -182,11 +180,10 @@ package enum Sampling {
 
     /// A sampled walk visits only a shuffled prefix of each row. Remember each
     /// inspected slot, including refusals, so judging fairness never executes
-    /// the same binding twice. Visits with equal snapshots may have different
-    /// checking contexts.
+    /// the same binding twice. Two visits to an equal snapshot can inspect different
+    /// prefixes of the row.
     private struct SampledVisit<Machine: StateMachine> {
         let machine: Machine
-        let context: CheckingContext<Machine.CheckingRegisters>
         let actions: [Machine.Action]
         var observed: [Int: [Machine.Snapshot]] = [:]
     }
@@ -195,7 +192,7 @@ package enum Sampling {
     private static func inspectAction<Machine: StateMachine>(
         _ action: Machine.Action, from machine: Machine, configurationSource: Machine,
         checking properties: Set<Machine.Property>, successorLevel: Int, temporalSafety: TemporalSafety<Machine>,
-        context: inout CheckingContext<Machine.CheckingRegisters>, exclusions: inout NativeConstraintExclusions?,
+        exclusions: inout NativeConstraintExclusions?,
         raw: inout [Machine.Snapshot]?
     ) throws -> (hasRawSuccessor: Bool, eligible: [Machine], failure: (Machine.Snapshot, [Machine.Property])?) {
         var eligible: [Machine] = []
@@ -222,19 +219,10 @@ package enum Sampling {
             }
             return true
         }
-        let hasRawSuccessor: Bool
-        if Machine.hasActionConstraint {
-            let candidates = try machine.successors(for: action, checking: &context)
-            hasRawSuccessor = !candidates.isEmpty
-            for successor in candidates {
-                let permitted = try machine.satisfiesActionConstraint(to: successor, checking: &context)
-                if !permitted { exclusions?.actionCandidates += 1 }
-                if try !inspect(successor, permitted: permitted) { break }
-            }
-        } else {
-            hasRawSuccessor = try machine.visitSuccessors(for: action, checking: &context) { successor in
-                try inspect(successor, permitted: true)
-            }
+        let hasRawSuccessor = try machine.visitSuccessors(for: action) { successor in
+            let permitted = try machine.satisfiesActionConstraint(to: successor)
+            if !permitted { exclusions?.actionCandidates += 1 }
+            return try inspect(successor, permitted: permitted)
         }
         return (hasRawSuccessor, eligible, failure)
     }
@@ -244,18 +232,16 @@ package enum Sampling {
         claims: SampleClaims<Machine>,
         control: inout SimulationControl.Machine, exclusions: inout NativeConstraintExclusions?, using generator: inout Generator
     ) throws -> NativeSimulationResult<Machine> {
-        var context = CheckingContext(registers: try first.initialCheckingRegisters())
-        try context.advanceLevel()
         let initialIndex = SimulationControl.sampleIndex(count: initialMachines.count,
             rank: Int.random(in: 0..<initialMachines.count, using: &generator))
         var machine = initialMachines[initialIndex]
         var path = SamplePath<Machine>(start: machine.snapshot)
         while SimulationControl.hasDepthRemaining(depth: control.state.depth, limit: control.configuration.maximumDepth) {
             try Task.checkCancellation()
-            let (nextLevel, overflow) = context.level.addingReportingOverflow(1)
+            let (nextLevel, overflow) = control.state.depth.addingReportingOverflow(2)
             guard !overflow else { throw ExplorationError.levelOverflow }
             let actions = try machine.actionCandidates()
-            var visit = !claims.needsAnalysis || claims.fairness.isEmpty ? nil : SampledVisit(machine: machine, context: context, actions: actions)
+            var visit = !claims.needsAnalysis || claims.fairness.isEmpty ? nil : SampledVisit(machine: machine, actions: actions)
             let order = actions.indices.shuffled(using: &generator)
             var selected: (action: Machine.Action, successors: [Machine])?
             for slot in order {
@@ -263,7 +249,7 @@ package enum Sampling {
                 var raw: [Machine.Snapshot]? = visit == nil ? nil : []
                 let observed = try inspectAction(action, from: machine, configurationSource: first,
                     checking: checking.properties, successorLevel: nextLevel, temporalSafety: claims.safety,
-                    context: &context, exclusions: &exclusions, raw: &raw)
+                    exclusions: &exclusions, raw: &raw)
                 if let raw { visit?.observed[slot] = raw }
                 try control.step(.inspectAction(raw: observed.hasRawSuccessor,
                     violation: observed.failure != nil, hasEligible: !observed.eligible.isEmpty))
@@ -293,16 +279,15 @@ package enum Sampling {
                 rank: Int.random(in: 0..<selected.successors.count, using: &generator))
             machine = selected.successors[successorIndex]
             path.append(selected.action, machine.snapshot)
-            try context.advanceLevel()
             try control.step(.step)
         }
         if control.state.phase == .walking { try control.step(.reachMaximumDepth) }
-        return try conclude(path, claims: claims, first: first, terminal: machine, context: context, control: &control)
+        return try conclude(path, claims: claims, first: first, terminal: machine, control: &control)
     }
 
     /// One authoritative sequence of sampled occurrences. The source rows
     /// contain references into that sequence in the order each move arrived.
-    /// A repeat gets another visit and checking context, even when it closes a loop.
+    /// A repeat gets another visit, even when it closes a loop.
     private struct SamplePath<Machine: StateMachine> {
         private var ids: [Machine.Snapshot: Int]
         private(set) var states: [Machine.Snapshot]
@@ -355,12 +340,12 @@ package enum Sampling {
 
     private static func conclude<Machine: StateMachine>(
         _ path: SamplePath<Machine>, claims: SampleClaims<Machine>, first: Machine, terminal: Machine,
-        context: CheckingContext<Machine.CheckingRegisters>, control: inout SimulationControl.Machine
+        control: inout SimulationControl.Machine
     ) throws -> NativeSimulationResult<Machine> {
         let reason: SimulationStopReason = control.state.result == .maximumDepth ? .maximumDepth : .deadEnd
         if claims.needsAnalysis {
             let evidence = try claims.fairness.isEmpty ? nil : enabledness(
-                path, terminal: reason == .maximumDepth ? terminal : nil, context: context,
+                path, terminal: reason == .maximumDepth ? terminal : nil,
                 fairness: claims.fairness, first: first)
             if SimulationControl.hasFairnessEvidence(needsFairness: !claims.fairness.isEmpty, available: evidence != nil) {
                 var rows = path.rows(fairness: claims.fairness, enabledness: evidence)
@@ -392,7 +377,7 @@ package enum Sampling {
     /// unobserved bindings, in declaration order, and include a depth-limited terminal
     /// only after all earlier observations agree.
     private static func enabledness<Machine: StateMachine>(
-        _ path: SamplePath<Machine>, terminal: Machine?, context: CheckingContext<Machine.CheckingRegisters>,
+        _ path: SamplePath<Machine>, terminal: Machine?,
         fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>], first: Machine
     ) throws -> [[Bool]]? {
         func observations(at visit: SampledVisit<Machine>) throws -> [Bool] {
@@ -414,8 +399,7 @@ package enum Sampling {
                         if try !inspect(successor) { break }
                     }
                 } else {
-                    var probe = visit.context
-                    _ = try machine.visitSuccessors(for: action, checking: &probe) { successor in
+                    _ = try machine.visitSuccessors(for: action) { successor in
                         guard successor.hasSameConfiguration(as: first) else {
                             throw ExplorationError.configurationMismatch
                         }
@@ -444,7 +428,7 @@ package enum Sampling {
             guard try record(visit, at: index) else { return nil }
         }
         if let terminal {
-            let last = SampledVisit(machine: terminal, context: context, actions: try terminal.actionCandidates())
+            let last = SampledVisit(machine: terminal, actions: try terminal.actionCandidates())
             guard try record(last, at: path.visits.count) else { return nil }
         }
         return enabled

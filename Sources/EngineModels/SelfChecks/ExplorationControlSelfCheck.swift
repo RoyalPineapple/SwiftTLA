@@ -35,18 +35,13 @@ struct ExplorationControlSelfCheck {
         control.initialReachability()
     }
 
-    @Action mutating func initialEvaluationFailure() throws {
-        try #when(control.phase == .admitting)
-        control.initialEvaluationFailure()
-    }
-
     @Action mutating func finishAdmission() throws {
         try #when(control.phase == .admitting && control.discovered > 0)
         control.finishAdmission()
     }
 
     @Action mutating func noInitialStates() throws {
-        try #when(control.phase == .admitting && control.discovered == 0 && !control.failureRecorded)
+        try #when(control.phase == .admitting && control.discovered == 0)
         control.noInitialStates()
     }
 
@@ -92,14 +87,9 @@ struct ExplorationControlSelfCheck {
         control.successorReachability()
     }
 
-    @Action mutating func successorEvaluationFailure() throws {
-        try #when(control.phase == .expanding && control.visiting && !control.violationHeld)
-        control.successorEvaluationFailure()
-    }
-
-    @Action mutating func recordEvaluationFailure() throws {
-        try #when(control.phase != .done && !control.failureRecorded && !control.violationHeld)
-        control.recordEvaluationFailure()
+    @Action mutating func evaluationFailed() throws {
+        try #when(control.phase == .admitting || (control.phase == .expanding && control.visiting))
+        control.evaluationFailed()
     }
 
     @Action mutating func finishSource() throws {
@@ -108,14 +98,7 @@ struct ExplorationControlSelfCheck {
     }
 
     @Action mutating func exhaust() throws {
-        try #when(control.phase == .expanding && !control.visiting && !control.violationHeld && control.head == control.discovered
-            && !control.failureRecorded)
+        try #when(control.phase == .expanding && !control.visiting && !control.violationHeld && control.head == control.discovered)
         control.exhaust()
-    }
-
-    @Action mutating func exhaustAfterFailure() throws {
-        try #when(control.phase == .expanding && !control.visiting && !control.violationHeld && control.head == control.discovered
-            && control.failureRecorded)
-        control.exhaustAfterFailure()
     }
 }

@@ -345,8 +345,6 @@ package struct AdmissionPolicy {
 
     static func canAdmitIdentity(admitted: Bool, known: Bool) -> Bool { admitted && !known }
 
-    static func stopsOnEvaluationFailure(stopOnViolation: Bool, retainsGraph: Bool) -> Bool { stopOnViolation || retainsGraph }
-
     static func needsExcludedEvaluation(alreadyInspected: Bool) -> Bool { !alreadyInspected }
 
     static func needsFailingArrivalEvaluation(excluded: Bool, failed: Bool, stopOnViolation: Bool) -> Bool {
@@ -409,8 +407,6 @@ package struct AdmissionPolicy {
             && Self.needsFailingArrivalEvaluation(excluded: !stateAdmitted, failed: failed, stopOnViolation: stopOnViolation)
                 == (stateAdmitted && failed && stopOnViolation)
             && Self.sampledClaims() == [Claim.invariant, Claim.temporal]
-            && Self.stopsOnEvaluationFailure(stopOnViolation: stopOnViolation, retainsGraph: knownIdentity)
-                == (stopOnViolation || knownIdentity)
     }
 
     var terminates: TemporalProperty { .eventually(finished) }
@@ -548,7 +544,7 @@ package struct AdmissionPolicy {
         public typealias Action = AdmissionPolicy.Action
         public typealias Configuration = AdmissionPolicy.Configuration
         fileprivate static var _configurationIdentity: String {
-            "6f2358a2a0d3d2236f9a8bee6296f2bbea95e94cc0ae6287b745b3e7c4121907"
+            "8114064d39413c043f7beef36c7eb1ab804e9e190162d23930ac92b513ac8a48"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`usesView`: .init(swiftName: "usesView", formalName: "usesView"),
@@ -655,25 +651,25 @@ package struct AdmissionPolicy {
                         settings: [])], texts: ["actionBoundary", "decide", "inspect", "invariant", "keepGoing", "lookup", "probeAndRetain", "reachability", "retain", "stateConstraint", "temporal", "violation"])
         }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
-            [.initialOrderAndChecksAreComplete: .init(file: "AdmissionPolicy.swift", line: 163, column: 5, endLine: 165, endColumn: 6, fileID: "SwiftTLA/AdmissionPolicy.swift"),
-                .actionBoundaryPrecedesOtherChecks: .init(file: "AdmissionPolicy.swift", line: 167, column: 5, endLine: 170, endColumn: 6, fileID: "SwiftTLA/AdmissionPolicy.swift"),
-                .knownViewCollisionOnlyProbes: .init(file: "AdmissionPolicy.swift", line: 172, column: 5, endLine: 176, endColumn: 6, fileID: "SwiftTLA/AdmissionPolicy.swift"),
-                .claimsKeepTheirOrderAndBoundaryProbe: .init(file: "AdmissionPolicy.swift", line: 178, column: 5, endLine: 182, endColumn: 6, fileID: "SwiftTLA/AdmissionPolicy.swift"),
-                .violationPrecedesReachability: .init(file: "AdmissionPolicy.swift", line: 184, column: 5, endLine: 187, endColumn: 6, fileID: "SwiftTLA/AdmissionPolicy.swift"),
-                .rawSampleFailurePrecedesAdmission: .init(file: "AdmissionPolicy.swift", line: 189, column: 5, endLine: 193, endColumn: 6, fileID: "SwiftTLA/AdmissionPolicy.swift"),
-                .fingerprintRequiresCompatibleIdentity: .init(file: "AdmissionPolicy.swift", line: 195, column: 5, endLine: 197, endColumn: 6, fileID: "SwiftTLA/AdmissionPolicy.swift"),
-                .probesAndAdmissionsAreIndependent: .init(file: "AdmissionPolicy.swift", line: 199, column: 5, endLine: 207, endColumn: 6, fileID: "SwiftTLA/AdmissionPolicy.swift")]
+            [.initialOrderAndChecksAreComplete: .init(file: "AdmissionPolicy.swift", line: 161, column: 5, endLine: 163, endColumn: 6, fileID: "SwiftTLA/AdmissionPolicy.swift"),
+                .actionBoundaryPrecedesOtherChecks: .init(file: "AdmissionPolicy.swift", line: 165, column: 5, endLine: 168, endColumn: 6, fileID: "SwiftTLA/AdmissionPolicy.swift"),
+                .knownViewCollisionOnlyProbes: .init(file: "AdmissionPolicy.swift", line: 170, column: 5, endLine: 174, endColumn: 6, fileID: "SwiftTLA/AdmissionPolicy.swift"),
+                .claimsKeepTheirOrderAndBoundaryProbe: .init(file: "AdmissionPolicy.swift", line: 176, column: 5, endLine: 180, endColumn: 6, fileID: "SwiftTLA/AdmissionPolicy.swift"),
+                .violationPrecedesReachability: .init(file: "AdmissionPolicy.swift", line: 182, column: 5, endLine: 185, endColumn: 6, fileID: "SwiftTLA/AdmissionPolicy.swift"),
+                .rawSampleFailurePrecedesAdmission: .init(file: "AdmissionPolicy.swift", line: 187, column: 5, endLine: 191, endColumn: 6, fileID: "SwiftTLA/AdmissionPolicy.swift"),
+                .fingerprintRequiresCompatibleIdentity: .init(file: "AdmissionPolicy.swift", line: 193, column: 5, endLine: 195, endColumn: 6, fileID: "SwiftTLA/AdmissionPolicy.swift"),
+                .probesAndAdmissionsAreIndependent: .init(file: "AdmissionPolicy.swift", line: 197, column: 5, endLine: 203, endColumn: 6, fileID: "SwiftTLA/AdmissionPolicy.swift")]
         }
         public static var _modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
             "AdmissionPolicy"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "6f2358a2a0d3d2236f9a8bee6296f2bbea95e94cc0ae6287b745b3e7c4121907"
+            "8114064d39413c043f7beef36c7eb1ab804e9e190162d23930ac92b513ac8a48"
         }
         public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
-            throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
+            throws -> [Self] {
 
-            return try Self.initialOutcomes(configuration: configuration)
+            return try Self.initialMachines(configuration: configuration)
         }
         private static func __swifttlaInteractionProjection(_ state: State) throws -> SwiftTLA.TLAStateProjection {
             try SwiftTLA._nativeFormalProjection([.init(token: SwiftTLA._nativeFormalProjectionToken(validating: "viewFirst")!, value: SwiftTLA.TLAValue.bool(state.viewFirst)),
@@ -695,35 +691,8 @@ package struct AdmissionPolicy {
         public static func _interactionMachine(_ state: State, configuration: Configuration) throws -> Self {
             try Self.makeMachine(state, configuration: configuration)
         }
-        public struct CheckingRegisters: Sendable {
-        }
-        public func initialCheckingRegisters() throws -> CheckingRegisters {
-            return CheckingRegisters()
-        }
-        public func visitSuccessors(checking context: inout CheckingContext<CheckingRegisters>,
-                                    _ visit: (Action, Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            var run: CheckingContext<CheckingRegisters>? = context
-            defer {
-                context = run!
-            }
-            return try _visitSuccessors(checking: &run, visit)
-        }
-        public func visitValidationOutcomes(checking context: inout CheckingContext<CheckingRegisters>,
-                                            _ visit: (Action, Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType,
-                                                onEvaluationFailure: (Action, NativeMachineEvaluationError) throws -> SwiftTLA.TLAValue.BooleanLiteralType)
-            throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            var run: CheckingContext<CheckingRegisters>? = context
-            defer {
-                context = run!
-            }
-            return try _visitSuccessors(checking: &run, visit, onEvaluationFailure: onEvaluationFailure)
-        }
-        public func _checkArrivalEvaluation(checking context: inout CheckingContext<CheckingRegisters>) throws {
-            var probe: CheckingContext<CheckingRegisters>? = context
-            defer {
-                context = probe!
-            }
-            _ = try _visitSuccessors(checking: &probe) { _, _ in
+        public func _checkArrivalEvaluation() throws {
+            try visitOutcomes(for: nil) { _ in
                 true
             }
         }
@@ -843,130 +812,25 @@ package struct AdmissionPolicy {
             try visitor.setting(left.`requestedExact`, right.`requestedExact`)
         }
         public static var _actionLocations: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.AuthoredBranchLocation] {
-            ["decide": .init(file: "AdmissionPolicy.swift", line: 149, column: 5, endLine: 161, endColumn: 6, fileID: "SwiftTLA/AdmissionPolicy.swift")]
+            ["decide": .init(file: "AdmissionPolicy.swift", line: 147, column: 5, endLine: 159, endColumn: 6, fileID: "SwiftTLA/AdmissionPolicy.swift")]
         }
-        private static func _initialStates(_selectedInitial: State? = nil, configuration: Configuration) throws -> SwiftTLA.InitialEvaluationOutcomes<Snapshot> {
+        private static func _initialStates(_selectedInitial: State? = nil, _checking: SwiftTLA.TLAValue.BooleanLiteralType = false, configuration: Configuration) throws -> [Snapshot] {
             var result: [Snapshot] = []
-            var failures: [SwiftTLA.InitialEvaluationFailure] = []
-            var evaluatingInitializerOrdinal: SwiftTLA.TLAValue.IntegerLiteralType?
-            var evaluatingInitialBindings: @Sendable () throws -> SwiftTLA.TLAStateProjection = {
-                try SwiftTLA._nativeFormalProjection([])
-            }
-            try SwiftTLA._visitNativeInitialBranch({
-                    evaluatingInitialBindings = {
-                        try SwiftTLA._nativeFormalProjection([])
-                    }
-                    evaluatingInitializerOrdinal = 0
-                    let _value_viewFirst_0: SwiftTLA.TLAValue.BooleanLiteralType = false
-                    evaluatingInitializerOrdinal = nil
-                    guard _selectedInitial == nil || _selectedInitial!.viewFirst == _value_viewFirst_0 else {
-                        return
-                    }
-                    evaluatingInitialBindings = { [_value_viewFirst_0] in
-                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: SwiftTLA.TLAValue.bool(_value_viewFirst_0))])
-                    }
-                    evaluatingInitializerOrdinal = 1
-                    let _value_checkInitial_1: SwiftTLA.TLAValue.BooleanLiteralType = false
-                    evaluatingInitializerOrdinal = nil
-                    guard _selectedInitial == nil || _selectedInitial!.checkInitial == _value_checkInitial_1 else {
-                        return
-                    }
-                    evaluatingInitialBindings = { [_value_viewFirst_0, _value_checkInitial_1] in
-                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: SwiftTLA.TLAValue.bool(_value_viewFirst_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: SwiftTLA.TLAValue.bool(_value_checkInitial_1))])
-                    }
-                    evaluatingInitializerOrdinal = 2
-                    let _value_beforeIdentity_2: BeforeIdentity = BeforeIdentity.`lookup`
-                    evaluatingInitializerOrdinal = nil
-                    let _initialValueOrder2 = { (lhs: BeforeIdentity, rhs: BeforeIdentity) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                        return AdmissionPolicy.Machine._nativeValueRank24(lhs) < AdmissionPolicy.Machine._nativeValueRank24(rhs)
-                    }
-                    guard _selectedInitial == nil || !(_initialValueOrder2(_selectedInitial!.beforeIdentity, _value_beforeIdentity_2) || _initialValueOrder2(_value_beforeIdentity_2, _selectedInitial!.beforeIdentity)) else {
-                        return
-                    }
-                    evaluatingInitialBindings = { [_value_viewFirst_0, _value_checkInitial_1, _value_beforeIdentity_2] in
-                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: SwiftTLA.TLAValue.bool(_value_viewFirst_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: SwiftTLA.TLAValue.bool(_value_checkInitial_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try AdmissionPolicy.Machine._nativeFormalValue0(_value_beforeIdentity_2))])
-                    }
-                    evaluatingInitializerOrdinal = 3
-                    let _value_afterIdentity_3: AfterIdentity = AfterIdentity.`inspect`
-                    evaluatingInitializerOrdinal = nil
-                    let _initialValueOrder3 = { (lhs: AfterIdentity, rhs: AfterIdentity) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                        return AdmissionPolicy.Machine._nativeValueRank25(lhs) < AdmissionPolicy.Machine._nativeValueRank25(rhs)
-                    }
-                    guard _selectedInitial == nil || !(_initialValueOrder3(_selectedInitial!.afterIdentity, _value_afterIdentity_3) || _initialValueOrder3(_value_afterIdentity_3, _selectedInitial!.afterIdentity)) else {
-                        return
-                    }
-                    evaluatingInitialBindings = { [_value_viewFirst_0, _value_checkInitial_1, _value_beforeIdentity_2, _value_afterIdentity_3] in
-                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: SwiftTLA.TLAValue.bool(_value_viewFirst_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: SwiftTLA.TLAValue.bool(_value_checkInitial_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try AdmissionPolicy.Machine._nativeFormalValue0(_value_beforeIdentity_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try AdmissionPolicy.Machine._nativeFormalValue1(_value_afterIdentity_3))])
-                    }
-                    evaluatingInitializerOrdinal = 4
-                    let _value_claims_4: [Claim] = [Claim]()
-                    evaluatingInitializerOrdinal = nil
-                    let _initialValueOrder4 = AdmissionPolicy.Machine._nativePrecedes0
-                    guard _selectedInitial == nil || !(_initialValueOrder4(_selectedInitial!.claims, _value_claims_4) || _initialValueOrder4(_value_claims_4, _selectedInitial!.claims)) else {
-                        return
-                    }
-                    evaluatingInitialBindings = { [_value_viewFirst_0, _value_checkInitial_1, _value_beforeIdentity_2, _value_afterIdentity_3, _value_claims_4] in
-                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: SwiftTLA.TLAValue.bool(_value_viewFirst_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: SwiftTLA.TLAValue.bool(_value_checkInitial_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try AdmissionPolicy.Machine._nativeFormalValue0(_value_beforeIdentity_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try AdmissionPolicy.Machine._nativeFormalValue1(_value_afterIdentity_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: try AdmissionPolicy.Machine._nativeFormalValue3(_value_claims_4))])
-                    }
-                    evaluatingInitializerOrdinal = 5
-                    let _value_finding_5: Finding = Finding.`keepGoing`
-                    evaluatingInitializerOrdinal = nil
-                    let _initialValueOrder5 = { (lhs: Finding, rhs: Finding) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                        return AdmissionPolicy.Machine._nativeValueRank28(lhs) < AdmissionPolicy.Machine._nativeValueRank28(rhs)
-                    }
-                    guard _selectedInitial == nil || !(_initialValueOrder5(_selectedInitial!.finding, _value_finding_5) || _initialValueOrder5(_value_finding_5, _selectedInitial!.finding)) else {
-                        return
-                    }
-                    evaluatingInitialBindings = { [_value_viewFirst_0, _value_checkInitial_1, _value_beforeIdentity_2, _value_afterIdentity_3, _value_claims_4, _value_finding_5] in
-                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: SwiftTLA.TLAValue.bool(_value_viewFirst_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: SwiftTLA.TLAValue.bool(_value_checkInitial_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try AdmissionPolicy.Machine._nativeFormalValue0(_value_beforeIdentity_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try AdmissionPolicy.Machine._nativeFormalValue1(_value_afterIdentity_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: try AdmissionPolicy.Machine._nativeFormalValue3(_value_claims_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: try AdmissionPolicy.Machine._nativeFormalValue4(_value_finding_5))])
-                    }
-                    evaluatingInitializerOrdinal = 6
-                    let _value_sampled_6: Sampled = Sampled.`stateConstraint`
-                    evaluatingInitializerOrdinal = nil
-                    let _initialValueOrder6 = { (lhs: Sampled, rhs: Sampled) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                        return AdmissionPolicy.Machine._nativeValueRank29(lhs) < AdmissionPolicy.Machine._nativeValueRank29(rhs)
-                    }
-                    guard _selectedInitial == nil || !(_initialValueOrder6(_selectedInitial!.sampled, _value_sampled_6) || _initialValueOrder6(_value_sampled_6, _selectedInitial!.sampled)) else {
-                        return
-                    }
-                    evaluatingInitialBindings = { [_value_viewFirst_0, _value_checkInitial_1, _value_beforeIdentity_2, _value_afterIdentity_3, _value_claims_4, _value_finding_5, _value_sampled_6] in
-                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: SwiftTLA.TLAValue.bool(_value_viewFirst_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: SwiftTLA.TLAValue.bool(_value_checkInitial_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try AdmissionPolicy.Machine._nativeFormalValue0(_value_beforeIdentity_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try AdmissionPolicy.Machine._nativeFormalValue1(_value_afterIdentity_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: try AdmissionPolicy.Machine._nativeFormalValue3(_value_claims_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: try AdmissionPolicy.Machine._nativeFormalValue4(_value_finding_5)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: try AdmissionPolicy.Machine._nativeFormalValue5(_value_sampled_6))])
-                    }
-                    evaluatingInitializerOrdinal = 7
-                    let _value_fingerprint_7: SwiftTLA.TLAValue.BooleanLiteralType = false
-                    evaluatingInitializerOrdinal = nil
-                    guard _selectedInitial == nil || _selectedInitial!.fingerprint == _value_fingerprint_7 else {
-                        return
-                    }
-                    evaluatingInitialBindings = { [_value_viewFirst_0, _value_checkInitial_1, _value_beforeIdentity_2, _value_afterIdentity_3, _value_claims_4, _value_finding_5, _value_sampled_6, _value_fingerprint_7] in
-                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: SwiftTLA.TLAValue.bool(_value_viewFirst_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: SwiftTLA.TLAValue.bool(_value_checkInitial_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try AdmissionPolicy.Machine._nativeFormalValue0(_value_beforeIdentity_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try AdmissionPolicy.Machine._nativeFormalValue1(_value_afterIdentity_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: try AdmissionPolicy.Machine._nativeFormalValue3(_value_claims_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: try AdmissionPolicy.Machine._nativeFormalValue4(_value_finding_5)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: try AdmissionPolicy.Machine._nativeFormalValue5(_value_sampled_6)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 7, value: SwiftTLA.TLAValue.bool(_value_fingerprint_7))])
-                    }
-                    evaluatingInitializerOrdinal = 8
-                    let _value_finished_8: SwiftTLA.TLAValue.BooleanLiteralType = false
-                    evaluatingInitializerOrdinal = nil
-                    guard _selectedInitial == nil || _selectedInitial!.finished == _value_finished_8 else {
-                        return
-                    }
-                    SwiftTLA._appendNativeOutcome(&result, Snapshot(state: State(viewFirst: _value_viewFirst_0, checkInitial: _value_checkInitial_1, beforeIdentity: _value_beforeIdentity_2, afterIdentity: _value_afterIdentity_3, claims: _value_claims_4, finding: _value_finding_5, sampled: _value_sampled_6, fingerprint: _value_fingerprint_7, finished: _value_finished_8)))
-                }, onEvaluationFailure: { failure in
-                SwiftTLA._appendNativeOutcome(&failures, SwiftTLA._nativeInitialFailure(
-                    evaluatingInitializerOrdinal,
-                    failure: failure, projectingBefore: evaluatingInitialBindings))
-                })
-            return SwiftTLA._nativeInitialOutcomes(states: result, failures: failures)
-        }
-        private static func _completedInitialStates(_selectedInitial: State? = nil, configuration: Configuration) throws -> [Snapshot] {
-            let outcome: SwiftTLA.InitialEvaluationOutcomes<Snapshot> = try Self._initialStates(_selectedInitial: _selectedInitial, configuration: configuration)
-            return try SwiftTLA._completeNativeInitialOutcomes(outcome)
-        }
-        public static func initialOutcomes(configuration: Configuration) throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
-            let outcome: SwiftTLA.InitialEvaluationOutcomes<Snapshot> = try Self._initialStates(_selectedInitial: nil as State?, configuration: configuration)
-            return SwiftTLA._mapNativeInitialOutcomes(outcome) {
-                Self(execution: $0, configuration: configuration)
-            }
+            let _choices = SwiftTLA._InitialChoices(checking: _checking)
+            repeat {
+                _choices.begin()
+                let _model = AdmissionPolicy(usesView: configuration.`usesView`, actionPermitted: configuration.`actionPermitted`, stateAdmitted: configuration.`stateAdmitted`, knownIdentity: configuration.`knownIdentity`, redirected: configuration.`redirected`, failed: configuration.`failed`, reached: configuration.`reached`, stopOnViolation: configuration.`stopOnViolation`, stopOnReachability: configuration.`stopOnReachability`, generated: configuration.`generated`, word64: configuration.`word64`, requestedExact: configuration.`requestedExact`)
+                let _start = State(viewFirst: _model.viewFirst, checkInitial: _model.checkInitial, beforeIdentity: _model.beforeIdentity, afterIdentity: _model.afterIdentity, claims: _model.claims, finding: _model.finding, sampled: _model.sampled, fingerprint: _model.fingerprint, finished: _model.finished)
+                guard SwiftTLA._nativeInitialMatches(_selectedInitial, _start) else {
+                    continue
+                }
+                SwiftTLA._appendNativeOutcome(&result, Snapshot(state: _start))
+
+            } while _choices.advance()
+            return result
         }
         public static func initialMachines(configuration: Configuration) throws -> [Self] {
-            SwiftTLA._mapNativeOutcomes(try Self._completedInitialStates(_selectedInitial: nil as State?, configuration: configuration) as [Snapshot]) {
+            SwiftTLA._mapNativeOutcomes(try Self._initialStates(_selectedInitial: nil as State?, _checking: true, configuration: configuration) as [Snapshot]) {
                 Self(execution: $0, configuration: configuration)
             }
         }
@@ -978,12 +842,14 @@ package struct AdmissionPolicy {
         public static func makeMachine(configuration: Configuration, using generator:
             inout some SwiftTLA._NativeRandomNumberGenerator) throws -> Self {
             let execution = try SwiftTLA._randomNativeOutcome(
-                Self._completedInitialStates(_selectedInitial: nil as State?, configuration: configuration) as [Snapshot], missing: .noInitialState, using: &generator)
+                Self._initialStates(_selectedInitial: nil as State?, configuration: configuration) as [Snapshot],
+            missing: .noInitialState, using: &generator)
             return Self(execution: execution, configuration: configuration)
         }
         public static func makeMachine(_ initial: State, configuration: Configuration) throws -> Self {
             let execution = try SwiftTLA._singleNativeOutcome(
-                Self._completedInitialStates(_selectedInitial: initial as State?, configuration: configuration) as [Snapshot], missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
+                Self._initialStates(_selectedInitial: initial as State?, configuration: configuration) as [Snapshot],
+                missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
             return Self(execution: execution, configuration: configuration)
         }
         @_documentation(visibility: internal)
@@ -1027,56 +893,21 @@ package struct AdmissionPolicy {
             }
         }
         private static func _visitSuccessors0(from state: Snapshot, configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<AdmissionPolicy>,
-                                                      checking context: inout CheckingContext<CheckingRegisters>?,
-                                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
-                throw $0
-            },
-                                                      _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
+                                                      _ visit: (Snapshot, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
             let _model = try _loaded.get()
-            var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
-            var yields = SwiftTLA._nativeBranchYieldBuffer(context)
-            defer {
-                SwiftTLA._nativePublishBranchYields(&context, yields)
-            }
 
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, onEvaluationFailure: onAlternativeFailure, {
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`decide`())
                 }) { _next in
 
                 let candidate = Snapshot(state: State(viewFirst: _next.viewFirst, checkInitial: _next.checkInitial, beforeIdentity: _next.beforeIdentity, afterIdentity: _next.afterIdentity, claims: _next.claims, finding: _next.finding, sampled: _next.sampled, fingerprint: _next.fingerprint, finished: _next.finished))
-                let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
-                SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
-                if retained {
-                    try visit(candidate)
-                }
+                try visit(candidate, nil)
             }
 
-            return []
         }
         private static func _authoredModel(_ state: Snapshot, configuration: Configuration) throws -> AdmissionPolicy {
             return AdmissionPolicy(_swiftTLALoading: state.state, configuration: configuration)
-        }
-        public func visitSuccessors(for action: Action, checking context: inout CheckingContext<CheckingRegisters>,
-                                    _ visit: (Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            var run: CheckingContext<CheckingRegisters>? = context
-            defer {
-                context = run!
-            }
-            var found = false
-            do {
-                let failures = try _visitSuccessors(for: action, model: _loadedModel(), checking: &run) { execution in
-                    found = true
-                    if try !visit(Self(execution: execution, configuration: configuration)) {
-                        throw _StopSuccessorTraversal()
-                    }
-                }
-                if let failure = SwiftTLA._firstNativeEvaluationFailure(failures) {
-                    throw failure
-                }
-            } catch is _StopSuccessorTraversal {
-            }
-            return found
         }
         @_documentation(visibility: internal)
         public func _recordedAction(_ call: SwiftTLA.FormalActionCall) throws -> Action? {
@@ -1105,35 +936,18 @@ package struct AdmissionPolicy {
                 []
             }
         }
-        private func _successors(for action: Action) throws -> [Snapshot] {
-            var context: CheckingContext<CheckingRegisters>?
-            return try _successors(for: action, checking: &context)
-        }
-        private func _successors(for action: Action, checking context: inout CheckingContext<CheckingRegisters>?) throws -> [Snapshot] {
-            var result: [Snapshot] = []
-            let failures = try _visitSuccessors(for: action, model: _loadedModel(), checking: &context) {
-                SwiftTLA._appendNativeOutcome(&result, $0)
-            }
-            if let failure = SwiftTLA._firstNativeEvaluationFailure(failures) {
-                throw failure
-            }
-            return result
-        }
         private func _loadedModel() -> SwiftTLA._AuthoredLoad<AdmissionPolicy> {
             SwiftTLA._authoredLoad {
                 try Self._authoredModel(_execution, configuration: configuration)
             }
         }
-        private func _visitSuccessors(for action: Action, model _loaded: SwiftTLA._AuthoredLoad<AdmissionPolicy>, checking context: inout CheckingContext<CheckingRegisters>?,
-                                      onAlternativeFailure: (NativeMachineEvaluationError) throws -> Void = {
-                throw $0
-            },
-                                      _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
+
+        private func _visitOutcomes(for action: Action, model _loaded: SwiftTLA._AuthoredLoad<AdmissionPolicy>,
+                                    _ visit: (Snapshot, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
             switch action {
                 case .decide:
 
-            return try Self._visitSuccessors0(from: _execution, configuration: configuration, model: _loaded, checking: &context,
-                onAlternativeFailure: onAlternativeFailure, visit)
+            return try Self._visitSuccessors0(from: _execution, configuration: configuration, model: _loaded, visit)
             }
         }
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1144,29 +958,6 @@ package struct AdmissionPolicy {
         public static func _admits(_ _input: Action, on _model: AdmissionPolicy) -> SwiftTLA.TLAValue.BooleanLiteralType {
 
             return true
-        }
-        public func successors(for action: Action) throws -> [Self] {
-            try SwiftTLA._nativeMap(_successors(for: action)) { execution in
-                return Self(execution: execution, configuration: configuration)
-            }
-        }
-        public func successor(for action: Action, matching target: Snapshot) throws -> Self? {
-            var context: CheckingContext<CheckingRegisters>?
-            var match: Self?
-            do {
-                let failures = try _visitSuccessors(for: action, model: _loadedModel(), checking: &context) { execution in
-                    if SwiftTLA._nativeEqual(execution, target) {
-                        match = Self(execution: execution, configuration: configuration)
-                        throw _StopSuccessorTraversal()
-                    }
-                }
-                if let failure = SwiftTLA._firstNativeEvaluationFailure(failures) {
-                    throw failure
-                }
-            } catch is _StopSuccessorTraversal {
-                return match
-            }
-            return nil
         }
         fileprivate static func _visitActionCandidates(model _loaded: SwiftTLA._AuthoredLoad<AdmissionPolicy>, _ visit: (Action) throws -> Void) throws {
 
@@ -1182,81 +973,40 @@ package struct AdmissionPolicy {
             }
             return result
         }
-        public func successors() throws -> [(action: Action, machine: Self)] {
-            var context: CheckingContext<CheckingRegisters>?
-            var result: [(action: Action, machine: Self)] = []
-            _ = try _visitSuccessors(checking: &context) { action, machine in
-                SwiftTLA._appendNativeOutcome(&result, (action, machine))
-                return true
-            }
-            return result
-        }
-        private func _visitSuccessors(checking context: inout CheckingContext<CheckingRegisters>?,
-                                      _ visit: (Action, Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try _visitSuccessors(checking: &context, visit, streamFailures: false, onEvaluationFailure: { action, reason in
-                throw MachineActionEvaluationFailure(action: action, reason: reason)
-            })
-        }
-        private func _visitSuccessors(checking context: inout CheckingContext<CheckingRegisters>?,
-                                      _ visit: (Action, Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType,
-                                      streamFailures: SwiftTLA.TLAValue.BooleanLiteralType = true,
-                                      onEvaluationFailure: (Action, NativeMachineEvaluationError) throws -> SwiftTLA.TLAValue.BooleanLiteralType)
-            throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            var found = false
+        public func visitOutcomes(for selected: Action?, _ visit: (SwiftTLA.MachineOutcome<Self>) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws {
             let _loaded = _loadedModel()
             do {
                 func _visitAction(_ action: Action) throws {
-                    context?._checkingAction?(action)
-                    defer {
-                        context?._checkingAction?(nil)
+                    guard try visit(.attempt(action)) else {
+                        throw _StopSuccessorTraversal()
                     }
-                    context?._prepareArrivalEvaluationAction()
                     var callbackFailed = false
-                    func _alternativeFailed(_ reason: NativeMachineEvaluationError) throws {
-                        // Arrival probes need the action's recorded history before they throw.
-                        guard streamFailures else {
-                            throw reason
-                        }
-                        do {
-                            if try !onEvaluationFailure(action, reason) {
-                                throw _StopSuccessorTraversal()
-                            }
-                        } catch {
-                            callbackFailed = true
-                            throw error
-                        }
-                    }
-                    var failures: [NativeMachineEvaluationError] = []
                     do {
-                        failures = try _visitSuccessors(for: action, model: _loaded, checking: &context, onAlternativeFailure: _alternativeFailed) { execution in
-                            found = true
+                        try _visitOutcomes(for: action, model: _loaded, { execution, reply in
+                            let next = Self(execution: execution, configuration: configuration)
+                            let branch = SwiftTLA.NativeBranchYield(arm: nil)
                             do {
-                                if try !visit(action, Self(execution: execution, configuration: configuration)) {
+                                guard try visit(.step(.init(action: action, successor: next, outputs: [],
+                                    reply: reply, branch: branch))) else {
                                     throw _StopSuccessorTraversal()
                                 }
                             } catch {
                                 callbackFailed = true
                                 throw error
                             }
-                        }
+                        })
                     } catch let reason as NativeMachineEvaluationError where !callbackFailed && SwiftTLA._nativeIsModelEvaluationFailure(reason) {
-                        SwiftTLA._appendNativeOutcome(&failures, reason)
-                    } catch {
-                        throw error
-                    }
-                    if !SwiftTLA._nativeIsEmpty(failures), let arrival = context?._arrivalEvaluationFailure(action: action, failures: failures) {
-            throw arrival
-                    }
-                    for reason in failures {
-                        if try !onEvaluationFailure(action, reason) {
-                            throw _StopSuccessorTraversal()
-                        }
+                        throw MachineActionEvaluationFailure(action: action, reason: reason)
                     }
                 }
-                try Self._visitActionCandidates(model: _loaded, _visitAction)
+                if let selected {
+                    try _visitAction(selected)
+                }
+                else {
+                    try Self._visitActionCandidates(model: _loaded, _visitAction)
+                }
             } catch is _StopSuccessorTraversal {
             }
-            return found
         }
         public func enabledActions() throws -> [Action] {
             try SwiftTLA._nativeFilter(actionCandidates()) {
@@ -1264,9 +1014,10 @@ package struct AdmissionPolicy {
             }
         }
         private func _sendOutcome(for action: Action) throws -> SwiftTLA._NativeSendOutcome<Snapshot> {
-            var context: CheckingContext<CheckingRegisters>?
-            return try SwiftTLA._nativeCollectSendOutcome { visit in
-                try _visitSuccessors(for: action, model: _loadedModel(), checking: &context, visit)
+            try SwiftTLA._nativeCollectSendOutcome { visit in
+                try _visitOutcomes(for: action, model: _loadedModel(), { execution, reply in
+                    visit(execution, reply)
+                })
             }
         }
         private mutating func _applySelected(_ action: Action) throws {
@@ -1331,8 +1082,7 @@ package struct AdmissionPolicy {
         public func satisfiesStateConstraint() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             true
         }
-        public func satisfiesActionConstraint(to successor: Self,
-            checking context: inout CheckingContext<CheckingRegisters>) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        public func satisfiesActionConstraint(to successor: Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             true
         }
         fileprivate static func _readInvariant0(_ _model: AdmissionPolicy) -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1748,74 +1498,6 @@ package struct AdmissionPolicy {
                 try out.literal(AdmissionPolicy.Machine._nativeFormalLiteral21)
             }
         }
-        private static func _nativeValueRank24(_ value: BeforeIdentity) -> SwiftTLA.TLAValue.IntegerLiteralType {
-            switch value {
-            case .`actionBoundary`:
-                return 0
-            case .`lookup`:
-                return 1
-            case .`stateConstraint`:
-                return 2
-            }
-        }
-        private static func _nativeValueRank25(_ value: AfterIdentity) -> SwiftTLA.TLAValue.IntegerLiteralType {
-            switch value {
-            case .`inspect`:
-                return 0
-            case .`probeAndRetain`:
-                return 1
-            case .`retain`:
-                return 2
-            }
-        }
-        private static func _nativeValueRank26(_ value: Claim) -> SwiftTLA.TLAValue.IntegerLiteralType {
-            switch value {
-            case .`invariant`:
-                return 0
-            case .`reachability`:
-                return 1
-            case .`temporal`:
-                return 2
-            }
-        }
-        private static func _nativePrecedes0(_ lhs: [Claim], _ rhs: [Claim]) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            ({ (lhs: [Claim], rhs: [Claim]) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                    for (a, b) in zip(lhs, rhs) {
-                        do {
-                            let precedes = { (lhs: Claim, rhs: Claim) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                                return AdmissionPolicy.Machine._nativeValueRank26(lhs) < AdmissionPolicy.Machine._nativeValueRank26(rhs)
-                            };
-                            if precedes(a, b) {
-                                return true
-                            };
-                            if precedes(b, a) {
-                                return false
-                            }
-                        }
-                    };
-                    return lhs.count < rhs.count
-                })(lhs, rhs)
-        }
-        private static func _nativeValueRank28(_ value: Finding) -> SwiftTLA.TLAValue.IntegerLiteralType {
-            switch value {
-            case .`keepGoing`:
-                return 0
-            case .`reachability`:
-                return 1
-            case .`violation`:
-                return 2
-            }
-        }
-        private static func _nativeValueRank29(_ value: Sampled) -> SwiftTLA.TLAValue.IntegerLiteralType {
-            switch value {
-            case .`actionBoundary`:
-                return 0
-            case .`stateConstraint`:
-                return 1
-            case .`violation`:
-                return 2
-            }
-        }
     }
 
     public typealias StepInput = Machine.Action
@@ -2052,10 +1734,10 @@ package struct AdmissionPolicy {
     public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {
     }
 
-    public func _visitLinkedInputs(_ _visit: (_Input) -> ()) throws {
+    public func _visitLinkedInputs(_ _visit: (_Input) throws -> ()) throws {
         try Machine._visitActionCandidates(model: .success(self)) { _candidate in
         if Machine._isInput(_candidate) {
-            _visit(_candidate)
+            try _visit(_candidate)
         }
         }
     }
@@ -2165,7 +1847,7 @@ package struct AdmissionPolicy {
         #else
         let _build = "release"
         #endif
-        return ("d870980bcbdfc9ec55f072f3b6411ff7cad9186fecc56e208f8e3686b32b4bd6", _build, [])
+        return ("1ed1f82d110d373afe82c656497d7749672bed106e9d37eff7da74109e9ba577", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
@@ -2182,18 +1864,18 @@ package struct AdmissionPolicy {
 
     @_documentation(visibility: internal)
     public static var _swiftTLAGateRecorded: SwiftTLA.TLAValue.BooleanLiteralType {
-        SwiftTLAGateRecord()._record_SwiftTLA.contains("AdmissionPolicy.swift:AdmissionPolicy:89ffca79753f7a67")
+        SwiftTLAGateRecord()._record_SwiftTLA.contains("AdmissionPolicy.swift:AdmissionPolicy:e20fabb47a13736b")
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLAValueSymmetry: SwiftTLA.ValueSymmetryRecord? {
         let records: [SwiftTLA.TLAValue.StringLiteralType: SwiftTLA.ValueSymmetryRecord] = SwiftTLAGateRecord()._symmetry_SwiftTLA
-        return records["AdmissionPolicy.swift:AdmissionPolicy:89ffca79753f7a67"]
+        return records["AdmissionPolicy.swift:AdmissionPolicy:e20fabb47a13736b"]
     }
 
     @_documentation(visibility: internal)
     public static var _swiftTLADeclaration: (name: SwiftTLA.TLAValue.StringLiteralType, digest: SwiftTLA.TLAValue.StringLiteralType)? {
-        ("AdmissionPolicy", "89ffca79753f7a67")
+        ("AdmissionPolicy", "e20fabb47a13736b")
     }
 }
 

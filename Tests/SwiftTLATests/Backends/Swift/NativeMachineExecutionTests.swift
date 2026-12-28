@@ -7,8 +7,8 @@ import SwiftTLAMacros
 /// every library type it uses in full.
 @TLAModel
 struct DescribedIntegerState {
-    typealias InitialEvaluationOutcomes = Int
-    typealias InitialEvaluationFailure = Int
+    typealias _InitialChoices = Int
+    typealias MachineOutcome = Int
     typealias TLAStateProjection = Int
     typealias TLAValue = Int
     enum Int: Swift.Int, SwiftTLA.FiniteTLAValueDomain, Swift.CustomStringConvertible {
@@ -124,9 +124,7 @@ struct NativeMachineExecutionTests {
         #expect(Rank.low.tlaValue == .int(1))
         #expect(Rank(formalValue: Rank.low.tlaValue) == .low)
         let rank = try #require(TLAStateProjection.Token(validating: "rank"))
-        let outcomes = try DescribedIntegerState.Machine.initialOutcomes()
-        #expect(outcomes.states.count == 1)
-        #expect(outcomes.failures.isEmpty)
+        #expect(try DescribedIntegerState.Machine.initialMachines().count == 1)
         var machine = try DescribedIntegerState.Machine.makeMachine()
         let initialLiteral: Swift.Int = machine.state.literal
         #expect(initialLiteral == 1)

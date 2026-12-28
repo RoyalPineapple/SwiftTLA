@@ -220,10 +220,10 @@ extension SwiftEmitter {
         public static var _modelDeclarationName: \(nativeStringType) { \(String(reflecting: model.typeName)) }
         public static var _compilationIdentity: \(nativeStringType) { \(String(reflecting: program.identity.value)) }
         public static func _starts(configuration: \(configurationType), sampled: \(nativeBoolType))
-            throws -> SwiftTLA.InitialEvaluationOutcomes<Self> {
+            throws -> [Self] {
             \(hasRandomSubsetInitializer
-                ? "if sampled { return .init(states: try Self.sampledInitialMachines(\(configurationArgument)), failures: []) }" : "")
-            return try Self.initialOutcomes(\(configurationArgument))
+                ? "if sampled { return try Self.sampledInitialMachines(\(configurationArgument)) }" : "")
+            return try Self.initialMachines(\(configurationArgument))
         }
         """]
         if hasRandomSubsetInitializer { hooks.append("public static var _samplesStarts: \(nativeBoolType) { true }") }

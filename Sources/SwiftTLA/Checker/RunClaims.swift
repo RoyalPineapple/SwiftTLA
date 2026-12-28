@@ -184,7 +184,6 @@ private struct RunScope<Machine: LiveMachine>: ComposedSide {
         // Keep physical order, including an input before an exempt linked turn. Constraints are
         // evaluated after busy detection. An excluded own turn must still block the input.
         var admitted: [(move: Move, to: Machine)] = []
-        var checks: CheckingContext<Machine.CheckingRegisters>?
         for edge in ordered {
             if ownBusy && edge.move.turn == nil { continue }
             let allowed: Bool
@@ -194,13 +193,7 @@ private struct RunScope<Machine: LiveMachine>: ComposedSide {
                 allowed = seen
             } else {
                 // A supplemental source has no admission observation in the primary scope.
-                var current = try checks ?? CheckingContext(registers: state.initialCheckingRegisters(), observations: rows.observations)
-                allowed = try state.satisfiesActionConstraint(to: edge.to, checking: &current)
-                checks = current
-                if rows.observations.observed.mayDependOnTraversal {
-                    incomplete = true
-                    return []
-                }
+                allowed = try state.satisfiesActionConstraint(to: edge.to)
             }
             guard allowed, try rows.holds(edge.to) else {
                 if edge.move.turn != nil { leavesScope = true }

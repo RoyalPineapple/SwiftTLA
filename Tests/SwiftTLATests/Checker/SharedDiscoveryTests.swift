@@ -77,6 +77,8 @@ struct SharedDiscoveryTests {
     }
 
     private struct Recorder: CheckSiteRecorder {
+        func startingInitial() {}
+        func startingChoice(_ selected: Int, of count: Int) {}
         let directory: URL
         func beginSearch(retaining: Bool) -> URL? { retaining ? directory : nil }
         func source(_ id: Int) {}

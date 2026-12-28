@@ -255,21 +255,21 @@
     "id": "emitter-initial-selection-nests-the-rest",
     "construct": "initial states: one nesting level per variable",
     "file": "Sources/Compiler/Backends/Swift/SwiftEmitter+Machine.swift",
-    "find": "                    + [CodeBlockItemSyntax(item: .stmt(selection)).with(\\.leadingTrivia, .newlines(1))]\n                    + body\n",
-    "replace": "                    + [CodeBlockItemSyntax(item: .stmt(selection)).with(\\.leadingTrivia, .newlines(1))]\n                    + [CodeBlockItemSyntax(item: .stmt(StmtSyntax(DoStmtSyntax(body: CodeBlockSyntax(statements: CodeBlockItemListSyntax(body))))))]\n",
+    "find": "let source = try initialStateSource(fragments: fragments)",
+    "replace": "let depth = program.behavior.initializations.count\n        let source = String(repeating: \"do {\\n\", count: depth) + (try initialStateSource(fragments: fragments)) + String(repeating: \"}\\n\", count: depth)",
     "expect_layer": "tests",
     "expect_test": "GeneratedInitialStateNestingTests",
-    "why": "The rest of the initial-state code after each variable is one block deeper, as it was before the code was made straight-line. The meaning is unchanged, but a model with sixteen variables nests past SwiftParser's debug limit of 20 levels, and swifttla-generate stops on it: before the tool checked, it took minutes and gigabytes."
+    "why": "Adding a scope for each initializer makes the nesting depth depend on the field count. The sixteen-variable fixture checks the syntax tree depth and reparses the generated source at the normal parser limit."
   },
   {
     "id": "emitter-initial-guard-runs-into-next-statement",
     "construct": "initial states: a selection's guard is followed by the rest of the branch on a new line",
     "file": "Sources/Compiler/Backends/Swift/SwiftEmitter+Machine.swift",
-    "find": "                    body[0] = first.with(\\.leadingTrivia, .newlines(1) + first.leadingTrivia)\n",
-    "replace": "                    body[0] = first\n",
+    "find": "                }) else { continue }\n                let \\(binding(id)) = _choices.binding(\\(authoredStateValue(id, from: name)), for: \\\\State.\\(stateMemberNames[id]!))\n",
+    "replace": "                }) else { continue } let \\(binding(id)) = _choices.binding(\\(authoredStateValue(id, from: name)), for: \\\\State.\\(stateMemberNames[id]!))\n",
     "expect_layer": "tests",
-    "expect_test": "NativeCodeGenerationTests",
-    "why": "The statement after `guard ... else { return }` is written on the guard's line, and the generated initial-state code does not parse."
+    "expect_test": "GeneratedInitialStateNestingTests",
+    "why": "The generated binding follows the closing brace of its choice guard on the same line without a separator. Reparse the emitted initialization to detect the syntax error."
   },
   {
     "id": "mapped-sequence-binder-named-by-offset",
@@ -280,6 +280,26 @@
     "expect_layer": "tests",
     "expect_test": "SourceLayoutIndependentOutputTests",
     "why": "A mapped sequence's binder is named from its byte offset, so a comment earlier in the model changes the exported TLA+."
+  },
+  {
+    "id": "outcome-dispatch-resumes-after-fault",
+    "construct": "first fault in strict dispatch",
+    "file": "Sources/SwiftTLA/Engine/OutcomeDispatch.swift",
+    "find": "try SwiftTLA._when(phase == .visiting && observations.count < alternatives,",
+    "replace": "try SwiftTLA._when(phase != .done && observations.count < alternatives,",
+    "expect_layer": "tests",
+    "expect_test": "OutcomeDispatchModelTests",
+    "why": "After two successes and a fault, a later success is enabled. rejectsLaterFailure requires refusal and an unchanged failed prefix. The count has already saturated, so a count-only check cannot detect the extra visit."
+  },
+  {
+    "id": "strict-dispatch-swallows-first-fault",
+    "construct": "first evaluation fault after a provisional success or ambiguity",
+    "file": "Sources/SwiftTLA/Runtime/NativeDispatchOperations.swift",
+    "find": "    try produce { snapshot, reply in",
+    "replace": "    _ = try? produce { snapshot, reply in",
+    "expect_layer": "tests",
+    "expect_test": "OutcomeDispatchModelTests/checksPriority",
+    "why": "Swallowing a producer throw publishes a provisional missing, unique or ambiguous result. The public dispatch helper must instead propagate division by zero at the selected prefix."
   },
   {
     "id": "compile-time-order-reversed-in-committed-machine",
@@ -905,8 +925,8 @@
     "id": "replay-admits-observed-row-before-next-expansion",
     "construct": "On-demand counterexample replay through the exploration driver",
     "file": "Sources/SwiftTLA/Checker/CheckerRun.swift",
-    "find": "            expanded[key] = row",
-    "replace": "            for successor in row { try discover(successor.machine, permitted: successor.permitted) }\n            expanded[key] = row",
+    "find": "if !requested || !terminal { try discover(next, permitted: permitted) }",
+    "replace": "try discover(next, permitted: permitted)",
     "expect_layer": "tests",
     "expect_test": "CounterexampleReplayTests/defersAdmissionUntilAnotherExpansion",
     "why": "Admitting a complete row eagerly exhausts the state budget before replay can match a witnessed target in that row. The same trace must fail at the limit once a deadlock check asks to expand that target. The test isolates admission timing from the order of callbacks within a row."
@@ -1372,14 +1392,14 @@
     "why": "Normalizing the rendered key collapses two exact UTF-8 spellings to the same TLA string. The test supplies raw formal keys and requires both physical invariant operands and the decomposed EXCEPT target."
   },
   {
-    "id": "equal-native-yields-retain-only-committed-occurrence",
-    "construct": "authored arm provenance before successor deduplication",
-    "file": "Sources/SwiftTLA/Runtime/CheckingContext.swift",
-    "find": "branchYieldBatches?.append(yields)",
-    "replace": "branchYieldBatches?.append(yields.filter(\\.retained))",
+    "id": "equal-native-yields-lose-a-physical-slot",
+    "construct": "physical yields from equal authored choices",
+    "file": "Sources/Compiler/Backends/Swift/SwiftEmitter+Machine.swift",
+    "find": "                        try _visitOutcomes(for: action, \\(walkedModel){ execution, reply in\n                            let next = Self(execution: execution\\(configurationArguments))\n                            let branch = SwiftTLA.NativeBranchYield(arm: nil)\n",
+    "replace": "                        var offered = Swift.Set<Snapshot>()\n                        try _visitOutcomes(for: action, \\(walkedModel){ execution, reply in\n                            let next = Self(execution: execution\\(configurationArguments))\n                            guard offered.insert(next.snapshot).inserted else { return }\n                            let branch = SwiftTLA.NativeBranchYield(arm: nil)\n",
     "expect_layer": "tests",
     "expect_test": "AuthoredBranchWitnessTests/equalYields",
-    "why": "Dispatch still commits the one semantic successor, but the run loses the second equal yield and its authored arm. The public client requires both yield records and their independently traced source ranges."
+    "why": "The generated visitor drops the second successful arm for an equal snapshot before delivering it to the checker. The generated client requires two physical yields for route zero and one distinct public successor."
   },
   {
     "id": "every-instance-hash-is-a-custom-witness",
@@ -1452,14 +1472,14 @@
     "why": "The reached goal keeps its path but an interrupted capture does not establish whether the match belongs to the constrained graph. The public report and coverage must preserve that unknown classification."
   },
   {
-    "id": "traversal-register-read-drops-context-qualification",
-    "construct": "Temporal analysis with shared checking registers",
-    "file": "Sources/SwiftTLA/Engine/TemporalObservations.swift",
-    "find": "traversal ? (hasBoundary ? .preserveBoundary : .unavailable) : (hasBoundary ? .safetyOnly : .evaluate)\n    }",
-    "replace": "!traversal ? (hasBoundary ? .preserveBoundary : .unavailable) : (hasBoundary ? .safetyOnly : .evaluate)\n    }",
+    "id": "traversal-level-read-drops-level-qualification",
+    "construct": "Level-dependent invariant observations in a retained traversal",
+    "file": "Sources/SwiftTLA/Checker/CheckerRun.swift",
+    "find": "if Machine.readsCheckingLevel { dependsOnLevel = true }",
+    "replace": "if Machine.readsCheckingLevel { dependsOnLevel = false }",
     "expect_layer": "tests",
-    "expect_test": "",
-    "why": "The graph analyzes progress as if the observed successor relation were independent of the checking registers. Reversing the sibling order changes the actual available transitions."
+    "expect_test": "DiscoveryLevelTests/checksArrivalLevels",
+    "why": "The invariant still sees the right arrival levels, but its graph loses the traversal qualifier. The handwritten level probe checks both the levels and the published scope."
   },
   {
     "id": "authored-type-spelling-uses-debug-nesting-limit",
@@ -1474,9 +1494,9 @@
   {
     "id": "wire-queue-rejection-not-counted",
     "construct": "observed queue capacity rejection",
-    "file": "Sources/SwiftTLA/Checker/SystemMachine.swift",
-    "find": "context._recordQueueCapacityRejection()",
-    "replace": "",
+    "file": "Sources/SwiftTLA/Checker/CheckerRun.swift",
+    "find": "queueCapacityRejections += 1",
+    "replace": "break",
     "expect_layer": "tests",
     "expect_test": "WireCapacityTests/firstViolationAtCapacityThree",
     "why": "A full wire still refuses the step, but the check no longer counts the refusal: the reported capacity-rejection count is zero at capacities one and two."
@@ -1512,24 +1532,14 @@
     "why": "A constraint rejects x=3 from the frontier, but the reached boundary still checks the enabled division at that state."
   },
   {
-    "id": "boundary-evaluation-resets-checking-registers",
-    "construct": "checking registers at a generated boundary probe",
+    "id": "boundary-excluded-evaluation-skipped",
+    "construct": "evaluation at a reached excluded boundary",
     "file": "Sources/SwiftTLA/Checker/CheckerRun.swift",
-    "find": "var probe = CheckingContext(registers: arrivalRegisters?.current ?? initialRegisters, observations: nil, level: level)",
-    "replace": "var probe = CheckingContext(registers: initialRegisters, observations: nil, level: level)",
+    "find": "if AdmissionPolicy.needsExcludedEvaluation(alreadyInspected: inspected) {",
+    "replace": "if inspected && AdmissionPolicy.needsExcludedEvaluation(alreadyInspected: inspected) {",
     "expect_layer": "tests",
     "expect_test": "",
-    "why": "The excluded action reads a register set by the incoming transition. Restarting at the initial register value hides the reached zero divisor."
-  },
-  {
-    "id": "boundary-overflow-drops-assignment-history",
-    "construct": "ordered evaluation evidence on a reached boundary",
-    "file": "Sources/SwiftTLA/Runtime/CheckingContext.swift",
-    "find": "let history = finishRecordingActionFailureHistory()\n        let detail = failures.elementsEqual(history.lazy.map(\\.reason)) ? history.first : nil\n        return .init(action: action, reason: first, orderedFailure: detail)",
-    "replace": "_ = finishRecordingActionFailureHistory()\n        return .init(action: action, reason: first, orderedFailure: nil)",
-    "expect_layer": "tests",
-    "expect_test": "ConstraintBoundaryEvaluationTests/boundaryOverflowRetainsUnreadWrite",
-    "why": "The original action and overflow operands survive, but the matched failed site and earlier unread write of 7 disappear."
+    "why": "Skipping the excluded arrival hides the first arithmetic fault because that candidate will never reach the frontier."
   },
   {
     "id": "conversion-route-published-unchecked",

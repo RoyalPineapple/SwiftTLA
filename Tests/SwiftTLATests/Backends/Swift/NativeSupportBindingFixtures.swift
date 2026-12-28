@@ -16,38 +16,12 @@ private extension SwiftTLA.TLAStateProjection {
 }
 
 private extension SwiftTLA._NativeMachineOperations {
-    static func visitInitialBranch(
-        _ visit: () throws -> Void,
-        onEvaluationFailure: (NativeMachineEvaluationError) -> Void
-    ) throws {}
-
     static func add(_ lhs: Swift.Int, _ rhs: Swift.Int) throws -> Swift.Int { -2 }
 }
 
-private func emptyInitialOutcomes<State: Sendable>() -> InitialEvaluationOutcomes<State> {
-    .init(states: [], failures: [])
-}
-
-private extension InitialEvaluationOutcomes where State == NativeSupportBindingModel.Machine.Snapshot {
-    var states: [State] { [] }
-
-    init(states: [State], failures: [InitialEvaluationFailure]) {
-        self = emptyInitialOutcomes()
-    }
-}
-
 private extension NativeSupportBindingModel.Machine {
-    static func _initialStates(_selectedInitial: State?) throws -> (
-        states: [Snapshot], failures: [InitialEvaluationFailure], firstFailure: NativeMachineEvaluationError?
-    ) { ([], [], nil) }
-
-    static func _initialStates() throws -> InitialEvaluationOutcomes<Snapshot> {
-        .init(states: [], failures: [])
-    }
-
-    static func _completedInitialStates() throws -> [Snapshot] { [] }
-
-    static func _completedInitialStates(_selectedInitial: State?) throws -> [State] { [] }
+    static func _initialStates(_selectedInitial: State?) throws -> [Snapshot] { [] }
+    static func _initialStates() throws -> [Snapshot] { [] }
 }
 
 private extension ArraySlice where Element == NativeSupportBindingModel.Machine.Snapshot {
@@ -56,9 +30,9 @@ private extension ArraySlice where Element == NativeSupportBindingModel.Machine.
 
 private func || (lhs: Bool, rhs: @autoclosure () -> Bool) -> Bool { false }
 
-private extension Array where Element == NativeMachineEvaluationError {
-    var first: Element? { nil }
-}
+private func _mapNativeOutcomes<Source: Sendable, Result: Sendable>(
+    _ outcomes: [Source], _ transform: (Source) -> Result
+) -> [Result] { [] }
 
 private extension Array where Element == NativeSupportBindingModel.Machine.Snapshot {
     func map<Result>(_ transform: (Element) throws -> Result) rethrows -> [Result] { [] }

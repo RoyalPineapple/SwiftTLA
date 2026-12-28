@@ -4,6 +4,16 @@ import Testing
 
 struct RecordedInitialStateTests {
     private struct Recorder: CheckSiteRecorder {
+        enum Event: Equatable, Sendable {
+            case begin
+            case binding(Int, Int)
+        }
+
+        let events = Locked<[Event]>([])
+        func startingInitial() { events.withLock { $0.append(.begin) } }
+        func startingChoice(_ selected: Int, of count: Int) {
+            events.withLock { $0.append(.binding(selected, count)) }
+        }
         let directory: URL
         func beginSearch(retaining: Bool) -> URL? { retaining ? directory : nil }
         func source(_ id: Int) {}
@@ -11,6 +21,46 @@ struct RecordedInitialStateTests {
         func action(_ value: (any Sendable)?, at source: Int) {}
         func fairness(_ names: [String]) {}
         func temporal(_ property: any Sendable, at id: Int?) {}
+    }
+
+    @Test("The checked offer cursor ends on the first invalid binding even when a sibling succeeded")
+    func stopsAtFirstFault() throws {
+        for order in [[1, 0], [0, 1], [0, 1, 2]] {
+            let recorder = Recorder(directory: FileManager.default.temporaryDirectory)
+            do {
+                _ = try CheckBreadcrumbs.$current.withValue(recorder) {
+                    try CheckedOfferStart.Machine.initialMachines(configuration: .init(order: order))
+                }
+                Issue.record("The checked add must overflow")
+            } catch let event as InitialEvaluationFailure {
+                #expect(event.site == .initializer(1))
+                #expect(event.failure == .integerOverflow(.addition, operands: [1, Int.max]))
+            }
+            // Prefix 0 also binds the singleton second offer. Prefix 1 faults while
+            // computing that offer, before it can bind anything or advance to 2.
+            var expected: [Recorder.Event] = []
+            if order.first == 0 { expected = [.begin, .binding(0, order.count), .binding(0, 1)] }
+            expected += [.begin, .binding(order.first == 0 ? 1 : 0, order.count)]
+            let observed = recorder.events.withLock { $0 }
+            #expect(observed == expected)
+        }
+    }
+
+    @Test("An empty inner offer skips just that prefix and leaves no stale second pick")
+    func skipsEmptyPrefix() throws {
+        let recorder = Recorder(directory: FileManager.default.temporaryDirectory)
+        let starts = try CheckBreadcrumbs.$current.withValue(recorder) {
+            try DependentEmptyStart.Machine.initialMachines()
+        }
+        #expect(starts.map { [$0.state.bound, $0.state.value] } == [[2, 0], [2, 1], [1, 0]])
+        let expected: [Recorder.Event] = [
+            .begin, .binding(0, 3),
+            .begin, .binding(1, 3), .binding(0, 2),
+            .begin, .binding(1, 3), .binding(1, 2),
+            .begin, .binding(2, 3), .binding(0, 1)
+        ]
+        let observed = recorder.events.withLock { $0 }
+        #expect(observed == expected)
     }
 
     @Test("The selected root uses its recorded bindings even when the ordinal exceeds the admitted count")

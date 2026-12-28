@@ -119,7 +119,11 @@ package struct GeneratedSurface: Sendable {
         package var emptyValues: [String: String] = [:]
         /// Whether a stored property's written start calls `#anyOf`. Swift evaluates that start in every initializer of
         /// the struct, the loading one too, so the machine gives it a value to choose.
-        package var defaultsChoose = false
+        package var defaultsChoose: Bool { defaultOfferCount > 0 }
+        package var defaultOfferCount = 0
+        /// Parameter labels of the checked author initializer, and the order Swift consumes its choices.
+        package var startParameters: [String] = []
+        package var startChoices: [String] = []
         /// The struct declares `static var initial: State`, the start of `makeMachine()`.
         package var hasPreferredStart = false
         /// The struct has generic parameters, where Swift allows no static stored property.

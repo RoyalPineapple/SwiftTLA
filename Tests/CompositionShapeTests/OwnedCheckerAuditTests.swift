@@ -6,7 +6,7 @@ struct OwnedCheckerAuditTests {
         typealias Root = LampRoom.Machine
         let starts = try Root.initialMachines()
         let report = try CheckRequest<Root>("LampRoom", checking: [], deadlock: nil,
-            starts: { _ in .init(states: starts, failures: []) }).checkReport(maximumStates: 8)
+            starts: { _ in starts }).checkReport(maximumStates: 8)
         guard case .exhausted(let graph) = report.outcome else {
             Issue.record("Checking stopped before exhaustion")
             return
@@ -20,7 +20,7 @@ struct OwnedCheckerAuditTests {
         typealias Root = LampRoom.Machine
         let starts = try Root.initialMachines()
         let request = CheckRequest<Root>("LampRoom", checking: [], deadlock: nil,
-            starts: { _ in .init(states: starts, failures: []) })
+            starts: { _ in starts })
         let plan = try request.linkedSearch(initial: starts, maximumStates: 8)
         #expect(plan.roles.isEmpty)
     }
@@ -44,7 +44,7 @@ extension OwnedCheckerAuditTests {
         let actual = try starts.map { try row($0.snapshot) }
         #expect(actual == expected)
         let request = CheckRequest<Root>("ChosenStore", checking: [], deadlock: nil,
-            starts: { _ in .init(states: starts, failures: []) })
+            starts: { _ in starts })
         let report = try request.checkReport(maximumStates: 100)
         guard case .exhausted(let graph) = report.outcome else {
             Issue.record("The nested-start graph was truncated")

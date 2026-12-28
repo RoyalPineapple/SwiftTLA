@@ -19,9 +19,8 @@ struct CopyReplacementTests {
 
     /// Takes inside steps until `done` holds, at most `limit` of them.
     private func run(_ machine: inout Machine, limit: Int = 8, until done: (Machine) throws -> Bool) throws {
-        var context = CheckingContext(registers: Machine.CheckingRegisters())
         for _ in 0..<limit where try !done(machine) {
-            let next = try (1...machine.layout.count).flatMap { try machine.insideStep($0, checking: &context) }
+            let next = try (1...machine.layout.count).flatMap { try machine.insideStep($0) }
             machine = try #require(next.first).machine
         }
         try #require(try done(machine))
@@ -53,8 +52,7 @@ struct CopyReplacementTests {
             let hall = try machine._systemModel().hall
             early = early || (hall.reopenedEarly && hall.servedAgain)
             late = late || (hall.reopenedLate && hall.servedAgain)
-            var context = CheckingContext(registers: Outer.CheckingRegisters())
-            for step in try machine.steps(checking: &context) where seen.insert(step.machine.snapshot).inserted {
+            for step in try machine.steps() where seen.insert(step.machine.snapshot).inserted {
                 frontier.append(step.machine)
             }
         }

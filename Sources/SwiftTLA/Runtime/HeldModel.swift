@@ -237,7 +237,7 @@ public func _isMove(changed: Bool, said: Bool) -> Bool {
 
 /// The scheduler rotates sites. Bindings of one site are alternatives, including
 /// when the site is reached through several owned members or has no instances.
-private struct TurnRoster<Model: _LinkedModel> {
+struct TurnRoster<Model: _LinkedModel> {
     let count: Int
     let turns: [Model._Turn]
     private let offsets: [Int]

@@ -117,8 +117,7 @@ struct StoreNativeGraphTests {
             let phase = try #require(phases[source.snapshot])
             let before = try observe(source._systemModel())
             try phase.check(source.snapshot, before)
-            var checking = CheckingContext(registers: SystemMachine<Spec>.CheckingRegisters())
-            for step in try source.steps(checking: &checking) {
+            for step in try source.steps() {
                 var replay = source
                 try replay.step(step.action)
                 try #require(replay.snapshot == step.machine.snapshot)

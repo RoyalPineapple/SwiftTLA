@@ -32,7 +32,6 @@ public func _replayDiscovery<Machine: StateMachine>(_ receipt: String, _ select:
               let settings = try first.configuration, try root._recordedConfiguration() == settings,
               try root.formalProjection(of: root.snapshot) == start else { finishChild(.failed) }
         var current = root
-        var context = CheckingContext(registers: try root.initialCheckingRegisters())
         var steps: [CheckReport.Step] = []
         try current.replaySteps(configuration: root, count: path.count, hasCommand: { path[$0].call != nil },
             action: { source, index in
@@ -43,10 +42,9 @@ public func _replayDiscovery<Machine: StateMachine>(_ receipt: String, _ select:
                 return action
             }, applying: { source, action, index in
                 guard let choice = path[index].choice else { throw ExplorationError.configurationMismatch }
-                try context.advanceLevel()
                 var next: Machine?
                 try withRecordedChoice(choice) {
-                    _ = try source.visitSuccessors(for: action, checking: &context) { successor in
+                    _ = try source.visitSuccessors(for: action) { successor in
                         guard next == nil else { throw ExplorationError.configurationMismatch }
                         next = successor
                         return false

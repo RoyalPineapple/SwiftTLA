@@ -127,14 +127,18 @@ extension Model {
             checks.initialFailure = name
             declarations.append(.define(name, as: failure.predicate))
             if let events = failure.events {
-                declarations.append(.define(names.fresh("__SwiftTLAInitialFailureEvents"), as: events))
+                let eventSet = names.fresh("__SwiftTLAInitialFailureEvents")
+                checks.initialFailureEvents = eventSet
+                declarations.append(.define(eventSet, as: events))
             }
             if let record = failure.record {
                 let report = names.fresh("__SwiftTLASelectedInitialFailureRecord")
                 checks.initialFailureRecord = report
                 declarations.append(.define(report, as: record))
                 let events = TLA.ifThenElse(.name(name), .set([.name(report)]), .set([]))
-                declarations.append(.define(names.fresh("__SwiftTLAInitialFailureEvents"), as: events))
+                let eventSet = names.fresh("__SwiftTLAInitialFailureEvents")
+                checks.initialFailureEvents = eventSet
+                declarations.append(.define(eventSet, as: events))
             }
         }
         var starts: [TLA] = []

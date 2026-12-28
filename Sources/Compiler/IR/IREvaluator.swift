@@ -21,7 +21,7 @@ extension NativeMachineEvaluationError {
         case .emptySequence: .emptySequence
         case .tupleIndexOutsideDomain(let index): .tupleIndexOutsideDomain(.integer(index))
         case .recordFieldUnavailable(let field): .recordFieldUnavailable(.string(field.formalString))
-        case .checkingContextRequired, .functionArgumentOutsideDomain, .invalidSequenceDomain,
+        case .functionArgumentOutsideDomain, .invalidSequenceDomain,
              .invalidRandomSubsetCount, .emptyRandomElementDomain, .assertionFailed: nil
         }
     }

@@ -154,8 +154,8 @@ struct LiveClaimsSelfCheck {
 
     @Invariant var exactAnswers: Bool {
         !fault && delivered == (turn == 18 ? 2 : (turn >= 14 ? 1 : 0)) && reported == (turn == 18)
-            && (turn < 10 || (turn == 10 ? checker.graph.count == 0 && !checker.searchedAll
-                : checker.searchedAll && checker.graph == offered))
+            && (turn < 10 || (turn == 10 ? checker.graph.count == 0 && !(checker.graph.count > 0 && checker.explore.exploration.outcome == .exhausted)
+                : (checker.graph.count > 0 && checker.explore.exploration.outcome == .exhausted) && checker.graph == offered))
     }
 
     @Invariant var confirmsBeforeReporting: Bool {

@@ -27,14 +27,25 @@ struct ExplorationControlModelTests {
         print("ExplorationControl: budget \(budget), \(graph.transitions.count) states")
     }
 
-    @Test("An initial evaluation failure cannot be discarded by reporting no starts")
+    @Test("A failed initial evaluation is terminal and can never become an empty start set")
     func rejectsMissingStartsAfterFailure() throws {
+        var driver = try Driver.makeMachine(configuration: .init(budget: 1))
+        _ = try driver.send(.evaluationFailed)
+        let snapshot = driver.snapshot
+        #expect(try driver._systemModelForStep().control.outcome == .evaluationFailure)
+        #expect(throws: GeneratedMachineError.self) { _ = try driver.send(.noInitialStates) }
+        #expect(throws: GeneratedMachineError.self) { _ = try driver.send(.admitInitial) }
+        #expect(driver.snapshot == snapshot)
+    }
+
+    @Test("An evaluation failure cannot leave a probe or source active")
+    func rejectsOpenFault() throws {
         let configuration = Control.Configuration(budget: 1)
-        var machine = try Control.Machine.makeMachine(configuration: configuration)
-        try machine.step(.recordEvaluationFailure)
-        // The member accepts holder calls unconditionally. Its invariant catches the invalid call.
-        try machine.step(.noInitialStates)
-        #expect(try machine.violatedInvariants(atLevel: 1) == [.initialAbsenceHasNoAdmissions])
+        let machine = try Control.Machine.makeMachine(configuration: configuration)
+        var corrupted = machine.state
+        corrupted.outcome = .evaluationFailure
+        let changed = Control.Machine._machineForRefinement(corrupted, configuration: configuration)
+        #expect(try changed.violatedInvariants(checking: [.failureClosesTheSearch], atLevel: 1) == [.failureClosesTheSearch])
     }
 
     @Test("termination rejects a stalled expansion even when deadlock checking is disabled")
@@ -46,7 +57,6 @@ struct ExplorationControlModelTests {
         state.discovered = 1
         state.layerEnd = 1
         state.head = 2
-        state.failureRecorded = true
         // The driver has no legal observation at this corrupt source. The member's termination claim must catch it.
         let stalled = Control.Machine._machineForRefinement(state, configuration: configuration)
         let holder = try ExplorationControlSelfCheck(budget: configuration.budget, control: stalled._systemModel())

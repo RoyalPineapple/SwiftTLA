@@ -98,12 +98,11 @@ extension ExecutableFieldIdentityFixtures {
                 precondition(entry.state == .init(count: 0, spare: 47, previous: 0, seen: [0], ready: true))
                 let expected = Counter.State(count: 1, spare: 47, previous: 47, seen: [0, 1], ready: false)
                 var visited: [Counter.Machine.Snapshot] = []
-                var context = CheckingContext(registers: try entry.initialCheckingRegisters())
-                let found = try entry.visitValidationOutcomes(checking: &context) { label, next in
+                let found = try entry.visitSuccessors { label, next in
                     precondition(label == .tick)
                     visited.append(next.snapshot)
                     return true
-                } onEvaluationFailure: { _, reason in throw reason }
+                }
                 precondition(found && entry.snapshot == before)
                 var sent = entry
                 try sent.step(.tick)
@@ -190,12 +189,11 @@ extension ExecutableFieldIdentityFixtures {
 
             static func execute<Model: PublicDispatchMachine>(_ initial: Model, _ action: Model.Action) throws -> Model {
                 var visited: [Model.Snapshot] = []
-                var context = CheckingContext(registers: try initial.initialCheckingRegisters())
-                let found = try initial.visitValidationOutcomes(checking: &context) { label, next in
+                let found = try initial.visitSuccessors { label, next in
                     precondition(label == action)
                     visited.append(next.snapshot)
                     return true
-                } onEvaluationFailure: { _, failure in throw failure }
+                }
                 var machine = initial
                 try machine.step(action)
                 precondition(found && visited == [machine.snapshot])

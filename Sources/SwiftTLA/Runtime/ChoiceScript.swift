@@ -11,9 +11,12 @@ final class ChoiceScript: Sendable {
 
     @usableFromInline
     struct Run: Sendable {
+        @usableFromInline var answered = false
         var attempt = RecordedAttempt.waiting
+        var settling = false
         @usableFromInline var script: [Int] = []
         @usableFromInline var taken: [Int] = []
+        var consumedStarts = 0
         @usableFromInline var sizes: [Int] = []
         /// For each choice among values without an order of their own, the order this step gave them.
         @usableFromInline var orders: [(any _AnyChoiceOrder)?] = []
@@ -26,6 +29,7 @@ final class ChoiceScript: Sendable {
         /// Starts the run that `script` names.
         @inlinable
         mutating func begin() {
+            answered = false
             // An order holds for as long as the choices before it stay the same: the same run then asks the same question.
             let retained = ChoiceScript.retainedOrders(orders: orders.count, scriptLength: script.count)
             orders.removeSubrange(retained...)
@@ -37,8 +41,24 @@ final class ChoiceScript: Sendable {
     }
 
     @usableFromInline let run = Locked(Run())
+    /// Present only on the short scope that transfers checked starts into Swift.
+    let starts: [_InitialBinding]?
+
+    func takeStart<Value>() -> Value {
+        let index = run.withLock {
+            let position = $0.consumedStarts
+            $0.consumedStarts += 1
+            return position
+        }
+        guard let starts, starts.indices.contains(index), let value = starts[index].value as? Value else {
+            preconditionFailure("An authored #anyOf did not match its checked binding")
+        }
+        return value
+    }
+
     /// Set only around a typed, single-action visit during checker replay.
     @TaskLocal @usableFromInline static var selected: ChoiceScript?
+    @usableFromInline let expectedSite: Int?
     @usableFromInline let expectedSizes: [Int]?
     @usableFromInline let expectedValues: [TLAValue]?
 
@@ -53,9 +73,16 @@ final class ChoiceScript: Sendable {
         }
     }
 
+    /// The sender only owns a prefix. Its enclosing network verifies the complete
+    /// turn after synchronous outputs settle, before delivering any successor.
+    func settlingOutputs() {
+        run.withLock { $0.settling = true }
+    }
+
     @usableFromInline
-    func verifyRecordedAttempt() throws {
+    func verifyRecordedAttempt(settled: Bool = false) throws {
         try run.withLock {
+            if $0.settling && !settled { return }
             guard $0.attempt == .running, $0.taken == $0.script, $0.sizes == expectedSizes else {
                 $0.attempt = .invalid
                 throw RecordedChoiceError.mismatch
@@ -79,8 +106,10 @@ final class ChoiceScript: Sendable {
     @TaskLocal @usableFromInline static var current: ChoiceScript?
 
     @usableFromInline init(picker: ChoicePicker? = nil, single: Bool = false, expectedSizes: [Int]? = nil,
-                           expectedValues: [TLAValue]? = nil) {
+                           expectedValues: [TLAValue]? = nil, expectedSite: Int? = nil, starts: [_InitialBinding]? = nil) {
+        self.starts = starts
         self.expectedValues = expectedValues
+        self.expectedSite = expectedSite
         self.expectedSizes = expectedSizes
         self.picker = picker
         self.single = single
@@ -182,14 +211,38 @@ final class ChoiceScript: Sendable {
     /// The engine model `ChoiceEnumeration` decides the next script: what the last run took, with its last choice
     /// that has another value moved on and the choices after it dropped.
     @usableFromInline
-    func advance() -> Bool {
+    func advance(after prefix: Run? = nil) -> Bool {
         guard expectedSizes == nil else { return false }
         return run.withLock { run in
             guard ChoiceEnumeration.hasNext(taken: run.taken, sizes: run.sizes) else { return false }
-            run.script = ChoiceEnumeration.nextScript(taken: run.taken, sizes: run.sizes)
+            let next = ChoiceEnumeration.nextScript(taken: run.taken, sizes: run.sizes)
+            // A carry into the sender belongs to its visitor, after this handler returns.
+            if let prefix, next.count <= prefix.taken.count { return false }
+            run.script = next
             run.begin()
+            if let prefix {
+                run.taken = prefix.taken
+                run.sizes = prefix.sizes
+                run.answered = prefix.answered
+            }
             return true
         }
+    }
+
+    /// Siblings see the original sender's choices. Receipt validation belongs to
+    /// the complete turn and must survive the unwind, including a failed visit.
+    @usableFromInline
+    func restoreSender(_ prefix: Run) {
+        run.withLock {
+            let attempt = $0.attempt
+            $0 = prefix
+            $0.attempt = attempt
+        }
+    }
+
+    /// The script offset and width of the start binding just accepted.
+    var lastChoice: (index: Int, count: Int) {
+        run.withLock { ($0.taken.last!, $0.sizes.last!) }
     }
 
     /// Starts this run again with the same choices. The orders it gave its choices so far still hold: the run asks

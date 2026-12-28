@@ -11,6 +11,26 @@ import Testing
 /// where the model starts.
 @Suite("Loading a state into the author's struct")
 struct AuthoredStateLoadingTests {
+    @Test("The first checked domain failure stops the traversal and retains only its own prefix",
+          arguments: [[1, 0], [0, 1], [1, 0, 2]])
+    func firstOfferFault(order: [Int]) throws {
+        typealias Machine = CheckedOfferStart.Machine
+        let config = CheckedOfferStart.Configuration(order: order)
+        let selected = try Machine.makeMachine(.init(prefix: 0, value: Int.max), configuration: config)
+        #expect(selected.state == .init(prefix: 0, value: Int.max))
+        do {
+            _ = try Machine.initialMachines(configuration: config)
+            Issue.record("Startup returned machines after an offer fault")
+        } catch let event as InitialEvaluationFailure {
+            #expect(event.site == .initializer(1))
+            #expect(event.failure == .integerOverflow(.addition, operands: [1, Int.max]))
+            let bindings = try event.formalBindingsBeforeFailure()
+            let token = try #require(TLAStateProjection.Token(validating: "prefix"))
+            #expect(bindings.value(for: token) == .int(1))
+            #expect(bindings.entries.count == 1)
+        }
+    }
+
     #if os(macOS) || os(Linux)
     // Running `init` again with every choice at its first value divides by zero and stops the process, so each check runs
     // in a child process and passes only when the child exits normally.
@@ -32,10 +52,9 @@ struct AuthoredStateLoadingTests {
     /// Steps from the good start and reads its claims. Any thrown error or wrong value stops the process.
     fileprivate static func stepFromDividingStart() {
         do {
-            let outcomes = try DividingStartModel.Machine.initialOutcomes()
-            precondition(outcomes.states.map(\.state) == [.init(divisor: 1, quotient: 1, steps: 0)])
-            precondition(outcomes.firstFailure != nil)
-            var machine = outcomes.states[0]
+            let machineStart = try DividingStartModel.Machine.makeMachine(.init(divisor: 1, quotient: 1, steps: 0))
+            precondition(machineStart.state == .init(divisor: 1, quotient: 1, steps: 0))
+            var machine = machineStart
             let initial = try machine.violatedInvariants(atLevel: 1)
             precondition(initial.isEmpty)
             try machine.step(.step)
@@ -50,9 +69,9 @@ struct AuthoredStateLoadingTests {
     /// Runs the process from the good start to its end and reads its claims at each state.
     fileprivate static func stepProcessFromDividingStart() {
         do {
-            let outcomes = try DividingStartProcessModel.Machine.initialOutcomes()
-            precondition(outcomes.states.map(\.state) == [.init(divisor: 1, quotient: 1, visits: 0)])
-            var machine = outcomes.states[0]
+            let machineStart = try DividingStartProcessModel.Machine.makeMachine(.init(divisor: 1, quotient: 1, visits: 0))
+            precondition(machineStart.state == .init(divisor: 1, quotient: 1, visits: 0))
+            var machine = machineStart
             for (level, action) in [DividingStartProcessModel.Action.arrive, .depart].enumerated() {
                 let violated = try machine.violatedInvariants(atLevel: level + 1)
                 precondition(violated.isEmpty)
@@ -70,7 +89,9 @@ struct AuthoredStateLoadingTests {
         let members = try compiledFixture(DividingStartModel.self, in: "AuthoredStateLoadingFixtures.swift")
             .nativeMembers().map(\.description).joined(separator: "\n")
         #expect(members.contains("DividingStartModel(_swiftTLALoading: state.state)"))
-        #expect(!members.contains("DividingStartModel()"))
+        #expect(members.components(separatedBy: "DividingStartModel()").count == 2)
+        #expect(members.contains("_withInitialBindings"))
+        #expect(!members.contains("_nativeIntDivide("))
 
         #expect(try Self.expandedInitializer(of: "DividingStartModel") == Self.tokens(of: """
             init(_swiftTLALoading _swiftTLAState: State) {

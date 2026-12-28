@@ -286,7 +286,7 @@ private struct LeafGroups {
 func discoverMember<M: SystemMemberMachine>(
     _ first: M, node: LinkedNode, children: LinkedSearch, limit: Int, keys: inout [SystemMemberState]
 ) throws -> LinkedGraph {
-    guard !M.hasActionConstraint, M.hasStateConstraintForReport != true, !M._recordsArrivalCheckingRegisters,
+    guard !M.hasActionConstraint, M.hasStateConstraintForReport != true,
           M.stateConstraintNames.isEmpty, M.actionConstraintNames.isEmpty, M._systemCopyRoles.isEmpty else { throw LinkedPlanError.unsupported }
     var states: [SystemMemberState] = [], ids: [SystemMemberState: Int] = [:]
     func admit(_ state: SystemMemberState) throws -> Int {
@@ -336,22 +336,28 @@ func visitMember<M: SystemMemberMachine>(
         if let other = names[call], other != action { throw LinkedPlanError.unsupported }
         names[call] = action
         try LaneCancellation.check()
-        let outcomes = try machine._systemSteps(for: action)
-        if outcomes.isEmpty { refused.insert(call) }
-        for outcome in outcomes {
+        var accepted = false
+        try machine._visitSystemInput(action) { event in
+            guard case .step(let step) = event else { return true }
             try LaneCancellation.check()
+            let outcome = try step.memberResult()
             let label = LinkedInteraction(role: "", copy: nil, move: .input(call), outputs: outcome.requests)
             try visit(label, SystemMemberState(outcome.member))
+            accepted = true
+            return true
         }
+        if !accepted { refused.insert(call) }
     }
     for number in 1..<(M._systemInsideStepCount + 1) where inside(number) {
         try LaneCancellation.check()
-        let outcomes = try machine._systemInsideSteps(number)
-        for outcome in outcomes {
+        try machine._visitSystemInside(number, for: nil) { event in
+            guard case .step(let step) = event else { return true }
             try LaneCancellation.check()
-            let call = try machine.formalCall(for: outcome.action)
+            let outcome = try step.memberResult()
+            let call = try machine.formalCall(for: step.action)
             let label = LinkedInteraction(role: "", copy: nil, move: .inside(number, call), outputs: outcome.requests)
             try visit(label, SystemMemberState(outcome.member))
+            return true
         }
     }
 }

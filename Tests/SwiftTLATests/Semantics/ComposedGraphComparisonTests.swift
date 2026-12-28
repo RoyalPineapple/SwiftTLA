@@ -47,7 +47,7 @@ struct ComposedGraphComparisonTests {
     func scopedRequest() throws {
         typealias M = ScopedRequestOwner.Machine
         let report = try CheckRequest<M>("ScopedRequestOwner", checking: Set(M.Property.allCases), deadlock: nil,
-            starts: { _ in .init(states: try M.initialMachines(), failures: []) }).checkReport(maximumStates: 1_000)
+            starts: { _ in try M.initialMachines() }).checkReport(maximumStates: 1_000)
         guard case .exhausted(let graph) = report.outcome else {
             Issue.record("\(report)")
             return
@@ -62,7 +62,7 @@ struct ComposedGraphComparisonTests {
     func handlerRequestOrder() throws {
         typealias M = OrderChainPanel.Machine
         let report = try CheckRequest<M>("OrderChainPanel", checking: Set(M.Property.allCases), deadlock: nil,
-            starts: { _ in .init(states: try M.initialMachines(), failures: []) }).checkReport(maximumStates: 1_000)
+            starts: { _ in try M.initialMachines() }).checkReport(maximumStates: 1_000)
         guard case .exhausted(let graph) = report.outcome else {
             Issue.record("\(report)")
             return
@@ -76,7 +76,7 @@ struct ComposedGraphComparisonTests {
     func fairCopies() throws {
         typealias M = FairShift.Machine
         let report = try CheckRequest<M>("FairShift", checking: Set(M.Property.allCases), deadlock: nil,
-            starts: { _ in .init(states: try M.initialMachines(copies: ["workers": 2]), failures: []) }).checkReport(maximumStates: 1_000)
+            starts: { _ in try M.initialMachines(copies: ["workers": 2]) }).checkReport(maximumStates: 1_000)
         guard case .exhausted(let graph) = report.outcome else {
             Issue.record("\(report)")
             return
@@ -140,7 +140,7 @@ struct ComposedGraphComparisonTests {
         let model = try #require(result.models.first { $0.name.swift == name })
         let names = try model.exported().identifiers
         let report = try CheckRequest<M>(name, checking: Set(M.Property.allCases), deadlock: nil,
-            starts: { _ in .init(states: try M.initialMachines(copies: copies), failures: []) }).checkReport(maximumStates: 1_000)
+            starts: { _ in try M.initialMachines(copies: copies) }).checkReport(maximumStates: 1_000)
         guard case .exhausted(let graph) = report.outcome else {
             Issue.record("\(report)")
             return

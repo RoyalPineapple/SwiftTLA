@@ -5,7 +5,7 @@ import Testing
 struct MemberCopiesTests {
     private func graph(lights: Int) throws -> (states: Int, transitions: Int)? {
         let report = try CheckRequest<Hub.Machine>("hub", checking: Set(Hub.Machine.Property.allCases), deadlock: nil,
-            starts: { _ in .init(states: try Hub.Machine.initialMachines(copies: ["lights": lights]), failures: []) })
+            starts: { _ in try Hub.Machine.initialMachines(copies: ["lights": lights]) })
             .checkReport(maximumStates: 1_000)
         guard case .exhausted(let graph) = report.outcome else { Issue.record("\(report)"); return nil }
         return (graph.states.count, graph.transitions.values.reduce(0) { $0 + $1.count })

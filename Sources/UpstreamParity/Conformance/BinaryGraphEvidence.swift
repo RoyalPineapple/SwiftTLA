@@ -15,7 +15,6 @@ struct BinaryEvaluationFailure: Encodable {
         switch reason {
         case .recursionDepthExceeded(let limit): self.init(1, integers: [limit])
         case .noMatchingCase: self.init(2)
-        case .checkingContextRequired: self.init(3)
         case .noSatisfyingChoice: self.init(4)
         case .collectionCardinalityOverflow(let operation, let operands):
             self.init(5, detail: operation.rawValue, integers: operands)
@@ -55,7 +54,8 @@ struct BinaryEvaluationFailure: Encodable {
         let valid: Bool
         switch code {
         case 1, 11, 16, 18: valid = detail.isEmpty && count == 1
-        case 2, 3, 4, 7, 8, 10, 14, 15, 19, 20: valid = detail.isEmpty && count == 0
+        // Code 3 belonged to the removed checking context. Keep all other wire codes stable.
+        case 2, 4, 7, 8, 10, 14, 15, 19, 20: valid = detail.isEmpty && count == 0
         case 5: valid = NativeMachineEvaluationError.CollectionOperation(rawValue: detail) != nil && count == 2
         case 6, 12: valid = detail.isEmpty && count == 2
         case 9:

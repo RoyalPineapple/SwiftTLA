@@ -34,13 +34,12 @@ struct LinkedDeliveryDomainTests {
 
     @Test func theNativeReceiverRefusesTheSameOutOfDomainMessage() throws {
         typealias Machine = DomainRestrictedCaller.Machine
-        var context = CheckingContext(registers: Machine.CheckingRegisters())
         let start = try Machine.makeMachine()
-        let requests = try start.steps(checking: &context)
+        let requests = try start.steps()
         try #require(requests.count == 1)
         let sent = try #require(requests.first).machine
         #expect(sent.snapshot.queues.flatMap { $0 }.count == 1)
-        #expect(try sent.steps(checking: &context).isEmpty)
+        #expect(try sent.steps().isEmpty)
         #expect(try sent.violatedInvariants(checking: [.NoUnacceptedMessage], atLevel: 1) == [.NoUnacceptedMessage])
         let model = try sent._systemModel()
         #expect(!model.answered)

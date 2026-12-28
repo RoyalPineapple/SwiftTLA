@@ -44,9 +44,7 @@ struct LinkedBudgetTests {
         typealias Machine = SystemMachine<Spec>
         let root = try #require(starts.first)
         let selection = try ClaimSelection<Machine>(model: name, selection: [])
-        let request = CheckRequest<Machine>(name, checking: selection.checked, deadlock: nil, starts: { _ in
-            .init(states: starts, failures: [])
-        })
+        let request = CheckRequest<Machine>(name, checking: selection.checked, deadlock: nil, starts: { _ in starts })
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
         let storage = ReductionStorage(root: directory)
@@ -223,9 +221,7 @@ struct LinkedBudgetTests {
     func cancelledWideDiscovery() async throws {
         typealias Machine = WideBudgetOwner.Machine
         let starts = try Machine.initialMachines(configuration: .init(alternatives: 80, wrongReplyAt: -1))
-        let request = CheckRequest<Machine>("WideBudgetOwner", checking: Set(Machine.Property.allCases), deadlock: nil, starts: { _ in
-            .init(states: starts, failures: [])
-        })
+        let request = CheckRequest<Machine>("WideBudgetOwner", checking: Set(Machine.Property.allCases), deadlock: nil, starts: { _ in starts })
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
         let entered = DispatchSemaphore(value: 0)

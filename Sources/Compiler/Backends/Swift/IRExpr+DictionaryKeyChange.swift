@@ -39,7 +39,7 @@ extension IRExpr {
     /// Whether `other` is the same computation, so that evaluating it once gives the value of both.
     /// The lowerer copies an operand each time the lowered form repeats it; each copy of a function
     /// literal binds its own entry.
-    private func repeats(_ other: Self, renaming: [BinderID: BinderID] = [:]) -> Bool {
+    func repeats(_ other: Self, renaming: [BinderID: BinderID] = [:]) -> Bool {
         guard resultType == other.resultType, children.count == other.children.count else { return false }
         var renaming = renaming
         switch (operation, other.operation) {

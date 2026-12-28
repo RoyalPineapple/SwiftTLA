@@ -565,14 +565,20 @@ extension SystemMachine: ActorMachine {
 
     public func enabledActions() throws -> [Action] {
         var seen: Set<Action> = []
+        var enabled: [Action] = []
         if let root = snapshot.owned {
-            let row = try ownedRow(root.value, inputsOnly: true)
-            for action in row.candidates {
-                if let failure = row.failures[action] { throw failure }
-            }
-            return row.steps.map(\.action).filter { seen.insert($0).inserted }
+            do {
+                try visitOwned(root.value, selected: nil, inputsOnly: true) { event in
+                    if case .step(let step) = event, seen.insert(step.action).inserted { enabled.append(step.action) }
+                    return true
+                }
+            } catch let failure as MachineActionEvaluationFailure<Action> { throw failure.reason }
+            return enabled
         }
-        return try Spec.inputs(at: snapshot.members, configuration: snapshot.configuration).map(\.action).filter { seen.insert($0).inserted }
+        try Spec.visitInputs(at: snapshot.members, configuration: snapshot.configuration) { action, event in
+            if case .step = event, seen.insert(action).inserted { enabled.append(action) }
+        }
+        return enabled
     }
 }
 

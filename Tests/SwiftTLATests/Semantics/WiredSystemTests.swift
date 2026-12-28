@@ -77,8 +77,7 @@ struct WiredSystemTests {
         // The splitter's two outputs, the echoes' answers and the splitter's `bothBack` are all taken inside the step
         // of `start`, whose output is the model's own `done`.
         var renamed = try RenamedSplit.Interleaving.makeMachine()
-        var context = CheckingContext(registers: RenamedSplit.Interleaving.CheckingRegisters())
-        let start = try renamed.steps(checking: &context).filter { $0.action == .start }
+        let start = try renamed.steps().filter { $0.action == .start }
         #expect(start.map { $0.outputs.map { $0.swiftText() } } == [["done"]])
         #expect(try renamed.send(.start) == [.done])
     }

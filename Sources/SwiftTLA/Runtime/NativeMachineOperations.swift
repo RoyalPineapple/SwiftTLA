@@ -81,7 +81,6 @@ public enum NativeMachineEvaluationError: Error, Equatable, Sendable, CustomStri
 
     case recursionDepthExceeded(Int)
     case noMatchingCase
-    case checkingContextRequired
     case noSatisfyingChoice
     case collectionCardinalityOverflow(CollectionOperation, operands: [Int])
     case powerSetTooLarge(actualCount: Int, maximumCount: Int)
@@ -103,13 +102,13 @@ public enum NativeMachineEvaluationError: Error, Equatable, Sendable, CustomStri
     /// A model's `assert` that no claim checks was false: where its call is, and its message.
     case assertionFailed(place: String, message: String)
 
-    /// Execution limits and missing context do not establish a model failure.
+    /// Execution limits do not establish a model failure.
     @_documentation(visibility: internal)
     public var isModelEvaluationFailure: Bool {
         switch self {
         case .nonEnumerableIntegerDomain, .nonEnumerableStringDomain, .nonEnumerableKeyDomain, .nonEnumerableSequenceDomain,
              .collectionCardinalityOverflow, .powerSetTooLarge,
-             .recursionDepthExceeded, .checkingContextRequired:
+             .recursionDepthExceeded:
             false
         case .noMatchingCase, .noSatisfyingChoice, .integerOverflow,
              .divisionByZero, .negativeModuloDivisor, .indexOutOfBounds,
@@ -126,7 +125,6 @@ public enum NativeMachineEvaluationError: Error, Equatable, Sendable, CustomStri
             return "Integer \(operation.rawValue) overflowed for \(operands.map(String.init).joined(separator: ", "))"
         case .recursionDepthExceeded(let limit): return "Recursive operator depth exceeds \(limit)"
         case .noMatchingCase: return "No CASE branch matched"
-        case .checkingContextRequired: return "This expression requires a checking run context"
         case .noSatisfyingChoice: return "No value satisfies CHOOSE"
         case .collectionCardinalityOverflow(let operation, let operands):
             return "Collection \(operation.rawValue) cardinality overflowed for \(operands.map(String.init).joined(separator: ", "))"
@@ -159,26 +157,15 @@ public enum NativeMachineEvaluationError: Error, Equatable, Sendable, CustomStri
 public struct MachineActionEvaluationFailure<Action: Hashable & Sendable>: Error, Equatable, Sendable {
     public let action: Action
     public let reason: NativeMachineEvaluationError
-    package let orderedFailure: NativeAlternativeFailure?
 
     public init(action: Action, reason: NativeMachineEvaluationError) {
-        self.init(action: action, reason: reason, orderedFailure: nil)
-    }
-
-    package init(action: Action, reason: NativeMachineEvaluationError, orderedFailure: NativeAlternativeFailure?) {
         self.action = action
         self.reason = reason
-        self.orderedFailure = orderedFailure
-    }
-
-    /// Equality identifies the failed invocation and reason. A checking run may also retain its evaluation history.
-    public static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.action == rhs.action && lhs.reason == rhs.reason
     }
 }
 
 /// A reached initial failure with an immutable prefix for formal projection.
-public struct InitialEvaluationFailure: Sendable {
+public struct InitialEvaluationFailure: Error, Sendable {
     public enum Site: Equatable, Sendable {
         case initializer(Int)
         case selectedInvariant
@@ -204,49 +191,6 @@ public struct InitialEvaluationFailure: Sendable {
     public func formalBindingsBeforeFailure() throws -> TLAStateProjection {
         try projectBefore()
     }
-}
-
-/// Successful alternatives and the model failures encountered while visiting initial branches.
-public struct InitialEvaluationOutcomes<State: Sendable>: Sendable {
-    public let states: [State]
-    public let failures: [InitialEvaluationFailure]
-
-    private var selectedFailure: InitialEvaluationFailure? {
-        let index = OutcomeDispatch.firstFailureIndex(count: failures.count)
-        return index == 0 ? nil : failures[index - 1]
-    }
-    public var firstFailure: NativeMachineEvaluationError? { selectedFailure?.failure }
-    public var firstFailureInitializerOrdinal: Int? { selectedFailure?.site.initializerOrdinal }
-
-    public init(states: [State], failures: [InitialEvaluationFailure]) {
-        self.states = states
-        self.failures = failures
-    }
-}
-
-/// Keep generated outcome construction in library scope, away from caller initializers.
-@_documentation(visibility: internal)
-public func _nativeInitialOutcomes<State: Sendable>(
-    states: [State], failures: [InitialEvaluationFailure]
-) -> InitialEvaluationOutcomes<State> {
-    InitialEvaluationOutcomes(states: states, failures: failures)
-}
-
-/// Keep generated outcome reads and conversion outside caller specializations.
-@_documentation(visibility: internal)
-public func _mapNativeInitialOutcomes<Source: Sendable, Result: Sendable>(
-    _ outcomes: InitialEvaluationOutcomes<Source>, _ transform: (Source) -> Result
-) -> InitialEvaluationOutcomes<Result> {
-    _nativeInitialOutcomes(states: _mapNativeOutcomes(outcomes.states, transform), failures: outcomes.failures)
-}
-
-/// Keep generated first-failure selection and state reads in library scope.
-@_documentation(visibility: internal)
-public func _completeNativeInitialOutcomes<State: Sendable>(
-    _ outcomes: InitialEvaluationOutcomes<State>
-) throws -> [State] {
-    if let failure = outcomes.firstFailure { throw failure }
-    return outcomes.states
 }
 
 /// Bind generated addition in library scope, away from caller extensions.
@@ -279,47 +223,9 @@ public func _mapNativeOutcomes<Source: Sendable, Result: Sendable>(
     outcomes.map(transform)
 }
 
-/// Keep generated evaluation failure selection in library scope.
-@_documentation(visibility: internal)
-@inlinable
-public func _firstNativeEvaluationFailure(
-    _ failures: [NativeMachineEvaluationError]
-) -> NativeMachineEvaluationError? {
-    _selectedNativeEvaluationFailure(failures)
-}
-
-@usableFromInline
-func _selectedNativeEvaluationFailure(_ failures: [NativeMachineEvaluationError]) -> NativeMachineEvaluationError? {
-    let index = OutcomeDispatch.firstFailureIndex(count: failures.count)
-    return index == 0 ? nil : failures[index - 1]
-}
-
 @_documentation(visibility: internal)
 public enum _NativeSendOutcome<Snapshot: Sendable>: Sendable {
     case none, one(Snapshot), many
-
-    private mutating func record(_ candidate: Snapshot) {
-        let previous: Int = switch self {
-        case .none: 0
-        case .one: 1
-        case .many: 2
-        }
-        switch OutcomeDispatch.classify(successes: OutcomeDispatch.recordSuccess(previous), failures: 0) {
-        case .one: self = .one(candidate)
-        case .ambiguous: self = .many
-        case .missing, .failed: preconditionFailure("Recording a success must retain at least one outcome.")
-        }
-    }
-
-    /// The visitor supplies distinct successors. Drain it so a later model failure takes precedence.
-    public static func collect(_ visit: ((Snapshot) -> Void) throws -> [NativeMachineEvaluationError]) throws -> Self {
-        var result: Self = .none
-        // Returning on the first yield would silently commit a success when a later arm fails.
-        // [Compiler invariants](../../SwiftTLACompiler/README.md#branch-outcomes)
-        let failures = try visit { result.record($0) }
-        if let failure = _firstNativeEvaluationFailure(failures) { throw failure }
-        return result
-    }
 
     public var isEnabled: Bool {
         if case .none = self { return false }
@@ -341,11 +247,10 @@ public enum _NativeSendOutcome<Snapshot: Sendable>: Sendable {
 public func _singleNativeOutcome<Outcome: Sendable>(
     _ outcomes: [Outcome], missing: GeneratedMachineError, ambiguous: GeneratedMachineError
 ) throws -> Outcome {
-    switch OutcomeDispatch.classify(successes: outcomes.count, failures: 0) {
+    switch OutcomeDispatch.classify(successes: outcomes.count) {
     case .missing: throw missing
     case .ambiguous: throw ambiguous
     case .one: return outcomes[0]
-    case .failed: preconditionFailure("The supplied outcomes have no failure.")
     }
 }
 
@@ -362,11 +267,10 @@ public typealias _NativeSystemGenerator = SystemRandomNumberGenerator
 public func _randomNativeOutcome<Outcome: Sendable>(
     _ outcomes: [Outcome], missing: GeneratedMachineError, using generator: inout some RandomNumberGenerator
 ) throws -> Outcome {
-    switch OutcomeDispatch.classify(successes: outcomes.count, failures: 0) {
+    switch OutcomeDispatch.classify(successes: outcomes.count) {
     case .missing: throw missing
     case .one: return outcomes[0]
     case .ambiguous: return outcomes[Int.random(in: 0..<outcomes.count, using: &generator)]
-    case .failed: preconditionFailure("The supplied outcomes have no failure.")
     }
 }
 
@@ -415,40 +319,35 @@ public func _nativeFormalProjectionEntry(
     TLAStateProjection.Entry(token: _nativeFormalProjectionToken(tokens, at: index), value: value)
 }
 
-/// Keep generated failure construction independent of caller initializers and Optional operations.
+/// Bind a checked domain failure to the immutable prefix in scope at its first evaluation.
+/// Errors outside the model (capacity, missing context, etc.) retain their original type.
 @_documentation(visibility: internal)
-public func _nativeInitialFailure(
-    _ ordinal: Int?, failure: NativeMachineEvaluationError,
-    projectingBefore: @escaping @Sendable () throws -> TLAStateProjection
-) -> InitialEvaluationFailure {
-    let site: InitialEvaluationFailure.Site = if let ordinal { .initializer(ordinal) } else { .selectedInvariant }
-    return InitialEvaluationFailure(site: site, failure: failure, projectingBefore: projectingBefore)
+public func _checkedInitialValue<Value>(
+    at ordinal: Int, projectingBefore: @escaping @Sendable () throws -> TLAStateProjection,
+    _ read: () throws -> Value
+) throws -> Value {
+    do {
+        return try read()
+    } catch let failure as NativeMachineEvaluationError where failure.isModelEvaluationFailure {
+        throw InitialEvaluationFailure(site: .initializer(ordinal), failure: failure, projectingBefore: projectingBefore)
+    } catch let error as EvalError {
+        guard let failure = error.nativeFailure, failure.isModelEvaluationFailure else { throw error }
+        throw InitialEvaluationFailure(site: .initializer(ordinal), failure: failure, projectingBefore: projectingBefore)
+    }
 }
 
-/// Keep generated Int selection independent of caller Boolean and equality overloads.
+/// Preserve the first occurrence of each member in an ordered offer.
 @_documentation(visibility: internal)
-public func _nativeIntInitialMatches(_ selected: Int?, _ value: Int) -> Bool {
+public func _initialMembers<Value: Hashable>(_ values: [Value]) -> [Value] {
+    var seen: Set<Value> = []
+    return values.filter { seen.insert($0).inserted }
+}
+
+/// Keep selected-state equality in library scope, away from caller-local overloads.
+@_documentation(visibility: internal)
+public func _nativeInitialMatches<State: Equatable>(_ selected: State?, _ value: State) -> Bool {
     guard let selected else { return true }
     return selected == value
-}
-
-/// Handle a model failure within one initial branch without abandoning other branches.
-/// Enumeration, capacity, call-depth and missing-context errors propagate without a completed branch result.
-@_documentation(visibility: internal)
-public func _visitNativeInitialBranch(
-    _ visit: () throws -> Void,
-    onEvaluationFailure: (NativeMachineEvaluationError) -> Void
-) throws {
-    do {
-        try visit()
-    } catch let failure as NativeMachineEvaluationError {
-        guard failure.isModelEvaluationFailure else { throw failure }
-        onEvaluationFailure(failure)
-    } catch let failure as EvalError {
-        guard let native = failure.nativeFailure else { throw failure }
-        guard native.isModelEvaluationFailure else { throw failure }
-        onEvaluationFailure(native)
-    }
 }
 
 /// Value operations emitted by the native machine generator.
@@ -458,80 +357,6 @@ public enum _NativeMachineOperations: Sendable {
     public typealias StateHasher = Swift.Hasher
     public typealias CaseIndex = Swift.Int
     public typealias Equality = Swift.Bool
-    /// The successors one step has already produced, keyed by snapshot equality.
-    ///
-    /// Each candidate is hashed at most once and its hash is kept, so the table grows without
-    /// hashing earlier candidates again. Equality is evaluated only between candidates with equal
-    /// hashes. A step with one candidate hashes nothing: the first candidate is hashed when a
-    /// second one arrives. Up to `linearLimit` candidates are found by scanning the kept hashes;
-    /// past that an open-addressed index over the kept hashes is used.
-    public struct CandidateSet<Candidate: Hashable> {
-        @usableFromInline package static var linearLimit: Int { 8 }
-        /// The only candidate so far, not yet hashed.
-        @usableFromInline package var unhashed: Candidate?
-        @usableFromInline package var hashes: [Int] = []
-        @usableFromInline package var candidates: [Candidate] = []
-        /// Empty while the hashes are scanned; otherwise a power-of-two table of candidate index + 1, 0 when free.
-        @usableFromInline package var slots: [Int] = []
-
-        @inlinable
-        public init() {}
-
-        /// Returns true when no equal candidate was inserted before; the set then keeps `candidate`.
-        @inlinable
-        public mutating func insert(_ candidate: Candidate) -> Bool {
-            if let only = unhashed {
-                unhashed = nil
-                hashes.reserveCapacity(Self.linearLimit)
-                candidates.reserveCapacity(Self.linearLimit)
-                hashes.append(only.hashValue)
-                candidates.append(only)
-            } else if _CandidateIndexPolicy.keepsUnhashed(hasUnhashed: false, hashedCount: candidates.count) {
-                unhashed = candidate
-                return true
-            }
-            let hash = candidate.hashValue
-            if slots.isEmpty {
-                for index in hashes.indices where _CandidateIndexPolicy.compares(storedHash: hashes[index], hash: hash)
-                    && candidates[index] == candidate {
-                    return false
-                }
-                hashes.append(hash)
-                candidates.append(candidate)
-                if _CandidateIndexPolicy.usesSlots(candidateCount: candidates.count, linearLimit: Self.linearLimit) { rebuildSlots() }
-                return true
-            }
-            var slot = _CandidateIndexPolicy.firstSlot(hash: hash, capacity: slots.count)
-            while _CandidateIndexPolicy.occupied(slots[slot]) {
-                let index = slots[slot] - 1
-                if _CandidateIndexPolicy.compares(storedHash: hashes[index], hash: hash) && candidates[index] == candidate { return false }
-                slot = _CandidateIndexPolicy.nextSlot(position: slot, capacity: slots.count)
-            }
-            hashes.append(hash)
-            candidates.append(candidate)
-            if _CandidateIndexPolicy.grows(candidateCount: candidates.count, capacity: slots.count) {
-                rebuildSlots()
-            } else {
-                slots[slot] = candidates.count
-            }
-            return true
-        }
-
-        /// Places every kept hash in a table at most half full; candidates are not hashed again.
-        @inlinable
-        package mutating func rebuildSlots() {
-            let capacity = _CandidateIndexPolicy.capacityFor(candidateCount: candidates.count,
-                from: _CandidateIndexPolicy.startingCapacity(existing: slots.count, linearLimit: Self.linearLimit))
-            slots = Array(repeating: 0, count: capacity)
-            for index in hashes.indices {
-                var slot = _CandidateIndexPolicy.firstSlot(hash: hashes[index], capacity: capacity)
-                while _CandidateIndexPolicy.occupied(slots[slot]) { slot = _CandidateIndexPolicy.nextSlot(position: slot, capacity: capacity) }
-                slots[slot] = index + 1
-            }
-        }
-
-    }
-
     public static let maximumRecursiveDepth = 4_096
 
     /// Keep the first representative of each equivalence class in input order.
@@ -1173,8 +998,6 @@ public enum _NativeMachineOperations: Sendable {
         return result.partialValue
     }
 }
-
-extension _NativeMachineOperations.CandidateSet: Sendable where Candidate: Sendable {}
 
 /// Sums a function over a finite domain. Opposite signs cancel before the final
 /// addition so a representable sum does not depend on the set's iteration order.

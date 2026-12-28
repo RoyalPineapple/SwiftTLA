@@ -14,7 +14,7 @@ struct LinkedBoundaryTests {
     @Test("The receiver returns both batches for each destination before routing")
     func alternatives() throws {
         let child = try BoundaryResponder.Machine.makeMachine()
-        let outcomes = try child._systemSteps(for: .ask)
+        let outcomes = try child.inputBindings(for: .ask)
         #expect(outcomes.count == 4)
         for bit in 0...1 {
             let matching = outcomes.filter { $0.member.state.unused == bit }

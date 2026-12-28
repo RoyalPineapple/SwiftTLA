@@ -95,22 +95,24 @@ struct AuthoredBranchWitnessTests {
             static func main() throws {
                 for route in 0...2 {
                     let start = try Duplicate.Machine.makeMachine(.init(value: 0, route: route))
-                    var context = CheckingContext(registers: try start.initialCheckingRegisters())
-                    context.startRecordingBranchYields()
-                    let successors = try start.successors(checking: &context)
-                    let yields = context.finishRecordingBranchYields()
+                    var yields: [NativeBranchYield] = []
+                    try start.visitOutcomes(for: nil) { outcome in
+                        if case .step(let step) = outcome, let branch = step.branch { yields.append(branch) }
+                        return true
+                    }
+                    let successors = try start.successors()
                     precondition(successors.allSatisfy { $0.action == .advance })
                     let selected = try start.successors(for: .advance)
                     precondition(Set(selected.map(\.snapshot)) == Set(successors.map(\.machine.snapshot)))
 
-                    precondition(yields.filter(\.retained).count == successors.count)
+                    precondition(yields.count == (route == 1 ? 1 : 2))
                     let continuations = try successors.map { try $0.machine.enabledActions() }
                     precondition(continuations.filter { $0 == [.alternate] }.count == (route == 2 ? 1 : 0))
                     precondition(continuations.allSatisfy { $0 == [.alternate] || $0 == [.advance] })
 
                     var sent = start
                     if route == 2 {
-                        precondition(yields.map(\.retained) == [true, true] && successors.count == 2)
+                        precondition(yields.count == 2 && successors.count == 2)
                         precondition(selected[0].state == selected[1].state && selected[0].state.value == 1)
                         precondition(selected[0].snapshot != selected[1].snapshot)
                         do {
@@ -119,7 +121,7 @@ struct AuthoredBranchWitnessTests {
                         } catch GeneratedMachineError.ambiguousAction {}
                         precondition(sent.snapshot == start.snapshot)
                     } else {
-                        precondition(yields.map(\.retained) == (route == 0 ? [true, false] : [true]))
+                        precondition(yields.count == (route == 0 ? 2 : 1))
                         precondition(successors.count == 1)
                         try sent.step(.advance)
                         precondition(sent.snapshot == successors[0].machine.snapshot && sent.state.value == 1)

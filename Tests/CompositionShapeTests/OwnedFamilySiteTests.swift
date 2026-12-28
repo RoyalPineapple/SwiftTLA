@@ -45,8 +45,7 @@ struct OwnedFamilySiteTests {
 
         // The raw checker row precedes distinct-transition projection. Each
         // typed action must refer to the binding whose actual state it produced.
-        var context = CheckingContext(registers: SystemMachine<S>.CheckingRegisters())
-        let row = try start.steps(checking: &context)
+        let row = try start.steps()
         let actions = [record(false), record(true), finish]
         #expect(row.map(\.inside) == [1, 1, 2])
         #expect(row.map(\.action) == actions)
@@ -121,8 +120,7 @@ struct OwnedFamilySiteTests {
         let turns = try start._liveState._turnList
         #expect(turns.map(\.number) == [2])
         #expect(turns.map { S.Model._linkedName($0) } == ["sibling_finish"])
-        var context = CheckingContext(registers: SystemMachine<S>.CheckingRegisters())
-        let row = try start.steps(checking: &context)
+        let row = try start.steps()
         #expect(row.map(\.inside) == [2])
         #expect(row.map(\.action) == [finish])
         let first = try start._liveInsideOutcomes(1)

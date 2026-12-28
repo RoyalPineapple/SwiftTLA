@@ -8,7 +8,6 @@ public protocol StateMachine: Sendable {
     associatedtype Snapshot: Hashable, Sendable
     associatedtype Action: Hashable, Sendable
     associatedtype Property: Hashable, CaseIterable, Sendable
-    associatedtype CheckingRegisters: Sendable
 
     /// Complete execution state, including compiler-owned control state.
     var snapshot: Snapshot { get }
@@ -63,8 +62,7 @@ public protocol StateMachine: Sendable {
     static var actionConstraintNames: [String] { get }
     func assumptionsHold() throws -> Bool
     func satisfiesStateConstraint() throws -> Bool
-    func satisfiesActionConstraint(to successor: Self,
-        checking context: inout CheckingContext<CheckingRegisters>) throws -> Bool
+    func satisfiesActionConstraint(to successor: Self) throws -> Bool
     /// A nil change predicate selects `_moves`.
     func fairnessConditions() throws -> [MachineFairnessCondition<Snapshot, Action>]
     /// Whether a step from `before` to `after` is a move for fairness: it changes the state other than the requests
@@ -88,30 +86,14 @@ public protocol StateMachine: Sendable {
     func successor(for action: Action, matching target: Snapshot) throws -> Self?
     /// Grounded action invocations, including disabled ones, in generated order.
     func actionCandidates() throws -> [Action]
-    func initialCheckingRegisters() throws -> CheckingRegisters
-    /// Streams generated candidates of one action; false stops after that candidate.
-    func visitSuccessors(for action: Action, checking context: inout CheckingContext<CheckingRegisters>,
-                         _ visit: (Self) throws -> Bool) throws -> Bool
-    func successors(for action: Action, checking context: inout CheckingContext<CheckingRegisters>) throws -> [Self]
-    func successors(checking context: inout CheckingContext<CheckingRegisters>) throws -> [(action: Action, machine: Self)]
-    /// Visits generated transitions in order. Returning false stops after that transition.
-    /// The result reports whether any transition was enabled.
-    func visitSuccessors(
-        checking context: inout CheckingContext<CheckingRegisters>,
-        _ visit: (Action, Self) throws -> Bool
-    ) throws -> Bool
-    /// Visits successes and model failures without discarding later actions. Execution limits throw.
-    func visitValidationOutcomes(
-        checking context: inout CheckingContext<CheckingRegisters>,
-        _ visit: (Action, Self) throws -> Bool,
-        onEvaluationFailure: (Action, NativeMachineEvaluationError) throws -> Bool
-    ) throws -> Bool
+    /// An authored observation reads the concrete exploration level.
+    static var readsCheckingLevel: Bool { get }
+    /// Deliver each occurrence in operation order. A false result stops the producer.
+    func visitOutcomes(for selected: Action?, _ visit: (MachineOutcome<Self>) throws -> Bool) throws
     /// A compiler-owned validity check for actions at a probed arrival. This does not
-    /// visit through the traversal's checking context or deliver application effects.
+    /// publish application effects or admit the candidate.
     @_documentation(visibility: internal)
-    func _checkArrivalEvaluation(checking context: inout CheckingContext<CheckingRegisters>) throws
-    @_documentation(visibility: internal)
-    static var _recordsArrivalCheckingRegisters: Bool { get }
+    func _checkArrivalEvaluation() throws
     /// The model's declaration name and the identity of its compiled program, as the TLA+ export names them.
     @_documentation(visibility: internal)
     static var _modelDeclarationName: String { get }
@@ -172,10 +154,9 @@ extension StateMachine {
     public func temporalPropertyIds(checking: Set<Property>) throws -> [Property: [String]] { [:] }
 
     @_documentation(visibility: internal)
-    public func _checkArrivalEvaluation(checking context: inout CheckingContext<CheckingRegisters>) throws {}
+    public func _checkArrivalEvaluation() throws {}
 
     @_documentation(visibility: internal)
-    public static var _recordsArrivalCheckingRegisters: Bool { false }
 
     public static var wireQueueCapacity: Int? { nil }
     public static var hasProcess: Bool { false }
@@ -333,7 +314,7 @@ public protocol GeneratedModelMachine: StateMachine {
     /// The machines a check starts from: every legal start of `configuration`, or a random sample of them when
     /// `sampled` and the model draws its starts from random subsets.
     @_documentation(visibility: internal)
-    static func _starts(configuration: Configuration, sampled: Bool) throws -> InitialEvaluationOutcomes<Self>
+    static func _starts(configuration: Configuration, sampled: Bool) throws -> [Self]
     /// Whether the model draws its starts from random subsets, so a simulation can sample them.
     @_documentation(visibility: internal)
     static var _samplesStarts: Bool { get }
@@ -341,7 +322,7 @@ public protocol GeneratedModelMachine: StateMachine {
 
 extension GeneratedModelMachine {
     @_documentation(visibility: internal)
-    public static func _starts(configuration: Configuration, sampled: Bool) throws -> InitialEvaluationOutcomes<Self> {
+    public static func _starts(configuration: Configuration, sampled: Bool) throws -> [Self] {
         throw ExplorationError.configurationMismatch
     }
     @_documentation(visibility: internal)
@@ -398,7 +379,13 @@ extension ParameterlessGeneratedModel {
 
 extension StateMachine {
     public func successor(for action: Action, matching target: Snapshot) throws -> Self? {
-        try successors().first { $0.action == action && $0.machine.snapshot == target }?.machine
+        var match: Self?
+        _ = try visitSuccessors(for: action) { candidate in
+            guard candidate.snapshot == target else { return true }
+            match = candidate
+            return false
+        }
+        return match
     }
 
     /// Checks the selected properties and optional deadlocks from this machine's current snapshot.
@@ -412,78 +399,11 @@ extension StateMachine {
 
     public static var hasActionConstraint: Bool { false }
 
-    public func satisfiesActionConstraint(to successor: Self,
-        checking context: inout CheckingContext<CheckingRegisters>) throws -> Bool { true }
-
-    public func visitSuccessors(for action: Action, checking context: inout CheckingContext<CheckingRegisters>,
-                                _ visit: (Self) throws -> Bool) throws -> Bool {
-        throw ExplorationError.unsupportedActionSampling
+    public func satisfiesActionConstraint(to successor: Self) throws -> Bool {
+        guard !Self.hasActionConstraint, Self.actionConstraintNames.isEmpty else { throw ExplorationError.configurationMismatch }
+        return true
     }
 
-    public func successors(checking context: inout CheckingContext<CheckingRegisters>) throws -> [(action: Action, machine: Self)] {
-        var result: [(action: Action, machine: Self)] = []
-        _ = try visitSuccessors(checking: &context) { action, machine in
-            result.append((action, machine))
-            return true
-        }
-        return result
-    }
-
-    public func successors(for action: Action, checking context: inout CheckingContext<CheckingRegisters>) throws -> [Self] {
-        var result: [Self] = []
-        _ = try visitSuccessors(for: action, checking: &context) { successor in
-            result.append(successor)
-            return true
-        }
-        return result
-    }
-
-    public func visitValidationOutcomes(
-        checking context: inout CheckingContext<CheckingRegisters>,
-        _ visit: (Action, Self) throws -> Bool,
-        onEvaluationFailure: (Action, NativeMachineEvaluationError) throws -> Bool
-    ) throws -> Bool {
-        try visitValidationCandidates(actionCandidates(), visit, onEvaluationFailure: onEvaluationFailure) { action, yield in
-            try visitSuccessors(for: action, checking: &context, yield)
-        }
-    }
-
-    /// Keep action order and distinguish evaluation failures from throws in
-    /// the consumer, whether the machine produces one action or a whole row.
-    func visitValidationCandidates(
-        _ candidates: [Action], _ visit: (Action, Self) throws -> Bool,
-        onEvaluationFailure: (Action, NativeMachineEvaluationError) throws -> Bool,
-        outcomes: (Action, (Self) throws -> Bool) throws -> Bool
-    ) throws -> Bool {
-        // Every candidate invokes its visitor synchronously before returning.
-        try withoutActuallyEscaping(visit) { visit in
-            var found = false
-            for action in candidates {
-                var keepGoing = true
-                var callbackFailed = false
-                do {
-                    let actionFound = try outcomes(action) { successor in
-                        found = true
-                        do {
-                            keepGoing = try visit(action, successor)
-                            return keepGoing
-                        } catch {
-                            callbackFailed = true
-                            throw error
-                        }
-                    }
-                    found = found || actionFound
-                    if !keepGoing { return found }
-                } catch let failure as MachineActionEvaluationFailure<Action>
-                    where !callbackFailed && failure.reason.isModelEvaluationFailure {
-                    if try !onEvaluationFailure(failure.action, failure.reason) { return found }
-                } catch let reason as NativeMachineEvaluationError where !callbackFailed && reason.isModelEvaluationFailure {
-                    if try !onEvaluationFailure(action, reason) { return found }
-                }
-            }
-            return found
-        }
-    }
 }
 
 /// The missing evidence that prevents a native refinement verdict.
@@ -529,7 +449,7 @@ public enum ReachabilityOutcome<Snapshot: Hashable & Sendable>: Equatable, Senda
     case unreachable
     /// The check found no match and VIEW omitted at least one complete snapshot.
     case notReachedWithinView
-    /// The check found no match in a traversal scoped by fingerprint collisions or a shared checking context.
+    /// The check found no match in a traversal scoped by fingerprint collisions, level reads or a global freeze.
     case notReachedWithinTraversal
 }
 
@@ -618,7 +538,7 @@ package final class CheckedGraph<Machine: StateMachine> {
         return try .init(machine: machine, starts: starts, rows: self, checking: checking, behavior: behavior,
             fairness: fairness, enabledness: summary.fairnessEnabledness,
             fairnessFailure: fairnessFailure ?? summary.fairnessFailure, identityEvidence: summary.identityEvidence,
-            checkingContextAccess: summary.checkingContextAccess, stateComparison: summary.stateComparison,
+            dependsOnLevel: summary.dependsOnLevel, stateComparison: summary.stateComparison,
             searchIdentity: summary.searchIdentity)
     }
 
@@ -953,7 +873,7 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
     public let searchIdentity: NativeSearchIdentity
     public let stateComparison: NativeStateComparison
     /// Observed successor and action-constraint context access, when captured by this traversal.
-    public let checkingContextAccess: NativeCheckingContextAccess?
+    public let dependsOnLevel: Bool
     private let viewOmittedSnapshots: Bool
     /// The compiler certifies the claims selected for symmetry reduction. A later
     /// arbitrary mapping of these representatives has no such certificate.
@@ -987,7 +907,7 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
     }
 
     private var refinementScope: ProjectionScope {
-        ProjectionReview.scopeLimit(traversal: checkingContextAccess?.mayDependOnTraversal == true,
+        ProjectionReview.scopeLimit(traversal: dependsOnLevel,
             view: viewOmittedSnapshots || symmetryOmittedSnapshots, fingerprint: fingerprintOmittedSnapshots)
     }
 
@@ -1180,7 +1100,7 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
             let partial = try capture.partialFindings()
             witness.reached = partial.goals
             witness.branchEvidence = path.branches
-            witness.branchIDs = path.branches.compactMapValues { $0.yields.first(where: \.retained)?.arm }
+            witness.branchIDs = path.branches.compactMapValues { $0.yields.first?.arm }
             onPartialFindings?(partial)
             return .counterexample(witness)
         case .decisiveReachability:
@@ -1194,7 +1114,7 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
         checking: ModelChecks<Machine.Property>, behavior: ModelBehavior,
         fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>],
         enabledness: [[Bool]]?, fairnessFailure: (any Error)? = nil,
-        identityEvidence: ValidationIdentityEvidence? = nil, checkingContextAccess: NativeCheckingContextAccess? = nil,
+        identityEvidence: ValidationIdentityEvidence? = nil, dependsOnLevel: Bool = false,
         stateComparison: NativeStateComparison, searchIdentity: NativeSearchIdentity) throws {
         guard !capture.facts.initialIDs.isEmpty else { throw ExplorationError.noInitialStates }
         guard TemporalObservations.identityIsValid(required: stateComparison == .fingerprint64 || searchIdentity != .fullSnapshot,
@@ -1222,7 +1142,7 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
         viewOmittedSnapshots = searchIdentity == .view && identityEvidence?.omittedSnapshots == true
         symmetryOmittedSnapshots = searchIdentity == .symmetry && identityEvidence?.omittedSnapshots == true
         fingerprintOmittedSnapshots = stateComparison == .fingerprint64 && identityEvidence?.fingerprintCollided == true
-        self.checkingContextAccess = checkingContextAccess
+        self.dependsOnLevel = dependsOnLevel
         arrivals = capture.facts.arrivals
         discovery = capture.facts.discovery
         var violations = capture.facts.violations
@@ -1234,7 +1154,7 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
         let goals = Set(Machine.reachabilityProperties).intersection(checking.properties)
         reachabilityTargets = Dictionary(uniqueKeysWithValues: goals.map { ($0, capture.facts.goalStates[$0] ?? []) })
         let missing: ReachabilityOutcome<Machine.Snapshot> = switch TemporalObservations.missingGoal(
-            traversal: checkingContextAccess?.mayDependOnTraversal == true, view: viewOmittedSnapshots, fingerprint: fingerprintOmittedSnapshots) {
+            traversal: dependsOnLevel, view: viewOmittedSnapshots, fingerprint: fingerprintOmittedSnapshots) {
         case .unreachable: .unreachable
         case .view: .notReachedWithinView
         case .traversal: .notReachedWithinTraversal
@@ -1257,7 +1177,7 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
         var rows = ClaimRows<Machine>(topology: topology, snapshots: snapshots, actions: actions,
             redirects: redirects, fairness: fairnessFailure == nil ? fairness : [],
             enabledness: fairnessFailure == nil ? enabledness : nil)
-        let traversalDependent = checkingContextAccess?.mayDependOnTraversal == true
+        let traversalDependent = dependsOnLevel
         var pending = capture.facts.continuation?.checker
         var question = capture.facts.continuation.map { Checker.Output.temporalClaim(number: $0.claim) }
         for property in capture.facts.claims {
