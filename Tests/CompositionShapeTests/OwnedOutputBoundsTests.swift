@@ -29,6 +29,23 @@ struct OwnedOutputBoundsTests {
         #expect(panel._said.count == 1)
     }
 
+    @Test func aMixedMembersFinishReservesOnlyItsHoldersOutput() throws {
+        var top = T_O1_POS()
+        let started = top._apply(._action(.ring))
+        try #require(started)
+        try #require(top._said.count == 1)
+        var turns: [T_O1_POS._Turn] = []
+        top._turns { turns.append($0) }
+        let finish = try #require(turns.first { T_O1_POS._linkedName($0) == "m_finish" })
+        // Releasing the owned member sends one message through its handler.
+        // The ping already in the service door needs no more space.
+        #expect(T_O1_POS._sends(finish) == LinkSlots([1, 0]))
+        let completed = top._take(finish)
+        #expect(completed)
+        #expect(top.heard)
+        #expect(top._said.count == 2)
+    }
+
     @Test func aLaterTurnFitsInAPartiallyOccupiedMailbox() throws {
         var driver = SearchDriver()
         let start = SearchDriver.Machine.Action.start
