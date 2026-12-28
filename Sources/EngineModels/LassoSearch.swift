@@ -60,9 +60,17 @@ struct LassoSearch {
         }
     }
 
-    /// Only the judge supplies a completed reach, for precisely the same prefix question.
+    /// TemporalJudge owns the completed reach for this same unrestricted prefix.
+    /// The judge binds the graph and discovery order. Check the single root and
+    /// layer boundaries here so missing boundaries cannot certify absence.
     @Action mutating func reuse(input: TemporalGraph, groups: [Set<Int>], region: LassoRegion,
-                                queue: [Int], ends: [Int], parent: [Int], via: [Int]) {
+                                queue: [Int], ends: [Int], parent: [Int], via: [Int]) throws {
+        try #when(input.graph.initial.count == 1 && !queue.isEmpty && queue.count <= input.graph.count)
+        try #when(queue[0] == input.graph.initial[0] && queue[0] > 0 && queue[0] <= input.graph.count)
+        try #when(parent.count == input.graph.count && via.count == input.graph.count)
+        try #when(parent[queue[0] - 1] == 0 && via[queue[0] - 1] == 0)
+        try #when(!ends.isEmpty && ends[0] == 1 && ends[ends.count - 1] == queue.count)
+        try #when((1..<ends.count).allSatisfy { index in ends[index - 1] < ends[index] })
         prepare(input: input, groups: groups, region: region)
         if phase == .layer {
             paths.reuse(graph: graph, source: starts[0], queue: queue, ends: ends, parent: parent, via: via)
