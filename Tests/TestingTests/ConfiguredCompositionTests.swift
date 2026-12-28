@@ -18,8 +18,7 @@ struct ConfiguredCompositionTests {
             try visit(machine)
             let stored = try machine._systemStored(machine._systemModel())
             #expect(stored.snapshot == machine.snapshot)
-            let restored = Machine(members: machine.snapshot.members, queues: machine.snapshot.queues,
-                                   configuration: machine.snapshot.configuration)
+            let restored = Machine(snapshot: machine.snapshot)
             let moves = try machine.successors().map(\.machine)
             let again = try restored.successors().map(\.machine.snapshot)
             #expect(again == moves.map(\.snapshot))
