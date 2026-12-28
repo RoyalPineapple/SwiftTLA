@@ -13,6 +13,37 @@ struct LocalDeliveryTests {
         return try #require(starts.first)
     }
 
+    @Test("The live executor retries a blocked FIFO head on the last drain and commits it once")
+    func actorReleasesRoom() async throws {
+        let start = try start(stock: 4, room: 3)
+        let actor = try await InventoryDriver.Machine.Actor(machine: start, handler: nil)
+        let first = InventoryDriver.Machine.Action._input_post(.post(input: .take(amount: 2), ticket: nil))
+        let second = InventoryDriver.Machine.Action._input_post(.post(input: .take(amount: 1), ticket: 7))
+        let drain = InventoryDriver.Machine.Action._input_drain(.drain)
+
+        // Compare with the ordinary machine after each input, including both failed admissions.
+        var value = start
+        for input in [first, second, drain, drain] {
+            _ = try value.send(input)
+            try await actor.send(input)
+            try await actor.settle()
+            let actual = try await actor.model
+            let expected = try value._systemModelForStep()
+            #expect(actual.structuralIdentity == expected.structuralIdentity)
+        }
+        var result = try await actor.model
+        #expect(result.receiver.stock == 1)
+        #expect(result.inbox.pending.isEmpty)
+        try #require(result.outbox.pending.count == 3)
+        guard case .event(.notice(1)) = try result.drain(),
+              case .event(.notice(1)) = try result.drain(),
+              case .reply(ticket: 7, value: .take(1)) = try result.drain() else {
+            Issue.record("The second head owes two ordered events and one reply to the original ticket")
+            return
+        }
+        #expect(result.outbox.pending.isEmpty)
+    }
+
     @Test func refusedHeadBlocksItsFollower() throws {
         var driver = try start(stock: 1, room: 3)._systemModelForStep()
         let delivery = try #require(driver._turnList.first { InventoryDriver._linkedName($0) == "deliver" })
