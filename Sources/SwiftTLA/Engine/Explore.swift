@@ -361,7 +361,13 @@ struct Explore {
             _exploration = newValue
         }
         _modify {
-            yield &_exploration
+            do {
+                SwiftTLA._enterOwned("exploration")
+                defer {
+                    SwiftTLA._leaveOwned()
+                }
+                yield &_exploration
+            }
             _swiftTLATakeOutputs_exploration()
         }
     }
@@ -378,7 +384,13 @@ struct Explore {
             _arrival = newValue
         }
         _modify {
-            yield &_arrival
+            do {
+                SwiftTLA._enterOwned("arrival")
+                defer {
+                    SwiftTLA._leaveOwned()
+                }
+                yield &_arrival
+            }
             _swiftTLATakeOutputs_arrival()
         }
     }
@@ -827,10 +839,6 @@ struct Explore {
     }
 
     var _swiftTLAArriving: [SwiftTLA.TransitionEffectObservation]?
-
-    /// Which box of a model holding this one the model is: 0 except while the holder takes one of its own
-    /// actions (`_systemRequesting`). A trace names the holder's method that took each output by it.
-    var _swiftTLARequester: SwiftTLA.TLAValue.IntegerLiteralType = 0
 
     private static func _swiftTLAMembersMakeNoServiceCalls() {
         _ = ExplorationControl._SwiftTLAHoldable.self
@@ -2101,12 +2109,6 @@ struct Explore {
                 return true
             } == true
         }
-        @_documentation(visibility: internal)
-        public static func _systemRequesting(_ _model: Explore, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> Explore {
-            var _model = _model
-            _model._swiftTLARequester = _requester
-            return _model
-        }
         private static func _nativeFormalValue0(_ value: Phase) throws -> SwiftTLA.TLAValue {
             return try { () throws -> SwiftTLA.TLAValue in
                 switch value {
@@ -2338,7 +2340,8 @@ struct Explore {
         }
         if _arrival._swiftTLAOutputs._said.count == 1 {
             let _output = _arrival._swiftTLAOutputs._said.removeLast()
-            SwiftTLA._observeTakenOutput(_output, of: _arrival._swiftTLAOutputs, requester: _arrival._swiftTLARequester)
+            SwiftTLA._observeTakenOutput(_output, of: _arrival._swiftTLAOutputs, from: "arrival",
+        handler: "reviewed", location: .init(file: "Explore.swift", line: 340, column: 5, endLine: 381, endColumn: 6, fileID: "SwiftTLA/Explore.swift"))
             do {
                 try SwiftTLA._authoredStep(`reviewed`(_output))
             } catch {
@@ -2349,7 +2352,8 @@ struct Explore {
         var _said = _arrival._swiftTLAOutputs._said
         _arrival._swiftTLAOutputs._said = []
         for _output in _said {
-            SwiftTLA._observeTakenOutput(_output, of: _arrival._swiftTLAOutputs, requester: _arrival._swiftTLARequester)
+            SwiftTLA._observeTakenOutput(_output, of: _arrival._swiftTLAOutputs, from: "arrival",
+        handler: "reviewed", location: .init(file: "Explore.swift", line: 340, column: 5, endLine: 381, endColumn: 6, fileID: "SwiftTLA/Explore.swift"))
             do {
                 try SwiftTLA._authoredStep(`reviewed`(_output))
             } catch {
@@ -3220,11 +3224,8 @@ struct Explore {
         }
         public static var _outputSites: [SwiftTLA.SystemOutputSite<Self>] {
             [
-                SwiftTLA.SystemOutputSite(from: 2, ArrivalReview.Machine.self,
-                    method: "reviewed", location: .init(file: "Explore.swift", line: 340, column: 5, endLine: 381, endColumn: 6, fileID: "SwiftTLA/Explore.swift"),
-                    handler: { _model, _output in
-                        try SwiftTLA._authoredStep(_model.`reviewed`(_output))
-                    })
+                SwiftTLA.SystemOutputSite(from: 2,
+                    method: "reviewed", location: .init(file: "Explore.swift", line: 340, column: 5, endLine: 381, endColumn: 6, fileID: "SwiftTLA/Explore.swift"))
             ]
         }
 
@@ -3244,6 +3245,7 @@ struct Explore {
         public static let wires: [SwiftTLA.SystemWire<_SwiftTLASystem>] = []
         public static let handlers: [SwiftTLA.SystemHandler<_SwiftTLASystem>] = [
             SwiftTLA.SystemHandler(from: 2, ArrivalReview.Machine.self,
+                method: "reviewed", location: .init(file: "Explore.swift", line: 340, column: 5, endLine: 381, endColumn: 6, fileID: "SwiftTLA/Explore.swift"),
                 handler: { _model, _output in
                     try SwiftTLA._authoredStep(_model.`reviewed`(_output))
                 },
@@ -3588,20 +3590,12 @@ struct Explore {
             }
         }
 
-        public static func requesting(_ _model: Explore, base _base: SwiftTLA.TLAValue.IntegerLiteralType) -> Explore {
-            var _system = _model
-            _system = Explore.OwnMachine._systemRequesting(_system, as: SwiftTLA.SystemRequestMarks.mark(_base, box: 0))
-            _system.`_exploration` = ExplorationControl.Machine._systemRequesting(_system.`_exploration`, as: SwiftTLA.SystemRequestMarks.mark(_base, box: 1))
-            _system.`_arrival` = ArrivalReview.Machine._systemRequesting(_system.`_arrival`, as: SwiftTLA.SystemRequestMarks.mark(_base, box: 2))
-            return _system
-        }
 
-        public static func _said(_ _model: inout Explore) -> (requester: Int, said: [SwiftTLA.TransitionEffectObservation]) {
+        public static func _said(_ _model: inout Explore) -> [SwiftTLA.TransitionEffectObservation] {
         defer {
             _model._swiftTLAOutputs._said.removeAll()
         }
-        return (_model._swiftTLARequester,
-                SwiftTLA._heldOutputs(_model._swiftTLAOutputs))
+        return SwiftTLA._heldOutputs(_model._swiftTLAOutputs)
         }
 
         public static func perform(_ _action: OwnAction, on _model: inout Explore) throws {
@@ -4185,7 +4179,7 @@ struct Explore {
         #else
         let _build = "release"
         #endif
-        return ("13cc0a3ede2e22b4ed936e10e264e4d357d86085505acdf85b252c68cef46bce", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
+        return ("915e86dce367d4b6cb324181a2c0b2413777f7f219feca99fa4f8ccc9d951ec5", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -1707,10 +1707,6 @@ struct BipartiteMatching {
         public static func _heldApply(_ _input: Action, on _model: inout BipartiteMatching, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
             false
         }
-        @_documentation(visibility: internal)
-        public static func _systemRequesting(_ _model: BipartiteMatching, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> BipartiteMatching {
-            return _model
-        }
         private static func _nativeFormalValue0(_ value: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
             return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
                     SwiftTLA._nativeFormalInt(element)
@@ -2073,7 +2069,7 @@ struct BipartiteMatching {
         #else
         let _build = "release"
         #endif
-        return ("60f9b5a109091dccf3c7e2a6cac56179f3a8e636954d25e5003ee31da651b5e5", _build, [])
+        return ("75d210699352ea7bc70f6e3fa7dd8e3fb656f1b779d80576d7bcea3a1b38342f", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -86,7 +86,13 @@ struct FairLoopSearch {
             _splitter = newValue
         }
         _modify {
-            yield &_splitter
+            do {
+                SwiftTLA._enterOwned("splitter")
+                defer {
+                    SwiftTLA._leaveOwned()
+                }
+                yield &_splitter
+            }
             _swiftTLATakeOutputs_splitter()
         }
     }
@@ -103,7 +109,13 @@ struct FairLoopSearch {
             _judge = newValue
         }
         _modify {
-            yield &_judge
+            do {
+                SwiftTLA._enterOwned("judge")
+                defer {
+                    SwiftTLA._leaveOwned()
+                }
+                yield &_judge
+            }
             _swiftTLATakeOutputs_judge()
         }
     }
@@ -289,10 +301,6 @@ struct FairLoopSearch {
     }
 
     var _swiftTLAArriving: [SwiftTLA.TransitionEffectObservation]?
-
-    /// Which box of a model holding this one the model is: 0 except while the holder takes one of its own
-    /// actions (`_systemRequesting`). A trace names the holder's method that took each output by it.
-    var _swiftTLARequester: SwiftTLA.TLAValue.IntegerLiteralType = 0
 
     private static func judgeNext() async throws {
         SwiftTLA._unavailableProcessCall()
@@ -1034,12 +1042,6 @@ struct FairLoopSearch {
                 return true
             } == true
         }
-        @_documentation(visibility: internal)
-        public static func _systemRequesting(_ _model: FairLoopSearch, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> FairLoopSearch {
-            var _model = _model
-            _model._swiftTLARequester = _requester
-            return _model
-        }
         static let _domain_search_0: [StateGraph] = SwiftTLA._authoredDomain([] as [StateGraph])
         static let _domain_search_1: [Fairness] = SwiftTLA._authoredDomain([] as [Fairness])
         static let _domain_search_2: [StateSet] = SwiftTLA._authoredDomain([] as [StateSet])
@@ -1180,7 +1182,8 @@ struct FairLoopSearch {
         }
         if _splitter._swiftTLAOutputs._said.count == 1 {
             let _output = _splitter._swiftTLAOutputs._said.removeLast()
-            SwiftTLA._observeTakenOutput(_output, of: _splitter._swiftTLAOutputs, requester: _splitter._swiftTLARequester)
+            SwiftTLA._observeTakenOutput(_output, of: _splitter._swiftTLAOutputs, from: "splitter",
+        handler: "splitterSaid", location: .init(file: "FairLoopSearch.swift", line: 70, column: 5, endLine: 76, endColumn: 6, fileID: "SwiftTLA/FairLoopSearch.swift"))
             do {
                 try SwiftTLA._authoredStep(`splitterSaid`(_output))
             } catch {
@@ -1191,7 +1194,8 @@ struct FairLoopSearch {
         var _said = _splitter._swiftTLAOutputs._said
         _splitter._swiftTLAOutputs._said = []
         for _output in _said {
-            SwiftTLA._observeTakenOutput(_output, of: _splitter._swiftTLAOutputs, requester: _splitter._swiftTLARequester)
+            SwiftTLA._observeTakenOutput(_output, of: _splitter._swiftTLAOutputs, from: "splitter",
+        handler: "splitterSaid", location: .init(file: "FairLoopSearch.swift", line: 70, column: 5, endLine: 76, endColumn: 6, fileID: "SwiftTLA/FairLoopSearch.swift"))
             do {
                 try SwiftTLA._authoredStep(`splitterSaid`(_output))
             } catch {
@@ -1213,7 +1217,8 @@ struct FairLoopSearch {
         }
         if _judge._swiftTLAOutputs._said.count == 1 {
             let _output = _judge._swiftTLAOutputs._said.removeLast()
-            SwiftTLA._observeTakenOutput(_output, of: _judge._swiftTLAOutputs, requester: _judge._swiftTLARequester)
+            SwiftTLA._observeTakenOutput(_output, of: _judge._swiftTLAOutputs, from: "judge",
+        handler: "judgeSaid", location: .init(file: "FairLoopSearch.swift", line: 78, column: 5, endLine: 87, endColumn: 6, fileID: "SwiftTLA/FairLoopSearch.swift"))
             do {
                 try SwiftTLA._authoredStep(`judgeSaid`(_output))
             } catch {
@@ -1224,7 +1229,8 @@ struct FairLoopSearch {
         var _said = _judge._swiftTLAOutputs._said
         _judge._swiftTLAOutputs._said = []
         for _output in _said {
-            SwiftTLA._observeTakenOutput(_output, of: _judge._swiftTLAOutputs, requester: _judge._swiftTLARequester)
+            SwiftTLA._observeTakenOutput(_output, of: _judge._swiftTLAOutputs, from: "judge",
+        handler: "judgeSaid", location: .init(file: "FairLoopSearch.swift", line: 78, column: 5, endLine: 87, endColumn: 6, fileID: "SwiftTLA/FairLoopSearch.swift"))
             do {
                 try SwiftTLA._authoredStep(`judgeSaid`(_output))
             } catch {
@@ -1498,16 +1504,10 @@ struct FairLoopSearch {
         }
         public static var _outputSites: [SwiftTLA.SystemOutputSite<Self>] {
             [
-                SwiftTLA.SystemOutputSite(from: 1, TarjanSplitter.Machine.self,
-                    method: "splitterSaid", location: .init(file: "FairLoopSearch.swift", line: 70, column: 5, endLine: 76, endColumn: 6, fileID: "SwiftTLA/FairLoopSearch.swift"),
-                    handler: { _model, _output in
-                        try SwiftTLA._authoredStep(_model.`splitterSaid`(_output))
-                    }),
-                SwiftTLA.SystemOutputSite(from: 2, GroupJudge.Machine.self,
-                    method: "judgeSaid", location: .init(file: "FairLoopSearch.swift", line: 78, column: 5, endLine: 87, endColumn: 6, fileID: "SwiftTLA/FairLoopSearch.swift"),
-                    handler: { _model, _output in
-                        try SwiftTLA._authoredStep(_model.`judgeSaid`(_output))
-                    })
+                SwiftTLA.SystemOutputSite(from: 1,
+                    method: "splitterSaid", location: .init(file: "FairLoopSearch.swift", line: 70, column: 5, endLine: 76, endColumn: 6, fileID: "SwiftTLA/FairLoopSearch.swift")),
+                SwiftTLA.SystemOutputSite(from: 2,
+                    method: "judgeSaid", location: .init(file: "FairLoopSearch.swift", line: 78, column: 5, endLine: 87, endColumn: 6, fileID: "SwiftTLA/FairLoopSearch.swift"))
             ]
         }
 
@@ -1527,11 +1527,13 @@ struct FairLoopSearch {
         public static let wires: [SwiftTLA.SystemWire<_SwiftTLASystem>] = []
         public static let handlers: [SwiftTLA.SystemHandler<_SwiftTLASystem>] = [
             SwiftTLA.SystemHandler(from: 1, TarjanSplitter.Machine.self,
+                method: "splitterSaid", location: .init(file: "FairLoopSearch.swift", line: 70, column: 5, endLine: 76, endColumn: 6, fileID: "SwiftTLA/FairLoopSearch.swift"),
                 handler: { _model, _output in
                     try SwiftTLA._authoredStep(_model.`splitterSaid`(_output))
                 },
                 dropping: []),
             SwiftTLA.SystemHandler(from: 2, GroupJudge.Machine.self,
+                method: "judgeSaid", location: .init(file: "FairLoopSearch.swift", line: 78, column: 5, endLine: 87, endColumn: 6, fileID: "SwiftTLA/FairLoopSearch.swift"),
                 handler: { _model, _output in
                     try SwiftTLA._authoredStep(_model.`judgeSaid`(_output))
                 },
@@ -1602,20 +1604,12 @@ struct FairLoopSearch {
             }
         }
 
-        public static func requesting(_ _model: FairLoopSearch, base _base: SwiftTLA.TLAValue.IntegerLiteralType) -> FairLoopSearch {
-            var _system = _model
-            _system = FairLoopSearch.OwnMachine._systemRequesting(_system, as: SwiftTLA.SystemRequestMarks.mark(_base, box: 0))
-            _system.`_splitter` = TarjanSplitter.Machine._systemRequesting(_system.`_splitter`, as: SwiftTLA.SystemRequestMarks.mark(_base, box: 1))
-            _system.`_judge` = GroupJudge.Machine._systemRequesting(_system.`_judge`, as: SwiftTLA.SystemRequestMarks.mark(_base, box: 2))
-            return _system
-        }
 
-        public static func _said(_ _model: inout FairLoopSearch) -> (requester: Int, said: [SwiftTLA.TransitionEffectObservation]) {
+        public static func _said(_ _model: inout FairLoopSearch) -> [SwiftTLA.TransitionEffectObservation] {
         defer {
             _model._swiftTLAOutputs._said.removeAll()
         }
-        return (_model._swiftTLARequester,
-                SwiftTLA._heldOutputs(_model._swiftTLAOutputs))
+        return SwiftTLA._heldOutputs(_model._swiftTLAOutputs)
         }
 
         public static func perform(_ _action: OwnAction, on _model: inout FairLoopSearch) throws {
@@ -1984,7 +1978,7 @@ struct FairLoopSearch {
         #else
         let _build = "release"
         #endif
-        return ("b1c1e5bfe509c07d888cd5399c9821f0470c1e8f85fb8c28bcc1dc3f8c4d93f2", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("bc6bf8c41c337f7894b4fc69ee6d4dd21d3d25ebc6d28ede2940add8110b0570", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

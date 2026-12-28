@@ -122,8 +122,71 @@ extension CheckedOutputTLCTests {
                 try checkReplies(model, events: events, sites: sites)
             } else {
                 #expect(log.contains(" 1 distinct states found"), "\(log)")
+                // The sole reachable state fails the goal. Without fairness its
+                // implicit loop violates the same property. Re-admitting the
+                // reply instead permits real progress through finish.
+                let unfair = module.configuration.replacingOccurrences(of: "SPECIFICATION Spec", with: "INIT Init\nNEXT Next")
+                let (code, failure, _) = try runTLC(model, in: directory, configurationOverride: unfair)
+                #expect(code == 13 && failure.contains("Temporal property \\(claim) was violated."), "\\(failure)")
+                let open = module.configuration.replacingOccurrences(of: "ACTION_CONSTRAINT onlyFinish\n", with: "")
+                let (complete, progress, _) = try runTLC(model, in: directory, configurationOverride: open)
+                #expect(complete == 0 && progress.contains(" 3 distinct states found"), "\\(progress)")
             }
         }
+    }
+
+    /// One call site, two live ids. Merging their promises admits a cycle
+    /// serving only the first lamp while the second waits forever.
+    @Test func everyLiveCopyOwnsItsReply() throws {
+        let checked = Gate.check(source: """
+            @TLAModel
+            struct WaitingLamp {
+                protocol Timer: Sendable { func signal() async }
+                @Service @Fair var timer: any Timer
+                private(set) var on = false
+                private(set) var awake = false
+                @Action mutating func begin() { awake = true }
+                @Step private mutating func available() throws { try #when(awake) }
+
+                @Process private mutating func reacting() async throws {
+                    try await available()
+                    while true {
+                        await timer.signal()
+                        try await turnOn()
+                    }
+                }
+
+                @Step private mutating func turnOn() { on = true }
+            }
+
+            @TLAModel
+            struct WaitingRoom {
+                @Owned private(set) var lamps: [MemberID<WaitingLamp>: WaitingLamp] = [:]
+                @Action mutating func pair(_ id: MemberID<WaitingLamp>) throws {
+                    try #when(lamps[id] == nil)
+                    lamps[id] = WaitingLamp()
+                }
+                @Action mutating func begin(_ id: MemberID<WaitingLamp>, _ peer: MemberID<WaitingLamp>) throws {
+                    try #when(id != peer && lamps[id] != nil && lamps[peer] != nil)
+                    lamps[id]?.begin()
+                    lamps[peer]?.begin()
+                }
+                @Temporal var allServed: TemporalProperty { .eventuallyAlways(lamps.values.allSatisfy { !$0.awake || $0.on }) }
+            }
+            """, file: "WaitingRoom.swift")
+        let holder = try #require(checked.models.first { $0.name.swift == "WaitingRoom" }, "\(checked.diagnostics)")
+        let module = try holder.exported()
+        let settings = """
+            CONSTANT WaitingLampIDs = { LampA, LampB }
+            """
+        let configuration = settings + "\n" + module.configuration
+        #expect(configuration.contains("PROPERTY allServed\n"))
+        #expect(module.identifiers.replyWitnesses.count == 1)
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let (status, log, _) = try runTLC(holder, in: directory, configurationOverride: configuration)
+        #expect(status == 0 && log.contains(" 53 distinct states found"), "\(log)")
     }
 
     @Test func aViewKeepsAReplyEvenWhenItChangesNoSubjectField() throws {

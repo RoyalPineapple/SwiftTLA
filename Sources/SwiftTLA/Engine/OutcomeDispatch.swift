@@ -1074,10 +1074,6 @@ package struct OutcomeDispatch {
                 return true
             } == true
         }
-        @_documentation(visibility: internal)
-        public static func _systemRequesting(_ _model: OutcomeDispatch, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> OutcomeDispatch {
-            return _model
-        }
         private static func _nativeFormalValue0(_ value: [SwiftTLA.TLAValue.BooleanLiteralType]) throws -> SwiftTLA.TLAValue {
             return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
                     SwiftTLA.TLAValue.bool(element)
@@ -1456,7 +1452,7 @@ package struct OutcomeDispatch {
         #else
         let _build = "release"
         #endif
-        return ("6f3cc4c17cfddf7c11b7d9b55147410938a85490af19b87b182d11321670f68f", _build, [])
+        return ("b0ad45c2b4683a653fc2a57653c491cef7313101f4d1d8b7f41065bb16d214fb", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

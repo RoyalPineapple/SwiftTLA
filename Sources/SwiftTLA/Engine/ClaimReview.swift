@@ -139,7 +139,13 @@ struct ClaimReview {
             _inspection = newValue
         }
         _modify {
-            yield &_inspection
+            do {
+                SwiftTLA._enterOwned("inspection")
+                defer {
+                    SwiftTLA._leaveOwned()
+                }
+                yield &_inspection
+            }
             _swiftTLATakeOutputs_inspection()
         }
     }
@@ -249,10 +255,6 @@ struct ClaimReview {
     }
 
     var _swiftTLAArriving: [SwiftTLA.TransitionEffectObservation]?
-
-    /// Which box of a model holding this one the model is: 0 except while the holder takes one of its own
-    /// actions (`_systemRequesting`). A trace names the holder's method that took each output by it.
-    var _swiftTLARequester: SwiftTLA.TLAValue.IntegerLiteralType = 0
 
     private static func _swiftTLAMembersMakeNoServiceCalls() {
         _ = ClaimInspection._SwiftTLAHoldable.self
@@ -980,12 +982,6 @@ struct ClaimReview {
                 return true
             } == true
         }
-        @_documentation(visibility: internal)
-        public static func _systemRequesting(_ _model: ClaimReview, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> ClaimReview {
-            var _model = _model
-            _model._swiftTLARequester = _requester
-            return _model
-        }
         private static func _nativeFormalVisit0<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.BooleanLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
             try out.boolean(value)
         }
@@ -1057,7 +1053,8 @@ struct ClaimReview {
         }
         if _inspection._swiftTLAOutputs._said.count == 1 {
             let _output = _inspection._swiftTLAOutputs._said.removeLast()
-            SwiftTLA._observeTakenOutput(_output, of: _inspection._swiftTLAOutputs, requester: _inspection._swiftTLARequester)
+            SwiftTLA._observeTakenOutput(_output, of: _inspection._swiftTLAOutputs, from: "inspection",
+        handler: "inspected", location: .init(file: "ClaimReview.swift", line: 35, column: 5, endLine: 50, endColumn: 6, fileID: "SwiftTLA/ClaimReview.swift"))
             do {
                 try SwiftTLA._authoredStep(`inspected`(_output))
             } catch {
@@ -1068,7 +1065,8 @@ struct ClaimReview {
         var _said = _inspection._swiftTLAOutputs._said
         _inspection._swiftTLAOutputs._said = []
         for _output in _said {
-            SwiftTLA._observeTakenOutput(_output, of: _inspection._swiftTLAOutputs, requester: _inspection._swiftTLARequester)
+            SwiftTLA._observeTakenOutput(_output, of: _inspection._swiftTLAOutputs, from: "inspection",
+        handler: "inspected", location: .init(file: "ClaimReview.swift", line: 35, column: 5, endLine: 50, endColumn: 6, fileID: "SwiftTLA/ClaimReview.swift"))
             do {
                 try SwiftTLA._authoredStep(`inspected`(_output))
             } catch {
@@ -1486,11 +1484,8 @@ struct ClaimReview {
         }
         public static var _outputSites: [SwiftTLA.SystemOutputSite<Self>] {
             [
-                SwiftTLA.SystemOutputSite(from: 1, ClaimInspection.Machine.self,
-                    method: "inspected", location: .init(file: "ClaimReview.swift", line: 35, column: 5, endLine: 50, endColumn: 6, fileID: "SwiftTLA/ClaimReview.swift"),
-                    handler: { _model, _output in
-                        try SwiftTLA._authoredStep(_model.`inspected`(_output))
-                    })
+                SwiftTLA.SystemOutputSite(from: 1,
+                    method: "inspected", location: .init(file: "ClaimReview.swift", line: 35, column: 5, endLine: 50, endColumn: 6, fileID: "SwiftTLA/ClaimReview.swift"))
             ]
         }
 
@@ -1507,6 +1502,7 @@ struct ClaimReview {
         public static let wires: [SwiftTLA.SystemWire<_SwiftTLASystem>] = []
         public static let handlers: [SwiftTLA.SystemHandler<_SwiftTLASystem>] = [
             SwiftTLA.SystemHandler(from: 1, ClaimInspection.Machine.self,
+                method: "inspected", location: .init(file: "ClaimReview.swift", line: 35, column: 5, endLine: 50, endColumn: 6, fileID: "SwiftTLA/ClaimReview.swift"),
                 handler: { _model, _output in
                     try SwiftTLA._authoredStep(_model.`inspected`(_output))
                 },
@@ -1650,19 +1646,12 @@ struct ClaimReview {
             }
         }
 
-        public static func requesting(_ _model: ClaimReview, base _base: SwiftTLA.TLAValue.IntegerLiteralType) -> ClaimReview {
-            var _system = _model
-            _system = ClaimReview.OwnMachine._systemRequesting(_system, as: SwiftTLA.SystemRequestMarks.mark(_base, box: 0))
-            _system.`_inspection` = ClaimInspection.Machine._systemRequesting(_system.`_inspection`, as: SwiftTLA.SystemRequestMarks.mark(_base, box: 1))
-            return _system
-        }
 
-        public static func _said(_ _model: inout ClaimReview) -> (requester: Int, said: [SwiftTLA.TransitionEffectObservation]) {
+        public static func _said(_ _model: inout ClaimReview) -> [SwiftTLA.TransitionEffectObservation] {
         defer {
             _model._swiftTLAOutputs._said.removeAll()
         }
-        return (_model._swiftTLARequester,
-                SwiftTLA._heldOutputs(_model._swiftTLAOutputs))
+        return SwiftTLA._heldOutputs(_model._swiftTLAOutputs)
         }
 
         public static func perform(_ _action: OwnAction, on _model: inout ClaimReview) throws {
@@ -2041,7 +2030,7 @@ struct ClaimReview {
         #else
         let _build = "release"
         #endif
-        return ("bf214f369cc0a4007cc2431d3854116615b3e2c831a6a31a8f316046d4e0693b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self])
+        return ("7ee2707c1e302b0b064232f359704c6bce54c718547e43a10fd6b0e9f1b70a85", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

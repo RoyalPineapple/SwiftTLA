@@ -1,4 +1,5 @@
 @testable import SwiftTLA
+import Testing
 
 /// Assertions that compare a complete binding list consume the raw producer, including stutters.
 extension SystemMemberMachine {
@@ -47,5 +48,39 @@ extension SystemMachine {
             return true
         }
         return result
+    }
+}
+
+extension SystemMachine {
+    /// Keep a move's effects and receipt together before projecting endpoints.
+    /// Unlike successors(), this row includes each equal binding separately.
+    func observedTurns() throws -> [(action: Action, machine: Self, outputs: [TransitionEffectObservation], receipt: TurnReceipt)] {
+        var row: [(action: Action, machine: Self, outputs: [TransitionEffectObservation], receipt: TurnReceipt)] = []
+        try TurnReceipt.recording(for: Self.self) {
+            _ = try visitVisible(for: nil) { step in
+                let receipt = try #require(step.receipt)
+                row.append((step.action, step.successor, step.outputs, receipt))
+                return true
+            }
+        }
+        return row
+    }
+
+    /// The caller has supplied a single enabled move. Take and explain exactly
+    /// that binding, including inputs for which no candidate list is needed.
+    mutating func takeObserved(_ action: Action) throws -> RecordedTurn {
+        var outcomes: [MachineStep<Self>] = []
+        try TurnReceipt.recording(for: Self.self) {
+            try visitLive(action, inputOnly: false, quiet: true) { step in
+                outcomes.append(step)
+                return true
+            }
+        }
+        try #require(outcomes.count == 1)
+        let step = try #require(outcomes.first)
+        let recorded = try _recordedTurn(action, from: snapshot, to: step.successor.snapshot, receipt: step.receipt)
+        let turn = try #require(recorded)
+        self = step.successor
+        return turn
     }
 }

@@ -1655,10 +1655,6 @@ package struct StronglyConnectedComponents {
         public static func _heldApply(_ _input: Action, on _model: inout StronglyConnectedComponents, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
             false
         }
-        @_documentation(visibility: internal)
-        public static func _systemRequesting(_ _model: StronglyConnectedComponents, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> StronglyConnectedComponents {
-            return _model
-        }
         private static func _nativeFormalValue0(_ value: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
             return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
                     SwiftTLA._nativeFormalInt(element)
@@ -2082,7 +2078,7 @@ package struct StronglyConnectedComponents {
         #else
         let _build = "release"
         #endif
-        return ("974b05e7212dfd81c98d662e409c6e8a6dd6cb3edc84f0fdfb0bcfc607790e40", _build, [])
+        return ("19eb147edcae2a7a7bfc4adb2ee06a81b790aa88efd51ef289864cf1bcbb4575", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -1362,10 +1362,6 @@ package struct AdmissionPolicy {
                 return true
             } == true
         }
-        @_documentation(visibility: internal)
-        public static func _systemRequesting(_ _model: AdmissionPolicy, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> AdmissionPolicy {
-            return _model
-        }
         private static func _nativeFormalValue0(_ value: BeforeIdentity) throws -> SwiftTLA.TLAValue {
             return try { () throws -> SwiftTLA.TLAValue in
                 switch value {
@@ -1847,7 +1843,7 @@ package struct AdmissionPolicy {
         #else
         let _build = "release"
         #endif
-        return ("992a50bcdd4176981d735792a7a3733f55f62f84817efdca9e93a74e174bf804", _build, [])
+        return ("b6e1c697948a85a47f4ea754f326a0dddaccc2eefcf2130b44cfc317d3e4d8af", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

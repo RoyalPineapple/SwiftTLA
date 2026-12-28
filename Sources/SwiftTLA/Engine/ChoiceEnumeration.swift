@@ -1084,10 +1084,6 @@ package struct ChoiceEnumeration {
                 return true
             } == true
         }
-        @_documentation(visibility: internal)
-        public static func _systemRequesting(_ _model: ChoiceEnumeration, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> ChoiceEnumeration {
-            return _model
-        }
         private static func _nativeFormalValue0(_ value: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
             return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
                     SwiftTLA._nativeFormalInt(element)
@@ -1427,7 +1423,7 @@ package struct ChoiceEnumeration {
         #else
         let _build = "release"
         #endif
-        return ("f2dd12598837404955c6c50ade01c27be67bdb4d88780c8e076b59cfe6943cc9", _build, [])
+        return ("f797aa87e7630f49f8b32d6240adb375905994d3f1cee3803f4491a0e88c8f71", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

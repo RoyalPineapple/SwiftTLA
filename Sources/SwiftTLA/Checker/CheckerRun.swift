@@ -1225,18 +1225,19 @@ extension CheckerRun {
         // The visitor suspends between outcomes while the Checker reviews one arrival. An answer other
         // than admit, retain or skip hands control back to the source loop immediately.
         func review(_ candidate: Machine, from parent: Machine? = nil, predecessor: Int? = nil,
-                    action: Machine.Action? = nil, level: Int, permitted: Bool = true) throws -> Bool {
+                    action: Machine.Action? = nil, level: Int, permitted: Bool = true, receipt: TurnReceipt? = nil) throws -> Bool {
             let pending = PendingSource(candidate)
             return try pending.collect {
-                try reviewPending(pending, from: parent, predecessor: predecessor, action: action, level: level, permitted: permitted)
+                try reviewPending(pending, from: parent, predecessor: predecessor, action: action, level: level,
+                                  permitted: permitted, receipt: receipt)
             }
         }
 
         func reviewPending(_ pending: PendingSource<Machine>, from parent: Machine?, predecessor: Int?,
-                           action: Machine.Action?, level: Int, permitted: Bool) throws -> Bool {
+                           action: Machine.Action?, level: Int, permitted: Bool, receipt: TurnReceipt?) throws -> Bool {
             let candidate = pending.machine
             let initial = predecessor == nil
-            evidence?.beginArrival(visit, host: engine.checkedVisit + 1)
+            evidence?.beginArrival(visit, host: engine.checkedVisit + 1, receipt: receipt)
             var observedSafety = false
             let snapshot = candidate.snapshot
             var value: Identity?
@@ -1486,7 +1487,7 @@ extension CheckerRun {
                     breadcrumbs?.action(action, at: source)
                 }
                 let proceed = try review(successor, from: machine, predecessor: source, action: action,
-                                         level: successorLevel, permitted: permitted)
+                                         level: successorLevel, permitted: permitted, receipt: step.receipt)
                 if recordsBranches {
                     let destination: ObservedBranchDestination?
                     switch next {

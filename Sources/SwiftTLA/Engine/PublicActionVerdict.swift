@@ -968,10 +968,6 @@ package struct PublicActionVerdict {
                 return true
             } == true
         }
-        @_documentation(visibility: internal)
-        public static func _systemRequesting(_ _model: PublicActionVerdict, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> PublicActionVerdict {
-            return _model
-        }
         static let _domain_inspect_0: [Kind] = SwiftTLA._authoredDomain([Kind.`ambiguous`, Kind.`evaluationFailure`, Kind.`invalidStart`, Kind.`noSuccessor`, Kind.`state`, Kind.`unsupported`] as [Kind])
         static let _domain_inspect_1: [Kind] = SwiftTLA._authoredDomain([Kind.`ambiguous`, Kind.`evaluationFailure`, Kind.`invalidStart`, Kind.`noSuccessor`, Kind.`state`, Kind.`unsupported`] as [Kind])
         static let _domain_inspect_2: [SwiftTLA.TLAValue.BooleanLiteralType] = SwiftTLA._authoredDomain([false, true] as [SwiftTLA.TLAValue.BooleanLiteralType])
@@ -1328,7 +1324,7 @@ package struct PublicActionVerdict {
         #else
         let _build = "release"
         #endif
-        return ("c14f1eb07f3f338a1905c7180e698ce414d6b4969cebf533b3f3dd071d842d6e", _build, [])
+        return ("c0c184260ee8531e2bfc0f5a082c42cd77c6a3df1d8d871540040f5ccdbcca37", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

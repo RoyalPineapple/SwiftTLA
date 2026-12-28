@@ -2072,10 +2072,6 @@ package struct ShortestTraceSearch {
         public static func _heldApply(_ _input: Action, on _model: inout ShortestTraceSearch, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
             false
         }
-        @_documentation(visibility: internal)
-        public static func _systemRequesting(_ _model: ShortestTraceSearch, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> ShortestTraceSearch {
-            return _model
-        }
         private static func _nativeFormalValue0(_ value: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
             return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
                     SwiftTLA._nativeFormalInt(element)
@@ -2548,7 +2544,7 @@ package struct ShortestTraceSearch {
         #else
         let _build = "release"
         #endif
-        return ("54f68b3c7b2cd130089f16af18306be9d9bbeacb418682a5f677eced80f97504", _build, [])
+        return ("7bc868081396fd92ddc16e299bb40222295a8c9172bdf445261159b06f7f6002", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

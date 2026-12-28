@@ -1634,10 +1634,6 @@ package struct PostOrderClosure {
         public static func _heldApply(_ _input: Action, on _model: inout PostOrderClosure, admitted _admitted: SwiftTLA.TLAValue.BooleanLiteralType = false) -> SwiftTLA.TLAValue.BooleanLiteralType {
             false
         }
-        @_documentation(visibility: internal)
-        public static func _systemRequesting(_ _model: PostOrderClosure, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> PostOrderClosure {
-            return _model
-        }
         private static func _nativeFormalValue0(_ value: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
             return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
                     SwiftTLA._nativeFormalInt(element)
@@ -2002,7 +1998,7 @@ package struct PostOrderClosure {
         #else
         let _build = "release"
         #endif
-        return ("7be0ae3ae1de9c39daa32b7c382a65645cf9da3f7389ae6b1f9fb7cdd814b8a3", _build, [])
+        return ("5c1f7c84aec0c4a77717809d1dfc2c8a3b6b65d5d40247c4cf435134cf4d770d", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

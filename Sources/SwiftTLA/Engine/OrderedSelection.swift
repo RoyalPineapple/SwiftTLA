@@ -812,10 +812,6 @@ package struct OrderedSelection {
                 return true
             } == true
         }
-        @_documentation(visibility: internal)
-        public static func _systemRequesting(_ _model: OrderedSelection, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> OrderedSelection {
-            return _model
-        }
         private static func _nativeFormalValue0(_ value: [SwiftTLA.TLAValue.BooleanLiteralType]) throws -> SwiftTLA.TLAValue {
             return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
                     SwiftTLA.TLAValue.bool(element)
@@ -1084,7 +1080,7 @@ package struct OrderedSelection {
         #else
         let _build = "release"
         #endif
-        return ("685a3826f4d112b10c3aa95452d21d99c3b824a7ff8b5a19e21bf6af9003000a", _build, [])
+        return ("d3b8dacb6375cebfdd5de4223bec3d661576410bb5c791b05efa0f6199e971f0", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

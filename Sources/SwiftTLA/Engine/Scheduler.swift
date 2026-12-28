@@ -1096,10 +1096,6 @@ struct Scheduler {
                 return true
             } == true
         }
-        @_documentation(visibility: internal)
-        public static func _systemRequesting(_ _model: Scheduler, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> Scheduler {
-            return _model
-        }
         private static func _nativeFormalValue0(_ value: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
             return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
                     SwiftTLA._nativeFormalInt(element)
@@ -1473,7 +1469,7 @@ struct Scheduler {
         #else
         let _build = "release"
         #endif
-        return ("cdc25e3d9c146d353104a672fa2444cc76e6e4f6c49e6e05a6129007b318816d", _build, [])
+        return ("404ea8dbf3bcaff41ff64614e9942528ae83b08a429afbffaacaf31711d4e47a", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

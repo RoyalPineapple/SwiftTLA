@@ -360,10 +360,6 @@ struct TarjanSplitter {
 
     var _swiftTLAArriving: [SwiftTLA.TransitionEffectObservation]?
 
-    /// Which box of a model holding this one the model is: 0 except while the holder takes one of its own
-    /// actions (`_systemRequesting`). A trace names the holder's method that took each output by it.
-    var _swiftTLARequester: SwiftTLA.TLAValue.IntegerLiteralType = 0
-
     private static func takeRequest() async throws {
         SwiftTLA._unavailableProcessCall()
     }
@@ -1612,12 +1608,6 @@ struct TarjanSplitter {
                 return true
             } == true
         }
-        @_documentation(visibility: internal)
-        public static func _systemRequesting(_ _model: TarjanSplitter, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> TarjanSplitter {
-            var _model = _model
-            _model._swiftTLARequester = _requester
-            return _model
-        }
         static let _domain_split_0: [StateGraph] = SwiftTLA._authoredDomain([] as [StateGraph])
         static let _domain_split_1: [Set<SwiftTLA.TLAValue.IntegerLiteralType>] = SwiftTLA._authoredDomain([] as [Set<SwiftTLA.TLAValue.IntegerLiteralType>])
         private static func _nativeFormalValue0(_ value: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
@@ -2005,7 +1995,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("4fca8ab5540b5b19ad9ff71537238f38190478894bedc7500391ac070bef5515", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("0a26646b6bc98833f8479934be2b67d13af681fd17f865afe24dafbe2596736a", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

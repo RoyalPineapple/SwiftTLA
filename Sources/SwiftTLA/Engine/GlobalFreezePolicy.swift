@@ -839,10 +839,6 @@ package struct GlobalFreezePolicy {
                 return true
             } == true
         }
-        @_documentation(visibility: internal)
-        public static func _systemRequesting(_ _model: GlobalFreezePolicy, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> GlobalFreezePolicy {
-            return _model
-        }
         private static func _nativeFormalValue0(_ value: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
             return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
                     SwiftTLA._nativeFormalInt(element)
@@ -1159,7 +1155,7 @@ package struct GlobalFreezePolicy {
         #else
         let _build = "release"
         #endif
-        return ("9e5e17b22ec7ed177e3ac16fa57b38eedb9823e30d9c1def1426672b57ec93f8", _build, [])
+        return ("7b9d179e1ce601cbb3fec672758fc249bd9142cbe427b046caeab4a515dd2921", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -102,9 +102,13 @@ struct LinkedBudgetTests {
         #expect(cached.handle == handle && cached.behavior == built.behavior)
         #expect(cached.loaded && !cached.built && !cached.partitioned)
 
-        let concrete = try request.checkReport(initial: starts, maximumStates: 1_000)
+        let concrete = try TurnReceipt.recording(for: Machine.self) {
+            try request.checkReport(initial: starts, maximumStates: 1_000)
+        }
         let reduced = try request.checkReport(initial: starts, maximumStates: 1_000, plan: cold)
-        let reused = try request.checkReport(initial: starts, maximumStates: 1_000, plan: warm)
+        let reused = try TurnReceipt.recording(for: Machine.self) {
+            try request.checkReport(initial: starts, maximumStates: 1_000, plan: warm)
+        }
         guard case .exhausted(let full) = concrete.outcome,
               case .exhausted(let projected) = reduced.outcome,
               case .exhausted(let loaded) = reused.outcome else {

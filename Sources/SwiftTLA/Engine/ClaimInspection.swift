@@ -293,10 +293,6 @@ struct ClaimInspection {
 
     var _swiftTLAArriving: [SwiftTLA.TransitionEffectObservation]?
 
-    /// Which box of a model holding this one the model is: 0 except while the holder takes one of its own
-    /// actions (`_systemRequesting`). A trace names the holder's method that took each output by it.
-    var _swiftTLARequester: SwiftTLA.TLAValue.IntegerLiteralType = 0
-
     public struct Machine: SwiftTLA.PublicDispatchMachine, SwiftTLA.UnconfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.UnconfiguredSystemMemberMachine, SwiftTLA._HeldMachine {
         public typealias State = ClaimInspection.State
         public typealias Action = ClaimInspection.Action
@@ -1209,12 +1205,6 @@ struct ClaimInspection {
                 return true
             } == true
         }
-        @_documentation(visibility: internal)
-        public static func _systemRequesting(_ _model: ClaimInspection, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> ClaimInspection {
-            var _model = _model
-            _model._swiftTLARequester = _requester
-            return _model
-        }
         private static func _nativeFormalValue0(_ value: Phase) throws -> SwiftTLA.TLAValue {
             return try { () throws -> SwiftTLA.TLAValue in
                 switch value {
@@ -1579,7 +1569,7 @@ struct ClaimInspection {
         #else
         let _build = "release"
         #endif
-        return ("6162bf46695c53e9400f52fd2945776e982fc4967d149957f4e99a556c843f1e", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("add08a03fe4bfb1e2e758d9d2187f5bfcb954149d76649a4a61d394269027c1d", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

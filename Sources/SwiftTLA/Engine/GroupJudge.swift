@@ -213,10 +213,6 @@ struct GroupJudge {
 
     var _swiftTLAArriving: [SwiftTLA.TransitionEffectObservation]?
 
-    /// Which box of a model holding this one the model is: 0 except while the holder takes one of its own
-    /// actions (`_systemRequesting`). A trace names the holder's method that took each output by it.
-    var _swiftTLARequester: SwiftTLA.TLAValue.IntegerLiteralType = 0
-
     public struct Machine: SwiftTLA.PublicDispatchMachine, SwiftTLA.UnconfiguredActorMachine, SwiftTLA._PublicActionChecking, SwiftTLA.UnconfiguredSystemMemberMachine, SwiftTLA._HeldMachine {
         public typealias State = GroupJudge.State
         public typealias Action = GroupJudge.Action
@@ -859,12 +855,6 @@ struct GroupJudge {
                 return true
             } == true
         }
-        @_documentation(visibility: internal)
-        public static func _systemRequesting(_ _model: GroupJudge, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> GroupJudge {
-            var _model = _model
-            _model._swiftTLARequester = _requester
-            return _model
-        }
         static let _domain_judge_0: [Set<SwiftTLA.TLAValue.IntegerLiteralType>] = SwiftTLA._authoredDomain([] as [Set<SwiftTLA.TLAValue.IntegerLiteralType>])
         static let _domain_load_0: [StateGraph] = SwiftTLA._authoredDomain([] as [StateGraph])
         static let _domain_load_1: [Fairness] = SwiftTLA._authoredDomain([] as [Fairness])
@@ -1159,7 +1149,7 @@ struct GroupJudge {
         #else
         let _build = "release"
         #endif
-        return ("aaa5fdcabe065df6f1cc1e66254d58bd2a9dabaf60b56dbee6861444acb44d9f", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("4a30b4ef917c7d065bcd1cdf1ec55207fd3265a954c2fc6846c0e236415e00dd", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -10,14 +10,14 @@ public struct LinkedDoor<Member: SystemMemberModel>: Sendable where Member: Send
     }
 
     @_documentation(visibility: internal)
-    public init(_requiring role: String, sender: Int = 1) {
+    public init(_requiring role: String) {
         instance = nil
         self.role = role
-        self.sender = sender
     }
     let role: String
-    /// The mark of the model's own part, whose step sends: see `SystemRequestMarks`.
-    let sender: Int
+    /// The address of a dictionary client on its supplied link. Independent
+    /// of the destination of a message sent to a linked dictionary.
+    private var callerCopy: Int?
     var copyNumber: Int?
 
     /// The member as it starts: the composer builds the member's own state from it.
@@ -25,10 +25,9 @@ public struct LinkedDoor<Member: SystemMemberModel>: Sendable where Member: Send
     public var _start: Member { member }
 
     @_documentation(visibility: internal)
-    public init(_ member: Member, role: String, sender: Int = 1) {
+    public init(_ member: Member, role: String) {
         instance = member
         self.role = role
-        self.sender = sender
     }
 
     /// A property of the member, named only so that a key path can go through the door: `#check(Deli.self, copies:
@@ -50,24 +49,22 @@ public struct LinkedDoor<Member: SystemMemberModel>: Sendable where Member: Send
             + call.arguments.enumerated().map { OutputField("value\($0.offset + 1)", $0.element) }
         var message = TransitionEffectObservation(action, named: LinkedDoorSend.effectName(role), fields: fields)
         message.copyNumber = copyNumber
-        // The own part is the first box of its model: a step of the model's own marks it, also two walls in.
-        _ = _recordAuthoredEffect(message, requester: sender, arriving: nil)
+        _ = _recordAuthoredEffect(message, callerCopy: callerCopy, arriving: nil)
     }
 
     /// A refinement can carry the whole door to a differently named role.
-    /// Only a model's own door is assigned or marked: `$x` is read-only, so a door from `LinkedCopies[id]` is never
+    /// Only a model's own door is assigned: `$x` is read-only, so a door from `LinkedCopies[id]` is never
     /// stored, and a door these rebuild has no copy number to lose.
     @_documentation(visibility: internal)
     public func _assigned(to role: String) -> Self {
         precondition(copyNumber == nil, "A door of a linked copy is not stored")
-        return instance.map { Self($0, role: role, sender: sender) } ?? Self(_requiring: role, sender: sender)
+        return instance.map { Self($0, role: role) } ?? Self(_requiring: role)
     }
 
     @_documentation(visibility: internal)
-    public func _requesting(_ mark: Int, sender: Int) -> Self {
-        precondition(copyNumber == nil, "A door of a linked copy is not stored")
-        guard let instance else { return Self(_requiring: role, sender: sender) }
-        return Self(Member.Machine._systemRequesting(instance, as: mark), role: role, sender: sender)
+    public mutating func _bindCaller<Caller>(_ id: MemberID<Caller>) {
+        precondition(instance == nil, "Only a supplied door can be called from an owned copy")
+        callerCopy = id.number
     }
 }
 
@@ -100,7 +97,6 @@ enum LinkedDoorSend {
 public struct LinkedCopies<Member: SystemMemberModel & Sendable>: Sendable {
     var models: [MemberID<Member>: Member]
     let role: String
-    var sender = 1
     /// The ids this step removed. A copy inserted again under one of them starts fresh.
     private(set) var removed: Set<MemberID<Member>> = []
 
@@ -113,17 +109,13 @@ public struct LinkedCopies<Member: SystemMemberModel & Sendable>: Sendable {
     @_documentation(visibility: internal)
     public func _assigned(to role: String) -> Self {
         var copies = Self(models, role: role)
-        copies.sender = sender
         copies.removed = removed
         return copies
     }
 
-    @_documentation(visibility: internal)
-    public mutating func _mark(_ sender: Int) { self.sender = sender }
-
     public subscript(id: MemberID<Member>) -> LinkedDoor<Member>? {
         guard let member = models[id] else { return nil }
-        var door = LinkedDoor(member, role: role, sender: sender)
+        var door = LinkedDoor(member, role: role)
         door.copyNumber = id.number
         return door
     }
@@ -144,6 +136,6 @@ public struct LinkedCopies<Member: SystemMemberModel & Sendable>: Sendable {
         // Preserve the removal even when a step adds the same id again.
         var reset = TransitionEffectObservation(id, named: LinkedDoorSend.effectName(role), fields: [])
         reset.copyNumber = id.number
-        _ = _recordAuthoredEffect(reset, requester: sender, arriving: nil)
+        _ = _recordAuthoredEffect(reset, arriving: nil)
     }
 }

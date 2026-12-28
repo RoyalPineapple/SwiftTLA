@@ -1310,10 +1310,6 @@ package struct CandidateIndex {
                 return true
             } == true
         }
-        @_documentation(visibility: internal)
-        public static func _systemRequesting(_ _model: CandidateIndex, as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> CandidateIndex {
-            return _model
-        }
         private static func _nativeFormalValue0(_ value: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue {
             return SwiftTLA.TLAValue.tuple(try value.map { (element) throws -> SwiftTLA.TLAValue in
                     SwiftTLA._nativeFormalInt(element)
@@ -1750,7 +1746,7 @@ package struct CandidateIndex {
         #else
         let _build = "release"
         #endif
-        return ("b89f1ff65b75a36fc646a0c6edc329f64d0cb11b7f088fa6e15a59927fac7037", _build, [])
+        return ("734212b59bf4ac195766253701096ffca55abc72c0791f159c1523563ac4b47b", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

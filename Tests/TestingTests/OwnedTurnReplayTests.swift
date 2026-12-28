@@ -58,20 +58,30 @@ struct OwnedTurnReplayTests {
         let starts = try replay.start.successors()
         try #require(starts.count == 1)
         let ready = starts[0].machine
-        let finishes = try ready.successors()
-        try #require(finishes.count == 1)
-        let finish = finishes[0]
-        let recorded = try replay.start._recordedTurn(finish.action, from: ready.snapshot, to: finish.machine.snapshot)
+        func observed(_ source: Replay.Machine) throws -> MachineStep<Replay.Machine> {
+            var steps: [MachineStep<Replay.Machine>] = []
+            try TurnReceipt.recording(for: Replay.Machine.self) {
+                try source.visitOutcomes(for: nil) { outcome in
+                    if case .step(let step) = outcome { steps.append(step) }
+                    return true
+                }
+            }
+            try #require(steps.count == 1)
+            return steps[0]
+        }
+        let finish = try observed(ready)
+        #expect(try replay.start._recordedTurn(finish.action, from: ready.snapshot, to: finish.successor.snapshot) == nil)
+        let recorded = try replay.start._recordedTurn(finish.action, from: ready.snapshot,
+                                                       to: finish.successor.snapshot, receipt: finish.receipt)
         #expect(recorded == turns[2])
-        let resets = try machine.successors()
-        try #require(resets.count == 1)
-        let reset = resets[0]
-        let returned = try #require(try replay.start._recordedTurn(reset.action, from: machine.snapshot, to: reset.machine.snapshot))
+        let reset = try observed(machine)
+        let returned = try #require(try replay.start._recordedTurn(reset.action, from: machine.snapshot,
+                                                                  to: reset.successor.snapshot, receipt: reset.receipt))
         #expect(returned.call?.name == "reset")
         #expect(returned.events.moves.map { $0.path + "." + $0.action } == ["self.reset"])
         #expect(returned.events.moves.first?.output == nil)
         #expect(returned.events.queued.isEmpty && returned.events.delivered.isEmpty && returned.events.pending.isEmpty)
-        #expect(reset.machine.snapshot == replay.start.snapshot)
+        #expect(reset.successor.snapshot == replay.start.snapshot)
 
         // The valid prefix ends after start. The checker's replay must reject it as evidence of the violation.
         let prefix = try Replay(configuration: EmptyModelConfiguration(), turns: Array(turns.dropLast()),

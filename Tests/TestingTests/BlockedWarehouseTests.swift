@@ -36,11 +36,8 @@ struct BlockedWarehouseTests {
             try #require(trace.count == 8)
             for edge in trace.dropFirst() {
                 let action = try #require(edge.action)
-                let before = machine.snapshot
-                try machine.step(action)
+                let turn = try machine.takeObserved(action)
                 try #require(machine.snapshot == edge.state)
-                let recorded = try machine._recordedTurn(action, from: before, to: machine.snapshot)
-                let turn = try #require(recorded)
                 returns += turn.events.delivered.filter { $0.sender == "inventory" && $0.receiver == "warehouse" }
             }
             #expect(machine.snapshot == stopped)
