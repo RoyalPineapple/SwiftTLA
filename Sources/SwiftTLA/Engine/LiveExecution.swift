@@ -607,7 +607,7 @@ package struct LiveExecution {
                 "fail": .init(file: "LiveExecution.swift", line: 94, column: 5, endLine: 100, endColumn: 6, fileID: "SwiftTLA/LiveExecution.swift"),
                 "finish": .init(file: "LiveExecution.swift", line: 89, column: 5, endLine: 92, endColumn: 6, fileID: "SwiftTLA/LiveExecution.swift")]
         }
-        private static func _initialStates(_selectedInitial: State? = nil, _checking: SwiftTLA.TLAValue.BooleanLiteralType = false, configuration: Configuration) throws -> [Snapshot] {
+        private static func _initialStates(_selectedInitial: State?, _checking: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration) throws -> [Snapshot] {
             var result: [Snapshot] = []
             let _choices = SwiftTLA._InitialChoices(checking: _checking)
             repeat {
@@ -635,13 +635,13 @@ package struct LiveExecution {
         public static func makeMachine(configuration: Configuration, using generator:
             inout some SwiftTLA._NativeRandomNumberGenerator) throws -> Self {
             let execution = try SwiftTLA._randomNativeOutcome(
-                Self._initialStates(_selectedInitial: nil as State?, configuration: configuration) as [Snapshot],
+                Self._initialStates(_selectedInitial: nil as State?, _checking: false, configuration: configuration) as [Snapshot],
             missing: .noInitialState, using: &generator)
             return Self(execution: execution, configuration: configuration)
         }
         public static func makeMachine(_ initial: State, configuration: Configuration) throws -> Self {
             let execution = try SwiftTLA._singleNativeOutcome(
-                Self._initialStates(_selectedInitial: initial as State?, configuration: configuration) as [Snapshot],
+                Self._initialStates(_selectedInitial: initial as State?, _checking: false, configuration: configuration) as [Snapshot],
                 missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
             return Self(execution: execution, configuration: configuration)
         }
@@ -1563,7 +1563,7 @@ package struct LiveExecution {
         #else
         let _build = "release"
         #endif
-        return ("399d711e1d083f1ce9e26ab37f33020b34283f4144052336607c3ad9e6ee7d39", _build, [])
+        return ("bc2d718a4814f7fa3a256dd9d1e2c0c2d03e97b62a5b42b6fa8d14ece82c9d33", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

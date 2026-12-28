@@ -978,7 +978,7 @@ package struct ProjectionReview {
                 "scanEdge": .init(file: "ProjectionReview.swift", line: 144, column: 5, endLine: 167, endColumn: 6, fileID: "SwiftTLA/ProjectionReview.swift"),
                 "scanInitial": .init(file: "ProjectionReview.swift", line: 132, column: 5, endLine: 142, endColumn: 6, fileID: "SwiftTLA/ProjectionReview.swift")]
         }
-        private static func _initialStates(_selectedInitial: State? = nil, _checking: SwiftTLA.TLAValue.BooleanLiteralType = false, configuration: Configuration) throws -> [Snapshot] {
+        private static func _initialStates(_selectedInitial: State?, _checking: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration) throws -> [Snapshot] {
             var result: [Snapshot] = []
             let _choices = SwiftTLA._InitialChoices(checking: _checking)
             repeat {
@@ -1006,13 +1006,13 @@ package struct ProjectionReview {
         public static func makeMachine(configuration: Configuration, using generator:
             inout some SwiftTLA._NativeRandomNumberGenerator) throws -> Self {
             let execution = try SwiftTLA._randomNativeOutcome(
-                Self._initialStates(_selectedInitial: nil as State?, configuration: configuration) as [Snapshot],
+                Self._initialStates(_selectedInitial: nil as State?, _checking: false, configuration: configuration) as [Snapshot],
             missing: .noInitialState, using: &generator)
             return Self(execution: execution, configuration: configuration)
         }
         public static func makeMachine(_ initial: State, configuration: Configuration) throws -> Self {
             let execution = try SwiftTLA._singleNativeOutcome(
-                Self._initialStates(_selectedInitial: initial as State?, configuration: configuration) as [Snapshot],
+                Self._initialStates(_selectedInitial: initial as State?, _checking: false, configuration: configuration) as [Snapshot],
                 missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
             return Self(execution: execution, configuration: configuration)
         }
@@ -2439,7 +2439,7 @@ package struct ProjectionReview {
         #else
         let _build = "release"
         #endif
-        return ("490480eeb45a9d9f1f00c3fecff165db85d5f64f9104e5e341f9fe0504dc9633", _build, [])
+        return ("3f8725eee5b3a3c29c1e73d7b16a505563f0e2b633194d4e92038081ab7cd7b0", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

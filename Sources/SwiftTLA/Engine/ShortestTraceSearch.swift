@@ -900,7 +900,7 @@ package struct ShortestTraceSearch {
                 "startTrace": .init(file: "ShortestTraceSearch.swift", line: 188, column: 5, endLine: 196, endColumn: 6, fileID: "SwiftTLA/ShortestTraceSearch.swift"),
                 "take": .init(file: "ShortestTraceSearch.swift", line: 159, column: 5, endLine: 167, endColumn: 6, fileID: "SwiftTLA/ShortestTraceSearch.swift")]
         }
-        private static func _initialStates(_selectedInitial: State? = nil, _checking: SwiftTLA.TLAValue.BooleanLiteralType = false, configuration: Configuration) throws -> [Snapshot] {
+        private static func _initialStates(_selectedInitial: State?, _checking: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration) throws -> [Snapshot] {
             var result: [Snapshot] = []
             let _choices = SwiftTLA._InitialChoices(checking: _checking)
             repeat {
@@ -933,13 +933,13 @@ package struct ShortestTraceSearch {
         public static func makeMachine(configuration: Configuration, using generator:
             inout some SwiftTLA._NativeRandomNumberGenerator) throws -> Self {
             let execution = try SwiftTLA._randomNativeOutcome(
-                Self._initialStates(_selectedInitial: nil as State?, configuration: configuration) as [Snapshot],
+                Self._initialStates(_selectedInitial: nil as State?, _checking: false, configuration: configuration) as [Snapshot],
             missing: .noInitialState, using: &generator)
             return Self(execution: execution, configuration: configuration)
         }
         public static func makeMachine(_ initial: State, configuration: Configuration) throws -> Self {
             let execution = try SwiftTLA._singleNativeOutcome(
-                Self._initialStates(_selectedInitial: initial as State?, configuration: configuration) as [Snapshot],
+                Self._initialStates(_selectedInitial: initial as State?, _checking: false, configuration: configuration) as [Snapshot],
                 missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
             return Self(execution: execution, configuration: configuration)
         }
@@ -2474,7 +2474,7 @@ package struct ShortestTraceSearch {
         #else
         let _build = "release"
         #endif
-        return ("80a492a8de24fecde05187f4645b4b3e1b613ba104606495f41633baa3643075", _build, [])
+        return ("166a3537c2059c674948456fd738e118c99cdd063d983f138816a13ee050cc1a", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

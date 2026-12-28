@@ -359,7 +359,7 @@ struct ClaimReview {
                 "probed": .init(file: "ClaimReview.swift", line: 31, column: 5, endLine: 33, endColumn: 6, fileID: "SwiftTLA/ClaimReview.swift"),
                 "safety": .init(file: "ClaimReview.swift", line: 27, column: 5, endLine: 29, endColumn: 6, fileID: "SwiftTLA/ClaimReview.swift")]
         }
-        private static func _initialStates(_selectedInitial: State? = nil, _checking: SwiftTLA.TLAValue.BooleanLiteralType = false) throws -> [Snapshot] {
+        private static func _initialStates(_selectedInitial: State?, _checking: SwiftTLA.TLAValue.BooleanLiteralType) throws -> [Snapshot] {
             var result: [Snapshot] = []
             let _choices = SwiftTLA._InitialChoices(checking: _checking)
             repeat {
@@ -390,13 +390,13 @@ struct ClaimReview {
         public static func makeMachine(using generator:
             inout some SwiftTLA._NativeRandomNumberGenerator) throws -> Self {
             let execution = try SwiftTLA._randomNativeOutcome(
-                Self._initialStates(_selectedInitial: nil as State?) as [Snapshot],
+                Self._initialStates(_selectedInitial: nil as State?, _checking: false) as [Snapshot],
             missing: .noInitialState, using: &generator)
             return Self(execution: execution)
         }
         public static func makeMachine(_ initial: State) throws -> Self {
             let execution = try SwiftTLA._singleNativeOutcome(
-                Self._initialStates(_selectedInitial: initial as State?) as [Snapshot],
+                Self._initialStates(_selectedInitial: initial as State?, _checking: false) as [Snapshot],
                 missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
             return Self(execution: execution)
         }
@@ -2009,7 +2009,7 @@ struct ClaimReview {
         #else
         let _build = "release"
         #endif
-        return ("dd4ca1f2937ee88913ac487012a41b6e65277f0dbbb28ef665fcea3a192920a4", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self])
+        return ("770f548dad980d7944d3b51e5dd6cb9d1f261230863e037ee8555d5df7e249ed", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimInspection.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

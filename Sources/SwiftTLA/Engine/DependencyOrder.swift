@@ -668,7 +668,7 @@ package struct DependencyOrder {
                 "placeFirstReady": .init(file: "DependencyOrder.swift", line: 118, column: 5, endLine: 127, endColumn: 6, fileID: "SwiftTLA/DependencyOrder.swift"),
                 "startCycle": .init(file: "DependencyOrder.swift", line: 130, column: 5, endLine: 136, endColumn: 6, fileID: "SwiftTLA/DependencyOrder.swift")]
         }
-        private static func _initialStates(_selectedInitial: State? = nil, _checking: SwiftTLA.TLAValue.BooleanLiteralType = false, configuration: Configuration) throws -> [Snapshot] {
+        private static func _initialStates(_selectedInitial: State?, _checking: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration) throws -> [Snapshot] {
             var result: [Snapshot] = []
             let _choices = SwiftTLA._InitialChoices(checking: _checking)
             repeat {
@@ -701,13 +701,13 @@ package struct DependencyOrder {
         public static func makeMachine(configuration: Configuration, using generator:
             inout some SwiftTLA._NativeRandomNumberGenerator) throws -> Self {
             let execution = try SwiftTLA._randomNativeOutcome(
-                Self._initialStates(_selectedInitial: nil as State?, configuration: configuration) as [Snapshot],
+                Self._initialStates(_selectedInitial: nil as State?, _checking: false, configuration: configuration) as [Snapshot],
             missing: .noInitialState, using: &generator)
             return Self(execution: execution, configuration: configuration)
         }
         public static func makeMachine(_ initial: State, configuration: Configuration) throws -> Self {
             let execution = try SwiftTLA._singleNativeOutcome(
-                Self._initialStates(_selectedInitial: initial as State?, configuration: configuration) as [Snapshot],
+                Self._initialStates(_selectedInitial: initial as State?, _checking: false, configuration: configuration) as [Snapshot],
                 missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
             return Self(execution: execution, configuration: configuration)
         }
@@ -1987,7 +1987,7 @@ package struct DependencyOrder {
         #else
         let _build = "release"
         #endif
-        return ("13e6fe0701b7301f4b577dcbd531d7cf3caa80d694fdafcfbf073af9afb1c55a", _build, [])
+        return ("db4e8501dd986ce6f9f81e06af57710e45cf1ad01f6f11f66e111f7e85cada98", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

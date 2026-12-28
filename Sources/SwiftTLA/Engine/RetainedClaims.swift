@@ -417,7 +417,7 @@ struct RetainedClaims {
                 "answerCondition": .init(file: "RetainedClaims.swift", line: 73, column: 5, endLine: 77, endColumn: 6, fileID: "SwiftTLA/RetainedClaims.swift"),
                 "answerTransition": .init(file: "RetainedClaims.swift", line: 67, column: 5, endLine: 71, endColumn: 6, fileID: "SwiftTLA/RetainedClaims.swift")]
         }
-        private static func _initialStates(_selectedInitial: State? = nil, _checking: SwiftTLA.TLAValue.BooleanLiteralType = false, configuration: Configuration) throws -> [Snapshot] {
+        private static func _initialStates(_selectedInitial: State?, _checking: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration) throws -> [Snapshot] {
             var result: [Snapshot] = []
             let _choices = SwiftTLA._InitialChoices(checking: _checking)
             repeat {
@@ -448,13 +448,13 @@ struct RetainedClaims {
         public static func makeMachine(configuration: Configuration, using generator:
             inout some SwiftTLA._NativeRandomNumberGenerator) throws -> Self {
             let execution = try SwiftTLA._randomNativeOutcome(
-                Self._initialStates(_selectedInitial: nil as State?, configuration: configuration) as [Snapshot],
+                Self._initialStates(_selectedInitial: nil as State?, _checking: false, configuration: configuration) as [Snapshot],
             missing: .noInitialState, using: &generator)
             return Self(execution: execution, configuration: configuration)
         }
         public static func makeMachine(_ initial: State, configuration: Configuration) throws -> Self {
             let execution = try SwiftTLA._singleNativeOutcome(
-                Self._initialStates(_selectedInitial: initial as State?, configuration: configuration) as [Snapshot],
+                Self._initialStates(_selectedInitial: initial as State?, _checking: false, configuration: configuration) as [Snapshot],
                 missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
             return Self(execution: execution, configuration: configuration)
         }
@@ -2126,7 +2126,7 @@ struct RetainedClaims {
         #else
         let _build = "release"
         #endif
-        return ("e5817e2246205133fd1fc65d7c3e7bcfa43611914c1922bb62ef05fc65a7ab48", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
+        return ("1f3945187f65a0bb2c3f78207ef0b6d5cc77b59325c4a838bdd6457538b5c7cf", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

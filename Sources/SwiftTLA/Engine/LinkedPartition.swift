@@ -399,7 +399,7 @@ package struct LinkedPartition {
                 "classify": .init(file: "LinkedPartition.swift", line: 58, column: 5, endLine: 68, endColumn: 6, fileID: "SwiftTLA/LinkedPartition.swift"),
                 "finishRound": .init(file: "LinkedPartition.swift", line: 70, column: 5, endLine: 76, endColumn: 6, fileID: "SwiftTLA/LinkedPartition.swift")]
         }
-        private static func _initialStates(_selectedInitial: State? = nil, _checking: SwiftTLA.TLAValue.BooleanLiteralType = false, configuration: Configuration) throws -> [Snapshot] {
+        private static func _initialStates(_selectedInitial: State?, _checking: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration) throws -> [Snapshot] {
             var result: [Snapshot] = []
             let _choices = SwiftTLA._InitialChoices(checking: _checking)
             repeat {
@@ -427,13 +427,13 @@ package struct LinkedPartition {
         public static func makeMachine(configuration: Configuration, using generator:
             inout some SwiftTLA._NativeRandomNumberGenerator) throws -> Self {
             let execution = try SwiftTLA._randomNativeOutcome(
-                Self._initialStates(_selectedInitial: nil as State?, configuration: configuration) as [Snapshot],
+                Self._initialStates(_selectedInitial: nil as State?, _checking: false, configuration: configuration) as [Snapshot],
             missing: .noInitialState, using: &generator)
             return Self(execution: execution, configuration: configuration)
         }
         public static func makeMachine(_ initial: State, configuration: Configuration) throws -> Self {
             let execution = try SwiftTLA._singleNativeOutcome(
-                Self._initialStates(_selectedInitial: initial as State?, configuration: configuration) as [Snapshot],
+                Self._initialStates(_selectedInitial: initial as State?, _checking: false, configuration: configuration) as [Snapshot],
                 missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
             return Self(execution: execution, configuration: configuration)
         }
@@ -1298,7 +1298,7 @@ package struct LinkedPartition {
         #else
         let _build = "release"
         #endif
-        return ("0151954b95ac52e4e6eae73b2c9726790fd03b7b6f3ab958fa49be1a374914fb", _build, [])
+        return ("f1f5b93978f1ebfa29534a0c4724683689cbed243edf157f2e2ac68d65039a89", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

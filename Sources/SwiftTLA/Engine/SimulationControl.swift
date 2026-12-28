@@ -1166,7 +1166,7 @@ struct SimulationControl {
                 "temporalViolation": .init(file: "SimulationControl.swift", line: 219, column: 5, endLine: 224, endColumn: 6, fileID: "SwiftTLA/SimulationControl.swift"),
                 "walkFailure": .init(file: "SimulationControl.swift", line: 207, column: 5, endLine: 211, endColumn: 6, fileID: "SwiftTLA/SimulationControl.swift")]
         }
-        private static func _initialStates(_selectedInitial: State? = nil, _checking: SwiftTLA.TLAValue.BooleanLiteralType = false, configuration: Configuration) throws -> [Snapshot] {
+        private static func _initialStates(_selectedInitial: State?, _checking: SwiftTLA.TLAValue.BooleanLiteralType, configuration: Configuration) throws -> [Snapshot] {
             var result: [Snapshot] = []
             let _choices = SwiftTLA._InitialChoices(checking: _checking)
             repeat {
@@ -1194,13 +1194,13 @@ struct SimulationControl {
         public static func makeMachine(configuration: Configuration, using generator:
             inout some SwiftTLA._NativeRandomNumberGenerator) throws -> Self {
             let execution = try SwiftTLA._randomNativeOutcome(
-                Self._initialStates(_selectedInitial: nil as State?, configuration: configuration) as [Snapshot],
+                Self._initialStates(_selectedInitial: nil as State?, _checking: false, configuration: configuration) as [Snapshot],
             missing: .noInitialState, using: &generator)
             return Self(execution: execution, configuration: configuration)
         }
         public static func makeMachine(_ initial: State, configuration: Configuration) throws -> Self {
             let execution = try SwiftTLA._singleNativeOutcome(
-                Self._initialStates(_selectedInitial: initial as State?, configuration: configuration) as [Snapshot],
+                Self._initialStates(_selectedInitial: initial as State?, _checking: false, configuration: configuration) as [Snapshot],
                 missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
             return Self(execution: execution, configuration: configuration)
         }
@@ -3110,7 +3110,7 @@ struct SimulationControl {
         #else
         let _build = "release"
         #endif
-        return ("7979fa4cd595ac63ed960d75fa4badefbd5241ecb2e2a43daa9c08825933a728", _build, [])
+        return ("5bc9f2614959df7426405b4bb9b01955baa34029481762cdd205f3e44b33127e", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
