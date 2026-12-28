@@ -820,6 +820,9 @@ struct RetainedClaims {
         public static func _moves(from before: Snapshot, to after: Snapshot) -> SwiftTLA.TLAValue.BooleanLiteralType {
             before != after && (before.state != after.state || !after._value__swiftTLA_effects_1.isEmpty)
         }
+        public static var _firstFixedAssumption: SwiftTLA.TLAValue.StringLiteralType? {
+            nil
+        }
         public func assumptionsHold() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             true
         }
@@ -1342,15 +1345,26 @@ struct RetainedClaims {
 
     @_documentation(visibility: internal)
     public static func _initialValues(configuration _configuration: Configuration) throws -> [Self] {
+        var _checking: SwiftTLA._FixedConfiguration?
+        return try _initialValues(configuration: _configuration, checking: &_checking)
+    }
+
+    @_documentation(visibility: internal)
+    public static func _initialValues(configuration _configuration: Configuration,
+                                      checking _checking: inout SwiftTLA._FixedConfiguration?) throws -> [Self] {
         let _own = try OwnMachine.initialMachines(configuration: _configuration).map {
             try $0._systemStep().member._systemModel()
         }
-        let _part0 = try ProjectionReview._initialValues(configuration: .init(initialAllowed: _configuration.`initialAllowed`, offsets: _configuration.`offsets`, targets: _configuration.`targets`, redirects: _configuration.`redirects`, projections: _configuration.`projections`, fairnessCount: _configuration.`fairnessCount`, scope: _configuration.`scope`, fairnessUnavailable: _configuration.`fairnessUnavailable`))
-        return SwiftTLA._initialProduct([_own.count, _part0.count]) { _indices in
+        let _part0 = try ProjectionReview._initialValues(configuration: .init(initialAllowed: _configuration.`initialAllowed`, offsets: _configuration.`offsets`, targets: _configuration.`targets`, redirects: _configuration.`redirects`, projections: _configuration.`projections`, fairnessCount: _configuration.`fairnessCount`, scope: _configuration.`scope`, fairnessUnavailable: _configuration.`fairnessUnavailable`), checking: &_checking)
+        let _values: [Self] = SwiftTLA._initialProduct([_own.count, _part0.count]) { _indices in
             var _root = _own[_indices[0]]
             _root.`_review` = _part0[_indices[1]]
             return _root
         }
+        try _checking?.checkHolder(_SwiftTLASystem.self, starts: _values) {
+            $0
+        }
+        return _values
     }
 
     public enum _SwiftTLASystem: SwiftTLA.SystemSpecification, SwiftTLA._OwnedSystemProjection, SwiftTLA._SystemInvariantQueries {
@@ -1376,8 +1390,9 @@ struct RetainedClaims {
         public static func _refinementConfiguration(of model: Model) -> Configuration {
         Configuration(initialAllowed: model.`initialAllowed`, offsets: model.`offsets`, targets: model.`targets`, redirects: model.`redirects`, projections: model.`projections`, fairnessCount: model.`fairnessCount`, scope: model.`scope`, fairnessUnavailable: model.`fairnessUnavailable`)
         }
-        public static func _ownedInitialValues(configuration: Configuration) throws -> [Model] {
-        try Model._initialValues(configuration: configuration)
+        public static func _ownedInitialValues(configuration: Configuration,
+                                           checking: inout SwiftTLA._FixedConfiguration?) throws -> [Model] {
+        try Model._initialValues(configuration: configuration, checking: &checking)
         }
         public typealias OwnAction = RetainedClaims.OwnMachine.Action
         public typealias OwnEffect = RetainedClaims.OwnMachine.SystemEffects.Effect
@@ -1769,6 +1784,9 @@ struct RetainedClaims {
                 $0.`answers`
             }
         ]
+        public static let _assumptions: [SwiftTLA.SystemAssumption<RetainedClaims>] = []
+        public static let _stateConstraints: [SwiftTLA.SystemStateConstraint<RetainedClaims>] = []
+        public static let _actionConstraints: [SwiftTLA.SystemActionConstraint<RetainedClaims>] = []
 
         public static var queueOverfill: Property? {
             nil
@@ -1833,14 +1851,6 @@ struct RetainedClaims {
                                 false
                             }
                         })], SwiftTLA._ownedMemberFairness(\Self.`review`, box: 1, named: "review")])
-    }
-
-    @_documentation(visibility: internal)
-    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
-        ([SwiftTLA._LinkedClaim("publishedOnlyAtAQuestionOrVerdict", .invariant, holds: {
-                        $0.`publishedOnlyAtAQuestionOrVerdict`
-                    })] as [SwiftTLA._LinkedClaim<Self>])
-        + SwiftTLA._ownedMemberClaims(\Self.`review`, named: "review")
     }
 
     @_documentation(visibility: internal)
@@ -2116,7 +2126,7 @@ struct RetainedClaims {
         #else
         let _build = "release"
         #endif
-        return ("0ce548673a5ac6b2bee1682cfc7ccf87fe574ae911fd2d5bf91b11e5f15f721e", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
+        return ("ed3fdf84ca5cd963d2771ea3fc9f9b03889b3dda024b0f67db1e1f7defdef907", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ProjectionReview.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

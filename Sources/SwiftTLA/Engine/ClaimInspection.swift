@@ -832,6 +832,9 @@ struct ClaimInspection {
         public static func _moves(from before: Snapshot, to after: Snapshot) -> SwiftTLA.TLAValue.BooleanLiteralType {
             before != after && (before.state != after.state || !after._value__swiftTLA_effects_5.isEmpty)
         }
+        public static var _firstFixedAssumption: SwiftTLA.TLAValue.StringLiteralType? {
+            nil
+        }
         public func assumptionsHold() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             true
         }
@@ -1457,19 +1460,6 @@ struct ClaimInspection {
     }
 
     @_documentation(visibility: internal)
-    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
-        [SwiftTLA._LinkedClaim("probeWasRequested", .invariant, holds: {
-                    $0.`probeWasRequested`
-                }),
-            SwiftTLA._LinkedClaim("requiredProbeRan", .invariant, holds: {
-                    $0.`requiredProbeRan`
-                }),
-            SwiftTLA._LinkedClaim("noEarlyFailure", .invariant, holds: {
-                    $0.`noEarlyFailure`
-                })]
-    }
-
-    @_documentation(visibility: internal)
     public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
         true
     }
@@ -1541,7 +1531,7 @@ struct ClaimInspection {
         #else
         let _build = "release"
         #endif
-        return ("f4ee38bbb720d262f20cab03be7f16a27dd1cf9acb587713ab2f4ffa6fe11e62", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("3b4aba53c2918c9f2ef1fc126a5ea5258cc9336ecb43204d211c1f84e909f1c3", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

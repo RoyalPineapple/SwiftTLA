@@ -1268,6 +1268,9 @@ struct TarjanSplitter {
         public static func _moves(from before: Snapshot, to after: Snapshot) -> SwiftTLA.TLAValue.BooleanLiteralType {
             before != after && (before.state != after.state || before._value_pc_16 != after._value_pc_16 || !after._value__swiftTLA_effects_15.isEmpty)
         }
+        public static var _firstFixedAssumption: SwiftTLA.TLAValue.StringLiteralType? {
+            nil
+        }
         public func assumptionsHold() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             true
         }
@@ -1927,22 +1930,6 @@ struct TarjanSplitter {
     }
 
     @_documentation(visibility: internal)
-    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
-        [SwiftTLA._LinkedClaim("stackHoldsOpenStates", .invariant, holds: {
-                    $0.`stackHoldsOpenStates`
-                }),
-            SwiftTLA._LinkedClaim("groupsAreComponents", .invariant, holds: {
-                    $0.`groupsAreComponents`
-                }),
-            SwiftTLA._LinkedClaim("pathIsInDiscoveryOrder", .invariant, holds: {
-                    $0.`pathIsInDiscoveryOrder`
-                }),
-            SwiftTLA._LinkedClaim("answerCoversTheRequest", .invariant, holds: {
-                    $0.`answerCoversTheRequest`
-                })]
-    }
-
-    @_documentation(visibility: internal)
     public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
         _swiftTLAPosition == .finished
     }
@@ -1993,7 +1980,7 @@ struct TarjanSplitter {
         #else
         let _build = "release"
         #endif
-        return ("8cedce11836540951bcabf8b2d240c0f8b89e607a80841d28994a23cc5936e69", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("725f5f5e622b524bd760bf084b575f450b399e781a07204efe7194e1ee6dfbed", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

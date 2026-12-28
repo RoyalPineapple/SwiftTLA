@@ -1028,6 +1028,9 @@ package struct LiveExecution {
                 $0.name < $1.name
             }
         }
+        public static var _firstFixedAssumption: SwiftTLA.TLAValue.StringLiteralType? {
+            "validLimit"
+        }
         private static func _assumptionsHold(in state: Snapshot, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _model = try Self._authoredModel(state, configuration: configuration)
             return _model.`validLimit`
@@ -1515,34 +1518,6 @@ package struct LiveExecution {
     }
 
     @_documentation(visibility: internal)
-    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
-        [SwiftTLA._LinkedClaim("validLimit", .assumption, holds: {
-                    $0.`validLimit`
-                }),
-            SwiftTLA._LinkedClaim("commitWithinBudget", .invariant, holds: {
-                    $0.`commitWithinBudget`
-                }),
-            SwiftTLA._LinkedClaim("failureBeforeCommitIsRecoverable", .invariant, holds: {
-                    $0.`failureBeforeCommitIsRecoverable`
-                }),
-            SwiftTLA._LinkedClaim("committedFailureStops", .invariant, holds: {
-                    $0.`committedFailureStops`
-                }),
-            SwiftTLA._LinkedClaim("stoppingIsPermanent", .invariant, holds: {
-                    $0.`stoppingIsPermanent`
-                }),
-            SwiftTLA._LinkedClaim("rejectsStoppedOrOutOfDomainInputs", .invariant, holds: {
-                    $0.`rejectsStoppedOrOutOfDomainInputs`
-                }),
-            SwiftTLA._LinkedClaim("rejectsClosedOrReentrantSessions", .invariant, holds: {
-                    $0.`rejectsClosedOrReentrantSessions`
-                }),
-            SwiftTLA._LinkedClaim("cancellationPrecedesBudget", .invariant, holds: {
-                    $0.`cancellationPrecedesBudget`
-                })]
-    }
-
-    @_documentation(visibility: internal)
     public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
         true
     }
@@ -1588,7 +1563,7 @@ package struct LiveExecution {
         #else
         let _build = "release"
         #endif
-        return ("2499e6f133ebddf1d77cad9c318383fc404979a363e3d85569838c3e9908c507", _build, [])
+        return ("399d711e1d083f1ce9e26ab37f33020b34283f4144052336607c3ad9e6ee7d39", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

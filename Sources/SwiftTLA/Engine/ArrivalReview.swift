@@ -1166,6 +1166,9 @@ struct ArrivalReview {
         public static func _moves(from before: Snapshot, to after: Snapshot) -> SwiftTLA.TLAValue.BooleanLiteralType {
             before != after && (before.state != after.state || !after._value__swiftTLA_effects_7.isEmpty)
         }
+        public static var _firstFixedAssumption: SwiftTLA.TLAValue.StringLiteralType? {
+            nil
+        }
         public func assumptionsHold() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             true
         }
@@ -1880,11 +1883,22 @@ struct ArrivalReview {
 
     @_documentation(visibility: internal)
     public static func _initialValues(configuration _configuration: Configuration) throws -> [Self] {
+        var _checking: SwiftTLA._FixedConfiguration?
+        return try _initialValues(configuration: _configuration, checking: &_checking)
+    }
+
+    @_documentation(visibility: internal)
+    public static func _initialValues(configuration _configuration: Configuration,
+                                      checking _checking: inout SwiftTLA._FixedConfiguration?) throws -> [Self] {
         let _own = try OwnMachine.initialMachines(configuration: _configuration).map(\.state)
-        let _part0 = try ClaimReview._initialValues(configuration: .init())
-        return SwiftTLA._initialProduct([_own.count, _part0.count]) { _indices in
+        let _part0 = try ClaimReview._initialValues(configuration: .init(), checking: &_checking)
+        let _values: [Self] = SwiftTLA._initialProduct([_own.count, _part0.count]) { _indices in
             ArrivalReview(_swiftTLASystemLoading: _configuration, _state: _own[_indices[0]], review: _part0[_indices[1]])
         }
+        try _checking?.checkHolder(_SwiftTLASystem.self, starts: _values) {
+            $0
+        }
+        return _values
     }
 
     public enum _SwiftTLASystem: SwiftTLA.SystemSpecification, SwiftTLA._OwnedSystemProjection, SwiftTLA._SystemInvariantQueries {
@@ -1919,8 +1933,9 @@ struct ArrivalReview {
         public static func _refinementConfiguration(of model: Model) -> Configuration {
         Configuration(usesView: model.`usesView`, stopOnViolation: model.`stopOnViolation`, stopOnReachability: model.`stopOnReachability`)
         }
-        public static func _ownedInitialValues(configuration: Configuration) throws -> [Model] {
-        try Model._initialValues(configuration: configuration)
+        public static func _ownedInitialValues(configuration: Configuration,
+                                           checking: inout SwiftTLA._FixedConfiguration?) throws -> [Model] {
+        try Model._initialValues(configuration: configuration, checking: &checking)
         }
         public typealias OwnAction = ArrivalReview.OwnMachine.Action
         public typealias OwnEffect = ArrivalReview.OwnMachine.SystemEffects.Effect
@@ -2703,6 +2718,9 @@ struct ArrivalReview {
                 Self._readInvariant3($0)
             }
         ]
+        public static let _assumptions: [SwiftTLA.SystemAssumption<ArrivalReview>] = []
+        public static let _stateConstraints: [SwiftTLA.SystemStateConstraint<ArrivalReview>] = []
+        public static let _actionConstraints: [SwiftTLA.SystemActionConstraint<ArrivalReview>] = []
 
         public static var queueOverfill: Property? {
             nil
@@ -2760,23 +2778,6 @@ struct ArrivalReview {
     @_documentation(visibility: internal)
     public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
         SwiftTLA._LinkedFairness.all([[], SwiftTLA._ownedMemberFairness(\Self.`review`, box: 1, named: "review")])
-    }
-
-    @_documentation(visibility: internal)
-    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
-        ([SwiftTLA._LinkedClaim("admitsOnlyNewIncludedStates", .invariant, holds: {
-                        $0.`admitsOnlyNewIncludedStates`
-                    }),
-                SwiftTLA._LinkedClaim("retainsOnlyKnownStates", .invariant, holds: {
-                        $0.`retainsOnlyKnownStates`
-                    }),
-                SwiftTLA._LinkedClaim("reviewsOnlyInClaims", .invariant, holds: {
-                        $0.`reviewsOnlyInClaims`
-                    }),
-                SwiftTLA._LinkedClaim("probesOnlyRedirects", .invariant, holds: {
-                        $0.`probesOnlyRedirects`
-                    })] as [SwiftTLA._LinkedClaim<Self>])
-        + SwiftTLA._ownedMemberClaims(\Self.`review`, named: "review")
     }
 
     @_documentation(visibility: internal)
@@ -3120,7 +3121,7 @@ struct ArrivalReview {
         #else
         let _build = "release"
         #endif
-        return ("8628e7bf9afd4b9d791ed8ce320032742db38ac1ff1fb7e768881bce62cab79b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
+        return ("8bdb443db6f9fdeb76dd4f17016db1e307b583d6817a301a88fbdc6943ef5d9c", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ClaimReview.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

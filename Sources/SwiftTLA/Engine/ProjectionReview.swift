@@ -1577,6 +1577,9 @@ package struct ProjectionReview {
                 $0.name < $1.name
             }
         }
+        public static var _firstFixedAssumption: SwiftTLA.TLAValue.StringLiteralType? {
+            "validGraph"
+        }
         private static func _assumptionsHold(in state: Snapshot, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _model = try Self._authoredModel(state, configuration: configuration)
             return _model.`validGraph`
@@ -2365,67 +2368,6 @@ package struct ProjectionReview {
     }
 
     @_documentation(visibility: internal)
-    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
-        [SwiftTLA._LinkedClaim("concreteRefinementEvidenceIsDecisive", .invariant, holds: {
-                    $0.`concreteRefinementEvidenceIsDecisive`
-                }),
-            SwiftTLA._LinkedClaim("validGraph", .assumption, holds: {
-                    $0.`validGraph`
-                }),
-            SwiftTLA._LinkedClaim("cursorsInRange", .invariant, holds: {
-                    $0.`cursorsInRange`
-                }),
-            SwiftTLA._LinkedClaim("previousInitialsAreAllowed", .invariant, holds: {
-                    $0.`previousInitialsAreAllowed`
-                }),
-            SwiftTLA._LinkedClaim("initialsPrecedeTransitionChecks", .invariant, holds: {
-                    $0.`initialsPrecedeTransitionChecks`
-                }),
-            SwiftTLA._LinkedClaim("everyPreviousEdgeWasApproved", .invariant, holds: {
-                    $0.`everyPreviousEdgeWasApproved`
-                }),
-            SwiftTLA._LinkedClaim("everyNonstutterWasProbed", .invariant, holds: {
-                    $0.`everyNonstutterWasProbed`
-                }),
-            SwiftTLA._LinkedClaim("failedObservationsAreDecisive", .invariant, holds: {
-                    $0.`failedObservationsAreDecisive`
-                }),
-            SwiftTLA._LinkedClaim("onlyNonstutteringEdgesRequireProbe", .invariant, holds: {
-                    $0.`onlyNonstutteringEdgesRequireProbe`
-                }),
-            SwiftTLA._LinkedClaim("everyPreviousConditionWasApproved", .invariant, holds: {
-                    $0.`everyPreviousConditionWasApproved`
-                }),
-            SwiftTLA._LinkedClaim("fairnessFollowsTransitionChecks", .invariant, holds: {
-                    $0.`fairnessFollowsTransitionChecks`
-                }),
-            SwiftTLA._LinkedClaim("doneHasVerdict", .invariant, holds: {
-                    $0.`doneHasVerdict`
-                }),
-            SwiftTLA._LinkedClaim("initialFailureIsFirstRejected", .invariant, holds: {
-                    $0.`initialFailureIsFirstRejected`
-                }),
-            SwiftTLA._LinkedClaim("redirectsNamePhysicalSlots", .invariant, holds: {
-                    $0.`redirectsNamePhysicalSlots`
-                }),
-            SwiftTLA._LinkedClaim("satisfiedExhaustsEveryCheck", .invariant, holds: {
-                    $0.`satisfiedExhaustsEveryCheck`
-                }),
-            SwiftTLA._LinkedClaim("scopeLimitKeepsFirstOmission", .invariant, holds: {
-                    $0.`scopeLimitKeepsFirstOmission`
-                }),
-            SwiftTLA._LinkedClaim("scopeVerdictFollowsChecks", .invariant, holds: {
-                    $0.`scopeVerdictFollowsChecks`
-                }),
-            SwiftTLA._LinkedClaim("fairnessUnavailableHasPrecedence", .invariant, holds: {
-                    $0.`fairnessUnavailableHasPrecedence`
-                }),
-            SwiftTLA._LinkedClaim("fairBehaviorRequiresAllConditions", .invariant, holds: {
-                    $0.`fairBehaviorRequiresAllConditions`
-                })]
-    }
-
-    @_documentation(visibility: internal)
     public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
         true
     }
@@ -2497,7 +2439,7 @@ package struct ProjectionReview {
         #else
         let _build = "release"
         #endif
-        return ("abd15154e6ff0dcd4db6ca8ccde5d6f21ced9d86118825ef5098865da98857b7", _build, [])
+        return ("490480eeb45a9d9f1f00c3fecff165db85d5f64f9104e5e341f9fe0504dc9633", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

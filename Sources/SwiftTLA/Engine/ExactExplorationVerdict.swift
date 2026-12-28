@@ -760,6 +760,9 @@ package struct ExactExplorationVerdict {
                 $0.name < $1.name
             }
         }
+        public static var _firstFixedAssumption: SwiftTLA.TLAValue.StringLiteralType? {
+            nil
+        }
         public func assumptionsHold() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             true
         }
@@ -1199,13 +1202,6 @@ package struct ExactExplorationVerdict {
     }
 
     @_documentation(visibility: internal)
-    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
-        [SwiftTLA._LinkedClaim("limitsDescribeEvidence", .invariant, holds: {
-                    $0.`limitsDescribeEvidence`
-                })]
-    }
-
-    @_documentation(visibility: internal)
     public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
         true
     }
@@ -1280,7 +1276,7 @@ package struct ExactExplorationVerdict {
         #else
         let _build = "release"
         #endif
-        return ("c74b94e9a358ea355c5cdd4fc04ef9bfac9d3e5da6c4d29adbbf0bbfc87288d2", _build, [])
+        return ("8e2659958c98146d28389edb27dd15d51a721b0683115d5e417e9e589b36309d", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

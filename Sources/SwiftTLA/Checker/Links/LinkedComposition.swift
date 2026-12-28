@@ -138,13 +138,6 @@ struct LinkedMember {
     let formal: (AnyHashable) -> TLAValue
     let inputFormal: (AnyHashable) -> TLAValue
     let inputName: (AnyHashable) -> String
-    /// The member's type, which names the top model's claims (`LinkedComposition.claims`).
-    var typeName = ""
-    /// The member's own claims, in declaration order (`_LinkedComposable._linkedClaims`).
-    var claims: [LinkedMemberClaim] = []
-    /// Whether every process of a value of the member has finished (`_LinkedComposable._finished`).
-    var finished: (AnyHashable) -> Bool = { _ in true }
-
     init<Model: _LinkedModel & Hashable & TLAValueConvertible>(
         _ model: Model, role: String?, holder: Int?, within: [String] = [], capacity: Int, outputsHandler: String?,
         ports: [LinkedPort<Model._Said>]
@@ -263,12 +256,18 @@ struct LinkedCompositionGraph {
 
 /// A raw graph observation for comparing the composer's steps to TLC and to recorded runs.
 /// Include every start and move, even at a claim failure or outside a check's constraints.
-private struct LinkedGraphObservation: ComposedSide {
+struct LinkedGraphObservation: ComposedSide {
     let composition: LinkedComposition
     var graph = LinkedCompositionGraph()
     var expanded = 0
 
-    var starts: [LinkedState] { [composition.initial] }
+    let starts: [LinkedState]
+
+    init(composition: LinkedComposition, starts: [LinkedState]? = nil) {
+        self.composition = composition
+        self.starts = starts ?? [composition.initial]
+    }
+
     func key(of state: LinkedState, atLevel level: Int) -> LinkedState { state }
     func same(_ one: LinkedState, _ other: LinkedState) -> Bool { one == other }
     func constraintHolds(at state: LinkedState) -> Bool { true }
@@ -672,5 +671,73 @@ struct LinkedComposition {
         var inner = record.fields
         insert(added, into: &inner, within: within.dropFirst())
         fields[at] = .init(owned, .record(TLARecord(inner)))
+    }
+}
+
+extension LinkedComposition {
+    /// The macro fixes the routes by declaration. Verify their numbering and the types behind the erased values
+    /// before the first start's closures read another start.
+    fileprivate func sharesWiring(with other: Self) -> Bool {
+        guard inputs == other.inputs, callers == other.callers, members.count == other.members.count,
+              families.count == other.families.count else { return false }
+        for (one, two) in zip(members, other.members) {
+            guard type(of: one.initial.base) == type(of: two.initial.base), one.role == two.role, one.holder == two.holder,
+                  one.within == two.within, one.ports == two.ports, one.capacity == two.capacity,
+                  one.outputsHandler == two.outputsHandler else { return false }
+        }
+        return zip(families, other.families).allSatisfy { one, two in
+            one.role == two.role && one.holder == two.holder && one.within == two.within
+                && one.capacity == two.capacity && one.outputsHandler == two.outputsHandler
+        }
+    }
+}
+
+extension LinkedGraphObservation {
+    /// Each `#anyOf` choice supplies a complete value, including linked members. Keep a single set of routes and
+    /// copy numbers for the search. Read the other starts' values through their declarations in the same order.
+    fileprivate init?<Top: _LinkedComposable, Machine: StateMachine>(
+        checking top: Top, from machines: [Machine]
+    ) throws {
+        func wired(_ model: Top) throws -> LinkedComposition? {
+            var inputs: [Top._Input] = []
+            try model._visitLinkedInputs { inputs.append($0) }
+            return LinkedComposition(composing: model, inputs: inputs)
+        }
+        guard let composition = try wired(top) else { return nil }
+        var initial = [composition.initial]
+        for machine in machines.dropFirst() {
+            guard machine.hasSameConfiguration(as: machines[0]) else { throw ExplorationError.configurationMismatch }
+            guard let member = machine as? any SystemMemberMachine,
+                  let model = try member._systemModel() as? Top, let other = try wired(model) else { return nil }
+            guard composition.sharesWiring(with: other) else {
+                throw ComposedRefusal(action: "initial states with different wiring or input domains")
+            }
+            initial.append(composition.initial(values: other.members.map(\.initial)))
+        }
+        self.init(composition: composition, starts: initial)
+    }
+
+    /// A model without members, from each of its initial values.
+    static func single<Machine: StateMachine>(_ machines: [Machine]) throws -> Self? {
+        guard let start = machines.first as? any _HeldMachine & SystemMemberMachine else {
+            return nil
+        }
+        guard let top = try start._systemModel() as? any _LinkedComposable else { return nil }
+        return try Self(checking: top, from: machines)
+    }
+}
+
+extension SystemMachine where Spec.Model: _LinkedComposable, Spec.Model._Action == Spec.Action {
+    static func _linkedObservation(_ initial: [Self]) throws -> LinkedGraphObservation? {
+        guard let start = initial.first else { return nil }
+        for machine in initial {
+            guard machine.copyBounds == start.copyBounds else { throw ExplorationError.configurationMismatch }
+            guard machine.snapshot.queues.allSatisfy(\.isEmpty) else {
+                throw ComposedRefusal(action: "an initial state with pending messages")
+            }
+        }
+        return try start.withIDPools {
+            try LinkedGraphObservation(checking: start._systemModel(), from: initial)
+        }
     }
 }

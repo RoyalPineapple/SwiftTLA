@@ -26,6 +26,8 @@ struct Member {
     private let inputLabels: [[String?]]
     /// Owned arguments of this model’s initializer carry a complete machine.
     var ownedRoles: Set<String> = []
+    var enabledSites: [Gate.EnabledSite] = []
+    var queriedSites: [Gate.EnabledSite] = []
     var requirements: [String: String] = [:]
     /// Invocations whose required link is bound by an enclosing model.
     var pendingCalls: [LinkedCalls.Invocation] = []

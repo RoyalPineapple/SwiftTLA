@@ -783,6 +783,9 @@ package struct LinkedPartition {
                 $0.name < $1.name
             }
         }
+        public static var _firstFixedAssumption: SwiftTLA.TLAValue.StringLiteralType? {
+            "validGraph"
+        }
         private static func _assumptionsHold(in state: Snapshot, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _model = try Self._authoredModel(state, configuration: configuration)
             return _model.`validGraph`
@@ -1247,19 +1250,6 @@ package struct LinkedPartition {
     }
 
     @_documentation(visibility: internal)
-    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
-        [SwiftTLA._LinkedClaim("validGraph", .assumption, holds: {
-                    $0.`validGraph`
-                }),
-            SwiftTLA._LinkedClaim("phaseMatchesRows", .invariant, holds: {
-                    $0.`phaseMatchesRows`
-                }),
-            SwiftTLA._LinkedClaim("stable", .invariant, holds: {
-                    $0.`stable`
-                })]
-    }
-
-    @_documentation(visibility: internal)
     public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
         true
     }
@@ -1308,7 +1298,7 @@ package struct LinkedPartition {
         #else
         let _build = "release"
         #endif
-        return ("06205849c812346c12a29aa9951736173a42ce866ba1169031a47c515b62916e", _build, [])
+        return ("0151954b95ac52e4e6eae73b2c9726790fd03b7b6f3ab958fa49be1a374914fb", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

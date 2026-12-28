@@ -158,7 +158,15 @@ extension ModelExpansion {
                 result.diagnostics.forEach { context.diagnose($0) }
                 guard result.diagnostics.isEmpty else { return [] }
                 checked = result
-                do { system = try WiredSystemSyntax.read(model, checked: result) } catch let diagnostic as SourceParseDiagnostic {
+                do {
+                    system = try WiredSystemSyntax.read(model, checked: result)
+                    if system?.needsEnabledReceipt == true,
+                       !Gate.Record.namesMachine(model) || !host.lexicalContext.allSatisfy({ Gate.Record.namesMachine($0) }) {
+                        throw SourceParseDiagnostic(message: "An inherited isEnabled query across files requires the SwiftTLAGate "
+                            + "record to name this holder. Give the holder and enclosing types internal or wider access "
+                            + "and no unbound generic parameters, or declare the owned roles inside this model.", source: model.name)
+                    }
+                } catch let diagnostic as SourceParseDiagnostic {
                     context.diagnose(parserDiagnostic(diagnostic, in: declaration))
                     return []
                 }
@@ -809,8 +817,6 @@ extension ModelExpansion {
             "case \(turn.offset + 1): \(String(reflecting: turn.element.name.tla ?? turn.element.name.unescapedSwift))"
         }
         let storage = model.as(StructDeclSyntax.self).map { Gate.NativeStorage($0, checked: checked) }
-        let answers = SwiftBackend.authorAnswers(
-            of: model, positions: storage?.positions.map { ($0.storage, $0.family != nil) } ?? [])
         let said = says ? """
             public var _said: [_Said] {
                 get { _swiftTLAOutputs._said }
@@ -924,7 +930,7 @@ extension ModelExpansion {
                 """)
             }
             """)
-        members += answers
+        members.append(SwiftBackend.finishedProcesses(positions: storage?.positions.map { ($0.storage, $0.family != nil) } ?? []))
         members += SwiftBackend.linkedFairness(of: formal, processes: checked.processes, inputs: inputPatterns)
         members += [
             // How a holder hands this model its messages and takes its outputs (`_LinkWiring.link`).

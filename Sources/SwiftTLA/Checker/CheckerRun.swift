@@ -108,7 +108,7 @@ package struct ExplorationPrefix<Machine: StateMachine> {
 
     package init(initialMachines: [Machine], maximumStates: Int, globalFreeze: GlobalFreeze? = nil) throws {
         guard maximumStates > 0 else { throw ExplorationError.invalidStateLimit(maximumStates) }
-        guard let initial = initialMachines.first else { throw ExplorationError.noInitialStates }
+        let initial = try _FixedConfiguration.firstStart(initialMachines)
         self.initial = initial
         self.maximumStates = maximumStates
         freeze = try globalFreeze.map { try FreezeTraversal($0) }
@@ -119,8 +119,9 @@ package struct ExplorationPrefix<Machine: StateMachine> {
             stopOnReachability: false, retainGraph: false, temporalClaims: 0))
         source = try engine.ask(.start)
         guard case .initialStates = source else { throw ComposedRefusal(action: "replay start") }
-        for machine in initialMachines {
-            guard try machine.assumptionsHold() else { throw ExplorationError.assumptionViolated }
+        for (index, machine) in initialMachines.enumerated() {
+            guard machine.hasSameConfiguration(as: initial) else { throw ExplorationError.configurationMismatch }
+            try _FixedConfiguration.checkStart(machine, first: index == 0)
             try discover(machine)
         }
         source = try engine.ask(.initialsDone)
@@ -128,7 +129,6 @@ package struct ExplorationPrefix<Machine: StateMachine> {
 
     /// The replay consumes raw moves before admitting them, with no selected claims.
     private mutating func discover(_ machine: Machine, permitted: Bool = true) throws {
-        guard machine.hasSameConfiguration(as: initial) else { throw ExplorationError.configurationMismatch }
         var lookup: SeenIdentities<Machine.Snapshot>.Lookup?
         let outcome = try engine.review(permitted: permitted, constraint: { try machine.satisfiesStateConstraint() },
             identity: {
@@ -1023,9 +1023,7 @@ extension CheckerRun {
             }
         }
 
-        guard let first = initialMachines.first else {
-            throw ExplorationError.noInitialStates
-        }
+        let first = try _FixedConfiguration.firstStart(initialMachines)
         let freeze = try checking.globalFreeze.map { try FreezeTraversal($0) }
         let frozenFields = checking.globalFreeze?.fields.count ?? 0
         let shorterStops = stopOnViolation && checking.checkDeadlock && freeze == nil && Machine.self is any LinkedProvider.Type
@@ -1501,11 +1499,11 @@ extension CheckerRun {
                     next = nil
                     switch request {
                     case .initialStates:
-                        for machine in initialMachines {
+                        for (index, machine) in initialMachines.enumerated() {
                             visit += 1
                             breadcrumbs?.site("checking the initial states")
                             guard sameConfiguration(machine) else { throw ExplorationError.configurationMismatch }
-                            guard try machine.assumptionsHold() else { throw ExplorationError.assumptionViolated }
+                            try _FixedConfiguration.checkStart(machine, first: index == 0)
                             if try !review(machine, level: 1) { break }
                         }
                         if next == nil { next = try engine.ask(.initialsDone) }

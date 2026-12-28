@@ -45,9 +45,65 @@ extension Gate {
         return authored
     }
 
-    /// An attached macro receives one declaration. Swift does not supply the declarations of
-    /// adjacent types, sibling models, output enums or imported libraries to that callback.
+    /// The process and site ordinals are local to the defining role. The action
+    /// index addresses the checked body, including calls and synchronous handlers.
+    package struct OwnerSite: Sendable {
+        package let path: [Int]
+        package let process: Int
+        package let ordinal: Int
+        package let action: Int
+    }
+
+    /// The checked step spelling is used only for source selection and for
+    /// emitting a Swift case. The site and path uniquely identify the operation.
+    package struct EnabledSite: Sendable {
+        package let name: String
+        package let site: OwnerSite
+        package let handles: [String]
+        package let ownBox: Bool
+
+        package var qualified: String { (handles + [name]).joined(separator: ".") }
+    }
+
+    /// Only a resolved owner carries operation addresses. A detached storage
+    /// signature cannot supply an executable site.
     package struct DeclarationResult: Sendable {
+        fileprivate var inputs: Range<Int>?
+        package fileprivate(set) var sites: [OwnerSite] = []
+        package fileprivate(set) var enabledSites: [EnabledSite] = []
+
+        mutating func bindSites(of member: Member, local: [OwnerSite]) {
+            inputs = 0..<member.authored
+            sites = local
+            enabledSites = member.enabledSites
+            queriedSites = member.queriedSites
+        }
+
+        /// The owner presentation excludes a method that reads an owned site,
+        /// just as it excludes a method that reads the corresponding member.
+        package var heldQueryUsers: Set<String> {
+            guard let body = resolvedOwner ?? model else { return [] }
+            let carried = Set(queriedSites.filter { !$0.site.path.isEmpty }.map { $0.site.action })
+            guard !carried.isEmpty else { return [] }
+            let inputs = authoredInputs ?? []
+            let helpers = body.helpers.filter { !$0.value.queriedActions.isDisjoint(with: carried) }
+            let operations = (inputs + turnActions.map { body.actions[$0] }).filter {
+                !$0.queriedActions.isDisjoint(with: carried)
+            }
+            return Set(operations.map { $0.name.unescapedSwift } + helpers.map { $0.name.unescapedSwift })
+        }
+
+        package fileprivate(set) var queriedSites: [EnabledSite] = []
+
+        /// Preserve the process reader's order, even when two sites use one method.
+        package var turnActions: [Int] { sites.map(\.action) }
+
+        /// Only declared inputs belong to the owner. Appended child operations
+        /// keep their own domains and do not supply a public overload here.
+        package var authoredInputs: [Model.Action]? {
+            guard let body = resolvedOwner ?? model, let inputs else { return nil }
+            return inputs.map { body.actions[$0] }
+        }
         package let header: ModelHeader?
         package let model: Model?
         package var inputCommitments: [(name: String, inPlace: Bool)] = []
@@ -227,6 +283,10 @@ extension Gate {
                 procedureNames: procedureNames, stepResults: stepResults, implicitSteps: implicitSteps, linkedCalls: linkedCalls,
                 diagnostics: diagnostics, unresolved: unresolved, bodyErrors: bodyErrors)
             result.resolvedOwner = model
+            result.sites = sites
+            result.enabledSites = enabledSites.filter { $0.site.path.isEmpty }
+            result.queriedSites = queriedSites.filter { $0.site.path.isEmpty }
+            result.inputs = self.inputs
             result.libraryBodies = libraryBodies
             result.serviceSteps = serviceSteps
             return result
@@ -336,7 +396,10 @@ extension Gate {
             stepResults: reader.stepResults, implicitSteps: reader.implicitSteps,
             linkedCalls: reader.linkedCalls,
             diagnostics: definite, unresolved: unresolved, bodyErrors: definite)
-        if checked.model != nil { checked.effects = result?.effects }
+        if let result, checked.model != nil {
+            checked.effects = result.effects
+            checked.bindSites(of: result.member, local: reader.resolvedSites)
+        }
         checked.libraryBodies = reader.libraryBodies
         checked.serviceSteps = reader.serviceSteps
         if !attachedLinks.isEmpty, let result {

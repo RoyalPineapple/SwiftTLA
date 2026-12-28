@@ -176,6 +176,9 @@ extension AliasedSites {
     static var _valueSymmetry: ValueSymmetryRecord? { nil }
     static var passthroughs: [SystemPassthrough<Self>] { [] }
     static var claims: [SystemClaim<Self>] { [] }
+    static var _assumptions: [SystemAssumption<Model>] { [] }
+    static var _stateConstraints: [SystemStateConstraint<Model>] { [] }
+    static var _actionConstraints: [SystemActionConstraint<Model>] { [] }
     static var queueOverfill: Property? { nil }
     static var unacceptedMessage: Property? { nil }
     static func output(_: TransitionEffectObservation) throws -> Output { throw SystemMachineError.memberMismatch }

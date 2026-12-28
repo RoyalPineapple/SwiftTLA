@@ -87,6 +87,20 @@ struct WireCapacityTests {
         #expect(try replay.violatedInvariants(checking: [claim], atLevel: 0) == [claim])
     }
 
+    @Test("The selected invariant sees the third queued output until the receiver takes it")
+    func readsWaitingOutputs() throws {
+        var machine = try WireCapacityThree.Interleaving.makeMachine()
+        for number in 1...3 {
+            try machine.step(.push)
+            try machine.step(.deliver_self__send_sender)
+            try #require(machine.snapshot.queues.map(\.count) == [number, 0])
+            let failed = try machine.violatedInvariants(checking: [.noThreeWaiting], atLevel: 2 * number)
+            #expect(failed == (number == 3 ? [.noThreeWaiting] : []))
+        }
+        try machine.step(.deliver_sender_outputs)
+        #expect(try machine.violatedInvariants(checking: [.noThreeWaiting], atLevel: 7).isEmpty)
+    }
+
     @Test("The first violation needs three outputs in flight before any is taken")
     func firstViolationAtCapacityThree() throws {
         try check(WireCapacityOne.Interleaving.makeMachine(), property: .noThreeWaiting, push: .push, capacity: 1)

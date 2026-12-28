@@ -2092,6 +2092,9 @@ struct SimulationControl {
                 $0.name < $1.name
             }
         }
+        public static var _firstFixedAssumption: SwiftTLA.TLAValue.StringLiteralType? {
+            "positiveTraceCount"
+        }
         private static func _assumptionsHold(in state: Snapshot, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _model = try Self._authoredModel(state, configuration: configuration)
             return _model.`positiveTraceCount` && _model.`positiveMaximumDepth`
@@ -3070,85 +3073,6 @@ struct SimulationControl {
     }
 
     @_documentation(visibility: internal)
-    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
-        [SwiftTLA._LinkedClaim("positiveTraceCount", .assumption, holds: {
-                    $0.`positiveTraceCount`
-                }),
-            SwiftTLA._LinkedClaim("positiveMaximumDepth", .assumption, holds: {
-                    $0.`positiveMaximumDepth`
-                }),
-            SwiftTLA._LinkedClaim("bounded", .invariant, holds: {
-                    $0.`bounded`
-                }),
-            SwiftTLA._LinkedClaim("doneHasOutcome", .invariant, holds: {
-                    $0.`doneHasOutcome`
-                }),
-            SwiftTLA._LinkedClaim("returnedHasResult", .invariant, holds: {
-                    $0.`returnedHasResult`
-                }),
-            SwiftTLA._LinkedClaim("inconclusiveReturnCompletedEveryTrace", .invariant, holds: {
-                    $0.`inconclusiveReturnCompletedEveryTrace`
-                }),
-            SwiftTLA._LinkedClaim("returnWithoutWalkIsInitialViolation", .invariant, holds: {
-                    $0.`returnWithoutWalkIsInitialViolation`
-                }),
-            SwiftTLA._LinkedClaim("walkHasBudget", .invariant, holds: {
-                    $0.`walkHasBudget`
-                }),
-            SwiftTLA._LinkedClaim("walkingHasNoResult", .invariant, holds: {
-                    $0.`walkingHasNoResult`
-                }),
-            SwiftTLA._LinkedClaim("maximumDepthResultIsAtTheLimit", .invariant, holds: {
-                    $0.`maximumDepthResultIsAtTheLimit`
-                }),
-            SwiftTLA._LinkedClaim("noInitialStatesMeansNoneEligible", .invariant, holds: {
-                    $0.`noInitialStatesMeansNoneEligible`
-                }),
-            SwiftTLA._LinkedClaim("nextWalkFollowsOnlyAnInconclusiveOne", .invariant, holds: {
-                    $0.`nextWalkFollowsOnlyAnInconclusiveOne`
-                }),
-            SwiftTLA._LinkedClaim("finishingHasStopReason", .invariant, holds: {
-                    $0.`finishingHasStopReason`
-                }),
-            SwiftTLA._LinkedClaim("stopBeforeTheLimitIsBelowTheLimit", .invariant, holds: {
-                    $0.`stopBeforeTheLimitIsBelowTheLimit`
-                }),
-            SwiftTLA._LinkedClaim("reportFollowsAWalkOrAnInitialViolation", .invariant, holds: {
-                    $0.`reportFollowsAWalkOrAnInitialViolation`
-                }),
-            SwiftTLA._LinkedClaim("rawObservationPersistsUntilStep", .invariant, holds: {
-                    $0.`rawObservationPersistsUntilStep`
-                }),
-            SwiftTLA._LinkedClaim("admissionPrecedesAllWalks", .invariant, holds: {
-                    $0.`admissionPrecedesAllWalks`
-                }),
-            SwiftTLA._LinkedClaim("decidingInspectionHasPriority", .invariant, holds: {
-                    $0.`decidingInspectionHasPriority`
-                }),
-            SwiftTLA._LinkedClaim("stopAndEnablednessUseObservedEvidence", .invariant, holds: {
-                    $0.`stopAndEnablednessUseObservedEvidence`
-                }),
-            SwiftTLA._LinkedClaim("selectedActionHasRawSuccessor", .invariant, holds: {
-                    $0.`selectedActionHasRawSuccessor`
-                }),
-            SwiftTLA._LinkedClaim("successorFindingCameFromInspection", .invariant, holds: {
-                    $0.`successorFindingCameFromInspection`
-                }),
-            SwiftTLA._LinkedClaim("deadlockHasNoRawSuccessor", .invariant, holds: {
-                    $0.`deadlockHasNoRawSuccessor`
-                }),
-            SwiftTLA._LinkedClaim("sampledRanksNameOfferedValues", .invariant, holds: {
-                    $0.`sampledRanksNameOfferedValues`
-                }),
-            SwiftTLA._LinkedClaim("reportContinuationIsInconclusive", .invariant, holds: {
-                    $0.`reportContinuationIsInconclusive`
-                }),
-            SwiftTLA._LinkedClaim("temporalCheckRequiresEvidence", .invariant, holds: {
-                    $0.`temporalCheckRequiresEvidence`
-                })]
-    }
-
-    @_documentation(visibility: internal)
     public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
         true
     }
@@ -3186,7 +3110,7 @@ struct SimulationControl {
         #else
         let _build = "release"
         #endif
-        return ("f3bf5f559e827a8d7e2cab997b63e947e865fa0e3c7637a58401798b8a02e3d0", _build, [])
+        return ("7979fa4cd595ac63ed960d75fa4badefbd5241ecb2e2a43daa9c08825933a728", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

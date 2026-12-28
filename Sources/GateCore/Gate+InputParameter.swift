@@ -73,8 +73,13 @@ extension Gate {
         var actions: [Int: ActionHeader] = [:]
         var otherParameters: [Int: [InputParameter]] = [:]
         private var steps: Set<String> = []
+
         /// The process that awaits each step, by the step's name.
         private var owners: [String: Int] = [:]
+
+        func declaresOperation(_ name: String) -> Bool {
+            steps.contains(name) || actions.values.contains { $0.name.unescapedSwift == name }
+        }
 
         /// A grouped step selects the process instance. Its method arguments
         /// are supplied by the process and are never external inputs.

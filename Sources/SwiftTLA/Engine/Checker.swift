@@ -987,7 +987,7 @@ struct Checker {
         public typealias Configuration = Checker.Configuration
         public typealias Effects = Checker.Effects
         fileprivate static var _configurationIdentity: String {
-            "f6525344e9747f82eef6d1bb489cd921f591c3696f46d1edc6b76983f8c82df8"
+            "5e8a3a59f0774c1244c787aef0e980ad7e7b0b2c66f637defb189d4dc82ea511"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`budget`: .init(swiftName: "budget", formalName: "budget"),
@@ -1039,7 +1039,7 @@ struct Checker {
             "Checker"
         }
         public static var _compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-            "f6525344e9747f82eef6d1bb489cd921f591c3696f46d1edc6b76983f8c82df8"
+            "5e8a3a59f0774c1244c787aef0e980ad7e7b0b2c66f637defb189d4dc82ea511"
         }
         public static func _starts(configuration: Configuration, sampled: SwiftTLA.TLAValue.BooleanLiteralType)
             throws -> [Self] {
@@ -1454,13 +1454,13 @@ struct Checker {
                 })
 
         }
-        private static func _visitSuccessors16(from state: Snapshot, ___binder_4_1_45_0_4_0_1_0_s0_63: StateGraph, ___binder_4_1_45_0_4_0_1_1_s0_64: [SwiftTLA.TLAValue.IntegerLiteralType], configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<Checker>,
+        private static func _visitSuccessors16(from state: Snapshot, ___binder_4_1_44_0_4_0_1_0_s0_63: StateGraph, ___binder_4_1_44_0_4_0_1_1_s0_64: [SwiftTLA.TLAValue.IntegerLiteralType], configuration: Configuration, model _loaded: SwiftTLA._AuthoredLoad<Checker>,
                                                       _ visit: (Snapshot, SwiftTLA.TransitionEffectObservation?) throws -> Void) throws {
 
             let _model = try _loaded.get()
 
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`sealed`(graph: ___binder_4_1_45_0_4_0_1_0_s0_63, projected: ___binder_4_1_45_0_4_0_1_1_s0_64))
+                    try SwiftTLA._authoredStep($0.`sealed`(graph: ___binder_4_1_44_0_4_0_1_0_s0_63, projected: ___binder_4_1_44_0_4_0_1_1_s0_64))
                 }, said: {
                     SwiftTLA._takeSaid(&$0)
                 }, effects: { _next, _effects in
@@ -1555,8 +1555,8 @@ struct Checker {
                 return FormalActionCall(name: "checkedPrefix", arguments: [try Checker._nativeFormalValue3(_trace_54), SwiftTLA._nativeFormalInt(_boundary_55)])
             case .judged(status: let _status_58, trace: let _trace_60):
                 return FormalActionCall(name: "judged", arguments: [try Checker._nativeFormalValue15(_status_58), try Checker._nativeFormalValue3(_trace_60)])
-            case .sealed(graph: let ___binder_4_1_45_0_4_0_1_0_s0_63, projected: let ___binder_4_1_45_0_4_0_1_1_s0_64):
-                return FormalActionCall(name: "sealed", arguments: [try Checker._nativeFormalValue2(___binder_4_1_45_0_4_0_1_0_s0_63), try Checker._nativeFormalValue1(___binder_4_1_45_0_4_0_1_1_s0_64)])
+            case .sealed(graph: let ___binder_4_1_44_0_4_0_1_0_s0_63, projected: let ___binder_4_1_44_0_4_0_1_1_s0_64):
+                return FormalActionCall(name: "sealed", arguments: [try Checker._nativeFormalValue2(___binder_4_1_44_0_4_0_1_0_s0_63), try Checker._nativeFormalValue1(___binder_4_1_44_0_4_0_1_1_s0_64)])
             }
         }
         /// The names of each action's arguments, in the order of `_formalCall`'s: a message that calls the action
@@ -1597,7 +1597,7 @@ struct Checker {
             case .judged:
                 ["status", "trace"]
             case .sealed:
-                ["__binder_4_1_45_0_4_0_1_0_s0", "__binder_4_1_45_0_4_0_1_1_s0"]
+                ["__binder_4_1_44_0_4_0_1_0_s0", "__binder_4_1_44_0_4_0_1_1_s0"]
             }
         }
         private func _loadedModel() -> SwiftTLA._AuthoredLoad<Checker> {
@@ -1644,8 +1644,8 @@ struct Checker {
                 return try Self._visitSuccessors14(from: _execution, _trace_54: _trace_54, _boundary_55: _boundary_55, configuration: configuration, model: _loaded, visit)
             case .judged(status: let _status_58, trace: let _trace_60):
                 return try Self._visitSuccessors15(from: _execution, _status_58: _status_58, _trace_60: _trace_60, configuration: configuration, model: _loaded, visit)
-            case .sealed(graph: let ___binder_4_1_45_0_4_0_1_0_s0_63, projected: let ___binder_4_1_45_0_4_0_1_1_s0_64):
-                return try Self._visitSuccessors16(from: _execution, ___binder_4_1_45_0_4_0_1_0_s0_63: ___binder_4_1_45_0_4_0_1_0_s0_63, ___binder_4_1_45_0_4_0_1_1_s0_64: ___binder_4_1_45_0_4_0_1_1_s0_64, configuration: configuration, model: _loaded, visit)
+            case .sealed(graph: let ___binder_4_1_44_0_4_0_1_0_s0_63, projected: let ___binder_4_1_44_0_4_0_1_1_s0_64):
+                return try Self._visitSuccessors16(from: _execution, ___binder_4_1_44_0_4_0_1_0_s0_63: ___binder_4_1_44_0_4_0_1_0_s0_63, ___binder_4_1_44_0_4_0_1_1_s0_64: ___binder_4_1_44_0_4_0_1_1_s0_64, configuration: configuration, model: _loaded, visit)
             }
         }
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1801,12 +1801,11 @@ struct Checker {
         public static func _moves(from before: Snapshot, to after: Snapshot) -> SwiftTLA.TLAValue.BooleanLiteralType {
             before != after && (before.state != after.state || !after._value__swiftTLA_effects_16.isEmpty)
         }
-        private static func _assumptionsHold(in state: Snapshot, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            let _model = try Self._authoredModel(state, configuration: configuration)
-            return _model.`validGraphPolicy`
+        public static var _firstFixedAssumption: SwiftTLA.TLAValue.StringLiteralType? {
+            nil
         }
         public func assumptionsHold() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try Self._assumptionsHold(in: _execution, configuration: configuration)
+            true
         }
         public static var refinementProperties: [Property] {
             []
@@ -2533,14 +2532,14 @@ struct Checker {
                 return false
             }
             return true
-        case .sealed(graph: let ___binder_4_1_45_0_4_0_1_0_s0_63, projected: let ___binder_4_1_45_0_4_0_1_1_s0_64):
+        case .sealed(graph: let ___binder_4_1_44_0_4_0_1_0_s0_63, projected: let ___binder_4_1_44_0_4_0_1_1_s0_64):
             let _model = try _load()
-            guard _model._swiftTLADomain_sealed_0(contains: ___binder_4_1_45_0_4_0_1_0_s0_63) else {
-                SwiftTLA._noteRefusal("__binder_4_1_45_0_4_0_1_0_s0 is not one of its @In values")
+            guard _model._swiftTLADomain_sealed_0(contains: ___binder_4_1_44_0_4_0_1_0_s0_63) else {
+                SwiftTLA._noteRefusal("__binder_4_1_44_0_4_0_1_0_s0 is not one of its @In values")
                 return false
             }
-            guard _model._swiftTLADomain_sealed_1(contains: ___binder_4_1_45_0_4_0_1_1_s0_64) else {
-                SwiftTLA._noteRefusal("__binder_4_1_45_0_4_0_1_1_s0 is not one of its @In values")
+            guard _model._swiftTLADomain_sealed_1(contains: ___binder_4_1_44_0_4_0_1_1_s0_64) else {
+                SwiftTLA._noteRefusal("__binder_4_1_44_0_4_0_1_1_s0 is not one of its @In values")
                 return false
             }
             return true
@@ -2654,9 +2653,9 @@ struct Checker {
         }
 
         do {
-            for ___binder_4_1_45_0_4_0_1_0_s0_63 in _model._swiftTLADomain_sealed_0() {
-                for ___binder_4_1_45_0_4_0_1_1_s0_64 in _model._swiftTLADomain_sealed_1() {
-                    try visit(.sealed(graph: ___binder_4_1_45_0_4_0_1_0_s0_63, projected: ___binder_4_1_45_0_4_0_1_1_s0_64))
+            for ___binder_4_1_44_0_4_0_1_0_s0_63 in _model._swiftTLADomain_sealed_0() {
+                for ___binder_4_1_44_0_4_0_1_1_s0_64 in _model._swiftTLADomain_sealed_1() {
+                    try visit(.sealed(graph: ___binder_4_1_44_0_4_0_1_0_s0_63, projected: ___binder_4_1_44_0_4_0_1_1_s0_64))
                 }
             }
         }
@@ -2946,17 +2945,17 @@ struct Checker {
         }
         static var `confirmationMatchesGraph`: Self {
             Self(.`confirmationMatchesGraph`, read: {
-                    _SwiftTLASystem._readInvariant0($0)
+                    _SwiftTLASystem._readInvariant1($0)
                 })
         }
         static var `receiptBoundToAnArrival`: Self {
             Self(.`receiptBoundToAnArrival`, read: {
-                    _SwiftTLASystem._readInvariant1($0)
+                    _SwiftTLASystem._readInvariant2($0)
                 })
         }
         static var `temporalOrder`: Self {
             Self(.`temporalOrder`, read: {
-                    _SwiftTLASystem._readInvariant2($0)
+                    _SwiftTLASystem._readInvariant3($0)
                 })
         }
     }
@@ -2972,23 +2971,34 @@ struct Checker {
 
     @_documentation(visibility: internal)
     public static func _initialValues(configuration _configuration: Configuration) throws -> [Self] {
+        var _checking: SwiftTLA._FixedConfiguration?
+        return try _initialValues(configuration: _configuration, checking: &_checking)
+    }
+
+    @_documentation(visibility: internal)
+    public static func _initialValues(configuration _configuration: Configuration,
+                                      checking _checking: inout SwiftTLA._FixedConfiguration?) throws -> [Self] {
         let _own = try OwnMachine.initialMachines(configuration: _configuration).map(\.state)
-        let _part0 = try Explore._initialValues(configuration: .init(budget: _configuration.`budget`, goals: _configuration.`goals`, invariants: _configuration.`invariants`, usesView: _configuration.`usesView`, frozenFields: _configuration.`frozenFields`, shorterStops: _configuration.`shorterStops`, stopOnViolation: _configuration.`stopOnViolation`, stopOnReachability: _configuration.`stopOnReachability`, retainGraph: _configuration.`retainGraph`))
-        let _part1 = try PathSearch._initialValues(configuration: .init())
-        let _part2 = try Replay._initialValues(configuration: .init())
-        return SwiftTLA._initialProduct([_own.count, _part0.count, _part1.count, _part2.count]) { _indices in
+        let _part0 = try Explore._initialValues(configuration: .init(budget: _configuration.`budget`, goals: _configuration.`goals`, invariants: _configuration.`invariants`, usesView: _configuration.`usesView`, frozenFields: _configuration.`frozenFields`, shorterStops: _configuration.`shorterStops`, stopOnViolation: _configuration.`stopOnViolation`, stopOnReachability: _configuration.`stopOnReachability`, retainGraph: _configuration.`retainGraph`), checking: &_checking)
+        let _part1 = try PathSearch._initialValues(configuration: .init(), checking: &_checking)
+        let _part2 = try Replay._initialValues(configuration: .init(), checking: &_checking)
+        let _values: [Self] = SwiftTLA._initialProduct([_own.count, _part0.count, _part1.count, _part2.count]) { _indices in
             Checker(_swiftTLASystemLoading: _configuration, _state: _own[_indices[0]], explore: _part0[_indices[1]], paths: _part1[_indices[2]], replay: _part2[_indices[3]])
         }
+        try _checking?.checkHolder(_SwiftTLASystem.self, starts: _values) {
+            $0
+        }
+        return _values
     }
 
     public enum _SwiftTLASystem: SwiftTLA.SystemSpecification, SwiftTLA._OwnedSystemProjection, SwiftTLA._SystemInvariantQueries {
-        fileprivate static func _readInvariant0(_ model: Model) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        fileprivate static func _readInvariant1(_ model: Model) -> SwiftTLA.TLAValue.BooleanLiteralType {
         model.`confirmationMatchesGraph`
         }
-        fileprivate static func _readInvariant1(_ model: Model) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        fileprivate static func _readInvariant2(_ model: Model) -> SwiftTLA.TLAValue.BooleanLiteralType {
             model.`receiptBoundToAnArrival`
         }
-        fileprivate static func _readInvariant2(_ model: Model) -> SwiftTLA.TLAValue.BooleanLiteralType {
+        fileprivate static func _readInvariant3(_ model: Model) -> SwiftTLA.TLAValue.BooleanLiteralType {
             model.`temporalOrder`
         }
         public typealias _OwnedState = Checker.OwnedState
@@ -3010,8 +3020,9 @@ struct Checker {
         public static func _refinementConfiguration(of model: Model) -> Configuration {
         Configuration(budget: model.`budget`, goals: model.`goals`, invariants: model.`invariants`, usesView: model.`usesView`, frozenFields: model.`frozenFields`, shorterStops: model.`shorterStops`, stopOnViolation: model.`stopOnViolation`, stopOnReachability: model.`stopOnReachability`, retainGraph: model.`retainGraph`, temporalClaims: model.`temporalClaims`)
         }
-        public static func _ownedInitialValues(configuration: Configuration) throws -> [Model] {
-        try Model._initialValues(configuration: configuration)
+        public static func _ownedInitialValues(configuration: Configuration,
+                                           checking: inout SwiftTLA._FixedConfiguration?) throws -> [Model] {
+        try Model._initialValues(configuration: configuration, checking: &checking)
         }
         public typealias OwnAction = Checker.OwnMachine.Action
         public typealias OwnEffect = Checker.OwnMachine.SystemEffects.Effect
@@ -4573,15 +4584,22 @@ struct Checker {
 
         public static let claims: [SwiftTLA.SystemClaim<_SwiftTLASystem>] = [
             .invariant(.`confirmationMatchesGraph`, name: "confirmationMatchesGraph", swiftName: "confirmationMatchesGraph", observesSystem: false) {
-                Self._readInvariant0($0)
-            },
-            .invariant(.`receiptBoundToAnArrival`, name: "receiptBoundToAnArrival", swiftName: "receiptBoundToAnArrival", observesSystem: false) {
                 Self._readInvariant1($0)
             },
-            .invariant(.`temporalOrder`, name: "temporalOrder", swiftName: "temporalOrder", observesSystem: false) {
+            .invariant(.`receiptBoundToAnArrival`, name: "receiptBoundToAnArrival", swiftName: "receiptBoundToAnArrival", observesSystem: false) {
                 Self._readInvariant2($0)
+            },
+            .invariant(.`temporalOrder`, name: "temporalOrder", swiftName: "temporalOrder", observesSystem: false) {
+                Self._readInvariant3($0)
             }
         ]
+        public static let _assumptions: [SwiftTLA.SystemAssumption<Checker>] = [
+            (name: "validGraphPolicy", holds: {
+                    $0.`validGraphPolicy`
+                })
+        ]
+        public static let _stateConstraints: [SwiftTLA.SystemStateConstraint<Checker>] = []
+        public static let _actionConstraints: [SwiftTLA.SystemActionConstraint<Checker>] = []
 
         public static var queueOverfill: Property? {
             nil
@@ -4645,25 +4663,6 @@ struct Checker {
         SwiftTLA._LinkedFairness.all([[], SwiftTLA._ownedMemberFairness(\Self.`explore`, box: 1, named: "explore"),
                 SwiftTLA._ownedMemberFairness(\Self.`paths`, box: 2, named: "paths"),
                 SwiftTLA._ownedMemberFairness(\Self.`replay`, box: 3, named: "replay")])
-    }
-
-    @_documentation(visibility: internal)
-    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
-        ([SwiftTLA._LinkedClaim("validGraphPolicy", .assumption, holds: {
-                        $0.`validGraphPolicy`
-                    }),
-                SwiftTLA._LinkedClaim("confirmationMatchesGraph", .invariant, holds: {
-                        $0.`confirmationMatchesGraph`
-                    }),
-                SwiftTLA._LinkedClaim("receiptBoundToAnArrival", .invariant, holds: {
-                        $0.`receiptBoundToAnArrival`
-                    }),
-                SwiftTLA._LinkedClaim("temporalOrder", .invariant, holds: {
-                        $0.`temporalOrder`
-                    })] as [SwiftTLA._LinkedClaim<Self>])
-        + SwiftTLA._ownedMemberClaims(\Self.`explore`, named: "explore")
-        + SwiftTLA._ownedMemberClaims(\Self.`paths`, named: "paths")
-        + SwiftTLA._ownedMemberClaims(\Self.`replay`, named: "replay")
     }
 
     @_documentation(visibility: internal)
@@ -5239,7 +5238,7 @@ struct Checker {
         #else
         let _build = "release"
         #endif
-        return ("4ba5e53ef4ec07faf9d7989cb934c38194061f603e82cafc3fffee2e7c366ace", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self])
+        return ("5216938b31279763a2123fba0b43bd2c1c08e2df966bc436f0ee8a203cd12f7b", _build + ":" + OutputRequests._swiftTLAOutputDigest, [Explore.self, PathSearch.self, Replay.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

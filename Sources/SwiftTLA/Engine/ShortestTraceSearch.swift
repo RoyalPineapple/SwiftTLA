@@ -1719,6 +1719,9 @@ package struct ShortestTraceSearch {
                 $0.name < $1.name
             }
         }
+        public static var _firstFixedAssumption: SwiftTLA.TLAValue.StringLiteralType? {
+            "validConfiguration"
+        }
         private static func _assumptionsHold(in state: Snapshot, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _model = try Self._authoredModel(state, configuration: configuration)
             return _model.`validConfiguration`
@@ -2407,58 +2410,6 @@ package struct ShortestTraceSearch {
     }
 
     @_documentation(visibility: internal)
-    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
-        [SwiftTLA._LinkedClaim("validConfiguration", .assumption, holds: {
-                    $0.`validConfiguration`
-                }),
-            SwiftTLA._LinkedClaim("cursorsStayInRange", .invariant, holds: {
-                    $0.`cursorsStayInRange`
-                }),
-            SwiftTLA._LinkedClaim("queueHoldsEachVisitedStateOnce", .invariant, holds: {
-                    $0.`queueHoldsEachVisitedStateOnce`
-                }),
-            SwiftTLA._LinkedClaim("queueIsInLevelOrder", .invariant, holds: {
-                    $0.`queueIsInLevelOrder`
-                }),
-            SwiftTLA._LinkedClaim("initialRootsKeepFirstOccurrence", .invariant, holds: {
-                    $0.`initialRootsKeepFirstOccurrence`
-                }),
-            SwiftTLA._LinkedClaim("parentsUseTheFirstOrderedEdge", .invariant, holds: {
-                    $0.`parentsUseTheFirstOrderedEdge`
-                }),
-            SwiftTLA._LinkedClaim("queueKeepsFirstDiscoveryOrder", .invariant, holds: {
-                    $0.`queueKeepsFirstDiscoveryOrder`
-                }),
-            SwiftTLA._LinkedClaim("foundGoalHasExpandedEarlierLevels", .invariant, holds: {
-                    $0.`foundGoalHasExpandedEarlierLevels`
-                }),
-            SwiftTLA._LinkedClaim("levelIsOneMoreThanParentsLevel", .invariant, holds: {
-                    $0.`levelIsOneMoreThanParentsLevel`
-                }),
-            SwiftTLA._LinkedClaim("expandedStatesHaveEverySuccessorVisited", .invariant, holds: {
-                    $0.`expandedStatesHaveEverySuccessorVisited`
-                }),
-            SwiftTLA._LinkedClaim("scannedEdgesLeadToVisitedStates", .invariant, holds: {
-                    $0.`scannedEdgesLeadToVisitedStates`
-                }),
-            SwiftTLA._LinkedClaim("foundMeansTheGoalIsVisited", .invariant, holds: {
-                    $0.`foundMeansTheGoalIsVisited`
-                }),
-            SwiftTLA._LinkedClaim("finishedSearchVisitedReachableStates", .invariant, holds: {
-                    $0.`finishedSearchVisitedReachableStates`
-                }),
-            SwiftTLA._LinkedClaim("traceFollowsTheStatesFoundFrom", .invariant, holds: {
-                    $0.`traceFollowsTheStatesFoundFrom`
-                }),
-            SwiftTLA._LinkedClaim("traceIsWrittenFromTheGoalBack", .invariant, holds: {
-                    $0.`traceIsWrittenFromTheGoalBack`
-                }),
-            SwiftTLA._LinkedClaim("finishedTraceReachesAnInitialState", .invariant, holds: {
-                    $0.`finishedTraceReachesAnInitialState`
-                })]
-    }
-
-    @_documentation(visibility: internal)
     public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
         _swiftTLAPosition == .finished
     }
@@ -2523,7 +2474,7 @@ package struct ShortestTraceSearch {
         #else
         let _build = "release"
         #endif
-        return ("410b53bb6cae6b1a2a6d76eec61860d508b597c663fbc7ab9c4a653e725f57ff", _build, [])
+        return ("80a492a8de24fecde05187f4645b4b3e1b613ba104606495f41633baa3643075", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

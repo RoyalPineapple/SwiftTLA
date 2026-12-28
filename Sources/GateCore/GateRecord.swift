@@ -8,6 +8,20 @@ extension Gate {
         package let digest: String
         package let key: String
 
+        /// The target record lives in a separate source file and has no
+        /// specialization parameters for an open generic declaration.
+        let canNameMachine: Bool
+
+        package static func namesMachine(_ declaration: some SyntaxProtocol) -> Bool {
+            let item = Syntax(declaration)
+            guard item.is(StructDeclSyntax.self) || item.is(EnumDeclSyntax.self) else { return true }
+            guard item.as(StructDeclSyntax.self)?.genericParameterClause == nil,
+                  item.as(EnumDeclSyntax.self)?.genericParameterClause == nil else { return false }
+            return item.asProtocol(WithModifiersSyntax.self)?.modifiers.contains {
+                $0.name.text == "private" || $0.name.text == "fileprivate"
+            } != true
+        }
+
         /// The record's member that says the gate accepted `model`, a name with its enclosing types (`Outer.Inner`).
         package static func judgedName(module: String, model: String) -> String {
             "_judged_" + module + "_" + model.replacingOccurrences(of: ".", with: "_")
@@ -16,17 +30,27 @@ extension Gate {
         /// A missing operation selects a process turn. A missing link selects ordinary outputs.
         /// Encode the components separately so role paths and escaped names cannot alias.
         package func demandName(module: String, operation: String?, link: String?) -> String {
+            "_demand_" + fieldKey([module, name, digest, operation, link])
+        }
+
+        package func enabledName(module: String) -> String {
+            "_enabled_" + fieldKey([module, name, digest])
+        }
+
+        private func fieldKey(_ parts: [String?]) -> String {
             func component(_ text: String?) -> String {
                 guard let text else { return "n" }
                 return "s" + text.utf8.map { String(Int($0), radix: 16) }.map {
                     $0.count == 1 ? "0" + $0 : $0
                 }.joined()
             }
-            return "_demand_" + [module, name, digest, operation, link].map(component).joined(separator: "_")
+            return parts.map(component).joined(separator: "_")
         }
 
         package init(_ model: StructDeclSyntax, file: String, enclosing: [String]) {
             name = (enclosing + [model.name.text]).joined(separator: ".")
+            canNameMachine = sequence(first: Syntax(model), next: \.parent)
+                .allSatisfy { Self.namesMachine($0) }
             let filename = file.split(separator: "/").last ?? ""
             // A stable FNV-1a checksum for stale build products. Swift.Hasher changes between processes.
             var checksum: UInt64 = 0xcbf2_9ce4_8422_2325

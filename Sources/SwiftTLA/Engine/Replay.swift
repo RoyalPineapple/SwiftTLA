@@ -724,6 +724,9 @@ struct Replay {
         public static func _moves(from before: Snapshot, to after: Snapshot) -> SwiftTLA.TLAValue.BooleanLiteralType {
             before != after && (before.state != after.state || !after._value__swiftTLA_effects_4.isEmpty)
         }
+        public static var _firstFixedAssumption: SwiftTLA.TLAValue.StringLiteralType? {
+            nil
+        }
         public func assumptionsHold() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             true
         }
@@ -1272,13 +1275,6 @@ struct Replay {
     }
 
     @_documentation(visibility: internal)
-    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
-        [SwiftTLA._LinkedClaim("asksOnlyMoves", .invariant, holds: {
-                    $0.`asksOnlyMoves`
-                })]
-    }
-
-    @_documentation(visibility: internal)
     public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
         true
     }
@@ -1331,7 +1327,7 @@ struct Replay {
         #else
         let _build = "release"
         #endif
-        return ("e3a6cba279e7c2767af91e8e96d0e73d8094fdf17f5ac4323cd35a1b08077b60", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("c8bf7c5f9d1c5b805b7c834d22ee88b32161018b3acf3faf47b6c4b7b7a3ceec", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

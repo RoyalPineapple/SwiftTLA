@@ -1535,6 +1535,9 @@ struct Explore {
         public static func _moves(from before: Snapshot, to after: Snapshot) -> SwiftTLA.TLAValue.BooleanLiteralType {
             before != after && (before.state != after.state || !after._value__swiftTLA_effects_17.isEmpty)
         }
+        public static var _firstFixedAssumption: SwiftTLA.TLAValue.StringLiteralType? {
+            nil
+        }
         public func assumptionsHold() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             true
         }
@@ -2387,12 +2390,23 @@ struct Explore {
 
     @_documentation(visibility: internal)
     public static func _initialValues(configuration _configuration: Configuration) throws -> [Self] {
+        var _checking: SwiftTLA._FixedConfiguration?
+        return try _initialValues(configuration: _configuration, checking: &_checking)
+    }
+
+    @_documentation(visibility: internal)
+    public static func _initialValues(configuration _configuration: Configuration,
+                                      checking _checking: inout SwiftTLA._FixedConfiguration?) throws -> [Self] {
         let _own = try OwnMachine.initialMachines(configuration: _configuration).map(\.state)
-        let _part0 = try ExplorationControl._initialValues(configuration: .init(budget: _configuration.`budget`))
-        let _part1 = try ArrivalReview._initialValues(configuration: .init(usesView: _configuration.`usesView`, stopOnViolation: _configuration.`stopOnViolation`, stopOnReachability: _configuration.`stopOnReachability`))
-        return SwiftTLA._initialProduct([_own.count, _part0.count, _part1.count]) { _indices in
+        let _part0 = try ExplorationControl._initialValues(configuration: .init(budget: _configuration.`budget`), checking: &_checking)
+        let _part1 = try ArrivalReview._initialValues(configuration: .init(usesView: _configuration.`usesView`, stopOnViolation: _configuration.`stopOnViolation`, stopOnReachability: _configuration.`stopOnReachability`), checking: &_checking)
+        let _values: [Self] = SwiftTLA._initialProduct([_own.count, _part0.count, _part1.count]) { _indices in
             Explore(_swiftTLASystemLoading: _configuration, _state: _own[_indices[0]], exploration: _part0[_indices[1]], arrival: _part1[_indices[2]])
         }
+        try _checking?.checkHolder(_SwiftTLASystem.self, starts: _values) {
+            $0
+        }
+        return _values
     }
 
     public enum _SwiftTLASystem: SwiftTLA.SystemSpecification, SwiftTLA._OwnedSystemProjection, SwiftTLA._SystemInvariantQueries {
@@ -2424,8 +2438,9 @@ struct Explore {
         public static func _refinementConfiguration(of model: Model) -> Configuration {
         Configuration(budget: model.`budget`, goals: model.`goals`, invariants: model.`invariants`, usesView: model.`usesView`, frozenFields: model.`frozenFields`, shorterStops: model.`shorterStops`, stopOnViolation: model.`stopOnViolation`, stopOnReachability: model.`stopOnReachability`, retainGraph: model.`retainGraph`)
         }
-        public static func _ownedInitialValues(configuration: Configuration) throws -> [Model] {
-        try Model._initialValues(configuration: configuration)
+        public static func _ownedInitialValues(configuration: Configuration,
+                                           checking: inout SwiftTLA._FixedConfiguration?) throws -> [Model] {
+        try Model._initialValues(configuration: configuration, checking: &checking)
         }
         public typealias OwnAction = Explore.OwnMachine.Action
         public typealias OwnEffect = Explore.OwnMachine.SystemEffects.Effect
@@ -3550,6 +3565,9 @@ struct Explore {
                 Self._readInvariant2($0)
             }
         ]
+        public static let _assumptions: [SwiftTLA.SystemAssumption<Explore>] = []
+        public static let _stateConstraints: [SwiftTLA.SystemStateConstraint<Explore>] = []
+        public static let _actionConstraints: [SwiftTLA.SystemActionConstraint<Explore>] = []
 
         public static var queueOverfill: Property? {
             nil
@@ -3610,21 +3628,6 @@ struct Explore {
     public static var _linkedFairness: [SwiftTLA._LinkedFairness<Self>]? {
         SwiftTLA._LinkedFairness.all([[], SwiftTLA._ownedMemberFairness(\Self.`exploration`, box: 1, named: "exploration"),
                 SwiftTLA._ownedMemberFairness(\Self.`arrival`, box: 2, named: "arrival")])
-    }
-
-    @_documentation(visibility: internal)
-    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
-        ([SwiftTLA._LinkedClaim("streamsWithoutEdges", .invariant, holds: {
-                        $0.`streamsWithoutEdges`
-                    }),
-                SwiftTLA._LinkedClaim("endsWithTheExploration", .invariant, holds: {
-                        $0.`endsWithTheExploration`
-                    }),
-                SwiftTLA._LinkedClaim("reviewsOnlyArrivals", .invariant, holds: {
-                        $0.`reviewsOnlyArrivals`
-                    })] as [SwiftTLA._LinkedClaim<Self>])
-        + SwiftTLA._ownedMemberClaims(\Self.`exploration`, named: "exploration")
-        + SwiftTLA._ownedMemberClaims(\Self.`arrival`, named: "arrival")
     }
 
     @_documentation(visibility: internal)
@@ -4060,7 +4063,7 @@ struct Explore {
         #else
         let _build = "release"
         #endif
-        return ("126d813d432ae1b33719ae46127866a9c7589fdd9da845c7fb24dedbe833e625", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
+        return ("a093d47da60c876b070912ffecc6357fd57edd266f791b752099c7b63c043583", _build + ":" + OutputRequests._swiftTLAOutputDigest, [ExplorationControl.self, ArrivalReview.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

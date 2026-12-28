@@ -185,6 +185,8 @@ struct GeneratorDriverAgreementTests {
         #expect(!machine.description.contains("static var __swifttlaFormalProjectionTokens"))
         #expect(!machine.description.contains("static let __swifttlaFormalProjectionTokens"))
         #expect(!source.contains("OwnMachine.__swifttlaFormalProjectionTokens"))
+        #expect(!machine.description.contains("Self.__swifttlaFormalProjectionTokens"))
+        #expect(machine.description.contains("_nativeFormalProjectionToken(Parent.__swifttlaFormalProjectionTokens, at: 0)"))
         #expect(!fields.description.contains("OwnMachine"))
         #expect(!machine.description.contains("static func _nativeFormalVisit"))
         #expect(source.contains("Parent._nativeFormalVisit"))

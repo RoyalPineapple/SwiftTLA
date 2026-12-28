@@ -19,6 +19,8 @@ public enum Gate {
         public let diagnostics: [Diagnostic]
         /// Checked operation effects by bound model.
         package var effects: [String: OperationEffects] = [:]
+        /// Only selected operations of resolved members cross the attached-macro boundary.
+        var enabledMembers: [String: [EnabledSite]] = [:]
         /// What the accepted models will do that their authors may not mean. A warning refuses nothing.
         public var warnings: [Diagnostic] = []
     }
@@ -257,6 +259,7 @@ public enum Gate {
                                 processes: reader.resolvedProcesses, receivers: receivers, procedureNames: reader.procedureNames,
                                 stepResults: reader.stepResults, implicitSteps: reader.implicitSteps,
                                 linkedCalls: reader.linkedCalls, diagnostics: [], unresolved: [])
+                            checked.bindSites(of: result.member, local: reader.resolvedSites)
                             checked.libraryBodies = reader.libraryBodies
                             checked.serviceSteps = reader.serviceSteps
                             checked.effects = result.effects
@@ -286,6 +289,10 @@ public enum Gate {
         for (key, records) in Dictionary(grouping: order, by: { $0.1.key }) {
             guard records.count == 1, let (id, _) = records.first else { continue }
             result.effects[key] = effects[id]
+            if let member = members[id], !member.enabledSites.isEmpty {
+                result.enabledMembers[key] = member.queriedSites
+                    .filter { !$0.site.path.isEmpty }
+            }
         }
         return result
     }

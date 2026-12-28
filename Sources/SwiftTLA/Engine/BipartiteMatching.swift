@@ -1392,6 +1392,9 @@ struct BipartiteMatching {
                 $0.name < $1.name
             }
         }
+        public static var _firstFixedAssumption: SwiftTLA.TLAValue.StringLiteralType? {
+            "validConfiguration"
+        }
         private static func _assumptionsHold(in state: Snapshot, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _model = try Self._authoredModel(state, configuration: configuration)
             return _model.`validConfiguration`
@@ -1961,34 +1964,6 @@ struct BipartiteMatching {
     }
 
     @_documentation(visibility: internal)
-    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
-        [SwiftTLA._LinkedClaim("validConfiguration", .assumption, holds: {
-                    $0.`validConfiguration`
-                }),
-            SwiftTLA._LinkedClaim("cursorsStayInRange", .invariant, holds: {
-                    $0.`cursorsStayInRange`
-                }),
-            SwiftTLA._LinkedClaim("matchingIsAPartialInjectionOfCandidates", .invariant, holds: {
-                    $0.`matchingIsAPartialInjectionOfCandidates`
-                }),
-            SwiftTLA._LinkedClaim("leftVerticesBeforeTheRootAreMatched", .invariant, holds: {
-                    $0.`leftVerticesBeforeTheRootAreMatched`
-                }),
-            SwiftTLA._LinkedClaim("searchFollowsAlternatingPaths", .invariant, holds: {
-                    $0.`searchFollowsAlternatingPaths`
-                }),
-            SwiftTLA._LinkedClaim("augmentationWalksBackToTheRoot", .invariant, holds: {
-                    $0.`augmentationWalksBackToTheRoot`
-                }),
-            SwiftTLA._LinkedClaim("failureIsAHallViolation", .invariant, holds: {
-                    $0.`failureIsAHallViolation`
-                }),
-            SwiftTLA._LinkedClaim("finishedRunMatchesEveryLeftVertex", .invariant, holds: {
-                    $0.`finishedRunMatchesEveryLeftVertex`
-                })]
-    }
-
-    @_documentation(visibility: internal)
     public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
         _swiftTLAPosition == .finished
     }
@@ -2051,7 +2026,7 @@ struct BipartiteMatching {
         #else
         let _build = "release"
         #endif
-        return ("3cdd0c0461925699454de0e410083ca5ad53cbd57e7f835bfaf326eede53a7a3", _build, [])
+        return ("610f34209bae0c97fa9cbb29d671257a0113717ba2b7963bf52ad3a2ad713f81", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

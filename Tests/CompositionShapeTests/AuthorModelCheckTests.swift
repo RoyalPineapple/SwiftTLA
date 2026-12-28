@@ -1,15 +1,8 @@
 @testable import SwiftTLA
 import Testing
 
-/// A composed model checked by the composed `Checker` (Sources/EngineModels/Checker.swift) through the library's
-/// outer edge, reading the author's structs through the link composer alone (`CompositionSide`): no system machine.
-typealias AuthorModelRun = ComposedCheck<CompositionSide>
-
-extension ComposedCheck where Side == CompositionSide {
-    init(_ composition: LinkedComposition, budget: Int) throws {
-        try self.init(CompositionSide(composition, checkDeadlock: true), budget: budget)
-    }
-
+/// The composer records raw arrivals. Only the generated model answers authored claims.
+extension ComposedCheck where Side == LinkedGraphObservation {
     /// Project the rows the Checker retained, including moves to previously seen states.
     func graph() -> ShapeGraph {
         let edges = stored.indices.flatMap { source in
@@ -25,11 +18,15 @@ extension ComposedCheck where Side == CompositionSide {
 struct AuthorModelShape: Sendable, CustomTestStringConvertible {
     let name: String
     let composition: @Sendable () -> LinkedComposition?
+    let verify: @Sendable () throws -> Void
     var testDescription: String { name }
 
-    init<Top: _LinkedComposable>(_ name: String, _ top: @escaping @Sendable () -> Top, inputs: [Top._Action])
-    where Top._Action: Sendable {
+    init<Spec: SystemSpecification>(_ name: String, _: Spec.Type, inputs: [Spec.Model._Action],
+                                    _ top: @escaping @Sendable () -> Spec.Model)
+    where Spec.Model: _LinkedComposable, Spec.Model._Action: Sendable, Spec.Configuration == EmptyModelConfiguration {
+        typealias Top = Spec.Model
         self.name = name
+        verify = { try Self.verifyClaims(Spec.self, name: name, copies: [:]) }
         composition = { LinkedComposition(composing: top(), inputs: inputs.map(Top._linkedInput)) }
     }
 
@@ -39,6 +36,7 @@ struct AuthorModelShape: Sendable, CustomTestStringConvertible {
     where Spec.Model: _LinkedComposable, Spec.Model._Input == SystemMachine<Spec>.Action,
           Spec.Configuration == EmptyModelConfiguration {
         self.name = name
+        verify = { try Self.verifyClaims(Spec.self, name: name, copies: copies) }
         composition = {
             guard let start = try? SystemMachine<Spec>.initialMachines(copies: copies).first,
                   let model = try? start._systemModel(),
@@ -49,80 +47,109 @@ struct AuthorModelShape: Sendable, CustomTestStringConvertible {
             return LinkedComposition(composing: model, inputs: inputs)
         }
     }
+
+    private static func verifyClaims<Spec: SystemSpecification>(_: Spec.Type, name: String, copies: [String: Int]) throws
+    where Spec.Configuration == EmptyModelConfiguration {
+        typealias System = SystemMachine<Spec>
+        let selected = Set(System.Property.allCases)
+        let report = try CheckRequest<System>(name, checking: selected, deadlock: .satisfied,
+            starts: { _ in try System.initialMachines(copies: copies) }).checkReport(maximumStates: 100_000)
+        guard case .exhausted(let graph) = report.outcome else {
+            Issue.record("\(name): \(report)")
+            return
+        }
+        let names = System.claimSwiftNames
+        let own = Spec.claims.compactMap { names[$0.property] }
+        #expect(own.starts(with: ["done", "settles"]))
+        let authored = Set(names.values)
+        #expect(authored.count == names.count)
+        if Spec.members.contains(where: { $0.role == "p" }) {
+            #expect(authored.contains("p.done") && authored.contains("p.settles"))
+        }
+        #expect(report.deadlockResult?.observed == .satisfied)
+        #expect(graph.safetyViolations.isEmpty)
+        #expect(Set(report.propertyResults.keys) == selected)
+        #expect(report.propertyResults.values.allSatisfy { $0.observed == .satisfied })
+        let settles = try #require(names.first { $0.value == "settles" }?.key)
+        #expect(graph.temporalResults[settles]?.status == .satisfied)
+        for (claim, result) in graph.temporalResults {
+            #expect(result.status == .satisfied, "\(name).\(names[claim] ?? "?")")
+        }
+        #expect(System.reachabilityProperties.contains { names[$0] == "done" })
+        for goal in System.reachabilityProperties {
+            guard case .reached(let path, _)? = report.goals[goal] else {
+                Issue.record("\(name).\(names[goal] ?? "?") was never reached")
+                continue
+            }
+            #expect(!path.isEmpty && path.first?.action == nil)
+            #expect(path.dropFirst().allSatisfy { $0.action != nil })
+        }
+    }
 }
 
-@Suite("The composed Checker checks a composed model through the composer alone")
+@Suite("The Checker judges authored claims and the composer retains the exported graph")
 struct AuthorModelCheckTests {
     /// The linked members include processes that await a reply and actions that both send and emit.
-    /// The catalog supplies the system machine graph for each of these shapes.
+    /// The catalog supplies the generated machine graph for each of these shapes.
     static let shapes: [AuthorModelShape] = [
-        .init("T_L1_NLN", { T_L1_NLN() }, inputs: [.ring]),
-        .init("T_L1_NNN", { T_L1_NNN() }, inputs: [.ring]),
-        .init("T_L1_PNN", { T_L1_PNN() }, inputs: [.ring]),
-        .init("WL_L1_NLN", { WL_L1_NLN() }, inputs: [.ring]),
-        .init("WL_L1_NNN", { WL_L1_NNN() }, inputs: [.ring]),
-        .init("WL_L1_PNN", { WL_L1_PNN() }, inputs: [.ring]),
-        .init("T_L1_NLS", { T_L1_NLS() }, inputs: [.ring]),
-        .init("T_L1_NNS", { T_L1_NNS() }, inputs: [.ring]),
-        .init("T_L1_NON", { T_L1_NON() }, inputs: [.ring]),
-        .init("T_L1_PLN", { T_L1_PLN() }, inputs: [.ring]),
-        .init("T_L1_PLS", { T_L1_PLS() }, inputs: [.ring]),
-        .init("T_L1_PNS", { T_L1_PNS() }, inputs: [.ring]),
-        .init("T_L1_PON", { T_L1_PON() }, inputs: [.ring]),
-        .init("WL_L1_NLS", { WL_L1_NLS() }, inputs: [.ring]),
-        .init("WL_L1_NNS", { WL_L1_NNS() }, inputs: [.ring]),
-        .init("WL_L1_NON", { WL_L1_NON() }, inputs: [.ring]),
-        .init("WL_L1_PLN", { WL_L1_PLN() }, inputs: [.ring]),
-        .init("WL_L1_PLS", { WL_L1_PLS() }, inputs: [.ring]),
-        .init("WL_L1_PNS", { WL_L1_PNS() }, inputs: [.ring]),
-        .init("WL_L1_PON", { WL_L1_PON() }, inputs: [.ring]),
-        .init("T_O1_NNN", { T_O1_NNN() }, inputs: [.ring]),
-        .init("T_O1_NON", { T_O1_NON() }, inputs: [.ring]),
-        .init("T_O1_PNN", { T_O1_PNN() }, inputs: [.ring]),
-        .init("WO_O1_NNN", { WO_O1_NNN() }, inputs: [.ring]),
-        .init("WO_O1_NON", { WO_O1_NON() }, inputs: [.ring]),
-        .init("WO_O1_PNN", { WO_O1_PNN() }, inputs: [.ring]),
+        .init("T_L1_NLN", T_L1_NLN._SwiftTLASystem.self, inputs: [.ring]) { T_L1_NLN() },
+        .init("T_L1_NNN", T_L1_NNN._SwiftTLASystem.self, inputs: [.ring]) { T_L1_NNN() },
+        .init("T_L1_PNN", T_L1_PNN._SwiftTLASystem.self, inputs: [.ring]) { T_L1_PNN() },
+        .init("WL_L1_NLN", WL_L1_NLN._SwiftTLASystem.self, inputs: [.ring]) { WL_L1_NLN() },
+        .init("WL_L1_NNN", WL_L1_NNN._SwiftTLASystem.self, inputs: [.ring]) { WL_L1_NNN() },
+        .init("WL_L1_PNN", WL_L1_PNN._SwiftTLASystem.self, inputs: [.ring]) { WL_L1_PNN() },
+        .init("T_L1_NLS", T_L1_NLS._SwiftTLASystem.self, inputs: [.ring]) { T_L1_NLS() },
+        .init("T_L1_NNS", T_L1_NNS._SwiftTLASystem.self, inputs: [.ring]) { T_L1_NNS() },
+        .init("T_L1_NON", T_L1_NON._SwiftTLASystem.self, inputs: [.ring]) { T_L1_NON() },
+        .init("T_L1_PLN", T_L1_PLN._SwiftTLASystem.self, inputs: [.ring]) { T_L1_PLN() },
+        .init("T_L1_PLS", T_L1_PLS._SwiftTLASystem.self, inputs: [.ring]) { T_L1_PLS() },
+        .init("T_L1_PNS", T_L1_PNS._SwiftTLASystem.self, inputs: [.ring]) { T_L1_PNS() },
+        .init("T_L1_PON", T_L1_PON._SwiftTLASystem.self, inputs: [.ring]) { T_L1_PON() },
+        .init("WL_L1_NLS", WL_L1_NLS._SwiftTLASystem.self, inputs: [.ring]) { WL_L1_NLS() },
+        .init("WL_L1_NNS", WL_L1_NNS._SwiftTLASystem.self, inputs: [.ring]) { WL_L1_NNS() },
+        .init("WL_L1_NON", WL_L1_NON._SwiftTLASystem.self, inputs: [.ring]) { WL_L1_NON() },
+        .init("WL_L1_PLN", WL_L1_PLN._SwiftTLASystem.self, inputs: [.ring]) { WL_L1_PLN() },
+        .init("WL_L1_PLS", WL_L1_PLS._SwiftTLASystem.self, inputs: [.ring]) { WL_L1_PLS() },
+        .init("WL_L1_PNS", WL_L1_PNS._SwiftTLASystem.self, inputs: [.ring]) { WL_L1_PNS() },
+        .init("WL_L1_PON", WL_L1_PON._SwiftTLASystem.self, inputs: [.ring]) { WL_L1_PON() },
+        .init("T_O1_NNN", T_O1_NNN._SwiftTLASystem.self, inputs: [.ring]) { T_O1_NNN() },
+        .init("T_O1_NON", T_O1_NON._SwiftTLASystem.self, inputs: [.ring]) { T_O1_NON() },
+        .init("T_O1_PNN", T_O1_PNN._SwiftTLASystem.self, inputs: [.ring]) { T_O1_PNN() },
+        .init("WO_O1_NNN", WO_O1_NNN._SwiftTLASystem.self, inputs: [.ring]) { WO_O1_NNN() },
+        .init("WO_O1_NON", WO_O1_NON._SwiftTLASystem.self, inputs: [.ring]) { WO_O1_NON() },
+        .init("WO_O1_PNN", WO_O1_PNN._SwiftTLASystem.self, inputs: [.ring]) { WO_O1_PNN() },
         // Holders of a dictionary of copies of a model without members, and a model owning such a holder.
         .init(T_OC_NNN._SwiftTLASystem.self, "T_OC_NNN", copies: ["ms": 2]),
         .init(T_OC_PNN._SwiftTLASystem.self, "T_OC_PNN", copies: ["ms": 2]),
         .init(WO_OC_NNN._SwiftTLASystem.self, "WO_OC_NNN", copies: ["p.ms": 2]),
         .init(WO_OC_PNN._SwiftTLASystem.self, "WO_OC_PNN", copies: ["p.ms": 2]),
-        .init("T_L1_NOS", { T_L1_NOS() }, inputs: [.ring]),
-        .init("T_L1_PLA", { T_L1_PLA() }, inputs: [.ring]),
-        .init("T_L1_PNA", { T_L1_PNA() }, inputs: [.ring]),
-        .init("T_L1_POA", { T_L1_POA() }, inputs: [.ring]),
-        .init("T_L1_POS", { T_L1_POS() }, inputs: [.ring]),
-        .init("WL_L1_NOS", { WL_L1_NOS() }, inputs: [.ring]),
-        .init("WL_L1_PLA", { WL_L1_PLA() }, inputs: [.ring]),
-        .init("WL_L1_PNA", { WL_L1_PNA() }, inputs: [.ring]),
-        .init("WL_L1_POA", { WL_L1_POA() }, inputs: [.ring]),
-        .init("WL_L1_POS", { WL_L1_POS() }, inputs: [.ring]),
+        .init("T_L1_NOS", T_L1_NOS._SwiftTLASystem.self, inputs: [.ring]) { T_L1_NOS() },
+        .init("T_L1_PLA", T_L1_PLA._SwiftTLASystem.self, inputs: [.ring]) { T_L1_PLA() },
+        .init("T_L1_PNA", T_L1_PNA._SwiftTLASystem.self, inputs: [.ring]) { T_L1_PNA() },
+        .init("T_L1_POA", T_L1_POA._SwiftTLASystem.self, inputs: [.ring]) { T_L1_POA() },
+        .init("T_L1_POS", T_L1_POS._SwiftTLASystem.self, inputs: [.ring]) { T_L1_POS() },
+        .init("WL_L1_NOS", WL_L1_NOS._SwiftTLASystem.self, inputs: [.ring]) { WL_L1_NOS() },
+        .init("WL_L1_PLA", WL_L1_PLA._SwiftTLASystem.self, inputs: [.ring]) { WL_L1_PLA() },
+        .init("WL_L1_PNA", WL_L1_PNA._SwiftTLASystem.self, inputs: [.ring]) { WL_L1_PNA() },
+        .init("WL_L1_POA", WL_L1_POA._SwiftTLASystem.self, inputs: [.ring]) { WL_L1_POA() },
+        .init("WL_L1_POS", WL_L1_POS._SwiftTLASystem.self, inputs: [.ring]) { WL_L1_POS() },
     ]
 
     @Test("The composer, the system machine and TLC agree on the graph", arguments: shapes)
     func sameGraph(_ shape: AuthorModelShape) throws {
         let composition = try #require(shape.composition(), "\(shape.name): a member the composer can't read")
-        let run = try AuthorModelRun(composition, budget: 100_000)
+        let run = try ComposedCheck(LinkedGraphObservation(composition: composition), budget: 100_000)
         let found = run.graph()
-        let explored = try composition.explore()
         let compiled = try #require(compiledShapes.first { $0.name == shape.name })
         let generated = try compiled.graph(compiled.copies)
         let tlc = try ShapeGraph(held: #require(try ShapeFiles.golden(shape.name)))
-        let line = """
-            \(shape.name): verdict \(run.verdict ?? "none"); temporal \(run.temporal); \
-            fairness \(run.side.conditions.map(\.name)); Checker \(found.states.count) states \
-            \(found.edgeCount) edges; composer \(explored.states.count) states \(Set(explored.edges.map { "\($0.from)>\($0.to)" }).count) edges; \
-            generated \(generated.states.count) states \(generated.edgeCount) edges; \
-            TLC \(tlc.states.count) states \(tlc.edgeCount) edges
-            """
-        // Every shape settles under the fairness the export promises.
-        #expect(run.verdict == "holds", "\(line)")
-        #expect(run.temporal["\(shape.name).settles"] == .satisfied, "\(line)")
-        #expect(run.temporal.values.allSatisfy { $0 == .satisfied }, "\(line)")
-        #expect(run.findings?.lead == 0 && run.findings?.leadStop == 0, "\(line)")
-        #expect(found.states.count == explored.states.count, "\(line)")
-        #expect(found.isIsomorphic(to: tlc), "\(line)")
-        #expect(found.isIsomorphic(to: generated), "\(line)")
+        #expect(run.goals?.searchedAll == true)
+        #expect(run.side.expanded == run.stored.count)
+        #expect(run.side.graph.failedAsserts.isEmpty && run.side.graph.stuck.isEmpty)
+        #expect(run.side.graph.overfilled.isEmpty && run.side.graph.unaccepted.isEmpty)
+        #expect(run.side.graph.uncountable.isEmpty)
+        #expect(found.isIsomorphic(to: tlc), "\(shape.name)")
+        #expect(found.isIsomorphic(to: generated), "\(shape.name)")
     }
 
     @Test("Fairness uses the moves already observed during exploration")
@@ -135,103 +162,131 @@ struct AuthorModelCheckTests {
             if case .whole = step { expansions += 1 }
             return fairness(step, member)
         }
-        let run = try AuthorModelRun(composition, budget: 100)
-        #expect(run.temporal["T_L1_NLN.settles"] == .satisfied)
+        let run = try ComposedCheck(LinkedGraphObservation(composition: composition), budget: 100)
         #expect(run.stored.count > 1)
         #expect(run.graph().states.count == run.stored.count)
         #expect(expansions == run.stored.count)
     }
 
-    @Test("Each claim is named by where its model sits, and every @Reachable is reached", arguments: shapes)
+    @Test("The selected temporal claims hold under fairness and every @Reachable has a witness", arguments: shapes)
     func claims(_ shape: AuthorModelShape) throws {
-        let composition = try #require(shape.composition())
-        let run = try AuthorModelRun(composition, budget: 100_000)
-        let names = run.side.claims.map(\.name)
-        #expect(names.starts(with: ["\(shape.name).done", "\(shape.name).settles"]), "\(names)")
-        #expect(run.side.goals.contains("\(shape.name).done"), "\(names)")
-        for goal in run.side.goals {
-            #expect(run.goalWitnesses[goal] != nil, "\(goal) is never reached")
-        }
+        try shape.verify()
     }
 
     static let twins: [BrokenTwin] = [
-        .init("T_L1_NLN_Broken", T_L1_NLN_Broken._SwiftTLASystem.self, inputs: [.ring]) { T_L1_NLN_Broken() },
-        .init("T_L1_NNN_Broken", T_L1_NNN_Broken._SwiftTLASystem.self, inputs: [.ring]) { T_L1_NNN_Broken() },
-        .init("T_L1_PNN_Broken", T_L1_PNN_Broken._SwiftTLASystem.self, inputs: [.ring]) { T_L1_PNN_Broken() },
-        .init("WL_L1_NLN_Broken", WL_L1_NLN_Broken._SwiftTLASystem.self, inputs: [.ring]) { WL_L1_NLN_Broken() },
-        .init("WL_L1_NNN_Broken", WL_L1_NNN_Broken._SwiftTLASystem.self, inputs: [.ring]) { WL_L1_NNN_Broken() },
-        .init("WL_L1_PNN_Broken", WL_L1_PNN_Broken._SwiftTLASystem.self, inputs: [.ring]) { WL_L1_PNN_Broken() },
-        .init("T_O1_NNN_Broken", T_O1_NNN_Broken._SwiftTLASystem.self, inputs: [.ring]) { T_O1_NNN_Broken() },
-        .init("T_O1_NON_Broken", T_O1_NON_Broken._SwiftTLASystem.self, inputs: [.ring]) { T_O1_NON_Broken() },
-        .init("T_O1_PNN_Broken", T_O1_PNN_Broken._SwiftTLASystem.self, inputs: [.ring]) { T_O1_PNN_Broken() },
-        .init("WO_O1_NNN_Broken", WO_O1_NNN_Broken._SwiftTLASystem.self, inputs: [.ring]) { WO_O1_NNN_Broken() },
-        .init("WO_O1_NON_Broken", WO_O1_NON_Broken._SwiftTLASystem.self, inputs: [.ring]) { WO_O1_NON_Broken() },
-        .init("WO_O1_PNN_Broken", WO_O1_PNN_Broken._SwiftTLASystem.self, inputs: [.ring]) { WO_O1_PNN_Broken() },
+        .init("T_L1_NLN_Broken", T_L1_NLN_Broken._SwiftTLASystem.self, inputs: [.ring],
+              top: { T_L1_NLN_Broken() }, fails: { $0.heard }),
+        .init("T_L1_NNN_Broken", T_L1_NNN_Broken._SwiftTLASystem.self, inputs: [.ring],
+              top: { T_L1_NNN_Broken() }, fails: { $0.heard }),
+        .init("T_L1_PNN_Broken", T_L1_PNN_Broken._SwiftTLASystem.self, inputs: [.ring],
+              top: { T_L1_PNN_Broken() }, fails: { $0.heard }),
+        .init("WL_L1_NLN_Broken", WL_L1_NLN_Broken._SwiftTLASystem.self, inputs: [.ring],
+              top: { WL_L1_NLN_Broken() }, fails: { $0.heard }),
+        .init("WL_L1_NNN_Broken", WL_L1_NNN_Broken._SwiftTLASystem.self, inputs: [.ring],
+              top: { WL_L1_NNN_Broken() }, fails: { $0.heard }),
+        .init("WL_L1_PNN_Broken", WL_L1_PNN_Broken._SwiftTLASystem.self, inputs: [.ring],
+              top: { WL_L1_PNN_Broken() }, fails: { $0.heard }),
+        .init("T_O1_NNN_Broken", T_O1_NNN_Broken._SwiftTLASystem.self, inputs: [.ring],
+              top: { T_O1_NNN_Broken() }, fails: { $0.heard }),
+        .init("T_O1_NON_Broken", T_O1_NON_Broken._SwiftTLASystem.self, inputs: [.ring],
+              top: { T_O1_NON_Broken() }, fails: { $0.heard }),
+        .init("T_O1_PNN_Broken", T_O1_PNN_Broken._SwiftTLASystem.self, inputs: [.ring],
+              top: { T_O1_PNN_Broken() }, fails: { $0.heard }),
+        .init("WO_O1_NNN_Broken", WO_O1_NNN_Broken._SwiftTLASystem.self, inputs: [.ring],
+              top: { WO_O1_NNN_Broken() }, fails: { $0.heard }),
+        .init("WO_O1_NON_Broken", WO_O1_NON_Broken._SwiftTLASystem.self, inputs: [.ring],
+              top: { WO_O1_NON_Broken() }, fails: { $0.heard }),
+        .init("WO_O1_PNN_Broken", WO_O1_PNN_Broken._SwiftTLASystem.self, inputs: [.ring],
+              top: { WO_O1_PNN_Broken() }, fails: { $0.heard }),
         // A member's own claim, judged through its holder's value and named by where the member sits.
         .init("T_O1_MemberClaim_Broken", T_O1_MemberClaim_Broken._SwiftTLASystem.self, inputs: [.ring],
-              claim: "m.neverRung") { T_O1_MemberClaim_Broken() },
+              claim: "m.neverRung", top: { T_O1_MemberClaim_Broken() }, fails: { $0.m.rung }),
     ]
 
-    @Test("The composer and the system machine agree on the invariant trace length", arguments: twins)
+    @Test("The authored first failure agrees with the typed invariant witness", arguments: twins)
     func brokenTwin(_ twin: BrokenTwin) throws {
         let composition = try #require(twin.composition(), "\(twin.name): a member the composer can't read")
-        let run = try AuthorModelRun(composition, budget: 100_000)
-        let count = try twin.systemTrace()
-        let line = "\(twin.name): Checker \(run.verdict ?? "none"), broken \(run.violated), " +
-            "trace \(run.trace.count); system trace \(count)"
-        guard run.verdict == "broken" else { Issue.record("\(line)"); return }
-        #expect(run.violated == ["\(twin.name).\(twin.claim)"], "\(line)")
-        // Both traces end at the arrival that broke the claim.
-        #expect(run.trace.count == count, "\(line)")
+        let run = try ComposedCheck(LinkedGraphObservation(composition: composition), budget: 100_000)
+        let arrival = try run.stored.firstIndex(where: twin.fails)
+        let index = try #require(arrival)
+        // Replay the first bad arrival through its original physical slots.
+        let steps = try run.steps(run.discoveryTrace(to: index + 1))
+        try #require(steps.count > 1)
+        #expect(steps.first?.move == nil)
+        #expect(steps.dropFirst().allSatisfy { $0.move != nil })
+        let earlier = try steps.dropLast().contains { try twin.fails($0.state) }
+        #expect(!earlier)
+        let last = try #require(steps.last)
+        let broken = try twin.fails(last.state)
+        #expect(broken)
+        let path = steps.map { ShapeGraph.observe(composed: composition.formal($0.state)) }
+        let native = try twin.systemTrace()
+        #expect(path == native, "\(twin.name)")
     }
 
     /// Owned shapes whose member's process is `@Unfair` (UnfairMemberFixtures): a single member, a member two levels
     /// down and a dictionary of copies.
     static let unfairTwins: [UnfairTwin] = [
         .init(T_O1_PNN_Unfair._SwiftTLASystem.self, "T_O1_PNN_Unfair",
-              shape: .init("T_O1_PNN_Unfair", { T_O1_PNN_Unfair() }, inputs: [.ring])),
+              shape: .init("T_O1_PNN_Unfair", T_O1_PNN_Unfair._SwiftTLASystem.self, inputs: [.ring]) { T_O1_PNN_Unfair() }),
         .init(WO_O1_PNN_Unfair._SwiftTLASystem.self, "WO_O1_PNN_Unfair",
-              shape: .init("WO_O1_PNN_Unfair", { WO_O1_PNN_Unfair() }, inputs: [.ring])),
+              shape: .init("WO_O1_PNN_Unfair", WO_O1_PNN_Unfair._SwiftTLASystem.self, inputs: [.ring]) { WO_O1_PNN_Unfair() }),
         .init(T_OC_PNN_Unfair._SwiftTLASystem.self, "T_OC_PNN_Unfair", copies: ["ms": 2],
               shape: .init(T_OC_PNN_Unfair._SwiftTLASystem.self, "T_OC_PNN_Unfair", copies: ["ms": 2])),
     ]
 
-    @Test("The composer, the system machine and TLC agree when an unfair process violates settles", arguments: unfairTwins)
+    @Test("An unfair member violates settles on the retained export graph", arguments: unfairTwins)
     func unfairMember(_ twin: UnfairTwin) throws {
         let composition = try #require(twin.shape.composition(), "\(twin.shape.name): a member the composer can't read")
-        let run = try AuthorModelRun(composition, budget: 100_000)
-        let line = "\(twin.shape.name): Checker \(run.verdict ?? "none"), temporal \(run.temporal)"
-        #expect(run.temporal["\(twin.shape.name).settles"] == .violated, "\(line)")
-        let systemReport = try twin.systemReport()
-        #expect(systemReport.contains("settles violated"), "\(line); system: \(systemReport)")
+        let graph = try composition.explore(maximumStates: 100_000)
+        #expect(graph.states.count > 1)
+        #expect(graph.failedAsserts.isEmpty && graph.unaccepted.isEmpty && graph.overfilled.isEmpty)
+        #expect(graph.uncountable.isEmpty)
+        // Dropping one fairness mark changes the claim, not the physical graph.
+        try #require(twin.shape.name.hasSuffix("_Unfair"))
+        let fair = String(twin.shape.name.dropLast("_Unfair".count))
+        let expected = try ShapeGraph(held: #require(try ShapeFiles.golden(fair)))
+        let raw = ShapeGraph(states: graph.states.map { ShapeGraph.observe(composed: composition.formal($0)) },
+                             starts: Set(graph.starts), edges: graph.edges.map { ($0.from, $0.to) })
+        #expect(raw.isIsomorphic(to: expected))
+        try twin.verify()
     }
 }
 
 /// A shape's broken twin (AuthorModelCheckFixtures), checked using the composer and the system machine.
 struct BrokenTwin: Sendable, CustomTestStringConvertible {
     let name: String
-    /// The claim that breaks, as the holder names it.
-    let claim: String
     let composition: @Sendable () -> LinkedComposition?
-    /// The length of the system machine's counterexample, in states.
-    let systemTrace: @Sendable () throws -> Int
+    let fails: @Sendable (LinkedState) throws -> Bool
+    let systemTrace: @Sendable () throws -> [[String]]
     var testDescription: String { name }
 
     init<Top: _LinkedComposable, Spec: SystemSpecification>(
         _ name: String, _: Spec.Type, inputs: [Top._Action], claim: String = "neverHeard",
-        _ top: @escaping @Sendable () -> Top
+        top: @escaping @Sendable () -> Top, fails: @escaping @Sendable (Top) -> Bool
     ) where Top._Action: Sendable,
             Spec.Configuration == EmptyModelConfiguration, Spec.Property: CaseIterable {
         self.name = name
-        self.claim = claim
         composition = { LinkedComposition(composing: top(), inputs: inputs.map(Top._linkedInput)) }
+        self.fails = { state in
+            let root = try #require(state.values.first?.base as? LinkedKeyed<Top>)
+            return fails(root.value)
+        }
         systemTrace = {
             typealias System = SystemMachine<Spec>
             let report = try CheckRequest<System>(name, checking: Set(System.Property.allCases), deadlock: nil,
                 starts: { _ in try System.initialMachines(copies: [:]) })
                 .checkReport(maximumStates: 100_000)
-            guard case .counterexample(let counterexample) = report.outcome else { return -1 }
-            return counterexample.trace.count
+            guard case .counterexample(let counterexample) = report.outcome else {
+                Issue.record("Expected an invariant failure for \(name).\(claim)")
+                return []
+            }
+            let property = try #require(System.claimSwiftNames.first { $0.value == claim }?.key)
+            #expect(counterexample.violations == [.invariant(property)])
+            #expect(counterexample.trace.first?.action == nil)
+            #expect(counterexample.trace.dropFirst().allSatisfy { $0.action != nil })
+            let start = try #require(try System.initialMachines(copies: [:]).first)
+            return try counterexample.trace.map { ShapeGraph.observe(swift: try start.formalProjection(of: $0.state)) }
         }
     }
 }
@@ -239,20 +294,28 @@ struct BrokenTwin: Sendable, CustomTestStringConvertible {
 /// An owned shape whose member's process is unfair, checked using the composer and the system machine.
 struct UnfairTwin: Sendable, CustomTestStringConvertible {
     let shape: AuthorModelShape
-    /// The system machine's verdict on each claim.
-    let systemReport: @Sendable () throws -> String
+    let verify: @Sendable () throws -> Void
     var testDescription: String { shape.name }
 
     init<Spec: SystemSpecification>(_: Spec.Type, _ name: String, copies: [String: Int] = [:], shape: AuthorModelShape)
     where Spec.Configuration == EmptyModelConfiguration, Spec.Property: CaseIterable {
         self.shape = shape
-        systemReport = {
+        verify = {
             typealias System = SystemMachine<Spec>
             let report = try CheckRequest<System>(name, checking: Set(System.Property.allCases), deadlock: nil,
                 starts: { _ in try System.initialMachines(copies: copies) })
                 .checkReport(maximumStates: 100_000)
-            return report.propertyResults.map { "\($0.key) \($0.value.observed.map { "\($0)" } ?? "none")" }
-                .sorted().joined(separator: ", ")
+            let settles = try #require(System.claimSwiftNames.first { $0.value == "settles" }?.key)
+            #expect(report.propertyResults[settles]?.observed == .violated)
+            guard case .exhausted(let graph) = report.outcome else {
+                Issue.record("Missing liveness evidence for \(name)")
+                return
+            }
+            let result = try #require(graph.temporalResults[settles])
+            #expect(result.status == .violated)
+            let behavior = try #require(result.witness)
+            #expect(!behavior.cycleActions.isEmpty && behavior.cycle.count == behavior.cycleActions.count + 1)
+            #expect(behavior.cycle.first == behavior.cycle.last)
         }
     }
 }

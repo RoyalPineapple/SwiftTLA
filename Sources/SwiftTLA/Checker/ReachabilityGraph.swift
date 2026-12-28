@@ -315,6 +315,7 @@ public protocol _PublicActionChecking: PublicDispatchMachine where State: Sendab
 public protocol _ConfiguredStarts: StateMachine {
     associatedtype Configuration: GeneratedModelConfiguration
     static func initialMachines(configuration: Configuration) throws -> [Self]
+    static func _memberStarts(configuration: Configuration, checking: inout _FixedConfiguration?) throws -> [Self]
 }
 
 /// `State` carries no conformance requirement, for the reason given on `GeneratedModelMachine`.
@@ -337,6 +338,9 @@ extension StateMachine {
 }
 
 extension _ConfiguredStarts {
+    public static func _memberStarts(configuration: Configuration, checking _: inout _FixedConfiguration?) throws -> [Self] {
+        try initialMachines(configuration: configuration)
+    }
     @_documentation(visibility: internal)
     public static func _recordedInitial(_ projection: TLAStateProjection, configuration: Configuration) throws -> Self? { nil }
 }
@@ -1009,7 +1013,7 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
         stopOnViolation: Bool, stopOnReachability: Machine.Property?, search: Search,
         observation: CheckObservation? = nil) throws -> Ending {
         guard maximumStates > 0 else { throw ExplorationError.invalidStateLimit(maximumStates) }
-        guard let initialMachine = initialMachines.first else { throw ExplorationError.noInitialStates }
+        let initialMachine = try _FixedConfiguration.firstStart(initialMachines)
         let checking = checking ?? ModelChecks(properties: Set(Machine.Property.allCases), checkDeadlock: Machine.checksDeadlock)
         var scopes: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>] = []
         var fairnessFailure: (any Error)?
@@ -1314,11 +1318,11 @@ extension ReachabilityGraph {
         initialMachines: [Abstract], abstractBehavior: ModelBehavior,
         mapping: (Machine.Snapshot) throws -> Abstract, rejectedSlot: inout Int?
     ) throws -> RefinementFailure<Machine.Snapshot, Machine.Action>? {
-        guard let initial = initialMachines.first else { throw ExplorationError.noInitialStates }
+        let initial = try _FixedConfiguration.firstStart(initialMachines)
         let fairness = abstractBehavior == .specification ? try initial.fairnessConditions() : []
-        for machine in initialMachines {
+        for (index, machine) in initialMachines.enumerated() {
             guard machine.hasSameConfiguration(as: initial) else { throw ExplorationError.configurationMismatch }
-            guard try machine.assumptionsHold() else { throw ExplorationError.assumptionViolated }
+            try _FixedConfiguration.checkStart(machine, first: index == 0)
         }
         let abstractInitial = Set(initialMachines.map(\.snapshot))
         let mapped = try snapshots.map { state in

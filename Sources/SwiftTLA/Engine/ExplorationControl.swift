@@ -1472,6 +1472,9 @@ struct ExplorationControl {
                 $0.name < $1.name
             }
         }
+        public static var _firstFixedAssumption: SwiftTLA.TLAValue.StringLiteralType? {
+            "positiveBudget"
+        }
         private static func _assumptionsHold(in state: Snapshot, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _model = try Self._authoredModel(state, configuration: configuration)
             return _model.`positiveBudget`
@@ -2254,49 +2257,6 @@ struct ExplorationControl {
     }
 
     @_documentation(visibility: internal)
-    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
-        [SwiftTLA._LinkedClaim("positiveBudget", .assumption, holds: {
-                    $0.`positiveBudget`
-                }),
-            SwiftTLA._LinkedClaim("ordered", .invariant, holds: {
-                    $0.`ordered`
-                }),
-            SwiftTLA._LinkedClaim("heldViolationStaysInItsLevel", .invariant, holds: {
-                    $0.`heldViolationStaysInItsLevel`
-                }),
-            SwiftTLA._LinkedClaim("doneHasOutcome", .invariant, holds: {
-                    $0.`doneHasOutcome`
-                }),
-            SwiftTLA._LinkedClaim("everyLayerIsNonempty", .invariant, holds: {
-                    $0.`everyLayerIsNonempty`
-                }),
-            SwiftTLA._LinkedClaim("exhaustedMeansNothingPending", .invariant, holds: {
-                    $0.`exhaustedMeansNothingPending`
-                }),
-            SwiftTLA._LinkedClaim("failureClosesTheSearch", .invariant, holds: {
-                    $0.`failureClosesTheSearch`
-                }),
-            SwiftTLA._LinkedClaim("visitingOnlyWhileExpanding", .invariant, holds: {
-                    $0.`visitingOnlyWhileExpanding`
-                }),
-            SwiftTLA._LinkedClaim("admissionHasNoActiveLayer", .invariant, holds: {
-                    $0.`admissionHasNoActiveLayer`
-                }),
-            SwiftTLA._LinkedClaim("startedLayerContainsASource", .invariant, holds: {
-                    $0.`startedLayerContainsASource`
-                }),
-            SwiftTLA._LinkedClaim("initialAbsenceHasNoAdmissions", .invariant, holds: {
-                    $0.`initialAbsenceHasNoAdmissions`
-                }),
-            SwiftTLA._LinkedClaim("stateLimitRequiresFullBudget", .invariant, holds: {
-                    $0.`stateLimitRequiresFullBudget`
-                }),
-            SwiftTLA._LinkedClaim("completedSearchHasFinishedLayer", .invariant, holds: {
-                    $0.`completedSearchHasFinishedLayer`
-                })]
-    }
-
-    @_documentation(visibility: internal)
     public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
         true
     }
@@ -2342,7 +2302,7 @@ struct ExplorationControl {
         #else
         let _build = "release"
         #endif
-        return ("434ec2bb6037ed6d11bba0aa084cd5aedf97734e183561fa1930a367ae087760", _build, [])
+        return ("f5323a0b3668b34c45e84153dc5165a80be51109038c1880c7369a58fede5d07", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -17,6 +17,9 @@ public protocol SystemMemberModel: CheckableModel where Machine: SystemMemberMac
 public protocol SystemMemberMachine: StateMachine {
     /// The author's model struct.
     associatedtype SystemModel
+    /// The first fixed predicate that requires an actual generated leaf value, if any.
+    @_documentation(visibility: internal)
+    static var _firstFixedAssumption: String? { get }
     /// The model's effect family, as `@Outputs` writes it, `NoWiredEffects`, or a wired model's passed-through
     /// effects. A wire names its effects here.
     associatedtype SystemEffects: WiredEffects
@@ -236,12 +239,36 @@ extension SystemMemberMachine {
 /// a Configuration supplies `_ConfiguredStarts`, and the model holding it builds that Configuration from its own.
 public protocol UnconfiguredSystemMemberMachine: SystemMemberMachine {
     static func initialMachines() throws -> [Self]
+    static func _memberStarts(checking: inout _FixedConfiguration?) throws -> [Self]
+}
+
+extension UnconfiguredSystemMemberMachine {
+    public static func _memberStarts(checking _: inout _FixedConfiguration?) throws -> [Self] {
+        try initialMachines()
+    }
 }
 
 /// A process binding that must execute on the holder to reach its members.
 @_documentation(visibility: internal)
 public typealias SystemWholeTurn<Spec: SystemSpecification> = (
     binding: _BoundTurn<Spec.Action>, take: @Sendable (inout Spec.Model) throws -> Bool?
+)
+
+/// A configuration predicate of the holder itself. The checked declaration
+/// binds its getter to the holder, never to the box storing its own fields.
+@_documentation(visibility: internal)
+public typealias SystemAssumption<Model> = (name: String, holds: @Sendable (Model) -> Bool)
+
+/// A system's state filter is read on the whole authored value, independently of property selection.
+@_documentation(visibility: internal)
+public typealias SystemStateConstraint<Model> = (
+    name: String, observesSystem: Bool, holds: @Sendable (Model) throws -> Bool
+)
+
+/// A check on both endpoints of a complete step, after synchronous handlers finish.
+@_documentation(visibility: internal)
+public typealias SystemActionConstraint<Model> = (
+    name: String, observesSystem: Bool, allows: @Sendable (Model, Model) throws -> Bool
 )
 
 /// What `@TLAModel` writes for a system: its members, its wires, its passthroughs and its claims, in the order written.
@@ -295,6 +322,9 @@ public protocol SystemSpecification: Sendable {
     /// The `Passthrough` lines, in the order written. `Ignored` lines need no table: an effect no line carries is dropped.
     static var passthroughs: [SystemPassthrough<Self>] { get }
     static var claims: [SystemClaim<Self>] { get }
+    static var _assumptions: [SystemAssumption<Model>] { get }
+    static var _stateConstraints: [SystemStateConstraint<Model>] { get }
+    static var _actionConstraints: [SystemActionConstraint<Model>] { get }
     /// The built-in check that no queue holds more than its capacity, when the system has a wire.
     static var queueOverfill: Property? { get }
     /// The built-in check that every receiver takes the message at the front of its queue, when the system has a wire.
@@ -304,7 +334,7 @@ public protocol SystemSpecification: Sendable {
     /// Whether this declaration or any of its children needs network startup, even when a family is empty.
     static var _hasLinkedMembers: Bool { get }
     /// The complete owned start set. An empty set means that no start is possible.
-    static func _ownedInitialValues(configuration: Configuration) throws -> [Model]
+    static func _ownedInitialValues(configuration: Configuration, checking: inout _FixedConfiguration?) throws -> [Model]
     /// The fixed settings of a target constructed by a refinement.
     static func _refinementConfiguration(of model: Model) -> Configuration
     /// `model` with the requests of each box marked below `base` (`SystemRequestMarks.mark(_:box:)`): the own part,
@@ -322,7 +352,7 @@ public protocol SystemSpecification: Sendable {
 
 extension SystemSpecification {
     public static var _hasLinkedMembers: Bool { false }
-    public static func _ownedInitialValues(configuration _: Configuration) throws -> [Model] {
+    public static func _ownedInitialValues(configuration _: Configuration, checking _: inout _FixedConfiguration?) throws -> [Model] {
         throw SystemMachineError.memberMismatch
     }
     public static func _mostSends(_: Action) -> [String: Int]? { nil }
@@ -622,6 +652,8 @@ public enum SystemRequestMarks {
 public enum SystemMachineError: Error, Equatable, Sendable {
     /// A member's state is not of the member's model. A system always stores each member's own machine.
     case memberMismatch
+    /// No complete value exists on which to ask this authored fixed getter.
+    case noAssumptionReceiver(model: String, name: String)
     case unresolvedLink(String)
     /// An own action called an action inside a wired member that made a request. Only a member's own actions, called
     /// directly, request as the member.
@@ -1021,10 +1053,13 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
     /// The member's claims by their Swift names under its role: `phone.paired`.
     let claimSwiftNames: [Spec.Property: String]
     /// The member's starts, for the Configuration of the model holding it.
-    let initial: @Sendable (Spec.Configuration) throws -> [SystemMemberState]
+    let initial: @Sendable (Spec.Configuration, inout _FixedConfiguration?) throws -> [SystemMemberState]
     let violated: @Sendable (SystemMemberState, Set<Spec.Property>, Int) throws -> [Spec.Property]
     let reached: @Sendable (SystemMemberState, Set<Spec.Property>) throws -> [Spec.Property]
     let holdsConstraints: @Sendable (SystemMemberState) throws -> Bool
+    let stateConstraintNames: [String]
+    let actionConstraintNames: [String]
+    let allowsStep: (@Sendable (SystemMemberState, SystemMemberState) throws -> Bool)?
     let temporal: @Sendable (SystemMemberState, Set<Spec.Property>, Int) throws
         -> [Spec.Property: TemporalCondition<TemporalPredicate>]
     /// The ids of the member's claims made once for each id, as a report shows them.
@@ -1141,7 +1176,7 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         @Sendable func path(_ number: Int) -> String {
             role + "[" + MemberID<Machine.SystemModel>(number: number).description + "]"
         }
-        initial = { _ in
+        initial = { _, _ in
             // Validate bound clients before exploration. A safety check may never project the empty dictionary.
             if boundClient(SystemLinkReference.supplied) { _ = try starts() }
             return [SystemMemberState(copies: [])]
@@ -1164,9 +1199,30 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
             }
             return Machine.Property.allCases.filter(reached.contains).map(property)
         }
+        stateConstraintNames = Machine.stateConstraintNames.map { SystemFormalNames.stepName(role: role, label: $0) }
+        actionConstraintNames = Machine.actionConstraintNames.map { SystemFormalNames.stepName(role: role, label: $0) }
+        if Machine.hasActionConstraint {
+            allowsStep = { before, after in
+                // The two rosters are sorted by ID. Only a surviving copy has a pair of endpoints.
+                var next = 0
+                for old in before.copies {
+                    while next < after.copies.count && after.copies[next].number < old.number { next += 1 }
+                    guard next < after.copies.count else { break }
+                    guard old.number == after.copies[next].number else { continue }
+                    guard let source = old.machine as? Machine, let target = after.copies[next].machine as? Machine else {
+                        throw SystemMachineError.memberMismatch
+                    }
+                    if try !source.satisfiesActionConstraint(to: target) { return false }
+                    next += 1
+                }
+                return true
+            }
+        } else {
+            allowsStep = nil
+        }
         holdsConstraints = { state in
             try state.copies(as: Machine.self).allSatisfy {
-                try $0.machine.assumptionsHold() && $0.machine.satisfiesStateConstraint()
+                try $0.machine.satisfiesStateConstraint()
             }
         }
         temporal = { _, checking, _ in
@@ -1310,7 +1366,7 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         memberAction: @escaping @Sendable (Spec.Action) -> Machine.Action?,
         property: @escaping @Sendable (Machine.Property) -> Spec.Property
     ) {
-        self.init(Machine.self, role: role, starts: { _ in try Machine.initialMachines() }, linked: linked,
+        self.init(Machine.self, role: role, starts: { _, checking in try Machine._memberStarts(checking: &checking) }, linked: linked,
             action: action, memberAction: memberAction, property: property)
     }
 
@@ -1323,13 +1379,15 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         memberAction: @escaping @Sendable (Spec.Action) -> Machine.Action?,
         property: @escaping @Sendable (Machine.Property) -> Spec.Property
     ) {
-        self.init(Machine.self, role: role, starts: { try Machine.initialMachines(configuration: configuration($0)) },
+        self.init(Machine.self, role: role, starts: { settings, checking in
+                try Machine._memberStarts(configuration: configuration(settings), checking: &checking)
+            },
             linked: linked, action: action, memberAction: memberAction, property: property)
     }
 
     private init<Machine: SystemMemberMachine>(
         _: Machine.Type, role: String,
-        starts: @escaping @Sendable (Spec.Configuration) throws -> [Machine], linked: Bool,
+        starts: @escaping @Sendable (Spec.Configuration, inout _FixedConfiguration?) throws -> [Machine], linked: Bool,
         action: @escaping @Sendable (Machine.Action) -> Spec.Action,
         memberAction: @escaping @Sendable (Spec.Action) -> Machine.Action?,
         property: @escaping @Sendable (Machine.Property) -> Spec.Property
@@ -1373,8 +1431,10 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         @Sendable func own(_ checking: Set<Spec.Property>) -> Set<Machine.Property> {
             Set(checking.compactMap { memberClaims[$0] })
         }
-        initial = { configuration in
-            try starts(configuration).map { SystemMemberState(try $0._systemStep().member) }
+        initial = { configuration, checking in
+            let alternatives = try starts(configuration, &checking)
+            try checking?.checkLeaf(alternatives)
+            return try alternatives.map { SystemMemberState(try $0._systemStep().member) }
         }
         violated = { state, checking, level in
             let selected = own(checking)
@@ -1386,9 +1446,18 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
             guard !selected.isEmpty else { return [] }
             return try state.machine(as: Machine.self).matchedReachabilityProperties(checking: selected).map(property)
         }
+        stateConstraintNames = Machine.stateConstraintNames.map { SystemFormalNames.stepName(role: role, label: $0) }
+        actionConstraintNames = Machine.actionConstraintNames.map { SystemFormalNames.stepName(role: role, label: $0) }
+        if Machine.hasActionConstraint {
+            allowsStep = { before, after in
+                try before.machine(as: Machine.self).satisfiesActionConstraint(to: after.machine(as: Machine.self))
+            }
+        } else {
+            allowsStep = nil
+        }
         holdsConstraints = { state in
             let machine = try state.machine(as: Machine.self)
-            return try machine.assumptionsHold() && machine.satisfiesStateConstraint()
+            return try machine.satisfiesStateConstraint()
         }
         temporal = { state, checking, index in
             let selected = own(checking)
@@ -1720,6 +1789,7 @@ public struct SystemPassthrough<Spec: SystemSpecification>: Sendable {
 public struct SystemClaim<Spec: SystemSpecification>: Sendable {
     enum Kind: Sendable {
         case invariant(swiftName: String, @Sendable (Spec.Model) throws -> Bool)
+        case move(swiftName: String, @Sendable (SystemSnapshot, SystemSnapshot) throws -> Bool)
         case reachable(@Sendable (Spec.Model) throws -> Bool)
         case temporal(@Sendable (Spec.Model) throws -> TemporalProperty)
         /// One formula for each id. The model gives the ids, as a report shows them, and they never change.
@@ -1735,6 +1805,18 @@ public struct SystemClaim<Spec: SystemSpecification>: Sendable {
     public static func invariant(_ property: Spec.Property, name: String, swiftName: String? = nil,
                                  observesSystem: Bool = true, _ holds: @escaping @Sendable (Spec.Model) throws -> Bool) -> Self {
         Self(property: property, name: name, kind: .invariant(swiftName: swiftName ?? name, holds), observesSystem: observesSystem)
+    }
+
+    /// The getter reads the destination with the complete source bound as `previous`. A field read
+    /// does not probe any other enabled turn at either end of the move.
+    public static func move(_ property: Spec.Property, name: String, swiftName: String, observesSystem: Bool,
+                            _ holds: @escaping @Sendable (Spec.Model) throws -> Bool) -> Self where Spec.Model: Sendable {
+        Self(property: property, name: name, kind: .move(swiftName: swiftName) { before, after in
+            try _authoredMove(from: before, to: after, load: { snapshot in
+                if observesSystem { return try SystemMachine<Spec>.model(at: snapshot) }
+                return try SystemMachine<Spec>.modelForStep(at: snapshot)
+            }, holds)
+        }, observesSystem: observesSystem)
     }
 
     public static func reachable(_ property: Spec.Property, name: String, observesSystem: Bool = true,

@@ -1712,6 +1712,9 @@ struct PathSearch {
         public static func _moves(from before: Snapshot, to after: Snapshot) -> SwiftTLA.TLAValue.BooleanLiteralType {
             before != after && (before.state != after.state || before._value_pc_19 != after._value_pc_19 || !after._value__swiftTLA_effects_18.isEmpty)
         }
+        public static var _firstFixedAssumption: SwiftTLA.TLAValue.StringLiteralType? {
+            nil
+        }
         public func assumptionsHold() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             true
         }
@@ -2595,13 +2598,6 @@ struct PathSearch {
     }
 
     @_documentation(visibility: internal)
-    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
-        [SwiftTLA._LinkedClaim("pathFollowsMoves", .invariant, holds: {
-                    $0.`pathFollowsMoves`
-                })]
-    }
-
-    @_documentation(visibility: internal)
     public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
         _swiftTLAPosition == .finished
     }
@@ -2652,7 +2648,7 @@ struct PathSearch {
         #else
         let _build = "release"
         #endif
-        return ("13d376ee61d53ab93ee463e13358dd17e26141cc620111795107ef7ef59545d1", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("2f5f4f7a8031582e3fd9079f27ea593a6b63da55f00733a6c01594d512c51268", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

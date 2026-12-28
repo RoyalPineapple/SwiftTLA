@@ -786,6 +786,9 @@ struct FairLoopSearch {
         public static func _moves(from before: Snapshot, to after: Snapshot) -> SwiftTLA.TLAValue.BooleanLiteralType {
             before != after && (before.state != after.state || !after._value__swiftTLA_effects_8.isEmpty)
         }
+        public static var _firstFixedAssumption: SwiftTLA.TLAValue.StringLiteralType? {
+            nil
+        }
         public func assumptionsHold() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             true
         }
@@ -1329,17 +1332,28 @@ struct FairLoopSearch {
 
     @_documentation(visibility: internal)
     public static func _initialValues(configuration _configuration: SwiftTLA.EmptyModelConfiguration) throws -> [Self] {
+        var _checking: SwiftTLA._FixedConfiguration?
+        return try _initialValues(configuration: _configuration, checking: &_checking)
+    }
+
+    @_documentation(visibility: internal)
+    public static func _initialValues(configuration _configuration: SwiftTLA.EmptyModelConfiguration,
+                                      checking _checking: inout SwiftTLA._FixedConfiguration?) throws -> [Self] {
         let _own = try OwnMachine.initialMachines().map {
             try $0._systemStep().member._systemModel()
         }
-        let _part0 = try TarjanSplitter._initialValues(configuration: .init())
-        let _part1 = try GroupJudge._initialValues(configuration: .init())
-        return SwiftTLA._initialProduct([_own.count, _part0.count, _part1.count]) { _indices in
+        let _part0 = try TarjanSplitter._initialValues(configuration: .init(), checking: &_checking)
+        let _part1 = try GroupJudge._initialValues(configuration: .init(), checking: &_checking)
+        let _values: [Self] = SwiftTLA._initialProduct([_own.count, _part0.count, _part1.count]) { _indices in
             var _root = _own[_indices[0]]
             _root.`_splitter` = _part0[_indices[1]]
             _root.`_judge` = _part1[_indices[2]]
             return _root
         }
+        try _checking?.checkHolder(_SwiftTLASystem.self, starts: _values) {
+            $0
+        }
+        return _values
     }
 
     public enum _SwiftTLASystem: SwiftTLA.SystemSpecification, SwiftTLA._OwnedSystemLoading, SwiftTLA._SystemInvariantAggregate, SwiftTLA._SystemInvariantQueries {
@@ -1370,8 +1384,9 @@ struct FairLoopSearch {
         public typealias Gateway = any FairLoopSearch.Services
 
 
-        public static func _ownedInitialValues(configuration: SwiftTLA.EmptyModelConfiguration) throws -> [Model] {
-        try Model._initialValues(configuration: configuration)
+        public static func _ownedInitialValues(configuration: SwiftTLA.EmptyModelConfiguration,
+                                           checking: inout SwiftTLA._FixedConfiguration?) throws -> [Model] {
+        try Model._initialValues(configuration: configuration, checking: &checking)
         }
         public typealias OwnAction = FairLoopSearch.OwnMachine.Action
         public typealias OwnEffect = FairLoopSearch.OwnMachine.SystemEffects.Effect
@@ -1637,6 +1652,9 @@ struct FairLoopSearch {
                 $0.`finishes`
             }
         ]
+        public static let _assumptions: [SwiftTLA.SystemAssumption<FairLoopSearch>] = []
+        public static let _stateConstraints: [SwiftTLA.SystemStateConstraint<FairLoopSearch>] = []
+        public static let _actionConstraints: [SwiftTLA.SystemActionConstraint<FairLoopSearch>] = []
 
         public static var queueOverfill: Property? {
             nil
@@ -1704,18 +1722,6 @@ struct FairLoopSearch {
                             }
                         })], SwiftTLA._ownedMemberFairness(\Self.`splitter`, box: 1, named: "splitter"),
                 SwiftTLA._ownedMemberFairness(\Self.`judge`, box: 2, named: "judge")])
-    }
-
-    @_documentation(visibility: internal)
-    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
-        ([SwiftTLA._LinkedClaim("fairGroupsAreFair", .invariant, holds: {
-                        $0.`fairGroupsAreFair`
-                    }),
-                SwiftTLA._LinkedClaim("retriesShrink", .invariant, holds: {
-                        $0.`retriesShrink`
-                    })] as [SwiftTLA._LinkedClaim<Self>])
-        + SwiftTLA._ownedMemberClaims(\Self.`splitter`, named: "splitter")
-        + SwiftTLA._ownedMemberClaims(\Self.`judge`, named: "judge")
     }
 
     @_documentation(visibility: internal)
@@ -2018,7 +2024,7 @@ struct FairLoopSearch {
         #else
         let _build = "release"
         #endif
-        return ("616a582dc498f51aa3c3bef196d9a606faeac7d63ca4ddb854f846817b5e4eeb", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
+        return ("3d06f2343a3767e4b00022bb2fe553cfac09f9ee4f38b74a01bde02f68d81c3f", _build + ":" + OutputRequests._swiftTLAOutputDigest, [TarjanSplitter.self, GroupJudge.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

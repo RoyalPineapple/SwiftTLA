@@ -21,6 +21,7 @@ struct ModelReader {
     /// A declaration can resolve its own process even when its refinement
     /// target is in a different file. This never grants a model a success record.
     private(set) var resolvedProcesses: [Model.Process] = []
+    private(set) var resolvedSites: [Gate.OwnerSite] = []
     /// Swift also needs async signatures for procedures whose turns were inlined.
     private(set) var procedureNames: Set<String> = []
     private(set) var stepResults: [String: Gate.StepResult] = [:]
@@ -62,6 +63,7 @@ struct ModelReader {
     mutating func read(_ declaration: StructDeclSyntax, header: Gate.ModelHeader) -> Read? {
         let name = header.name
         resolvedProcesses = []
+        resolvedSites = []
         procedureNames = []
         stepResults = [:]
         implicitSteps = [:]
@@ -69,6 +71,10 @@ struct ModelReader {
         linkedCalls = [:]
         var expressions = ExprReader(file: file, modelName: declaration.name.text, declarationFiles: declarationFiles)
         // A refusal for the requests themselves comes from the model's header.
+        // A composed body also contains generated priority tests and carried
+        // child queries. Only this declaration's own selections need Swift cases.
+        var queriedTurns = Set<Int>()
+        expressions.recordTurnSelection = { queriedTurns.insert($0) }
         expressions.requests = (try? Gate.inPlaceRequests(in: declaration)) ?? [:]
         expressions.opaqueTypeCalls = opaqueTypeCalls
         for parameter in header.keyParameters { expressions.aliases[parameter] = .key(parameter) }
@@ -118,7 +124,6 @@ struct ModelReader {
             var storage = Model.Field.Storage.state
         }
         var slots: [Slot] = []
-        var actions: [Model.Action] = []
         var claims: [Model.Claim] = []
         var claimIndices: [Int: Int] = [:]
         var checks: [SyntaxIdentifier: Gate.CheckingDeclaration] = [:]
@@ -560,6 +565,10 @@ struct ModelReader {
             do throws(Refusal) {
                 var held = Held(name: name, field: field, member: member, helperBase: helpers.count, queues: queues)
                 held.bindings = bindings[String(name.drop(while: { $0 == "$" }))] ?? [:]
+                if declared.copies, let fixed = member.model.claims.first(where: { $0.role == .assumption }) {
+                    throw expressions.refuse(node, "The @Assumption `\(fixed.name.swift)` of `\(name)` needs one fixed "
+                        + "member at startup. A dictionary of copies can be empty, so it cannot supply that receiver.")
+                }
                 if declared.copies {
                     // What the member's code reads as its own state is the copy under this id, for each id the
                     // dictionary holds.
@@ -1065,6 +1074,49 @@ struct ModelReader {
             } catch { refusals.append(error) }
         }
 
+        // A helper or guard can ask for a later step. Reserve each body once in
+        // checked action order. The same address feeds the query and its process.
+        var bodies: [Model.Action?] = []
+        func reserve(_ count: Int) -> Range<Int> {
+            let first = bodies.count
+            bodies.append(contentsOf: repeatElement(nil, count: count))
+            return first..<bodies.count
+        }
+        let inputSlots = reserve(steps.count)
+        let roles = holding.owned.values.sorted { $0.field.index < $1.field.index }
+        let inheritedTakes = roles.map { ($0, reserve($0.member.model.takes.count)) }
+        let wireSlots = localWires.compactMap { wire in
+            holding.owned[wire.role].map { ($0, wire.field, reserve(1).lowerBound) }
+        }
+        let carriedTurns = roles.flatMap { held in
+            held.member.model.processes.map { process in (held, process, reserve(process.steps.count)) }
+        }
+        let ownSites = ownProcesses.enumerated().map { index, entry in
+            reserve(entry.shape.sites.count).enumerated().map { ordinal, action in
+                Gate.OwnerSite(path: [], process: index, ordinal: ordinal, action: action)
+            }
+        }
+        for (entry, sites) in zip(ownProcesses, ownSites) where entry.shape.family == nil {
+            for binding in sites {
+                let site = entry.shape.sites[binding.ordinal]
+                guard site.region == nil, site.frame == nil, !site.service, site.linked == nil else { continue }
+                expressions.selectedTurns.append(.init(name: Name.unescaped(site.step.name.text),
+                    site: binding, handles: [], ownBox: header.isSystem))
+            }
+        }
+        // Carry only plain owned roles. A linked process or a copy requires a
+        // different observer or a binding. Neither can supply this target.
+        for (held, process, slots) in carriedTurns where held.queues == nil && held.copies == nil && !process.linked {
+            for target in held.member.enabledSites {
+                let origin = target.site
+                guard process.steps.indices.contains(origin.ordinal), process.steps[origin.ordinal] == origin.action else { continue }
+                let site = Gate.OwnerSite(path: [held.field.index] + origin.path, process: origin.process,
+                    ordinal: origin.ordinal, action: slots.lowerBound + origin.ordinal)
+                expressions.selectedTurns.append(.init(name: target.name, site: site,
+                    handles: [held.name] + target.handles, ownBox: target.ownBox))
+            }
+        }
+
         // A computed property can inspect the process's current position. Its signature
         // is already available to the process domain, but its body needs the position field.
         var checked = pending.map { ($0.index, $0.node) }
@@ -1075,7 +1127,7 @@ struct ModelReader {
                 scope.library = node.parent.flatMap { owners[$0.id] }
                 defer { scope.library = nil }
                 var reader = expressions
-                if scope.library == nil { reader.selectedActions = steps }
+                if scope.library == nil { reader.selectedActions = steps } else { reader.selectedTurns = [] }
                 let qualified = scope.library.map { _ in
                     DeclarationNames.tlaDeclarationStem(declared.name.split(separator: ".").joined(separator: "_"))
                 }
@@ -1159,14 +1211,6 @@ struct ModelReader {
         /// An `@Invariant` that reads `previous`: a claim about every move, read like an action constraint, with the
         /// state before the move as fields and the state after it as parameters.
         func moveClaim(_ body: CodeBlockItemListSyntax, _ variable: VariableDeclSyntax, _ label: Name) throws(Refusal) -> Model.Claim {
-            let held = declaration.memberBlock.members.contains { member in
-                guard let attributes = member.decl.as(VariableDeclSyntax.self)?.attributes else { return false }
-                return attributes.has(Vocabulary.owned) || attributes.has(Vocabulary.linked)
-            }
-            if held {
-                throw expressions.refuse(variable, "A model with members cannot read `previous` yet. Check the move in the "
-                    + "member that makes it.")
-            }
             var reader = expressions
             reader.readsPrevious = true
             scope.parameters = []
@@ -1313,14 +1357,16 @@ struct ModelReader {
             default: break
             }
             guard let role = check.role.claimRole else { throw expressions.refuse(variable, check.role.propertyForm) }
-            if role == .invariant, Gate.readsPrevious(body) {
+            if role == .invariant, check.readsPrevious {
                 claims.append(try moveClaim(body, variable, label))
                 return
             }
             var claim = expressions
             claim.readsArrival = true
             claim.recordsEvaluations = role == .assumption && fields.isEmpty && steps.isEmpty && processFunctions.isEmpty
-            if role != .assumption {
+            if role == .assumption {
+                claim.selectedTurns = []
+            } else {
                 claim.selectedActions = steps
                 scope.pendingDeliveryQueues = pendingFields
             }
@@ -1400,7 +1446,7 @@ struct ModelReader {
             refusals.append(error)
             return nil
         }
-        for input in steps {
+        for (id, input) in zip(inputSlots, steps) {
             do throws(Refusal) {
                 let function = input.method
                 guard let body = function.body else {
@@ -1426,34 +1472,27 @@ struct ModelReader {
                     reader: actionExpressions, scope: &scope) { (inner: inout Scope, skip: Int) throws(Refusal) in
                     try actionReader.readBody(body.statements, &inner, step: true, skipping: skip, returning: resultType)
                 }
-                actions.append(
-                    .init(name: name, parameters: parameters,
-                        fairness: input.fairness, body: reset + read, span: expressions.span(function),
-                        fairnessProjection: projection, result: result))
+                bodies[id] = .init(name: name, parameters: parameters, fairness: input.fairness,
+                    body: reset + read, span: expressions.span(function), fairnessProjection: projection, result: result)
             } catch { refusals.append(error) }
         }
 
         checkHelpers()
-        if actions.count == steps.count, Model.actionOrder(actions, queries: Model.helperQueries(helpers.compactMap { $0 })) == nil {
-            refusals.append(expressions.refuse(declaration.name, "Actions cannot ask whether each other is enabled in a cycle."))
-            return nil
-        }
-
         // Each linked member: a step in which it takes the next message from its inbox, and a
         // step in which this model's `@Outputs(of:)` method takes the next output it said. A member
         // that holds linked members of its own brings its steps that move their messages. Each of
         // these steps is also its queue's take, before the room check: `NoUnacceptedMessage`
         // asks that it be possible whenever the queue holds a message. A member's takes line up
         // with its steps after the authored ones.
-        let authored = actions.count
+        let authored = inputSlots.count
         var takes: [Model.Take] = []
         var ownTakes: [(Held, FieldID, Int, Int)] = []
         var invocations: [LinkedCalls.Invocation] = []
         var pendingCalls: [LinkedCalls.Invocation] = []
-        for held in holding.owned.values.sorted(by: { $0.field.index < $1.field.index }) {
+        for (held, slots) in inheritedTakes {
             do throws(Refusal) {
                 let carried = held.member.model.actions.dropFirst(held.member.authored)
-                for (action, take) in zip(carried, held.member.model.takes) {
+                for (id, (action, take)) in zip(slots, zip(carried, held.member.model.takes)) {
                     let name = held.queues == nil ? held.name : String(held.name.dropFirst())
                     let body = try scope.block { (inner: inout Scope) throws(Refusal) -> [Stmt] in
                         try statements.carry(action, of: held, arguments: nil, &inner)
@@ -1462,7 +1501,7 @@ struct ModelReader {
                     let step = try held.addressed(.init(name: Name("\(name).\(action.name.swift)",
                         tla: "\(name)_\(action.name.tla ?? action.name.swift)"),
                         parameters: action.parameters, fairness: action.fairness, body: body, span: action.span))
-                    actions.append(step)
+                    bodies[id] = step
                     guard let position = held.member.positions[take.field.index] else {
                         throw Refusal(message: "A member's queue is not in its state.", span: take.span)
                     }
@@ -1475,35 +1514,34 @@ struct ModelReader {
                 }
             } catch { refusals.append(error) }
         }
-        // Reserve local wire indices before carrying process turns. Returns use
-        // the checked invocation records collected from those turns.
-        for wire in localWires {
-            let field = fields[wire.field.index]
-            guard let owner = holding.owned[wire.role] else { continue }
-            ownTakes.append((owner, wire.field, actions.count, takes.count))
-            actions.append(.init(name: field.name, parameters: [], fairness: .weak, body: [], span: field.span))
+        // Fill local wire handlers after resolving the sites that issue calls.
+        for (owner, fieldID, id) in wireSlots {
+            let field = fields[fieldID.index]
+            ownTakes.append((owner, fieldID, id, takes.count))
+            bodies[id] = .init(name: field.name, parameters: [], fairness: .weak, body: [], span: field.span)
             takes.append(.init(name: Name(field.name.swift + ".takes", tla: (field.name.tla ?? field.name.swift) + "_takes"),
-                field: wire.field, path: [], body: [], span: field.span))
+                field: fieldID, path: [], body: [], span: field.span))
         }
 
         // All process steps follow the queue takes, including those of nested members.
         var processList: [Model.Process] = []
         // A linked member takes no message while one of its own owned members can take a turn, as its own export says.
         var busy: [String: [(member: Model.Process, carried: Model.Process)]] = [:]
-        for held in holding.owned.values.sorted(by: { $0.field.index < $1.field.index }) {
-            for memberProcess in held.member.model.processes {
-                do throws(Refusal) {
-                    let (carried, steps, calls) = try statements.carry(memberProcess, of: held, startingAt: actions.count, reset: reset, &scope)
-                    invocations += calls
-                    processList.append(carried)
-                    if held.queues != nil, !memberProcess.path.isEmpty, !memberProcess.linked {
-                        busy[held.name, default: []].append((memberProcess, carried))
-                    }
-                    actions += steps
-                } catch { refusals.append(error) }
-            }
+        for (held, memberProcess, slots) in carriedTurns {
+            do throws(Refusal) {
+                let (carried, steps, calls) = try statements.carry(memberProcess, of: held, startingAt: slots.lowerBound, reset: reset, &scope)
+                invocations += calls
+                processList.append(carried)
+                if held.queues != nil, !memberProcess.path.isEmpty, !memberProcess.linked {
+                    busy[held.name, default: []].append((memberProcess, carried))
+                }
+                guard carried.steps.elementsEqual(slots), steps.count == slots.count else {
+                    throw Refusal(message: "A carried turn lost its checked site.", span: memberProcess.span)
+                }
+                for (id, body) in zip(slots, steps) { bodies[id] = body }
+            } catch { refusals.append(error) }
         }
-        func readProcess(_ shape: ProcessReader.Shape, position: FieldID) {
+        func readProcess(_ shape: ProcessReader.Shape, position: FieldID, sites: [Gate.OwnerSite]) {
             do throws(Refusal) {
                 var (read, plan) = try processes.actions(shape, position: position, statements: actionReader, reset: reset, &scope)
                 if shape.family != nil, !several, steps.isEmpty, holding.owned.isEmpty, reset.isEmpty, refinements.isEmpty,
@@ -1512,20 +1550,37 @@ struct ModelReader {
                 }
                 let finished = try processes.finished(shape, position: position, &scope)
                 var own = Model.Process(name: shape.name, family: shape.family, position: position, positions: shape.positions,
-                    steps: Array(actions.count..<(actions.count + plan.turns.count)), finished: finished, span: expressions.span(shape.process))
+                    steps: sites.map(\.action), finished: finished, span: expressions.span(shape.process))
+                guard sites.count == plan.turns.count else {
+                    throw expressions.refuse(shape.process, "Every process turn must retain its checked site.")
+                }
                 own.plan = plan
                 for (site, turn) in plan.turns.enumerated() {
                     if let call = turn.call {
-                        invocations.append(.init(call, turn: turn, process: own, site: site, action: actions.count + site))
+                        invocations.append(.init(call, turn: turn, process: own, site: site, action: own.steps[site]))
                     }
                 }
                 resolvedProcesses.append(own)
-                actions += try read.get()
+                let checked = try read.get()
+                guard checked.count == sites.count else {
+                    throw expressions.refuse(shape.process, "Every process site must have one checked action.")
+                }
+                resolvedSites += sites
+                for (site, body) in zip(sites, checked) { bodies[site.action] = body }
                 processList.append(own)
             } catch { refusals.append(error) }
         }
 
-        for (shape, position) in ownProcesses { readProcess(shape, position: position) }
+        for (entry, sites) in zip(ownProcesses, ownSites) {
+            readProcess(entry.shape, position: entry.position, sites: sites)
+        }
+        var actions = bodies.compactMap { $0 }
+        guard actions.count == bodies.count else { return nil }
+        if Model.actionOrder(actions, queries: Model.helperQueries(helpers.compactMap { $0 })) == nil {
+            refusals.append(expressions.refuse(declaration.name, "Actions cannot ask whether each other is enabled in a cycle."))
+            return nil
+        }
+
         for invocation in invocations {
             do throws(Refusal) {
                 guard let target = holding.owned["$" + invocation.service] else {
@@ -1966,6 +2021,8 @@ struct ModelReader {
                 uniquingKeysWith: { first, _ in first })
             for link in holding.requiredLinks.keys { routes[.requirement(link)] = link }
             var member = Member(try made(actions), actions: steps, outputGraph: outputGraph)
+            member.enabledSites = expressions.selectedTurns
+            member.queriedSites = expressions.selectedTurns.filter { queriedTurns.contains($0.site.action) }
             // The held-turn descriptor numbers the holder's own box first, then its roles
             // in declaration order. The holding map itself has no iteration order.
             let hasOwnPart = !steps.isEmpty || !ownProcesses.isEmpty || !handlers.isEmpty

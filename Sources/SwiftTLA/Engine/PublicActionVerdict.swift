@@ -744,6 +744,9 @@ package struct PublicActionVerdict {
                 $0.name < $1.name
             }
         }
+        public static var _firstFixedAssumption: SwiftTLA.TLAValue.StringLiteralType? {
+            nil
+        }
         public func assumptionsHold() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             true
         }
@@ -1238,19 +1241,6 @@ package struct PublicActionVerdict {
     }
 
     @_documentation(visibility: internal)
-    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
-        [SwiftTLA._LinkedClaim("evaluatedInteractionHasAVerdict", .invariant, holds: {
-                    $0.`evaluatedInteractionHasAVerdict`
-                }),
-            SwiftTLA._LinkedClaim("invalidStartIsSeparate", .invariant, holds: {
-                    $0.`invalidStartIsSeparate`
-                }),
-            SwiftTLA._LinkedClaim("passedRequiresCorrectResultAndRollback", .invariant, holds: {
-                    $0.`passedRequiresCorrectResultAndRollback`
-                })]
-    }
-
-    @_documentation(visibility: internal)
     public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
         true
     }
@@ -1300,7 +1290,7 @@ package struct PublicActionVerdict {
         #else
         let _build = "release"
         #endif
-        return ("3861f05fc9ce5165df3ad9ef859aa46b77e56a28b7219f7d74266ed62d49f650", _build, [])
+        return ("6ada4d102cdf30df015a309d0dd4f6cbeee739b5f4e67ec65b5bdeb6a6391845", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

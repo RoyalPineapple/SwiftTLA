@@ -97,7 +97,12 @@ package struct CheckRequest<Machine: StateMachine>: ModelValidationScenario {
     package func formalInteractions() throws -> [FormalPublicActionContract] { try interactions.formal() }
     package func checkPublicActions() throws -> [PublicActionResult] { try interactions.check() }
 
-    package func initialMachines() throws -> [Machine] { try starts(usesSampledInitialStates) }
+    package func initialMachines() throws -> [Machine] {
+        let initial = try starts(usesSampledInitialStates)
+        // The report requires a first state before the checker can ask for its initial row.
+        try _FixedConfiguration.checkEmptyLeaf(initial)
+        return initial
+    }
 
     package func fairnessConditions(on machine: Machine) throws -> [MachineFairnessCondition<Machine.Snapshot, Machine.Action>] {
         try fairnessGroup.map { try machine._fairnessGroupConditions($0) } ?? machine.fairnessConditions()

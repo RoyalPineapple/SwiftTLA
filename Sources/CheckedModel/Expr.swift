@@ -17,6 +17,13 @@ public struct Expr: Hashable, Sendable {
     }
     package var reservation: Reservation?
 
+    /// An authored query asks whether an instance can commit, including a silent
+    /// turn. The scheduler asks whether any instance changes state or emits.
+    public enum EnabledProbe: Hashable, Sendable {
+        case acceptance
+        case movement
+    }
+
     public indirect enum Kind: Hashable, Sendable {
         case bool(Bool)
         case int(Int)
@@ -54,7 +61,7 @@ public struct Expr: Hashable, Sendable {
         /// A helper applied to its arguments; a computed property has none.
         case call(HelperID, [Expr])
         /// Whether a selected action can take a step from the current state.
-        case enabled(ActionID, [Expr])
+        case enabled(ActionID, [Expr], EnabledProbe)
         case apply(Op, [Expr])
         /// `c ? a : b`. Only the chosen arm is evaluated.
         case conditional(Expr, Expr, Expr)
@@ -192,8 +199,8 @@ public struct Expr: Hashable, Sendable {
     package static func parameter(_ id: ParameterID, _ type: ModelType, at span: SourceSpan) -> Expr { Expr(.parameter(id), type, span) }
     package static func local(_ id: LocalID, _ type: ModelType, at span: SourceSpan) -> Expr { Expr(.local(id), type, span) }
 
-    package static func enabled(_ id: ActionID, _ arguments: [Expr], at span: SourceSpan) -> Expr {
-        Expr(.enabled(id, arguments), .bool, span)
+    package static func enabled(_ id: ActionID, _ arguments: [Expr], probe: EnabledProbe, at span: SourceSpan) -> Expr {
+        Expr(.enabled(id, arguments, probe), .bool, span)
     }
 
     /// A call. `result` is the helper's declared type; the model checks the arguments against
@@ -269,7 +276,7 @@ extension Expr {
         case .record(let parts): kind = .record(parts.map(m))
         case .recordField(let base, let index): kind = .recordField(m(base), index)
         case .recordWith(let base, let index, let value): kind = .recordWith(m(base), index, m(value))
-        case .enabled(let id, let arguments): kind = .enabled(id, arguments.map(m))
+        case .enabled(let id, let arguments, let probe): kind = .enabled(id, arguments.map(m), probe)
         case .call(let id, let arguments): kind = .call(move.helper(id), arguments.map(m))
         case .apply(let op, let operands): kind = .apply(op, operands.map(m))
         case .conditional(let test, let yes, let no): kind = .conditional(m(test), m(yes), m(no))

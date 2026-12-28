@@ -1351,6 +1351,9 @@ package struct DependencyOrder {
                 $0.name < $1.name
             }
         }
+        public static var _firstFixedAssumption: SwiftTLA.TLAValue.StringLiteralType? {
+            "validConfiguration"
+        }
         private static func _assumptionsHold(in state: Snapshot, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _model = try Self._authoredModel(state, configuration: configuration)
             return _model.`validConfiguration`
@@ -1926,37 +1929,6 @@ package struct DependencyOrder {
     }
 
     @_documentation(visibility: internal)
-    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
-        [SwiftTLA._LinkedClaim("validConfiguration", .assumption, holds: {
-                    $0.`validConfiguration`
-                }),
-            SwiftTLA._LinkedClaim("cursorsStayInRange", .invariant, holds: {
-                    $0.`cursorsStayInRange`
-                }),
-            SwiftTLA._LinkedClaim("orderHoldsEachPlacedDeclarationOnce", .invariant, holds: {
-                    $0.`orderHoldsEachPlacedDeclarationOnce`
-                }),
-            SwiftTLA._LinkedClaim("everyDependencyComesFirst", .invariant, holds: {
-                    $0.`everyDependencyComesFirst`
-                }),
-            SwiftTLA._LinkedClaim("eachPlacedDeclarationIsTheFirstReadyOne", .invariant, holds: {
-                    $0.`eachPlacedDeclarationIsTheFirstReadyOne`
-                }),
-            SwiftTLA._LinkedClaim("lowestIsTheFirstUnplacedDeclaration", .invariant, holds: {
-                    $0.`lowestIsTheFirstUnplacedDeclaration`
-                }),
-            SwiftTLA._LinkedClaim("pathFollowsTheFirstUnplacedDependency", .invariant, holds: {
-                    $0.`pathFollowsTheFirstUnplacedDependency`
-                }),
-            SwiftTLA._LinkedClaim("finishedRunHasAnOrderOrACycle", .invariant, holds: {
-                    $0.`finishedRunHasAnOrderOrACycle`
-                }),
-            SwiftTLA._LinkedClaim("cycleIsFirstRepeatedPathSuffix", .invariant, holds: {
-                    $0.`cycleIsFirstRepeatedPathSuffix`
-                })]
-    }
-
-    @_documentation(visibility: internal)
     public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
         _swiftTLAPosition == .finished
     }
@@ -2015,7 +1987,7 @@ package struct DependencyOrder {
         #else
         let _build = "release"
         #endif
-        return ("9fbab60f89b99f7f8f4bf3c279c200bef089615e94e41ddc5cd020916a2074fb", _build, [])
+        return ("13e6fe0701b7301f4b577dcbd531d7cf3caa80d694fdafcfbf073af9afb1c55a", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

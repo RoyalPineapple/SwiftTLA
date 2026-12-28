@@ -871,6 +871,9 @@ package struct OutcomeDispatch {
                 $0.name < $1.name
             }
         }
+        public static var _firstFixedAssumption: SwiftTLA.TLAValue.StringLiteralType? {
+            "validAlternatives"
+        }
         private static func _assumptionsHold(in state: Snapshot, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _model = try Self._authoredModel(state, configuration: configuration)
             return _model.`validAlternatives`
@@ -1363,28 +1366,6 @@ package struct OutcomeDispatch {
     }
 
     @_documentation(visibility: internal)
-    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
-        [SwiftTLA._LinkedClaim("validAlternatives", .assumption, holds: {
-                    $0.`validAlternatives`
-                }),
-            SwiftTLA._LinkedClaim("saturatedCountIsCorrect", .invariant, holds: {
-                    $0.`saturatedCountIsCorrect`
-                }),
-            SwiftTLA._LinkedClaim("firstFaultEndsTheScan", .invariant, holds: {
-                    $0.`firstFaultEndsTheScan`
-                }),
-            SwiftTLA._LinkedClaim("onlyCompleteSuccessesAreClassified", .invariant, holds: {
-                    $0.`onlyCompleteSuccessesAreClassified`
-                }),
-            SwiftTLA._LinkedClaim("onlyOneSuccessIsSelected", .invariant, holds: {
-                    $0.`onlyOneSuccessIsSelected`
-                }),
-            SwiftTLA._LinkedClaim("emptyOrAmbiguousAreDistinguished", .invariant, holds: {
-                    $0.`emptyOrAmbiguousAreDistinguished`
-                })]
-    }
-
-    @_documentation(visibility: internal)
     public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
         true
     }
@@ -1430,7 +1411,7 @@ package struct OutcomeDispatch {
         #else
         let _build = "release"
         #endif
-        return ("26c35da813ed36817215c762fec95b16726517cfc0ba352b47fc3e85fdea91ee", _build, [])
+        return ("90b707cb2f58fdda4beee655ccf48fe103d069a630faa4249e4f993416af273f", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

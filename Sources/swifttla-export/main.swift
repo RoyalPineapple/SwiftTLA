@@ -189,6 +189,7 @@ if let record, let module {
         extension SwiftTLAGateRecord {
             \(judged)
             \(result.demandDeclarations(module: module))
+            \(result.enabledDeclarations(module: module))
             nonisolated var _record_\(module): [Swift.String] { [\(names)] }
             nonisolated var _symmetry_\(module): [Swift.String: SwiftTLA.ValueSymmetryRecord] {
                 [\(symmetries.isEmpty ? ":" : symmetries)]

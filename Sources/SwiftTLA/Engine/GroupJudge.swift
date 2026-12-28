@@ -625,6 +625,9 @@ struct GroupJudge {
         public static func _moves(from before: Snapshot, to after: Snapshot) -> SwiftTLA.TLAValue.BooleanLiteralType {
             before != after && (before.state != after.state || !after._value__swiftTLA_effects_2.isEmpty)
         }
+        public static var _firstFixedAssumption: SwiftTLA.TLAValue.StringLiteralType? {
+            nil
+        }
         public func assumptionsHold() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             true
         }
@@ -1092,11 +1095,6 @@ struct GroupJudge {
     }
 
     @_documentation(visibility: internal)
-    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
-        []
-    }
-
-    @_documentation(visibility: internal)
     public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
         true
     }
@@ -1141,7 +1139,7 @@ struct GroupJudge {
         #else
         let _build = "release"
         #endif
-        return ("fe6e2077591dded6619184dbc38d3a57549526c382691e3a8b1a2f61c7fc1473", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("46f42e9b5ec03a7ec90dd117fc0a190a59c9607541ed7648036955f0cc91868f", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

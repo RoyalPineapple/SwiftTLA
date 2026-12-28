@@ -1990,6 +1990,9 @@ struct SystemScheduling {
                 $0.name < $1.name
             }
         }
+        public static var _firstFixedAssumption: SwiftTLA.TLAValue.StringLiteralType? {
+            "wellFormed"
+        }
         private static func _assumptionsHold(in state: Snapshot, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _model = try Self._authoredModel(state, configuration: configuration)
             return _model.`wellFormed`
@@ -3025,55 +3028,6 @@ struct SystemScheduling {
     }
 
     @_documentation(visibility: internal)
-    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
-        [SwiftTLA._LinkedClaim("wellFormed", .assumption, holds: {
-                    $0.`wellFormed`
-                }),
-            SwiftTLA._LinkedClaim("orderIsPermutation", .invariant, holds: {
-                    $0.`orderIsPermutation`
-                }),
-            SwiftTLA._LinkedClaim("onlyAnEnabledStepIsPicked", .invariant, holds: {
-                    $0.`onlyAnEnabledStepIsPicked`
-                }),
-            SwiftTLA._LinkedClaim("quietExactlyWhenNothingIsEnabled", .invariant, holds: {
-                    $0.`quietExactlyWhenNothingIsEnabled`
-                }),
-            SwiftTLA._LinkedClaim("lastToRunEndsTheOrder", .invariant, holds: {
-                    $0.`lastToRunEndsTheOrder`
-                }),
-            SwiftTLA._LinkedClaim("boundedOvertaking", .invariant, holds: {
-                    $0.`boundedOvertaking`
-                }),
-            SwiftTLA._LinkedClaim("overtakingUsesEarlierPositions", .invariant, holds: {
-                    $0.`overtakingUsesEarlierPositions`
-                }),
-            SwiftTLA._LinkedClaim("oldestFirstChoosesEarliest", .invariant, holds: {
-                    $0.`oldestFirstChoosesEarliest`
-                }),
-            SwiftTLA._LinkedClaim("routingChoosesFirstMatch", .invariant, holds: {
-                    $0.`routingChoosesFirstMatch`
-                }),
-            SwiftTLA._LinkedClaim("stoppingIsTheRule", .invariant, holds: {
-                    $0.`stoppingIsTheRule`
-                }),
-            SwiftTLA._LinkedClaim("idleSystemIsQuiet", .invariant, holds: {
-                    $0.`idleSystemIsQuiet`
-                }),
-            SwiftTLA._LinkedClaim("queueWithinCapacity", .invariant, holds: {
-                    $0.`queueWithinCapacity`
-                }),
-            SwiftTLA._LinkedClaim("firstInFirstOut", .invariant, holds: {
-                    $0.`firstInFirstOut`
-                }),
-            SwiftTLA._LinkedClaim("removedOnlyByAcceptance", .invariant, holds: {
-                    $0.`removedOnlyByAcceptance`
-                }),
-            SwiftTLA._LinkedClaim("insideSendsAreAdmitted", .invariant, holds: {
-                    $0.`insideSendsAreAdmitted`
-                })]
-    }
-
-    @_documentation(visibility: internal)
     public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
         true
     }
@@ -3222,7 +3176,7 @@ struct SystemScheduling {
         #else
         let _build = "release"
         #endif
-        return ("8121a803e771581078a5d3d7e56c1611849f10915232dbcd630f1c5d88b0735d", _build, [])
+        return ("7d49f4a0223ce35fa3046b19b57836b1c16389e1f3cf7e2789d1d0294044f7e6", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

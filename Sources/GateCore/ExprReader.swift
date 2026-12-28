@@ -11,6 +11,8 @@ struct ExprReader {
     var recordsEvaluations = false
     /// The authored actions a claim or another action can ask about.
     var selectedActions: [Gate.ActionHeader] = []
+    var selectedTurns: [Gate.EnabledSite] = []
+    var recordTurnSelection: ((Int) -> Void)?
     /// In an action constraint, parameter i is field i after the turn.
     var readsNext = false
     /// In an `@Invariant` about moves, `previous.name` reads stored property `name` before the move, as parameter i for
@@ -856,7 +858,7 @@ struct ExprReader {
             let qualified = scope.library.map { "\($0).\(name)" } ?? name
             if scope.specializations.templates[qualified] != nil { return try helperCall(qualified, call, &scope) }
         }
-        if !selectedActions.isEmpty, call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text == "isEnabled",
+        if !selectedActions.isEmpty || !selectedTurns.isEmpty, call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text == "isEnabled",
             scope.functions("isEnabled").isEmpty {
             return try enabled(call, &scope)
         }

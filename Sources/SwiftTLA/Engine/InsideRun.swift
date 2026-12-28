@@ -972,6 +972,9 @@ package struct InsideRun {
                 $0.name < $1.name
             }
         }
+        public static var _firstFixedAssumption: SwiftTLA.TLAValue.StringLiteralType? {
+            "rowsAreAligned"
+        }
         private static func _assumptionsHold(in state: Snapshot, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _model = try Self._authoredModel(state, configuration: configuration)
             return _model.`rowsAreAligned`
@@ -1406,22 +1409,6 @@ package struct InsideRun {
     }
 
     @_documentation(visibility: internal)
-    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
-        [SwiftTLA._LinkedClaim("rowsAreAligned", .assumption, holds: {
-                    $0.`rowsAreAligned`
-                }),
-            SwiftTLA._LinkedClaim("finishedLengthsAreExact", .invariant, holds: {
-                    $0.`finishedLengthsAreExact`
-                }),
-            SwiftTLA._LinkedClaim("cycleClosesOnAnActiveState", .invariant, holds: {
-                    $0.`cycleClosesOnAnActiveState`
-                }),
-            SwiftTLA._LinkedClaim("verdictUsesTheFirstMaximum", .invariant, holds: {
-                    $0.`verdictUsesTheFirstMaximum`
-                })]
-    }
-
-    @_documentation(visibility: internal)
     public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
         _swiftTLAPosition == .finished
     }
@@ -1482,7 +1469,7 @@ package struct InsideRun {
         #else
         let _build = "release"
         #endif
-        return ("acdc755881144b3898c7b565b8a30e7ba51c99d0452fca9fa3a3dae406dc2ff5", _build, [])
+        return ("19df10aa762582f99155c4ff02b1011be9c83b4c436a76304a2d1704f9dcea71", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

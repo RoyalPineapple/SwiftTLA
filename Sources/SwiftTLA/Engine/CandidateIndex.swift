@@ -1090,6 +1090,9 @@ package struct CandidateIndex {
                 $0.name < $1.name
             }
         }
+        public static var _firstFixedAssumption: SwiftTLA.TLAValue.StringLiteralType? {
+            "validConfiguration"
+        }
         private static func _assumptionsHold(in state: Snapshot, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _model = try Self._authoredModel(state, configuration: configuration)
             return _model.`validConfiguration`
@@ -1627,34 +1630,6 @@ package struct CandidateIndex {
     }
 
     @_documentation(visibility: internal)
-    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
-        [SwiftTLA._LinkedClaim("validConfiguration", .assumption, holds: {
-                    $0.`validConfiguration`
-                }),
-            SwiftTLA._LinkedClaim("representativesAreUnique", .invariant, holds: {
-                    $0.`representativesAreUnique`
-                }),
-            SwiftTLA._LinkedClaim("representativesBelongToConsideredPrefix", .invariant, holds: {
-                    $0.`representativesBelongToConsideredPrefix`
-                }),
-            SwiftTLA._LinkedClaim("everyConsideredValueIsKept", .invariant, holds: {
-                    $0.`everyConsideredValueIsKept`
-                }),
-            SwiftTLA._LinkedClaim("completedIndexHasEveryValue", .invariant, holds: {
-                    $0.`completedIndexHasEveryValue`
-                }),
-            SwiftTLA._LinkedClaim("occupiedSlotsAreUnique", .invariant, holds: {
-                    $0.`occupiedSlotsAreUnique`
-                }),
-            SwiftTLA._LinkedClaim("completedTableHasRoomAndAllEntries", .invariant, holds: {
-                    $0.`completedTableHasRoomAndAllEntries`
-                }),
-            SwiftTLA._LinkedClaim("keptCandidatesHaveReachableSlots", .invariant, holds: {
-                    $0.`keptCandidatesHaveReachableSlots`
-                })]
-    }
-
-    @_documentation(visibility: internal)
     public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
         true
     }
@@ -1692,7 +1667,7 @@ package struct CandidateIndex {
         #else
         let _build = "release"
         #endif
-        return ("c87d796f74a1a4075ca626be84e7ab1eb04265f1f647ddeddae3763823e60599", _build, [])
+        return ("1b435b2348a857aef09efb2f87fc6a07be504402c75abe5fe53beff2db856f68", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -90,6 +90,29 @@ struct MoveClaimGateTests {
         #expect(try #require(result.models.first).claims.first?.role == .invariant)
     }
 
+    @Test func aHolderReadsItsOwnedStateOnBothSidesOfOneMove() throws {
+        let result = Gate.check(source: """
+            @TLAModel struct Stock {
+                private(set) var left = 1
+                @Action mutating func take() throws(Refusal) {
+                    try #when(left > 0)
+                    left -= 1
+                }
+            }
+            @TLAModel struct Room {
+                @Owned private(set) var stock = Stock()
+                @Action mutating func deliver() throws(Refusal) { try stock.take() }
+                @Invariant var once: Bool { previous.stock.left == stock.left + 1 }
+            }
+            """, file: "Room.swift")
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        let model = try #require(result.models.first { $0.name.swift == "Room" })
+        #expect(model.claims.first { $0.name.swift == "once" }?.role == .step)
+        let module = try model.exported()
+        #expect(module.configuration.contains("PROPERTY once"), "\(module.configuration)")
+        #expect(!module.configuration.contains("INVARIANT once"))
+    }
+
     @Test func aMembersCheckAboutMovesIsNotExportedYet() {
         let result = Gate.check(source: """
             @TLAModel struct Tally {

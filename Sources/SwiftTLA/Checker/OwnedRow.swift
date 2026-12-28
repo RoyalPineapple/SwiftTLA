@@ -1,6 +1,29 @@
 /// Checking enumerates the same operations that _ModelRun selects. Keep every
 /// occurrence here. The public successor visitor projects distinct transitions.
 extension SystemMachine {
+    /// One authored ENABLED test on the supplied entry state. Keep a successful
+    /// silent binding. Neither application picks, replay receipts nor output
+    /// observers may escape the surrounding operation through this probe.
+    @_documentation(visibility: internal)
+    public func _ownedEnabled(_ action: Action) throws -> Bool {
+        guard let root = snapshot.owned else { throw SystemMachineError.memberMismatch }
+        do {
+            return try ChoiceScript.$selected.withValue(nil) {
+                try _TakenOutputs.$observer.withValue(nil) {
+                    var witness = false
+                    try visitOwned(root.value, selected: action, quiet: false) { event in
+                        guard case .step = event else { return true }
+                        witness = true
+                        return false
+                    }
+                    return witness
+                }
+            }
+        } catch let failure as MachineActionEvaluationFailure<Action> {
+            throw failure.reason
+        }
+    }
+
     func ownedCandidates<Root: _LinkedComposable>(_ root: Root, inputsOnly: Bool) throws -> [Action] {
         var result: [Action] = []
         try visitOwned(root, selected: nil, candidatesOnly: true, inputsOnly: inputsOnly) { event in

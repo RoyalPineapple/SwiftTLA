@@ -654,6 +654,9 @@ package struct OrderedSelection {
                 $0.name < $1.name
             }
         }
+        public static var _firstFixedAssumption: SwiftTLA.TLAValue.StringLiteralType? {
+            nil
+        }
         public func assumptionsHold() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             true
         }
@@ -1014,16 +1017,6 @@ package struct OrderedSelection {
     }
 
     @_documentation(visibility: internal)
-    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
-        [SwiftTLA._LinkedClaim("earlierMembersDidNotMatch", .invariant, holds: {
-                    $0.`earlierMembersDidNotMatch`
-                }),
-            SwiftTLA._LinkedClaim("selectedIsFirstMatch", .invariant, holds: {
-                    $0.`selectedIsFirstMatch`
-                })]
-    }
-
-    @_documentation(visibility: internal)
     public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
         true
     }
@@ -1061,7 +1054,7 @@ package struct OrderedSelection {
         #else
         let _build = "release"
         #endif
-        return ("f87b8b7b989102463dc3dc0fc8538d26399386ebb291f5636eb419ef763b5baf", _build, [])
+        return ("9dbb1b11eac9b6a9e91b4ba1d55abf620c9b1c216b941a0b2563930fd39b3d26", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

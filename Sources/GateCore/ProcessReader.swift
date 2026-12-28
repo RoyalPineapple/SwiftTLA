@@ -715,7 +715,7 @@ struct ProcessReader {
         return try built(at) { () throws(Expr.Malformed) -> [Stmt] in
             var checks: [Stmt] = []
             for step in steps {
-                let enabled = Expr.enabled(ActionID(step), arguments, at: at)
+                let enabled = Expr.enabled(ActionID(step), arguments, probe: .movement, at: at)
                 var blocked = try Expr.apply(.not, [enabled], at: at)
                 for (item, values) in domains.reversed() {
                     blocked = try .quantified(.allSatisfy, item, over: values, body: blocked, at: at)

@@ -1412,6 +1412,9 @@ struct TemporalJudge {
         public static func _moves(from before: Snapshot, to after: Snapshot) -> SwiftTLA.TLAValue.BooleanLiteralType {
             before != after && (before.state != after.state || !after._value__swiftTLA_effects_29.isEmpty)
         }
+        public static var _firstFixedAssumption: SwiftTLA.TLAValue.StringLiteralType? {
+            nil
+        }
         public func assumptionsHold() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             true
         }
@@ -2479,19 +2482,30 @@ struct TemporalJudge {
 
     @_documentation(visibility: internal)
     public static func _initialValues(configuration _configuration: SwiftTLA.EmptyModelConfiguration) throws -> [Self] {
+        var _checking: SwiftTLA._FixedConfiguration?
+        return try _initialValues(configuration: _configuration, checking: &_checking)
+    }
+
+    @_documentation(visibility: internal)
+    public static func _initialValues(configuration _configuration: SwiftTLA.EmptyModelConfiguration,
+                                      checking _checking: inout SwiftTLA._FixedConfiguration?) throws -> [Self] {
         let _own = try OwnMachine.initialMachines().map {
             try $0._systemStep().member._systemModel()
         }
-        let _part0 = try PathSearch._initialValues(configuration: .init())
-        let _part1 = try FairLoopSearch._initialValues(configuration: .init())
-        let _part2 = try LassoSearch._initialValues(configuration: .init())
-        return SwiftTLA._initialProduct([_own.count, _part0.count, _part1.count, _part2.count]) { _indices in
+        let _part0 = try PathSearch._initialValues(configuration: .init(), checking: &_checking)
+        let _part1 = try FairLoopSearch._initialValues(configuration: .init(), checking: &_checking)
+        let _part2 = try LassoSearch._initialValues(configuration: .init(), checking: &_checking)
+        let _values: [Self] = SwiftTLA._initialProduct([_own.count, _part0.count, _part1.count, _part2.count]) { _indices in
             var _root = _own[_indices[0]]
             _root.`_paths` = _part0[_indices[1]]
             _root.`_loops` = _part1[_indices[2]]
             _root.`_lassos` = _part2[_indices[3]]
             return _root
         }
+        try _checking?.checkHolder(_SwiftTLASystem.self, starts: _values) {
+            $0
+        }
+        return _values
     }
 
     public enum _SwiftTLASystem: SwiftTLA.SystemSpecification, SwiftTLA._OwnedSystemLoading, SwiftTLA._SystemInvariantAggregate, SwiftTLA._SystemInvariantQueries {
@@ -2522,8 +2536,9 @@ struct TemporalJudge {
         public typealias Gateway = any TemporalJudge.Services
 
 
-        public static func _ownedInitialValues(configuration: SwiftTLA.EmptyModelConfiguration) throws -> [Model] {
-        try Model._initialValues(configuration: configuration)
+        public static func _ownedInitialValues(configuration: SwiftTLA.EmptyModelConfiguration,
+                                           checking: inout SwiftTLA._FixedConfiguration?) throws -> [Model] {
+        try Model._initialValues(configuration: configuration, checking: &checking)
         }
         public typealias OwnAction = TemporalJudge.OwnMachine.Action
         public typealias OwnEffect = TemporalJudge.OwnMachine.SystemEffects.Effect
@@ -2908,6 +2923,9 @@ struct TemporalJudge {
                 Self._readInvariant1($0)
             }
         ]
+        public static let _assumptions: [SwiftTLA.SystemAssumption<TemporalJudge>] = []
+        public static let _stateConstraints: [SwiftTLA.SystemStateConstraint<TemporalJudge>] = []
+        public static let _actionConstraints: [SwiftTLA.SystemActionConstraint<TemporalJudge>] = []
 
         public static var queueOverfill: Property? {
             nil
@@ -2979,19 +2997,6 @@ struct TemporalJudge {
                         })], SwiftTLA._ownedMemberFairness(\Self.`paths`, box: 1, named: "paths"),
                 SwiftTLA._ownedMemberFairness(\Self.`loops`, box: 2, named: "loops"),
                 SwiftTLA._ownedMemberFairness(\Self.`lassos`, box: 3, named: "lassos")])
-    }
-
-    @_documentation(visibility: internal)
-    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
-        ([SwiftTLA._LinkedClaim("verdictHasEvidence", .invariant, holds: {
-                        $0.`verdictHasEvidence`
-                    }),
-                SwiftTLA._LinkedClaim("readsAnExistingNode", .invariant, holds: {
-                        $0.`readsAnExistingNode`
-                    })] as [SwiftTLA._LinkedClaim<Self>])
-        + SwiftTLA._ownedMemberClaims(\Self.`paths`, named: "paths")
-        + SwiftTLA._ownedMemberClaims(\Self.`loops`, named: "loops")
-        + SwiftTLA._ownedMemberClaims(\Self.`lassos`, named: "lassos")
     }
 
     @_documentation(visibility: internal)
@@ -3389,7 +3394,7 @@ struct TemporalJudge {
         #else
         let _build = "release"
         #endif
-        return ("6ed1bd07ad9b900d486e82dc14a4d3f1e6ff2a2592979c2ed80c0f4ddb2c13dd", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
+        return ("a2238ccd85bcebb9d5a27dbb66251e01f7ff5068480e5b2f7e873ac6dd342b65", _build + ":" + OutputRequests._swiftTLAOutputDigest, [PathSearch.self, FairLoopSearch.self, LassoSearch.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -1,4 +1,4 @@
-@testable import SwiftTLA
+@_spi(Checking) @testable import SwiftTLA
 import Testing
 
 /// A holder's own process whose `@Step` calls an `@Owned` member runs that step in place on the whole struct. The
@@ -46,19 +46,46 @@ struct OwnStepShapeTests {
             """)
     }
 
-    static let loopingHolders: [AuthorModelShape] = [
-        .init("OS_Desk", { OS_Desk() }, inputs: []),
-        .init("OS_Hall", { OS_Hall() }, inputs: []),
-    ]
-
-    @Test("The composed Checker takes each turn through the holder", arguments: loopingHolders)
-    func checkerGraphIsTLCs(_ shape: AuthorModelShape) throws {
-        let composition = try #require(shape.composition())
-        let run = try AuthorModelRun(composition, budget: 100)
-        let expected = try Self.held(shape.name)
-        let found = run.graph()
-        #expect(found.isIsomorphic(to: expected))
-        #expect(run.verdict == (shape.name == "OS_Desk" ? "holds" : "deadlock"))
+    @Test("The checker distinguishes a finished process from a blocked step")
+    func checkerGraphIsTLCs() throws {
+        func compare<Spec: SystemSpecification>(_ name: String, _: Spec.Type, deadlock: Bool) throws
+        where Spec.Model: _LinkedComposable, Spec.Configuration == EmptyModelConfiguration {
+            let start = try #require(try SystemMachine<Spec>.initialMachines().first)
+            let root = try start._systemModel()
+            let composition = try #require(LinkedComposition(composing: root, inputs: []))
+            let run = try ComposedCheck(LinkedGraphObservation(composition: composition), budget: 100)
+            let expected = try Self.held(name)
+            #expect(run.graph().isIsomorphic(to: expected))
+            #expect(run.goals?.searchedAll == true)
+            #expect(run.side.expanded == run.stored.count)
+            let terminals = run.stored.indices.filter { run.exploredGraph.offsets[$0] == run.exploredGraph.offsets[$0 + 1] }
+            try #require(terminals.count == 1)
+            let model = try #require(run.stored[terminals[0]].values.first?.base as? LinkedKeyed<Spec.Model>)
+            let finished = model.value._finished
+            #expect(finished == !deadlock)
+            let report = try start.checkReport(properties: Set(Spec.Property.allCases), checkDeadlock: true, maximumStates: 100)
+            #expect(report.deadlockResult?.observed == (deadlock ? .violated : .satisfied))
+            if deadlock {
+                guard case .counterexample(let violation) = report.outcome else {
+                    Issue.record("Expected a concrete blocked process")
+                    return
+                }
+                #expect(violation.violations == [.deadlock])
+                #expect(violation.trace.count == 3)
+                let arrival = try #require(violation.trace.last)
+                let last = ShapeGraph.observe(swift: try start.formalProjection(of: arrival.state))
+                #expect(last == run.graph().states[terminals[0]])
+            } else {
+                guard case .exhausted(let graph) = report.outcome else {
+                    Issue.record("Expected a completed process")
+                    return
+                }
+                #expect(graph.safetyViolations.isEmpty)
+                #expect(graph.stateCount == 4)
+            }
+        }
+        try compare("OS_Desk", OS_Desk._SwiftTLASystem.self, deadlock: false)
+        try compare("OS_Hall", OS_Hall._SwiftTLASystem.self, deadlock: true)
     }
 
     @Test func nestedWriteThenSilentTurnThenOutputOnly() throws {

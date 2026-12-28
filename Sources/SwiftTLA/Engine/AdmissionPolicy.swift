@@ -1192,6 +1192,9 @@ package struct AdmissionPolicy {
                 $0.name < $1.name
             }
         }
+        public static var _firstFixedAssumption: SwiftTLA.TLAValue.StringLiteralType? {
+            nil
+        }
         public func assumptionsHold() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             true
         }
@@ -1727,34 +1730,6 @@ package struct AdmissionPolicy {
     }
 
     @_documentation(visibility: internal)
-    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
-        [SwiftTLA._LinkedClaim("initialOrderAndChecksAreComplete", .invariant, holds: {
-                    $0.`initialOrderAndChecksAreComplete`
-                }),
-            SwiftTLA._LinkedClaim("actionBoundaryPrecedesOtherChecks", .invariant, holds: {
-                    $0.`actionBoundaryPrecedesOtherChecks`
-                }),
-            SwiftTLA._LinkedClaim("knownViewCollisionOnlyProbes", .invariant, holds: {
-                    $0.`knownViewCollisionOnlyProbes`
-                }),
-            SwiftTLA._LinkedClaim("claimsKeepTheirOrderAndBoundaryProbe", .invariant, holds: {
-                    $0.`claimsKeepTheirOrderAndBoundaryProbe`
-                }),
-            SwiftTLA._LinkedClaim("violationPrecedesReachability", .invariant, holds: {
-                    $0.`violationPrecedesReachability`
-                }),
-            SwiftTLA._LinkedClaim("rawSampleFailurePrecedesAdmission", .invariant, holds: {
-                    $0.`rawSampleFailurePrecedesAdmission`
-                }),
-            SwiftTLA._LinkedClaim("fingerprintRequiresCompatibleIdentity", .invariant, holds: {
-                    $0.`fingerprintRequiresCompatibleIdentity`
-                }),
-            SwiftTLA._LinkedClaim("probesAndAdmissionsAreIndependent", .invariant, holds: {
-                    $0.`probesAndAdmissionsAreIndependent`
-                })]
-    }
-
-    @_documentation(visibility: internal)
     public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
         true
     }
@@ -1831,7 +1806,7 @@ package struct AdmissionPolicy {
         #else
         let _build = "release"
         #endif
-        return ("6c1dc2352d5c220534282e5b4dace4636353c7e69049bb7ab301a61acc047204", _build, [])
+        return ("4fc3060c57153349a716e1f7abf81f38940fbbedbb4fc78974fb0d85d8a192fe", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

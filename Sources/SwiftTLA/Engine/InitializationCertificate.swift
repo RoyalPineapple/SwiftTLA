@@ -1293,6 +1293,9 @@ package struct InitializationCertificate {
                 $0.name < $1.name
             }
         }
+        public static var _firstFixedAssumption: SwiftTLA.TLAValue.StringLiteralType? {
+            "validConfiguration"
+        }
         private static func _assumptionsHold(in state: Snapshot, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _model = try Self._authoredModel(state, configuration: configuration)
             return _model.`validConfiguration`
@@ -1858,28 +1861,6 @@ package struct InitializationCertificate {
     }
 
     @_documentation(visibility: internal)
-    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
-        [SwiftTLA._LinkedClaim("validConfiguration", .assumption, holds: {
-                    $0.`validConfiguration`
-                }),
-            SwiftTLA._LinkedClaim("cursorsStayInRange", .invariant, holds: {
-                    $0.`cursorsStayInRange`
-                }),
-            SwiftTLA._LinkedClaim("initializedByRecordsTheAdmittedEntries", .invariant, holds: {
-                    $0.`initializedByRecordsTheAdmittedEntries`
-                }),
-            SwiftTLA._LinkedClaim("eachAdmittedEntryReadsOnlyEarlierEntries", .invariant, holds: {
-                    $0.`eachAdmittedEntryReadsOnlyEarlierEntries`
-                }),
-            SwiftTLA._LinkedClaim("certifiedEntriesFollowEarlierReadyOnes", .invariant, holds: {
-                    $0.`certifiedEntriesFollowEarlierReadyOnes`
-                }),
-            SwiftTLA._LinkedClaim("finishedRunCertifiesOrNamesOffender", .invariant, holds: {
-                    $0.`finishedRunCertifiesOrNamesOffender`
-                })]
-    }
-
-    @_documentation(visibility: internal)
     public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
         _swiftTLAPosition == .finished
     }
@@ -1939,7 +1920,7 @@ package struct InitializationCertificate {
         #else
         let _build = "release"
         #endif
-        return ("9328895e36366487d7bf2bc587b9ec4bb285fba30597cba418e750252481edd9", _build, [])
+        return ("673f44fc81741b015c9e952b92a17da9c12be192180d413addb5a2f1c849a80c", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

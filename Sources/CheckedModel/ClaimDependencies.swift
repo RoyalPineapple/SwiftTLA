@@ -184,7 +184,7 @@ extension Model {
                 case .setting(let id): record(.setting(id))
                 case .constant(let id): record(.constant(id))
                 case .call(let id, _): record(.helper(id))
-                case .enabled(let id, _): record(.enabled(id))
+                case .enabled(let id, _, _): record(.enabled(id))
                 case .recordField(let base, let index):
                     return visit(base, path: [index] + path, keysOnly: keysOnly)
                 case .apply(let op, let parts) where op == .dictKeys || op == .dictCount || op == .dictIsEmpty:

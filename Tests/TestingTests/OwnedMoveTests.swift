@@ -1,0 +1,44 @@
+@testable import CheckFixtures
+import SwiftTLA
+import SwiftTLATesting
+import Testing
+
+struct OwnedMoveTests {
+    @Test func aChangeOnlyInTheChildIsAMove() async throws {
+        let start = try MoveRoom.Machine.makeMachine()
+        let edges = try start.successors()
+        #expect(edges.count == 2)
+        #expect(edges.filter { $0.machine.snapshot == start.snapshot }.count == 1)
+        #expect(!MoveRoom.Machine.invariantProperties.contains(.consumesOne))
+        #expect(MoveRoom.Machine.formalPropertyNames[.consumesOne] == "SingleItem")
+        #expect(MoveRoom.Machine.claimSwiftNames[.consumesOne] == "consumesOne")
+        let report = try await #check(MoveRoom.self, claims: \.consumesOne)
+        #expect(report.outcome == .held)
+        #expect(report.distinctStates == 2)
+
+        var broken: SwiftTLATesting.CheckReport?
+        try await withKnownIssue {
+            broken = try await #check(MoveRoom.self, claims: \.consumesTwo)
+        } matching: { issue in
+            issue.comments.contains { $0.rawValue.hasPrefix("MoveRoom violated consumesTwo") }
+        }
+        #expect(broken?.outcome == .violated("consumesTwo"))
+    }
+
+    @Test func storedFieldMoveReadsBothEndpointsWithoutProbingAnotherTurn() throws {
+        let start = try MoveReadiness.Machine.makeMachine()
+        var value = try start._systemModelForStep()
+        try value.deliver()
+        let target = try start._systemStored(value)
+        let selected = try start.temporalProperties(checking: [.consumesOne])
+        guard case .always(let predicate) = try #require(selected[.consumesOne]) else {
+            Issue.record("Expected a move predicate")
+            return
+        }
+        #expect(try predicate(start.snapshot, start.snapshot))
+        #expect(try predicate(start.snapshot, target.snapshot))
+        #expect(try !predicate(target.snapshot, start.snapshot))
+        #expect(throws: NativeMachineEvaluationError.self) { _ = try start._systemModel() }
+        #expect(throws: NativeMachineEvaluationError.self) { _ = try target._systemModel() }
+    }
+}

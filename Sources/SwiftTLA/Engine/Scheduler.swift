@@ -777,6 +777,9 @@ struct Scheduler {
                 $0.name < $1.name
             }
         }
+        public static var _firstFixedAssumption: SwiftTLA.TLAValue.StringLiteralType? {
+            nil
+        }
         public func assumptionsHold() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             true
         }
@@ -1327,19 +1330,6 @@ struct Scheduler {
     }
 
     @_documentation(visibility: internal)
-    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
-        [SwiftTLA._LinkedClaim("orderHoldsEachTurnOnce", .invariant, holds: {
-                    $0.`orderHoldsEachTurnOnce`
-                }),
-            SwiftTLA._LinkedClaim("lastToRunEndsTheOrder", .invariant, holds: {
-                    $0.`lastToRunEndsTheOrder`
-                }),
-            SwiftTLA._LinkedClaim("overtakingUsesEarlierPlaces", .invariant, holds: {
-                    $0.`overtakingUsesEarlierPlaces`
-                })]
-    }
-
-    @_documentation(visibility: internal)
     public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
         true
     }
@@ -1424,7 +1414,7 @@ struct Scheduler {
         #else
         let _build = "release"
         #endif
-        return ("2833f74e081a34297341d628b3fe731cf4d2264a5c997e3fa46ebf680543bc0e", _build, [])
+        return ("3fd7e27049612f5a15feaff06022d98c7a004cfa5b03bbfdc103f6e105ada229", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -74,3 +74,45 @@ extension Gate.Result {
         return declarations.joined(separator: "\n")
     }
 }
+
+extension Gate.EnabledSite {
+    package static let ownRole = "self"
+    package static func insideCaseName(_ handle: String) -> String { "_inside_" + handle }
+
+    /// The checked role path lifts the authored turn to the actual Swift machine
+    /// action. No action index or name is interpreted by the running model.
+    package static func selector(_ sites: [Self], named type: String, action: String) -> String {
+        let cases = sites.map { "case `\($0.name)`" }
+        let lifts = sites.map { target -> String in
+            var selected = ".`\(target.name)`"
+            if target.ownBox {
+                selected = ".`\(insideCaseName(ownRole))`(\(selected))"
+            }
+            for handle in target.handles.reversed() {
+                selected = ".`\(insideCaseName(handle))`(\(selected))"
+            }
+            return "case .`\(target.name)`: return \(selected)"
+        }
+        return """
+            enum \(type): Swift.Sendable {
+                \(cases.joined(separator: "\n"))
+
+                var selected: \(action) {
+                    switch self {
+                    \(lifts.joined(separator: "\n"))
+                    }
+                }
+            }
+            """
+    }
+}
+
+extension Gate.Result {
+    package func enabledDeclarations(module: String) -> String {
+        memberRecords.compactMap { record -> String? in
+            guard record.canNameMachine, let sites = enabledMembers[record.key], !sites.isEmpty else { return nil }
+            return Gate.EnabledSite.selector(sites, named: record.enabledName(module: module),
+                action: record.name + ".Machine.Action")
+        }.joined(separator: "\n")
+    }
+}

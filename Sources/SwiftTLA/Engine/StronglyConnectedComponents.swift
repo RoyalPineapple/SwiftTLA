@@ -1416,6 +1416,9 @@ package struct StronglyConnectedComponents {
                 $0.name < $1.name
             }
         }
+        public static var _firstFixedAssumption: SwiftTLA.TLAValue.StringLiteralType? {
+            "validConfiguration"
+        }
         private static func _assumptionsHold(in state: Snapshot, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _model = try Self._authoredModel(state, configuration: configuration)
             return _model.`validConfiguration`
@@ -1959,52 +1962,6 @@ package struct StronglyConnectedComponents {
     }
 
     @_documentation(visibility: internal)
-    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
-        [SwiftTLA._LinkedClaim("validConfiguration", .assumption, holds: {
-                    $0.`validConfiguration`
-                }),
-            SwiftTLA._LinkedClaim("cursorsStayInRange", .invariant, holds: {
-                    $0.`cursorsStayInRange`
-                }),
-            SwiftTLA._LinkedClaim("indicesNumberTheDiscoveredStates", .invariant, holds: {
-                    $0.`indicesNumberTheDiscoveredStates`
-                }),
-            SwiftTLA._LinkedClaim("statesBeforeTheRootAreDiscovered", .invariant, holds: {
-                    $0.`statesBeforeTheRootAreDiscovered`
-                }),
-            SwiftTLA._LinkedClaim("stackHoldsExactlyTheOpenStates", .invariant, holds: {
-                    $0.`stackHoldsExactlyTheOpenStates`
-                }),
-            SwiftTLA._LinkedClaim("lowlinkNamesAStateOfTheSameComponent", .invariant, holds: {
-                    $0.`lowlinkNamesAStateOfTheSameComponent`
-                }),
-            SwiftTLA._LinkedClaim("searchPathFollowsReadEdges", .invariant, holds: {
-                    $0.`searchPathFollowsReadEdges`
-                }),
-            SwiftTLA._LinkedClaim("readEdgesBoundTheLowlink", .invariant, holds: {
-                    $0.`readEdgesBoundTheLowlink`
-                }),
-            SwiftTLA._LinkedClaim("componentsFinishInDepthFirstOrder", .invariant, holds: {
-                    $0.`componentsFinishInDepthFirstOrder`
-                }),
-            SwiftTLA._LinkedClaim("discoveryFollowsRootAndEdgeOrder", .invariant, holds: {
-                    $0.`discoveryFollowsRootAndEdgeOrder`
-                }),
-            SwiftTLA._LinkedClaim("componentNumbersAreDense", .invariant, holds: {
-                    $0.`componentNumbersAreDense`
-                }),
-            SwiftTLA._LinkedClaim("finishedEdgesLeadToEarlierComponents", .invariant, holds: {
-                    $0.`finishedEdgesLeadToEarlierComponents`
-                }),
-            SwiftTLA._LinkedClaim("finishedComponentsAreStronglyConnected", .invariant, holds: {
-                    $0.`finishedComponentsAreStronglyConnected`
-                }),
-            SwiftTLA._LinkedClaim("finishedRunPutsEveryStateInAComponent", .invariant, holds: {
-                    $0.`finishedRunPutsEveryStateInAComponent`
-                })]
-    }
-
-    @_documentation(visibility: internal)
     public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
         _swiftTLAPosition == .finished
     }
@@ -2066,7 +2023,7 @@ package struct StronglyConnectedComponents {
         #else
         let _build = "release"
         #endif
-        return ("4b65ea3384f5958faa05881a85d90de75fc6ec4fa73377015daaa4a497498cf1", _build, [])
+        return ("fe9b0924cec8557f940c91524d8a0a1d34b1ecc7dee546f6225a92eba829d9bb", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

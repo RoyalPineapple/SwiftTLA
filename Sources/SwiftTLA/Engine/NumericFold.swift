@@ -1033,6 +1033,9 @@ package struct NumericFold {
                 $0.name < $1.name
             }
         }
+        public static var _firstFixedAssumption: SwiftTLA.TLAValue.StringLiteralType? {
+            "validConfiguration"
+        }
         private static func _assumptionsHold(in state: Snapshot, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _model = try Self._authoredModel(state, configuration: configuration)
             return _model.`validConfiguration`
@@ -1507,31 +1510,6 @@ package struct NumericFold {
     }
 
     @_documentation(visibility: internal)
-    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
-        [SwiftTLA._LinkedClaim("validConfiguration", .assumption, holds: {
-                    $0.`validConfiguration`
-                }),
-            SwiftTLA._LinkedClaim("cancelledOperandsKeepTheirSign", .invariant, holds: {
-                    $0.`cancelledOperandsKeepTheirSign`
-                }),
-            SwiftTLA._LinkedClaim("accumulationStaysRepresentable", .invariant, holds: {
-                    $0.`accumulationStaysRepresentable`
-                }),
-            SwiftTLA._LinkedClaim("successAccumulatesEveryRemainingValue", .invariant, holds: {
-                    $0.`successAccumulatesEveryRemainingValue`
-                }),
-            SwiftTLA._LinkedClaim("cancellationConservesExactSum", .invariant, holds: {
-                    $0.`cancellationConservesExactSum`
-                }),
-            SwiftTLA._LinkedClaim("accumulationMatchesExactPrefix", .invariant, holds: {
-                    $0.`accumulationMatchesExactPrefix`
-                }),
-            SwiftTLA._LinkedClaim("resultMatchesMathematicalSum", .invariant, holds: {
-                    $0.`resultMatchesMathematicalSum`
-                })]
-    }
-
-    @_documentation(visibility: internal)
     public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
         _swiftTLAPosition == .finished
     }
@@ -1586,7 +1564,7 @@ package struct NumericFold {
         #else
         let _build = "release"
         #endif
-        return ("2afc256e87ac6f315134b38723b3d71033eb6dfea817ffedaa02ad223b8c3540", _build, [])
+        return ("6ada59c55282f19bd5278986b083c16d0058e26934080052dc957631161730d1", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -1081,6 +1081,9 @@ package struct FiniteDomainOperations {
                 $0.name < $1.name
             }
         }
+        public static var _firstFixedAssumption: SwiftTLA.TLAValue.StringLiteralType? {
+            "validConfiguration"
+        }
         private static func _assumptionsHold(in state: Snapshot, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _model = try Self._authoredModel(state, configuration: configuration)
             return _model.`validConfiguration`
@@ -1620,31 +1623,6 @@ package struct FiniteDomainOperations {
     }
 
     @_documentation(visibility: internal)
-    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
-        [SwiftTLA._LinkedClaim("validConfiguration", .assumption, holds: {
-                    $0.`validConfiguration`
-                }),
-            SwiftTLA._LinkedClaim("enumerationHasNoDuplicates", .invariant, holds: {
-                    $0.`enumerationHasNoDuplicates`
-                }),
-            SwiftTLA._LinkedClaim("everyPointInDomain", .invariant, holds: {
-                    $0.`everyPointInDomain`
-                }),
-            SwiftTLA._LinkedClaim("ranksAndPointsAgree", .invariant, holds: {
-                    $0.`ranksAndPointsAgree`
-                }),
-            SwiftTLA._LinkedClaim("completedEnumerationHasEveryPoint", .invariant, holds: {
-                    $0.`completedEnumerationHasEveryPoint`
-                }),
-            SwiftTLA._LinkedClaim("sampleContainsDistinctRanks", .invariant, holds: {
-                    $0.`sampleContainsDistinctRanks`
-                }),
-            SwiftTLA._LinkedClaim("sampleHasRequestedCardinality", .invariant, holds: {
-                    $0.`sampleHasRequestedCardinality`
-                })]
-    }
-
-    @_documentation(visibility: internal)
     public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
         true
     }
@@ -1690,7 +1668,7 @@ package struct FiniteDomainOperations {
         #else
         let _build = "release"
         #endif
-        return ("b8873fa297077f78859c08b125568928e8c8c7c38504b761918880ffe3eb206a", _build, [])
+        return ("5ccb46d5c2721af3393a290ba19c37eab7026800c2e8e9ba68be24e2c3e55eee", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

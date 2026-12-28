@@ -129,7 +129,10 @@ where Spec.Model: _LinkedComposable, Spec.Model._Action == SystemMachine<Spec>.A
             // The inputs at the start are every input there is: the shapes' actions take no arguments but a copy's id,
             // which ranges over the check's pool. Each is an own action, a candidate of the own part (box 0).
             let own = try SystemLinkReference.$enclosing.withValue(.init(supplied: [], pools: pools)) {
-                try #require(try Spec.members[0].initial(EmptyModelConfiguration()).first)
+                var checking: _FixedConfiguration? = .init()
+                let alternatives = try Spec.members[0].initial(EmptyModelConfiguration(), &checking)
+                if let error = checking?.unavailable { throw error }
+                return try #require(alternatives.first)
             }
             let inputs = try MemberIDPools.$current.withValue(pools) {
                 try Spec.passthroughs.compactMap(\.input).flatMap { try $0.candidates(own) }.map(Spec.Model._linkedInput)

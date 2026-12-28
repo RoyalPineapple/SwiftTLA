@@ -300,10 +300,19 @@ extension SwiftEmitter {
 
     /// The gate requires every query before the first write. The existing enabledness
     /// operation sees the turn's entry state, including the saved process position.
-    private func heldCall(_ body: String, action: SwiftTLA.ActionID) -> String {
-        guard asksEnabledness(action) else { return body }
-        return "try SwiftTLA._withAuthoredEnablednessInPlace({ (_action: Action, _start: \(model.typeName)) in "
-            + "try _heldMachine(_start).isEnabled(_action) }) { \(body) }"
+    func enablednessAtEntry(_ body: String, onHeldMachine: Bool) -> String {
+        let type = onHeldMachine ? "Action" : "\(model.machineName).Action"
+        let receiver = onHeldMachine ? model.typeName : "Self"
+        let target = onHeldMachine ? "" : model.machineName + "."
+        let probe = model.surface.isOwnPart && model.surface.emitsValueStep
+            ? "\(model.typeName)._swiftTLAEnabled(_action, on: _start)"
+            : "\(target)_heldMachine(_start).isEnabled(_action)"
+        return "try SwiftTLA._withAuthoredEnablednessInPlace({ (_action: \(type), _start: \(receiver)) in "
+            + "try \(probe) }) { \(body) }"
+    }
+
+    func heldCall(_ body: String, action: SwiftTLA.ActionID) -> String {
+        asksEnabledness(action) ? enablednessAtEntry(body, onHeldMachine: true) : body
     }
 
     /// Hosts without a value-step surface still bind the checked operation to

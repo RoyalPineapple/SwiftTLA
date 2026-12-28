@@ -1172,6 +1172,9 @@ package struct ReplayControl {
                 $0.name < $1.name
             }
         }
+        public static var _firstFixedAssumption: SwiftTLA.TLAValue.StringLiteralType? {
+            "validTraceCount"
+        }
         private static func _assumptionsHold(in state: Snapshot, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _model = try Self._authoredModel(state, configuration: configuration)
             return _model.`validTraceCount`
@@ -1901,40 +1904,6 @@ package struct ReplayControl {
     }
 
     @_documentation(visibility: internal)
-    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
-        [SwiftTLA._LinkedClaim("validTraceCount", .assumption, holds: {
-                    $0.`validTraceCount`
-                }),
-            SwiftTLA._LinkedClaim("cursorCountsMatchedPrefix", .invariant, holds: {
-                    $0.`cursorCountsMatchedPrefix`
-                }),
-            SwiftTLA._LinkedClaim("dispatchFollowsPrecedingMatches", .invariant, holds: {
-                    $0.`dispatchFollowsPrecedingMatches`
-                }),
-            SwiftTLA._LinkedClaim("arrivalChecksFollowDispatch", .invariant, holds: {
-                    $0.`arrivalChecksFollowDispatch`
-                }),
-            SwiftTLA._LinkedClaim("acceptedChecksFollowTraceOrder", .invariant, holds: {
-                    $0.`acceptedChecksFollowTraceOrder`
-                }),
-            SwiftTLA._LinkedClaim("failureReasonsMatchObservations", .invariant, holds: {
-                    $0.`failureReasonsMatchObservations`
-                }),
-            SwiftTLA._LinkedClaim("approvalsRequireMatchingObservations", .invariant, holds: {
-                    $0.`approvalsRequireMatchingObservations`
-                }),
-            SwiftTLA._LinkedClaim("successMatchesWholeTrace", .invariant, holds: {
-                    $0.`successMatchesWholeTrace`
-                }),
-            SwiftTLA._LinkedClaim("branchFailurePrecedesDispatch", .invariant, holds: {
-                    $0.`branchFailurePrecedesDispatch`
-                }),
-            SwiftTLA._LinkedClaim("doneHasVerdict", .invariant, holds: {
-                    $0.`doneHasVerdict`
-                })]
-    }
-
-    @_documentation(visibility: internal)
     public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
         true
     }
@@ -1994,7 +1963,7 @@ package struct ReplayControl {
         #else
         let _build = "release"
         #endif
-        return ("bf4a120f3014b87fb48a2c585b342b84eb28e2ef69d0ae1be56cf3c1df20f6ae", _build, [])
+        return ("2c359af81887bb33845327d6bdf73c4a32eef2e968ec440d84b03f78bf5766b9", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

@@ -683,6 +683,9 @@ package struct GlobalFreezePolicy {
                 $0.name < $1.name
             }
         }
+        public static var _firstFixedAssumption: SwiftTLA.TLAValue.StringLiteralType? {
+            "validObservation"
+        }
         private static func _assumptionsHold(in state: Snapshot, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _model = try Self._authoredModel(state, configuration: configuration)
             return _model.`validObservation`
@@ -1067,28 +1070,6 @@ package struct GlobalFreezePolicy {
     }
 
     @_documentation(visibility: internal)
-    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
-        [SwiftTLA._LinkedClaim("validObservation", .assumption, holds: {
-                    $0.`validObservation`
-                }),
-            SwiftTLA._LinkedClaim("admissibleExactlyWhenFrozenFieldsMatch", .invariant, holds: {
-                    $0.`admissibleExactlyWhenFrozenFieldsMatch`
-                }),
-            SwiftTLA._LinkedClaim("eachFieldRetainsOneHitLevel", .invariant, holds: {
-                    $0.`eachFieldRetainsOneHitLevel`
-                }),
-            SwiftTLA._LinkedClaim("rejectedMoveRecordsNoHits", .invariant, holds: {
-                    $0.`rejectedMoveRecordsNoHits`
-                }),
-            SwiftTLA._LinkedClaim("existingHitsNeverChange", .invariant, holds: {
-                    $0.`existingHitsNeverChange`
-                }),
-            SwiftTLA._LinkedClaim("admittedMoveRecordsExactlyNewHits", .invariant, holds: {
-                    $0.`admittedMoveRecordsExactlyNewHits`
-                })]
-    }
-
-    @_documentation(visibility: internal)
     public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
         true
     }
@@ -1143,7 +1124,7 @@ package struct GlobalFreezePolicy {
         #else
         let _build = "release"
         #endif
-        return ("c5a53a9c4b1290fb85e1da0ac3f6a27017a316d817cfa8b71d5a63f261483f83", _build, [])
+        return ("c15fe8de93b2ca2aff8e83f07326281d1c51f24fc1edb71e2da1e0d16f76bc4c", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

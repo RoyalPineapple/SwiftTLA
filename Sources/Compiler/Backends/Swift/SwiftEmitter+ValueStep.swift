@@ -15,7 +15,6 @@ extension SwiftEmitter {
     /// The machine's action enum can also name process turns, so only its actual
     /// inputs cross the bridge. An action's identity survives even for equal result types.
     func valueStepMembers() throws -> [DeclSyntax] {
-        let machine = model.machineName
         let inputs = model.inputActions
         guard !inputs.isEmpty else { return try nativeDeclarations(Self.noInputStep) }
         let modeled = Set(model.api.actions.map(\.swiftIdentifier))
@@ -68,8 +67,7 @@ extension SwiftEmitter {
                 invoke = "try SwiftTLA._pickInPlace { \(invoke) }"
             }
             if asksEnabledness(api.compiledAction) {
-                invoke = "try SwiftTLA._withAuthoredEnablednessInPlace({ (_action: \(machine).Action, _start: Self) in "
-                    + "try \(machine)._heldMachine(_start).isEnabled(_action) }) { \(invoke) }"
+                invoke = enablednessAtEntry(invoke, onHeldMachine: false)
             }
             if returnsValue(method.name) {
                 replies.append("case \(name)(_LinkedResult_\(method.name))")

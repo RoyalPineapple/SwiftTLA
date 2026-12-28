@@ -1365,7 +1365,7 @@ extension SwiftEmitter {
         }
         if program.layout.variables.allSatisfy({ stateMemberNames[$0.id] != nil }) {
             let bindings = try program.layout.variables.enumerated().map { index, variable in
-                let token = "SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: \(index))"
+                let token = "SwiftTLA._nativeFormalProjectionToken(\(formalTokens), at: \(index))"
                 let type = try swiftType(program.variableTypes[variable.id]!)
                 return "guard let _decoded\(variable.id.ordinal) = _saved._restoringField(\(token), as: \(type).self) else { return nil }"
             }.joined(separator: "\n")
@@ -2505,6 +2505,7 @@ extension SwiftEmitter {
             let read = assumptions.map { "_model.`\($0)`" }.joined(separator: " && ")
             let body = authoredModelRead(read, needsEnabledness: false, configurationArguments: arguments)
             declarations += try fragments.declarations("""
+            public static var _firstFixedAssumption: \(nativeStringType)? { \(String(reflecting: assumptions[0])) }
             private static func _assumptionsHold(in state: Snapshot\(configurationParameters)) throws -> \(nativeBoolType) {
                 \(body)
             }
@@ -2513,7 +2514,10 @@ extension SwiftEmitter {
             }
             """)
         } else {
-            declarations += try fragments.declarations("public func assumptionsHold() throws -> \(nativeBoolType) { true }")
+            declarations += try fragments.declarations("""
+            public static var _firstFixedAssumption: \(nativeStringType)? { nil }
+            public func assumptionsHold() throws -> \(nativeBoolType) { true }
+            """)
         }
         return declarations
     }

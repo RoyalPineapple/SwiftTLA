@@ -1266,6 +1266,9 @@ package struct CheckVerdict {
                 $0.name < $1.name
             }
         }
+        public static var _firstFixedAssumption: SwiftTLA.TLAValue.StringLiteralType? {
+            "validBound"
+        }
         private static func _assumptionsHold(in state: Snapshot, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _model = try Self._authoredModel(state, configuration: configuration)
             return _model.`validBound`
@@ -1911,37 +1914,6 @@ package struct CheckVerdict {
     }
 
     @_documentation(visibility: internal)
-    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
-        [SwiftTLA._LinkedClaim("validBound", .assumption, holds: {
-                    $0.`validBound`
-                }),
-            SwiftTLA._LinkedClaim("failedRequirementDecidesSummary", .invariant, holds: {
-                    $0.`failedRequirementDecidesSummary`
-                }),
-            SwiftTLA._LinkedClaim("missingObservationDecidesUnfailedSummary", .invariant, holds: {
-                    $0.`missingObservationDecidesUnfailedSummary`
-                }),
-            SwiftTLA._LinkedClaim("matchedRequirementsDecideSummary", .invariant, holds: {
-                    $0.`matchedRequirementsDecideSummary`
-                }),
-            SwiftTLA._LinkedClaim("explicitExpectationsAndGoalObservations", .invariant, holds: {
-                    $0.`explicitExpectationsAndGoalObservations`
-                }),
-            SwiftTLA._LinkedClaim("firstFindingIsSelectedInNameOrder", .invariant, holds: {
-                    $0.`firstFindingIsSelectedInNameOrder`
-                }),
-            SwiftTLA._LinkedClaim("omittedSnapshotsWithholdSafetyProof", .invariant, holds: {
-                    $0.`omittedSnapshotsWithholdSafetyProof`
-                }),
-            SwiftTLA._LinkedClaim("missingReachabilityWithholdsProof", .invariant, holds: {
-                    $0.`missingReachabilityWithholdsProof`
-                }),
-            SwiftTLA._LinkedClaim("completedReportHasPriority", .invariant, holds: {
-                    $0.`completedReportHasPriority`
-                })]
-    }
-
-    @_documentation(visibility: internal)
     public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
         true
     }
@@ -2006,7 +1978,7 @@ package struct CheckVerdict {
         #else
         let _build = "release"
         #endif
-        return ("979d142f697e2b6b4240f82edbd370bba936faa0f40db4cb1e78c1ab9a218ce8", _build, [])
+        return ("a6d4d0c5a38b8544eb45bac6400cca62038018bdff7139f9dbb64e784f35cebf", _build, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

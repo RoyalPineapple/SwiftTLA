@@ -103,6 +103,7 @@ package enum Sampling {
         control: inout SimulationControl.Machine, exclusions: inout NativeConstraintExclusions?, using generator: inout Generator
     ) throws -> NativeSimulationResult<Machine> {
         guard let first = initialMachines.first else {
+            try _FixedConfiguration.checkEmptyLeaf(initialMachines)
             try control.step(.noInitialStates)
             throw ExplorationError.noInitialStates
         }
@@ -122,9 +123,9 @@ package enum Sampling {
             return finite.predicates.isEmpty ? nil : (property, finite)
         }
         var eligibleInitial: [Machine] = []
-        for machine in initialMachines {
+        for (index, machine) in initialMachines.enumerated() {
             guard machine.hasSameConfiguration(as: first) else { throw ExplorationError.configurationMismatch }
-            guard try machine.assumptionsHold() else { throw ExplorationError.assumptionViolated }
+            try _FixedConfiguration.checkStart(machine, first: index == 0)
             let failures = try candidateFailures(from: nil, to: machine, checking: checking.properties,
                 level: 1, temporalSafety: safety).map(SafetyViolation.invariant)
             if AdmissionPolicy.sampledAfterClaims(failed: !failures.isEmpty, permitted: true) == .violation {

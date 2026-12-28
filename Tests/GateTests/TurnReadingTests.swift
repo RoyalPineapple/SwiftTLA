@@ -483,6 +483,48 @@ struct TurnReadingTests {
         #expect(own.writtenFields["finish"] == [])
     }
 
+    @Test func aComposedQueryKeepsTheJudgedOwnerAndRole() throws {
+        let leaf = """
+            @TLAModel struct Receiver {
+                private(set) var finished = false
+                @Action mutating func clear() { finished = false }
+                @Process private static func run() async throws { try await deliver() }
+                @Step private mutating func deliver() { finished = true }
+            }
+            """
+        let holder = """
+            @TLAModel struct Control {
+                @Owned private(set) var room = Receiver()
+                private(set) var seen = false
+                @Action mutating func observe() throws {
+                    try #when(isEnabled(.action(.deliver)))
+                    seen = true
+                }
+                @Process private static func run() async throws { try await clear() }
+                @Step private mutating func clear() { seen = false }
+                @Invariant var prior: Bool { previous.room.finished || !seen }
+            }
+            """
+        let result = Gate.engineDeclarations(in: [
+            ("Control.swift", Parser.parse(source: holder)),
+            ("Receiver.swift", Parser.parse(source: leaf))
+        ])
+        try #require(result.diagnostics.isEmpty, "\(result.diagnostics)")
+        let owner = try #require(result.declarations["Control.swift"])
+        let body = try #require(owner.model)
+        let site = try #require(owner.queriedSites.first)
+        #expect(site.handles == ["room"])
+        #expect(site.site.path.count == 1)
+        #expect(owner.heldQueryUsers == ["observe"])
+        let inputs = try #require(owner.authoredInputs)
+        #expect(inputs.map { $0.name.unescapedSwift } == ["observe"])
+        #expect(inputs.first?.queriedActions == [site.site.action])
+        #expect(body.actions[site.site.action].name.unescapedSwift == "room.deliver")
+        #expect(owner.turnActions.map { body.actions[$0].name.unescapedSwift } == ["clear"])
+        #expect(owner.header?.checks.values.contains { $0.readsPrevious } == true)
+        #expect(body.claims.contains { $0.name.swift == "prior" && $0.role == .step })
+    }
+
     @Test("Only synchronous callees and their handlers can disqualify an otherwise safe reply")
     func inputCommitScopes() throws {
         for site in ["unused", "before", "after", "handler"] {

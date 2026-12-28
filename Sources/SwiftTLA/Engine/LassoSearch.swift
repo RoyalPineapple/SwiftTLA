@@ -1088,6 +1088,9 @@ struct LassoSearch {
         public static func _moves(from before: Snapshot, to after: Snapshot) -> SwiftTLA.TLAValue.BooleanLiteralType {
             before != after && (before.state != after.state || !after._value__swiftTLA_effects_26.isEmpty)
         }
+        public static var _firstFixedAssumption: SwiftTLA.TLAValue.StringLiteralType? {
+            nil
+        }
         public func assumptionsHold() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             true
         }
@@ -1853,17 +1856,28 @@ struct LassoSearch {
 
     @_documentation(visibility: internal)
     public static func _initialValues(configuration _configuration: SwiftTLA.EmptyModelConfiguration) throws -> [Self] {
+        var _checking: SwiftTLA._FixedConfiguration?
+        return try _initialValues(configuration: _configuration, checking: &_checking)
+    }
+
+    @_documentation(visibility: internal)
+    public static func _initialValues(configuration _configuration: SwiftTLA.EmptyModelConfiguration,
+                                      checking _checking: inout SwiftTLA._FixedConfiguration?) throws -> [Self] {
         let _own = try OwnMachine.initialMachines().map {
             try $0._systemStep().member._systemModel()
         }
-        let _part0 = try FairCycleSearch._initialValues(configuration: .init())
-        let _part1 = try PathSearch._initialValues(configuration: .init())
-        return SwiftTLA._initialProduct([_own.count, _part0.count, _part1.count]) { _indices in
+        let _part0 = try FairCycleSearch._initialValues(configuration: .init(), checking: &_checking)
+        let _part1 = try PathSearch._initialValues(configuration: .init(), checking: &_checking)
+        let _values: [Self] = SwiftTLA._initialProduct([_own.count, _part0.count, _part1.count]) { _indices in
             var _root = _own[_indices[0]]
             _root.`_cycles` = _part0[_indices[1]]
             _root.`_paths` = _part1[_indices[2]]
             return _root
         }
+        try _checking?.checkHolder(_SwiftTLASystem.self, starts: _values) {
+            $0
+        }
+        return _values
     }
 
     public enum _SwiftTLASystem: SwiftTLA.SystemSpecification, SwiftTLA._OwnedSystemLoading, SwiftTLA._SystemInvariantAggregate, SwiftTLA._SystemInvariantQueries {
@@ -1891,8 +1905,9 @@ struct LassoSearch {
         public typealias Gateway = any LassoSearch.Services
 
 
-        public static func _ownedInitialValues(configuration: SwiftTLA.EmptyModelConfiguration) throws -> [Model] {
-        try Model._initialValues(configuration: configuration)
+        public static func _ownedInitialValues(configuration: SwiftTLA.EmptyModelConfiguration,
+                                           checking: inout SwiftTLA._FixedConfiguration?) throws -> [Model] {
+        try Model._initialValues(configuration: configuration, checking: &checking)
         }
         public typealias OwnAction = LassoSearch.OwnMachine.Action
         public typealias OwnEffect = LassoSearch.OwnMachine.SystemEffects.Effect
@@ -2186,6 +2201,9 @@ struct LassoSearch {
                 $0.`answers`
             }
         ]
+        public static let _assumptions: [SwiftTLA.SystemAssumption<LassoSearch>] = []
+        public static let _stateConstraints: [SwiftTLA.SystemStateConstraint<LassoSearch>] = []
+        public static let _actionConstraints: [SwiftTLA.SystemActionConstraint<LassoSearch>] = []
 
         public static var queueOverfill: Property? {
             nil
@@ -2253,15 +2271,6 @@ struct LassoSearch {
                             }
                         })], SwiftTLA._ownedMemberFairness(\Self.`cycles`, box: 1, named: "cycles"),
                 SwiftTLA._ownedMemberFairness(\Self.`paths`, box: 2, named: "paths")])
-    }
-
-    @_documentation(visibility: internal)
-    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
-        ([SwiftTLA._LinkedClaim("witnessCloses", .invariant, holds: {
-                        $0.`witnessCloses`
-                    })] as [SwiftTLA._LinkedClaim<Self>])
-        + SwiftTLA._ownedMemberClaims(\Self.`cycles`, named: "cycles")
-        + SwiftTLA._ownedMemberClaims(\Self.`paths`, named: "paths")
     }
 
     @_documentation(visibility: internal)
@@ -2606,7 +2615,7 @@ struct LassoSearch {
         #else
         let _build = "release"
         #endif
-        return ("7570b8fa6c8e3f2981b53edb832a032494b2648851edcb740fe416fea4f6e469", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
+        return ("a8b8eca1a0454ea8e9280fd2f9426548eaae685fddbe43917dda36d47f3879f2", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

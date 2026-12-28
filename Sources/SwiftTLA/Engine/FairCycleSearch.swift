@@ -1963,6 +1963,9 @@ struct FairCycleSearch {
         public static func _moves(from before: Snapshot, to after: Snapshot) -> SwiftTLA.TLAValue.BooleanLiteralType {
             before != after && (before.state != after.state || before._value_pc_23 != after._value_pc_23 || !after._value__swiftTLA_effects_22.isEmpty)
         }
+        public static var _firstFixedAssumption: SwiftTLA.TLAValue.StringLiteralType? {
+            nil
+        }
         public func assumptionsHold() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             true
         }
@@ -2858,55 +2861,6 @@ struct FairCycleSearch {
     }
 
     @_documentation(visibility: internal)
-    public static var _linkedClaims: [SwiftTLA._LinkedClaim<Self>] {
-        [SwiftTLA._LinkedClaim("configurationsAreNumberedOnce", .invariant, holds: {
-                    $0.`configurationsAreNumberedOnce`
-                }),
-            SwiftTLA._LinkedClaim("startsWithTheRootConfiguration", .invariant, holds: {
-                    $0.`startsWithTheRootConfiguration`
-                }),
-            SwiftTLA._LinkedClaim("queueCursorsAreValid", .invariant, holds: {
-                    $0.`queueCursorsAreValid`
-                }),
-            SwiftTLA._LinkedClaim("configurationsFollowTheirEdge", .invariant, holds: {
-                    $0.`configurationsFollowTheirEdge`
-                }),
-            SwiftTLA._LinkedClaim("queueIsInLevelOrder", .invariant, holds: {
-                    $0.`queueIsInLevelOrder`
-                }),
-            SwiftTLA._LinkedClaim("keptCompletionIsFair", .invariant, holds: {
-                    $0.`keptCompletionIsFair`
-                }),
-            SwiftTLA._LinkedClaim("finishedCycleIsAFairClosedWalk", .invariant, holds: {
-                    $0.`finishedCycleIsAFairClosedWalk`
-                }),
-            SwiftTLA._LinkedClaim("expandedEdgesAreAccountedFor", .invariant, holds: {
-                    $0.`expandedEdgesAreAccountedFor`
-                }),
-            SwiftTLA._LinkedClaim("keptCompletionIsShortest", .invariant, holds: {
-                    $0.`keptCompletionIsShortest`
-                }),
-            SwiftTLA._LinkedClaim("notFoundMeansNoFairCycle", .invariant, holds: {
-                    $0.`notFoundMeansNoFairCycle`
-                }),
-            SwiftTLA._LinkedClaim("foundExpandedTheWinningLevel", .invariant, holds: {
-                    $0.`foundExpandedTheWinningLevel`
-                }),
-            SwiftTLA._LinkedClaim("finishedCycleIsTheKeptCompletion", .invariant, holds: {
-                    $0.`finishedCycleIsTheKeptCompletion`
-                }),
-            SwiftTLA._LinkedClaim("configurationsDescribeTheirWalks", .invariant, holds: {
-                    $0.`configurationsDescribeTheirWalks`
-                }),
-            SwiftTLA._LinkedClaim("completionsMatchFairnessDefinition", .invariant, holds: {
-                    $0.`completionsMatchFairnessDefinition`
-                }),
-            SwiftTLA._LinkedClaim("finishedCycleIsFairByDefinition", .invariant, holds: {
-                    $0.`finishedCycleIsFairByDefinition`
-                })]
-    }
-
-    @_documentation(visibility: internal)
     public var _finished: SwiftTLA.TLAValue.BooleanLiteralType {
         _swiftTLAPosition == .finished
     }
@@ -2957,7 +2911,7 @@ struct FairCycleSearch {
         #else
         let _build = "release"
         #endif
-        return ("cae26395de2e91aa2113df1a57cbae8695571c60cd9d3db6d7123fb1f02534e6", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
+        return ("522bb2c3f35db103ceb810b8fcae07e158879a7ab7db247fd88d0893b9af18bc", _build + ":" + OutputRequests._swiftTLAOutputDigest, [])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose
