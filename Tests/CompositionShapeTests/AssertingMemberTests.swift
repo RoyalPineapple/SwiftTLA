@@ -120,7 +120,12 @@ struct AssertingMemberTests {
             guard case .assertionFailed = reason else { Issue.record("\(reason)"); return }
             failures.append(action)
         }
-        #expect(moves == [.inspect])
+        // The worker must settle before inspect can be admitted. Its first
+        // attempt fails, so neither the input nor a partial worker step escapes.
+        #expect(moves.isEmpty)
+        let unchanged = try start._systemModelForStep()
+        #expect(!unchanged.checked)
+        #expect(unchanged.worker.child.n == 0)
         #expect(failures == [._inside_worker(._inside_self(.advance))])
         let calls = try failures.map { try start.formalCall(for: $0) }
         #expect(calls == [FormalActionCall(name: "worker_advance")])

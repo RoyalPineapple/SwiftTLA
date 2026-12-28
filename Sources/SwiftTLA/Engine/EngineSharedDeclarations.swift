@@ -97,15 +97,6 @@ extension ClaimInspection {
     }
 }
 
-extension ClaimResolution {
-    static func _inputCommitsInPlace(_ input: StepInput) -> Bool {
-        switch input {
-        case .`start`: return true
-        case .`resolve`: return true
-        }
-    }
-}
-
 extension ClaimReview {
     static func _inputCommitsInPlace(_ input: StepInput) -> Bool {
         switch input {

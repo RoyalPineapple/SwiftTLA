@@ -782,8 +782,11 @@ package enum SwiftBackend {
             if emitter.heldStored() != nil { conformance += ", SwiftTLA._HeldMachine" }
         }
         let machine = try StructDeclSyntax("public struct \(raw: compilation.machineName): \(raw: conformance)") {
-            for alias in aliases { alias }
-            for member in members { member }
+            // The expansion host reparses the unformatted declaration. Each parsed
+            // fragment can start directly with a keyword, even after a typealias.
+            for member in aliases + members {
+                member.leadingTrivia.isEmpty ? member.with(\.leadingTrivia, .newline) : member
+            }
         }
         let queries = emitter.queries.owner
         if !queries.isEmpty { declarations += try nativeDeclarations(queries) }

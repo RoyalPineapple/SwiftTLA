@@ -410,9 +410,14 @@ package struct ComposedCheck<Side: ComposedSide> {
                     move = nil
                 } else {
                     let source = path[index - 1]
-                    let occurrence = try columns.receipt(edge, from: source, to: id, in: exploredGraph)
-                    guard !occurrence.redirected else { throw ComposedRefusal(action: "redirected replay move") }
-                    move = occurrence.move
+                    guard edge > 0, edge <= moves.count else { throw ComposedRefusal(action: "unknown trace edge") }
+                    do {
+                        let occurrence = try columns.receipt(edge, from: source, to: id, in: exploredGraph)
+                        guard !occurrence.redirected else { throw ComposedRefusal(action: "redirected replay move") }
+                        move = occurrence.move
+                    } catch ExplorationError.configurationMismatch {
+                        throw ComposedRefusal(action: "unknown trace edge")
+                    }
                 }
             } else {
                 move = incoming[id - 1]

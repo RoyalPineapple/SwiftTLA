@@ -54,6 +54,12 @@ package struct NativeScenarioRun: Sendable {
         expectations = Dictionary(uniqueKeysWithValues: bindings)
         deadlockExpectation = scenario.deadlockExpectation
         coverage = checkCoverage
+        // A finite prefix may decide a temporal property before later claims
+        // are evaluated. Exhaustive parity needs the graph and every answer.
+        if scenario.checkingMode == .exhaustive && !rendered.temporalNames.isEmpty {
+            native = .exhausted(try NativeModelRun(scenario.explore(maximumStates: maximumStates), rendered: rendered))
+            return
+        }
         let initial = try scenario.initialMachines()
         let fairness = scenario.behavior == .specification
             ? try initial.first.map { try scenario.fairnessConditions(on: $0) } : nil

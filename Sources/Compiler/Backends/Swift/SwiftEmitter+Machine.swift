@@ -1158,13 +1158,8 @@ extension SwiftEmitter {
                 code += "let \(name): \(try swiftType(type)) = \(read)) { \(try self.expression(expression, state: "")) }\n"
             case .memberOf(let expression):
                 request = request.dropFirst()
-                let source = try initialOffer(id, expression: expression)
+                code += try initialChoice(id, expression: expression, read: read)
                 code += """
-                guard let \(name): \(try swiftType(type)) = \(read), {
-                    try _choices.next {
-                        \(source)
-                    }
-                }) else { continue }
                 let \(binding(id)) = _choices.binding(\(authoredStateValue(id, from: name)), for: \\State.\(stateMemberNames[id]!))
 
                 """
@@ -1200,15 +1195,7 @@ extension SwiftEmitter {
                 case .value(let expression):
                     code += "let \(variable(id)): \(type) = \(read)) { \(try self.expression(expression, state: "")) }\n"
                 case .memberOf(let expression):
-                    let offer = try initialOffer(id, expression: expression)
-                    code += """
-                    guard let \(variable(id)): \(type) = \(read), {
-                        try _choices.next {
-                            \(offer)
-                        }
-                    }) else { continue }
-
-                    """
+                    code += try initialChoice(id, expression: expression, read: read)
                 }
             }
             prefix.append(entry)
@@ -1216,6 +1203,21 @@ extension SwiftEmitter {
         let controls = hidden.map { ", \(variable($0.variable)): \(variable($0.variable))" }.joined()
         code += "SwiftTLA._appendNativeOutcome(&result, Snapshot(state: _start\(controls)))\n"
         return code
+    }
+
+    /// Keep the domain lazy and out of the nested fault and choice closures.
+    private mutating func initialChoice(_ id: VariableID, expression: IRExpr, read: String) throws -> String {
+        let name = variable(id)
+        let type = try swiftType(program.variableTypes[id]!)
+        return """
+        func \(name)_offer() throws -> [\(type)] {
+            \(try initialOffer(id, expression: expression))
+        }
+        guard let \(name): \(type) = \(read), {
+            try _choices.next(\(name)_offer)
+        }) else { continue }
+
+        """
     }
 
     private mutating func initialOffer(_ id: VariableID, expression: IRExpr) throws -> String {
@@ -1298,12 +1300,14 @@ extension SwiftEmitter {
         let hasRandomSubset = hasRandomSubsetInitializer
         let appendedParameters = parameters.isEmpty ? "" : ", " + parameters
         let appendedArguments = arguments.isEmpty ? "" : ", " + arguments
-        let samplingParameter = hasRandomSubset ? ", _sampleRandomSubset: \(nativeBoolType) = false" : ""
+        let samplingParameter = hasRandomSubset ? ", _sampleRandomSubset: \(nativeBoolType)" : ""
         let selection = hasRandomSubset ? ", _sampleRandomSubset: false" : ""
         let unselectedArguments = "_selectedInitial: nil as State?, _checking: true\(selection)\(appendedArguments)"
-        let checking = "_checking: \(nativeBoolType) = false\(samplingParameter)\(appendedParameters)"
+        // Require an explicit selection and mode. With defaults, an exact caller overload
+        // of _initialStates(_selectedInitial:) can intercept startup and selected replay.
+        let checking = "_checking: \(nativeBoolType)\(samplingParameter)\(appendedParameters)"
         let initial = try FunctionDeclSyntax(
-            "private static func _initialStates(_selectedInitial: State? = nil, \(raw: checking)) throws -> [Snapshot]"
+            "private static func _initialStates(_selectedInitial: State?, \(raw: checking)) throws -> [Snapshot]"
         ) {
             fragments.statements("""
             var result: [Snapshot] = []
@@ -1331,7 +1335,7 @@ extension SwiftEmitter {
             public static func makeMachine(\(parameters.isEmpty ? "" : parameters + ", ")using generator:
                 inout some SwiftTLA._NativeRandomNumberGenerator) throws -> Self {
                 let execution = try SwiftTLA._randomNativeOutcome(
-                    Self._initialStates(_selectedInitial: nil as State?\(selection)\(appendedArguments)) as [Snapshot],
+                    Self._initialStates(_selectedInitial: nil as State?, _checking: false\(selection)\(appendedArguments)) as [Snapshot],
                 missing: .noInitialState, using: &generator)
                 return Self(execution: execution\(appendedArguments))
             }
@@ -1348,7 +1352,7 @@ extension SwiftEmitter {
         \(randomStart)
         public static func makeMachine(_ initial: State\(appendedParameters)) throws -> Self {
             let execution = try SwiftTLA._singleNativeOutcome(
-                Self._initialStates(_selectedInitial: initial as State?\(selection)\(appendedArguments)) as [Snapshot],
+                Self._initialStates(_selectedInitial: initial as State?, _checking: false\(selection)\(appendedArguments)) as [Snapshot],
                 missing: .invalidInitialState, ambiguous: .ambiguousInitialState)
             return Self(execution: execution\(appendedArguments))
         }

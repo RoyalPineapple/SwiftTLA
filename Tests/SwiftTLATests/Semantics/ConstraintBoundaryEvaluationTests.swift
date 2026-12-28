@@ -1,17 +1,31 @@
 import Foundation
 @_spi(Checking) import SwiftTLA
+@testable import SwiftTLATesting
 import Testing
 
 struct ConstraintBoundaryEvaluationTests {
+    #if os(macOS) || os(Linux)
     @Test("The first excluded successor still evaluates its enabled division at x=3")
-    func reportsFailureOnExcludedSuccessor() throws {
-        let start = try BoundaryDivision.Machine.makeMachine()
-        let failure = MachineActionEvaluationFailure<BoundaryDivision.Machine.Action>(
-            action: .divide, reason: .divisionByZero)
-        #expect(throws: failure) {
-            _ = try start.checkReport(properties: [], checkDeadlock: false, maximumStates: 20)
+    func reportsFailureOnExcludedSuccessor() async throws {
+        // At x=3 the author's Int division traps. A thrown error, a skipped boundary
+        // or a verdict would let the child return without the required signal.
+        let child = try await #require(processExitsWith: .failure, observing: [\.standardErrorContent]) {
+            SwiftTLATesting._runCheckInChild(named: "BoundaryDivision", claims: [], failing: [],
+                                             fairness: nil, maximumStates: 20) {
+                try BoundaryDivision.Machine.initialMachines()
+            }
         }
+        let output = String(decoding: child.standardErrorContent, as: UTF8.self)
+        let site = try #require(CheckSite(from: output), "\(output)")
+        defer { site.remove() }
+        guard case .signal = child.exitStatus else {
+            Issue.record("Expected an authored division trap, got \(child.exitStatus): \(output)")
+            return
+        }
+        #expect(site.read()?.phase == "the actions of an excluded arrival")
+        #expect(RuntimeFailure(output).message == "Division by zero", "\(output)")
     }
+    #endif
 
     @Test("The check cannot report a failure beyond its boundary or from a skipped branch")
     func unobservedDivisionDoesNotFail() throws {

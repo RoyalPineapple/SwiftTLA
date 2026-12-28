@@ -128,8 +128,8 @@ struct ClaimOrderSelfCheck {
     }
 
     @Invariant var ordered: Bool {
-        checker.pendingClaim == (turn == (parallelMoves ? 13 : 9) ? 1 : (turn == (parallelMoves ? 15 : 10) ? 2 : 0))
-            && checker.temporalBroken == (parallelMoves && turn == 14 ? 1 : (parallelMoves && turn == 16 ? 2 : 0))
+        checker.claim == (turn == (parallelMoves ? 13 : 9) ? 1 : (turn == (parallelMoves ? 15 : 10) ? 2
+            : (parallelMoves && turn == 14 ? -1 : (parallelMoves && turn == 16 ? -2 : 0))))
     }
 
     @Invariant var publishedInOrder: Bool {
@@ -139,9 +139,8 @@ struct ClaimOrderSelfCheck {
     }
 
     @Invariant var keepsFirstWitness: Bool {
-        checker.temporalBrokeAny == (turn >= (parallelMoves ? 15 : 10))
+        checker.temporalStatus == (turn >= (parallelMoves ? 15 : 10) ? .violated : .satisfied)
             && checker.temporalTrace == (turn >= (parallelMoves ? 15 : 10) ? firstWitness : emptyTrace)
-            && !checker.temporalOpen && !checker.temporalVacuous
     }
 
     @Temporal var finished: TemporalProperty { .eventually(turn == (parallelMoves ? 17 : 11)) }

@@ -142,8 +142,8 @@ struct GeneratedValidationReplyContractTests {
                 return true
             }
             Issue.record("The distinct walk swallowed its evaluation failure")
-        } catch let fault as MachineActionEvaluationFailure<Machine.Action> {
-            #expect(fault == expected)
+        } catch let reason as NativeMachineEvaluationError {
+            #expect(reason == expected.reason)
         }
         #expect(distinct == [1])
         #expect(start.state.value == 0)

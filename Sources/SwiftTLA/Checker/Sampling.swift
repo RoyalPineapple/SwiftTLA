@@ -198,7 +198,11 @@ package enum Sampling {
     ) throws -> (hasRawSuccessor: Bool, eligible: [Machine], failure: (Machine.Snapshot, [Machine.Property])?) {
         var eligible: [Machine] = []
         var failure: (Machine.Snapshot, [Machine.Property])?
-        func inspect(_ successor: Machine, permitted: Bool) throws -> Bool {
+        var admitted = Set<MachineStepKey<Machine>>()
+        let hasRawSuccessor = try machine.visitVisible(for: action) { step in
+            let successor = step.successor
+            let permitted = try machine.satisfiesActionConstraint(to: successor)
+            if !permitted { exclusions?.actionCandidates += 1 }
             guard successor.hasSameConfiguration(as: configurationSource) else {
                 throw ExplorationError.configurationMismatch
             }
@@ -211,7 +215,8 @@ package enum Sampling {
                 return false
             case .stateConstraint:
                 if try successor.satisfiesStateConstraint() {
-                    eligible.append(successor)
+                    // Each binding gets its own observations, but only distinct steps get a draw.
+                    if admitted.insert(MachineStepKey(step)).inserted { eligible.append(successor) }
                 } else {
                     exclusions?.successorStateCandidates += 1
                 }
@@ -219,11 +224,6 @@ package enum Sampling {
                 break
             }
             return true
-        }
-        let hasRawSuccessor = try machine.visitSuccessors(for: action) { successor in
-            let permitted = try machine.satisfiesActionConstraint(to: successor)
-            if !permitted { exclusions?.actionCandidates += 1 }
-            return try inspect(successor, permitted: permitted)
         }
         return (hasRawSuccessor, eligible, failure)
     }
@@ -400,7 +400,8 @@ package enum Sampling {
                         if try !inspect(successor) { break }
                     }
                 } else {
-                    _ = try machine.visitSuccessors(for: action) { successor in
+                    _ = try machine.visitVisible(for: action) { step in
+                        let successor = step.successor
                         guard successor.hasSameConfiguration(as: first) else {
                             throw ExplorationError.configurationMismatch
                         }

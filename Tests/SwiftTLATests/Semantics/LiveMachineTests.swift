@@ -89,7 +89,17 @@ struct LiveMachineTests {
         // The muted chime refuses the ring, so the message waits and fills the door.
         #expect(try machine.send(.press) == [.clicked])
         let before = machine.snapshot
-        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "!muted does not hold; A wire this step can send on is full")) { try machine.send(.press) }
+        // A linked delivery is independent of input admission. Ask for the
+        // delivery itself to see why the ring still occupies the door.
+        let (ready, refusal) = try RefusalReasons.collecting {
+            try machine.isEnabled(.deliver_self__send_chime)
+        }
+        #expect(!ready)
+        #expect(refusal == "!muted does not hold")
+        #expect(machine.snapshot == before)
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor(reason: "A wire this step can send on is full")) {
+            try machine.send(.press)
+        }
         #expect(machine.snapshot == before)
     }
 

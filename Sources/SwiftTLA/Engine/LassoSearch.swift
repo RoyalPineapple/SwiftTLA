@@ -2615,7 +2615,7 @@ struct LassoSearch {
         #else
         let _build = "release"
         #endif
-        return ("a8b8eca1a0454ea8e9280fd2f9426548eaae685fddbe43917dda36d47f3879f2", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
+        return ("4c281b40c4de9b5af70b69863f892b244c55a23550d812eed2fc919101584c84", _build + ":" + OutputRequests._swiftTLAOutputDigest, [FairCycleSearch.self, PathSearch.self])
     }
 
     /// What the model's actions and output methods say and call: a model holding this one finds owned members whose

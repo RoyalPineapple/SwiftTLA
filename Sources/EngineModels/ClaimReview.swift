@@ -10,13 +10,14 @@ struct ClaimReview {
     }
 
     @Owned private(set) var inspection = ClaimInspection()
-    @Owned private(set) var resolution = ClaimResolution()
+    private(set) var stopOnViolation = false
+    private(set) var stopOnReachability = false
 
     @Action mutating func begin(@In([false, true]) excluded: Bool, @In([false, true]) redirected: Bool,
                                 @In([false, true]) violations: Bool, @In([false, true]) goals: Bool) throws {
-        try #when(inspection.phase == .idle)
-        try resolution.start(violations: violations, goals: goals)
         try inspection.begin(excluded: excluded, redirected: redirected)
+        stopOnViolation = violations
+        stopOnReachability = goals
     }
 
     @Action mutating func observedGoal(@In([false, true]) found: Bool) throws {
@@ -38,18 +39,18 @@ struct ClaimReview {
         case .invariants: outputs.invariants()
         case .temporal: outputs.temporal()
         case .complete(let reached, let failed):
-            if resolution.pending { resolution.resolve(reached: reached, failed: failed) }
+            if AdmissionRules.violation(failed: failed, stopping: stopOnViolation) {
+                outputs.violation()
+            } else if AdmissionRules.goal(reached: reached, stopping: stopOnReachability) {
+                outputs.goal()
+            } else {
+                outputs.keepGoing()
+            }
         }
     }
 
-    @Outputs(of: \Self.resolution)
-    private mutating func resolved(_ output: ClaimResolution.Output) {
-        switch output {
-        case .violation: outputs.violation()
-        case .goal: outputs.goal()
-        case .keepGoing: outputs.keepGoing()
-        }
+    /// The start request clears the previous candidate's replies before asking the caller.
+    @Invariant var beginsWithoutAnswers: Bool {
+        inspection.phase != .reachability || (!inspection.reached && !inspection.failed && !inspection.probeRan)
     }
-
-    @Invariant var exactlyOneReview: Bool { resolution.pending == (inspection.phase != .idle) }
 }

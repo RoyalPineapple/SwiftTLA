@@ -18,7 +18,7 @@ struct StructStateComparisonTests {
         try measure("GroupJudge", judge, inputs: Set<Int>.all(subsetsOf: 1..<4).map { .judge(group: $0) },
                     expect: (1, 8))
         let driver = try ExplorationControlSelfCheck.Machine.makeMachine(configuration: .init(budget: 3))
-        try row("ExplorationControlSelfCheck", driver, expect: (264, 381),
+        try row("ExplorationControlSelfCheck", driver, expect: (136, 173),
                 model: { try $0._systemModel() }, successors: { try $0.successors() }, key: { AnyHashable($0.snapshot) })
     }
 

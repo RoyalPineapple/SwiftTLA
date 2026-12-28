@@ -159,9 +159,8 @@ struct LiveClaimsSelfCheck {
     }
 
     @Invariant var confirmsBeforeReporting: Bool {
-        checker.temporalBrokeAny == confirmed && checker.temporalTrace == (confirmed ? expected : emptyTrace)
-            && !checker.temporalOpen && !checker.temporalVacuous
-            && (turn != 17 || (waiting && checker.pendingClaim == 0 && checker.temporalBroken == 2
+        checker.temporalStatus == (confirmed ? .violated : .satisfied) && checker.temporalTrace == (confirmed ? expected : emptyTrace)
+            && (turn != 17 || (waiting && checker.claim == -2
                 && checker.replay.replaying && checker.replay.step == 0 && checker.replay.trace == expected))
     }
 

@@ -439,3 +439,24 @@ struct BranchingStart {
         quotient = 0
     }
 }
+
+/// Two initial states: `pick == 0` evaluates and the constraint leaves it out; `pick == 1` overflows.
+@TLAModel
+struct InitialFailureBehindConstraint {
+    private static let maximum = 9_223_372_036_854_775_807
+
+    private(set) var pick: Int
+    private(set) var total: Int
+
+    init() {
+        pick = #anyOf(0...1)
+        total = pick + Self.maximum
+    }
+
+    @Action mutating func reset() throws {
+        try #when(pick == 1)
+        pick = 0
+    }
+
+    @Constraint var leavesOutTheGoodStart: Bool { pick == 1 }
+}

@@ -42,7 +42,7 @@ struct ArrivalReview {
     /// An initial state is being reviewed.
     private(set) var initial = false
     /// The identity was seen before, and whether this arrival moved to another representative.
-    private(set) var known = false
+    var known: Bool { seenState > 0 }
     private(set) var redirected = false
     private(set) var decision: Decision = .none
     /// The state a seen arrival is.
@@ -103,11 +103,9 @@ struct ArrivalReview {
         let seen = state > 0
         if seen && !moved {
             seenState = state
-            known = true
             decide(.retain)
         } else if seen && (usesView || initial) {
             seenState = state
-            known = true
             redirected = true
             phase = .probing
             outputs.probeTemporal()
@@ -119,7 +117,6 @@ struct ArrivalReview {
             seenState = state
         } else {
             seenState = state
-            known = seen
             redirected = seen && moved
             phase = .admission
             outputs.checkConstraint()
@@ -130,7 +127,6 @@ struct ArrivalReview {
     @Action mutating func reviewMove(@In(1...3) state: Int) throws {
         try #when(phase == .identity && !initial && stopOnViolation && state > 0)
         seenState = state
-        known = true
         phase = .move
         outputs.invariants()
     }
@@ -171,7 +167,7 @@ struct ArrivalReview {
     private mutating func reset(excluded: Bool) {
         initial = false
         decision = .none
-        known = false
+        seenState = 0
         redirected = false
         self.excluded = excluded
     }
@@ -214,7 +210,7 @@ struct ArrivalReview {
     @Invariant var retainsOnlyKnownStates: Bool { decision != .retain || (known && !excluded) }
 
     /// The claims are under review exactly while this model waits for their answers.
-    @Invariant var reviewsOnlyInClaims: Bool { (phase == .claims) == review.resolution.pending }
+    @Invariant var reviewsOnlyInClaims: Bool { (phase == .claims) == (review.inspection.phase != .idle) }
 
     /// An initial state or a view may redirect an arrival to another concrete representative.
     @Invariant var probesOnlyRedirects: Bool { phase != .probing || ((initial || usesView) && redirected) }
