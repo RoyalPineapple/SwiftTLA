@@ -1091,7 +1091,7 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
     let actionConstraintNames: [String]
     let allowsStep: (@Sendable (SystemMemberState, SystemMemberState) throws -> Bool)?
     let temporal: @Sendable (SystemMemberState, Set<Spec.Property>, Int) throws
-        -> [Spec.Property: TemporalCondition<TemporalPredicate>]
+        -> [Spec.Property: TemporalCondition<_TemporalPredicate<SystemSnapshot>>]
     /// The ids of the member's claims made once for each id, as a report shows them.
     let temporalIds: @Sendable (SystemMemberState, Set<Spec.Property>) throws -> [Spec.Property: [String]]
     let fairness: @Sendable (SystemMemberState, Int) throws -> [MachineFairnessCondition<SystemSnapshot, Spec.Action>]
@@ -1261,7 +1261,7 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         }
         temporal = { _, checking, _ in
             let selected = own(checking)
-            guard try selected.isEmpty || (starts().first?.temporalProperties(checking: selected).isEmpty ?? true) else {
+            guard try selected.isEmpty || (starts().first?._temporalBindings(checking: selected).isEmpty ?? true) else {
                 throw SystemMachineError.copiesNotBuilt(role, "temporal claims of copies")
             }
             return [:]
@@ -1507,12 +1507,12 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
         temporal = { state, checking, index in
             let selected = own(checking)
             guard !selected.isEmpty else { return [:] }
-            var result: [Spec.Property: TemporalCondition<TemporalPredicate>] = [:]
-            for (claim, condition) in try state.machine(as: Machine.self).temporalProperties(checking: selected) {
-                result[property(claim)] = condition.map { predicate -> TemporalPredicate in
-                    { current, next in
-                        try predicate(current.members[index].machine(as: Machine.self).snapshot,
-                            next.members[index].machine(as: Machine.self).snapshot)
+            var result: [Spec.Property: TemporalCondition<_TemporalPredicate<SystemSnapshot>>] = [:]
+            for (claim, condition) in try state.machine(as: Machine.self)._temporalBindings(checking: selected) {
+                result[property(claim)] = condition.map { leaf -> _TemporalPredicate<SystemSnapshot> in
+                    leaf.project { start, end in
+                        (try start.members[index].machine(as: Machine.self).snapshot,
+                         try end.members[index].machine(as: Machine.self).snapshot)
                     }
                 }
             }
@@ -1843,9 +1843,11 @@ public struct SystemClaim<Spec: SystemSpecification>: Sendable {
         case invariant(swiftName: String, @Sendable (Spec.Model) throws -> Bool)
         case move(swiftName: String, @Sendable (SystemSnapshot, SystemSnapshot) throws -> Bool)
         case reachable(@Sendable (Spec.Model) throws -> Bool)
-        case temporal(@Sendable (Spec.Model) throws -> TemporalProperty)
-        /// One formula for each id. The model gives the ids, as a report shows them, and they never change.
-        case temporalPerId(@Sendable (Spec.Model) throws -> [(id: String, formula: @Sendable (Spec.Model) throws -> TemporalProperty)])
+        case temporal(TemporalCondition<_TemporalScope>?, (@Sendable (Spec.Model) -> [any Sendable])?,
+                      @Sendable (Spec.Model) throws -> TemporalProperty)
+        /// A keyed domain needs configured ids, but its operator is known before invoking the Bool getter.
+        case temporalPerId(TemporalCondition<_TemporalScope>, @Sendable (Spec.Model) throws
+            -> [(id: String, formula: @Sendable (Spec.Model) throws -> TemporalProperty)])
         case refinement(swiftName: String, @Sendable (SystemMachine<Spec>, any _RefinementVisitor<SystemMachine<Spec>>) throws -> Void)
     }
 
@@ -1875,10 +1877,12 @@ public struct SystemClaim<Spec: SystemSpecification>: Sendable {
         Self(property: property, name: name, kind: .reachable(holds), observesSystem: observesSystem)
     }
 
-    /// The formula's shape must be the same at every state; its conditions read the state.
+    /// BOOTSTRAP: the checked-in engine still passes a getter without a binding.
     public static func temporal(_ property: Spec.Property, name: String, observesSystem: Bool = true,
+                                shape: TemporalCondition<_TemporalScope>? = nil,
+                                selections: (@Sendable (Spec.Model) -> [any Sendable])? = nil,
                                 _ formula: @escaping @Sendable (Spec.Model) throws -> TemporalProperty) -> Self {
-        Self(property: property, name: name, kind: .temporal(formula), observesSystem: observesSystem)
+        Self(property: property, name: name, kind: .temporal(shape, selections, formula), observesSystem: observesSystem)
     }
 
     /// A claim made once for each id: `eachId` is its temporal word, and `holds` gives each id its Bool.
@@ -1887,7 +1891,7 @@ public struct SystemClaim<Spec: SystemSpecification>: Sendable {
         eachId word: @escaping @Sendable (Bool) -> TemporalProperty,
         _ holds: @escaping @Sendable (Spec.Model) throws -> TotalMap<Key, Bool>
     ) -> Self {
-        Self(property: property, name: name, kind: .temporalPerId { model in
+        Self(property: property, name: name, kind: .temporalPerId(word(false).map { _ in .state }, { model in
             let keys = try holds(model).keys
             return _claimIds(keys).map { key in
                 (id: _reportValue(key), formula: { model in
@@ -1896,6 +1900,6 @@ public struct SystemClaim<Spec: SystemSpecification>: Sendable {
                     return word(current[key])
                 })
             }
-        }, observesSystem: observesSystem)
+        }), observesSystem: observesSystem)
     }
 }

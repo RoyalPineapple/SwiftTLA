@@ -199,7 +199,7 @@ extension SystemMachine {
     /// code may change without changing the enclosing model's source.
     package var comparisonTypes: [any SystemMemberMachine.Type] {
         var types: [any SystemMemberMachine.Type] = [Self.self]
-        for (index, member) in Spec.members.enumerated() {
+        for index in Spec.members.indices {
             guard let machine = snapshot.members[index].base else { continue }
             if let nested = machine as? any LinkedProvider {
                 types += nested.comparisonTypes

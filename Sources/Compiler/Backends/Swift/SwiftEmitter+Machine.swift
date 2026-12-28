@@ -2598,12 +2598,18 @@ extension SwiftEmitter {
             temporalProperties.append(check)
             if let ids { temporalIds.append(ids) }
         }
-        let conditionType = "TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> \(nativeBoolType)>"
+        let conditionType = "TemporalCondition<SwiftTLA._TemporalPredicate<Snapshot>>"
         let propertyBody = temporalProperties.isEmpty ? "return [:]" :
             "var result: [Property: \(conditionType)] = [:]\n" + temporalProperties.joined(separator: "\n") + "\nreturn result"
+        let callable = "TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> \(nativeBoolType)>"
         declarations += try fragments.declarations("""
-        public func temporalProperties(\(checking)) throws -> [Property: \(conditionType)] {
+        @_documentation(visibility: internal)
+        public func _temporalBindings(\(checking)) throws -> [Property: \(conditionType)] {
             \(propertyBody)
+        }
+
+        public func temporalProperties(\(checking)) throws -> [Property: \(callable)] {
+            try _temporalBindings(checking: checking).mapValues { $0._predicates() }
         }
         """)
         if !temporalIds.isEmpty {

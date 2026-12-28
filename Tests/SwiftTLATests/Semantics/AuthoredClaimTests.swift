@@ -15,12 +15,82 @@ struct AuthoredClaimTests {
     func authoredTemporal() throws {
         let swift = try compiledFixture(EnablednessCounter.self, in: "StructEnablednessFixtures.swift")
             .nativeMembers().map(\.description).joined(separator: "\n")
-        // The shape the reader took from the source, with every leaf read from the author's property.
-        #expect(swift.contains("SwiftTLA._authoredTemporalCondition(.always(false))"))
-        #expect(swift.contains("SwiftTLA._authoredTemporal(in: state, nextState: nextState)"))
+        #expect(swift.contains("SwiftTLA._TemporalPredicate<Snapshot>.bind(.always(.state))"))
+        #expect(!swift.contains("_authoredTemporal"))
         #expect(swift.contains("_model.`progress`"))
         #expect(swift.contains("_model.`available`"))
         #expect(!swift.contains("_temporal0_0"))
+    }
+
+    @Test("Safety and the selected fair scope share one native getter reading per admitted state")
+    func getterCounts() throws {
+        let calls = Locked<[Int]>([])
+        struct Counter: Sendable {
+            let value: Int
+            let calls: Locked<[Int]>
+            var progress: TemporalProperty {
+                calls.withLock { $0.append(value) }
+                return .all([.always(value >= 0), .conditional(value == 0,
+                    then: .leadsTo(value == 0, value == 1), else: .eventually(false))])
+            }
+        }
+        let formula = _TemporalPredicate<Int>.bind(.all([
+            .always(.state), .conditional(.state, then: .leadsTo(.state, .state), else: .eventually(.state))
+        ])) { state, _ in Counter(value: state, calls: calls).progress }
+        let finite = FiniteSafety(bound: formula)
+        var receipt = FiniteSafetyReceipt()
+        #expect(calls.withLock { $0.isEmpty })
+        for state in 0...1 {
+            let failure = try finite.firstFailure(from: state == 0 ? nil : 0, to: state) {
+                receipt.readings.admit($0, state: state + 1, move: state == 0 ? nil : 1)
+            }
+            #expect(failure == nil)
+        }
+        let graph = TemporalGraphAdapter<Int, Int, Int>(states: [0, 1],
+            transitions: [0: [.init(source: 0, action: 1, target: 1)]],
+            fairness: [(scope: 1, isStrong: false)], matches: { $0 == $1 },
+            actionOrder: { $0 < $1 }, stateOrder: { $0 < $1 })
+        let answer = try graph.evaluate(bound: formula, initialStates: [0], checkSafetyPrefixes: true,
+            finiteSafety: receipt, renderScope: { String($0) })
+        #expect(answer.report.status == .satisfied)
+        #expect(calls.withLock { $0 } == [0, 1])
+    }
+
+    @Test("A requested Swift getter constructs arguments eagerly and skips stuttering relations")
+    func selectedMoves() throws {
+        let entries = Locked(0)
+        let relations = Locked(0)
+        struct Pair {
+            let value: Int
+            let entries: Locked<Int>
+            let relations: Locked<Int>
+            var property: TemporalProperty {
+                entries.withLock { $0 += 1 }
+                return .all([.alwaysStep(on: value) { old, new in
+                    relations.withLock { $0 += 1 }
+                    return new > old
+                }, .alwaysStep(on: value % 2) { _, _ in
+                    relations.withLock { $0 += 1 }
+                    return false
+                }])
+            }
+        }
+        let formula = _TemporalPredicate<Int>.bind(.all([.always(.move), .always(.move)])) { start, end in
+            _withTemporalSelections([end, end % 2]) {
+                Pair(value: start, entries: entries, relations: relations).property
+            }
+        }
+        let finite = FiniteSafety(bound: formula)
+        #expect(try finite.firstFailure(from: nil, to: 0) == nil)
+        #expect(entries.withLock { $0 } == 0)
+        #expect(try finite.firstFailure(from: 0, to: 2) == nil)
+        #expect(entries.withLock { $0 } == 1)
+        #expect(relations.withLock { $0 } == 1)
+        let failure = try finite.firstFailure(from: 2, to: 1)
+        #expect(failure?.leaf == 0)
+        #expect(failure?.move == true)
+        #expect(entries.withLock { $0 } == 2)
+        #expect(relations.withLock { $0 } == 3)
     }
 
     @Test("An invariant that calls a private helper holds, then fails after three bumps")
