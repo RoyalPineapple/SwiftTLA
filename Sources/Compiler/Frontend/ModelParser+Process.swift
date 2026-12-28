@@ -35,12 +35,16 @@ extension ParserSession {
         }
         let startsFinished = plan.entry == nil
         let instructions = steps.map(AlgorithmComponentModel.step)
-        // Give each instance one obligation over its turns. An unrelated input cannot
-        // satisfy it, even when the process has no ID and shares the model with actions.
-        if let fair = plan.turns.first(where: { $0.fairness != .none })?.fairness {
-            let eligible = plan.turns.compactMap { $0.fairness == fair ? $0.action : nil }
+        // A service promises one answer per waiting site. Other turns of the
+        // process retain their common scheduling obligation.
+        let scheduled = plan.turns.filter { $0.fairness != .none && !$0.isServiceReply }
+        if let fair = scheduled.first?.fairness {
+            let eligible = scheduled.map(\.action)
             let strong = fair == .strong || fair == .strongEach
             components.fairness.append(fairnessGroup(eligible, strong: strong, each: checked.family != nil))
+        }
+        for reply in plan.turns where reply.isServiceReply && reply.fairness != .none {
+            components.fairness.append(.weakFairness(reply.action))
         }
         if let population, let parameter = process.parameter {
             declarationLocations.processDomains.append((parameter.domain?.positionAfterSkippingLeadingTrivia
