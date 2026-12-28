@@ -163,7 +163,7 @@ struct MachineRun<Machine: LiveMachine> {
         let (outcomes, reason) = try RefusalReasons.collecting {
             try live { try machine._liveInputOutcomes(action) }
         }
-        return try pick(outcomes, missing: .noMatchingSuccessor(reason: reason))
+        return try Self.pick(outcomes, using: picker, missing: .noMatchingSuccessor(reason: reason))
     }
 
     /// A step the run took: on a copy, with the machine after it and the requests that left the model, or in place on
@@ -223,7 +223,7 @@ struct MachineRun<Machine: LiveMachine> {
             guard SystemScheduling.continuesRun(taken: taken, guarded: guarded) else {
                 throw MachineRunError.stillRunning(steps: taken)
             }
-            let outcome = try pick(outcomes, missing: .noMatchingSuccessor(reason: RefusalReasons.unexplained))
+            let outcome = try Self.pick(outcomes, using: picker)
             services.taken(number + 1)
             order = SystemScheduling.afterRunning(position, in: order)
             taken += 1
@@ -335,19 +335,12 @@ struct MachineRun<Machine: LiveMachine> {
 
     /// The outcome of a step the run takes: its one outcome, or a random one of several when the run picks.
     /// Each choice point picks on its own, so several outcomes are left only where a step offers them some other way.
-    func pick(_ outcomes: [Outcome], missing: GeneratedMachineError) throws -> Outcome {
-        switch OutcomeDispatch.classify(successes: outcomes.count) {
-        case .missing: throw missing
-        case .one: return outcomes[0]
-        case .ambiguous:
-            guard let picker else { throw GeneratedMachineError.ambiguousAction }
+    static func pick(_ outcomes: [Outcome], using picker: ChoicePicker?,
+                     missing: GeneratedMachineError = .noMatchingSuccessor(reason: RefusalReasons.unexplained)) throws -> Outcome {
+        if let picker, outcomes.count > 1 {
             return outcomes[picker.index(below: outcomes.count)]
         }
-    }
-
-    /// The one outcome of a step the checker takes, as a trace records it.
-    static func only(_ outcomes: [Outcome]) throws -> Outcome {
-        try _singleNativeOutcome(outcomes, missing: .noMatchingSuccessor(reason: RefusalReasons.unexplained), ambiguous: .ambiguousAction)
+        return try _singleNativeOutcome(outcomes, missing: missing, ambiguous: .ambiguousAction)
     }
 }
 

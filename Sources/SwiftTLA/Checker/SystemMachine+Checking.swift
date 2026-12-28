@@ -125,11 +125,7 @@ extension SystemMachine {
     /// throw `ambiguousAction` in a check.
     public mutating func _step(_ action: Action) throws {
         let outcomes = try turnOutcomes(action, inputOnly: false)
-        if outcomes.count > 1, let picker = ChoicePicker.picking {
-            self = outcomes[picker.index(below: outcomes.count)].machine
-        } else {
-            self = try MachineRun<Self>.only(outcomes).machine
-        }
+        self = try MachineRun<Self>.pick(outcomes, using: ChoicePicker.picking).machine
     }
 
     public func isEnabled(_ action: Action) throws -> Bool {

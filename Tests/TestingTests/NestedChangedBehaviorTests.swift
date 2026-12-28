@@ -57,7 +57,7 @@ struct NestedChangedBehaviorTests {
                     action: { _, index in trace[index].action }, applying: { machine, action, index in
                         let outcomes = try machine.turnOutcomes(action, inputOnly: false)
                         let matches = outcomes.filter { $0.machine.snapshot == trace[index].state }
-                        let outcome = try MachineRun<Machine>.only(matches)
+                        let outcome = try MachineRun<Machine>.pick(matches, using: nil)
                         machine = outcome.machine
                     }, matches: { machine, _, _, index in machine.snapshot == trace[index].state })
                 let matched = try replayed.matchedReachabilityProperties(checking: [goal])
