@@ -8,7 +8,7 @@ extension InsideRun {
         case pastGuard(steps: Int, from: Int)
     }
 
-    /// The caller already proved fair progress. A remaining cycle prevents a finite bound.
+    /// A cycle needs a separate fairness judgment. An acyclic bound applies to every run.
     static func measure(graph: StateGraph, keeping: [Bool], limit: Int) throws -> Measurement {
         let answer = try run(.init(count: graph.count, offsets: graph.offsets, targets: graph.targets,
                                    keeping: keeping, limit: limit))

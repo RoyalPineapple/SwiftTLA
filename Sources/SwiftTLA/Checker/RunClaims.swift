@@ -103,6 +103,16 @@ struct SettlingGraph<Machine: LiveMachine> {
         let states = Array(columns.states.indices)
         guard counts.count == states.count else { throw SettleCheckError.noWitness }
         let inputs = Set(columns.moves.indices.filter { columns.moves[$0].turn == nil })
+        // A finite longest run also proves eventual idleness, with or without
+        // fairness. Only a physical cycle needs the fair-behavior reduction.
+        let limit = SystemScheduling.maximumInsideSteps()
+        switch try InsideRun.measure(graph: graph, keeping: columns.moves.indices.map { !inputs.contains($0) }, limit: limit) {
+        case .cycle: break
+        case .pastGuard(let steps, let from):
+            return .runsPastGuard(path: try self.steps(prefix(to: from - 1)), steps: steps, guard: limit)
+        case .longest(let steps, _):
+            return leavesScope ? .noBound : .settles(longestRun: steps)
+        }
         // A turn that runs counts as progress even when it changes no field: the run takes it again and again. While
         // the turns keep their places, each is weakly fair; once their number changes during a run, the run only
         // keeps taking some turn, so the one condition is "an inside step can run". An input that changes the number
@@ -127,14 +137,7 @@ struct SettlingGraph<Machine: LiveMachine> {
                                                      initialStates: states, renderScope: { "turn \($0)" })
         switch analysis.status {
         case .satisfied:
-            let limit = SystemScheduling.maximumInsideSteps()
-            switch try InsideRun.measure(graph: graph, keeping: columns.moves.indices.map { !inputs.contains($0) }, limit: limit) {
-            case .cycle: return .noBound
-            case .pastGuard(let steps, let from):
-                return .runsPastGuard(path: try self.steps(prefix(to: from - 1)), steps: steps, guard: limit)
-            case .longest(let steps, _):
-                return leavesScope ? .noBound : .settles(longestRun: steps)
-            }
+            return .noBound
         case .violated:
             guard let first = trace.path.first, !trace.loop.isEmpty else { throw SettleCheckError.noWitness }
             let start = try prefix(to: first - 1)
