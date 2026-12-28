@@ -2,7 +2,7 @@ import PortTestScope
 import SwiftTLA
 import ModelRunSupport
 import Testing
-import UpstreamPorts
+@testable import UpstreamPorts
 
 @Suite(PublishedPortsScope())
 struct YoYoCorpusTopologyTests {
