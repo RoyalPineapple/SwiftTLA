@@ -5,7 +5,7 @@ import enum SwiftTLAGateCore.Gate
 extension SwiftBackend {
     /// Each specialization supplies its typed system. The imported generic
     /// value has one Swift conformance per receiver role in this module.
-    static func boundValue(_ binding: Gate.Result.Binding) throws -> String {
+    static func boundValue(_ binding: Gate.Result.Binding, identity: String) throws -> String {
         guard let formal = binding.owner.resolvedOwner ?? binding.owner.model,
               let inputs = binding.owner.authoredInputs, inputs.allSatisfy({ $0.fairness == .none }),
               let marks = fairnessConditions(of: formal, processes: binding.owner.processes.filter { $0.path.isEmpty },
@@ -23,7 +23,7 @@ extension SwiftBackend {
         }
         try validateBoundInputs(binding)
         return """
-            \(try boundFields(binding))
+            \(identity)
             public typealias _Input = Machine.Action
             public typealias _Turn = SwiftTLA._OwnedTurn
             public typealias _Said = Swift.Never
