@@ -13,13 +13,27 @@ struct FormalUnicodeKeyTransitionTests {
         let composed = "é"
         let decomposed = "e\u{301}"
         var machine = try FormalUnicodeKeyTransition.Machine.makeMachine()
+        let values = try #require(TLAStateProjection.Token(validating: "values"))
+        func checkProjection(_ expected: Int) throws {
+            let state = try machine.formalProjection(of: machine.snapshot)
+            guard case .function(let entries) = state.value(for: values),
+                  entries.count == 1, let entry = entries.first, case .string(let key) = entry.key else {
+                Issue.record("Expected a single string key in the formal dictionary")
+                return
+            }
+            #expect(key.utf8.elementsEqual(composed.utf8))
+            #expect(entry.value == .int(expected))
+        }
+
         #expect(machine.state.values.count == 1)
         #expect(machine.state.values[composed] == 10)
         #expect(machine.state.values[decomposed] == 10)
+        try checkProjection(10)
         try machine.send(.update)
         #expect(machine.state.updated)
         #expect(machine.state.values.count == 1)
         #expect(machine.state.values[composed] == 21)
+        try checkProjection(21)
 
         let rendered = try renderModel()
         let tla = try rendered.tlaBundle(checking: ["ReadsOneKey"], checkDeadlock: false).tla
