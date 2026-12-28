@@ -7,8 +7,22 @@ import Testing
 struct ServiceReplyFairnessTests {
     @Test("A consumed reply cannot be saved to discharge the next request at that same site")
     func reusedSite() async throws {
+        var capped: SwiftTLATesting.CheckReport?
+        try await withKnownIssue {
+            capped = try await #check(ReusedReplySite.self, claims: \.twice, maximumStates: 1)
+        } matching: { issue in
+            issue.comments.contains { $0.rawValue.contains("ReusedReplySite did not finish: the search reached its limit of 1 state") }
+        }
+        let incomplete = try #require(capped)
+        #expect(incomplete.outcome == .stateLimitReached)
+        #expect(incomplete.distinctStates == 1)
+        #expect(incomplete.claims == ["twice": .undetermined])
+        #expect(incomplete.trace == nil)
+
         let report = try await #check(ReusedReplySite.self, claims: \.twice)
+        #expect(report.outcome == .held)
         #expect(report.claims == ["twice": .held])
+        #expect(try #require(report.distinctStates) > 1)
     }
 
     @Test("A typed error discharges the request just as successfully as a return")
