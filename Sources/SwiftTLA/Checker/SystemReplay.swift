@@ -1,3 +1,12 @@
+private extension RecordedTurn {
+    // Snapshot mismatches have a separate diagnostic. Equal snapshots alone
+    // cannot identify the occurrence, especially on a stuttering edge.
+    func matchesOccurrence(_ other: Self) -> Bool {
+        call == other.call && configuration == other.configuration && inside == other.inside
+            && choice == other.choice && events == other.events && emitted == other.emitted
+    }
+}
+
 /// A replay starts at the checked initial state, even when the model declares several.
 package struct SystemReplay<Spec: SystemSpecification>: Sendable {
     package typealias Machine = SystemMachine<Spec>
@@ -44,15 +53,19 @@ package struct SystemReplay<Spec: SystemSpecification>: Sendable {
     /// outputs of that attempt, including indistinguishable destination states.
     private func take(_ machine: inout Machine, _ action: Spec.Action, _ index: Int) throws -> RecordedTurn {
         let expected = turns[index]
+        // An owned visit records a script even when it makes no choices.
+        // Losing it must never turn exact replay into sibling enumeration.
+        guard machine.snapshot.owned == nil || expected.choice != nil else {
+            throw CounterexampleReplayError.turnMismatch(step: index)
+        }
         var chosen: MachineStep<Machine>?
         var actual: RecordedTurn?
         func attempt() throws {
             try machine.visitLive(action, inputOnly: false, quiet: true) { step in
-                guard let receipt = step.receipt, receipt.inside == expected.inside,
+                guard let receipt = step.receipt,
                       let turn = try machine._recordedTurn(action, from: machine.snapshot,
                                                            to: step.successor.snapshot, receipt: receipt),
-                      turn.events == expected.events, turn.call == expected.call,
-                      turn.emitted == expected.emitted else { return true }
+                      turn.matchesOccurrence(expected) else { return true }
                 guard chosen == nil else { throw CounterexampleReplayError.ambiguousAction(step: index) }
                 chosen = step
                 actual = turn
@@ -88,8 +101,13 @@ package struct SystemReplay<Spec: SystemSpecification>: Sendable {
             selected = try take(&target, input, index)
         }) { current, before, action, index in
             defer { selected = nil }
-            guard let actual = try selected ?? current._recordedTurn(action, from: before, to: current.snapshot),
-                  actual.events == turns[index].events, actual.call == turns[index].call else {
+            let actual: RecordedTurn
+            if let selected {
+                actual = selected
+            } else if let turn = try current._recordedTurn(action, from: before, to: current.snapshot),
+                      turn.matchesOccurrence(turns[index]) {
+                actual = turn
+            } else {
                 throw CounterexampleReplayError.turnMismatch(step: index)
             }
             path.append(current.snapshot)

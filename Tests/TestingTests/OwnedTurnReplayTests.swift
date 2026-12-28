@@ -86,6 +86,35 @@ struct OwnedTurnReplayTests {
         #expect(returned.events.queued.isEmpty && returned.events.delivered.isEmpty && returned.events.pending.isEmpty)
         #expect(reset.successor.snapshot == replay.start.snapshot)
 
+        // Keep all three snapshots and the final finding intact. Losing an
+        // intermediate occurrence must not cause replay to choose a new one.
+        var missing = turns
+        try #require(missing[1].choice != nil)
+        missing[1].choice = nil
+        let incomplete = try Replay(configuration: EmptyModelConfiguration(), turns: missing,
+                                    cycleStart: nil, property: .atMostOne)
+        var untouched = incomplete.start
+        do {
+            try incomplete.run(&untouched)
+            Issue.record("Replay accepted a missing start receipt")
+        } catch CounterexampleReplayError.turnMismatch(let step) {
+            #expect(step == 1)
+            #expect(untouched.snapshot == incomplete.start.snapshot)
+        }
+
+        // A stutter cannot emit a message, even one from the preceding turn.
+        var stutter = try #require(try machine._recordedTurn(nil, from: machine.snapshot, to: machine.snapshot))
+        stutter.emitted = [try #require(received.first)]
+        let forged = try Replay(configuration: EmptyModelConfiguration(), turns: turns + [stutter],
+                                cycleStart: 2, property: .atMostOne)
+        var subject = forged.start
+        do {
+            try forged.run(&subject)
+            Issue.record("Replay accepted an output on an implicit stutter")
+        } catch CounterexampleReplayError.turnMismatch(let step) {
+            #expect(step == 3)
+        }
+
         // The valid prefix ends after start. The checker's replay must reject it as evidence of the violation.
         let prefix = try Replay(configuration: EmptyModelConfiguration(), turns: Array(turns.dropLast()),
                                 cycleStart: nil, property: .atMostOne)
