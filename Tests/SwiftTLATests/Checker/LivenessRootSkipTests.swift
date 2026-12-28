@@ -98,6 +98,134 @@ struct LivenessRootSkipTests {
         return answer
     }
 
+    /// One-based physical states distinguish ticket and sandwich arrivals.
+    /// The empty line has no fair bad singleton when serve is promised.
+    @Test("A ticket before service ties only the first order")
+    func ticketCounter() throws {
+        let n = 8
+        var waiting = [0]
+        var offsets = [0]
+        var targets: [Int] = []
+        var serves: [Bool] = []
+        // For each ticket count t there are t arrivals of each kind.
+        // Tickets have served counts 0...t-1 and sandwiches 1...t.
+        func row(_ sold: Int, _ served: Int) {
+            if sold < n {
+                targets.append(2 + sold * (sold + 1) + served)
+                serves.append(false)
+            }
+            if served < sold {
+                targets.append(2 + sold * sold + served)
+                serves.append(true)
+            }
+            offsets.append(targets.count)
+        }
+        row(0, 0)
+        for t in 1...n {
+            for s in 0..<t {
+                waiting.append(t - s)
+                row(t, s)
+            }
+            for s in 1...t {
+                waiting.append(t - s)
+                row(t, s)
+            }
+        }
+        let count = waiting.count
+        let graph = StateGraph(count: count, offsets: offsets, targets: targets, initial: [1])
+        let ranks = [9] + serves.map { $0 ? 2 : 1 }
+        let empty = waiting.map { $0 == 0 }
+        let weak = Fairness(strong: [false], takes: serves, enabled: waiting.map { $0 > 0 })
+        let free = Fairness(strong: [], takes: [], enabled: [])
+        func judge(_ kind: TemporalKind, _ fairness: Fairness) throws -> TemporalJudge {
+            let input = TemporalGraph(graph: graph, fairness: fairness, stateRanks: Array(1...count), actionRanks: ranks)
+            var machine = try TemporalJudge.Machine.makeMachine()
+            var steps = 0
+            let clause = TemporalClause(kind: kind, children: 0)
+            let query = TemporalJudge.Machine.Action.judge(input: input, formula: [clause],
+                                                           safetyPrefixes: true, fairnessAvailable: true)
+            var replies: [TemporalJudge.Output] = []
+            try MachineRun.run(&machine, input: query, committed: &steps, guarded: false) { outputs, _ in
+                replies.append(contentsOf: outputs)
+            }
+            try #require(replies == [.evaluate(index: 1, on: StateSet(members: Array(repeating: true, count: count)), safety: true)])
+            replies.removeAll()
+            let node = TemporalNode(kind: kind, children: 0, states: empty, moves: [], trigger: [])
+            let reply = TemporalJudge.Machine.Action.evaluated(node: node)
+            try MachineRun.run(&machine, input: reply, committed: &steps, guarded: false) { outputs, _ in
+                replies.append(contentsOf: outputs)
+            }
+            let answer = try machine._systemModelForStep()
+            #expect(replies == [.answer(result: answer.result)])
+            #expect(steps < 50 * count)
+            return answer
+        }
+        let order = try judge(.alwaysEventually, free)
+        #expect(order.result.status == .violated)
+        #expect(order.result.trace == Trace(path: [1, 2], loop: [2], edges: [1, 0]))
+        #expect(order.result.fair.count == n * n)
+        #expect(order.lassos.groups == [[2]])
+        #expect(order.lassos.roots == [2])
+        #expect(order.lassos.paths.queue == order.paths.queue)
+        #expect(order.lassos.paths.ends == order.paths.ends)
+        let serving = try judge(.alwaysEventually, weak)
+        #expect(serving.result.status == .satisfied)
+        #expect(serving.result.fair.isEmpty)
+        let home = try judge(.eventuallyAlways, weak)
+        #expect(home.result.status == .satisfied)
+        #expect(home.result.fair.count == n + 1)
+        #expect(home.lassos.offsets == [0])
+    }
+
+    @Test("Only member rows take a turn, with sparse IDs, parallel moves and a later fair edge")
+    func sparseCycleRows() throws {
+        // Only 3 is a tied root. It needs the deeper row at 7 and move 4,
+        // the second parallel occurrence. Move 2 exits the group.
+        let graph = StateGraph(count: 9, offsets: [0, 1, 1, 4, 4, 4, 4, 5, 5, 5],
+                               targets: [3, 5, 7, 7, 3], initial: [1])
+        let all = Array(repeating: true, count: graph.count)
+        let enabled = [false, false, true, false, false, false, true, false, false]
+        let fairness = Fairness(strong: [false], takes: [false, false, false, true, false], enabled: enabled)
+        let input = TemporalGraph(graph: graph, fairness: fairness, stateRanks: Array(1...graph.count),
+                                  actionRanks: [9, 1, 2, 3, 3, 4])
+        let region = LassoRegion(first: all, via: [], second: all, visit: [],
+                                 allowed: Array(repeating: true, count: graph.targets.count), stutter: all)
+        let question = LassoSearch.Machine.Action.find(input: input, groups: [[3, 7]], region: region)
+        var machine = try LassoSearch.Machine.makeMachine()
+        var steps = 0
+        var rows = 0
+        var replies: [LassoSearch.Output] = []
+        let ran = try machine._liveRunOnModel(question, everyStep: true, guarded: false, committed: &steps) { outputs, after in
+            let model = try after._systemModelForStep()
+            if model.phase == .row { rows += 1 }
+            replies.append(contentsOf: outputs)
+        }
+        try #require(ran)
+        #expect(rows == 2)
+        #expect(replies == [.answer(trace: Trace(path: [1, 3], loop: [7, 3], edges: [1, 4, 5]))])
+        let answer = try machine._systemModelForStep()
+        #expect(answer.roots == [3])
+        #expect(answer.offsets == [0, 0, 0, 3, 3, 3, 3, 5, 5, 5])
+        #expect(answer.moves == [3, 4, 0, 5, 0])
+        #expect(answer.targets == [7, 7, 3, 3, 7])
+        #expect(answer.takes == [false, true, false, false, false])
+    }
+
+    @Test("A group outside a visit obligation needs no graph-wide mask or loop rows")
+    func absentRequiredMember() throws {
+        let graph = StateGraph(count: 3, offsets: [0, 1, 2, 2], targets: [2, 3], initial: [1])
+        let all = [true, true, true]
+        let input = TemporalGraph(graph: graph, fairness: Fairness(strong: [], takes: [], enabled: []),
+                                  stateRanks: [1, 2, 3], actionRanks: [9, 1, 2])
+        let region = LassoRegion(first: all, via: [], second: all, visit: [false, false, true],
+                                 allowed: [true, true], stutter: all)
+        let answer = try search(input, groups: [[2], [1]], region: region)
+        #expect(answer.best == Trace(path: [], loop: [], edges: []))
+        #expect(answer.required.isEmpty)
+        #expect(answer.offsets == [0])
+        #expect(answer.nearest.isEmpty)
+    }
+
     @Test("The eight Ranked.tla witnesses retain physical moves, including duplicates and stutter", arguments: 1...8)
     func ranked(_ number: Int) throws {
         // CSR groups the numbered occurrences by source. Keep a separate key back to Ranked.G.

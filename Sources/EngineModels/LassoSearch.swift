@@ -143,10 +143,11 @@ struct LassoSearch {
             } else {
                 let members = groups[group]
                 group += 1
-                roots = nearest.isEmpty ? members.sorted() : members.intersection(nearest).sorted()
-                required = region.visit.isEmpty ? Array(repeating: false, count: graph.count)
-                    : (1..<graph.count + 1).map { state in members.contains(state) && region.visit[state - 1] }
-                if region.visit.isEmpty || required.contains(true) {
+                let canVisit = region.visit.isEmpty || members.contains { state in region.visit[state - 1] }
+                if !members.isEmpty && canVisit {
+                    roots = members.sorted()
+                    required = region.visit.isEmpty ? Array(repeating: false, count: graph.count)
+                        : (1..<graph.count + 1).map { state in members.contains(state) && region.visit[state - 1] }
                     beginRows()
                 }
             }
@@ -178,27 +179,35 @@ struct LassoSearch {
         }
     }
 
+    /// Build rows for the entire group in state order. Consecutive outside
+    /// states share an offset. Keep original IDs and physical edge numbers.
     private mutating func addRow() {
-        let state = offsets.count
+        let state = roots[root]
         let members = groups[group - 1]
-        if members.contains(state) {
-            let width = fairness.strong.count
-            let row = (graph.offsets[state - 1]..<graph.offsets[state]).filter { edge in
-                members.contains(graph.targets[edge]) && region.allowed[edge]
-            }
-            targets.append(contentsOf: row.map { edge in graph.targets[edge] })
-            moves.append(contentsOf: row.map { edge in edge + 1 })
-            takes.append(contentsOf: (0..<row.count * width).map { bit in
-                fairness.takes[row[bit / width] * width + bit % width]
-            })
-            if region.stutter[state - 1] {
-                targets.append(state)
-                moves.append(0)
-                takes.append(contentsOf: Array(repeating: false, count: width))
-            }
+        offsets.append(contentsOf: Array(repeating: targets.count, count: state - offsets.count))
+        let width = fairness.strong.count
+        let row = (graph.offsets[state - 1]..<graph.offsets[state]).filter { edge in
+            members.contains(graph.targets[edge]) && region.allowed[edge]
+        }
+        targets.append(contentsOf: row.map { edge in graph.targets[edge] })
+        moves.append(contentsOf: row.map { edge in edge + 1 })
+        takes.append(contentsOf: (0..<row.count * width).map { bit in
+            fairness.takes[row[bit / width] * width + bit % width]
+        })
+        if region.stutter[state - 1] {
+            targets.append(state)
+            moves.append(0)
+            takes.append(contentsOf: Array(repeating: false, count: width))
         }
         offsets.append(targets.count)
-        if state == graph.count { phase = .root }
+        root += 1
+        if root == roots.count {
+            offsets.append(contentsOf: Array(repeating: targets.count, count: graph.count - state))
+            // The nearest layer limits cycle starts, never the rows of the cycle.
+            if !nearest.isEmpty { roots = roots.filter { node in nearest.contains(node) } }
+            root = 0
+            phase = .root
+        }
     }
 
     @Outputs(of: \Self.cycles)
