@@ -65,6 +65,23 @@ extension SwiftBackend {
         let choices = turns.enumerated().map { index, turn in
             "case \(index + 1): return .\(own)(.`\(turn)`)"
         }
+        // A root turn has no member slot. Expose its selected typed leaf
+        // to the same receipt walk as an ordinary owned system. Public inputs
+        // retain their argument labels and values through _inputCall.
+        let ownerTurn: String
+        if turns.isEmpty {
+            ownerTurn = ""
+        } else {
+            let sites = turns.map { "case .\(own)(.`\($0)`): return .`\($0)`" }
+            ownerTurn = """
+                public static func _ownAction(_ action: Action) -> OwnAction? {
+                    switch action {
+                    \(sites.joined(separator: "\n"))
+                    default: return nil
+                    }
+                }
+                """
+        }
         let actions = operations.map(\.declaration) + turns.map { "case `\($0)`" }
         let roster = actions.joined(separator: "\n")
         var extra = ""
@@ -90,6 +107,7 @@ extension SwiftBackend {
         }
         return """
             \(shape)
+            \(ownerTurn)
             public typealias SystemEffects = SwiftTLA.NoWiredEffects
             \(try boundProperties(binding, receiver: receiver, surface: surface))
             public static func _ownedAction(_ turn: SwiftTLA._OwnedTurn) -> Action? {

@@ -17,6 +17,31 @@ struct OwnedPanel {
     @Invariant var off: Bool { !lamp.on }
 }
 
+/// The projected body of press is empty because it also calls the lamp.
+/// Its guard asks about a local input, independently of any claim or process.
+@TLAModel
+struct GuardedPanel {
+    @TLAModel
+    struct Lamp {
+        private(set) var on = false
+
+        @Action mutating func toggle() { on = !on }
+    }
+
+    @Owned private(set) var lamp = Lamp()
+    private(set) var locked = false
+
+    @Action mutating func lock() throws {
+        try #when(!locked)
+        locked = true
+    }
+
+    @Action mutating func press() throws {
+        try #when(isEnabled(.action(.lock)))
+        lamp.toggle()
+    }
+}
+
 @TLAModel
 struct UnconstrainedPanel {
     @Owned private(set) var lamp = PanelLamp()
