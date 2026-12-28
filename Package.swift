@@ -241,7 +241,7 @@ if hasPorts {
         // Corpus and conformance tests.
         .testTarget(name: "SwiftTLAParityTests", dependencies: [
             "SwiftTLA", "SwiftTLATesting", "SwiftTLAGateCore", "SwiftTLAExport",
-            "SwiftTLAMacros", "ModelRunSupport",
+            "SwiftTLAMacros",
             "SwiftTLAPortChecker", "PortRegistry", "GermanProtocolTypes",
             "UpstreamPorts",
             "UpstreamParity", "ParityModels",
