@@ -47,8 +47,11 @@ struct MultipleStartTests {
             }
             let typed = ShapeGraph(states: states, starts: [0], edges: edges)
             #expect(linked.observed(in: composition).isIsomorphic(to: typed))
-            #expect(linked.edges.map(\.step) == labels)
-            #expect(labels == (top.sent == 0 ? ["press", "bell_receive", "bellSaid"] : []))
+            // The export names the receiver and its handler. SystemMachine
+            // names each physical wire by its sender and effect.
+            let authored = linked.edges.map(\.step)
+            #expect(authored == (top.sent == 0 ? ["press", "bell_receive", "bellSaid"] : []))
+            #expect(labels == (top.sent == 0 ? ["press", "deliver_self__send_bell", "deliver_bell_outputs"] : []))
         }
     }
 
@@ -61,7 +64,15 @@ struct MultipleStartTests {
         #expect(graph.initialStates.count == 7)
         #expect(graph.initialStates.contains(sent.snapshot))
         let deliveries = try graph.actions(leaving: sent.snapshot).map { try sent.formalCall(for: $0).name }
-        #expect(deliveries == ["bell_receive"])
+        #expect(deliveries == ["deliver_self__send_bell"])
+        let reply = try #require(graph.transitions[sent.snapshot]?.first?.target)
+        #expect(reply.queues.map(\.count).reduce(0, +) == 1)
+        #expect(reply.queues != sent.snapshot.queues)
+        let answers = try graph.actions(leaving: reply).map { try sent.formalCall(for: $0).name }
+        #expect(answers == ["deliver_bell_outputs"])
+        let empty = try #require(graph.transitions[reply]?.first?.target)
+        #expect(empty.queues.allSatisfy(\.isEmpty))
+        #expect(graph.actions(leaving: empty).isEmpty)
     }
 
     @Test func differentConfigurationsCannotShareTheSameStateKey() throws {
