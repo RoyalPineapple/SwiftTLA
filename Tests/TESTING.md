@@ -196,6 +196,10 @@ to find the broken result and refused message in the mutated services.
     removes fairness and withholds a replay confirmation in separate runs.
     `CheckerSelfCheckTests` checks all 4,128 configurations natively and
     compares batch totals with TLC when the pinned tools are installed.
+  - `CheckerSharingTests` exports the pre-topology Checker fixture and checks
+    bounded exploration and the failing receipt under the pinned heap limit.
+    `OwnerSharingTests` checks ordered deliveries and lazy evaluation of the
+    selected handler branch, including an invalid subscript in the other arm.
   - `NestedInitialChoicePortTests` compares the nested owned starts, labels and
     transitions with pinned TLC. A negative control removes one initial tuple and
     preserves the reachable graph.
