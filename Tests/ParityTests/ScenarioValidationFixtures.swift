@@ -53,6 +53,6 @@ struct InitialFailureWithSiblingModel {
 
 extension InitialFailureWithSiblingModel {
     static func scenarios() -> [CheckRequest<Machine>] {
-        [.init("validation", label: "Initial outcomes", checking: [.DefinedQuotient])]
+        [.init("validation", label: "Initial outcomes", checking: [.definedQuotient])]
     }
 }
