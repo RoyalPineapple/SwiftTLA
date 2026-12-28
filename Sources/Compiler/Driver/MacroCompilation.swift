@@ -55,7 +55,6 @@ package struct GeneratedSurface: Sendable {
     package var memberSteps: Set<String> = []
     /// Own actions whose bodies are absent from this view because they use owned members.
     package var memberActions: Set<String> = []
-    package var hasHolderKey = false
     /// The author's struct, when the model is one: what the generated machine needs to build it and call its methods.
     package var authoredStruct: AuthoredStruct?
 
@@ -607,7 +606,7 @@ package final class MacroCompilation: Sendable {
     var effectsType: String? { surface.effectsType }
     var typeName: String { surface.typeName }
     var namespace: Bool { surface.namespace }
-    var directOwner: Bool { surface.isOwnPart && surface.emitsValueStep }
+    var directOwner: Bool { surface.isOwnPart }
     var machineTypeName: String {
         namespace && !directOwner && hasMachine ? typeName + "." + machineName : typeName
     }
@@ -642,7 +641,6 @@ package final class MacroCompilation: Sendable {
         surface.ownedMembers = members
         surface.memberSteps = Set(memberSteps)
         surface.memberActions = memberActions
-        surface.hasHolderKey = true
         return try MacroCompilation(program: program, surface: surface)
     }
     package func containsSourceNominal(_ type: CompiledValueType) -> Bool {

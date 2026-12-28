@@ -472,7 +472,7 @@ extension SwiftEmitter {
               let (name, labels, place) = authoredMethod(of: action.compiledAction),
               place?.process == 0, place?.index == index,
               !quiet || (authored.quietSteps.contains(name) && !model.surface.memberSteps.contains(name)),
-              !asksEnabledness(action.compiledAction) || (!quiet && model.surface.isOwnPart && model.surface.emitsValueStep)
+              !asksEnabledness(action.compiledAction) || (!quiet && model.directOwner)
         else { return nil }
         // A turn that makes a choice runs in place only on a held struct, where the run has a picker or a check's script.
         let picks = !authored.inPlaceSteps.contains(name)
@@ -514,7 +514,6 @@ extension SwiftEmitter {
         }
         // The own view blanks a step that uses a member. Its writes include the member's and those of output handlers.
         if model.surface.memberSteps.contains(name) {
-            guard model.surface.hasHolderKey else { return nil }
             return InPlaceTurn(method: name, turn: turn, arguments: arguments, picks: picks, pends: pends, stutter: .holder)
         }
         if authored.stillSteps.contains(name) {
