@@ -29,14 +29,16 @@ extension ModelExpansion {
         // access to it, and an owned or linked property stores its value in a private backing field.
         // Swift's memberwise initializer is internal at most, so another module builds a public or package model
         // only through an initializer the macro writes (`outsideAccess`).
-        let defaults = stored.filter { $0.binding.initializer != nil }.map {
+        let initialized = stored.filter { $0.binding.initializer != nil }
+        let defaults = initialized.map {
             "self.\($0.backingName) = Self._swiftTLAStart_\($0.name)"
         }
-        let needsInitializer = !defaults.isEmpty || positionType != nil || !authored.isEmpty || stored.contains { field in
+        let needsExplicitStart = positionType != nil || !authored.isEmpty || stored.contains { field in
             heldNames.contains(field.name) || field.variable.modifiers.contains {
                 $0.detail == nil && ($0.name.tokenKind == .keyword(.private) || $0.name.tokenKind == .keyword(.fileprivate))
             }
         } || outsideAccess(model) != nil
+        let needsInitializer = needsExplicitStart || !defaults.isEmpty
         guard needsInitializer || projectsState else { return [] }
 
         var projection: [DeclSyntax] = []
@@ -92,8 +94,15 @@ extension ModelExpansion {
         guard needsInitializer else { return projection }
 
         let settings = fields.filter(\.setting)
+        // Moving defaults to backing slots suppresses Swift's ordinary memberwise initializer.
+        // Preserve its omitted arguments in declaration order, without evaluating supplied fields.
+        let memberwiseDefaults = needsExplicitStart ? Set<String>() : Set(initialized.map(\.name))
         func initializer(_ parameters: [InitializerField]) -> DeclSyntax {
-            let inputs = parameters.map { "\($0.name.text): \($0.type)" }.joined(separator: ", ")
+            let inputs = parameters.map { field in
+                let name = field.name.sourceIdentifierName
+                let value = memberwiseDefaults.contains(name) ? " = \(model.name.text)._swiftTLAStart_\(name)" : ""
+                return "\(field.name.text): \(field.type)\(value)"
+            }.joined(separator: ", ")
             let starts = parameters.count == settings.count ? defaults : []
             let assignments = (starts + parameters.map(\.assignment)).joined(separator: "\n")
             // The settings-only start is the one another module builds the struct with (`outsideAccess`).
@@ -101,9 +110,8 @@ extension ModelExpansion {
             let access = start ? outsideAccess(model).map { $0 + " " } ?? "" : ""
             return "\(raw: access)init(\(raw: inputs)) { \(raw: assignments) }"
         }
-        // Adding a member initializer suppresses the synthesized start. Keep its settings-only call
-        // and evaluate the authored defaults only there.
-        if authored.isEmpty, fields.count != settings.count {
+        // A separate settings-only start is necessary when the full initializer has no defaults.
+        if needsExplicitStart, authored.isEmpty, fields.count != settings.count {
             signatures.insert(settings, at: 0)
         }
         let existing = Set(authored.map { $0.signature.parameterClause.parameters.map(\.firstName.sourceIdentifierName) })
