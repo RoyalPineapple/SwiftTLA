@@ -95,12 +95,11 @@ public struct LeasePool {
 
     @Action public mutating func consume(@In(\Self.outstanding) _ call: Call) -> Disposition {
         let result = route(call)
-        if result == Disposition.invalid {
-            assert(false)
-            return Disposition.invalid
+        assert(result != Disposition.invalid)
+        if result != Disposition.invalid {
+            pending.removeValue(forKey: call.address.ticket)
+            retired.remove(call.address.ticket)
         }
-        pending.removeValue(forKey: call.address.ticket)
-        retired.remove(call.address.ticket)
         return result
     }
 
