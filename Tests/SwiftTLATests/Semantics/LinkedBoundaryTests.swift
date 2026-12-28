@@ -159,13 +159,18 @@ extension LinkedBoundaryTests {
         #expect(throws: ExportDefect.self) { try model.exported(linked: encoding) }
     }
 
-    @Test("The reduced relay's nested refusal checks decode the member before reading its queues")
-    func nestedRefusalExport() throws {
+    private func reducedRelay() throws -> (model: Model, projected: TLAModule, reduced: ExportedModule) {
         let (model, rows) = try threeLevels()
         let table = LinkedEncoding(model: model, rows: ["relay": rows])
         let encoding = try #require(table, "Every independently listed relay state has the checked record shape")
-        let (originalTree, concrete) = try model.structuredExport()
         let (projectedTree, reduced) = try model.structuredExport(linked: encoding)
+        return (model, projectedTree, reduced)
+    }
+
+    @Test("The reduced relay's nested refusal checks decode the member before reading its queues")
+    func nestedRefusalExport() throws {
+        let (model, projectedTree, reduced) = try reducedRelay()
+        let (originalTree, concrete) = try model.structuredExport()
         // The carried chime handler is called receive. It is a different step
         // from the outer relay's inbox, even though both prefer relay_receive.
         for module in [concrete, reduced] {
@@ -187,17 +192,20 @@ extension LinkedBoundaryTests {
         #expect(projected.contains("IFrelay=0THEN"))
         #expect(projected.contains(").chime_inbox"))
         #expect(projected.contains(").chime_outbox"))
+    }
 
+    @Test("Pinned TLC checks the reduced relay's refusal invariant in all six states", .enabled(if: pinnedTLCIsInstalled))
+    func nestedRefusalExportTLC() throws {
+        let reduced = try reducedRelay().reduced
+        try #require(reduced.configuration.contains("INVARIANT NoUnacceptedMessage\n"))
         // Check the reduced module itself, including its enabledness-based
         // refusal invariant. The independently enumerated outer schedule is:
         // initial, begin queued, ring queued, count queued, relay reply queued,
         // and reply delivered.
-        if pinnedTLCIsInstalled {
-            let check = try pinnedTLCRun(modules: [(name: "ThreeLevels", tla: reduced.tla)],
-                                         root: "ThreeLevels", cfg: reduced.configuration,
-                                         id: "reduced-nested-relay-refusal")
-            #expect(check.outcome == .completed, "\(check.output)")
-            #expect(check.output.contains(" 6 distinct states found"), "\(check.output)")
-        }
+        let check = try pinnedTLCRun(modules: [(name: "ThreeLevels", tla: reduced.tla)],
+                                     root: "ThreeLevels", cfg: reduced.configuration,
+                                     id: "reduced-nested-relay-refusal")
+        #expect(check.outcome == .completed, "\(check.output)")
+        #expect(check.output.contains(" 6 distinct states found"), "\(check.output)")
     }
 }

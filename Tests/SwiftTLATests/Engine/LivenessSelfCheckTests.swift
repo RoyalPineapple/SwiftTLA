@@ -17,13 +17,15 @@ private func configuration(edges: Int, goal: Int) -> LivenessSelfCheck.Machine.C
 }
 
 struct LivenessSelfCheckTests {
-    @Test("Liveness and shortest trace agree with every path on every three-state graph and goal")
-    func everyThreeStateGraph() throws {
+    @Test("Liveness and shortest trace agree with every path on every three-state graph and goal",
+          arguments: 0..<16)
+    func everyThreeStateGraph(partition: Int) throws {
         typealias Check = LivenessSelfCheck.Machine
         let started = ContinuousClock.now
-        var states = 0
-        var missed = 0
-        for edges in 0..<512 {
+        let first = 32 * partition
+        var rows: [String] = []
+        var misses = 0
+        for edges in first..<(first + 32) {
             for goal in 0..<8 {
                 let report = try Check.makeMachine(configuration: configuration(edges: edges, goal: goal)).checkReport(
                     properties: Set(Check.Property.allCases), checkDeadlock: false, maximumStates: 100_000)
@@ -32,13 +34,15 @@ struct LivenessSelfCheckTests {
                     return
                 }
                 #expect(reached.temporalResults[.answers]?.status == .satisfied, "edges \(edges) goal \(goal)")
-                states += reached.stateCount
-                if LivenessSelfCheck(edges: edges, goal: goal, offsets: [], targets: [], initial: [], takes: [],
-                                         moves: []).goalCanBeMissed { missed += 1 }
+                let missed = LivenessSelfCheck(edges: edges, goal: goal, offsets: [], targets: [], initial: [],
+                                               takes: [], moves: []).goalCanBeMissed
+                if missed { misses += 1 }
+                rows.append("\(edges * 8 + goal):\(reached.stateCount):\(missed ? 1 : 0)")
             }
         }
-        print("liveness self-check: 4096 inputs, \(missed) where the goal can be missed, \(states) states, "
-            + "\(ContinuousClock.now - started)")
-        #expect(missed > 0 && missed < 4096)
+        try #require(rows.count == 256)
+        #expect(misses > 0 && misses < rows.count)
+        print("Liveness rows \(partition) \(rows.joined(separator: ","))")
+        print("Liveness partition \(partition) finished in \(ContinuousClock.now - started)")
     }
 }

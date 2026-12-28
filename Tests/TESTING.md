@@ -196,19 +196,23 @@ to find the broken result and refused message in the mutated services.
   candidate when their subsystem changes. `pinnedTLCIsInstalled` and
   `FINITE_GRAPH_TOOL_ROOT` identify the tool-conditional tests. A manual run of
   ci.yml with `tlc_backed_tests` builds only SwiftTLATests and SwiftTLAGateTests
-  and runs both products with pinned TLC. The 4,096 native-only liveness
-  cases run once in ordinary CI. The whole Checker comparison runs with
-  tools because it also checks TLC batch totals. The supplement runs LinkedRunTests,
-  ConcurrentNativeCheckTests and the scheduling model comparisons serially
-  from that same build. The TLC supplement has its own status. Pair it with
-  full CI on the same revision. For a stacked draft, dispatch CI once with
-  default inputs for the full check. Run the supplement separately from
-  upstream examples and remote clients.
-  - Whole Checker termination. `CheckerTerminationTLCTests` compares the
-    composed Checker's graph and both progress claims with pinned TLC. It also
-    removes fairness and withholds a replay confirmation in separate runs.
-    `CheckerSelfCheckTests` checks all 4,128 configurations natively and
-    compares batch totals with TLC when the pinned tools are installed.
+  and retains the full tool-enabled selection during coverage qualification,
+  except for the ordinary-only liveness partitions. Record Swift Testing
+  function and case events for comparison with the ordinary run on the
+  same tree. Ordinary CI runs the 137 required probe observations separately
+  from its native methods. Both runs isolate LinkedRunTests and
+  ConcurrentNativeCheckTests. The tool-enabled run isolates the scheduling
+  comparison too. It cannot replace a full CI result.
+  - `LivenessSelfCheckTests` splits 512 masks across 16 ranges. Each mask
+    keeps all eight goals. The ordinary job checks all 4,096 row identities.
+  - `CheckerSelfCheckTests` checks all 4,128 inputs natively. Compare the 34 ordered
+    input vectors and state counts from both runs with the existing
+    `reconcile` check in `scripts/check-semantic-probes.py`. Both progress claims and all invariants must pass.
+    `CheckerTerminationTLCTests` also removes fairness and withholds a replay
+    confirmation in separate runs.
+  - `LinkedBoundaryTests` checks the reduced nested relay in TLC.
+    `PublicActionExpectationTests` checks configured overflow, the fold
+    outcomes and operand order with the same exports as the native tests.
   - `CheckerSharingTests` exports the pre-topology Checker fixture and checks
     bounded exploration and the failing receipt under the pinned heap limit.
     `OwnerSharingTests` checks ordered deliveries and lazy evaluation of the

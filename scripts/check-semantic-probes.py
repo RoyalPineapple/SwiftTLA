@@ -3,6 +3,8 @@
 
 import argparse
 from collections import Counter
+from itertools import product
+import json
 from pathlib import Path
 import re
 import sys
@@ -216,7 +218,7 @@ def cases():
 
 
 # Probes outside the SwiftTLATests product. Swift Testing prints one summary per test product.
-GATE_SUITES = {"CheckedOutputTLCTests"}
+GATE_SUITES = {"CheckedOutputTLCTests", "CompositionShapeTLCTests", "LinkedCopiesTLCTests"}
 
 
 def products():
@@ -256,13 +258,273 @@ def check(log):
     return expected == actual
 
 
+def supplemental_receipts():
+    """The 22 historical supplemental outcomes plus the retained-claim and inside-run controls."""
+    yield "Semantic probe · holder-sent-array · TLC=nine states, exact labeled edges"
+    yield "Semantic probe · nested-link-interleaves · TLC=14 states, the ring taken before the clerk asks"
+    yield "Semantic probe · own-write-before-refusing-member · TLC=three states, exact labeled edges"
+    yield "Semantic probe · refused-press-changes-nothing · TLC=three states, exact labeled edges"
+    yield "Semantic probe · stuck-mailbox · TLC=NoStuckMailbox violated where a ring and an answer wait on each other"
+    yield "Semantic probe · tail-break · states=3 edges=3"
+    for case in (
+        "claim-confirmation", "claim-order", "engine-linked-partition", "live-claims", "retained-claims",
+        "whole-checker",
+    ):
+        yield f"Semantic probe · {case} · TLC=completed"
+    for variant in ("admitted", "rejectedAction", "coincidentInvariant"):
+        yield f"Semantic probe · evaluation-admission-{variant} · TLC=evaluation invariant at x=3"
+    for variant in ("beyondBoundary", "shortCircuit"):
+        yield f"Semantic probe · evaluation-admission-{variant} · TLC=completed"
+    for problem in (1, 2, 3, 4, 9, 22):
+        yield f"Semantic probe · temporal-judge-{problem} · TLC=completed"
+    for case in (
+        "both-omitted", "cycle", "earliest", "empty", "idle", "input", "later-cycle", "parallel",
+        "parallel-first", "self", "separate-roots",
+    ):
+        yield f"Semantic probe · inside-run-{case} · TLC=completed"
+
+
+def check_supplemental_receipts(log):
+    """Compare the two product logs together. The scheduling run emits no probe."""
+    expected = Counter(supplemental_receipts())
+    actual = Counter(line for line in log.splitlines() if line.startswith(("Camera discard check · ", "Semantic probe · ")))
+    if actual != expected:
+        raise ValueError(f"Supplemental probes: missing {list((expected - actual).elements())}, "
+                         f"unexpected or repeated {list((actual - expected).elements())}")
+    print(f"- {len(expected)}/{len(expected)} supplemental observations received once.")
+
+
+def checker_batches(lines, owner):
+    """Check each ordered INSTANCE substitution, not just the two grand totals."""
+    expected = {}
+    for size in (1, 2):
+        masks = range(1 << size)
+        for edges in range(1 << (size * size)):
+            for start in range(0, len(masks), 2):
+                inputs = product([size], [edges], [start, start + 1], masks, masks, [0, 1], range(1, size + 1), [0])
+                expected[f"checker-{size}-{edges}-{start}"] = ",".join(".".join(map(str, row)) for row in inputs)
+    observed = {}
+    for line in lines:
+        if not line.startswith("Checker batch "):
+            continue
+        _, _, source, batch, states, rows = line.split()
+        if source != owner or expected.pop(batch, None) != rows or int(states) <= 0:
+            raise ValueError(f"Unexpected, repeated or malformed {source} Checker batch {batch}")
+        observed[batch] = int(states)
+    if expected:
+        raise ValueError(f"Missing {owner} Checker batches {sorted(expected)}")
+    return observed
+
+
+def liveness_rows(lines):
+    expected = set(range(16))
+    observations = {}
+    for line in lines:
+        if not line.startswith("Liveness rows "):
+            continue
+        _, _, part, rows = line.split()
+        partition = int(part)
+        if partition not in expected:
+            raise ValueError(f"Unexpected or repeated liveness partition {partition}")
+        expected.remove(partition)
+        entries = rows.split(",")
+        if len(entries) != 256:
+            raise ValueError(f"Incomplete liveness partition {partition}")
+        for offset, row in enumerate(entries):
+            case, states, missed = map(int, row.split(":"))
+            if case != 256 * partition + offset or states < 1 or missed not in (0, 1):
+                raise ValueError(f"Invalid liveness row {row} in partition {partition}")
+            observations[case] = (states, missed)
+    misses = sum(missed for _, missed in observations.values())
+    if expected or not 0 < misses < 4096:
+        raise ValueError(f"Missing liveness partitions {sorted(expected)} or invalid outcome count {misses}")
+    print(f"Liveness · 4,096 inputs, {misses} where the goal can be missed, "
+          f"{sum(states for states, _ in observations.values())} states")
+    return observations
+
+
+def reconcile(native, formal=None):
+    lines = native.read_text().splitlines()
+    liveness_rows(lines)
+    states = checker_batches(lines, "native")
+    if formal is not None:
+        formal_lines = formal.read_text().splitlines()
+        if any(line.startswith("Liveness rows ") for line in formal_lines):
+            raise ValueError("TLC supplement repeated native liveness cases")
+        observed = checker_batches(formal_lines, "tlc")
+        for key in states:
+            if observed[key] != states[key]:
+                raise ValueError(f"{key} had {states[key]} native states and {observed[key]} TLC states")
+    surface = "native and TLC" if formal is not None else "native"
+    print(f"Checker · 34 batches, 4,128 inputs, {sum(states.values())} states ({surface})")
+
+
+PRODUCTS = ("SwiftTLATests", "SwiftTLAGateTests")
+SCHEDULING = "SystemSchedulingModelTests/tlcChecksTheClaims"
+
+
+def observed(path, *, native=False):
+    """Swift Testing v0. Use function IDs, never display labels or source file stems."""
+    declared, started, ended, skipped = {}, Counter(), Counter(), Counter()
+    begins, finishes, arguments = Counter(), Counter(), Counter()
+    suites = set()
+    known = set()
+    opened = closed = 0
+    with path.open() as stream:
+        for line in stream:
+            record = json.loads(line)
+            if record["version"] != 0:
+                raise ValueError(f"{path}: unsupported Swift Testing event stream")
+            item = record["payload"]
+            kind = item["kind"]
+            if record["kind"] == "test" and kind == "suite":
+                suites.add(item["id"])
+            elif record["kind"] == "test" and kind == "function":
+                test = item["id"]
+                if test in declared:
+                    raise ValueError(f"{path}: duplicate test {test}")
+                declared[test] = item["isParameterized"]
+                if item["isParameterized"]:
+                    arguments.update((test, case["id"]) for case in item.get("_testCases", ()))
+            elif record["kind"] == "event":
+                if kind == "runStarted":
+                    opened += 1
+                elif kind == "runEnded":
+                    closed += 1
+                    completion = "passWithKnownIssue" if known else "pass"
+                    summary = [msg["text"] for msg in item["messages"] if msg["symbol"] == completion]
+                    if len(summary) != 1 or not re.match(rf"Test run with {len(declared)} tests? ", summary[0]):
+                        raise ValueError(f"{path}: missing clean completion for {len(declared)} functions")
+                elif kind == "issueRecorded":
+                    # Native #check tests can intentionally receive and inspect a public issue.
+                    if not native or item["issue"].get("isKnown") is not True:
+                        raise ValueError(f"{path}: unexpected issue")
+                    known.add(item["testID"])
+                elif kind in ("testStarted", "testEnded", "testSkipped"):
+                    target = {"testStarted": started, "testEnded": ended, "testSkipped": skipped}[kind]
+                    target[item["testID"]] += 1
+                elif kind in ("testCaseStarted", "testCaseEnded"):
+                    target = begins if kind == "testCaseStarted" else finishes
+                    target[item["testID"], item.get("_testCase", {}).get("id")] += 1
+                elif kind in ("testCancelled", "testCaseCancelled"):
+                    raise ValueError(f"{path}: cancellation")
+    if (opened, closed) != (1, 1) or not declared or started != ended or begins != finishes:
+        raise ValueError(f"{path}: incomplete or repeated Swift Testing run")
+    orphaned = (started.keys() | skipped.keys()) - suites - declared.keys()
+    if known - (declared.keys() & started.keys()):
+        raise ValueError(f"{path}: known issue outside an executed function")
+    if orphaned:
+        raise ValueError(f"{path}: results without declarations {sorted(orphaned)}")
+    # Suite-level conditions also report their disabled methods, including all extensions.
+    # Use the per-run IDs (including the discriminator) only within this invocation.
+    required = Counter({key: count for key, count in arguments.items() if started[key[0]]})
+    if required != finishes or any(count != 1 for count in finishes.values()):
+        raise ValueError(f"{path}: missing, unexpected or repeated argument cases")
+    ran_rows = {test for test, _ in finishes}
+    for test, parameterized in declared.items():
+        if started[test] + skipped[test] != 1 or (started[test] and parameterized and test not in ran_rows):
+            raise ValueError(f"{path}: missing or repeated result for {test}")
+    return declared.keys() & started.keys(), declared.keys() & skipped.keys()
+
+
+def selector(test):
+    # SwiftPM filters use Suite/method(labels:), without the event's source location.
+    return test.split("(", 1)[0].split(".", 1)[1]
+
+
+def benchmark(method):
+    # The only non-TLC opt-ins in the two products.
+    suite = method.split("/", 1)[0]
+    return suite.endswith("BenchmarkTests") or method in {
+        "ExternalFeatureCostTests/sample", "OneStepBodyTests/compiledActionGrowth"
+    }
+
+
+def exact_filter(methods):
+    return r"(?:^|[./])(?:" + "|".join(map(re.escape, sorted(methods))) + r")\("
+
+
+def mandatory_methods(directory):
+    """Match actual Swift Testing completions to the selectors that own the receipts."""
+    required = {name for name, _ in cases()}
+    for product in PRODUCTS:
+        finished, skipped = observed(directory / f"semantic-{product}.jsonl")
+        expected = Counter(name for name in required
+                           if (name.split("/")[0] in GATE_SUITES) == (product == "SwiftTLAGateTests"))
+        actual = Counter(selector(test) for test in finished)
+        if skipped or expected != actual or any(not test.startswith(product + ".") for test in finished):
+            raise ValueError(f"{product}: missing {sorted(expected - actual)}, "
+                             f"unexpected or repeated {sorted(actual - expected)}, skipped {sorted(skipped)}")
+        print(f"- {product}: {len(actual)}/{len(expected)} mandatory methods completed.")
+
+
+def supplement(ordinary, observed_in=None):
+    """Use only paired ordinary artifacts after checking the required probe receipts."""
+    mandatory = {name for name, _ in cases()}
+    pending = {}
+    discovered = Counter()
+    for product in PRODUCTS:
+        native, skipped = observed(ordinary / f"{product}.jsonl", native=True)
+        for test in native | skipped:
+            if not test.startswith(product + "."):
+                raise ValueError(f"{product}: unexpected ID {test}")
+            discovered[selector(test)] += 1
+        pending[product] = {test for test in skipped if not benchmark(selector(test))}
+    supplemental = {selector(test) for group in pending.values() for test in group}
+    if mandatory & discovered.keys():
+        raise ValueError("A mandatory probe was selected in the native run too")
+    for method in {SCHEDULING} | supplemental:
+        if discovered[method] != 1:
+            raise ValueError(f"missing or ambiguous probe: {method}")
+    serial = {test for test in pending[PRODUCTS[0]] if selector(test) == SCHEDULING}
+    pending[PRODUCTS[0]] -= serial
+    if not serial or not all(pending.values()):
+        raise ValueError("empty scheduling or supplemental product selection")
+    if observed_in is None:
+        return exact_filter(supplemental - {SCHEDULING})
+    pending["scheduling"] = serial
+    for leg, expected in pending.items():
+        finished, skipped = observed(observed_in / f"{leg}.jsonl")
+        if skipped or expected != finished:
+            raise ValueError(f"{leg}: missing {sorted(expected - finished)}, "
+                             f"unexpected {sorted(finished - expected)}, skipped {sorted(skipped)}")
+        print(f"- {leg}: {len(finished)}/{len(expected)} supplemental methods completed.")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--filter", action="store_true")
     mode.add_argument("--log", type=Path)
+    mode.add_argument("--native", type=Path)
+    mode.add_argument("--supplement", type=Path, metavar="ORDINARY")
+    parser.add_argument("--observed", type=Path, metavar="EVENTS")
     args = parser.parse_args()
+    if args.observed and not (args.supplement or args.log):
+        parser.error("--observed needs --supplement or --log")
     if args.filter:
-        print("|".join(dict.fromkeys(test for test, _ in cases())))
+        print(exact_filter({test for test, _ in cases()}))
+    elif args.native:
+        reconcile(args.native)
+        directory = args.native.parent
+        serial = directory / "ConcurrentNativeCheckTests.jsonl"
+        ran, skipped = observed(serial)
+        variants = [row["payload"]["_testCase"]["displayName"] for row in map(json.loads, serial.read_text().splitlines())
+                    if row["payload"]["kind"] == "testCaseEnded"]
+        if skipped or len(ran) != 1 or sorted(variants) != [".mainActor", ".ordinaryActor"]:
+            sys.exit("Missing or repeated serial cancellation case")
+    elif args.supplement:
+        try:
+            selection = supplement(args.supplement, args.observed)
+            if args.observed:
+                check_supplemental_receipts((args.observed / "swift-test.log").read_text())
+                reconcile(args.supplement / "swift-test.log", args.observed / "swift-test.log")
+            if selection:
+                print(selection)
+        except (OSError, KeyError, ValueError, IndexError) as error:
+            sys.exit(f"Invalid supplemental evidence: {error}")
     else:
-        sys.exit(0 if check(args.log.read_text()) else 1)
+        if not check(args.log.read_text()):
+            sys.exit(1)
+        if args.observed:
+            mandatory_methods(args.observed)
