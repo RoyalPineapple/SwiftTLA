@@ -100,7 +100,7 @@ Distinctness is equality of complete snapshots. Pending effect requests, queued
 messages, and process control can distinguish successors with equal public
 `State` values. If two authored branches yield equal complete snapshots, a
 step commits once. A connected session delivers the committed requests in
-order. The checker can retain both authored occurrences.
+order. The checker visits both occurrences in order. A retained graph gives each its own transition slot, even when both lead to the same state.
 
 | Result of evaluating the invocation | `step` |
 | --- | --- |
@@ -129,7 +129,10 @@ snapshot if the action can reach it.
 A computed `static var initial: State` on the model gives
 `makeMachine()` its default. When fields have explicit initial domains, the
 default must identify one legal snapshot, including its hidden control state.
-Validation explores every legal start in those domains. Without a default,
+Validation constructs the legal starts in choice order before expanding the first
+state. An empty choice domain skips that binding. An evaluation fault ends the
+check at that binding, including when a previous binding produced a valid start.
+No earlier start is expanded and no later binding is attempted. Without a default,
 `makeMachine()` requires a single legal snapshot.
 
 | Entry point | Starts used |
@@ -144,6 +147,26 @@ chooses value 2 by default, also accepts value 1, and rejects value 3. The [Draf
 starts both modes at the same public state, sends the same actions, and
 observes a different badge. Supply the intended configuration as well as a
 typed start when the model declares both.
+
+### Migrating a handwritten `StateMachine`
+
+Implement `visitOutcomes(for:_:)` in action order. With `nil`, visit every action.
+With a selected action, visit its bindings only. Report `.attempt(action)` before
+execution and `.step(...)` for each successful binding. Report a queue rejection
+as `.capacityRejected(action)`. A visitor returning `false` ends delivery
+immediately. Let visitor errors propagate. If an action expression fails, throw
+`MachineActionEvaluationFailure(action:reason:)` at that binding. Stop before the
+next binding. A refusal skips one candidate. A fault ends the check, even
+after a successful occurrence. An interrupted expansion cannot establish
+deadlock or exhaustion.
+
+The `CheckingContext` argument and checking registers have been removed.
+Move any history that changes a transition into the model snapshot. Evaluate
+`satisfiesActionConstraint(to:)` using the source and successor alone.
+If an invariant uses `atLevel`, declare `static var readsCheckingLevel: Bool { true }`
+so the report identifies its traversal scope. Initial states have level 1.
+Read `report.coverage.context.traversal?.dependsOnLevel` to check this qualification
+before using a result as evidence of a complete invariant run.
 
 ### Collection lookups and ordering
 

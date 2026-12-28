@@ -19,10 +19,9 @@ struct ChoiceIdentityTests {
     @Test("The same application state with different output requests still names two slots")
     func outputIdentity() throws {
         let start = try EnumEffectDelivery.Machine.makeMachine()
-        var context = CheckingContext(registers: try start.initialCheckingRegisters())
         var outcomes: [EnumEffectDelivery.Machine] = []
         var receipts: [ChoiceReceipt] = []
-        _ = try start.visitSuccessors(for: .split, checking: &context) { next in
+        _ = try start.visitSuccessors(for: .split) { next in
             outcomes.append(next)
             let n = outcomes.count
             receipts.append(.init(slot: n, visit: n, ordinal: n, script: try #require(recordedChoice())))
@@ -53,9 +52,9 @@ struct ChoiceIdentityTests {
     @Test("Refusals consume picks, a dropped arrival consumes a visit, and neither occupies a slot")
     func boundAttempt() throws {
         let start = ParallelArms()
-        var context = CheckingContext(registers: ())
         var scripts: [RecordedChoice] = []
-        _ = try start.visitSuccessors(for: .advance, checking: &context) { _ in
+        try start.visitOutcomes(for: .advance) { outcome in
+            guard case .step = outcome else { return true }
             scripts.append(try #require(recordedChoice()))
             return true
         }
@@ -97,8 +96,10 @@ private struct ParallelArms: StateMachine {
     }
 
     private struct Stop: Error {}
-    func visitSuccessors(for action: Action, checking context: inout CheckingContext<Void>,
-                         _ visit: (Self) throws -> Bool) throws -> Bool {
+    func visitOutcomes(for selected: Action?, _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
+        guard snapshot == 0 else { return }
+        let action = selected ?? .advance
+        guard try visit(.attempt(action)) else { return }
         guard action == .advance else { throw Failure.unexpectedBoundary }
         do {
             try _forEachAuthoredSuccessor(of: 0, { value in
@@ -107,10 +108,10 @@ private struct ParallelArms: StateMachine {
                 if choice < 2 { throw Refusal(reason: "closed") }
                 value = choice == 2 ? 2 : 1
             }, { value in
-                if try !visit(Self(snapshot: value, attempts: attempts)) { throw Stop() }
+                let next = Self(snapshot: value, attempts: attempts)
+                if try !visit(.step(.init(action: action, successor: next))) { throw Stop() }
             })
         } catch is Stop {}
-        return true
     }
 
     static var formalPropertyNames: [Property: String] { [:] }
@@ -119,7 +120,7 @@ private struct ParallelArms: StateMachine {
     static var invariantProperties: [Property] { [] }
     static var reachabilityProperties: [Property] { [] }
     static var refinementProperties: [Property] { [] }
-    func initialCheckingRegisters() throws {}
+
     func fairnessConditions() throws -> [MachineFairnessCondition<Int, Action>] { [] }
     func temporalProperties(checking: Set<Property>) throws -> [Property: TemporalCondition<@Sendable (Int, Int) throws -> Bool>] { [:] }
     func _visitRefinements(checking: Set<Property>, _ visitor: some _RefinementVisitor<Self>) throws {}
@@ -132,11 +133,6 @@ private struct ParallelArms: StateMachine {
     func matchedReachabilityProperties(checking: Set<Property>) throws -> [Property] { [] }
     func actionCandidates() throws -> [Action] { snapshot == 0 ? [.advance] : [] }
     func successors() throws -> [(action: Action, machine: Self)] { throw Failure.unexpectedBoundary }
-    func visitSuccessors(checking context: inout CheckingContext<Void>,
-        _ visit: (Action, Self) throws -> Bool) throws -> Bool {
-        guard snapshot == 0 else { return true }
-        return try visitSuccessors(for: .advance, checking: &context) { try visit(.advance, $0) }
-    }
     func formalProjection(of snapshot: Int) throws -> TLAStateProjection { throw Failure.unexpectedBoundary }
     func formalCall(for action: Action) throws -> FormalActionCall { throw Failure.unexpectedBoundary }
 }

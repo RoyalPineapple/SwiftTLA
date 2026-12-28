@@ -28,12 +28,11 @@ package final class RunObservations<Machine: StateMachine>: Sendable {
     package init() {}
     fileprivate let found = Locked(false)
     package var stutters: Bool {
-        !observations.observed.mayDependOnTraversal && found.withLock { $0 }
+        found.withLock { $0 }
     }
-    let observations = CheckingContextObservations()
     private let capturedRows = Locked<[Machine.Snapshot: Row]>([:])
 
-    // A concrete state constraint is independent of the action and has no checking bank.
+    // A concrete state constraint is independent of the action.
     // The primary check can skip it on exact duplicates and on moves excluded by a freeze.
     private let stateAnswers = Locked<[Machine.Snapshot: Bool]>([:])
 
@@ -48,25 +47,13 @@ package final class RunObservations<Machine: StateMachine>: Sendable {
         return answer
     }
 
-    /// The callback order and admission order are identical even for buffered action constraints.
-    /// A finding can cut off admission after the generator already supplied the whole row.
-    func admitted(from source: Machine, permissions: [Bool]) {
-        capturedRows.withLock { rows in
-            guard let count = rows[source.snapshot]?.moves.count else { return }
-            if permissions.count != count { rows[source.snapshot]?.complete = false }
-            for index in 0..<min(count, permissions.count) {
-                rows[source.snapshot]?.moves[index].actionPermitted = permissions[index]
-            }
-        }
-    }
-
     fileprivate func retain(_ source: Machine, moves: [Move], complete: Bool) {
         let row = Row(source: source, moves: moves, complete: complete)
         capturedRows.withLock { $0[source.snapshot] = row }
     }
 
     fileprivate var fullyObserved: Bool {
-        !observations.observed.mayDependOnTraversal && capturedRows.withLock { $0.values.allSatisfy(\.complete) }
+        capturedRows.withLock { $0.values.allSatisfy(\.complete) }
     }
 
     package func captured(from source: Machine) -> Row? {
@@ -75,18 +62,15 @@ package final class RunObservations<Machine: StateMachine>: Sendable {
 
     /// The caller's Checker requests exactly one row. A prefix cannot establish absence or be
     /// regenerated. A source entirely missing from this run (for instance after a VIEW merge)
-    /// goes through the same candidate visitor, with its own register bank and no run counters.
+    /// goes through the same candidate visitor, without primary run counters.
     package func row(from source: Machine, stopAtStutter: Bool = false) throws -> Row? {
-        guard !observations.observed.mayDependOnTraversal else { return nil }
         if captured(from: source) == nil {
             if stopAtStutter && stutters { return nil }
-            var context = CheckingContext(registers: try source.initialCheckingRegisters(), observations: observations)
-            _ = try ServiceReplyEvidence(recording: self).visit(source, checking: &context, { _, _ in
-                !self.observations.observed.mayDependOnTraversal && (!stopAtStutter || !self.stutters)
-            },
-                onEvaluationFailure: { action, reason in throw MachineActionEvaluationFailure(action: action, reason: reason) })
+            _ = try ServiceReplyEvidence(recording: self).visit(source) { _ in
+                !stopAtStutter || !self.stutters
+            }
         }
-        guard !observations.observed.mayDependOnTraversal, let row = captured(from: source), row.complete,
+        guard let row = captured(from: source), row.complete,
               row.source.hasSameConfiguration(as: source) else { return nil }
         return row
     }
@@ -126,55 +110,40 @@ package final class ServiceReplyEvidence: Sendable, Equatable {
     package var stutters: Bool { found.withLock { $0 } }
 
     func visit<Machine: StateMachine>(
-        _ machine: Machine, checking context: inout CheckingContext<Machine.CheckingRegisters>,
-        _ emit: (Machine.Action, Machine) throws -> Bool,
-        onEvaluationFailure: (Machine.Action, NativeMachineEvaluationError) throws -> Bool
+        _ machine: Machine, _ emit: (MachineStep<Machine>) throws -> Bool
     ) throws -> Bool {
+        var enabled = false
+        try visit(machine, observe: { event in
+            guard case .step(let step) = event else { return (true, nil) }
+            enabled = true
+            return (try emit(step), nil)
+        })
+        return enabled
+    }
+
+    func visit<Machine: StateMachine>(
+        _ machine: Machine,
+        observe: (MachineOutcome<Machine>) throws -> (proceed: Bool, permission: Bool?)
+    ) throws {
         let rows = rows(for: Machine.self)
-        let reads = watchesServices ? Locked<ServiceReads.Attempt?>(nil) : nil
-        let previous = context.linkedStepRecorder
-        let linked = rows != nil && machine is any ScheduledSystem
-            ? Locked<(Int?, [TransitionEffectObservation])?>(nil) : nil
-        if let linked {
-            context.linkedStepRecorder = { inside, outputs in
-                previous?(inside, outputs)
-                linked.withLock { $0 = (inside, outputs) }
-            }
-        }
-        defer { context.linkedStepRecorder = previous }
         var moves: [RunObservations<Machine>.Move] = []
         var complete = false
         var interrupted = false
         defer { rows?.retain(machine, moves: moves, complete: complete && !interrupted) }
-        let enabled = try ServiceReads.$current.withValue(reads) {
-            try machine.visitValidationOutcomes(checking: &context, { action, next in
-                let answered = reads?.withLock { attempt in
-                    defer { attempt = nil }
-                    return attempt?.isCurrent == true
-                } == true
-                let step = linked?.withLock { batch in
-                    defer { batch = nil }
-                    return batch
-                }
-                if linked != nil && step == nil { interrupted = true }
-                let candidate = RunObservations<Machine>.Move(action: action, next: next, inside: step?.0,
-                                                              outputs: step?.1 ?? [], answered: answered)
-                if rows != nil { moves.append(candidate) }
-                if answered, next.snapshot == machine.snapshot, try !candidate.said {
-                    found.withLock { $0 = true }
-                }
-                let proceed = try emit(action, next)
-                if !proceed { interrupted = true }
-                return proceed
-            }, onEvaluationFailure: { action, reason in
-                reads?.withLock { $0 = nil }
-                linked?.withLock { $0 = nil }
-                interrupted = true
-                return try onEvaluationFailure(action, reason)
-            })
+        try machine.visitOutcomes(for: nil) { event in
+            if case .step(let step) = event, step.answered, step.successor.snapshot == machine.snapshot,
+               step.outputs.isEmpty, try saysNothing(step.successor) {
+                found.withLock { $0 = true }
+            }
+            let decision = try observe(event)
+            if rows != nil, case .step(let step) = event {
+                moves.append(.init(action: step.action, next: step.successor, inside: step.inside,
+                                   outputs: step.outputs, answered: step.answered, actionPermitted: decision.permission))
+            }
+            interrupted = interrupted || !decision.proceed
+            return decision.proceed
         }
         complete = true
-        return enabled
     }
 }
 

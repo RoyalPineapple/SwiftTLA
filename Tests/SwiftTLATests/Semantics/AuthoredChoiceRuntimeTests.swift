@@ -38,25 +38,67 @@ struct AuthoredChoiceRuntimeTests {
 
     @Test("A failure in the visitor or an execution limit escapes the choice loop immediately")
     func preservesVisitorThrows() throws {
-        var callbacks = 0
-        for reason in [NativeMachineEvaluationError.divisionByZero, .checkingContextRequired] {
+        for reason in [NativeMachineEvaluationError.divisionByZero, .recursionDepthExceeded(1)] {
+            var attempts: [Int] = []
+            var callbacks = 0
             #expect(throws: reason) {
-                try _forEachAuthoredSuccessor(of: 0, onEvaluationFailure: { _ in callbacks += 1 }, { value in
+                try _forEachAuthoredSuccessor(of: 0, { value in
                     value = try _oneOf([1, 2])
+                    attempts.append(value)
                     if !reason.isModelEvaluationFailure { throw reason }
-                }, { _ in throw reason })
+                }, { _ in
+                    callbacks += 1
+                    throw reason
+                })
             }
+            #expect(attempts == [1])
+            #expect(callbacks == (reason.isModelEvaluationFailure ? 1 : 0))
         }
-        #expect(callbacks == 0)
     }
 
-    @Test("An output-bearing run can report a failed choice and continue with a clean copy")
-    func continuesWithOutputs() throws {
-        var outcomes: [Result<Int, NativeMachineEvaluationError>] = []
-        try _forEachAuthoredSuccessor(of: 0, onEvaluationFailure: { outcomes.append(.failure($0)) }, { value in
-            value += try _oneOf([1, 2, 3])
-            if value == 2 { throw NativeMachineEvaluationError.emptySequence }
-        }, said: { _ in [] }, effects: { value, _ in outcomes.append(.success(value)) })
-        #expect(outcomes == [.success(1), .failure(.emptySequence), .success(3)])
+    @Test("An output-bearing run commits exactly the successful prefix before a fault",
+          arguments: [1, 2])
+    func stopsWithOutputs(failingChoice: Int) throws {
+        var attempts: [Int] = []
+        var published: [Int] = []
+        var outputs: [Int] = []
+        #expect(throws: NativeMachineEvaluationError.emptySequence) {
+            try _forEachAuthoredSuccessor(of: 0, { value in
+                value += try _oneOf([1, 2, 3])
+                attempts.append(value)
+                if value == failingChoice { throw NativeMachineEvaluationError.emptySequence }
+            }, said: { value in
+                [TransitionEffectObservation(value, named: "reply", fields: [])]
+            }, effects: { value, batch in
+                published.append(value)
+                outputs.append(contentsOf: try batch.map { try $0.value(as: Int.self) })
+            })
+        }
+        #expect(attempts == Array(1...failingChoice))
+        #expect(published == Array(1..<failingChoice))
+        #expect(outputs == published)
+    }
+
+    @Test("A nested assertion survives a subsequent refusal without committing the step")
+    func nestedAssertionPrecedesRefusal() throws {
+        var attempts: [Int] = []
+        var publications = 0
+        func nested(_ value: inout Int) throws {
+            value += 1
+            _authoredAssertionFailed("inner", file: "Nested.swift", line: 9, column: 2)
+            throw Refusal(reason: "late")
+        }
+        let failure = NativeMachineEvaluationError.assertionFailed(place: "Nested.swift:9:2", message: "inner")
+        #expect(throws: failure) {
+            try _forEachAuthoredSuccessor(of: 0, { value in
+                value = try _oneOf([1, 2])
+                attempts.append(value)
+                try nested(&value)
+            }, said: { value in
+                [TransitionEffectObservation(value, named: "reply", fields: [])]
+            }, effects: { _, _ in publications += 1 })
+        }
+        #expect(attempts == [1])
+        #expect(publications == 0)
     }
 }

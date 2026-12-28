@@ -34,8 +34,7 @@ struct FullInvariantRun<Machine: StateMachine> {
               scope.propertyResults.values.allSatisfy({ $0.observed == .satisfied })
         else { return .unestablished }
         guard let traversal = scope.context.traversal, traversal.initialIdentities == 1,
-              !traversal.checkingContextAccess.readsRegisters, !traversal.checkingContextAccess.readsLevel,
-              !traversal.checkingContextAccess.registerMutationMayRead,
+              !traversal.dependsOnLevel,
               traversal.exclusions.initialStateCandidates == 0,
               traversal.exclusions.successorStateCandidates == 0,
               traversal.exclusions.actionCandidates == 0

@@ -37,8 +37,7 @@ struct ChildOnlyTurnTests {
         #expect(!start.worker.lamp.on)
         #expect(try !machine.isEnabled(.accept))
 
-        var context = CheckingContext(registers: ChildOnlyRoom.Machine.CheckingRegisters())
-        let row = try machine.steps(checking: &context)
+        let row = try machine.steps()
         #expect(row.map(\.action) == [._inside_worker(._inside_self(.tick))])
         let next = try #require(row.first?.machine)
         let after = try next._liveState

@@ -118,103 +118,32 @@ extension SystemMachine {
     }
 
     public func isEnabled(_ action: Action) throws -> Bool {
-        var context = CheckingContext(registers: CheckingRegisters())
-        return try withSentIDs(action) { try !selectedSteps(for: action, checking: &context).isEmpty }
+        try withSentIDs(action) {
+            do {
+                var enabled = false
+                try visitOutcomes(for: action) { event in
+                    guard case .step(let step) = event, step.visible else { return true }
+                    enabled = true
+                    return false
+                }
+                return enabled
+            } catch let failure as MachineActionEvaluationFailure<Action> { throw failure.reason }
+        }
     }
 
     // MARK: Successors
 
-    private struct Transition: Hashable {
-        let action: Action
-        let snapshot: SystemSnapshot
-        let outputs: [TransitionEffectObservation]
-        let inside: Int?
-    }
-
-    /// Visits each distinct transition once, of every action or of the selected ones. False from `visit` stops.
-    private func visitSteps(_ steps: [Step],
-                            checking context: inout CheckingContext<CheckingRegisters>,
-                            _ visit: (Step) throws -> Bool) throws -> Bool {
-        var seen: Set<Transition> = [], found = false
-        for step in steps {
-            let transition = Transition(action: step.action, snapshot: step.machine.snapshot, outputs: step.outputs, inside: step.inside)
-            guard seen.insert(transition).inserted else { continue }
-            context.linkedStepRecorder?(step.inside, step.outputs)
-            found = true
-            if try !visit(step) { return true }
-        }
-        return found
-    }
-
-    public func initialCheckingRegisters() throws -> CheckingRegisters { CheckingRegisters() }
-
-    public func visitSuccessors(checking context: inout CheckingContext<CheckingRegisters>,
-                                _ visit: (Action, Self) throws -> Bool) throws -> Bool {
-        try visitSteps(steps(checking: &context), checking: &context) { try visit($0.action, $0.machine) }
-    }
-
-    public func visitSuccessors(for action: Action, checking context: inout CheckingContext<CheckingRegisters>,
-                                _ visit: (Self) throws -> Bool) throws -> Bool {
-        let selected = try selectedSteps(for: action, checking: &context)
-        return try visitSteps(selected, checking: &context) { try visit($0.machine) }
-    }
-
-    func selectedSteps(for action: Action, checking context: inout CheckingContext<CheckingRegisters>) throws -> [Step] {
+    public func visitOutcomes(for selected: Action?, _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
         if let root = snapshot.owned {
-            let row = try ownedRow(root.value, selected: action)
-            if let failure = row.failures[action] { throw failure }
-            return row.steps
-        }
-        let inputs = try inputTurns().filter { $0.action == action }
-        return try steps(checking: &context, inputs: inputs, forInput: !inputs.isEmpty) { candidate, reason in
-            if candidate == action { throw reason }
-        }.filter { $0.action == action }
-    }
-
-    /// The system scheduler already computes every enabled turn together.
-    /// Index that row once, retaining candidate order, refused inputs and all
-    /// distinct reply batches. Count each capacity rejection at its actual step.
-    public func visitValidationOutcomes(
-        checking context: inout CheckingContext<CheckingRegisters>,
-        _ visit: (Action, Self) throws -> Bool,
-        onEvaluationFailure: (Action, NativeMachineEvaluationError) throws -> Bool
-    ) throws -> Bool {
-        let candidates: [Action]
-        let row: [Step]
-        var failures: [Action: NativeMachineEvaluationError] = [:]
-        if let root = snapshot.owned {
-            let result = try ownedRow(root.value, includeStutters: true)
-            candidates = result.candidates
-            failures = result.failures
-            row = result.steps
+            try visitOwned(root.value, selected: selected, visit)
         } else {
-            let inputs = try inputTurns()
-            candidates = try inputs.map(\.action) + insideCandidates()
-            guard !candidates.isEmpty else { return false }
-            row = try steps(checking: &context, inputs: inputs) { action, reason in
-                if failures[action] == nil { failures[action] = reason }
-            }
+            try visitNetwork(for: selected, visit)
         }
-        let groups = Dictionary(grouping: row, by: \.action)
-        return try visitValidationCandidates(candidates, visit, onEvaluationFailure: onEvaluationFailure) { action, yield in
-            if let reason = failures[action] { throw reason }
-            guard let selected = groups[action] else { return false }
-            return try visitSteps(selected, checking: &context) { try yield($0.machine) }
-        }
-    }
-
-    public func successors() throws -> [(action: Action, machine: Self)] {
-        var context = CheckingContext(registers: CheckingRegisters())
-        return try successors(checking: &context)
-    }
-
-    private func inputTurns() throws -> [SystemPassthrough<Spec>.Turn] {
-        try withIDPools { try Spec.inputTurns(at: snapshot.members) }
     }
 
     func inputCandidates() throws -> [Action] {
         if let root = snapshot.owned {
-            return try ownedRow(root.value, candidatesOnly: true, inputsOnly: true).candidates
+            return try ownedCandidates(root.value, inputsOnly: true)
         }
         return try withIDPools { try Spec.mapInputs(at: snapshot.members) { _, action in action } }
     }
@@ -222,7 +151,7 @@ extension SystemMachine {
     /// Each passed-through action, at each of the member's arguments, then each delivery, then the actions
     /// of each member's inside steps.
     public func actionCandidates() throws -> [Action] {
-        if let root = snapshot.owned { return try ownedRow(root.value, candidatesOnly: true).candidates }
+        if let root = snapshot.owned { return try ownedCandidates(root.value, inputsOnly: false) }
         return try inputCandidates() + insideCandidates()
     }
 
@@ -363,14 +292,15 @@ extension SystemMachine {
     public func violatedInvariants(checking: Set<Property>, atLevel level: Int) throws -> [Property] {
         var violated: [Property] = []
         var loaded: Spec.Model?
-        func model() throws -> Spec.Model {
+        func model(for claim: SystemClaim<Spec>) throws -> Spec.Model {
             if let loaded { return loaded }
+            guard claim.observesSystem else { return try _systemModelForStep() }
             let model = try Self.model(at: snapshot)
             loaded = model
             return model
         }
         for claim in Spec.claims where checking.contains(claim.property) {
-            if case .invariant(_, let holds) = claim.kind, try !holds(model()) { violated.append(claim.property) }
+            if case .invariant(_, let holds) = claim.kind, try !holds(model(for: claim)) { violated.append(claim.property) }
         }
         for (index, member) in Spec.members.enumerated() {
             violated += try member.violated(snapshot.members[index], checking, level)
@@ -388,14 +318,15 @@ extension SystemMachine {
     public func matchedReachabilityProperties(checking: Set<Property>) throws -> [Property] {
         var matched: [Property] = []
         var loaded: Spec.Model?
-        func model() throws -> Spec.Model {
+        func model(for claim: SystemClaim<Spec>) throws -> Spec.Model {
             if let loaded { return loaded }
+            guard claim.observesSystem else { return try _systemModelForStep() }
             let model = try Self.model(at: snapshot)
             loaded = model
             return model
         }
         for claim in Spec.claims where checking.contains(claim.property) {
-            if case .reachable(let holds) = claim.kind, try holds(model()) { matched.append(claim.property) }
+            if case .reachable(let holds) = claim.kind, try holds(model(for: claim)) { matched.append(claim.property) }
         }
         for (index, member) in Spec.members.enumerated() {
             matched += try member.reached(snapshot.members[index], checking)
@@ -624,8 +555,13 @@ extension SystemMachine: SystemMemberMachine {
 
     /// A message delivered to this system as a member, or a call from its holder: it does not wait for the system to be
     /// quiet, as a plain member takes a message between two of its process steps. Only the app's own input waits.
-    public func _systemSteps(for action: Action) throws -> [(member: Self, requests: [TransitionEffectObservation])] {
-        try turnOutcomes(action, inputOnly: true, quiet: false).map { (member: $0.machine, requests: $0.requests) }
+    public func _visitSystemInput(_ action: Action, _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
+        if let root = snapshot.owned {
+            try visitOwned(root.value, selected: action, inputs: true, quiet: false, supplied: true,
+                           qualified: true, inputsOnly: true, visit)
+        } else {
+            try visitNetwork(for: action, quiet: false, supplied: true, inputsOnly: true, qualified: true, visit)
+        }
     }
 
     /// The dictionary members at every depth, each by its path from this model (`kitchen.cooks`) and the model of its
@@ -634,11 +570,11 @@ extension SystemMachine: SystemMemberMachine {
         Spec.members.flatMap(\.copyRoles)
     }
 
-    public func _systemInsideSteps(_ number: Int, failed: (Action, NativeMachineEvaluationError) throws -> Void) throws
-        -> [(action: Action, member: Self, requests: [TransitionEffectObservation])] {
-        var context = CheckingContext(registers: CheckingRegisters())
-        return try insideStep(number, checking: &context, failed: failed).map {
-            (action: $0.action, member: $0.machine, requests: $0.outputs)
+    public func _visitSystemInside(_ number: Int, for selected: Action?, _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
+        if let root = snapshot.owned {
+            try visitOwned(root.value, selected: selected, inside: number, inputs: false, qualified: true, visit)
+        } else {
+            try visitInside(number, for: selected, visit)
         }
     }
 
@@ -676,17 +612,20 @@ extension SystemMachine: SystemMemberMachine {
     /// The requests made inside the model by an own action of the model holding it: each box's own request goes onto
     /// the model's queues as its own step would send it, and what the model passes out leaves it, as its outputs. A
     /// request made inside a member with members is that member's to take first.
-    public func _systemAbsorbing(_ made: [(mark: Int, request: TransitionEffectObservation)]) throws
-        -> [(member: Self, outputs: [TransitionEffectObservation])] {
-        var results: [(member: Self, outputs: [TransitionEffectObservation])] = []
-        for absorbed in try Spec.absorb(made, into: snapshot.members) {
-            let step = SystemBoxStep(members: absorbed.members.enumerated().map { SystemBoxState(box: $0.offset, member: $0.element) },
-                requests: absorbed.requests)
-            for settled in try Spec.settled(step, from: snapshot.members, configuration: snapshot.configuration) {
-                if let result = try routing(settled, onto: snapshot.queues) { results.append(result) }
+    public func _systemAbsorbing(_ made: [(mark: Int, request: TransitionEffectObservation)],
+                                 _ visit: (Self?, [TransitionEffectObservation]) throws -> Void) throws {
+        try Spec.absorb(made, into: snapshot.members) { step in
+            guard let step else { return try visit(nil, []) }
+            try Spec.settle(step, from: snapshot.members, configuration: snapshot.configuration) { event in
+                switch event {
+                case .attempt: break
+                case .capacityRejected: try visit(nil, [])
+                case .step(let settled):
+                    let result = try routing(settled, onto: snapshot.queues)
+                    try visit(result?.member, result?.outputs ?? [])
+                }
             }
         }
-        return results
     }
 
     public func _systemDescription(at path: String) throws -> [String] {

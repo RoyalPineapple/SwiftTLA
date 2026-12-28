@@ -2,50 +2,92 @@
 import Testing
 
 struct OutcomeDispatchModelTests {
-    @Test("every alternative is visited and the verdict matches its independent count", arguments: 0...4)
+    @Test("Any prefix of distinct successes can fault, only the complete prefix can commit", arguments: 0...4)
     func checksAlternatives(count: Int) throws {
         let scenario = CheckRequest<OutcomeDispatch.Machine>("alternatives", configuration: .init(alternatives: count),
             checking: Set(OutcomeDispatch.Machine.Property.allCases), deadlock: nil)
         let graph = try scenario.explore(maximumStates: 1000)
         #expect(graph.safetyViolations.isEmpty)
-        let terminal = graph.transitions.keys.map(\.state).filter { $0.phase == .done }
-        #expect(!terminal.isEmpty)
-        for state in terminal {
-            let expected: OutcomeDispatch.Verdict = state.failures > 0 ? .failed : (count == 0 ? .missing : (count == 1 ? .one : .ambiguous))
-            #expect(state.outcome == expected)
-        }
-    }
-
-    @Test("only the earliest failing alternative can be reported")
-    func rejectsLaterFailure() throws {
-        let configuration = OutcomeDispatch.Configuration(alternatives: 3)
-        var machine = try OutcomeDispatch.Machine.makeMachine(configuration: configuration)
-        try machine.send(.visit(succeeds: false))
-        try machine.send(.visit(succeeds: true))
-        try machine.send(.visit(succeeds: false))
-        try machine.send(.finish)
-        #expect(machine.state.firstFailure == 1)
-        var wrong = machine.state
-        wrong.firstFailure = 3
-        let corrupted = OutcomeDispatch.Machine._machineForRefinement(wrong, configuration: configuration)
-        #expect(try corrupted.violatedInvariants(checking: [.firstFailureWasVisited], atLevel: 1) == [.firstFailureWasVisited])
-    }
-
-    @Test("the first failure takes precedence over any number of successes")
-    func checksPriority() throws {
-        for count in 0...3 {
-            for failures in 0...3 {
-                let expected: OutcomeDispatch.Verdict = failures != 0 ? .failed : (count == 0 ? .missing : (count == 1 ? .one : .ambiguous))
-                #expect(OutcomeDispatch.classify(successes: count, failures: failures) == expected)
+        // Each success prefix can keep visiting or end on a fault. Only one scan reaches finish.
+        #expect(graph.transitions.count == 2 * count + 2)
+        var failuresAt = Set<Int>()
+        var completed = 0
+        for snapshot in graph.transitions.keys {
+            let state = snapshot.state
+            switch state.phase {
+            case .visiting:
+                #expect(state.observations.allSatisfy { $0 })
+            case .failed:
+                let position = state.observations.count
+                failuresAt.insert(position)
+                #expect(state.observations == Array(repeating: true, count: position - 1) + [false])
+            case .done:
+                completed += 1
+                let expected: OutcomeDispatch.Verdict = count == 0 ? .missing : (count == 1 ? .one : .ambiguous)
+                #expect(state.observations == Array(repeating: true, count: count))
+                #expect(state.outcome == expected)
             }
         }
-        let failure = NativeMachineEvaluationError.divisionByZero
-        #expect(throws: failure) {
-            try _NativeSendOutcome<Int>.collect { visit in visit(1); visit(2); return [failure] }
+        #expect(completed == 1)
+        #expect(failuresAt == Set(1..<(count + 1)))
+    }
+
+    @Test("A fault after ambiguity closes dispatch before a later answer")
+    func rejectsLaterFailure() throws {
+        let configuration = OutcomeDispatch.Configuration(alternatives: 4)
+        var machine = try OutcomeDispatch.Machine.makeMachine(configuration: configuration)
+        try machine.send(.visit(succeeds: true))
+        try machine.send(.visit(succeeds: true))
+        try machine.send(.visit(succeeds: false))
+        let stopped = machine.snapshot
+        #expect(stopped.state.phase == .failed)
+        #expect(stopped.state.observations == [true, true, false])
+        for late in [true, false] {
+            #expect(throws: GeneratedMachineError.self) { _ = try machine.send(.visit(succeeds: late)) }
         }
+        #expect(throws: GeneratedMachineError.self) { _ = try machine.send(.finish) }
+        #expect(machine.snapshot == stopped)
+
+        // Saturation hides this extra success from the counter. The observed prefix still exposes it.
+        var wrong = machine.state
+        wrong.observations.append(true)
+        let corrupted = OutcomeDispatch.Machine._machineForRefinement(wrong, configuration: configuration)
+        #expect(try corrupted.violatedInvariants(checking: [.firstFaultEndsTheScan], atLevel: 1) == [.firstFaultEndsTheScan])
+    }
+
+    @Test("Strict dispatch propagates a fault even after distinct alternatives", arguments: 0...3)
+    func checksPriority(successes: Int) throws {
+        var tried: [Int] = []
+        #expect(throws: NativeMachineEvaluationError.divisionByZero) {
+            let _: _NativeSendOutcome<Int> = try _nativeCollectSendOutcome { visit in
+                for index in 0...4 {
+                    tried.append(index)
+                    if index == successes { throw NativeMachineEvaluationError.divisionByZero }
+                    visit(index, nil)
+                }
+            }
+        }
+        #expect(tried == Array(0...successes))
+    }
+
+    @Test("Public send commits one distinct outcome only after successful enumeration")
+    func completedSelection() throws {
+        let same: _NativeSendOutcome<Int> = try _nativeCollectSendOutcome { visit in visit(1, nil); visit(1, nil) }
+        #expect(try same.selected(reason: "missing") == 1)
+        let different: _NativeSendOutcome<Int> = try _nativeCollectSendOutcome { visit in visit(1, nil); visit(2, nil) }
+        #expect(throws: GeneratedMachineError.ambiguousAction) { try different.selected(reason: "missing") }
+        let reply = TransitionEffectObservation(1, named: "reply", fields: [])
+        let replies: _NativeSendOutcome<Int> = try _nativeCollectSendOutcome { visit in
+            visit(1, reply)
+            visit(1, reply)
+            visit(1, nil)
+        }
+        #expect(throws: GeneratedMachineError.ambiguousAction) { try replies.selected(reason: "missing") }
+        let missing = GeneratedMachineError.noMatchingSuccessor(reason: "No outcome")
+        #expect(throws: missing) { try _singleNativeOutcome([Int](), missing: missing, ambiguous: .ambiguousAction) }
         #expect(throws: GeneratedMachineError.ambiguousAction) {
-            try _singleNativeOutcome([1, 2], missing: .noMatchingSuccessor(reason: "No outcome"), ambiguous: .ambiguousAction)
+            try _singleNativeOutcome([1, 2], missing: missing, ambiguous: .ambiguousAction)
         }
-        #expect(try _singleNativeOutcome([1], missing: .noMatchingSuccessor(reason: "No outcome"), ambiguous: .ambiguousAction) == 1)
+        #expect(try _singleNativeOutcome([1], missing: missing, ambiguous: .ambiguousAction) == 1)
     }
 }

@@ -64,17 +64,16 @@ struct RenamedLinkedOperationTests {
         #expect(tla.contains("client_PublishReading"))
     }
 
-    private func advance(_ machine: Machine, checking context: inout CheckingContext<Machine.CheckingRegisters>) throws -> Machine {
-        let steps = try machine.steps(checking: &context)
+    private func advance(_ machine: Machine) throws -> Machine {
+        let steps = try machine.steps()
         try #require(steps.count == 1)
         let step = try #require(steps.first)
         return step.machine
     }
 
     @Test func theCompiledClientReceivesTheRenamedOperationThroughItsBoundRole() throws {
-        var context = CheckingContext(registers: Machine.CheckingRegisters())
         let start = try Machine.makeMachine()
-        let sent = try advance(start, checking: &context)
+        let sent = try advance(start)
         let request = try #require(sent.snapshot.queues.flatMap { $0 }.first)
         let address = try #require(request.address)
         #expect(address.operation == "RecordSample")
@@ -83,18 +82,18 @@ struct RenamedLinkedOperationTests {
         #expect(address.path == ["client"])
         #expect(address.hops.first?.requirement == "endpoint")
         #expect(address.site == 0)
-        let served = try advance(sent, checking: &context)
+        let served = try advance(sent)
         let reply = try #require(served.snapshot.queues.flatMap { $0 }.first)
         #expect(reply.baseName == "_return_RecordSample")
         #expect(reply.address == address)
         #expect(try reply.value(as: Int.self) == 6)
         #expect(try !served._systemModel().client.answered)
-        let delivered = try advance(served, checking: &context)
+        let delivered = try advance(served)
         let queuesEmpty = delivered.snapshot.queues.allSatisfy(\.isEmpty)
         #expect(queuesEmpty)
         #expect(try !delivered._systemModel().client.answered)
         #expect(try delivered._systemModel().client.recorded == 0)
-        let resumed = try advance(delivered, checking: &context)
+        let resumed = try advance(delivered)
         let model = try resumed._systemModel()
         #expect(model.client.recorded == 6)
         #expect(model.client.answered)

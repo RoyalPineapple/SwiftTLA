@@ -15,7 +15,7 @@ struct LinkedRestorationContractTests {
 
     @Test func restoringAReachedChimePreservesBothBranchesWithoutReplayingItsOutput() throws {
         let start = try FiniteChime.Machine.makeMachine()
-        let steps = try start._systemSteps(for: .ring)
+        let steps = try start.inputBindings(for: .ring)
         try #require(steps.count == 2)
         #expect(Set(steps.map(\.member.state.debug)) == [0, 1])
 
@@ -35,13 +35,13 @@ struct LinkedRestorationContractTests {
             let restoredEffects = try restored._systemStep()
             #expect(restoredEffects.requests.isEmpty)
 
-            let next = try restored._systemSteps(for: .ring)
+            let next = try restored.inputBindings(for: .ring)
             try #require(next.count == 2)
             #expect(Set(next.map(\.member.state.debug)) == [0, 1])
             for successor in next {
                 #expect(successor.member.state.count == 2)
                 try requireCounted(successor.requests, value: 2)
-                let blocked = try successor.member._systemSteps(for: .ring)
+                let blocked = try successor.member.inputBindings(for: .ring)
                 #expect(blocked.isEmpty)
             }
         }

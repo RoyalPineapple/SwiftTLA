@@ -138,8 +138,6 @@ package struct AdmissionPolicy {
 
     static func canAdmitIdentity(admitted: Bool, known: Bool) -> Bool { admitted && !known }
 
-    static func stopsOnEvaluationFailure(stopOnViolation: Bool, retainsGraph: Bool) -> Bool { stopOnViolation || retainsGraph }
-
     static func needsExcludedEvaluation(alreadyInspected: Bool) -> Bool { !alreadyInspected }
 
     static func needsFailingArrivalEvaluation(excluded: Bool, failed: Bool, stopOnViolation: Bool) -> Bool {
@@ -202,8 +200,6 @@ package struct AdmissionPolicy {
             && Self.needsFailingArrivalEvaluation(excluded: !stateAdmitted, failed: failed, stopOnViolation: stopOnViolation)
                 == (stateAdmitted && failed && stopOnViolation)
             && Self.sampledClaims() == [Claim.invariant, Claim.temporal]
-            && Self.stopsOnEvaluationFailure(stopOnViolation: stopOnViolation, retainsGraph: knownIdentity)
-                == (stopOnViolation || knownIdentity)
     }
 
     @Temporal var terminates: TemporalProperty { .eventually(finished) }

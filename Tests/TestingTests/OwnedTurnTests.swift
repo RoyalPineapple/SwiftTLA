@@ -184,8 +184,7 @@ struct OwnedTurnTests {
             seen.insert(triple)
             let row = try #require(expected[triple])
             assertWaiting(state.middle.leaf)
-            var context = CheckingContext(registers: Machine.CheckingRegisters())
-            let observations = try source.steps(checking: &context)
+            let observations = try source.steps()
             try #require(edges.count == 1)
             try #require(observations.count == 1)
             let step = observations[0]

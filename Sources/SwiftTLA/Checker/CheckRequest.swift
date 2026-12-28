@@ -17,7 +17,7 @@ package struct CheckRequest<Machine: StateMachine>: ModelValidationScenario {
     package let fairnessGroup: Int?
     package let view: Int?
     package let globalFreeze: GlobalFreeze?
-    private let starts: @Sendable (_ sampled: Bool) throws -> InitialEvaluationOutcomes<Machine>
+    private let starts: @Sendable (_ sampled: Bool) throws -> [Machine]
     private let samplesStarts: Bool
     private let parameters: @Sendable () throws -> TLAStateProjection?
     private let interactions: Interactions
@@ -46,7 +46,7 @@ package struct CheckRequest<Machine: StateMachine>: ModelValidationScenario {
                  fairness: String? = nil, globalFreeze: GlobalFreeze? = nil, interactions: Interactions = .none,
                  samplesStarts: Bool = false,
                  parameters: @escaping @Sendable () throws -> TLAStateProjection? = { nil },
-                 starts: @escaping @Sendable (_ sampled: Bool) throws -> InitialEvaluationOutcomes<Machine>) {
+                 starts: @escaping @Sendable (_ sampled: Bool) throws -> [Machine]) {
         self.name = name
         displayName = label ?? name
         var expectations = Dictionary(uniqueKeysWithValues: checking.map { ($0, ValidationExpectation.satisfied) })
@@ -97,27 +97,26 @@ package struct CheckRequest<Machine: StateMachine>: ModelValidationScenario {
     package func formalInteractions() throws -> [FormalPublicActionContract] { try interactions.formal() }
     package func checkPublicActions() throws -> [PublicActionResult] { try interactions.check() }
 
-    package func initialOutcomes() throws -> InitialEvaluationOutcomes<Machine> { try starts(usesSampledInitialStates) }
-    package func initialMachines() throws -> [Machine] { try _completeNativeInitialOutcomes(initialOutcomes()) }
+    package func initialMachines() throws -> [Machine] { try starts(usesSampledInitialStates) }
 
     package func fairnessConditions(on machine: Machine) throws -> [MachineFairnessCondition<Machine.Snapshot, Machine.Action>] {
         try fairnessGroup.map { try machine._fairnessGroupConditions($0) } ?? machine.fairnessConditions()
     }
 
     package func runValidation(
-        initialOutcomes: InitialEvaluationOutcomes<Machine>, maximumStates: Int,
+        initialMachines: [Machine], maximumStates: Int,
         checking: ModelChecks<Property>, stopOnViolation: Bool, stopOnReachability: Bool,
         fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>], fairnessFailure: (any Error)?,
         recording: (retainGraph: Bool, projectIdentity: Bool),
         observe: (MachineValidationObservation<Machine>) throws -> Void
     ) throws -> (summary: MachineValidationSummary<Property>, graph: CheckedGraph<Machine>?) {
         guard let view else {
-            return try CheckerRun.validate(initialOutcomes: initialOutcomes, maximumStates: maximumStates,
+            return try CheckerRun.validate(initialMachines: initialMachines, maximumStates: maximumStates,
                 checking: checking, stopOnViolation: stopOnViolation, stopOnReachability: stopOnReachability,
                 fairness: fairness, fairnessFailure: fairnessFailure, retaining: recording.retainGraph, observe: observe)
         }
         return try withoutActuallyEscaping(observe) { observe in
-            let search = ViewRun(initialOutcomes: initialOutcomes, maximumStates: maximumStates, checking: checking,
+            let search = ViewRun(initialMachines: initialMachines, maximumStates: maximumStates, checking: checking,
                 stopOnViolation: stopOnViolation, stopOnReachability: stopOnReachability, fairness: fairness,
                 fairnessFailure: fairnessFailure, retaining: recording.retainGraph,
                 projectIdentity: recording.projectIdentity, observe: observe)
@@ -195,7 +194,7 @@ extension CheckRequest {
     where Machine == SystemMachine<Spec> {
         self.init(name, label: label, checking: checking, expectingViolations: expectingViolations, deadlock: deadlock,
                   checkingMode: checkingMode, behavior: behavior, parameters: { try configuration.formalParameters() },
-                  starts: { _ in .init(states: try Machine.initialMachines(configuration: configuration), failures: []) })
+                  starts: { _ in try Machine.initialMachines(configuration: configuration) })
         configurationValue = configuration
     }
 
@@ -219,7 +218,7 @@ extension CheckRequest.Interactions where Machine: _PublicActionChecking, Machin
 
 /// Searches with the `@StateView` a model hands over: states with the same view value are one state.
 private final class ViewRun<Machine: StateMachine>: _ViewVisitor {
-    let initialOutcomes: InitialEvaluationOutcomes<Machine>
+    let initialMachines: [Machine]
     let maximumStates: Int
     let checking: ModelChecks<Machine.Property>
     let stopOnViolation: Bool
@@ -231,12 +230,12 @@ private final class ViewRun<Machine: StateMachine>: _ViewVisitor {
     let observe: (MachineValidationObservation<Machine>) throws -> Void
     var result: (summary: MachineValidationSummary<Machine.Property>, graph: CheckedGraph<Machine>?)?
 
-    init(initialOutcomes: InitialEvaluationOutcomes<Machine>, maximumStates: Int, checking: ModelChecks<Machine.Property>,
+    init(initialMachines: [Machine], maximumStates: Int, checking: ModelChecks<Machine.Property>,
          stopOnViolation: Bool, stopOnReachability: Bool,
          fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>],
          fairnessFailure: (any Error)?, retaining: Bool, projectIdentity: Bool,
          observe: @escaping (MachineValidationObservation<Machine>) throws -> Void) {
-        self.initialOutcomes = initialOutcomes
+        self.initialMachines = initialMachines
         self.maximumStates = maximumStates
         self.checking = checking
         self.stopOnViolation = stopOnViolation
@@ -251,7 +250,7 @@ private final class ViewRun<Machine: StateMachine>: _ViewVisitor {
     func visit<Identity: Hashable & Sendable>(identity: (Machine, Int) throws -> Identity,
                                               project: (Identity) throws -> ValidationCaptureIdentity) throws {
         result = try withoutActuallyEscaping(project) { projection in
-            try CheckerRun.validate(initialOutcomes: initialOutcomes, maximumStates: maximumStates,
+            try CheckerRun.validate(initialMachines: initialMachines, maximumStates: maximumStates,
                 checking: checking, stopOnViolation: stopOnViolation, stopOnReachability: stopOnReachability,
                 fairness: fairness, fairnessFailure: fairnessFailure, retaining: retaining,
                 identity: identity, _generatedView: true, project: projectIdentity ? projection : nil, observe: observe)

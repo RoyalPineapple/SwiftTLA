@@ -11,8 +11,7 @@ struct ComposedInputAdmissionTests {
         let turns: [Machine.Action] = [._inside_visit(.arrive), ._inside_visit(.depart)]
         for (index, action) in turns.enumerated() {
             let before = machine.snapshot
-            var context = CheckingContext(registers: Machine.CheckingRegisters())
-            let checkedSteps = try machine.steps(checking: &context)
+            let checkedSteps = try machine.steps()
             let checked = try #require(checkedSteps.first { $0.action == action })
             #expect(throws: error) { try machine._liveInputOutcomes(action) }
             #expect(throws: error) { try machine._liveInputWaitsForQuiet(action) }
@@ -54,8 +53,7 @@ struct ComposedInputAdmissionTests {
 
         let delivery = Machine.Action.deliver_self__send_service
         let pending = machine.snapshot
-        var context = CheckingContext(registers: Machine.CheckingRegisters())
-        let checkedSteps = try machine.steps(checking: &context)
+        let checkedSteps = try machine.steps()
         let checked = try #require(checkedSteps.first { $0.action == delivery })
         #expect(throws: error) { try machine._liveInputOutcomes(delivery) }
         #expect(throws: error) { try machine.send(delivery) }

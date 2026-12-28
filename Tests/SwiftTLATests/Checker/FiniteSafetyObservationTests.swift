@@ -23,7 +23,7 @@ private struct SafetyOccurrence: StateMachine {
     func hasSameConfiguration(as other: Self) -> Bool { true }
     func assumptionsHold() throws -> Bool { true }
     func satisfiesStateConstraint() throws -> Bool { tail != .excluded || snapshot != 2 }
-    func initialCheckingRegisters() throws {}
+
     func fairnessConditions() throws -> [MachineFairnessCondition<Snapshot, Action>] { [] }
     func temporalProperties(checking: Set<Property>) throws -> [Property: TemporalCondition<@Sendable (Int, Int) throws -> Bool>] {
         checking.contains(.finite) ? [.finite: claim] : [:]
@@ -33,27 +33,26 @@ private struct SafetyOccurrence: StateMachine {
     func matchedReachabilityProperties(checking: Set<Property>) throws -> [Property] { [] }
     func actionCandidates() throws -> [Action] { [.stay] }
     func successors() throws -> [(action: Action, machine: Self)] { throw ProbeFault.replayed }
-    func visitSuccessors(checking context: inout CheckingContext<Void>,
-                         _ visit: (Action, Self) throws -> Bool) throws -> Bool {
+    func visitOutcomes(for selected: Action?, _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
+        guard selected == nil || selected == .stay else { return }
+        guard try visit(.attempt(.stay)) else { return }
+        func send(_ next: Self) throws -> Bool {
+            try visit(.step(.init(action: .stay, successor: next)))
+        }
         if tail != .excluded {
             if snapshot == 0 {
-                _ = try visit(.stay, .init(snapshot: 1, claim: claim, tail: tail))
-            } else if snapshot == 1, try visit(.stay, .init(snapshot: 0, claim: claim, tail: tail)) {
+                _ = try send(.init(snapshot: 1, claim: claim, tail: tail))
+            } else if snapshot == 1, try send(.init(snapshot: 0, claim: claim, tail: tail)) {
                 if tail == .fault { throw ProbeFault.unselected }
-                _ = try visit(.stay, .init(snapshot: 2, claim: claim, tail: tail))
+                _ = try send(.init(snapshot: 2, claim: claim, tail: tail))
             }
-            return snapshot < 2
+            return
         }
         // Two equal explicit arrivals, a boundary, a move back to the root and a
         // physical self-loop, which is not the implicit state observation.
         for value in (snapshot == 0 ? [1, 1, 2] : [0, 1]) {
-            if try !visit(.stay, .init(snapshot: value, claim: claim)) { break }
+            if try !send(.init(snapshot: value, claim: claim)) { break }
         }
-        return true
-    }
-    func visitSuccessors(for action: Action, checking context: inout CheckingContext<Void>,
-                         _ visit: (Self) throws -> Bool) throws -> Bool {
-        try visitSuccessors(checking: &context) { _, next in try visit(next) }
     }
     func formalProjection(of snapshot: Snapshot) throws -> TLAStateProjection { throw ExplorationError.configurationMismatch }
     func formalCall(for action: Action) throws -> FormalActionCall { throw ExplorationError.configurationMismatch }

@@ -34,7 +34,7 @@ extension Gate.Result {
             return try concrete("checks other than the state checks")
         }
         let request = CheckRequest<M>(model.name.swift, checking: selection, deadlock: nil,
-            starts: { _ in .init(states: try M.initialMachines(), failures: []) })
+            starts: { _ in try M.initialMachines() })
         let initial = try request.initialMachines()
         guard let start = initial.first else { return try concrete("no initial state") }
         for type in start.comparisonTypes {

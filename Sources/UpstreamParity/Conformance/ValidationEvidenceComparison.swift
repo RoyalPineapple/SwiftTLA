@@ -293,8 +293,27 @@ package enum ValidationEvidenceComparison {
         } else if swift.properties != tlc.properties || swift.deadlock != tlc.deadlock {
             difference = "selected property or deadlock verdict"
         }
+        let terminal = swift.initialFault != nil || swift.startupInput != nil || tlc.startupCapture != nil
+            || swift.initialEvaluationFailure == .violated || tlc.initialEvaluationFailure == .violated
+        if terminal {
+            guard let rendered = supplied, swift.initialFault != nil, swift.scenario == scenario.name,
+                  swift.maximumStates == tlc.maximumStates,
+                  swift.initialEvaluationFailure == .violated, tlc.initialEvaluationFailure == .violated,
+                  !swift.graphComplete, !tlc.graphComplete, swift.states == 0, swift.edges == 0, swift.initialStates == 0,
+                  swift.publicActions == nil, tlc.publicActions == nil, tlc.capture == nil,
+                  swift.properties == Dictionary(uniqueKeysWithValues: rendered.checkNames.map { ($0, ValidationVerdict.unavailable) }),
+                  swift.properties == tlc.properties, swift.deadlockSelected == rendered.checksDeadlock,
+                  swift.deadlock == (rendered.checksDeadlock ? .unavailable : nil), swift.deadlock == tlc.deadlock,
+                  !FileManager.default.fileExists(atPath: native.appendingPathComponent("machine.bin.gz").path),
+                  !FileManager.default.fileExists(atPath: oracle.appendingPathComponent("tlc-graph").path) else {
+                throw ValidationEvidenceComparisonError.invalidEvidence("terminal initial failure scope")
+            }
+            try ScenarioEvidenceComparison.verifyInitialEvaluationFailure(
+                rendered: renderCorpusValidation(scenario, rendered: rendered), caseID: caseID, swift: swift,
+                tlc: tlc, oracle: oracle, graphProcess: nil)
+        }
         let compareGraph = swift.graphComplete && tlc.graphComplete
-        if difference == nil {
+        if difference == nil && !terminal {
             let swiftRoot = directory.appendingPathComponent("swift")
             try FileManager.default.createDirectory(at: swiftRoot, withIntermediateDirectories: false)
             spoolDirectories.append(swiftRoot)
@@ -347,10 +366,6 @@ package enum ValidationEvidenceComparison {
                     difference = "shortest decisive witness length"
                 }
             }
-        }
-        if difference == nil && swift.initialEvaluationFailure == .violated {
-            // shortcut: existence is not an exact failure record; compare kind and operands before admitting parity.
-            throw ValidationEvidenceComparisonError.invalidEvidence("initial failure payload is not compared")
         }
         let report = ValidationEvidenceComparisonReport(
             schema: "swifttla.validation-evidence-comparison", caseID: caseID,

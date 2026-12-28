@@ -40,9 +40,12 @@ struct CandidateTraversalTests {
         #expect(zip(outer, outer.dropFirst()).filter { $0 != $1 }.count == 1, "\(pairs)")
         #expect(successors.allSatisfy { $0.machine.state.previous == 0 })
         #expect(machine.state.first == 0)
-        var context = CheckingContext(registers: try machine.initialCheckingRegisters())
-        let checking = try machine.successors(checking: &context)
-        #expect(Set(checking.map { $0.machine.snapshot }) == Set(successors.map { $0.machine.snapshot }))
+        var checking: [OrderedCandidateChoices.Machine] = []
+        try machine.visitOutcomes(for: nil) { outcome in
+            if case .step(let step) = outcome { checking.append(step.successor) }
+            return true
+        }
+        #expect(Set(checking.map { $0.snapshot }) == Set(successors.map { $0.machine.snapshot }))
         #expect(checking.count == successors.count)
         let selected = try #require(successors.first { $0.machine.state.first == 2 }?.machine)
         #expect(try selected.successors().allSatisfy { $0.machine.state.previous == 2 })

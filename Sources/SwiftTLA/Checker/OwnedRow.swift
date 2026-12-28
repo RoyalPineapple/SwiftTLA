@@ -1,102 +1,127 @@
 /// Checking enumerates the same operations that _ModelRun selects. Keep every
 /// occurrence here. The public successor visitor projects distinct transitions.
 extension SystemMachine {
-    struct OwnedRow {
-        var candidates: [Action] = []
-        var steps: [Step] = []
-        var failures: [Action: NativeMachineEvaluationError] = [:]
-        var busy = false
-        // Endpoint-only reports can name handlers only if all matching occurrences agree.
-        var recorded: [(taken: [_AuthoredRequest], outputs: [TransitionEffectObservation])] = []
+    func ownedCandidates<Root: _LinkedComposable>(_ root: Root, inputsOnly: Bool) throws -> [Action] {
+        var result: [Action] = []
+        try visitOwned(root, selected: nil, candidatesOnly: true, inputsOnly: inputsOnly) { event in
+            if case .attempt(let action) = event { result.append(action) }
+            return true
+        }
+        return result
     }
 
-    /// Build one row from one walk of the descriptor list. A selected external
-    /// input may carry an app-supplied argument outside the finite check domain.
-    func ownedRow<Root: _LinkedComposable>(
-        _ root: Root, selected: Action? = nil, inside: Int? = nil, inputs: Bool = true,
-        quiet: Bool = true, supplied: Bool = false, candidatesOnly: Bool = false, inputsOnly: Bool = false,
-        includeStutters: Bool = false, recording arrival: Snapshot? = nil
-    ) throws -> OwnedRow {
-        var row = OwnedRow()
-        var internalSteps: [Step] = []
-        var internalActions: [Action] = []
-        var selectedTurn = false
-
-        func outcomes(_ action: Action, number: Int?, operation: (inout Root) throws -> Bool) throws -> [Step] {
-            let results = try everyPick { () -> Result<Step, NativeMachineEvaluationError>? in
-                var next = root
-                let taken = arrival == nil ? nil : Locked<[_AuthoredRequest]>([])
-                let (took, failure) = try _firstFailedAssert {
-                    guard let taken else { return try operation(&next) }
-                    return try _TakenOutputs.watching({ output, requester in
-                        taken.withLock { $0.append(_AuthoredRequest(requester: requester, output: output)) }
-                    }) { try operation(&next) }
-                }
-                if let failure { return .failure(failure) }
-                guard took else { return nil }
-                let observations = next._said.compactMap(Root._ownedObservation)
-                precondition(observations.count == next._said.count, "Every public output must have an observation.")
-                let after = Self(owned: next, configuration: snapshot.configuration)
-                if let taken, after.snapshot == arrival {
-                    row.recorded.append((taken.withLock { $0 }, observations))
-                }
-                return .success(Step(action: action, machine: after, outputs: observations, inside: number))
-            }
-            var moves: [Step] = []
-            for result in results {
-                switch result {
-                case .success(let move): moves.append(move)
-                case .failure(let failure):
-                    if row.failures[action] == nil { row.failures[action] = failure }
-                }
-            }
-            return moves
+    /// The scheduler needs the result of holding sites before it can admit inputs.
+    /// When both groups are requested, the current roster determines which
+    /// group goes first. A family or a collection can have no held bindings.
+    func visitOwned<Root: _LinkedComposable>(
+        _ root: Root, selected: Action?, inside: Int? = nil, inputs: Bool = true,
+        quiet: Bool = true, supplied: Bool = false, qualified: Bool = false,
+        candidatesOnly: Bool = false, inputsOnly: Bool = false,
+        recording arrival: Snapshot? = nil,
+        recorded: ([_AuthoredRequest], [TransitionEffectObservation]) -> Void = { _, _ in },
+        _ visit: (MachineOutcome<Self>) throws -> Bool
+    ) throws {
+        let inputOnly = inputsOnly || (selected.map(Self._isInput) == true)
+        let offerInputs = inputs && (selected == nil || inputOnly)
+        let replay = ChoiceScript.current == nil ? ChoiceScript.selected : nil
+        var busy = false
+        func yield(_ event: MachineOutcome<Self>) throws {
+            if try !visit(event) { throw EndOfRow.stop }
         }
 
-        // Candidate inputs do not depend on scheduling. Enabled inputs still
-        // wait for any moving turn that holds priority, even when we omit
-        // those internal turns from the returned row.
-        if !inputsOnly || (quiet && !candidatesOnly) {
-            try root._turns { turn in
+        func outcomes(_ action: Action, number: Int?, holds: Bool, requested: Bool,
+                      operation: (inout Root) throws -> Bool) throws {
+            let selectedScript = requested ? replay : nil
+            try selectedScript?.beginRecordedAttempt()
+            let script = selectedScript ?? ChoiceScript()
+            try ChoiceScript.$current.withValue(script) {
+                try ChoicePicker.$current.withValue(ChoicePicker.never) {
+                    repeat {
+                        if requested { try yield(.attempt(action)) }
+                        var next = root
+                        let taken = arrival == nil ? nil : Locked<[_AuthoredRequest]>([])
+                        let took: Bool
+                        do {
+                            let (accepted, failure) = try _firstFailedAssert {
+                                guard let taken else { return try operation(&next) }
+                                return try _TakenOutputs.watching({ output, requester in
+                                    taken.withLock { $0.append(_AuthoredRequest(requester: requester, output: output)) }
+                                }) { try operation(&next) }
+                            }
+                            if let failure { throw failure }
+                            took = accepted
+                        } catch let reason as NativeMachineEvaluationError where reason.isModelEvaluationFailure {
+                            throw MachineActionEvaluationFailure(action: action, reason: reason)
+                        }
+                        guard took else { continue }
+                        let observations = next._said.compactMap(Root._ownedObservation)
+                        precondition(observations.count == next._said.count, "Missing public output observation")
+                        let after = Self(owned: next, configuration: snapshot.configuration)
+                        let moves = number == nil || SystemScheduling.isMove(
+                            changed: after.snapshot != snapshot, said: !observations.isEmpty)
+                        if holds && moves {
+                            busy = true
+                            if inputOnly { throw EndOfRow.stop }
+                        }
+                        guard requested else { continue }
+                        if let taken, after.snapshot == arrival { recorded(taken.withLock { $0 }, observations) }
+                        try selectedScript?.verifyRecordedAttempt()
+                        try yield(.step(.init(action: action, successor: after, inside: number, outputs: observations, visible: moves)))
+                    } while script.advance()
+                }
+            }
+        }
+
+        func outside() throws {
+            guard offerInputs, candidatesOnly || !quiet || !busy else { return }
+            func input(_ input: Root._Input) throws {
+                guard let action = input as? Action else { throw SystemMachineError.memberMismatch }
+                guard selected == nil || selected == action else { return }
+                if candidatesOnly { try yield(.attempt(action)); return }
+                try outcomes(action, number: nil, holds: false, requested: true) { $0._apply(input) }
+            }
+            try withIDPools {
+                if supplied, let value = selected as? Root._Input { try input(value) } else { try root._visitLinkedInputs(input) }
+            }
+        }
+
+        do {
+            // Own sites precede holding sites in the generated roster. Read its
+            // last descriptor before trying any binding. Only mixed, dynamic
+            // rows need to materialize the roster used by the live scheduler.
+            let orderMatters = offerInputs && !inputOnly && !candidatesOnly && quiet
+            let turns = orderMatters ? Root._fixedTurns ?? TurnRoster(root, fixed: nil).turns : nil
+            let first = candidatesOnly || !quiet || (orderMatters && turns?.last.map(Root._holdsActions) != true)
+            if first { try outside() }
+            if inputOnly && first { return }
+            func inspect(_ turn: Root._Turn) throws {
                 guard let site = turn as? _OwnedTurn, let action = Root._ownedAction(turn) as? Action else {
                     throw SystemMachineError.memberMismatch
                 }
-                if let inside, inside != site.number { return }
-                if !inputsOnly { internalActions.append(action) }
-                let requested = !inputsOnly && (selected == nil || selected == action)
-                if selected == action { selectedTurn = true }
-                let holds = Root._holdsActions(turn)
-                guard !candidatesOnly && (requested || (quiet && holds)) else { return }
-                let taken = try outcomes(action, number: site.number) { try $0._take(turn, includeStutters: true) }
-                // Observe the completed holder, after all handlers have consumed or forwarded outputs.
-                // The raw relation includes silent bindings. Only moving bindings occupy a live turn.
-                for step in taken {
-                    let moves = SystemScheduling.isMove(changed: step.machine.snapshot != snapshot, said: !step.outputs.isEmpty)
-                    if holds && moves { row.busy = true }
-                    if requested && (moves || includeStutters) { internalSteps.append(step) }
+                guard inside == nil || inside == site.number else { return }
+                let requested = !inputOnly && (selected == nil || selected == action)
+                if candidatesOnly {
+                    if requested { try yield(.attempt(action)) }
+                    return
+                }
+                let holds = quiet && Root._holdsActions(turn)
+                guard requested || (offerInputs && holds) else { return }
+                if let replay, requested && !qualified && replay.expectedSite != site.number { return }
+                try outcomes(action, number: site.number, holds: holds, requested: requested) {
+                    try $0._take(turn, includeStutters: true)
                 }
             }
-        }
-        if inputs && !selectedTurn {
-            var candidates: [Root._Input] = []
-            if supplied, let input = selected as? Root._Input {
-                candidates.append(input)
+            if let turns {
+                for turn in turns { try inspect(turn) }
             } else {
-                try withIDPools { try root._visitLinkedInputs { candidates.append($0) } }
+                try root._turns(inspect)
             }
-            for input in candidates {
-                guard let action = input as? Action else { throw SystemMachineError.memberMismatch }
-                row.candidates.append(action)
-                if candidatesOnly || (quiet && row.busy) || (selected != nil && selected != action) { continue }
-                let moves = try withIDPools { try outcomes(action, number: nil) { $0._apply(input) } }
-                row.steps.append(contentsOf: moves)
-            }
-        }
-        row.candidates.append(contentsOf: internalActions)
-        row.steps.append(contentsOf: internalSteps)
-        return row
+            if !first { try outside() }
+        } catch EndOfRow.stop {}
     }
 }
+
+private enum EndOfRow: Error { case stop }
 
 extension SystemMachine {
     /// A live observation needs just one enabled binding per turn. An explicit

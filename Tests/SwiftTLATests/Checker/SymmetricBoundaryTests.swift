@@ -54,8 +54,7 @@ struct SymmetricBoundaryTests {
             var returned = admitted
             try returned.send(.reverse(member: mine))
             #expect(returned.snapshot == start.snapshot)
-            var context = CheckingContext(registers: try start.initialCheckingRegisters())
-            #expect(try !admitted.satisfiesActionConstraint(to: returned, checking: &context))
+            #expect(try !admitted.satisfiesActionConstraint(to: returned))
             #expect(graph.transitions[admitted.snapshot]?.isEmpty == true)
         }
     }

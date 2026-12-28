@@ -98,9 +98,9 @@ extension ExportedModule {
         package let configuration: String
     }
 
-    /// Check the constant predicate in its own module. A failing ASSUME must
-    /// not prevent TLC from exploring valid sibling states in the original module.
-    package func initialProbe(capturingRecord: Bool = false) -> Probe? {
+    /// The startup check stands alone. The optional event set describes failing bindings
+    /// without imposing the native choice order on TLC sets.
+    package func initialProbe(capturingRecord: Bool = false, capturingEvents: Bool = false) -> Probe? {
         guard let failure = checks.initialFailure else { return nil }
         var prefix = DeclarationNames.tlaDeclarationStem(identifiers.module.text + "__InitialFailureCheck")
         while tla.contains(prefix) || imports.values.contains(where: { $0.tla.contains(prefix) }) { prefix += "_" }
@@ -113,8 +113,8 @@ extension ExportedModule {
         let step = TLA.infix(.and, .bool(false), .infix(.equal, .prime(.name(state)), .name(state)))
         var assumption = TLA.prefix(.not, .name(failure))
         var modules = [identifiers.module]
-        if capturingRecord {
-            guard let record = checks.initialFailureRecord else { return nil }
+        if capturingRecord || capturingEvents {
+            guard let record = capturingEvents ? checks.initialFailureEvents : checks.initialFailureRecord else { return nil }
             modules.append(TLAName(known: "TLC"))
             assumption = .infix(.and, .call(TLAName(known: "PrintT"), [.name(record)]), assumption)
         }

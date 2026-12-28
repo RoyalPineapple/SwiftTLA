@@ -168,8 +168,8 @@ struct Checker {
     @Action mutating func safety(@In([InvariantSet(members: [false]), InvariantSet(members: [true])]) broken: InvariantSet) throws {
         try explore.safety(broken: broken)
     }
-    @Action mutating func evaluationFailed(@In([false, true]) stopNow: Bool) throws {
-        try explore.evaluationFailed(stopNow: stopNow)
+    @Action mutating func evaluationFailed() throws {
+        try explore.evaluationFailed()
     }
     @Action mutating func checkedStop(@In([false, true]) stopped: Bool) throws {
         try explore.checkedStop(stopped: stopped)
@@ -270,6 +270,18 @@ struct Checker {
         }
     }
 
+    private var lead: Int {
+        explore.stopLeads || explore.shorterStop != 0 ? 0 : (explore.sources.isEmpty ? 0 : 1)
+    }
+
+    private var leadStop: Int { explore.stopLeads ? explore.stop : explore.shorterStop }
+
+    var findings: Findings {
+        Findings(sources: explore.sources, firstBreaks: (0..<invariants).map { claim in
+            claim < explore.firstBreaks.count ? explore.firstBreaks[claim] : 0
+        }, stop: explore.stop, lead: lead, leadStop: leadStop)
+    }
+
     /// A partial handoff can explain a finding but cannot decide a fair claim.
     var searchedAll: Bool { graph.count > 0 && explore.exploration.outcome == .exhausted }
 
@@ -296,7 +308,7 @@ struct Checker {
         })
         self.graph = graph
         self.projected = projected
-        let found = explore.findings
+        let found = findings
         tracing = (1..<found.sources.count + 1).filter { number in found.sources[number - 1] != 0 }
             + (found.stop == 0 ? [] : [-found.stop])
             + (found.leadStop == 0 || found.leadStop == found.stop ? [] : [-found.leadStop])
@@ -329,7 +341,7 @@ struct Checker {
         } else {
             outputs.stopped(at: StateID(number: -tracing[0]), trace: trace)
         }
-        if tracing[0] == explore.lead || -tracing[0] == explore.leadStop {
+        if tracing[0] == lead || -tracing[0] == leadStop {
             leadTrace = trace
         }
         tracing = Array(tracing.dropFirst())
@@ -340,7 +352,7 @@ struct Checker {
     /// temporal claim's behavior; undecided when the search stopped at the budget or a temporal claim stayed open;
     /// else held.
     private mutating func conclude() {
-        outputs.verdict(verdict: explore.lead > 0 || explore.leadStop > 0 ? .broken(trace: leadTrace)
+        outputs.verdict(verdict: lead > 0 || leadStop > 0 ? .broken(trace: leadTrace)
                             : (!searchedAll ? .undecided(reason: .stateLimit)
                                 : (temporalBrokeAny ? .broken(trace: temporalTrace)
                                     : (temporalOpen ? .undecided(reason: .temporalClaimsUnchecked)

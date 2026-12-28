@@ -125,7 +125,7 @@ package struct NativeModelRun: Sendable {
         GraphTraceStep(state: try stateKey($0.state), action: try $0.action.map(actionName))
       })
     }
-    let noFinding: PropertyResult = native.checkingContextAccess?.mayDependOnTraversal == true ? .unavailable : .satisfied
+    let noFinding: PropertyResult = native.dependsOnLevel ? .unavailable : .satisfied
     var properties = Dictionary(uniqueKeysWithValues: invariantNames.map { ($0, noFinding) })
     var deadlock: PropertyResult? = native.checking.checkDeadlock || checkingDeadlock ? noFinding : nil
     var paths: [Machine.Snapshot: GraphTrace] = [:]

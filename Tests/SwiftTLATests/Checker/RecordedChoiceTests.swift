@@ -5,21 +5,21 @@ struct RecordedChoiceTests {
     @Test("The successful callback identifies the exact physical arm even with duplicate labels and snapshots")
     func typedSuccessor() throws {
         let start = try DuplicateUnionSuccessorModel.Machine.makeMachine()
-        var checking = CheckingContext(registers: try start.initialCheckingRegisters())
         var observations: [RecordedChoice] = []
         #expect(recordedChoice() == nil)
-        _ = try start.visitSuccessors(for: .pick, checking: &checking) { _ in
+        try start.visitOutcomes(for: .pick) { outcome in
+            guard case .step = outcome else { return true }
             observations.append(try #require(recordedChoice()))
             return true
         }
-        // The third and fifth outcomes repeat earlier snapshots under the very same action.
-        #expect(observations.map(\.taken) == [[0], [1], [3]])
+        // The third and fifth outcomes repeat earlier snapshots, with independent scripts.
+        #expect(observations.map(\.taken) == [[0], [1], [2], [3], [4]])
         #expect(observations.allSatisfy { $0.sizes == [5] })
-        for arm in [0, 2] {
+        for arm in 0..<5 {
             var selected: [RecordedChoice] = []
             let choice = RecordedChoice(taken: [arm], sizes: [5], values: [.int(arm + 1)])
             let found = try withRecordedChoice(choice) {
-                try start.visitSuccessors(for: .pick, checking: &checking) { _ in
+                try start.visitSuccessors(for: .pick) { _ in
                     selected.append(try #require(recordedChoice()))
                     return true
                 }

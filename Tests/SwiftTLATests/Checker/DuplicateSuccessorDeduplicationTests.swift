@@ -1,54 +1,110 @@
-import Foundation
-import SwiftParser
-import SwiftSyntax
-import SwiftTLA
 import Testing
-@testable import SwiftTLACompiler
+@testable import SwiftTLA
 
-@Suite("Duplicate successors of one step")
+@Suite("Duplicate occurrences of one action")
 struct DuplicateSuccessorDeduplicationTests {
     private typealias Model = DuplicateUnionSuccessorModel
     private typealias Slot = Model.Slot
 
-    @Test("each distinct successor is visited once, in arm order, and every arm records whether it was kept")
-    func duplicatesAreDroppedInOrder() throws {
+    @Test("Every arm retains its physical slot and endpoint, while application dispatch offers distinct results")
+    func preservesEveryArmInOrder() throws {
         let start = try Model.Machine.makeMachine()
         let first: Slot = .first(Model.Mark(label: "a", weight: 1))
         let second: Slot = .first(Model.Mark(label: "b", weight: 2))
         let empty: Slot = .second(.none)
         let marks: FormalDictionary<Int, Slot> = [1: first, 2: second]
-        var checking = CheckingContext(registers: try start.initialCheckingRegisters())
-        checking.startRecordingBranchYields()
-        var reached: [Model.State] = []
-        #expect(try start.visitSuccessors(for: .pick, checking: &checking) {
-            reached.append($0.state)
+        var reached: [Model.Machine] = []
+        var scripts: [RecordedChoice] = []
+        try start.visitOutcomes(for: .pick) { outcome in
+            guard case .step(let step) = outcome else { return true }
+            #expect(step.action == .pick)
+            #expect(step.branch != nil)
+            reached.append(step.successor)
+            scripts.append(try #require(recordedChoice()))
             return true
-        })
-        let yields = checking.finishRecordingBranchYields()
-        // Arm 3 repeats arm 1 with the dictionary built in the other order; arm 5 repeats arm 2.
-        #expect(yields.map { $0.retained } == [true, true, false, true, false])
-        #expect(reached.count == 3)
-        guard reached.count == 3 else { return }
-        #expect(reached[0].slot.tlaValue == first.tlaValue && reached[0].marks.tlaValue == marks.tlaValue)
-        #expect(reached[1].slot.tlaValue == second.tlaValue && reached[1].marks.isEmpty)
-        #expect(reached[2].slot.tlaValue == empty.tlaValue && reached[2].marks.isEmpty)
+        }
+        try #require(reached.count == 5)
+        #expect(scripts.map(\.taken) == [[0], [1], [2], [3], [4]])
+        #expect(scripts.allSatisfy { $0.sizes == [5] })
+        #expect(reached.map { $0.state.slot.tlaValue } == [first, second, first, empty, second].map(\.tlaValue))
+        #expect(reached[0].state.marks.tlaValue == marks.tlaValue)
+        #expect(reached[0].snapshot == reached[2].snapshot)
+        #expect(reached[1].snapshot == reached[4].snapshot)
+        #expect(reached[1].state.marks.isEmpty && reached[3].state.marks.isEmpty)
+        #expect(reached[3].snapshot == start.snapshot)
+        let distinct = try start.successors(for: .pick)
+        #expect(distinct.map(\.snapshot) == [reached[0].snapshot, reached[1].snapshot, start.snapshot])
+
+        let run = try CheckerRun.validate(initialMachines: [start], maximumStates: 5,
+            checking: .init(properties: [], checkDeadlock: false), stopOnViolation: false,
+            stopOnReachability: false, fairness: [], retaining: true, observe: { _ in })
+        let graph = try #require(run.graph)
+        // Only the root row has the empty initial marks. Later rows can preserve a nonempty dictionary.
+        #expect(Array(graph.topology.offsets.prefix(2)) == [0, 5])
+        #expect(Array(graph.topology.targets.prefix(5)) == [2, 3, 2, 1, 3])
+        #expect(graph.topology.initial == [1])
+        #expect(run.summary.states == 5)
+        #expect(run.summary.edges == 25)
+        #expect(graph.topology.offsets == [0, 5, 10, 15, 20, 25])
+
+        let receipts = scripts.enumerated().map { index, script in
+            ChoiceReceipt(slot: index + 1, visit: index + 1, ordinal: index + 1, script: script)
+        }
+        func confirm(slot: Int, receipt: ChoiceReceipt) throws -> Bool {
+            var replay = try ConcreteReplay(start)
+            return try replay.confirm(from: start.snapshot, action: .pick, target: reached[slot - 1].snapshot,
+                                      ordinal: slot, choice: receipt, at: (slot, slot))
+        }
+        for slot in 1...5 {
+            #expect(try confirm(slot: slot, receipt: receipts[slot - 1]))
+        }
+        for (one, other) in [(1, 3), (2, 5)] {
+            #expect(try !confirm(slot: one, receipt: receipts[other - 1]))
+            #expect(try !confirm(slot: other, receipt: receipts[one - 1]))
+        }
     }
 
-    @Test("a step with several candidates finds a repeated one by hash, not by scanning earlier candidates")
-    func generatedDeduplicationIsHashBased() throws {
-        let fixture = testSourceFile("DuplicateSuccessorFixtures.swift")
-        let file = Parser.parse(source: try String(contentsOf: fixture, encoding: .utf8))
-        let declaration = try #require(file.statements.compactMap { $0.item.as(StructDeclSyntax.self) }
-            .first { $0.name.text == "DuplicateUnionSuccessorModel" })
-        let model = try ModelSourceCompiler.parseForExpansion(declaration).model
-        let source = try SwiftBackend.members(for: model).map(\.description).joined(separator: "\n")
-        // A struct model's step runs the author's method, so its successor visitor calls `_authoredStep`.
-        let visitor = try #require(source.components(separatedBy: "private static func _visitSuccessors").dropFirst().first {
-            $0.contains("_authoredStep(")
-        })
-        #expect(visitor.contains("var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)"))
-        #expect(visitor.contains("let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)"))
-        #expect(!visitor.contains("emitted.contains"))
-        #expect(!visitor.contains("emitted.append"))
+    @Test("A visit's physical identity includes site, output order, addressed reply and copy")
+    func referenceIdentity() throws {
+        // ObserverIdentity.tla, using the native production key directly. The visit's
+        // script and arm are evidence and do not enter the key.
+        let start = try Model.Machine.makeMachine()
+        typealias Move = MachineStep<Model.Machine>
+        typealias Key = MachineStepKey<Model.Machine>
+        func effect(_ n: Int, copy: Int? = nil) -> TransitionEffectObservation {
+            var value = TransitionEffectObservation(n, named: "event", fields: [.init("value", n)])
+            value.copyNumber = copy
+            return value
+        }
+        let batch = [effect(1), effect(2)]
+        func move(_ turn: Int?, copy: Int = 1, pair: [TransitionEffectObservation]? = nil,
+                  reply: Int = 3, source: Int? = nil) -> Move {
+            .init(action: .pick, successor: start, inside: turn, outputs: pair ?? batch,
+                  reply: effect(reply, copy: copy), branch: .init(arm: source))
+        }
+        let moves = [move(1), move(2), move(1, source: 3), move(1, pair: Array(batch.reversed())),
+                     move(1, reply: 4), move(1, copy: 2)]
+        for limit in 0...moves.count {
+            var first: [Key: Int] = [:]
+            let representatives = moves.prefix(limit).enumerated().map { index, step in
+                let key = Key(step)
+                if first[key] == nil { first[key] = index + 1 }
+                return first[key]
+            }
+            #expect(representatives == Array([1, 2, 1, 4, 5, 6].prefix(limit)).map { Optional($0) })
+        }
+        #expect(Key(move(nil)) != Key(move(1)))
+    }
+
+    @Test("A consumer stop leaves a physical prefix even when its last arm repeats the first")
+    func stopsOnThirdArm() throws {
+        let start = try Model.Machine.makeMachine()
+        var choices: [[Int]] = []
+        try start.visitOutcomes(for: .pick) { outcome in
+            guard case .step = outcome else { return true }
+            choices.append(try #require(recordedChoice()).taken)
+            return choices.count < 3
+        }
+        #expect(choices == [[0], [1], [2]])
     }
 }

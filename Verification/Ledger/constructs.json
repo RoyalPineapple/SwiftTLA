@@ -746,7 +746,7 @@
     },
     {
       "id": "M0c",
-      "title": "Separate call-depth and missing-context errors from logical recursive-domain failures in existing initial recovery.",
+      "title": "Distinguish recursion and representation limits from model faults at the first required evaluation.",
       "state": "closed",
       "tests": [
         {
@@ -759,7 +759,7 @@
         "ledger-tests"
       ],
       "open": "Not a completion of the observation or checking proofs.",
-      "note": "The initial recovery helper delivers a recursive logical domain failure and propagates the call-depth error without invoking recovery. The classifier distinguishes missing context too. A missing-context failure from actual initializer execution is not exercised. checksDomainAcrossRecursiveCalls and lambdaFramesCountTowardLimit were removed with the #spec builder: their fixtures used LocalOperator domains and LAMBDA, which struct models do not spell, and the generated machine now runs the author's Swift."
+      "note": "The operational-error classifier checks recursion depth, collection size and unbounded domains separately from reached model faults. Both end enumeration. Only a model fault receives model-level evidence. Checking registers and the missing-context case were retired. The former builder-only recursive call fixtures checksDomainAcrossRecursiveCalls and lambdaFramesCountTowardLimit used LocalOperator domains and LAMBDA, which are outside struct model authoring."
     },
     {
       "id": "M0d",

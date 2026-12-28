@@ -31,39 +31,60 @@ struct DecisiveCheckingTests {
         #expect(result.trace.first?.state.state.value == 3)
     }
 
-    @Test("a decisive property result retains a prior initialization failure")
-    func decisiveResultRetainsInitialFailure() throws {
+    @Test("A reached initializer fault prevents checking even a previously prepared violating start")
+    func initializationPrecedesViolation() throws {
         let scenario = try #require(DecisiveCounter.scenarios().first { $0.name == "initialViolation" })
         let machine = try #require(scenario.initialMachines().first)
-        let reason = NativeMachineEvaluationError.invalidRandomSubsetCount(-1)
-        let result = try CheckerRun.run(
-            initialOutcomes: .init(states: [machine], failures: [
-                .init(site: .initializer(0), failure: reason,
-                    projectingBefore: { throw TLAStateProjectionDiagnostic.invalidValue(path: "eager prefix projection") })
-            ]), maximumStates: 1,
-            checking: .init(properties: [.belowThree], checkDeadlock: false), stopOnViolation: true
-        ) { _ in }
-        #expect(result.completion == .decisiveViolation)
-        #expect(result.violatedInvariants == [.belowThree])
-        #expect(result.firstEvaluationFailure == reason)
+        var attempts: [Int] = []
+        var events = 0
+        do {
+            let starts = try [0, 1, 2].map { increment in
+                attempts.append(increment)
+                _ = try _checkedInitialValue(at: 1, projectingBefore: { try _nativeFormalProjection([]) }) {
+                    try _nativeIntAdd(Int.max, increment)
+                }
+                return machine
+            }
+            _ = try CheckerRun.run(initialMachines: starts, maximumStates: 1,
+                checking: .init(properties: [.belowThree], checkDeadlock: false), stopOnViolation: true) { _ in
+                events += 1
+            }
+            Issue.record("The startup fault must prevent search")
+        } catch let failure as InitialEvaluationFailure {
+            #expect(failure.site == .initializer(1))
+            #expect(failure.failure == .integerOverflow(.addition, operands: [Int.max, 1]))
+        }
+        #expect(attempts == [0, 1])
+        #expect(events == 0)
     }
 
-    @Test("an initial failure takes precedence over deadlock without discarding a valid initial state")
+    @Test("A first initializer fault prevents a later deadlocking start from entering the search")
     func initialFailurePrecedesDeadlock() throws {
         let scenario = try #require(DecisiveCounter.scenarios().first { $0.name == "deadlock" })
         let machine = try #require(scenario.initialMachines().first)
-        let reason = NativeMachineEvaluationError.integerOverflow(.addition,
-            operands: [Int.max, 1])
-        let result = try CheckerRun.run(
-            initialOutcomes: .init(states: [machine], failures: [
-                .init(site: .initializer(0), failure: reason,
-                    projectingBefore: { try TLAStateProjection(validating: []) })
-            ]), maximumStates: 3,
-            checking: .init(properties: [], checkDeadlock: true), stopOnViolation: false
-        ) { _ in }
-        #expect(result.initialStates == 1)
-        #expect(result.deadlockFound)
-        #expect(result.completion == .evaluationFailure(reason))
+        var attempts: [Int] = []
+        var events = 0
+        do {
+            let starts = try [1, 0].map { increment in
+                attempts.append(increment)
+                _ = try _checkedInitialValue(at: 0, projectingBefore: { try _nativeFormalProjection([]) }) {
+                    try _nativeIntAdd(Int.max, increment)
+                }
+                return machine
+            }
+            _ = try CheckerRun.run(initialMachines: starts, maximumStates: 3,
+                checking: .init(properties: [], checkDeadlock: true), stopOnViolation: false) { _ in
+                events += 1
+            }
+            Issue.record("A failed initializer cannot produce a deadlock")
+        } catch let failure as InitialEvaluationFailure {
+            #expect(failure.site == .initializer(0))
+            #expect(failure.failure == .integerOverflow(.addition, operands: [Int.max, 1]))
+            let prefix = try failure.formalBindingsBeforeFailure()
+            #expect(prefix.entries.isEmpty)
+        }
+        #expect(attempts == [1])
+        #expect(events == 0)
     }
 
     @Test("deadlock selection distinguishes a decisive failure from graph exhaustion")

@@ -8,7 +8,7 @@ struct LinkedCopiesTests {
     func independentQueues() throws {
         for count in [1, 2] {
             let report = try CheckRequest<Machine>("linked", checking: Set(Machine.Property.allCases), deadlock: nil,
-                starts: { _ in .init(states: try Machine.initialMachines(copies: ["lights": count]), failures: []) })
+                starts: { _ in try Machine.initialMachines(copies: ["lights": count]) })
                 .checkReport(maximumStates: 200)
             guard case .exhausted(let graph) = report.outcome else { Issue.record("\(report)"); return }
             #expect(graph.states.count == (count == 1 ? 9 : 81))

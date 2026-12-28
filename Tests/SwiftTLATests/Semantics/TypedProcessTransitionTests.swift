@@ -132,12 +132,11 @@ struct TypedProcessTransitionTests {
             static func send(_ action: Action, on machine: inout Machine, state: State, next: String) throws {
                 let before = machine.snapshot
                 try verify(try machine.enabledActions() == [action], "enabled actions before \(action)")
-                var context = CheckingContext(registers: try machine.initialCheckingRegisters())
                 var arrivals: [Action: [Machine.Snapshot]] = [:]
-                let found = try machine.visitValidationOutcomes(checking: &context) { label, result in
+                let found = try machine.visitSuccessors { label, result in
                     arrivals[label, default: []].append(result.snapshot)
                     return true
-                } onEvaluationFailure: { _, reason in throw reason }
+                }
                 try verify(found && Set(arrivals.keys) == [action], "visitor action before \(action)")
                 try verify(machine.snapshot == before, "visitor changed the live \(action) entry")
                 try machine.step(action)

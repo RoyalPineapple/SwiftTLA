@@ -6,11 +6,6 @@ struct LinkedMaterial: Sendable {
 /// Optional, bounded evidence collected by the existing exhaustive visitor. A
 /// partial traversal or unsupported conversion leaves the ordinary verdict intact.
 package final class LinkedCapture<Machine: StateMachine> {
-    private struct Pending: Sendable {
-        var reply: TransitionEffectObservation?
-        var step: (Int?, [TransitionEffectObservation])?
-    }
-
     private let node: LinkedNode
     private let limit: Int
     private var valid = true
@@ -19,8 +14,6 @@ package final class LinkedCapture<Machine: StateMachine> {
     private var rows: [Int: LinkedGraph.Row] = [:]
     private var current: Int?
     private var row: LinkedGraph.Row?
-    // A nil buffer is permanently disabled, even for callbacks already in a checking context.
-    private let pending = Locked<Pending?>(Pending())
     private let children: LinkedSearch
     private let system: Bool
     private var source: Machine?
@@ -29,18 +22,8 @@ package final class LinkedCapture<Machine: StateMachine> {
     private let hasReply: (Machine.Action) throws -> Bool
     private let names: Set<String>
 
-    package var recordReply: @Sendable (TransitionEffectObservation?) -> Void {
-        { [pending] reply in _ = pending.withLock { $0?.reply = reply } }
-    }
-
-    package var recordSystemStep: (@Sendable (Int?, [TransitionEffectObservation]) -> Void)? {
-        guard system else { return nil }
-        return { [pending] number, outputs in _ = pending.withLock { $0?.step = (number, outputs) } }
-    }
-
     private func invalidate() {
         valid = false
-        pending.withLock { $0 = nil }
         keys.removeAll()
         ids.removeAll()
         rows.removeAll()
@@ -68,7 +51,6 @@ package final class LinkedCapture<Machine: StateMachine> {
         }
         guard !M.hasActionConstraint, M.hasStateConstraintForReport != true, M.stateConstraintNames.isEmpty,
               M.actionConstraintNames.isEmpty else { throw Refusal(reason: "the model has constraints") }
-        guard !M._recordsArrivalCheckingRegisters else { throw Refusal(reason: "the model records arrival checks") }
         _ = try plan.dependencies()
         input = { [system] action in
             guard let action = action as? M.Action else { throw LinkedPlanError.invalid }
@@ -154,31 +136,25 @@ package final class LinkedCapture<Machine: StateMachine> {
         } catch { invalidate() }
     }
 
-    func record(_ action: Machine.Action, _ successor: Machine) {
+    func record(_ occurrence: MachineStep<Machine>) {
+        let action = occurrence.action
+        let successor = occurrence.successor
         guard valid else { return }
         do {
             guard let member = successor as? any SystemMemberMachine else { throw LinkedPlanError.incomplete }
             let step = try member._systemStep()
             let move: LinkedInteraction.Move
-            var outputs = step.requests
+            var outputs = occurrence.outputs
             if system {
-                let recorded = pending.withLock { state in
-                    defer { state?.step = nil }
-                    return state?.step
-                }
-                guard let (number, batch) = recorded, let source else { throw LinkedPlanError.invalid }
-                outputs = batch
-                if let number {
+                guard let source else { throw LinkedPlanError.invalid }
+                if let number = occurrence.inside {
                     move = .inside(number, try source.formalCall(for: action))
                 } else {
                     move = try accepted(action)
                 }
             } else {
                 move = try accepted(action)
-                let result = pending.withLock { state in
-                    defer { state?.reply = nil }
-                    return state?.reply
-                }
+                let result = occurrence.reply
                 guard try hasReply(action) == (result != nil) else { throw LinkedPlanError.invalid }
                 if let result { outputs.append(result) }
             }

@@ -20,7 +20,7 @@ struct UnboundedSequenceTests {
             try UnboundedSequenceModel.Machine.makeMachine()
         }
         #expect(throws: NativeMachineEvaluationError.nonEnumerableSequenceDomain) {
-            try UnboundedSequenceModel.Machine.initialOutcomes()
+            try UnboundedSequenceModel.Machine.initialMachines()
         }
         let source = try String(contentsOf: testSourceFile("UnboundedSequenceFixtures.swift"), encoding: .utf8)
         let bundle = try checkedModel(source: source, declaration: "UnboundedSequenceModel").exported()

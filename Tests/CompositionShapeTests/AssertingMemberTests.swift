@@ -82,39 +82,48 @@ struct AssertingMemberTests {
 
     @Test func validationAttributesTheFailureToTheWholeTurn() throws {
         let start = try #require(try AssertInWholeTurn.Machine.initialMachines().first)
-        let advance = try #require(try start.actionCandidates().first { try start.formalCall(for: $0).name.hasSuffix("_advance") })
+        // The own part has no role component in the exported operation path.
+        let advance = AssertInWholeTurn.Machine.Action._inside_self(.advance)
+        #expect(try start.actionCandidates().contains(advance))
+        #expect(try start.formalCall(for: advance) == FormalActionCall(name: "advance"))
         #expect(try start.isEnabled(.nudge))
-        var context = CheckingContext(registers: try start.initialCheckingRegisters())
         var seen: [AssertInWholeTurn.Machine.Action] = []
-        _ = try start.visitValidationOutcomes(checking: &context, { action, _ in
-            seen.append(action)
-            return true
-        }, onEvaluationFailure: { action, failure in
+        do {
+            try start.visitOutcomes(for: nil) { outcome in
+                if case .step(let step) = outcome { seen.append(step.action) }
+                return true
+            }
+            Issue.record("Expected an assertion failure at the enclosing turn")
+        } catch let problem as MachineActionEvaluationFailure<AssertInWholeTurn.Machine.Action> {
+            let action = problem.action
+            let failure = problem.reason
             #expect(action == advance)
-            guard case .assertionFailed = failure else { Issue.record("\(failure)"); return false }
+            guard case .assertionFailed = failure else { Issue.record("\(failure)"); return }
             seen.append(action)
-            return true
-        })
+        }
         #expect(seen == [.nudge, advance])
     }
 
     @Test func validationLiftsANestedFailureToItsHolder() throws {
         let start = try #require(try HoldsFailingTurn.Machine.initialMachines().first)
-        var context = CheckingContext(registers: try start.initialCheckingRegisters())
         var moves: [HoldsFailingTurn.Machine.Action] = []
         var failures: [HoldsFailingTurn.Machine.Action] = []
-        _ = try start.visitValidationOutcomes(checking: &context, { action, _ in
-            moves.append(action)
-            return true
-        }, onEvaluationFailure: { action, reason in
-            guard case .assertionFailed = reason else { Issue.record("\(reason)"); return false }
+        do {
+            try start.visitOutcomes(for: nil) { outcome in
+                if case .step(let step) = outcome { moves.append(step.action) }
+                return true
+            }
+            Issue.record("Expected an assertion failure at the enclosing turn")
+        } catch let problem as MachineActionEvaluationFailure<HoldsFailingTurn.Machine.Action> {
+            let action = problem.action
+            let reason = problem.reason
+            guard case .assertionFailed = reason else { Issue.record("\(reason)"); return }
             failures.append(action)
-            return true
-        })
+        }
         #expect(moves == [.inspect])
-        let labels = try failures.map { try start.formalCall(for: $0).name }
-        #expect(labels.count == 1)
-        #expect(labels.first?.hasSuffix("_advance") == true)
+        #expect(failures == [._inside_worker(._inside_self(.advance))])
+        let calls = try failures.map { try start.formalCall(for: $0) }
+        #expect(calls == [FormalActionCall(name: "worker_advance")])
     }
 
     /// An app that sends the action past its false assert stops there, on the machine's own path too.

@@ -62,7 +62,7 @@ package func checkReport<Machine: StateMachine>(
     func request(_ claims: ClaimSelection<Machine>, stopping: Bool) -> CheckRequest<Machine> {
         var request = CheckRequest<Machine>(model, checking: claims.checked, expectingViolations: claims.failing,
             deadlock: stopping && Machine._checksStopping ? .satisfied : nil, fairness: fairness,
-            starts: { _ in .init(states: try initialMachines(), failures: []) })
+            starts: { _ in try initialMachines() })
         request.serviceReplies = occurrences
         return request
     }

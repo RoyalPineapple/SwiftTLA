@@ -102,12 +102,11 @@ struct NativeEnablednessTests {
         #expect(successor.state.ticket == 1)
         #expect(Machine.actionConstraintNames == ["Admitted"])
 
-        var checking = CheckingContext(registers: try initial.initialCheckingRegisters())
         // The same successor is admitted only from the current state where ticket 2 is enabled.
-        #expect(try initial.satisfiesActionConstraint(to: successor, checking: &checking))
-        #expect(try !successor.satisfiesActionConstraint(to: successor, checking: &checking))
+        #expect(try initial.satisfiesActionConstraint(to: successor))
+        #expect(try !successor.satisfiesActionConstraint(to: successor))
         // With ticket 2 enabled in the current state, the successor must still have ticket 1.
-        #expect(try !initial.satisfiesActionConstraint(to: initial, checking: &checking))
+        #expect(try !initial.satisfiesActionConstraint(to: initial))
 
         let turn = try CheckedTurn(machine: Machine.self, in: "EnablednessFixtures.swift")
         let model = turn.checked

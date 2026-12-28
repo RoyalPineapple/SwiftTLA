@@ -194,7 +194,14 @@ package struct StructModelSyntax {
             guard property.declaration.is(FunctionDeclSyntax.self) else { return nil }
             return (property.name, property.parameters.map(\.callLabel))
         }) { first, _ in first }
-        facts.defaultsChoose = state.contains { $0.binding.initializer != nil && initialDomains[$0.name] != nil }
+        let entry = model.memberBlock.members.compactMap { $0.decl.as(InitializerDeclSyntax.self) }.first
+        facts.startParameters = entry?.signature.parameterClause.parameters.map { Name.unescaped($0.firstName.text) }
+            ?? settings.map(\.name)
+        let defaults = state.filter { $0.binding.initializer != nil && initialDomains[$0.name] != nil }
+        facts.defaultOfferCount = defaults.count
+        // Default property values run in declaration order before Swift enters the initializer body.
+        facts.startChoices = defaults.map(\.name) + initialValues.filter { initialDomains[$0.key] != nil }
+            .sorted { $0.value.position < $1.value.position }.map(\.key)
         return facts
     }
 

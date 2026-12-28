@@ -43,10 +43,10 @@ struct AlternativeTraversalTests {
         try lowered.body.verifyBranchwiseContinuation(at: "actions.pick.body")
     }
 
-    @Test("An execution limit or a missing context is not a model failure; every other evaluation error is")
+    @Test("Execution limits remain distinct from model evaluation errors")
     func operationalErrorsAreNotModelFailures() {
         let operational: [NativeMachineEvaluationError] = [
-            .recursionDepthExceeded(1), .checkingContextRequired,
+            .recursionDepthExceeded(1),
             .collectionCardinalityOverflow(.integerRange, operands: [0, Int.max]),
             .collectionCardinalityOverflow(.functionSet, operands: [63, 2]),
             .powerSetTooLarge(actualCount: 63, maximumCount: 62),

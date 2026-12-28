@@ -71,9 +71,13 @@ struct FiniteArrivalTests {
         }
         let committed = try run.send(.identity(seen: 1, moved: false))
         try #require(committed == [.retained(state: .init(number: 1))])
-        _ = try run.send(.evaluationFailed(stopNow: false))
-        let result = try run.send(.expanded(stoppedWithMoves: false, stoppedWithout: true))
+        let result = try run.send(.evaluationFailed)
         #expect(result == [.finished(outcome: .evaluationFailure)])
+        #expect(throws: ComposedRefusal.self) {
+            _ = try run.send(.expanded(stoppedWithMoves: false, stoppedWithout: true))
+        }
+        #expect(throws: ComposedRefusal.self) { _ = try run.send(.evaluationFailed) }
+        #expect(throws: ComposedRefusal.self) { _ = try run.send(arrival) }
         let prefix = StateGraph(count: 1, offsets: [0, 1], targets: [1], initial: [1])
         #expect(throws: ComposedRefusal.self) { _ = try run.send(.sealed(graph: prefix, projected: [])) }
         #expect(run.exploredGraph.count == 0 && !run.searchedAll)

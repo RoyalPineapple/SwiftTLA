@@ -198,7 +198,7 @@ struct SingleModel: Sendable, CustomTestStringConvertible {
         confirmRuns = { seeds, runtime in
             let starts = try starts()
             let report = try CheckRequest<Machine>(name, checking: [], deadlock: nil,
-                starts: { _ in .init(states: starts, failures: []) }).checkReport(maximumStates: 100_000)
+                starts: { _ in starts }).checkReport(maximumStates: 100_000)
             guard case .exhausted(let graph) = report.outcome else { throw Unfinished(description: "\(report)") }
             return try await RunsStayInCheck.confirm(CheckedGraph(graph), starts: starts, seeds: seeds, runtime: runtime)
         }

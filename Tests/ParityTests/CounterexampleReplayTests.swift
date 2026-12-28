@@ -25,6 +25,8 @@ struct CounterexampleReplayTests {
         #expect(replay.trace.steps.map(\.action) == [nil, "fork", "advance"])
         #expect(replay.final.snapshot == .final)
         #expect(replay.finalIsDeadlocked == !hasOutsideSuccessor)
+        let prefix: [Probe.Snapshot] = [.side, .witness, .side, .final]
+        #expect(start.issued == (hasOutsideSuccessor ? prefix + [.outside] : prefix))
     }
 
     @Test("a witnessed target is available before its admission spends the budget")
@@ -42,7 +44,7 @@ struct CounterexampleReplayTests {
         }
     }
 
-    @Test("An action-excluded sibling spends no replay budget and cannot change the witness registers")
+    @Test("An action-excluded sibling spends no replay budget and is never expanded")
     func excludesSideBranch() throws {
         let start = Probe(snapshot: .root, mode: .constrained)
         let trace = try data([.root, .witness, .final], actions: [.fork, .advance])
@@ -50,6 +52,7 @@ struct CounterexampleReplayTests {
             renderedActions: [], maximumStates: 3, checkingDeadlock: true)
         #expect(replay.final.snapshot == .final)
         #expect(replay.finalIsDeadlocked == false)
+        #expect(start.issued == [.side, .witness, .final, .outside])
     }
 
     @Test("An action-excluded arrival can end a safety trace but cannot be expanded")
@@ -70,13 +73,42 @@ struct CounterexampleReplayTests {
         }
     }
 
-    @Test("a failure while evaluating a successor row takes precedence over that row's state limit")
-    func bulkFailurePrecedesAdmission() throws {
+    @Test("Matching a replay step requires the whole row even when the first target matches")
+    func matchingRequiresCompleteRow() throws {
         let start = Probe(snapshot: .root, mode: .failingRow)
         let trace = try data([.root, .side], actions: [.fork])
         #expect(throws: Probe.Failure.rowFailure) {
             try TLCTraceParser().replayCounterexample(trace, initialMachines: [start],
                 renderedActions: [], maximumStates: 1, checkingDeadlock: false)
         }
+        #expect(start.issued == [.side])
+    }
+
+    @Test("An intervening expansion admits each occurrence before requesting the next")
+    func interveningLimitPrecedesFault() throws {
+        let start = Probe(snapshot: .root, mode: .interveningFault)
+        let trace = try data([.root, .witness, .final], actions: [.fork, .advance])
+        #expect(throws: ExplorationError.stateLimitExceeded(3)) {
+            try TLCTraceParser().replayCounterexample(trace, initialMachines: [start],
+                renderedActions: [], maximumStates: 3, checkingDeadlock: false)
+        }
+        #expect(start.issued == [.side, .witness, .final])
+        let roomy = Probe(snapshot: .root, mode: .interveningFault)
+        #expect(throws: Probe.Failure.rowFailure) {
+            try TLCTraceParser().replayCounterexample(trace, initialMachines: [roomy],
+                renderedActions: [], maximumStates: 4, checkingDeadlock: false)
+        }
+        #expect(roomy.issued == [.side, .witness, .final])
+    }
+
+    @Test("One legal final move settles enabledness without evaluating a faulty sibling")
+    func deadlockProbeStopsAtFirstMove() throws {
+        let start = Probe(snapshot: .root, mode: .terminalFault)
+        let trace = try data([.root, .witness, .final], actions: [.fork, .advance])
+        let replay = try TLCTraceParser().replayCounterexample(trace, initialMachines: [start],
+            renderedActions: [], maximumStates: 4, checkingDeadlock: true)
+        #expect(replay.final.snapshot == .final)
+        #expect(replay.finalIsDeadlocked == false)
+        #expect(start.issued == [.side, .witness, .side, .final, .outside])
     }
 }

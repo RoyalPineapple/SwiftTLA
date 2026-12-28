@@ -208,8 +208,8 @@ def cases():
            "Semantic probe · signed-arithmetic · six signed starts agree with plain Swift and the generated graph exhausts twelve states")
     yield ("AuthoredIntegerArithmeticTests/configuredSignedMatrix",
            "Semantic probe · signed-arithmetic-tlc · pinned TLC exhausts twelve states with the independent signed result invariant")
-    yield ("CheckingContextTests/threadsRunContext",
-           "Semantic probe · handwritten-register-mutation · traversal-dependent")
+    yield ("DiscoveryLevelTests/checksArrivalLevels",
+           "Semantic probe · handwritten-level-read · traversal-dependent")
     for capacity, outcome in ((1, "exhausted · holds"), (2, "exhausted · holds"), (3, "three pushes · violated")):
         yield ("WireCapacityTests/firstViolationAtCapacityThree",
                f"Semantic probe · wire-capacity-{capacity} · {outcome}")

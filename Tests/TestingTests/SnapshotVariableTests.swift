@@ -13,7 +13,7 @@ struct SnapshotVariableTests {
         let starts = try Machine.initialMachines(copies: copies)
         let first = try #require(starts.first)
         let request = CheckRequest<Machine>("variables", checking: [], deadlock: nil,
-                                            starts: { _ in .init(states: starts, failures: []) })
+                                            starts: { _ in starts })
         let outcome = try request.checkReport(maximumStates: 5_000).outcome
         guard case .exhausted(let graph) = outcome else {
             Issue.record("The search of \(String(reflecting: Spec.self)) did not finish within 5000 states")

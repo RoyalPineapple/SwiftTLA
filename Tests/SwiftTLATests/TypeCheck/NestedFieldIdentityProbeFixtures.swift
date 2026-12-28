@@ -171,8 +171,7 @@ enum NestedFieldIdentityProbeFixtures {
                 _ entry: Machine, expected: [Machine.Action: State], state: (Machine) -> State
             ) throws {
                 for (label, wanted) in expected {
-                    var context = CheckingContext(registers: try entry.initialCheckingRegisters())
-                    let observed = try entry.successors(for: label, checking: &context).map(\.snapshot)
+                    let observed = try entry.successors(for: label).map(\.snapshot)
                     var sent = entry
                     try sent.step(label)
                     precondition(state(sent) == wanted && observed == [sent.snapshot])

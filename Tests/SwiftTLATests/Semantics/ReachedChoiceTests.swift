@@ -31,16 +31,18 @@ struct ReachedChoiceTests {
 
     @Test func multipleChoicesRetainOnlyTheAuthoredBranchOccurrences() throws {
         let machine = try preparedChain(first: [false, true], second: [false, true])
-        var context = CheckingContext(registers: try machine.initialCheckingRegisters())
-        context.startRecordingBranchYields()
-        let successors = try machine.successors(for: .step, checking: &context)
-        let yields = context.finishRecordingBranchYields()
+        var yields: [NativeBranchYield] = []
+        try machine.visitOutcomes(for: .step) { outcome in
+            if case .step(let step) = outcome, let branch = step.branch { yields.append(branch) }
+            return true
+        }
+        let successors = try machine.successors(for: .step)
 
         // One else occurrence comes from the first false choice. The second choice
         // is reached only from the first true choice, and contributes two more.
         #expect(successors.map(\.state.count).sorted() == [21, 31])
         #expect(yields.count == 3)
-        #expect(yields.filter(\.retained).count == 2)
+        #expect(try machine.successors(for: .step).count == 2)
     }
 
     @Test(.enabled(if: pinnedTLCIsInstalled))

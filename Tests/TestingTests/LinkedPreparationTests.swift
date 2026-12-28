@@ -130,8 +130,7 @@ struct LinkedPreparationTests {
                 recorded.insert(.init(source: from, action: edge.action, target: try plan.key(edge.target)))
             }
             let machine = Machine(members: source.members, queues: source.queues, configuration: source.configuration)
-            var registers = CheckingContext(registers: Machine.CheckingRegisters())
-            for step in try machine.steps(checking: &registers) {
+            for step in try machine.steps() {
                 let target = try plan.key(step.machine.snapshot)
                 let turn = try step.machine._recordedTurn(step.action, from: source, to: step.machine.snapshot)
                 let observed = try #require(turn)
@@ -187,9 +186,7 @@ struct LinkedPreparationTests {
     ) throws -> Evidence<Spec.Action> {
         typealias Machine = SystemMachine<Spec>
         let selection = try ClaimSelection<Machine>(model: name, selection: [])
-        let request = CheckRequest<Machine>(name, checking: selection.checked, deadlock: nil, starts: { _ in
-            .init(states: starts, failures: [])
-        })
+        let request = CheckRequest<Machine>(name, checking: selection.checked, deadlock: nil, starts: { _ in starts })
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
 
@@ -274,9 +271,7 @@ struct LinkedPreparationTests {
         typealias Machine = DistinctInventoryAnalysisStore.Machine
         let starts = try Machine.initialMachines(configuration: .init(rightDebugChangesReserve: true))
         let selection = try ClaimSelection<Machine>(model: "DistinctInventoryAnalysisStore", selection: [])
-        let request = CheckRequest<Machine>("DistinctInventoryAnalysisStore", checking: selection.checked, deadlock: nil, starts: { _ in
-            .init(states: starts, failures: [])
-        })
+        let request = CheckRequest<Machine>("DistinctInventoryAnalysisStore", checking: selection.checked, deadlock: nil, starts: { _ in starts })
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
         let left = Job(phase: .discovery, path: "leftStock")
@@ -362,9 +357,7 @@ struct LinkedPreparationTests {
     ) async throws {
         typealias Machine = SystemMachine<Spec>
         let selection = try ClaimSelection<Machine>(model: name, selection: [])
-        let request = CheckRequest<Machine>(name, checking: selection.checked, deadlock: nil, starts: { _ in
-            .init(states: starts, failures: [])
-        })
+        let request = CheckRequest<Machine>(name, checking: selection.checked, deadlock: nil, starts: { _ in starts })
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
         defer { try? FileManager.default.removeItem(at: directory) }

@@ -21,6 +21,14 @@ package enum ScenarioEvidenceComparison {
         let tlc = try decoder.decode(GeneratedTLCOracleReport.self,
             from: Data(contentsOf: oracle.appendingPathComponent("oracle.json")))
         let coverage = try ScenarioCheckCoverage(scenario)
+        if swift.initialEvaluationFailure == .violated || tlc.initialEvaluationFailure == .violated
+            || swift.initialFault != nil || swift.startupInput != nil || tlc.startupCapture != nil {
+            let result = try ValidationEvidenceComparison.compare(
+                scenario: scenario, caseID: caseID, native: native, oracle: oracle, actions: rendered.actions,
+                rendered: rendered, to: directory, stateComparison: stateComparison)
+            try coverage.attach(to: directory.appendingPathComponent("comparison.json"))
+            return result
+        }
         let graphChecks = rendered.checkNames.intersection(
             rendered.invariantNames.union(rendered.reachabilityNames))
         let checkedBundle = try rendered.tlaBundle(checking: graphChecks,
@@ -210,7 +218,7 @@ package enum ScenarioEvidenceComparison {
         return report
     }
 
-    private static func verifyInitialEvaluationFailure(
+    static func verifyInitialEvaluationFailure(
         rendered: any GraphSpecification, caseID: String,
         swift: NativeValidationReport, tlc: GeneratedTLCOracleReport,
         oracle: URL, graphProcess: [String: Any]?
@@ -246,9 +254,8 @@ package enum ScenarioEvidenceComparison {
               inputPairs.count == inputs.count,
               Dictionary(uniqueKeysWithValues: inputPairs) == Dictionary(uniqueKeysWithValues:
                   bundleInputJSON(bundle).map { ($0["file"]!, $0["sha256"]!) }),
-              let graphPin = graphProcess?["toolPin"] as? NSDictionary,
-              let initialPin = process["toolPin"] as? NSDictionary,
-              graphPin.isEqual(initialPin),
+              let pin = process["toolPin"] as? NSDictionary,
+              graphProcess == nil || pin.isEqual(graphProcess?["toolPin"]),
               let invocation = process["invocation"] as? [String: Any],
               invocation["exitStatus"] as? Int == (verdict == .satisfied ? 0 : 10),
               (try? GeneratedTLCOracle.initialFailureVerdict(
@@ -259,6 +266,42 @@ package enum ScenarioEvidenceComparison {
               arguments.contains("-workers"), arguments.contains("-fp"),
               !arguments.contains("-simulate") else {
             throw ValidationEvidenceComparisonError.invalidEvidence("initial failure TLC input or outcome")
+        }
+        guard verdict == .violated else { return }
+        guard let recording = try rendered.initialEvaluationFailureBundle(capturingRecord: true), recording.cfg == bundle.cfg,
+              swift.startupInput == (try rendered.startupIdentity()),
+              let fields = process["toolPin"] as? [String: Any],
+              let tag = fields["tag"] as? String, let commit = fields["commit"] as? String,
+              let jar = fields["jarSHA256"] as? String, let archive = fields["javaArchiveSHA256"] as? String,
+              let distribution = fields["javaDistribution"] as? String, let version = fields["javaVersion"] as? String,
+              let bridge = fields["bridgeClass"] as? String, let binary = fields["bridgeBinarySHA256"] as? String,
+              let sources = fields["bridgeSourceHashes"] as? [String: String],
+              let main = arguments.firstIndex(of: "org.swifttla.conformance.TLCEvaluationOutput"),
+              arguments[..<main].contains(where: { $0.hasPrefix("-Dswifttla.tlc.evaluation.path=") }),
+              let config = arguments.firstIndex(of: "-config"), main + 8 == config, config >= 4,
+              arguments[main + 1] == "-dumpTrace", arguments[main + 2] == "json",
+              config + 3 == arguments.count,
+              URL(fileURLWithPath: arguments[config + 1]).lastPathComponent == bundle.root.name + ".cfg",
+              URL(fileURLWithPath: arguments[config + 2]).lastPathComponent == bundle.root.name + ".tla",
+              Array(arguments[(config - 4)..<config]) == ["-workers", "1", "-fp", "1"] else {
+            throw ValidationEvidenceComparisonError.invalidEvidence("unbound initial evaluation evidence")
+        }
+        let bound = try TLCReferencePin(tag: tag, commit: commit, jarSHA256: jar,
+            javaDistribution: distribution, javaVersion: version, javaArchiveSHA256: archive,
+            bridgeClass: bridge, bridgeSourceHashes: sources, bridgeBinarySHA256: binary)
+        guard tlc.graphInputSHA256 == (try GeneratedTLCOracle.inputIdentity(
+            bundle: bundle, pin: bound, arguments: ["-workers", "1", "-fp", "1"],
+            invocation: .propertyCheck, captureEvaluations: true)) else {
+            throw ValidationEvidenceComparisonError.invalidEvidence("initial failure tool or input identity")
+        }
+        let startup = oracle.appendingPathComponent("tlc-initial-failure")
+        guard let saved = tlc.startupCapture,
+              try GeneratedTLCOracleReport.StartupCapture(in: startup) == saved else {
+            throw ValidationEvidenceComparisonError.invalidEvidence("stale initial failure capture")
+        }
+        let events = try GeneratedTLCOracle.initialEvents(in: startup, bundle: bundle)
+        guard let fault = swift.initialFault, try events.contains(fault.formalEvent()) else {
+            throw ValidationEvidenceComparisonError.invalidEvidence("initial failure record does not match TLC")
         }
     }
 }

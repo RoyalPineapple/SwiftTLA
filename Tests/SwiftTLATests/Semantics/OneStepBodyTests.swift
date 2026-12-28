@@ -472,11 +472,13 @@ struct OneStepBodyTests {
             let outcome = try #require(machine.functions["_sendOutcome"])
             #expect(MachineFunctions.calls(step, "_applySelected", on: nil, firstArgument: ["action"]))
             #expect(MachineFunctions.calls(apply, "_sendOutcome", on: nil, firstArgument: ["for", ":", "action"]))
-            #expect(MachineFunctions.calls(outcome, "_visitSuccessors", on: nil, firstArgument: ["for", ":", "action"]))
+            #expect(MachineFunctions.calls(outcome, "_visitOutcomes", on: nil, firstArgument: ["for", ":", "action"]))
             let routers = declaration.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }.filter {
-                $0.name.text == "_visitSuccessors" && $0.signature.parameterClause.parameters.first?.firstName.text == "for"
+                $0.name.text == "_visitOutcomes" && $0.signature.parameterClause.parameters.first?.firstName.text == "for"
             }
             try #require(routers.count == 1)
+            let walk = try #require(machine.functions["visitOutcomes"])
+            #expect(MachineFunctions.count(walk, "_visitOutcomes", on: nil, firstArgument: ["for", ":", "action"]) == 1)
             // A finished process's Terminating step calls a method the expansion writes, so it has a runner too.
             let stepped = model.program.behavior.actions
             let runners = machine.authoredStepRunners

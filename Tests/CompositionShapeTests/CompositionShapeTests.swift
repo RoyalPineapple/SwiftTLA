@@ -43,7 +43,7 @@ struct CompiledShape: Sendable, CustomTestStringConvertible {
             typealias M = SystemMachine<Spec>
             let starts = try M.initialMachines(copies: copies ?? [:])
             let report = try CheckRequest<M>(name, checking: [], deadlock: nil,
-                starts: { _ in .init(states: starts, failures: []) })
+                starts: { _ in starts })
                 .checkReport(maximumStates: 100_000)
             guard case .exhausted(let graph) = report.outcome else { throw Unfinished(description: "\(report)") }
             return (starts, graph)

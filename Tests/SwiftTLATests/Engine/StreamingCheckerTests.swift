@@ -80,8 +80,7 @@ struct StreamingCheckerTests {
         #expect(reached == [.found(number: 1), .finished(outcome: .reachability)])
     }
 
-    @Test("A shorter deadlock is sought only among the remaining sources at the same level")
-    func shorterStop() throws {
+    private func probingShorterStop() throws -> Checker.Machine {
         var checker = try started(violations: true, shorter: true)
         for _ in 0..<3 { try admitStart(&checker) }
         let expand = try checker.send(.initialsDone)
@@ -92,25 +91,63 @@ struct StreamingCheckerTests {
         _ = try checker.send(.observedGoals(found: .init(members: [false])))
         let first = try checker.send(.safety(broken: .init(members: [true])))
         #expect(first == [.found(number: 1), .probeStop(state: .init(number: 2))])
+        return checker
+    }
+
+    @Test("A shorter deadlock is sought only among the remaining sources at the same level")
+    func shorterStop() throws {
+        var checker = try probingShorterStop()
         let later = try checker.send(.checkedStop(stopped: false))
         #expect(later == [.probeStop(state: .init(number: 3))])
         let done = try checker.send(.checkedStop(stopped: true))
         #expect(done == [.finished(outcome: .violation)])
     }
 
-    @Test("A failed evaluation cannot prove deadlock, and a partial start can still reach a goal")
-    func partialFailures() throws {
-        var checker = try started(violations: true)
+    @Test("A fault during a shorter-stop probe preserves the reported finding and closes the probe")
+    func failedProbe() throws {
+        var checker = try probingShorterStop()
+        let done = try checker.send(.evaluationFailed)
+        #expect(done == [.finished(outcome: .evaluationFailure)])
+        let model = try checker._liveState
+        #expect(model.findings.sources == [1])
+        #expect(model.findings.lead == 1)
+        #expect(model.findings.leadStop == 0 && model.findings.stop == 0)
+        #expect(!model.explore.exploration.visiting && !model.explore.exploration.violationHeld)
+        #expect(throws: GeneratedMachineError.self) { _ = try checker.send(.checkedStop(stopped: true)) }
+        #expect(throws: GeneratedMachineError.self) { _ = try checker.send(.checkedStop(stopped: false)) }
+        #expect(throws: GeneratedMachineError.self) { _ = try checker.send(.evaluationFailed) }
+    }
+
+    @Test("A fault stops the first source without a deadlock or graph", arguments: [false, true])
+    func failedSource(graph: Bool) throws {
+        var checker = try started(violations: true, graph: graph)
         try admitStart(&checker)
         _ = try checker.send(.initialsDone)
-        _ = try checker.send(.evaluationFailed(stopNow: false))
-        let done = try checker.send(.expanded(stoppedWithMoves: false, stoppedWithout: true))
+        let done = try checker.send(.evaluationFailed)
         #expect(done == [.finished(outcome: .evaluationFailure)])
+        #expect(throws: GeneratedMachineError.self) {
+            _ = try checker.send(.expanded(stoppedWithMoves: false, stoppedWithout: true))
+        }
+        let model = try checker._liveState
+        #expect(model.explore.stop == 0 && model.explore.occurrences == 0)
+        #expect(model.graph.count == 0)
+    }
 
-        var partial = try started(goals: true)
-        _ = try partial.send(.evaluationFailed(stopNow: false))
-        let reached = try initial(&partial, goal: true)
-        #expect(reached == [.finished(outcome: .reachability)])
+    @Test("A failed start cannot be replaced by an empty batch or a later goal", arguments: [false, true])
+    func failedInitial(hasStart: Bool) throws {
+        var checker = try started(goals: true)
+        if hasStart { try admitStart(&checker) }
+        let result = try checker.send(.evaluationFailed)
+        #expect(result == [.finished(outcome: .evaluationFailure)])
+        #expect(throws: GeneratedMachineError.self) { _ = try checker.send(.initialsDone) }
+        #expect(throws: GeneratedMachineError.self) {
+            _ = try checker.send(.arrive(changed: .init(members: []), containsGoal: .init(members: []), permitted: true))
+        }
+        #expect(throws: GeneratedMachineError.self) { _ = try checker.send(.observedGoals(found: .init(members: [true]))) }
+        let model = try checker._liveState
+        #expect(model.explore.exploration.discovered == (hasStart ? 1 : 0))
+        #expect(model.explore.met.members == [false])
+        #expect(model.explore.exploration.outcome == .evaluationFailure)
     }
 
     @Test("The checker replays a violation before asking for the next temporal claim")

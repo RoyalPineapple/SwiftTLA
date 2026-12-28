@@ -3,6 +3,16 @@ import Foundation
 import Testing
 
 struct ConstraintBoundaryEvaluationTests {
+    @Test("The first excluded successor still evaluates its enabled division at x=3")
+    func reportsFailureOnExcludedSuccessor() throws {
+        let start = try BoundaryDivision.Machine.makeMachine()
+        let failure = MachineActionEvaluationFailure<BoundaryDivision.Machine.Action>(
+            action: .divide, reason: .divisionByZero)
+        #expect(throws: failure) {
+            _ = try start.checkReport(properties: [], checkDeadlock: false, maximumStates: 20)
+        }
+    }
+
     @Test("The check cannot report a failure beyond its boundary or from a skipped branch")
     func unobservedDivisionDoesNotFail() throws {
         let beforeBoundary = try DivisionAdmission.Machine.makeMachine(configuration: .init(

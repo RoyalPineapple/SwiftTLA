@@ -5,30 +5,34 @@ import Testing
 /// and the first moving action is enough to satisfy the shared scope.
 private struct SampledOrder: StateMachine {
     typealias Action = ExplorationDriverProbe.Action
-    typealias Property = ExplorationDriverProbe.Property
+    enum Property: Hashable, CaseIterable, Sendable { case allowed, reachedTerminal, level }
     typealias Snapshot = Int
     enum Fault: Error, Equatable { case unexpected, rejected }
 
-    enum Schedule: Equatable { case single, cycle, contextSwitch, duplicateSlots }
+    enum Schedule: Equatable { case single, cycle, duplicateSlots }
     var schedule: Schedule = .single
     var snapshot = 0
     let actions: [Action]
     let visits = Locked<[Action]>([])
-    let levels = Locked<[Int]>([])
     let formulas = Locked<Int>(0)
+    let levels = Locked<[Int]>([])
+    static var readsCheckingLevel: Bool { true }
     static var formalPropertyNames: [Property: String] {
-        [.allowed: "EventuallyVisited", .reachedTerminal: "ZLast"]
+        [.allowed: "EventuallyVisited", .reachedTerminal: "ZLast", .level: "Level"]
     }
     static var propertyDisplayNames: [Property: String] { formalPropertyNames }
     static var checksDeadlock: Bool { false }
-    static var invariantProperties: [Property] { [] }
+    static var invariantProperties: [Property] { [.level] }
     static var refinementProperties: [Property] { [] }
     static var reachabilityProperties: [Property] { [] }
-    func initialCheckingRegisters() throws {}
+
     func hasSameConfiguration(as other: Self) -> Bool { actions == other.actions && schedule == other.schedule }
     func assumptionsHold() throws -> Bool { true }
     func satisfiesStateConstraint() throws -> Bool { true }
-    func violatedInvariants(checking: Set<Property>, atLevel level: Int) throws -> [Property] { [] }
+    func violatedInvariants(checking: Set<Property>, atLevel level: Int) throws -> [Property] {
+        if checking.contains(.level) { levels.withLock { $0.append(level) } }
+        return []
+    }
     func matchedReachabilityProperties(checking: Set<Property>) throws -> [Property] { [] }
     func _visitRefinements(checking: Set<Property>, _ visitor: some _RefinementVisitor<Self>) throws {}
     func fairnessConditions() throws -> [MachineFairnessCondition<Snapshot, Action>] {
@@ -45,28 +49,21 @@ private struct SampledOrder: StateMachine {
         return claims
     }
     func actionCandidates() throws -> [Action] { snapshot == 0 || schedule == .cycle ? actions : [] }
-    func visitSuccessors(for action: Action, checking context: inout CheckingContext<Void>,
-                         _ visit: (Self) throws -> Bool) throws -> Bool {
-        let event = visits.withLock { log in
-            log.append(action)
-            return log.count
+    func visitOutcomes(for selected: Action?, _ visit: (MachineOutcome<Self>) throws -> Bool) throws {
+        let requested = try selected.map { [$0] } ?? actionCandidates()
+        for action in requested {
+            guard try visit(.attempt(action)) else { return }
+            let event = visits.withLock { log in
+                log.append(action)
+                return log.count
+            }
+            guard action == .advance else { throw Fault.rejected }
+            if schedule == .duplicateSlots && event == 1 { continue }
+            var next = self
+            next.snapshot = schedule == .cycle ? 1 - snapshot : 1
+            if try !visit(.step(.init(action: action, successor: next))) { return }
         }
-        let level = context.level
-        levels.withLock { $0.append(level) }
-        guard action == .advance else { throw Fault.rejected }
-        var next = self
-        switch schedule {
-        case .duplicateSlots where event == 1: return false
-        case .cycle: next.snapshot = 1 - snapshot
-        case .contextSwitch: next.snapshot = context.level > 1 ? 1 : 0
-        default: next.snapshot = 1
-        }
-        _ = try visit(next)
-        return true
     }
-    func successors() throws -> [(action: Action, machine: Self)] { throw Fault.unexpected }
-    func visitSuccessors(checking context: inout CheckingContext<Void>,
-        _ visit: (Action, Self) throws -> Bool) throws -> Bool { throw Fault.unexpected }
     func formalProjection(of snapshot: Snapshot) throws -> TLAStateProjection { throw Fault.unexpected }
     func formalCall(for action: Action) throws -> FormalActionCall { throw Fault.unexpected }
 }
@@ -110,20 +107,6 @@ struct SampledVisitTests {
         #expect(start.formulas.withLock { $0 } == 1)
     }
 
-    @Test("Equal snapshots visited at different levels can disagree on enabledness")
-    func repeatedContextStaysInconclusive() throws {
-        let start = SampledOrder(schedule: .contextSwitch, actions: [.advance])
-        var first = FirstCandidateGenerator()
-        let result = try MachineSimulator.run(initialMachines: [start], maximumDepth: 1,
-            checking: .init(properties: [.allowed], checkDeadlock: false), using: &first)
-        guard case .inconclusive(let trace, .maximumDepth) = result else {
-            Issue.record("The enabled terminal contradicts the earlier refusal of progress")
-            return
-        }
-        #expect(trace.map(\.state) == [0, 0])
-        #expect(start.levels.withLock { $0 } == [1, 2])
-    }
-
     @Test("A sampled fair return preserves every physical occurrence and answers once")
     func repeatedSlotsAndEarlyStop() throws {
         let start = SampledOrder(schedule: .cycle, actions: [.advance])
@@ -131,7 +114,7 @@ struct SampledVisitTests {
         var reports = 0
         var completed = 0
         let result = try Sampling.run(initialMachines: [start], maximumDepth: 4, traceCount: 3,
-            checking: .init(properties: [.allowed, .reachedTerminal], checkDeadlock: false),
+            checking: .init(properties: [.allowed, .reachedTerminal, .level], checkDeadlock: false),
             behavior: .specification, fairness: nil,
             onTrace: { _ in reports += 1 }, onCompletion: { count, _ in completed = count }, using: &first)
         guard case .temporalCounterexample(let claim, let lasso, let trace) = result else {
@@ -140,9 +123,10 @@ struct SampledVisitTests {
         }
         #expect(claim == .allowed)
         #expect(trace.map(\.state) == [0, 1, 0, 1, 0])
+        #expect(start.levels.withLock { $0 } == [1, 2, 3, 4, 5])
         #expect(lasso.cycle.first == lasso.cycle.last)
         #expect(lasso.cycleActions == [.advance, .advance])
-        #expect(start.levels.withLock { $0 } == [1, 2, 3, 4, 5])
+        #expect(start.visits.withLock { $0 } == Array(repeating: .advance, count: 5))
         #expect(start.formulas.withLock { $0 } == 1)
         #expect(reports == 1 && completed == 1)
     }

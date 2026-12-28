@@ -75,12 +75,18 @@ import UpstreamParity
         var duplicate = try DuplicateExecutionPaths.Machine.makeMachine()
         #expect(try duplicate.enabledActions() == [.advance])
         #expect(try duplicate.successors(for: .advance).count == 1)
-        var context = CheckingContext(registers: try duplicate.initialCheckingRegisters())
-        context.startRecordingBranchYields()
-        let checked = try duplicate.successors(checking: &context)
-        _ = try duplicate.successors(checking: &context)
-        // Each exploration yields the first arm's successor and coalesces the second arm's equal one.
-        #expect(context.finishRecordingBranchYields().map(\.retained) == [true, false, true, false])
+        var physical: [DuplicateExecutionPaths.Machine.Snapshot] = []
+        for _ in 0..<2 {
+            try duplicate.visitOutcomes(for: nil) { outcome in
+                if case .step(let step) = outcome {
+                    _ = try #require(step.branch)
+                    physical.append(step.successor.snapshot)
+                }
+                return true
+            }
+        }
+        #expect(physical.count == 4 && Set(physical).count == 1)
+        let checked = try duplicate.successors()
         try #require(checked.count == 1)
         let selected = try #require(checked.first)
         try duplicate.step(.advance)

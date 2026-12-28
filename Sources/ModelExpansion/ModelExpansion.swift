@@ -116,7 +116,7 @@ extension ModelExpansion {
         conformingTo _: [TypeSyntax], in host: some MacroExpansionContext
     ) throws -> [DeclSyntax] {
         try Gate.$linkedShared.withValue(LinkedDeclarations(linked).gateSourceTexts) {
-            try expandMembers(of: node, declaration: original, includeSurface: true, in: host)
+            try expandMembers(of: node, declaration: original, in: host)
         }
     }
 
@@ -135,7 +135,8 @@ extension ModelExpansion {
 
     package static func expandMembers(
         of node: AttributeSyntax, declaration original: some DeclGroupSyntax,
-        includeSurface: Bool, in host: some MacroExpansionContext
+        prepared: Gate.DeclarationResult? = nil, separateSurface: (([DeclSyntax], Gate.DeclarationResult?) -> Void)? = nil,
+        in host: some MacroExpansionContext
     ) throws -> [DeclSyntax] {
         let declaration = try AuthoredSwiftSource.complete(original)
         let context: any MacroExpansionContext = original.hasMaximumNestingLevelOverflow
@@ -153,7 +154,7 @@ extension ModelExpansion {
                     // An outer model can use the author's own macro in place of @TLAModel.
                     return !outer.attributes.isEmpty
                 }
-                let result = Gate.check(declaration: model, nestedInModel: nested)
+                let result = prepared ?? Gate.check(declaration: model, nestedInModel: nested)
                 result.diagnostics.forEach { context.diagnose($0) }
                 guard result.diagnostics.isEmpty else { return [] }
                 checked = result
@@ -164,7 +165,7 @@ extension ModelExpansion {
             }
         }
         let members = try emitMembers(of: node, declaration: declaration, checked: checked, system: system,
-            includeSurface: includeSurface, in: context)
+            separateSurface: separateSurface, in: context)
         guard !members.isEmpty else { return [] }
         if let model = original.as(StructDeclSyntax.self), let token = InvariantQueryCollision.first(in: model, generated: members) {
             let message = "Rename '\(token.sourceIdentifierName)'. SwiftTLA generates this name for invariant queries."
@@ -279,7 +280,7 @@ extension ModelExpansion {
 
     private static func emitMembers(
         of node: AttributeSyntax, declaration: some DeclGroupSyntax, checked: Gate.DeclarationResult?,
-        system: WiredSystemSyntax.System?, includeSurface: Bool, in context: some MacroExpansionContext
+        system: WiredSystemSyntax.System?, separateSurface: (([DeclSyntax], Gate.DeclarationResult?) -> Void)?, in context: some MacroExpansionContext
     ) throws -> [DeclSyntax] {
         if SourceDeclarationTypes.attributeName(node) == "_TLAActionPayloads" {
             guard var action = declaration.as(EnumDeclSyntax.self) else {
@@ -332,8 +333,9 @@ extension ModelExpansion {
                 // Blanking the members preserves offsets but creates a new syntax tree.
                 let ownContext = RecoveredExpansionContext(base: context, original: declaration, reparsed: own.view)
                 return try compiledMembers(model: own.view, declaration: declaration,
-                    includeSurface: includeSurface, ownPart: true, system: system,
-                    checked: checked?.forOwnPart(own.view, memberSteps: own.memberSteps), in: ownContext) { model in
+                    separateSurface: separateSurface, ownPart: true, system: system,
+                    checked: checked?.forOwnPart(own.view, memberSteps: own.memberSteps) ?? Gate.check(declaration: own.view),
+                    in: ownContext) { model in
                     try linkedStorage(system) + holdsNoServiceCalls(system) + services(of: host, system: system)
                         + SwiftBackend.systemMembers(system, host: host, model: checked?.model, own: model, sites: sites)
                         + serviceInterfaces(system, for: checked?.witnessServices ?? [])
@@ -343,7 +345,7 @@ extension ModelExpansion {
                 return []
             }
         }
-        return try compiledMembers(model: declaration, declaration: declaration, includeSurface: includeSurface, checked: checked,
+        return try compiledMembers(model: declaration, declaration: declaration, separateSurface: separateSurface, checked: checked,
             in: context) { compiled in
             // The one model protocol's members, when the extension macro gives the conformance for the same answer.
             let linked = compiled.surface.emitsValueStep ? checked.flatMap {
@@ -414,7 +416,7 @@ extension ModelExpansion {
     /// The members generated from `model`, compiled as a model: `declaration` itself, or the own part of a model with
     /// members, whose offsets are the author's. `emit` writes the machine. A diagnostic is reported at `declaration`.
     private static func compiledMembers(
-        model: some DeclGroupSyntax, declaration: some DeclGroupSyntax, includeSurface: Bool,
+        model: some DeclGroupSyntax, declaration: some DeclGroupSyntax, separateSurface: (([DeclSyntax], Gate.DeclarationResult?) -> Void)?,
         ownPart: Bool = false, system: WiredSystemSyntax.System? = nil, checked: Gate.DeclarationResult? = nil,
         in context: any MacroExpansionContext,
         emit: (MacroCompilation) throws -> [DeclSyntax]
@@ -423,7 +425,11 @@ extension ModelExpansion {
             let (compiled, syntax, declarations) = try ModelSourceCompiler.parseForExpansion(model, linked: linked,
                 armLocation: { location(from: $0, through: $1, in: context) },
                 invariantLocation: { location(from: $0, through: $0, in: context) }, ownPart: ownPart, checked: checked)
-            let surface = includeSurface ? try structModelDeclarations(declarations, for: compiled, ownPart: ownPart) : []
+            var surface = try structModelDeclarations(declarations, for: compiled, ownPart: ownPart)
+            if let separateSurface {
+                separateSurface(surface, ownPart ? checked : nil)
+                surface = []
+            }
             let authoring = try authoringMembers(of: declaration, syntax: syntax, compiled: compiled, ownPart: ownPart, system: system)
             let members = try emit(compiled) + authoring + (try SwiftBackend.answerMembers(for: compiled))
                 + (sentByHolder(compiled).map { [$0] } ?? [])
@@ -450,25 +456,6 @@ extension ModelExpansion {
 }
 
 extension ModelExpansion {
-    /// The engine generator expands State, Configuration and Action separately
-    /// so their macros run before the machine is inserted.
-    static func structModelDeclarations(_ declaration: some DeclGroupSyntax) throws -> [DeclSyntax] {
-        // A model with members declares the types of its own part: the struct without its members.
-        guard let model = declaration.as(StructDeclSyntax.self) else { throw ModelMacroError.invalidHost }
-        let view: StructDeclSyntax
-        var checked = Gate.check(declaration: model)
-        let ownPart = checked.header?.isSystem ?? Gate.hasMembers(model)
-        if ownPart {
-            guard let own = try WiredSystemSyntax.read(model, checked: checked)?.own else { return [] }
-            view = own.view
-            checked = try checked.forOwnPart(view, memberSteps: own.memberSteps) ?? Gate.check(declaration: view)
-        } else {
-            view = model
-        }
-        let (compiled, _, declarations) = try ModelSourceCompiler.parseForExpansion(view, linked: linked, ownPart: ownPart, checked: checked)
-        return try structModelDeclarations(declarations, for: compiled, ownPart: ownPart)
-    }
-
     private static func structModelDeclarations(
         _ declarations: [DeclSyntax], for model: MacroCompilation, ownPart: Bool
     ) throws -> [DeclSyntax] {
@@ -736,7 +723,7 @@ extension ModelExpansion {
         // the author's struct like a model's of `@Action` steps.
         if Gate.hasMembers(declaration) {
             var extensions = systemMember ? [try ExtensionDeclSyntax("extension \(type): SwiftTLA.SystemMemberModel {}")] : []
-            let system = try? WiredSystemSyntax.read(declaration)
+            let system = try? WiredSystemSyntax.read(declaration, checked: MacroExpansionHost.engineCheck)
             // The member macro writes both protocols' members for the same answer (`SwiftBackend.linkedModelSource`).
             if linkedModel, system?.holdsOnlyOwned == true {
                 extensions.append(try ExtensionDeclSyntax("extension \(type): SwiftTLA._LinkedModel, SwiftTLA._LinkedComposable {}"))
@@ -764,7 +751,9 @@ extension ModelExpansion {
                         let stored = member.isLinked ? "SwiftTLA.\(wrapper)<\(member.typeName)>" : owned
                         return "\(member.handle) _swiftTLAMember\(index): \(stored)"
                     }
-                let state = system.own.map { Gate.NativeStorage($0.view, checked: Gate.check(declaration: $0.view)).state } ?? []
+                let state = system.own.map {
+                    Gate.NativeStorage($0.view, checked: MacroExpansionHost.engineOwnCheck ?? Gate.check(declaration: $0.view)).state
+                } ?? []
                 let assignments = state.map { "self.\(name($0)) = _swiftTLAState.\(name($0))" }
                     + system.configuration.map { "self.\(name($0.name)) = _swiftTLAConfiguration.\(name($0.name))" }
                     // A member's property stores the member in `_name`, which an initializer in an extension sets.
@@ -776,8 +765,8 @@ extension ModelExpansion {
             if let system, let own = system.own {
                 // The own machine loads its state and settings for its turns and its input domains. The members it
                 // does not hold keep stand-ins until the system loads the whole model.
-                let loading = loadingInitializer(Gate.NativeStorage(own.view, checked: Gate.check(declaration: own.view)),
-                                                 members: system.members)
+                let storage = Gate.NativeStorage(own.view, checked: MacroExpansionHost.engineOwnCheck ?? Gate.check(declaration: own.view))
+                let loading = loadingInitializer(storage, members: system.members)
                 extensions.append(try loadingExtension(of: type, members: [loading]))
             }
             return extensions
@@ -785,7 +774,7 @@ extension ModelExpansion {
         // A conformance and a loader depend only on the authored fields, settings and
         // process. This callback does not have to lower the action bodies again.
         guard let model = declaration.as(StructDeclSyntax.self) else { return [] }
-        let checked = Gate.check(declaration: model)
+        let checked = MacroExpansionHost.engineCheck ?? Gate.check(declaration: model)
         guard checked.diagnostics.isEmpty else { return [] }
         let storage = Gate.NativeStorage(model, checked: checked)
         guard storage.hasMachine else { return try assumptionExtensions(of: model, type: type, conforming: assumptionModel) }
@@ -971,10 +960,10 @@ extension ModelExpansion {
             "public func _compose(_ _wiring: inout SwiftTLA._LinkWiring<Self>) {}"
         ]
         members.append("""
-            public func _visitLinkedInputs(_ _visit: (_Input) -> ()) throws {
+            public func _visitLinkedInputs(_ _visit: (_Input) throws -> ()) throws {
                 \(inputs.isEmpty ? "" : """
                 try Machine._visitActionCandidates(model: .success(self)) { _candidate in
-                    if Machine._isInput(_candidate) { _visit(_candidate) }
+                    if Machine._isInput(_candidate) { try _visit(_candidate) }
                 }
                 """)
             }

@@ -416,3 +416,26 @@ struct TrappingStart {
         doubled = []
     }
 }
+
+
+/// Neither a valid prefix nor a valid suffix can turn a fault during startup into a held report.
+@TLAModel
+struct BranchingStart {
+    let order: [Int]
+    private(set) var divisor: Int
+    private(set) var quotient: Int
+
+    init(order: [Int]) {
+        self.order = order
+        divisor = #anyOf(order)
+        quotient = 1 / divisor
+    }
+
+    // Checking the first good root while still constructing its siblings would decide this claim.
+    @Invariant var nonUnit: Bool { divisor != 1 }
+
+    @Action mutating func clear() throws {
+        try #when(quotient != 0)
+        quotient = 0
+    }
+}

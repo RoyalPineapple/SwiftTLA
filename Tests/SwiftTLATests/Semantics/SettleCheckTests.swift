@@ -41,7 +41,7 @@ struct SettleCheckTests {
         let start = try ServicePoll.Machine.makeMachine()
         let observation = ServiceReplyEvidence()
         var request = CheckRequest<ServicePoll.Machine>("ServicePoll", checking: Set(ServicePoll.Machine.Property.allCases),
-            deadlock: nil, starts: { _ in .init(states: [start], failures: []) })
+            deadlock: nil, starts: { _ in [start] })
         request.serviceReplies = observation
         let result = try request.checkReport(initial: [start], maximumStates: 100)
         guard case .exhausted = result.outcome else { Issue.record("service graph did not finish"); return }
@@ -222,15 +222,10 @@ struct SettleCheckTests {
         #expect(supplied.moves.last?.next.snapshot == root.snapshot)
         let positive = try Machine._serviceAnswerMayChangeNothing(from: [root], maximumStates: 1, rows: rows)
         #expect(positive == true)
-        rows.observations.recordLevelRead()
-        let contextual = try Machine._serviceAnswerMayChangeNothing(from: [root], maximumStates: 1, rows: rows)
-        #expect(contextual == nil)
 
         let interrupted = RunObservations<Machine>()
         let listener = ServiceReplyEvidence(recording: interrupted)
-        var context = CheckingContext(registers: try root.initialCheckingRegisters())
-        _ = try listener.visit(root, checking: &context, { _, _ in false },
-            onEvaluationFailure: { _, reason in throw reason })
+        _ = try listener.visit(root) { _ in false }
         let before = try #require(interrupted.captured(from: root))
         let verdict = try Machine._serviceAnswerMayChangeNothing(from: [root], maximumStates: 100, rows: interrupted)
         #expect(verdict == (interrupted.stutters ? true : nil))
