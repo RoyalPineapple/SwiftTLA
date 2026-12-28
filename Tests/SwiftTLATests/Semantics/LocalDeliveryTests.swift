@@ -1,0 +1,121 @@
+@testable import CheckFixtures
+import SwiftTLA
+import SwiftTLADelivery
+import Testing
+
+struct LocalDeliveryTests {
+    private func start(stock: Int, room: Int) throws -> InventoryDriver.Machine {
+        let settings = InventoryDriver.Configuration(
+            offers: [.take(amount: 0), .take(amount: 1), .take(amount: 2)], tickets: [nil, 7, 9],
+            receiver: .init(initial: stock), inbox: .init(capacity: 2), outbox: .init(capacity: room))
+        let starts = try InventoryDriver.Machine.initialMachines(configuration: settings)
+        try #require(starts.count == 1)
+        return try #require(starts.first)
+    }
+
+    @Test func refusedHeadBlocksItsFollower() throws {
+        var driver = try start(stock: 1, room: 3)._systemModelForStep()
+        let delivery = try #require(driver._turnList.first { InventoryDriver._linkedName($0) == "deliver" })
+        let empty = driver._take(delivery)
+        #expect(!empty)
+        try driver.post(.take(amount: 2), ticket: 7)
+        try driver.post(.take(amount: 1), ticket: 9)
+        let before = driver.structuralIdentity
+        #expect(throws: Refusal(reason: "full")) { try driver.post(.take(amount: 0), ticket: nil) }
+        for _ in 0..<2 {
+            let accepted = driver._take(delivery)
+            #expect(!accepted)
+            #expect(driver.structuralIdentity == before)
+            #expect(driver.receiver.stock == 1)
+            #expect(driver.inbox.pending.map(\.ticket) == [7, 9])
+            #expect(driver.outbox.pending.isEmpty)
+        }
+    }
+
+    @Test(arguments: [0, 1, 2, 3])
+    func reservationIncludesEveryEventAndTheReply(_ room: Int) throws {
+        var machine = try start(stock: 4, room: room)
+        try machine.step(._input_post(.post(input: .take(amount: 1), ticket: 9)))
+        let posted = try machine._systemModelForStep()
+        #expect(posted.receiver.stock == 4)
+        #expect(posted.inbox.pending.map(\.ticket) == [9])
+        #expect(posted.outbox.pending.isEmpty)
+        let turns = try machine.successors().filter { $0.action == ._inside_self(.deliver) }
+        try #require(turns.count == (room == 3 ? 1 : 0))
+        var direct = posted
+        let delivery = try #require(direct._turnList.first { InventoryDriver._linkedName($0) == "deliver" })
+        let accepted = direct._take(delivery)
+        #expect(accepted == (room == 3))
+        guard room == 3 else {
+            #expect(direct.structuralIdentity == posted.structuralIdentity)
+            return
+        }
+        let delivered = try turns[0].machine._systemModelForStep()
+        #expect(delivered.structuralIdentity == direct.structuralIdentity)
+        #expect(delivered.receiver.stock == 3)
+        #expect(delivered.inbox.pending.isEmpty)
+        try #require(delivered.outbox.pending.count == 3)
+        guard case .event(.notice(1)) = delivered.outbox.pending[0],
+              case .event(.notice(3)) = delivered.outbox.pending[1],
+              case .reply(ticket: 9, value: .take(3)) = delivered.outbox.pending[2] else {
+            Issue.record("Expected both notices in order, then the reply addressed to ticket 9")
+            return
+        }
+    }
+
+    @Test func drainThenRetryKeepsDuplicateEventsAndFIFOTickets() throws {
+        var driver = try start(stock: 4, room: 3)._systemModelForStep()
+        let delivery = try #require(driver._turnList.first { InventoryDriver._linkedName($0) == "deliver" })
+        try driver.post(.take(amount: 2), ticket: nil)
+        try driver.post(.take(amount: 1), ticket: 7)
+        let first = driver._take(delivery)
+        try #require(first)
+        #expect(driver.receiver.stock == 2)
+        #expect(driver.inbox.pending.map(\.ticket) == [7])
+        try #require(driver.outbox.pending.count == 2)
+        for _ in 0..<2 {
+            let before = driver.structuralIdentity
+            let blocked = driver._take(delivery)
+            #expect(!blocked)
+            #expect(driver.structuralIdentity == before)
+            guard case .event(.notice(2)) = try driver.drain() else {
+                Issue.record("Expected each occurrence of the one-way notice, without a reply")
+                return
+            }
+        }
+        let retried = driver._take(delivery)
+        try #require(retried)
+        #expect(driver.receiver.stock == 1)
+        #expect(driver.inbox.pending.isEmpty)
+        guard case .event(.notice(1)) = try driver.drain(),
+              case .event(.notice(1)) = try driver.drain(),
+              case .reply(ticket: 7, value: .take(1)) = try driver.drain() else {
+            Issue.record("The retry must commit the same head and both sends before its reply")
+            return
+        }
+        #expect(driver.outbox.pending.isEmpty)
+        #expect(throws: Refusal(reason: "empty")) { try driver.drain() }
+    }
+
+    @Test func quietAlternativeDoesNotLowerTheRequestBound() throws {
+        for capacity in [2, 3] {
+            var driver = try start(stock: 1, room: capacity)._systemModelForStep()
+            try driver.post(.take(amount: 0), ticket: 9)
+            let delivery = try #require(driver._turnList.first { InventoryDriver._linkedName($0) == "deliver" })
+            let before = driver.structuralIdentity
+            let accepted = driver._take(delivery)
+            #expect(accepted == (capacity == 3))
+            if capacity == 2 {
+                #expect(driver.structuralIdentity == before)
+            } else {
+                #expect(driver.inbox.pending.isEmpty)
+                #expect(driver.receiver.stock == 1)
+                try #require(driver.outbox.pending.count == 1)
+                guard case .reply(ticket: 9, value: .take(1)) = try driver.drain() else {
+                    Issue.record("A successful quiet call still owes the addressed reply")
+                    return
+                }
+            }
+        }
+    }
+}
