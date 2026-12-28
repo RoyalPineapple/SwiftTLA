@@ -556,10 +556,9 @@ extension SwiftBackend {
         // An owned member's output handler can send on a link from an own turn. Even a quiet branch waits for room.
         if sendsOnLinks, !turns.isEmpty {
             let inside = name(WiredSystemSyntax.insideCaseName(ownRole))
-            for turn in turns {
-                guard let step = compiled?.methods[turn.compiledAction]?.name else { continue }
+            for (offset, turn) in turns.enumerated() {
                 mostSends.append("if case .\(inside)(.\(turn.swiftIdentifier)) = _action { "
-                    + "return \(try capacity.gates(step)) }")
+                    + "return \(try capacity.turnGates(offset + 1)) }")
             }
         }
         for wire in wires where wire.output && sendsOnLinks && outputs.contains(where: { $0.memberHandle == wire.handle }) {
@@ -1505,6 +1504,25 @@ extension SwiftBackend {
 
         func gates(_ operation: String) throws -> String {
             let entries = try links.map { "\(String(reflecting: $0)): \(try bound(operation, link: $0))" }
+            return "[" + entries.joined(separator: ", ") + "]"
+        }
+
+        /// The dispatch and the receipt use the same one-based owner turn.
+        /// Different process sites can call the same authored method.
+        func turnGates(_ site: Int) throws -> String {
+            let entries = try links.map { link -> String in
+                let value: String
+                if let effects {
+                    guard let row = effects.turns.first(where: { $0.key.roles.isEmpty && $0.key.number == site }),
+                          let count = row.value.demand(for: link) else { throw missingDemand("turn \(site)", link: link) }
+                    value = String(count)
+                } else {
+                    guard let receipt else { throw missingDemand("turn \(site)", link: link) }
+                    let name = receipt.record.demandName(module: receipt.module, operation: nil, link: link)
+                    value = "SwiftTLAGateRecord.\(name)(\(site))"
+                }
+                return "\(String(reflecting: link)): \(value)"
+            }
             return "[" + entries.joined(separator: ", ") + "]"
         }
 
