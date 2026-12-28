@@ -72,6 +72,9 @@ package struct StructModelSyntax {
     var soleProcess: ProcessMethod? { processes.count == 1 ? processes.first : nil }
     let enabledSites: [Gate.EnabledSite]
     let checkedModel: SwiftTLACheckedModel.Model?
+    /// A storage projection blanks member-reaching bodies. Their queries still
+    /// belong to the checked holder, whose field IDs do not describe this view.
+    let actionOwner: SwiftTLACheckedModel.Model?
     let checkedInputs: [SwiftTLACheckedModel.Model.Action]?
     let libraryBodies: [String: String]
     /// Ties each compiled turn to the declaration whose method it calls.
@@ -533,7 +536,8 @@ package struct StructModelSyntax {
         return Self(model: model, state: state, settings: configuration, constants: constants,
             derived: derived, processes: processes,
             enabledSites: checked.enabledSites,
-            checkedModel: checked.model, checkedInputs: checked.authoredInputs,
+            checkedModel: checked.model, actionOwner: checked.resolvedOwner ?? checked.model,
+            checkedInputs: checked.authoredInputs,
             libraryBodies: checked.libraryBodies, turnIdentity: identity,
             procedures: procedures, effectDeclaration: effects?.name, holdsMembers: header.isSystem,
             actions: actions, actionCases: actionCases(for: actions), properties: properties,

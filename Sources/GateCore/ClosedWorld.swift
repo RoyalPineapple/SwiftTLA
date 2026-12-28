@@ -299,13 +299,18 @@ struct ClosedWorld {
         }
     }
 
-    /// The value types whose values a check compares: what the module's models name, and what those types name in
-    /// turn. `nil` reads every type so.
-    var compared: Set<String>?
+    /// Syntax reachable from a model and the files where it can select
+    /// collection predicates. A missing lookup keeps every type comparable.
+    struct Lookup {
+        var compared = Set<String>()
+        var concrete = Set<String>()
+        var calls: [String: Set<SyntaxIdentifier>] = [:]
+    }
+    var lookup: Lookup?
 
     /// The names the module's models reach: every name written in a model, and every name written in a type, protocol or
     /// extension that a reached name declares. Reading names, not types, can only reach more than the check compares.
-    static func compared(in trees: [SourceFileSyntax], modelNames: Set<String>) -> Set<String> {
+    static func lookup(in trees: [SourceFileSyntax], modelNames: Set<String>) -> Lookup {
         final class Types: SyntaxVisitor {
             var models: [Syntax] = []
             var declared: [String: [Syntax]] = [:]
@@ -336,22 +341,37 @@ struct ClosedWorld {
         }
         let types = Types(viewMode: .sourceAccurate)
         types.modelNames = modelNames
-        for tree in trees { types.walk(tree) }
-        var reached: Set<String> = []
+        var result = Lookup()
+        for tree in trees {
+            types.walk(tree)
+            for item in tree.statements {
+                guard let decl = item.item.as(DeclSyntax.self),
+                      decl.is(StructDeclSyntax.self) || decl.is(EnumDeclSyntax.self)
+                        || decl.is(ClassDeclSyntax.self) || decl.is(ActorDeclSyntax.self),
+                      let type = decl.asProtocol(NamedDeclSyntax.self) else { continue }
+                result.concrete.insert(type.name.spelling)
+            }
+        }
         var waiting = types.models
         while let next = waiting.popLast() {
             for token in next.tokens(viewMode: .sourceAccurate) {
-                guard case .identifier = token.tokenKind, reached.insert(token.spelling).inserted else { continue }
-                waiting += types.declared[token.spelling] ?? []
+                guard case .identifier = token.tokenKind else { continue }
+                let word = token.spelling
+                if Subset.closures[word] != nil || word == "count",
+                   let access = token.parent?.parent?.as(MemberAccessExprSyntax.self),
+                   access.parent?.as(FunctionCallExprSyntax.self)?.calledExpression.id == access.id {
+                    result.calls[word, default: []].insert(next.root.id)
+                }
+                if result.compared.insert(word).inserted { waiting += types.declared[word] ?? [] }
             }
         }
-        return reached
+        return result
     }
 
     /// Whether the check can compare values of the type `name` (the last part of a qualified name).
     /// An alias of the module stands for what it names, so it is compared when anything it names is.
     private func isCompared(_ name: String, _ seen: Set<String> = []) -> Bool {
-        guard let compared else { return true }
+        guard let compared = lookup?.compared else { return true }
         let last = name.split(separator: ".").last.map { String($0).filter { $0 != "`" } } ?? name
         if compared.contains(last) { return true }
         guard !seen.contains(last) else { return false }
@@ -401,10 +421,13 @@ struct ClosedWorld {
                 refuse(function.name, "A function named `\(name)` hides the standard one the subset reads.")
             }
         } else if let extended = node.as(ExtensionDeclSyntax.self) {
-            marks(in: extended.memberBlock.members)
             let name = extended.extendedType.trimmedDescription
             let named = extended.extendedType.is(IdentifierTypeSyntax.self) || extended.extendedType.is(MemberTypeSyntax.self)
-            if let reached = standard(extended.extendedType) {
+            let known = standard(extended.extendedType)
+            let local = extended.extendedType.as(IdentifierTypeSyntax.self)?.name.spelling
+            let concrete = local.map { lookup?.concrete.contains($0) == true } ?? false
+            marks(in: extended.memberBlock.members, against: known == nil && !concrete ? extended : nil)
+            if let reached = known {
                 let through = reached == name ? "" : ", which is `\(reached)`,"
                 refuse(
                     extended.extendedType,
@@ -439,13 +462,30 @@ struct ClosedWorld {
     }
 
     /// The model marks on an extension's members. Nothing reads them there.
-    private mutating func marks(in list: MemberBlockItemListSyntax) {
+    private mutating func marks(in list: MemberBlockItemListSyntax, against extensionNode: ExtensionDeclSyntax?) {
         for member in list {
             if let conditional = member.decl.as(IfConfigDeclSyntax.self) {
                 for clause in conditional.clauses {
-                    if case .decls(let inner)? = clause.elements { marks(in: inner) }
+                    if case .decls(let inner)? = clause.elements { marks(in: inner, against: extensionNode) }
                 }
                 continue
+            }
+            // A protocol outside the module may include standard collections.
+            // Swift can select a constrained extension over Sequence's predicate.
+            if let extensionNode, let method = member.decl.as(FunctionDeclSyntax.self),
+               let sites = lookup?.calls[method.name.spelling], !method.signature.parameterClause.parameters.isEmpty,
+               !method.modifiers.contains(where: { $0.name.text == "static" || $0.name.text == "class" }) {
+                let access = method.modifiers.first {
+                    ["private", "fileprivate", "internal", "package", "public"].contains($0.name.text)
+                }?.name.text
+                // A private member is confined to the extended declaration.
+                // A private extension instead defaults its members to fileprivate.
+                let visible = access ?? extensionNode.modifiers.first?.name.text
+                let fileOnly = visible == "private" || visible == "fileprivate"
+                if access != "private", !fileOnly || sites.contains(extensionNode.root.id) {
+                    refuse(method.name, "Swift can select this extension's \(method.name.spelling) "
+                        + "where the model uses the standard collection predicate. Rename this method.")
+                }
             }
             for case let .attribute(attribute) in member.decl.asProtocol(WithAttributesSyntax.self)?.attributes ?? [] {
                 if let message = Gate.markOutsideModel(attribute) { refuse(attribute, message) }
