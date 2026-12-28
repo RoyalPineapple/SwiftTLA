@@ -193,7 +193,7 @@ extension SwiftEmitter {
 
     /// The holder owns its process positions and saved locals. Dispatch a bound
     /// turn against that same value, including any calls through member accessors.
-    func ownerTurnDeclarations() throws -> [DeclSyntax] {
+    mutating func ownerTurnDeclarations() throws -> [DeclSyntax] {
         try verifyAuthoredRecordFields()
         var declarations = try controlDeclarations()
         declarations += try valueTypeDeclarations()
@@ -210,6 +210,14 @@ extension SwiftEmitter {
             let family = try familyTurnSource()
             if !family.isEmpty { declarations += try nativeDeclarations(family) }
             declarations += try nativeDeclarations(heldTurnSource(turns: turns.count))
+        }
+        if !program.behavior.fairness.isEmpty {
+            let configured = !program.layout.parameters.isEmpty
+            declarations += try fairnessDeclarations(program.behavior.fairness,
+                methodName: "_ownerConditions", suffix: "Owner",
+                configurationParameters: configured ? ", configuration: \(SwiftBackend.systemSpecificationName).Configuration" : "",
+                arguments: configured ? ", configuration: configuration" : "",
+                captureList: configured ? "[configuration] " : "")
         }
         declarations += try finiteDomainDeclarations()
         declarations += try sharedHelperDeclarations()
@@ -2614,6 +2622,29 @@ extension SwiftEmitter {
     ) throws -> [DeclSyntax] {
         let fragments = expressionFragments ?? NativeExpressionFragments()
         var declarations: [DeclSyntax] = []
+        // A composed owner's predicates read the authored value itself. The
+        // standalone emitter reads its snapshot. The checked action catalog,
+        // binder loops, strengths and projection expressions are shared.
+        let owner = readsOwnedValue
+        let stateType = owner ? model.typeName : "Snapshot"
+        let call = owner ? "Self._formalCall" : "formalCall"
+        if owner, conditions.contains(where: { $0.preserved != nil && $0.projection == nil }) {
+            // The unprojected move test for a preserving clause covers only
+            // this role's variables, even when the same turn mutates a child.
+            let moves = try program.layout.variables.map { field -> String in
+                if field.declaration.name == TransitionEffectCall.root {
+                    guard let said = heldControl(field, on: "after") else { throw unsupported("an unbound output field") }
+                    return "!\(said).isEmpty"
+                }
+                return "\(try stateValue(field.id, prefix: "before.")) != \(try stateValue(field.id, prefix: "after."))"
+            }
+            declarations += try fragments.declarations("""
+            private static func _moves(from before: Self, to after: Self) throws -> \(nativeBoolType) {
+                \(moves.isEmpty ? "false" : moves.joined(separator: " || "))
+            }
+            """)
+        }
+        let states = "in state: \(stateType), nextState: \(stateType)\(configurationParameters)"
         var fairness: [String] = []
         var configuredFairness: [String] = []
         // Generated API actions retain the compiled catalog's order and IDs.
@@ -2626,7 +2657,7 @@ extension SwiftEmitter {
                 let (projections, (changed, preserved)) = try projectingTransitionOnce { emitter in
                     let changed = try condition.projection.map {
                         "\(try emitter.expression($0)) != \(try emitter.expression($0, state: "nextState."))"
-                    } ?? "Self._moves(from: state, to: nextState)"
+                    } ?? (owner ? "try Self._moves(from: state, to: nextState)" : "Self._moves(from: state, to: nextState)")
                     let preserved = try condition.preserved.map {
                         "\(try emitter.expression($0)) == \(try emitter.expression($0, state: "nextState."))"
                     }
@@ -2637,7 +2668,7 @@ extension SwiftEmitter {
                 let body = (projections + [result]).joined(separator: "\n")
                 let function = "_fairnessChanges\(suffix)_\(index)"
                 declarations += try fragments.declarations("""
-                private static func \(function)(in state: Snapshot, nextState: Snapshot\(configurationParameters)) throws -> \(nativeBoolType) {
+                private static func \(function)(\(states)) throws -> \(nativeBoolType) {
                     \(body)
                 }
                 """)
@@ -2694,7 +2725,7 @@ extension SwiftEmitter {
                 let value = ".\(action.swiftIdentifier)" + (arguments.isEmpty ? "" : "(\(arguments.joined(separator: ", ")))")
                 configuredFairness.append(loops.joined(separator: "\n") + "\n" + """
                 let _action: Action = \(value)
-                _fairness.append((name: try formalCall(for: _action).description,
+                _fairness.append((name: try \(call)(for: _action).description,
                     isStrong: \(condition.isStrong), matches: { [ _action ] in $0 == _action }, changes: \(changes)))
                 """ + String(repeating: "\n}", count: loops.count))
                 continue
@@ -2730,7 +2761,7 @@ extension SwiftEmitter {
                     _ = \(outer)
                     var _actions: [Action] = []
                     \(members.joined(separator: "\n"))
-                    _fairness.append((name: try _actions.map { try formalCall(for: $0).description }.joined(separator: " or "),
+                    _fairness.append((name: try _actions.map { try \(call)(for: $0).description }.joined(separator: " or "),
                         isStrong: \(condition.isStrong), matches: { [ _actions ] in _actions.contains($0) }, changes: \(changes)))
                 }
                 """)
@@ -2738,9 +2769,12 @@ extension SwiftEmitter {
             }
             fairness.append("(name: \(String(reflecting: name + (condition.projection == nil ? "" : " [projection \(index)]"))), isStrong: \(condition.isStrong), matches: \(matcher), changes: \(changes))")
         }
+        let settings = owner && !program.layout.parameters.isEmpty
+            ? "let configuration = \(SwiftBackend.systemSpecificationName)._refinementConfiguration(of: self)\n_ = configuration\n" : ""
+        let conditionType = owner ? "SwiftTLA.MachineFairnessCondition<\(stateType), Action>" : "MachineFairnessCondition<Snapshot, Action>"
         declarations += try fragments.declarations("""
-        \(methodName == "fairnessConditions" ? "public" : "fileprivate") func \(methodName)() throws -> [MachineFairnessCondition<Snapshot, Action>] {
-            \(configuredFairness.isEmpty ? "let" : "var") _fairness: [(name: \(nativeStringType), isStrong: \(nativeBoolType), matches: @Sendable (Action) -> \(nativeBoolType), changes: (@Sendable (Snapshot, Snapshot) throws -> \(nativeBoolType))?)] = [\(fairness.joined(separator: ",\n"))]
+        \(methodName == "fairnessConditions" ? "public" : "fileprivate") func \(methodName)() throws -> [\(conditionType)] {
+            \(settings)\(configuredFairness.isEmpty ? "let" : "var") _fairness: [\(conditionType)] = [\(fairness.joined(separator: ",\n"))]
             \(configuredFairness.joined(separator: "\n"))
             return _fairness.sorted { $0.name < $1.name }
         }

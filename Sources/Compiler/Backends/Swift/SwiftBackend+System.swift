@@ -86,6 +86,28 @@ extension SwiftBackend {
         return declarations + (try nativeDeclarations(source))
     }
 
+    /// Match only the holder's own inputs and turns. Unprojected movement
+    /// stays nil so the checker tests the entire composed transition.
+    private static func ownerFairnessSource(_ system: WiredSystemSyntax.System, compiled: MacroCompilation?) -> String {
+        guard system.holdsOnlyOwned, let compiled, !compiled.program.behavior.fairness.isEmpty else { return "" }
+        return """
+            @_documentation(visibility: internal)
+            public static func _ownerFairness(_ _model: Model) throws -> [SwiftTLA.MachineFairnessCondition<SwiftTLA.SystemSnapshot, Action>] {
+                try _model._ownerConditions().map { condition -> SwiftTLA.MachineFairnessCondition<SwiftTLA.SystemSnapshot, Action> in
+                    let matches = condition.matches
+                    let changes = condition.changes.map { projected
+                        -> @Sendable (SwiftTLA.SystemSnapshot, SwiftTLA.SystemSnapshot) throws -> \(nativeBoolType) in
+                        { before, after in
+                            try projected(before._model(as: Model.self), after._model(as: Model.self))
+                        }
+                    }
+                    return (name: "self." + condition.name, isStrong: condition.isStrong,
+                            matches: { Self._ownAction($0).map(matches) ?? false }, changes: changes)
+                }
+            }
+            """
+    }
+
     /// Reuse the same action lift as the scheduler. A process case never enters
     /// the request surface; the generated switch binds the owner's typed case.
     private static func ownerEnabledness(_ system: WiredSystemSyntax.System, own: MacroCompilation?) -> String {
@@ -993,6 +1015,7 @@ extension SwiftBackend {
 
             \(returnSites.joined(separator: "\n"))
             public static var _requirements: [String] { [\(list(requirements))] }
+            \(ownerFairnessSource(system, compiled: compiled))
             \(whole ? wholeTurns(on: system.holdsOnlyOwned ? "Model" : ownMachineName, turns: turns, hasTurnBindings: hasTurnBindings) : "")
             public static var _bindings: [SwiftTLA.SystemLinkReference] { [\(list(bindings))] }
             public static var _links: [SwiftTLA.SystemLink] {

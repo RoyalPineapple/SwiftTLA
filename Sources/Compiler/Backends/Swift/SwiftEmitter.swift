@@ -429,13 +429,30 @@ struct SwiftEmitter {
         return "try Self.\(project)(snapshot.state.\(field))"
     }
 
+    /// Owned conditions read the holder's authored fields and continuation directly.
+    var readsOwnedValue: Bool { model.surface.isOwnPart && model.surface.emitsValueStep }
+
     func stateValue(_ id: VariableID, prefix: String = "state.") throws -> String {
-        guard !prefix.isEmpty, let field = stateMemberNames[id] else { return prefix + variable(id) }
+        guard !prefix.isEmpty else { return variable(id) }
+        guard let field = stateMemberNames[id] else {
+            if readsOwnedValue {
+                guard let value = heldControl(program.layout.variables[id.ordinal], on: String(prefix.dropLast())) else {
+                    throw unsupported("a projected holder variable without authored storage")
+                }
+                return value
+            }
+            return prefix + variable(id)
+        }
         if let scope = stateProjectionScopes.last(where: { $0.snapshot == prefix }), needsStateProjection(id) {
             scope.reads.insert(id)
             return "(try \(scope.name)\(id.ordinal)())"
         }
-        return try nativeStateValue(id, from: prefix + "state." + field)
+        return try projectedField(id, field: field, prefix: prefix)
+    }
+
+    private func projectedField(_ id: VariableID, field: String, prefix: String) throws -> String {
+        let enclosingState = readsOwnedValue ? prefix : prefix + "state."
+        return try nativeStateValue(id, from: enclosingState + field)
     }
 
     /// The projected state variables one evaluation of one immutable snapshot reads.
@@ -467,7 +484,7 @@ struct SwiftEmitter {
     func stateProjectionDeclarations(_ scope: StateProjectionScope) throws -> [String] {
         try scope.reads.sorted { $0.ordinal < $1.ordinal }.map { id in
             try cachedBinding(named: scope.name + String(id.ordinal), type: program.variableTypes[id]!,
-                value: nativeStateValue(id, from: scope.snapshot + "state." + stateMemberNames[id]!))
+                value: projectedField(id, field: stateMemberNames[id]!, prefix: scope.snapshot))
         }
     }
 
