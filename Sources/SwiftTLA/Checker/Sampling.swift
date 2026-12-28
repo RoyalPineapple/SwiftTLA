@@ -70,10 +70,8 @@ package enum Sampling {
     private static func temporalSafetyFailures<Machine: StateMachine>(
         _ safety: TemporalSafety<Machine>, from source: Machine?, to target: Machine
     ) throws -> [Machine.Property] {
-        guard !safety.isEmpty else { return [] }
-        let occurrence = FiniteOccurrence()
-        return try safety.compactMap { property, finite in
-            try finite.observe(from: source?.snapshot, to: target.snapshot, in: occurrence).last == false ? property : nil
+        try safety.compactMap { property, finite in
+            try finite.firstFailure(from: source?.snapshot, to: target.snapshot) == nil ? nil : property
         }
     }
 

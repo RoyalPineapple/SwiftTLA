@@ -22,28 +22,12 @@ package struct FiniteSafety<Snapshot: Hashable & Sendable>: Sendable {
 
     /// A root supplies one state observation per leaf. A move supplies the arriving state
     /// and then the explicit transition. Stop at the first false answer, as for a throwing leaf.
-    package func observe(from predecessor: Snapshot?, to successor: Snapshot) throws -> [Bool] {
-        try observe(from: predecessor, to: successor, in: .init())
-    }
-
-    package func observe(from predecessor: Snapshot?, to successor: Snapshot, in occurrence: FiniteOccurrence) throws -> [Bool] {
-        var answers: [Bool] = []
-        answers.reserveCapacity(predicates.count * (predecessor == nil ? 1 : 2))
-        for predicate in predicates {
-            let state = try FiniteOccurrence.$current.withValue((occurrence, predecessor == nil ? .root : .arrival)) {
-                try predicate(successor, successor)
-            }
-            answers.append(state)
-            guard state else { break }
-            if let predecessor {
-                let edge = try FiniteOccurrence.$current.withValue((occurrence, .move)) {
-                    try predicate(predecessor, successor)
-                }
-                answers.append(edge)
-                guard edge else { break }
-            }
+    func firstFailure(from predecessor: Snapshot?, to successor: Snapshot) throws -> (leaf: Int, move: Bool)? {
+        for (leaf, predicate) in predicates.enumerated() {
+            guard try predicate(successor, successor) else { return (leaf, false) }
+            if let predecessor, try !predicate(predecessor, successor) { return (leaf, true) }
         }
-        return answers
+        return nil
     }
 }
 

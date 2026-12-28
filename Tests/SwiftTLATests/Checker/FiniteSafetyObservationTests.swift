@@ -125,11 +125,9 @@ struct FiniteSafetyObservationTests {
 
     @Test("Equal VIEW roots each have an arrival, including the root retained directly by identity")
     func repeatedRoots() throws {
-        let roots = Locked(0)
-        let root = SafetyOccurrence(snapshot: 0, claim: .always { _, _ in
-            if FiniteOccurrence.current?.phase == .root {
-                roots.withLock { $0 += 1 }
-            }
+        let reads = Locked<[Int]>([])
+        let root = SafetyOccurrence(snapshot: 0, claim: .always { before, after in
+            reads.withLock { $0.append(10 * before + after) }
             return true
         })
         let starts = [root, root]
@@ -141,7 +139,10 @@ struct FiniteSafetyObservationTests {
                 retaining: retain, identity: { machine, _ in machine.snapshot }, observe: observe)
         }
         #expect(graph.stateCount == 2)
-        #expect(roots.withLock { $0 } == 2)
+        // The first two zeros are the two initial evaluations. The next zero
+        // is the arrival on 1 → 0, immediately followed by that physical move.
+        let actual = reads.withLock { $0 }
+        #expect(actual == [0, 0, 11, 1, 11, 1, 22, 2, 0, 10, 11, 11])
         #expect(graph.temporalResults[.finite]?.status == .satisfied)
     }
 
@@ -332,29 +333,34 @@ struct FiniteSafetyObservationTests {
         #expect(generator.count == 2)
     }
 
-    @Test("A declaration shares one reading per bank. Distinct readers and equal explicit occurrences stay distinct")
-    func stages() throws {
-        final class Owner: Sendable {}
-        let one = Owner()
-        let other = Owner()
-        let calls = Locked<[FiniteOccurrence.Phase]>([])
-        func claim(_ owner: Owner) -> Claim {
-            .always { _, _ in
-                guard let frame = FiniteOccurrence.current else { throw ProbeFault.repeated }
-                let bits = frame.occurrence.condition(for: ObjectIdentifier(owner), phase: frame.phase) {
-                    calls.withLock { $0.append(frame.phase) }
-                    return .always(true)
-                }
-                return bits.predicates.first == true
+    @Test("Nested leaves keep their order and separate state and move reads on equal explicit slots")
+    func orderedLeafReads() throws {
+        let work = Locked<[Int]>([])
+        func leaf(_ number: Int) -> Claim {
+            .always { before, after in
+                work.withLock { $0.append(100 * number + 10 * before + after) }
+                return true
             }
         }
-        let safety = FiniteSafety<Int>(.all([claim(one), .all([claim(one)]), claim(other)]))
-        _ = try safety.observe(from: nil, to: 0)
-        _ = try safety.observe(from: 0, to: 0)
-        _ = try safety.observe(from: 0, to: 0)
-        let actual = calls.withLock { $0 }
-        #expect(actual == [.root, .root, .arrival, .move, .arrival, .move, .arrival, .move, .arrival, .move])
-        #expect(FiniteOccurrence.current == nil)
+        let claim = Claim.all([leaf(1), .all([leaf(2)])])
+        let start = SafetyOccurrence(snapshot: 0, claim: claim)
+        var generator = SystemRandomNumberGenerator()
+        _ = try MachineSimulator.run(initialMachines: [start], maximumDepth: 1,
+            checking: .init(properties: [.finite], checkDeadlock: false), using: &generator)
+        // Each candidate supplies its arrival and move to leaf one before leaf two.
+        // The two parallel slots precede the rejected destination in both runs.
+        let first = [100, 200, 111, 101, 211, 201, 111, 101, 211, 201, 122, 102, 222, 202]
+        let sampled = work.withLock { log in
+            defer { log.removeAll() }
+            return log
+        }
+        #expect(sampled == first)
+
+        let graph = try retained(claim)
+        #expect(graph.temporalResults[.finite]?.status == .satisfied)
+        // The back edge and explicit self-loop supply two more complete pairs.
+        let actual = work.withLock { $0 }
+        #expect(actual == first + [100, 110, 200, 210, 111, 111, 211, 211])
     }
 
     @Test("A conditional never consumes a root receipt. Equal labels preserve original one-based failure slots")

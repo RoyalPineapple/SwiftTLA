@@ -1168,16 +1168,12 @@ extension CheckerRun {
                            predecessor: Int?, action: Machine.Action?, boundary: Bool,
                            deciding: Bool = false) throws -> Bool {
             guard !ordered.isEmpty else { return false }
-            let occurrence = FiniteOccurrence()
             for property in ordered {
                 guard let binding = bindings[property] else { throw ExplorationError.configurationMismatch }
                 if !retaining && reported.contains(property) { continue }
                 breadcrumbs?.temporal(property, at: predecessor)
-                let bits = try binding.observe(from: source?.snapshot, to: target.snapshot, in: occurrence)
-                guard bits.last == false else { continue }
-                let last = bits.count - 1
-                evidence?.reject(property, leaf: predecessor == nil ? last : last / 2,
-                                 move: predecessor != nil && last % 2 == 1)
+                guard let failure = try binding.firstFailure(from: source?.snapshot, to: target.snapshot) else { continue }
+                evidence?.reject(property, leaf: failure.leaf, move: failure.move)
                 let broken = deciding && decisive.contains(property)
                 guard broken || (boundary && reported.insert(property).inserted) else { continue }
                 let finding = MachineValidationEvent<Machine>.temporalSafetyProbeFailure(
